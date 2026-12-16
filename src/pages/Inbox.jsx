@@ -117,7 +117,7 @@ export default function InboxPage() {
     if (message.status === 'UNREAD') {
       return <Mail className="w-5 h-5 text-blue-600" />;
     }
-    return <MailOpen className="w-5 h-5 text-slate-500" />;
+    return <MailOpen className="w-5 h-5 text-muted-foreground" />;
   };
 
   const getTypeIcon = (type) => {
@@ -125,7 +125,7 @@ export default function InboxPage() {
       case 'LAB_RESULT': return <FileText className="w-4 h-4 text-green-600" />;
       case 'RADIOLOGY': return <Image className="w-4 h-4 text-purple-600" />;
       case 'DISCHARGE_REPORT': return <FileText className="w-4 h-4 text-blue-600" />;
-      default: return <FileText className="w-4 h-4 text-slate-600" />;
+      default: return <FileText className="w-4 h-4 text-muted-foreground" />;
     }
   };
 
@@ -133,9 +133,9 @@ export default function InboxPage() {
     switch (priority) {
       case 'URGENT': return 'bg-red-100 text-red-800';
       case 'HIGH': return 'bg-orange-100 text-orange-800';
-      case 'NORMAL': return 'bg-slate-100 text-slate-800';
+      case 'NORMAL': return 'bg-muted text-foreground';
       case 'LOW': return 'bg-gray-100 text-gray-800';
-      default: return 'bg-slate-100 text-slate-800';
+      default: return 'bg-muted text-foreground';
     }
   };
 
@@ -166,8 +166,8 @@ export default function InboxPage() {
       {/* En-tête */}
       <div className="flex justify-between items-start">
         <div>
-          <h1 className="text-3xl font-bold text-slate-900">eHealthBox Inbox</h1>
-          <p className="text-slate-600 mt-1">
+          <h1 className="text-3xl font-bold text-foreground">eHealthBox Inbox</h1>
+          <p className="text-muted-foreground mt-1">
             Messages et résultats médicaux sécurisés
           </p>
         </div>
@@ -269,13 +269,13 @@ export default function InboxPage() {
                             {message.priority}
                           </Badge>
                         </div>
-                        <h4 className="text-sm font-medium text-slate-900 truncate mb-1">
+                        <h4 className="text-sm font-medium text-foreground truncate mb-1">
                           {message.subject}
                         </h4>
-                        <p className="text-xs text-slate-600 mb-2">
+                        <p className="text-xs text-muted-foreground mb-2">
                           De: {message.sender_name}
                         </p>
-                        <div className="flex items-center justify-between text-xs text-slate-500">
+                        <div className="flex items-center justify-between text-xs text-muted-foreground">
                           <span>{format(new Date(message.received_date), 'dd/MM HH:mm', { locale: fr })}</span>
                           {message.attachments?.length > 0 && (
                             <div className="flex items-center gap-1">
@@ -310,10 +310,10 @@ export default function InboxPage() {
             <Card className="h-full flex items-center justify-center">
               <CardContent className="text-center">
                 <Mail className="w-12 h-12 mx-auto text-slate-300 mb-4" />
-                <h3 className="text-lg font-medium text-slate-900 mb-2">
+                <h3 className="text-lg font-medium text-foreground mb-2">
                   Sélectionnez un message
                 </h3>
-                <p className="text-slate-600">
+                <p className="text-muted-foreground">
                   Cliquez sur un message pour le visualiser
                 </p>
               </CardContent>

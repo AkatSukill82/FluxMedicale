@@ -22,7 +22,7 @@ export class PatientLookupError extends Error {}
 export async function findPatientsByNiss(niss) {
   let response;
   try {
-    response = await base44.functions.patientLookup({ action: 'by_niss', niss });
+    response = await base44.functions.invoke('patientLookup', { action: 'by_niss', niss });
   } catch (err) {
     throw new PatientLookupError(
       err?.response?.data?.error || 'Recherche patient indisponible',

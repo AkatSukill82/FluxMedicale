@@ -1,203 +1,129 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.6';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 
-// Fonction appelée périodiquement pour générer les notifications automatiques
-// (rappels RDV, prescriptions à renouveler, résultats labo, vaccinations)
+// Génère les notifications automatiques : rappels RDV, prescriptions à
+// renouveler, résultats labo non lus, prochaines doses de vaccin.
 
-Deno.serve(async (req) => {
+const patientName = (p) =>
+  p ? `${p.name?.[0]?.given?.[0] || ''} ${p.name?.[0]?.family || ''}`.trim() || 'Patient' : 'Patient';
+
+export default async function (req) {
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
-
-    if (user?.role !== 'admin') {
+    const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
+    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    if (user.role !== 'admin') {
       return Response.json({ error: 'Forbidden: Admin access required' }, { status: 403 });
     }
 
+    const db = base44.asServiceRole.entities;
     const today = new Date();
-    const results = {
-      rdvReminders: 0,
-      prescriptionAlerts: 0,
-      vaccinationAlerts: 0,
-      labAlerts: 0
-    };
-
-    // 1. Rappels RDV (J-1 et J)
+    const todayStr = today.toISOString().split('T')[0];
     const tomorrow = new Date(today);
     tomorrow.setDate(tomorrow.getDate() + 1);
     const tomorrowStr = tomorrow.toISOString().split('T')[0];
-    const todayStr = today.toISOString().split('T')[0];
+    const in7 = new Date(today);
+    in7.setDate(in7.getDate() + 7);
+    const in7Str = in7.toISOString().split('T')[0];
 
-    const upcomingRdvs = await base44.asServiceRole.entities.RendezVous.filter({
-      date: { $in: [todayStr, tomorrowStr] },
-      statut: { $in: ['Planifié', 'Confirmé'] }
-    });
+    const results = { rdvReminders: 0, prescriptionAlerts: 0, vaccinationAlerts: 0, labAlerts: 0 };
 
-    for (const rdv of upcomingRdvs) {
-      // Vérifier si notification déjà envoyée
-      const existingNotif = await base44.asServiceRole.entities.Notification.filter({
-        related_entity_type: 'RendezVous',
-        related_entity_id: rdv.id,
-        type: 'rdv_reminder'
+    const [rdvs, prescriptions, labs, vaccinations] = await Promise.all([
+      db.RendezVous.filter({ date: { $in: [todayStr, tomorrowStr] }, statut: { $in: ['Planifié', 'Confirmé'] } }),
+      db.Prescription.filter({ is_recurring: true, tracking_status: 'ACTIVE', next_renewal_date: { $lte: in7Str } }),
+      db.LabResult.filter({ status: { $in: ['complete', 'partial'] } }),
+      db.Vaccination.filter({ next_dose_date: { $gte: todayStr, $lte: in7Str } }),
+    ]);
+    const unreadLabs = labs.filter((l) => !l.read_by);
+
+    // Notifications déjà créées pour ces éléments (une seule requête)
+    const relatedIds = [...rdvs, ...prescriptions, ...unreadLabs, ...vaccinations].map((r) => r.id);
+    const existing = relatedIds.length
+      ? await db.Notification.filter({ related_entity_id: { $in: relatedIds } })
+      : [];
+    const already = new Set(existing.map((n) => `${n.related_entity_type}:${n.related_entity_id}`));
+
+    // Patients concernés (une seule requête)
+    const patientIds = [...new Set([...rdvs, ...prescriptions, ...unreadLabs, ...vaccinations]
+      .map((r) => r.patient_id).filter(Boolean))];
+    const patients = patientIds.length ? await db.Patient.filter({ id: { $in: patientIds } }) : [];
+    const byId = new Map(patients.map((p) => [p.id, p]));
+
+    const toCreate = [];
+
+    for (const rdv of rdvs) {
+      if (!rdv.medecin_assigne || already.has(`RendezVous:${rdv.id}`)) continue;
+      const name = rdv.patient_id ? patientName(byId.get(rdv.patient_id))
+        : `${rdv.patient_prenom || ''} ${rdv.patient_nom || 'Patient'}`.trim();
+      const isToday = rdv.date === todayStr;
+      toCreate.push({
+        recipient_email: rdv.medecin_assigne,
+        type: 'rdv_reminder',
+        priority: isToday ? 'high' : 'normal',
+        title: isToday ? `RDV aujourd'hui : ${name}` : `RDV demain : ${name}`,
+        message: `${rdv.type_consultation || 'Consultation'} à ${rdv.heure_debut || '—'}${rdv.motif ? ` - ${rdv.motif}` : ''}`,
+        link: `Agenda?date=${rdv.date}`,
+        related_entity_type: 'RendezVous', related_entity_id: rdv.id,
+        patient_id: rdv.patient_id, patient_name: name,
       });
-
-      if (existingNotif.length === 0 && rdv.medecin_assigne) {
-        let patientName = 'Patient';
-        if (rdv.patient_id) {
-          const patient = await base44.asServiceRole.entities.Patient.filter({ id: rdv.patient_id });
-          if (patient.length > 0) {
-            patientName = `${patient[0].name?.[0]?.given?.[0] || ''} ${patient[0].name?.[0]?.family || ''}`;
-          }
-        } else if (rdv.patient_nom) {
-          patientName = `${rdv.patient_prenom || ''} ${rdv.patient_nom}`;
-        }
-
-        const isToday = rdv.date === todayStr;
-        await base44.asServiceRole.entities.Notification.create({
-          recipient_email: rdv.medecin_assigne,
-          type: 'rdv_reminder',
-          priority: isToday ? 'high' : 'normal',
-          title: isToday ? `RDV aujourd'hui: ${patientName}` : `RDV demain: ${patientName}`,
-          message: `${rdv.type_consultation} à ${rdv.heure_debut}${rdv.motif ? ` - ${rdv.motif}` : ''}`,
-          link: `Agenda?date=${rdv.date}`,
-          related_entity_type: 'RendezVous',
-          related_entity_id: rdv.id,
-          patient_id: rdv.patient_id,
-          patient_name: patientName,
-          read: false,
-          archived: false
-        });
-        results.rdvReminders++;
-      }
+      results.rdvReminders++;
     }
 
-    // 2. Prescriptions à renouveler (7 jours avant expiration)
-    const sevenDaysFromNow = new Date(today);
-    sevenDaysFromNow.setDate(sevenDaysFromNow.getDate() + 7);
-    
-    const expiringPrescriptions = await base44.asServiceRole.entities.Prescription.filter({
-      is_recurring: true,
-      next_renewal_date: { $lte: sevenDaysFromNow.toISOString().split('T')[0] },
-      tracking_status: 'ACTIVE'
-    });
-
-    for (const prescription of expiringPrescriptions) {
-      const existingNotif = await base44.asServiceRole.entities.Notification.filter({
-        related_entity_type: 'Prescription',
-        related_entity_id: prescription.id,
-        type: 'prescription_renewal'
+    for (const p of prescriptions) {
+      if (!p.medecin_email || already.has(`Prescription:${p.id}`)) continue;
+      const name = patientName(byId.get(p.patient_id));
+      const daysUntil = Math.ceil((new Date(p.next_renewal_date) - today) / 86400000);
+      toCreate.push({
+        recipient_email: p.medecin_email,
+        type: 'prescription_renewal',
+        priority: daysUntil <= 3 ? 'urgent' : daysUntil <= 5 ? 'high' : 'normal',
+        title: 'Prescription à renouveler',
+        message: daysUntil < 0 ? `${name} - Renouvellement en retard` : `${name} - Renouvellement dans ${daysUntil} jour(s)`,
+        link: `Patients?patient=${p.patient_id}`,
+        related_entity_type: 'Prescription', related_entity_id: p.id,
+        patient_id: p.patient_id, patient_name: name, action_required: true,
       });
-
-      if (existingNotif.length === 0) {
-        const patient = await base44.asServiceRole.entities.Patient.filter({ id: prescription.patient_id });
-        const patientName = patient.length > 0 
-          ? `${patient[0].name?.[0]?.given?.[0] || ''} ${patient[0].name?.[0]?.family || ''}`
-          : 'Patient';
-
-        const daysUntil = Math.ceil((new Date(prescription.next_renewal_date) - today) / (1000 * 60 * 60 * 24));
-        
-        await base44.asServiceRole.entities.Notification.create({
-          recipient_email: prescription.medecin_email,
-          type: 'prescription_renewal',
-          priority: daysUntil <= 3 ? 'urgent' : daysUntil <= 5 ? 'high' : 'normal',
-          title: `Prescription à renouveler`,
-          message: `${patientName} - Renouvellement dans ${daysUntil} jour(s)`,
-          link: `Patients?id=${prescription.patient_id}&tab=prescriptions`,
-          related_entity_type: 'Prescription',
-          related_entity_id: prescription.id,
-          patient_id: prescription.patient_id,
-          patient_name: patientName,
-          action_required: true,
-          read: false,
-          archived: false
-        });
-        results.prescriptionAlerts++;
-      }
+      results.prescriptionAlerts++;
     }
 
-    // 3. Résultats labo non lus (critiques en priorité)
-    const unreadLabResults = await base44.asServiceRole.entities.LabResult.filter({
-      status: { $in: ['complete', 'partial'] },
-      read_by: { $exists: false }
-    });
-
-    for (const labResult of unreadLabResults) {
-      const existingNotif = await base44.asServiceRole.entities.Notification.filter({
-        related_entity_type: 'LabResult',
-        related_entity_id: labResult.id,
-        type: { $in: ['lab_result', 'lab_critical'] }
+    for (const lab of unreadLabs) {
+      if (!lab.prescriber_email || already.has(`LabResult:${lab.id}`)) continue;
+      const name = patientName(byId.get(lab.patient_id));
+      const critical = lab.has_critical === true;
+      toCreate.push({
+        recipient_email: lab.prescriber_email,
+        type: critical ? 'lab_critical' : 'lab_result',
+        priority: critical ? 'urgent' : 'normal',
+        title: critical ? 'Résultat CRITIQUE' : 'Nouveau résultat labo',
+        message: `${name} - ${lab.laboratory_name || 'Laboratoire'}`,
+        link: `Patients?patient=${lab.patient_id}`,
+        related_entity_type: 'LabResult', related_entity_id: lab.id,
+        patient_id: lab.patient_id, patient_name: name, action_required: critical,
       });
-
-      if (existingNotif.length === 0 && labResult.prescriber_email) {
-        const patient = await base44.asServiceRole.entities.Patient.filter({ id: labResult.patient_id });
-        const patientName = patient.length > 0 
-          ? `${patient[0].name?.[0]?.given?.[0] || ''} ${patient[0].name?.[0]?.family || ''}`
-          : 'Patient';
-
-        const isCritical = labResult.has_critical;
-        
-        await base44.asServiceRole.entities.Notification.create({
-          recipient_email: labResult.prescriber_email,
-          type: isCritical ? 'lab_critical' : 'lab_result',
-          priority: isCritical ? 'urgent' : 'normal',
-          title: isCritical ? `⚠️ Résultat CRITIQUE` : `Nouveau résultat labo`,
-          message: `${patientName} - ${labResult.laboratory_name}`,
-          link: `Patients?id=${labResult.patient_id}&tab=labo`,
-          related_entity_type: 'LabResult',
-          related_entity_id: labResult.id,
-          patient_id: labResult.patient_id,
-          patient_name: patientName,
-          action_required: isCritical,
-          read: false,
-          archived: false
-        });
-        results.labAlerts++;
-      }
+      results.labAlerts++;
     }
 
-    // 4. Vaccinations à effectuer
-    const pendingVaccinations = await base44.asServiceRole.entities.Vaccination.filter({
-      statut: 'planifie',
-      date_prevue: { $lte: sevenDaysFromNow.toISOString().split('T')[0] }
-    });
-
-    for (const vaccination of pendingVaccinations) {
-      const existingNotif = await base44.asServiceRole.entities.Notification.filter({
-        related_entity_type: 'Vaccination',
-        related_entity_id: vaccination.id,
-        type: 'vaccination_due'
+    for (const v of vaccinations) {
+      if (!v.administered_by || already.has(`Vaccination:${v.id}`)) continue;
+      const name = patientName(byId.get(v.patient_id));
+      toCreate.push({
+        recipient_email: v.administered_by,
+        type: 'vaccination_due',
+        priority: 'normal',
+        title: 'Prochaine dose de vaccin',
+        message: `${name} - ${v.vaccine_name} (le ${v.next_dose_date})`,
+        link: `Patients?patient=${v.patient_id}`,
+        related_entity_type: 'Vaccination', related_entity_id: v.id,
+        patient_id: v.patient_id, patient_name: name, action_required: true,
       });
-
-      if (existingNotif.length === 0 && vaccination.medecin_email) {
-        const patient = await base44.asServiceRole.entities.Patient.filter({ id: vaccination.patient_id });
-        const patientName = patient.length > 0 
-          ? `${patient[0].name?.[0]?.given?.[0] || ''} ${patient[0].name?.[0]?.family || ''}`
-          : 'Patient';
-
-        await base44.asServiceRole.entities.Notification.create({
-          recipient_email: vaccination.medecin_email,
-          type: 'vaccination_due',
-          priority: 'normal',
-          title: `Vaccination à effectuer`,
-          message: `${patientName} - ${vaccination.nom_vaccin}`,
-          link: `Patients?id=${vaccination.patient_id}&tab=vaccinations`,
-          related_entity_type: 'Vaccination',
-          related_entity_id: vaccination.id,
-          patient_id: vaccination.patient_id,
-          patient_name: patientName,
-          action_required: true,
-          read: false,
-          archived: false
-        });
-        results.vaccinationAlerts++;
-      }
+      results.vaccinationAlerts++;
     }
 
-    return Response.json({
-      success: true,
-      message: 'Notifications générées',
-      results
-    });
+    if (toCreate.length) {
+      await db.Notification.bulkCreate(toCreate.map((n) => ({ ...n, read: false, archived: false })));
+    }
 
+    return Response.json({ success: true, message: 'Notifications générées', results });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }
-});
+}

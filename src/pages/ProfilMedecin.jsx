@@ -316,7 +316,7 @@ export default function ProfilMedecinPage() {
       <div className="flex justify-between items-start">
         <div>
           <h1 className="text-3xl font-bold text-slate-900 mb-2">Profil Médecin</h1>
-          <p className="text-slate-600">
+          <p className="text-muted-foreground">
             Gérez vos informations professionnelles et paramètres de facturation
           </p>
         </div>
@@ -428,7 +428,7 @@ export default function ProfilMedecinPage() {
                     onChange={(e) => handleChange('numero_inami', e.target.value)}
                     disabled={!canEditIdentity}
                     placeholder="ex: 1-54785-04-562"
-                    className={!canEditIdentity ? 'bg-slate-100' : ''}
+                    className={!canEditIdentity ? 'bg-muted' : ''}
                   />
                   {formData.numero_inami && (() => {
                     const v = inamiValidator.validate(formData.numero_inami);
@@ -437,7 +437,7 @@ export default function ProfilMedecinPage() {
                       : <p className="text-xs text-green-600 mt-1">✓ Valide — {inamiValidator.getCategory(formData.numero_inami)}</p>;
                   })()}
                   {!canEditIdentity && (
-                    <p className="text-xs text-slate-500 mt-1">
+                    <p className="text-xs text-muted-foreground mt-1">
                       Modifiable uniquement par Super Admin
                     </p>
                   )}
@@ -451,7 +451,7 @@ export default function ProfilMedecinPage() {
                   onValueChange={(value) => handleChange('specialite', value)}
                   disabled={!canEditIdentity}
                 >
-                  <SelectTrigger className={!canEditIdentity ? 'bg-slate-100' : ''}>
+                  <SelectTrigger className={!canEditIdentity ? 'bg-muted' : ''}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -509,9 +509,9 @@ export default function ProfilMedecinPage() {
                     type="email"
                     value={formData.email}
                     disabled
-                    className="bg-slate-100"
+                    className="bg-muted"
                   />
-                  <p className="text-xs text-slate-500 mt-1">
+                  <p className="text-xs text-muted-foreground mt-1">
                     L'email est lié à votre compte
                   </p>
                 </div>
@@ -568,9 +568,9 @@ export default function ProfilMedecinPage() {
                       onChange={(e) => handleChange('ehealth_nihii', e.target.value)}
                       placeholder="1-12345-67-890"
                       disabled={!canEditIdentity}
-                      className={!canEditIdentity ? 'bg-slate-100' : ''}
+                      className={!canEditIdentity ? 'bg-muted' : ''}
                     />
-                    <p className="text-xs text-slate-500 mt-1">
+                    <p className="text-xs text-muted-foreground mt-1">
                       Numéro d'identification INAMI
                     </p>
                   </div>
@@ -602,7 +602,7 @@ export default function ProfilMedecinPage() {
                           <span className="text-lg font-semibold">Certificat installé</span>
                         </div>
                         {formData.ehealth_certificate_expiry && (
-                          <p className="text-sm text-slate-600">
+                          <p className="text-sm text-muted-foreground">
                             Expire le: <strong>{formData.ehealth_certificate_expiry}</strong>
                           </p>
                         )}
@@ -616,7 +616,7 @@ export default function ProfilMedecinPage() {
                         <Upload className="w-12 h-12 mx-auto text-slate-400" />
                         <div>
                           <p className="font-medium text-slate-700">Importer votre certificat eHealth</p>
-                          <p className="text-sm text-slate-500">Format .p12 ou .pfx</p>
+                          <p className="text-sm text-muted-foreground">Format .p12 ou .pfx</p>
                         </div>
                         <Input
                           type="file"
@@ -632,10 +632,10 @@ export default function ProfilMedecinPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between p-4 bg-slate-50 rounded-lg">
+                <div className="flex items-center justify-between p-4 bg-muted rounded-lg">
                   <div>
                     <p className="font-medium">Obtenir un certificat eHealth</p>
-                    <p className="text-sm text-slate-600">
+                    <p className="text-sm text-muted-foreground">
                       Commandez votre certificat sur le portail eHealth
                     </p>
                   </div>
@@ -655,47 +655,47 @@ export default function ProfilMedecinPage() {
               </CardHeader>
               <CardContent>
                 <div className="grid grid-cols-2 gap-4">
-                  <div className="p-4 bg-slate-50 rounded-lg">
+                  <div className="p-4 bg-muted rounded-lg">
                     <div className="flex items-center justify-between mb-2">
                       <span className="font-medium">MyCareNet</span>
                       <Badge className={formData.ehealth_certificate_url ? 'bg-green-600' : 'bg-slate-400'}>
                         {formData.ehealth_certificate_url ? 'Actif' : 'Inactif'}
                       </Badge>
                     </div>
-                    <p className="text-xs text-slate-600">
+                    <p className="text-xs text-muted-foreground">
                       eAttest, eFact, assurabilité
                     </p>
                   </div>
-                  <div className="p-4 bg-slate-50 rounded-lg">
+                  <div className="p-4 bg-muted rounded-lg">
                     <div className="flex items-center justify-between mb-2">
                       <span className="font-medium">Recip-e</span>
                       <Badge className={formData.ehealth_certificate_url ? 'bg-green-600' : 'bg-slate-400'}>
                         {formData.ehealth_certificate_url ? 'Actif' : 'Inactif'}
                       </Badge>
                     </div>
-                    <p className="text-xs text-slate-600">
+                    <p className="text-xs text-muted-foreground">
                       Prescriptions électroniques
                     </p>
                   </div>
-                  <div className="p-4 bg-slate-50 rounded-lg">
+                  <div className="p-4 bg-muted rounded-lg">
                     <div className="flex items-center justify-between mb-2">
                       <span className="font-medium">eHealthBox</span>
                       <Badge className={formData.ehealth_certificate_url ? 'bg-green-600' : 'bg-slate-400'}>
                         {formData.ehealth_certificate_url ? 'Actif' : 'Inactif'}
                       </Badge>
                     </div>
-                    <p className="text-xs text-slate-600">
+                    <p className="text-xs text-muted-foreground">
                       Messagerie sécurisée
                     </p>
                   </div>
-                  <div className="p-4 bg-slate-50 rounded-lg">
+                  <div className="p-4 bg-muted rounded-lg">
                     <div className="flex items-center justify-between mb-2">
                       <span className="font-medium">Hub RSW/Vitalink</span>
                       <Badge className={formData.ehealth_certificate_url ? 'bg-green-600' : 'bg-slate-400'}>
                         {formData.ehealth_certificate_url ? 'Actif' : 'Inactif'}
                       </Badge>
                     </div>
-                    <p className="text-xs text-slate-600">
+                    <p className="text-xs text-muted-foreground">
                       Accès dossiers patients
                     </p>
                   </div>
@@ -725,10 +725,10 @@ export default function ProfilMedecinPage() {
                 </Alert>
 
                 <div className="space-y-4">
-                  <div className="flex items-center justify-between p-4 bg-slate-50 rounded-lg">
+                  <div className="flex items-center justify-between p-4 bg-muted rounded-lg">
                     <div>
                       <div className="font-medium">Vérification automatique DMG</div>
-                      <p className="text-xs text-slate-600">
+                      <p className="text-xs text-muted-foreground">
                         Vérifier automatiquement le statut DMG lors de l'ouverture d'un dossier patient
                       </p>
                     </div>
@@ -740,10 +740,10 @@ export default function ProfilMedecinPage() {
                     />
                   </div>
 
-                  <div className="flex items-center justify-between p-4 bg-slate-50 rounded-lg">
+                  <div className="flex items-center justify-between p-4 bg-muted rounded-lg">
                     <div>
                       <div className="font-medium">Rappels de renouvellement</div>
-                      <p className="text-xs text-slate-600">
+                      <p className="text-xs text-muted-foreground">
                         Recevoir des notifications pour les DMG arrivant à expiration
                       </p>
                     </div>
@@ -755,10 +755,10 @@ export default function ProfilMedecinPage() {
                     />
                   </div>
 
-                  <div className="flex items-center justify-between p-4 bg-slate-50 rounded-lg">
+                  <div className="flex items-center justify-between p-4 bg-muted rounded-lg">
                     <div>
                       <div className="font-medium">Proposer l'ouverture DMG par défaut</div>
-                      <p className="text-xs text-slate-600">
+                      <p className="text-xs text-muted-foreground">
                         Suggérer automatiquement l'ouverture d'un DMG pour les patients éligibles
                       </p>
                     </div>
@@ -796,7 +796,7 @@ export default function ProfilMedecinPage() {
                       <SelectItem value="non_conventionne">Non conventionné</SelectItem>
                     </SelectContent>
                   </Select>
-                  <p className="text-xs text-slate-500 mt-2">
+                  <p className="text-xs text-muted-foreground mt-2">
                     {formData.conventionnement === 'conventionne' && 
                       "Vous appliquez les tarifs INAMI officiels pour tous les patients."}
                     {formData.conventionnement === 'partiellement_conventionne' && 
@@ -888,7 +888,7 @@ export default function ProfilMedecinPage() {
                     toast.info('Upload logo - À implémenter');
                   }}
                 />
-                <p className="text-xs text-slate-500 mt-1">
+                <p className="text-xs text-muted-foreground mt-1">
                   PNG ou JPG, max 500 Ko
                 </p>
               </div>
@@ -918,26 +918,26 @@ export default function ProfilMedecinPage() {
               </Alert>
 
               <div className="grid grid-cols-2 gap-4">
-                <div className="p-4 bg-slate-50 rounded-lg">
+                <div className="p-4 bg-muted rounded-lg">
                   <div className="flex items-center justify-between mb-2">
                     <span className="font-medium">Authentification 2FA</span>
                     <Badge className={currentUser.mfa_enabled ? 'bg-green-600' : 'bg-orange-600'}>
                       {currentUser.mfa_enabled ? 'Activée' : 'Désactivée'}
                     </Badge>
                   </div>
-                  <p className="text-xs text-slate-600">
+                  <p className="text-xs text-muted-foreground">
                     Protection renforcée de votre compte
                   </p>
                 </div>
                 
-                <div className="p-4 bg-slate-50 rounded-lg">
+                <div className="p-4 bg-muted rounded-lg">
                   <div className="flex items-center justify-between mb-2">
                     <span className="font-medium">Codes de secours</span>
                     <Badge variant="outline">
                       10 codes
                     </Badge>
                   </div>
-                  <p className="text-xs text-slate-600">
+                  <p className="text-xs text-muted-foreground">
                     Accès d'urgence à votre compte
                   </p>
                 </div>
@@ -954,10 +954,10 @@ export default function ProfilMedecinPage() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-3">
-                <div className="flex items-center justify-between p-3 bg-slate-50 rounded-lg">
+                <div className="flex items-center justify-between p-3 bg-muted rounded-lg">
                   <div>
                     <div className="font-medium">Copies envois MyCareNet</div>
-                    <p className="text-xs text-slate-600">
+                    <p className="text-xs text-muted-foreground">
                       Recevoir une copie email des transactions MyCareNet
                     </p>
                   </div>
@@ -969,10 +969,10 @@ export default function ProfilMedecinPage() {
                   />
                 </div>
 
-                <div className="flex items-center justify-between p-3 bg-slate-50 rounded-lg">
+                <div className="flex items-center justify-between p-3 bg-muted rounded-lg">
                   <div>
                     <div className="font-medium">Alertes retours OA</div>
-                    <p className="text-xs text-slate-600">
+                    <p className="text-xs text-muted-foreground">
                       Notifications en cas de rejet/refus par les organismes assureurs
                     </p>
                   </div>
@@ -984,10 +984,10 @@ export default function ProfilMedecinPage() {
                   />
                 </div>
 
-                <div className="flex items-center justify-between p-3 bg-slate-50 rounded-lg">
+                <div className="flex items-center justify-between p-3 bg-muted rounded-lg">
                   <div>
                     <div className="font-medium">Rappels rendez-vous</div>
-                    <p className="text-xs text-slate-600">
+                    <p className="text-xs text-muted-foreground">
                       Notifications de rappel pour vos consultations à venir
                     </p>
                   </div>
@@ -1061,7 +1061,7 @@ export default function ProfilMedecinPage() {
                           onChange={(e) => handleChange('external_calendar_url', e.target.value)}
                           placeholder="https://calendar.google.com/calendar/ical/..."
                         />
-                        <p className="text-xs text-slate-500 mt-1">
+                        <p className="text-xs text-muted-foreground mt-1">
                           Copiez l'URL iCal depuis votre agenda externe
                         </p>
                       </div>
@@ -1077,7 +1077,7 @@ export default function ProfilMedecinPage() {
                             'Identifiant du calendrier'
                           }
                         />
-                        <p className="text-xs text-slate-500 mt-1">
+                        <p className="text-xs text-muted-foreground mt-1">
                           {formData.external_calendar_type === 'google' && 'Email Google ou ID du calendrier partagé'}
                           {formData.external_calendar_type === 'outlook' && 'Email Outlook ou ID du calendrier'}
                           {formData.external_calendar_type === 'doctolib' && 'Votre identifiant praticien Doctolib'}
@@ -1085,10 +1085,10 @@ export default function ProfilMedecinPage() {
                       </div>
                     )}
 
-                    <div className="flex items-center justify-between p-4 bg-slate-50 rounded-lg">
+                    <div className="flex items-center justify-between p-4 bg-muted rounded-lg">
                       <div>
                         <div className="font-medium">Synchronisation automatique</div>
-                        <p className="text-xs text-slate-600">
+                        <p className="text-xs text-muted-foreground">
                           Envoyer automatiquement les nouveaux RDV vers l'agenda externe
                         </p>
                       </div>
@@ -1110,7 +1110,7 @@ export default function ProfilMedecinPage() {
               </CardHeader>
               <CardContent>
                 <div className="grid grid-cols-2 gap-4">
-                  <div className="p-4 bg-slate-50 rounded-lg">
+                  <div className="p-4 bg-muted rounded-lg">
                     <div className="flex items-center gap-3 mb-2">
                       <div className="w-10 h-10 bg-blue-500 rounded-lg flex items-center justify-center">
                         <Calendar className="w-5 h-5 text-white" />
@@ -1120,12 +1120,12 @@ export default function ProfilMedecinPage() {
                         <Badge className="ml-2 bg-green-600">Connecté</Badge>
                       </div>
                     </div>
-                    <p className="text-xs text-slate-600">
+                    <p className="text-xs text-muted-foreground">
                       Synchronisation bidirectionnelle avec Google Calendar
                     </p>
                   </div>
 
-                  <div className="p-4 bg-slate-50 rounded-lg opacity-60">
+                  <div className="p-4 bg-muted rounded-lg opacity-60">
                     <div className="flex items-center gap-3 mb-2">
                       <div className="w-10 h-10 bg-slate-400 rounded-lg flex items-center justify-center">
                         <Calendar className="w-5 h-5 text-white" />
@@ -1135,12 +1135,12 @@ export default function ProfilMedecinPage() {
                         <Badge variant="outline" className="ml-2">Bientôt</Badge>
                       </div>
                     </div>
-                    <p className="text-xs text-slate-600">
+                    <p className="text-xs text-muted-foreground">
                       Import des RDV Doctolib (API non publique)
                     </p>
                   </div>
 
-                  <div className="p-4 bg-slate-50 rounded-lg opacity-60">
+                  <div className="p-4 bg-muted rounded-lg opacity-60">
                     <div className="flex items-center gap-3 mb-2">
                       <div className="w-10 h-10 bg-slate-400 rounded-lg flex items-center justify-center">
                         <Calendar className="w-5 h-5 text-white" />
@@ -1150,12 +1150,12 @@ export default function ProfilMedecinPage() {
                         <Badge variant="outline" className="ml-2">Bientôt</Badge>
                       </div>
                     </div>
-                    <p className="text-xs text-slate-600">
+                    <p className="text-xs text-muted-foreground">
                       Synchronisation avec Microsoft Outlook
                     </p>
                   </div>
 
-                  <div className="p-4 bg-slate-50 rounded-lg">
+                  <div className="p-4 bg-muted rounded-lg">
                     <div className="flex items-center gap-3 mb-2">
                       <div className="w-10 h-10 bg-orange-500 rounded-lg flex items-center justify-center">
                         <Calendar className="w-5 h-5 text-white" />
@@ -1165,7 +1165,7 @@ export default function ProfilMedecinPage() {
                         <Badge className="ml-2 bg-green-600">Disponible</Badge>
                       </div>
                     </div>
-                    <p className="text-xs text-slate-600">
+                    <p className="text-xs text-muted-foreground">
                       Import via URL iCal (lecture seule)
                     </p>
                   </div>
@@ -1177,7 +1177,7 @@ export default function ProfilMedecinPage() {
       </Tabs>
 
       {/* Boutons action */}
-      <div className="flex items-center justify-between p-4 bg-slate-50 rounded-xl border border-slate-200">
+      <div className="flex items-center justify-between p-4 bg-muted rounded-xl border border-slate-200">
         <div className="flex items-center gap-2">
           {hasChanges && (
             <Badge className="bg-orange-100 text-orange-800">

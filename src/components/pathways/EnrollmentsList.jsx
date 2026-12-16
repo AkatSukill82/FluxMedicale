@@ -86,7 +86,7 @@ export default function EnrollmentsList({ enrollments, patients }) {
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <Link to={`/Patients?id=${enrollment.patient_id}`} className="font-medium text-sm hover:underline">
+                      <Link to={`/Patients?patient=${enrollment.patient_id}`} className="font-medium text-sm hover:underline">
                         {getPatientName(patient)}
                       </Link>
                       <Badge className={`text-[9px] ${statusConf.color}`}>

@@ -177,7 +177,7 @@ export default function PopulationPatientList({ patients }) {
                             </Badge>
                           </td>
                           <td className="px-3 py-2">
-                            <Link to={`/Patients?id=${patient.id}`}>
+                            <Link to={`/Patients?patient=${patient.id}`}>
                               <Button variant="ghost" size="icon" className="h-7 w-7">
                                 <ExternalLink className="w-3.5 h-3.5" />
                               </Button>

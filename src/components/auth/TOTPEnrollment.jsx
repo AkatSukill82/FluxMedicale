@@ -36,7 +36,7 @@ export default function TOTPEnrollment({ user, onComplete }) {
       setIsLoading(true);
       setError(null);
       try {
-        const res = await base44.functions.mfa({
+        const res = await base44.functions.invoke('mfa', {
           action: 'enroll_start',
           device_name: 'Application d\'authentification',
         });
@@ -70,7 +70,7 @@ export default function TOTPEnrollment({ user, onComplete }) {
     setIsVerifying(true);
     setError(null);
     try {
-      const res = await base44.functions.mfa({
+      const res = await base44.functions.invoke('mfa', {
         action: 'enroll_confirm',
         code: verificationCode,
       });

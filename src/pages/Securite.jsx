@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { MFADevice } from '@/entities/MFADevice';
@@ -106,8 +105,8 @@ export default function SecuritePage() {
     <div className="max-w-6xl mx-auto p-6 space-y-6">
       {/* En-tête */}
       <div>
-        <h1 className="text-3xl font-bold text-slate-900 mb-2">Paramètres de sécurité</h1>
-        <p className="text-slate-600">
+        <h1 className="text-3xl font-bold text-foreground mb-2">Paramètres de sécurité</h1>
+        <p className="text-muted-foreground">
           Gérez vos dispositifs d'authentification à deux facteurs (2FA) et autres paramètres de sécurité.
         </p>
       </div>
@@ -169,10 +168,10 @@ export default function SecuritePage() {
           </Card>
 
           {/* Informations de sécurité */}
-          <Card className="border-slate-200 bg-slate-50">
+          <Card className="border-border bg-muted">
             <CardContent className="p-6">
-              <h4 className="font-semibold text-slate-900 mb-4">Bonnes pratiques de sécurité</h4>
-              <ul className="space-y-2 text-sm text-slate-700">
+              <h4 className="font-semibold text-foreground mb-4">Bonnes pratiques de sécurité</h4>
+              <ul className="space-y-2 text-sm text-foreground">
                 <li className="flex items-start gap-2">
                   <CheckCircle className="w-4 h-4 text-green-600 mt-0.5" />
                   <span>Utilisez une application d'authentification conforme (Google Authenticator, Microsoft Authenticator, FreeOTP, Yubico Authenticator)</span>
@@ -195,8 +194,8 @@ export default function SecuritePage() {
                 </li>
               </ul>
 
-              <div className="mt-6 p-4 bg-white rounded-lg border border-slate-200">
-                <p className="text-xs text-slate-600 text-center">
+              <div className="mt-6 p-4 bg-white rounded-lg border border-border">
+                <p className="text-xs text-muted-foreground text-center">
                   🔒 <strong>Conformité:</strong> TOTP (RFC 6238) • Clock-skew tolérance ±30s • Rate-limit 5/15min<br />
                   NIST SP 800-63B (AAL2) • OWASP Authentication Guidelines
                 </p>
@@ -222,15 +221,15 @@ export default function SecuritePage() {
                 {activeMFADevices.map(device => (
                   <div
                     key={device.id}
-                    className="flex items-center justify-between p-4 border rounded-lg hover:bg-slate-50 transition-colors"
+                    className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted transition-colors"
                   >
                     <div className="flex items-center gap-4">
                       <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center">
                         <Shield className="w-6 h-6 text-purple-600" />
                       </div>
                       <div>
-                        <h4 className="font-semibold text-slate-900">{device.device_name || 'Authentificateur TOTP'}</h4>
-                        <div className="flex items-center gap-3 mt-1 text-sm text-slate-600">
+                        <h4 className="font-semibold text-foreground">{device.device_name || 'Authentificateur TOTP'}</h4>
+                        <div className="flex items-center gap-3 mt-1 text-sm text-muted-foreground">
                           <span className="flex items-center gap-1">
                             <Clock className="w-3 h-3" />
                             Ajouté le {format(new Date(device.enrolled_at), 'dd MMMM yyyy', { locale: fr })}
@@ -320,8 +319,8 @@ export default function SecuritePage() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <Alert className="bg-slate-50 border-slate-200">
-                <AlertDescription className="text-slate-700">
+              <Alert className="bg-muted border-border">
+                <AlertDescription className="text-foreground">
                   Aucun appareil de confiance enregistré.
                   Lors de votre prochaine connexion, vous pourrez cocher "Se souvenir de cet appareil pendant 30 jours".
                 </AlertDescription>
@@ -341,10 +340,10 @@ export default function SecuritePage() {
             <CardContent className="space-y-6">
               {/* Statut agent PC/SC */}
               <div>
-                <h4 className="font-semibold text-slate-900 mb-3">Agent PC/SC Local</h4>
-                <div className="p-4 bg-slate-50 rounded-lg space-y-3">
+                <h4 className="font-semibold text-foreground mb-3">Agent PC/SC Local</h4>
+                <div className="p-4 bg-muted rounded-lg space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-slate-700">Statut de l'agent</span>
+                    <span className="text-foreground">Statut de l'agent</span>
                     {agentStatus.isConnected ? (
                       <Badge className="bg-green-100 text-green-800">
                         <CheckCircle className="w-3 h-3 mr-1" />
@@ -372,7 +371,7 @@ export default function SecuritePage() {
 
               {/* Auto-ouverture eID */}
               <div>
-                <h4 className="font-semibold text-slate-900 mb-3">Auto-ouverture patient</h4>
+                <h4 className="font-semibold text-foreground mb-3">Auto-ouverture patient</h4>
                 <Alert className="bg-blue-50 border-blue-200 mb-3">
                   <Shield className="w-4 h-4 text-blue-600" />
                   <AlertDescription className="text-blue-900">
@@ -381,7 +380,7 @@ export default function SecuritePage() {
                   </AlertDescription>
                 </Alert>
 
-                <div className="p-4 bg-slate-50 rounded-lg">
+                <div className="p-4 bg-muted rounded-lg">
                   <div className="flex items-start justify-between">
                     <div className="flex-1">
                       <div className="flex items-center gap-2 mb-2">
@@ -392,11 +391,11 @@ export default function SecuritePage() {
                           onChange={(e) => toggleAutoOpen(e.target.checked)}
                           className="w-4 h-4 text-blue-600 rounded focus:ring-2 focus:ring-blue-500"
                         />
-                        <label htmlFor="auto-open-eid" className="font-medium text-slate-900 cursor-pointer">
+                        <label htmlFor="auto-open-eid" className="font-medium text-foreground cursor-pointer">
                           Ouvrir automatiquement le patient à l'insertion eID
                         </label>
                       </div>
-                      <p className="text-sm text-slate-600 ml-6">
+                      <p className="text-sm text-muted-foreground ml-6">
                         Lorsqu'une carte eID est insérée, le dossier du patient correspondant sera automatiquement ouvert.
                         Si le patient n'existe pas, un dossier minimal sera créé.
                       </p>
@@ -413,8 +412,8 @@ export default function SecuritePage() {
 
               {/* Sécurité et confidentialité */}
               <div>
-                <h4 className="font-semibold text-slate-900 mb-3">Sécurité & Confidentialité</h4>
-                <div className="space-y-2 text-sm text-slate-700">
+                <h4 className="font-semibold text-foreground mb-3">Sécurité & Confidentialité</h4>
+                <div className="space-y-2 text-sm text-foreground">
                   <div className="flex items-start gap-2">
                     <CheckCircle className="w-4 h-4 text-green-600 mt-0.5" />
                     <span>L'agent local ne transmet aucune donnée à des tiers</span>

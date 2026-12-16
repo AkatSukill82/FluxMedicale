@@ -17,7 +17,7 @@ import { base44 } from '@/api/base44Client';
  */
 export async function recordAudit(entry) {
   try {
-    await base44.functions.auditLog(entry);
+    await base44.functions.invoke('auditLog', entry);
     return true;
   } catch (err) {
     console.warn('Journalisation audit échouée:', err?.message || err);
@@ -56,7 +56,7 @@ export function recordPatientAccess({
 export async function recordAuditBatch(entries) {
   if (!entries?.length) return true;
   try {
-    await base44.functions.auditLog({ entries });
+    await base44.functions.invoke('auditLog', { entries });
     return true;
   } catch (err) {
     console.warn('Journalisation audit (lot) échouée:', err?.message || err);

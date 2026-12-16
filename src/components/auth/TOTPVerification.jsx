@@ -58,7 +58,7 @@ export default function TOTPVerification({ userEmail, onSuccess, onCancel }) {
       let serverError = null;
 
       try {
-        const res = await base44.functions.mfa({ action: 'verify', code: totpCode });
+        const res = await base44.functions.invoke('mfa', { action: 'verify', code: totpCode });
         const result = res?.data ?? res;
         isValid = result?.valid === true;
         serverError = result?.error || null;
@@ -113,7 +113,7 @@ export default function TOTPVerification({ userEmail, onSuccess, onCancel }) {
     setError(null);
 
     try {
-      const res = await base44.functions.mfa({
+      const res = await base44.functions.invoke('mfa', {
         action: 'verify_backup_code',
         code: backupCode.trim().toUpperCase(),
       });

@@ -108,8 +108,8 @@ export default function AuditPage() {
           <div className="space-y-6">
         <div className="flex justify-between items-start">
           <div>
-            <h1 className="text-3xl font-bold text-slate-900 mb-2">Journal d'Audit</h1>
-            <p className="text-slate-600">Traçabilité complète des actions système - Conformité RGPD</p>
+            <h1 className="text-3xl font-bold text-foreground mb-2">Journal d'Audit</h1>
+            <p className="text-muted-foreground">Traçabilité complète des actions système - Conformité RGPD</p>
           </div>
           <Button onClick={exportToCSV} disabled={filteredLogs.length === 0} className="shadow-lg">
             <Download className="w-4 h-4 mr-2" />
@@ -123,8 +123,8 @@ export default function AuditPage() {
             <CardContent className="p-6">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-medium text-slate-600">Total Événements</p>
-                  <p className="text-2xl font-bold text-slate-900">{logs.length}</p>
+                  <p className="text-sm font-medium text-muted-foreground">Total Événements</p>
+                  <p className="text-2xl font-bold text-foreground">{logs.length}</p>
                 </div>
                 <Shield className="w-8 h-8 text-blue-600" />
               </div>
@@ -134,8 +134,8 @@ export default function AuditPage() {
             <CardContent className="p-6">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-medium text-slate-600">Aujourd'hui</p>
-                  <p className="text-2xl font-bold text-slate-900">
+                  <p className="text-sm font-medium text-muted-foreground">Aujourd'hui</p>
+                  <p className="text-2xl font-bold text-foreground">
                     {logs.filter(log => format(new Date(log.timestamp), 'yyyy-MM-dd') === format(new Date(), 'yyyy-MM-dd')).length}
                   </p>
                 </div>
@@ -147,8 +147,8 @@ export default function AuditPage() {
             <CardContent className="p-6">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-medium text-slate-600">Utilisateurs Actifs</p>
-                  <p className="text-2xl font-bold text-slate-900">{uniqueUsers.length}</p>
+                  <p className="text-sm font-medium text-muted-foreground">Utilisateurs Actifs</p>
+                  <p className="text-2xl font-bold text-foreground">{uniqueUsers.length}</p>
                 </div>
                 <Shield className="w-8 h-8 text-orange-600" />
               </div>
@@ -158,8 +158,8 @@ export default function AuditPage() {
             <CardContent className="p-6">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-medium text-slate-600">Filtrés</p>
-                  <p className="text-2xl font-bold text-slate-900">{filteredLogs.length}</p>
+                  <p className="text-sm font-medium text-muted-foreground">Filtrés</p>
+                  <p className="text-2xl font-bold text-foreground">{filteredLogs.length}</p>
                 </div>
                 <Filter className="w-8 h-8 text-purple-600" />
               </div>
@@ -254,13 +254,13 @@ export default function AuditPage() {
                 <tbody className="bg-white divide-y divide-gray-200">
                   {loading ? (
                     <tr>
-                      <td colSpan="5" className="text-center p-8 text-slate-500">
+                      <td colSpan="5" className="text-center p-8 text-muted-foreground">
                         Chargement des données d'audit...
                       </td>
                     </tr>
                   ) : filteredLogs.length === 0 ? (
                     <tr>
-                      <td colSpan="5" className="text-center p-8 text-slate-500">
+                      <td colSpan="5" className="text-center p-8 text-muted-foreground">
                         Aucun événement d'audit trouvé
                       </td>
                     </tr>

@@ -116,8 +116,8 @@ export default function Utilisateurs() {
       <div className="flex items-center justify-center h-64">
         <div className="text-center">
           <Shield className="w-16 h-16 mx-auto text-red-400 mb-4" />
-          <h3 className="text-lg font-semibold text-slate-900 mb-2">Accès restreint</h3>
-          <p className="text-slate-600">Seuls les médecins peuvent gérer les utilisateurs.</p>
+          <h3 className="text-lg font-semibold text-foreground mb-2">Accès restreint</h3>
+          <p className="text-muted-foreground">Seuls les médecins peuvent gérer les utilisateurs.</p>
         </div>
       </div>
     );
@@ -190,8 +190,8 @@ export default function Utilisateurs() {
       {/* En-tête */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-slate-900 mb-2">Gestion des Utilisateurs</h1>
-          <p className="text-slate-600">Gérez les accès : Admin, Éditeur et Lecteur</p>
+          <h1 className="text-3xl font-bold text-foreground mb-2">Gestion des Utilisateurs</h1>
+          <p className="text-muted-foreground">Gérez les accès : Admin, Éditeur et Lecteur</p>
         </div>
         <Button 
           className="bg-blue-600 hover:bg-blue-700 shadow-lg"
@@ -223,10 +223,10 @@ export default function Utilisateurs() {
           <CardContent className="p-5">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-slate-600">Total</p>
-                <p className="text-2xl font-bold text-slate-900">{users.length}</p>
+                <p className="text-sm font-medium text-muted-foreground">Total</p>
+                <p className="text-2xl font-bold text-foreground">{users.length}</p>
               </div>
-              <Users className="w-7 h-7 text-slate-500" />
+              <Users className="w-7 h-7 text-muted-foreground" />
             </div>
           </CardContent>
         </Card>
@@ -235,7 +235,7 @@ export default function Utilisateurs() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-medium text-red-700">Admins</p>
-                <p className="text-2xl font-bold text-slate-900">
+                <p className="text-2xl font-bold text-foreground">
                   {users.filter(u => u.role === 'admin').length}
                 </p>
               </div>
@@ -248,7 +248,7 @@ export default function Utilisateurs() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-medium text-blue-700">Éditeurs</p>
-                <p className="text-2xl font-bold text-slate-900">
+                <p className="text-2xl font-bold text-foreground">
                   {users.filter(u => u.role === 'editor').length}
                 </p>
               </div>
@@ -261,7 +261,7 @@ export default function Utilisateurs() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-medium text-green-700">Lecteurs</p>
-                <p className="text-2xl font-bold text-slate-900">
+                <p className="text-2xl font-bold text-foreground">
                   {users.filter(u => u.role === 'user').length}
                 </p>
               </div>
@@ -296,7 +296,7 @@ export default function Utilisateurs() {
           ) : (
             <div className="space-y-2">
               {filteredUsers.map((user) => (
-                <div key={user.id} className="flex items-center justify-between p-4 border border-slate-100 rounded-lg hover:bg-slate-50 transition-colors">
+                <div key={user.id} className="flex items-center justify-between p-4 border border-slate-100 rounded-lg hover:bg-muted transition-colors">
                   <div className="flex items-center gap-4">
                     <div className="w-12 h-12 bg-gradient-to-br from-blue-100 to-blue-200 rounded-full flex items-center justify-center">
                       <span className="text-blue-600 font-semibold">
@@ -304,10 +304,10 @@ export default function Utilisateurs() {
                       </span>
                     </div>
                     <div>
-                      <h4 className="font-semibold text-slate-900">
+                      <h4 className="font-semibold text-foreground">
                         {user.full_name}
                       </h4>
-                      <div className="flex items-center gap-4 text-sm text-slate-600 mt-1">
+                      <div className="flex items-center gap-4 text-sm text-muted-foreground mt-1">
                         <div className="flex items-center gap-1">
                           <Mail className="w-4 h-4" />
                           {user.email}
@@ -320,7 +320,7 @@ export default function Utilisateurs() {
                         )}
                       </div>
                       {user.telephone_cabinet && (
-                        <div className="flex items-center gap-1 text-sm text-slate-500 mt-1">
+                        <div className="flex items-center gap-1 text-sm text-muted-foreground mt-1">
                           <Phone className="w-4 h-4" />
                           {user.telephone_cabinet}
                         </div>
@@ -357,7 +357,7 @@ export default function Utilisateurs() {
               {filteredUsers.length === 0 && (
                 <div className="text-center py-8">
                   <Users className="w-12 h-12 mx-auto text-slate-300 mb-3" />
-                  <p className="text-slate-600">Aucun utilisateur trouvé</p>
+                  <p className="text-muted-foreground">Aucun utilisateur trouvé</p>
                 </div>
               )}
             </div>
@@ -428,7 +428,7 @@ export default function Utilisateurs() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="p-3 bg-slate-50 rounded-lg text-sm text-slate-600">
+            <div className="p-3 bg-muted rounded-lg text-sm text-muted-foreground">
               {ROLE_DESCRIPTIONS[inviteForm.role]}
             </div>
           </div>
@@ -488,7 +488,7 @@ export default function Utilisateurs() {
             </div>
 
             {editRole && (
-              <div className="p-3 bg-slate-50 rounded-lg text-sm text-slate-600">
+              <div className="p-3 bg-muted rounded-lg text-sm text-muted-foreground">
                 {ROLE_DESCRIPTIONS[editRole]}
               </div>
             )}

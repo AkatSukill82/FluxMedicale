@@ -51,7 +51,7 @@ export default function MFAGate({ children }) {
         return;
       }
       try {
-        const res = await base44.functions.mfa({ action: 'status' });
+        const res = await base44.functions.invoke('mfa', { action: 'status' });
         const data = res?.data ?? res;
         if (cancelled) return;
         setState(data?.enrolled ? 'required' : 'not_enrolled');
