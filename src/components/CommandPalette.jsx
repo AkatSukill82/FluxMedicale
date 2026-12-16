@@ -55,6 +55,13 @@ export default function CommandPalette() {
       if (e.key === 'k' && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
         setOpen((open) => !open);
+        return;
+      }
+      const tag = e.target?.tagName;
+      const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable;
+      if (e.key === '/' && !typing) {
+        e.preventDefault();
+        setOpen(true);
       }
     };
 
@@ -66,13 +73,15 @@ export default function CommandPalette() {
     { icon: TrendingUp, label: t('nav.dashboard'), value: 'Dashboard', keywords: ['home', 'accueil', 'dashboard'] },
     { icon: Users, label: t('nav.patients'), value: 'Patients', keywords: ['patients', 'dossiers'] },
     { icon: Calendar, label: t('nav.agenda'), value: 'Agenda', keywords: ['agenda', 'rendez-vous', 'calendar'] },
-    { icon: FileText, label: t('nav.templates'), value: 'Templates', keywords: ['templates', 'modèles', 'documents'] },
-    { icon: Inbox, label: t('nav.inbox'), value: 'Inbox', keywords: ['inbox', 'messages', 'ehealth'] },
-    { icon: Upload, label: t('nav.import'), value: 'Import', keywords: ['import', 'pmf', 'smf'] },
+    { icon: Inbox, label: t('nav.messaging'), value: 'Inbox', keywords: ['inbox', 'messages', 'messagerie', 'ehealth'] },
+    { icon: FileText, label: 'Prescriptions', value: 'Prescriptions', keywords: ['prescriptions', 'ordonnances', 'recip-e'] },
     { icon: CreditCard, label: t('nav.billing'), value: 'Facturation', keywords: ['facturation', 'billing', 'mycarenet'] },
+    { icon: Activity, label: t('nav.statistics'), value: 'Statistiques', keywords: ['statistiques', 'stats', 'kpi'] },
+    { icon: Clock, label: t('nav.guard'), value: 'Garde', keywords: ['garde', 'gardes'] },
+    { icon: Upload, label: t('nav.stocks'), value: 'Stock', keywords: ['stock', 'stocks', 'matériel'] },
+    { icon: FileText, label: t('nav.documentation'), value: 'Documentation', keywords: ['documentation', 'aide'] },
     { icon: Settings, label: t('nav.profile'), value: 'ProfilMedecin', keywords: ['profil', 'settings', 'paramètres'] },
     { icon: Shield, label: t('nav.security'), value: 'Securite', keywords: ['sécurité', 'mfa', '2fa'] },
-    { icon: Activity, label: t('nav.health'), value: 'Health', keywords: ['santé', 'health', 'tests'] },
   ];
 
   const actions = [
@@ -140,13 +149,20 @@ export default function CommandPalette() {
       {/* Global search trigger button */}
       <button
         onClick={() => setOpen(true)}
-        className="hidden lg:flex items-center gap-2 px-3 py-1.5 text-sm text-muted-foreground bg-muted rounded-lg hover:bg-muted/80 transition-colors"
+        className="hidden lg:flex items-center gap-2 w-[420px] h-9 px-3 text-sm text-muted-foreground bg-background border rounded-lg hover:border-muted-foreground/40 transition-colors"
       >
         <Search className="w-4 h-4" />
-        <span>Recherche rapide</span>
-        <kbd className="pointer-events-none inline-flex h-5 select-none items-center gap-1 rounded border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground opacity-100">
+        <span className="flex-1 text-left">Rechercher un patient, une action…</span>
+        <kbd className="pointer-events-none inline-flex h-5 select-none items-center gap-1 rounded border bg-card px-1.5 font-mono text-[10px] font-medium text-muted-foreground">
           <span className="text-xs">⌘</span>K
         </kbd>
+      </button>
+      <button
+        onClick={() => setOpen(true)}
+        aria-label="Rechercher"
+        className="lg:hidden w-9 h-9 flex items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"
+      >
+        <Search className="w-[18px] h-[18px]" />
       </button>
 
       <CommandDialog open={open} onOpenChange={setOpen}>

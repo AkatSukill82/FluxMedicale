@@ -168,15 +168,15 @@ export default function Agenda() {
 
   return (
     <DragDropContext onDragEnd={handleOnDragEnd}>
-      <div className="h-full flex flex-col overflow-hidden">
+      <div className="h-full flex flex-col overflow-hidden p-4 md:p-6">
         <OfflineBanner />
         <AppointmentNotifications />
         
         {/* Header compact */}
-        <div className="flex-shrink-0 flex flex-col md:flex-row justify-between items-start md:items-center gap-2 md:gap-4 pb-3">
-          <div className="flex items-center gap-4">
-            <h1 className="text-xl md:text-2xl font-bold text-foreground">Agenda</h1>
-            <span className="text-sm text-muted-foreground">
+        <div className="flex-shrink-0 flex flex-col md:flex-row justify-between items-start md:items-center gap-2 md:gap-4 pb-4">
+          <div className="flex items-baseline gap-3">
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">Agenda</h1>
+            <span className="text-sm text-muted-foreground capitalize">
               {format(weekStart, 'MMMM yyyy', { locale: fr })}
             </span>
           </div>

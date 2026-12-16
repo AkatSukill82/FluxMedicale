@@ -234,7 +234,7 @@ export default function MedicalAssistant() {
     return (
       <Button
         onClick={() => setIsOpen(true)}
-        className="fixed bottom-6 right-6 w-14 h-14 rounded-full shadow-2xl bg-gradient-to-br from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700 z-50"
+        className="fixed bottom-24 right-4 md:bottom-6 md:right-6 w-12 h-12 md:w-14 md:h-14 rounded-full shadow-lg bg-primary hover:bg-primary/90 z-40 no-print"
         size="icon"
       >
         <div className="relative">
@@ -247,8 +247,8 @@ export default function MedicalAssistant() {
 
   // Chat window
   return (
-    <Card className={`fixed bottom-6 right-6 z-50 shadow-2xl transition-all duration-300 ${
-      isMinimized ? 'w-80 h-16' : 'w-[450px] h-[600px]'
+    <Card className={`fixed bottom-20 right-2 left-2 md:left-auto md:bottom-6 md:right-6 z-50 shadow-2xl transition-all duration-300 ${
+      isMinimized ? 'md:w-80 h-16' : 'md:w-[450px] h-[70vh] md:h-[600px]'
     } flex flex-col`}>
       {/* Header */}
       <CardHeader className="border-b bg-gradient-to-r from-purple-600 to-blue-600 text-white flex-shrink-0">

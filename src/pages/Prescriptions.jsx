@@ -29,6 +29,8 @@ import {
   FileText,
   TrendingUp
 } from 'lucide-react';
+import { Send, ShieldCheck } from 'lucide-react';
+import StatTile from '@/components/layout/StatTile';
 import { format, isAfter, isBefore, addDays } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import PrescriptionsList from '@/components/prescriptions/PrescriptionsList';
@@ -125,19 +127,16 @@ export default function PrescriptionsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="max-w-[120rem] mx-auto p-4 md:p-6 lg:p-8 space-y-6">
       {/* En-tête */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2">
-            <Pill className="w-7 h-7 text-blue-600" />
-            Gestion des Prescriptions
-          </h1>
-          <p className="text-muted-foreground">
+          <h1 className="text-2xl font-semibold tracking-tight">Prescriptions</h1>
+          <p className="text-sm text-muted-foreground mt-0.5">
             Créez, suivez et renouvelez les prescriptions de vos patients
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={() => refetch()}>
             <RefreshCw className="w-4 h-4 mr-2" />
             Actualiser
@@ -151,53 +150,10 @@ export default function PrescriptionsPage() {
 
       {/* Statistiques */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <Card className="bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200">
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-blue-600 font-medium">Total</p>
-                <p className="text-2xl font-bold text-blue-900">{stats.total}</p>
-              </div>
-              <FileText className="w-8 h-8 text-blue-400" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="bg-gradient-to-br from-green-50 to-green-100 border-green-200">
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-green-600 font-medium">Actives</p>
-                <p className="text-2xl font-bold text-green-900">{stats.actives}</p>
-              </div>
-              <CheckCircle className="w-8 h-8 text-green-400" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="bg-gradient-to-br from-orange-50 to-orange-100 border-orange-200">
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-orange-600 font-medium">À renouveler</p>
-                <p className="text-2xl font-bold text-orange-900">{stats.aRenouveler}</p>
-              </div>
-              <AlertTriangle className="w-8 h-8 text-orange-400" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="bg-gradient-to-br from-purple-50 to-purple-100 border-purple-200">
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-purple-600 font-medium">Rappels actifs</p>
-                <p className="text-2xl font-bold text-purple-900">{stats.rappelsActifs}</p>
-              </div>
-              <Bell className="w-8 h-8 text-purple-400" />
-            </div>
-          </CardContent>
-        </Card>
+        <StatTile label="Total" value={stats.total} icon={FileText} />
+        <StatTile label="Actives" value={stats.actives} icon={CheckCircle} tone="success" />
+        <StatTile label="À renouveler" value={stats.aRenouveler} icon={AlertTriangle} tone="warning" />
+        <StatTile label="Rappels actifs" value={stats.rappelsActifs} icon={Bell} tone="primary" />
       </div>
 
       {/* Filtres */}
@@ -226,7 +182,7 @@ export default function PrescriptionsPage() {
 
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList>
+        <TabsList className="flex w-full lg:w-fit justify-start overflow-x-auto h-auto">
           <TabsTrigger value="actives" className="gap-2">
             <CheckCircle className="w-4 h-4" />
             Actives
@@ -241,17 +197,20 @@ export default function PrescriptionsPage() {
             <Bell className="w-4 h-4" />
             Rappels
             {stats.rappelsActifs > 0 && (
-              <Badge className="bg-orange-500">{stats.rappelsActifs}</Badge>
+              <span className="px-1.5 rounded-full bg-warning-soft text-warning text-[11px] font-semibold">{stats.rappelsActifs}</span>
             )}
           </TabsTrigger>
           <TabsTrigger value="eprescriptions" className="gap-2">
-            📡 e-Prescriptions
+            <Send className="w-4 h-4" />
+            e-Prescriptions
           </TabsTrigger>
           <TabsTrigger value="renouvellements" className="gap-2">
-            🔁 Renouvellements
+            <RefreshCw className="w-4 h-4" />
+            Renouvellements
           </TabsTrigger>
           <TabsTrigger value="chapitre4" className="gap-2">
-            🛡️ Chapitre IV
+            <ShieldCheck className="w-4 h-4" />
+            Chapitre IV
           </TabsTrigger>
         </TabsList>
 

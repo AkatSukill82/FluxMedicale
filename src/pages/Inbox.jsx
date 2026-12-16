@@ -153,12 +153,12 @@ export default function InboxPage() {
   const assignedCount = messages.filter(m => m.status === 'ASSIGNED').length;
 
   return (
-    <div className="space-y-6">
+    <div className="max-w-[120rem] mx-auto p-4 md:p-6 lg:p-8 space-y-6">
       <Tabs defaultValue="main">
-        <TabsList>
-          <TabsTrigger value="main">📥 Boîte de réception</TabsTrigger>
-          <TabsTrigger value="chat">💬 Chat interne</TabsTrigger>
-          <TabsTrigger value="messages">✉️ Messages internes</TabsTrigger>
+        <TabsList className="flex w-full sm:w-fit justify-start overflow-x-auto">
+          <TabsTrigger value="main">Boîte de réception</TabsTrigger>
+          <TabsTrigger value="chat">Chat interne</TabsTrigger>
+          <TabsTrigger value="messages">Messages internes</TabsTrigger>
         </TabsList>
 
         <TabsContent value="main" className="mt-4">
@@ -166,8 +166,8 @@ export default function InboxPage() {
       {/* En-tête */}
       <div className="flex justify-between items-start">
         <div>
-          <h1 className="text-3xl font-bold text-foreground">eHealthBox Inbox</h1>
-          <p className="text-muted-foreground mt-1">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">eHealthBox</h1>
+          <p className="text-sm text-muted-foreground mt-0.5">
             Messages et résultats médicaux sécurisés
           </p>
         </div>

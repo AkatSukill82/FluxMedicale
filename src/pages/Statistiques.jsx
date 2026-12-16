@@ -175,12 +175,12 @@ export default function Statistiques() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="max-w-[120rem] mx-auto p-4 md:p-6 lg:p-8 space-y-6">
       {/* Header */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-3">
         <div>
-          <h1 className="text-3xl font-bold">Statistiques</h1>
-          <p className="text-muted-foreground">Analyse des données médicales</p>
+          <h1 className="text-2xl font-semibold tracking-tight">Statistiques</h1>
+          <p className="text-sm text-muted-foreground mt-0.5">Analyse des données médicales</p>
         </div>
         <div className="flex items-center gap-3">
           <Button variant="outline" onClick={() => refetch()}>

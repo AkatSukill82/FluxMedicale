@@ -58,15 +58,15 @@ export default function FacturationPage() {
   const errorCount = invoices.filter(i => ['ERROR', 'REJECTED', 'PARTIAL'].includes(i.status)).length;
 
   return (
-    <div className="space-y-4 p-1">
+    <div className="max-w-[120rem] mx-auto p-4 md:p-6 lg:p-8 space-y-5">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">{t('billing.invoicing')}</h1>
-          <p className="text-sm text-slate-500 mt-0.5">{t('billing.management')}</p>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">{t('billing.invoicing')}</h1>
+          <p className="text-sm text-muted-foreground mt-0.5">{t('billing.management')}</p>
         </div>
-        <div className="flex gap-2">
-          <Button onClick={() => setShowInvoiceCreator(true)} className="bg-blue-600 hover:bg-blue-700">
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={() => setShowInvoiceCreator(true)}>
             <PlusCircle className="w-4 h-4 mr-2" />
             {t('billing.newInvoice')}
           </Button>
@@ -83,27 +83,28 @@ export default function FacturationPage() {
 
       {/* Main tabs */}
       <Tabs defaultValue="pending">
-        <TabsList className="grid w-full grid-cols-10">
+        <TabsList className="flex w-full justify-start overflow-x-auto h-auto">
           <TabsTrigger value="pending" className="relative">
-            ⏳ {t('billing.pendingTab')}
+            {t('billing.pendingTab')}
             {pendingCount > 0 && (
-              <Badge className="ml-1.5 bg-blue-500 text-white text-[10px] px-1.5 py-0">{pendingCount}</Badge>
+              <span className="ml-1.5 px-1.5 rounded-full bg-primary-soft text-primary text-[11px] font-semibold">{pendingCount}</span>
             )}
           </TabsTrigger>
           <TabsTrigger value="errors" className="relative">
-            ❌ {t('billing.errorsTab')}
+            {t('billing.errorsTab')}
             {errorCount > 0 && (
-              <Badge className="ml-1.5 bg-red-500 text-white text-[10px] px-1.5 py-0">{errorCount}</Badge>
+              <span className="ml-1.5 px-1.5 rounded-full bg-destructive-soft text-destructive text-[11px] font-semibold">{errorCount}</span>
             )}
           </TabsTrigger>
-          <TabsTrigger value="batches">📦 {t('billing.sentBatches')}</TabsTrigger>
-          <TabsTrigger value="search">🔍 {t('billing.searchTab')}</TabsTrigger>
-          <TabsTrigger value="dashboard">📊 {t('billing.revenue')}</TabsTrigger>
-          <TabsTrigger value="payments">💳 {t('billing.paymentsTab')}</TabsTrigger>
-          <TabsTrigger value="tierspayant">🤝 Tiers payant</TabsTrigger>
-          <TabsTrigger value="mycarenet">🔗 MyCareNet</TabsTrigger>
-          <TabsTrigger value="comptable">📗 Export comptable</TabsTrigger>
-          <TabsTrigger value="settings">⚙️ {t('billing.config')}</TabsTrigger>
+          <TabsTrigger value="batches">{t('billing.sentBatches')}</TabsTrigger>
+          <TabsTrigger value="search">{t('billing.searchTab')}</TabsTrigger>
+          <TabsTrigger value="payments">{t('billing.paymentsTab')}</TabsTrigger>
+          <TabsTrigger value="tierspayant">Tiers payant</TabsTrigger>
+          <TabsTrigger value="mycarenet">MyCareNet</TabsTrigger>
+          <span className="mx-1 h-5 w-px bg-border flex-shrink-0" />
+          <TabsTrigger value="dashboard">{t('billing.revenue')}</TabsTrigger>
+          <TabsTrigger value="comptable">Export comptable</TabsTrigger>
+          <TabsTrigger value="settings">{t('billing.config')}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="pending" className="mt-4">
