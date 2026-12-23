@@ -54,7 +54,7 @@ export default function GenericAlternatives({ medication, onSelectAlternative })
               return (
                 <div
                   key={alt.id}
-                  className="flex items-center justify-between p-3 bg-white rounded-lg border border-green-200"
+                  className="flex items-center justify-between gap-3 p-3 bg-white rounded-lg border border-green-200"
                 >
                   <div className="flex-1">
                     <p className="font-semibold text-sm text-green-900">{alt.product_name}</p>

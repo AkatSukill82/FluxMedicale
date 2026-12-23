@@ -191,7 +191,7 @@ export default function MutuelleConventionsManager() {
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-between items-center">
+      <div className="flex flex-wrap justify-between items-center gap-3">
         <h3 className="text-lg font-semibold">Conventions Mutuelles</h3>
         {canManage && (
           <Button onClick={() => setShowModal(true)}>
@@ -216,7 +216,7 @@ export default function MutuelleConventionsManager() {
           {conventions.map((convention) => (
             <Card key={convention.id} className={!convention.actif ? 'opacity-60' : ''}>
               <CardHeader className="pb-2">
-                <div className="flex items-start justify-between">
+                <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="flex items-center gap-2">
                     <Building2 className="w-5 h-5 text-blue-600" />
                     <div>
@@ -359,7 +359,7 @@ export default function MutuelleConventionsManager() {
                 <Percent className="w-4 h-4" />
                 Taux de remboursement
               </Label>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div>
                   <Label className="text-xs">Standard</Label>
                   <Input

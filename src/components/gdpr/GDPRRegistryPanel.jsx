@@ -4,7 +4,7 @@ import { Shield } from 'lucide-react';
 
 export default function GDPRRegistry() {
   return (
-    <div className="p-6">
+    <div>
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">

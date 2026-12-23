@@ -138,7 +138,7 @@ export default function DosageScheduler({ medication, onChange }) {
           </div>
         </div>
 
-        <div className="grid grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {MOMENTS.map(moment => {
             const Icon = moment.icon;
             const count = schedule[moment.id] || 0;

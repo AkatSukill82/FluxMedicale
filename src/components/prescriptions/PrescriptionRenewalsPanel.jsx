@@ -204,8 +204,8 @@ export default function PrescriptionRenewals() {
       {/* Stats */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
+          <CardContent className="p-5">
+            <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-sm font-medium text-muted-foreground">En attente</p>
                 <p className="text-2xl font-bold text-foreground">{pendingRequests.length}</p>
@@ -215,8 +215,8 @@ export default function PrescriptionRenewals() {
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
+          <CardContent className="p-5">
+            <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-sm font-medium text-muted-foreground">Approuvés</p>
                 <p className="text-2xl font-bold text-foreground">
@@ -228,8 +228,8 @@ export default function PrescriptionRenewals() {
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
+          <CardContent className="p-5">
+            <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-sm font-medium text-muted-foreground">Refusés</p>
                 <p className="text-2xl font-bold text-foreground">
@@ -241,8 +241,8 @@ export default function PrescriptionRenewals() {
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
+          <CardContent className="p-5">
+            <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-sm font-medium text-muted-foreground">Jugées approuvables par l'IA</p>
                 <p className="text-2xl font-bold text-foreground">
@@ -284,10 +284,10 @@ export default function PrescriptionRenewals() {
             <div className="space-y-4">
               {pendingRequests.map((request) => (
                 <Card key={request.id} className="border-2">
-                  <CardContent className="p-6">
-                    <div className="flex items-start justify-between mb-4">
+                  <CardContent className="p-5">
+                    <div className="flex items-start justify-between gap-3 mb-4">
                       <div className="flex items-start gap-4">
-                        <div className="w-12 h-12 bg-primary/10 rounded-full flex items-center justify-center">
+                        <div className="w-12 h-12 shrink-0 bg-primary/10 rounded-full flex items-center justify-center">
                           <Pill className="w-6 h-6 text-primary" />
                         </div>
                         <div>
@@ -315,7 +315,7 @@ export default function PrescriptionRenewals() {
                       <div className="space-y-2">
                         {(request.medications || []).map((med, idx) => (
                           <div key={idx} className="bg-muted p-3 rounded-lg">
-                            <div className="flex items-center justify-between">
+                            <div className="flex items-center justify-between gap-3">
                               <span className="font-medium">{med.nom_produit}</span>
                               <span className="text-sm text-muted-foreground">{med.posologie_actuelle}</span>
                             </div>
@@ -330,7 +330,7 @@ export default function PrescriptionRenewals() {
                     {/* Analyse IA */}
                     {request.ai_analysis && (
                       <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-lg mb-4">
-                        <div className="flex items-center gap-2 mb-3">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-3">
                           <Brain className="w-5 h-5 text-blue-600" />
                           <h5 className="font-semibold text-blue-900 dark:text-blue-100">Analyse IA</h5>
                           {Number.isFinite(request.ai_analysis.confidence_level) && (
@@ -525,7 +525,7 @@ export default function PrescriptionRenewals() {
           <CardContent>
             <div className="space-y-2">
               {processedRequests.slice(0, 10).map((request) => (
-                <div key={request.id} className="flex items-center justify-between p-3 bg-muted rounded-lg">
+                <div key={request.id} className="flex items-center justify-between gap-3 p-3 bg-muted rounded-lg">
                   <div>
                     <p className="font-medium">{getPatientName(request.patient_id)}</p>
                     <p className="text-sm text-muted-foreground">

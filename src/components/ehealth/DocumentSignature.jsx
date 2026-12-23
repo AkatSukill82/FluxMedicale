@@ -140,7 +140,7 @@ export default function DocumentSignature({
                   }
                 }}
               >
-                <CardContent className="p-6">
+                <CardContent className="p-5">
                   <div className="flex items-start gap-4">
                     <div className="w-12 h-12 bg-pink-500 rounded-xl flex items-center justify-center flex-shrink-0">
                       <Smartphone className="w-6 h-6 text-white" />
@@ -172,7 +172,7 @@ export default function DocumentSignature({
                   }
                 }}
               >
-                <CardContent className="p-6">
+                <CardContent className="p-5">
                   <div className="flex items-start gap-4">
                     <div className="w-12 h-12 bg-blue-600 rounded-xl flex items-center justify-center flex-shrink-0">
                       <CreditCard className="w-6 h-6 text-white" />
@@ -196,9 +196,9 @@ export default function DocumentSignature({
           {/* Processus de signature */}
           {signMethod === 'ITSME' && !signatureStatus && (
             <Card className="border-pink-200 bg-pink-50">
-              <CardContent className="p-6">
+              <CardContent className="p-5">
                 <div className="text-center space-y-4">
-                  <div className="w-16 h-16 bg-pink-500 rounded-full flex items-center justify-center mx-auto">
+                  <div className="w-16 h-16 shrink-0 bg-pink-500 rounded-full flex items-center justify-center mx-auto">
                     <Smartphone className="w-8 h-8 text-white" />
                   </div>
                   <div>
@@ -232,9 +232,9 @@ export default function DocumentSignature({
 
           {signMethod === 'EID' && !signatureStatus && (
             <Card className="border-blue-200 bg-blue-50">
-              <CardContent className="p-6">
+              <CardContent className="p-5">
                 <div className="text-center space-y-4">
-                  <div className="w-16 h-16 bg-blue-600 rounded-full flex items-center justify-center mx-auto">
+                  <div className="w-16 h-16 shrink-0 bg-blue-600 rounded-full flex items-center justify-center mx-auto">
                     <CreditCard className="w-8 h-8 text-white" />
                   </div>
                   <div>

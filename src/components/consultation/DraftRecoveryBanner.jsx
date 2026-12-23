@@ -15,7 +15,7 @@ export default function DraftRecoveryBanner({ draftData, onRestore, onDiscard })
   return (
     <Alert className="border-amber-400 bg-amber-50 mx-6 mt-4">
       <RotateCcw className="w-4 h-4 text-amber-600" />
-      <AlertDescription className="flex items-center justify-between w-full">
+      <AlertDescription className="flex items-center justify-between gap-3 w-full">
         <span className="text-sm text-amber-900">
           <strong>Brouillon récupéré</strong> — Consultation non terminée du {savedAt}.
           {draftData.consultationData?.motif && (

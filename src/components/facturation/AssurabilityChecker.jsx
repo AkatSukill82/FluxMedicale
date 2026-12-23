@@ -195,7 +195,7 @@ export default function AssurabilityChecker({
                   <div className="space-y-3 mt-3">
                     {result.errors.map((error, idx) => (
                       <div key={idx} className="bg-white rounded-lg p-3 border border-orange-200">
-                        <div className="flex items-start justify-between mb-2">
+                        <div className="flex items-start justify-between gap-3 mb-2">
                           <div>
                             <Badge variant="outline" className="font-mono text-xs mb-1">
                               {error.code}

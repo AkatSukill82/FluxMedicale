@@ -95,7 +95,7 @@ export default function ReportTemplatesManager() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold">Modèles de rapports</h2>
           <p className="text-sm text-muted-foreground">Créez et gérez vos modèles personnalisés</p>
@@ -126,7 +126,7 @@ export default function ReportTemplatesManager() {
           {templates.map(template => (
             <Card key={template.id} className={template.is_default ? 'border-blue-300 bg-blue-50' : ''}>
               <CardHeader className="pb-2">
-                <div className="flex items-start justify-between">
+                <div className="flex items-start justify-between gap-3">
                   <div>
                     <CardTitle className="text-base flex items-center gap-2">
                       {template.name}
@@ -300,7 +300,7 @@ function TemplateFormDialog({ isOpen, onClose, template }) {
             <Label>Sections du rapport</Label>
             <div className="border rounded-lg p-3 space-y-2">
               {formData.sections.map(section => (
-                <div key={section.id} className="flex items-center justify-between p-2 bg-slate-50 rounded">
+                <div key={section.id} className="flex items-center justify-between gap-3 p-2 bg-slate-50 rounded">
                   <div className="flex items-center gap-2">
                     <GripVertical className="w-4 h-4 text-slate-400" />
                     <span className="text-sm">{iconeSection(section)}</span>
@@ -354,21 +354,21 @@ function TemplateFormDialog({ isOpen, onClose, template }) {
 
           {/* Options */}
           <div className="space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <Label>Inclure le logo</Label>
               <Switch
                 checked={formData.include_logo}
                 onCheckedChange={v => setFormData({ ...formData, include_logo: v })}
               />
             </div>
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <Label>Inclure la signature</Label>
               <Switch
                 checked={formData.include_signature}
                 onCheckedChange={v => setFormData({ ...formData, include_signature: v })}
               />
             </div>
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <Label>Définir par défaut</Label>
               <Switch
                 checked={formData.is_default}

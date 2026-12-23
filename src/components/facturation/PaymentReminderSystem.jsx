@@ -299,7 +299,7 @@ export default function PaymentReminderSystem() {
         </TabsList>
 
         <TabsContent value="reminders" className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <h3 className="font-semibold">Historique des relances</h3>
             <Button
               onClick={() => scheduleMutation.mutate()}
@@ -318,7 +318,7 @@ export default function PaymentReminderSystem() {
           {reminders.map(reminder => (
             <Card key={reminder.id}>
               <CardContent className="p-4">
-                <div className="flex items-start justify-between">
+                <div className="flex items-start justify-between gap-3">
                   <div className="flex-1">
                     <div className="flex items-center gap-2 mb-2">
                       <Badge>{reminderTypeLabels[reminder.reminder_type]}</Badge>
@@ -362,7 +362,7 @@ export default function PaymentReminderSystem() {
         </TabsContent>
 
         <TabsContent value="overdue" className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-3">
             <h3 className="font-semibold">Factures en retard</h3>
           </div>
           
@@ -378,9 +378,9 @@ export default function PaymentReminderSystem() {
             return (
               <Card key={invoice.id}>
                 <CardContent className="p-4">
-                  <div className="flex items-start justify-between">
+                  <div className="flex items-start justify-between gap-3">
                     <div className="flex-1">
-                      <div className="flex items-center gap-2 mb-2">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-2">
                         <AlertTriangle className="w-5 h-5 text-orange-600" />
                         <span className="font-semibold">Facture {getInvoiceLabel(invoice)}</span>
                         <Badge variant="destructive">{daysOverdue} jours de retard</Badge>
@@ -414,7 +414,7 @@ export default function PaymentReminderSystem() {
         </TabsContent>
 
         <TabsContent value="templates" className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <h3 className="font-semibold">Modèles d'emails de relance</h3>
             {canManageTemplates && (
               <Button onClick={() => setShowTemplateDialog(true)}>
@@ -430,9 +430,9 @@ export default function PaymentReminderSystem() {
           ].map(template => (
             <Card key={template.id || template.reminder_type}>
               <CardContent className="p-4">
-                <div className="flex items-start justify-between">
+                <div className="flex items-start justify-between gap-3">
                   <div className="flex-1">
-                    <div className="flex items-center gap-2 mb-2">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-2">
                       <h4 className="font-semibold">{template.name}</h4>
                       <Badge>{reminderTypeLabels[template.reminder_type]}</Badge>
                       {template.is_active && <Badge variant="outline">Actif</Badge>}

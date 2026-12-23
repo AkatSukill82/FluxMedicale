@@ -307,7 +307,7 @@ export default function TreatmentPlanForm({ isOpen, onClose, patient = null, pla
               <Card key={step.id} className="bg-slate-50">
                 <CardContent className="p-3 flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <span className="w-6 h-6 rounded-full bg-blue-600 text-white text-xs flex items-center justify-center">
+                    <span className="w-6 h-6 shrink-0 rounded-full bg-blue-600 text-white text-xs flex items-center justify-center">
                       {idx + 1}
                     </span>
                     <div>

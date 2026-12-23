@@ -208,7 +208,7 @@ export default function EHealthDocumentSender({ patient }) {
     <>
       <Card>
         <CardHeader className="pb-3">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <CardTitle className="flex items-center gap-2 text-base">
               <Mail className="w-5 h-5 text-cyan-600" />
               Envoi eHealthBox

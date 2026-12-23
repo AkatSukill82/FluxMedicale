@@ -103,7 +103,7 @@ export default function DashboardWidgetManager({ config, toggleWidget, reorderWi
       </DialogTrigger>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="flex items-center justify-between">
+          <DialogTitle className="flex items-center justify-between gap-3">
             Personnaliser le tableau de bord
             <Button variant="ghost" size="sm" onClick={resetToDefault} className="text-muted-foreground">
               <RotateCcw className="w-4 h-4 mr-2" />
@@ -142,7 +142,7 @@ export default function DashboardWidgetManager({ config, toggleWidget, reorderWi
                               <GripVertical className="w-5 h-5 text-muted-foreground" />
                             </div>
                             
-                            <div className="w-10 h-10 rounded-lg bg-background flex items-center justify-center border">
+                            <div className="w-10 h-10 shrink-0 rounded-lg bg-background flex items-center justify-center border">
                               {widget.icon}
                             </div>
                             

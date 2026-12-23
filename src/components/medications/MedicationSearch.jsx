@@ -174,7 +174,7 @@ export default function MedicationSearch({ onSelect, selectedMedications = [], s
 
   if (isLoading) {
     return (
-      <Card className="p-6 flex items-center justify-center gap-2 text-sm text-muted-foreground">
+      <Card className="p-5 flex items-center justify-center gap-2 text-sm text-muted-foreground">
         <Loader2 className="w-5 h-5 animate-spin" />
         Chargement des médicaments…
       </Card>
@@ -183,7 +183,7 @@ export default function MedicationSearch({ onSelect, selectedMedications = [], s
 
   if (isError) {
     return (
-      <Card className="p-6 bg-red-50 border-2 border-red-300">
+      <Card className="p-5 bg-red-50 border-2 border-red-300">
         <div className="flex items-center justify-between gap-3">
           <p className="text-sm text-red-900">La base des médicaments n'a pas pu être chargée.</p>
           <Button variant="outline" size="sm" onClick={() => refetch()}>Réessayer</Button>
@@ -195,7 +195,7 @@ export default function MedicationSearch({ onSelect, selectedMedications = [], s
   // Alerte si base vide
   if (drugs.length === 0) {
     return (
-      <Card className="p-6 bg-orange-50 border-2 border-orange-300">
+      <Card className="p-5 bg-orange-50 border-2 border-orange-300">
         <div className="flex items-start gap-3">
           <AlertCircle className="w-6 h-6 text-orange-600 flex-shrink-0 mt-1" />
           <div className="flex-1">
@@ -256,7 +256,7 @@ export default function MedicationSearch({ onSelect, selectedMedications = [], s
       {/* Filtres avancés */}
       {showFilters && (
         <Card className="p-4 bg-slate-50">
-          <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center justify-between gap-3 mb-3">
             <span className="text-sm font-semibold text-slate-700">Filtres avancés</span>
             {hasActiveFilters && (
               <Button variant="ghost" size="sm" onClick={clearFilters} className="text-xs h-7">
@@ -364,9 +364,9 @@ export default function MedicationSearch({ onSelect, selectedMedications = [], s
                           : 'hover:bg-blue-50 border border-transparent hover:border-blue-200'
                       }`}
                     >
-                      <div className="flex items-start justify-between">
+                      <div className="flex items-start justify-between gap-3">
                         <div className="flex-1">
-                          <div className="flex items-center gap-2 mb-1">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-1">
                             <Pill className="w-4 h-4 text-blue-600" />
                             <p className="font-semibold text-sm">{drug.product_name}</p>
                             {selected && <Badge variant="outline" className="text-xs">Déjà ajouté</Badge>}

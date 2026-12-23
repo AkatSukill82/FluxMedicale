@@ -13,7 +13,7 @@ export default function ModuleTests({ testResults, isRunningTests, onRunTests })
   return (
     <Card>
       <CardHeader>
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <CardTitle className="flex items-center gap-2">
             <Activity className="w-5 h-5 text-blue-600" />
             Tests de fonctionnement
@@ -66,7 +66,7 @@ export default function ModuleTests({ testResults, isRunningTests, onRunTests })
                     : 'border-red-200 bg-red-50'
                 }`}
               >
-                <div className="flex items-start justify-between mb-2">
+                <div className="flex items-start justify-between gap-3 mb-2">
                   <div className="flex items-center gap-3">
                     {result.success ? (
                       <CheckCircle2 className="w-5 h-5 text-green-600" />

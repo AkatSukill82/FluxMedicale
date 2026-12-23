@@ -110,7 +110,7 @@ export default function TreatmentPlanDetail({ plan, onBack, canEdit = false }) {
   return (
     <div className="space-y-4">
       {/* Header */}
-      <div className="flex items-start justify-between">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-4">
           <Button variant="ghost" size="icon" onClick={onBack} aria-label="Retour aux plans">
             <ArrowLeft className="w-5 h-5" />
@@ -138,7 +138,7 @@ export default function TreatmentPlanDetail({ plan, onBack, canEdit = false }) {
       {/* Progression globale */}
       <Card>
         <CardContent className="p-4">
-          <div className="flex items-center justify-between mb-2">
+          <div className="flex items-center justify-between gap-3 mb-2">
             <span className="text-sm font-medium">Progression globale</span>
             <span className="text-2xl font-bold">{plan.overall_progress || 0}%</span>
           </div>
@@ -173,7 +173,7 @@ export default function TreatmentPlanDetail({ plan, onBack, canEdit = false }) {
           {/* Objectifs */}
           <Card>
             <CardHeader className="pb-2">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <CardTitle className="text-base flex items-center gap-2">
                   <Target className="w-4 h-4" />
                   Objectifs ({plan.objectives?.length || 0})
@@ -192,7 +192,7 @@ export default function TreatmentPlanDetail({ plan, onBack, canEdit = false }) {
               ) : (
                 plan.objectives?.map(obj => (
                   <div key={obj.id} className="p-3 border rounded-lg">
-                    <div className="flex items-start justify-between">
+                    <div className="flex items-start justify-between gap-3">
                       <div className="flex-1">
                         <div className="flex items-center gap-2 mb-1">
                           <p className="font-medium">{obj.title}</p>
@@ -201,7 +201,7 @@ export default function TreatmentPlanDetail({ plan, onBack, canEdit = false }) {
                           </Badge>
                         </div>
                         {obj.target_value && (
-                          <div className="flex items-center gap-4 text-sm">
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
                             <span>Actuel: <strong>{obj.current_value ?? '-'}</strong></span>
                             <span>→</span>
                             <span>Cible: <strong>{obj.target_value} {obj.unit}</strong></span>
@@ -282,7 +282,7 @@ export default function TreatmentPlanDetail({ plan, onBack, canEdit = false }) {
           </Card>
         </TabsContent>
 
-        <TabsContent value="ai" className="mt-4">
+        <TabsContent value="ai">
           <AIFollowUpAssistant 
             plan={plan}
             progressEntries={progressEntries}
@@ -308,7 +308,7 @@ export default function TreatmentPlanDetail({ plan, onBack, canEdit = false }) {
           />
         </TabsContent>
 
-        <TabsContent value="progress" className="mt-4">
+        <TabsContent value="progress">
           <Card>
             <CardHeader>
               <CardTitle className="text-base">Historique des mesures</CardTitle>

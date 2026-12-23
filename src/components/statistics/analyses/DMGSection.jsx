@@ -68,7 +68,7 @@ export default function DMGSection({ dmgs, totalPatients }) {
                 const pct = totalPatients > 0 ? Math.round((item.value / totalPatients) * 100) : 0;
                 return (
                   <div key={i}>
-                    <div className="flex items-center justify-between mb-1">
+                    <div className="flex items-center justify-between gap-3 mb-1">
                       <div className="flex items-center gap-2">
                         <div className="w-3 h-3 rounded-full" style={{ backgroundColor: item.color }} />
                         <span className="text-sm">{item.label}</span>

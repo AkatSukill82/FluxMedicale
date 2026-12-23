@@ -122,7 +122,7 @@ export default function ConditionsChecklist({
           </div>
           <div className="space-y-1.5 pl-2 border-l-2 border-blue-200">
             {documents.map(doc => (
-              <div key={doc.id} className="flex items-center gap-2 p-2 rounded-lg bg-blue-50 border border-blue-100 text-sm">
+              <div key={doc.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 p-2 rounded-lg bg-blue-50 border border-blue-100 text-sm">
                 <Upload className="w-3.5 h-3.5 text-blue-500 flex-shrink-0" />
                 <span className="text-blue-900">{doc.text}</span>
                 {doc.required && <Badge className="bg-blue-600 text-[10px] px-1.5">Obligatoire</Badge>}

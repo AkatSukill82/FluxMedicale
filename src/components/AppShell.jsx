@@ -76,7 +76,7 @@ function Navigation({ user, collapsed, onNavigate, onLogout }) {
         {!collapsed && <span className="text-lg font-semibold text-white">FluxMed</span>}
       </div>
 
-      <nav aria-label="FluxMed" className="flex-1 space-y-5 overflow-y-auto px-3 py-2">
+      <nav aria-label="FluxMed" className="flex-1 space-y-4 overflow-y-auto px-3 py-2 [scrollbar-color:hsl(var(--sidebar-accent))_transparent]">
         {NAV_GROUPS.map((group) => {
           const items = group.items.filter((item) => isAdmin || !item.adminOnly);
           return (
@@ -92,7 +92,7 @@ function Navigation({ user, collapsed, onNavigate, onLogout }) {
                       aria-label={collapsed ? t(label) : undefined}
                       aria-current={isActive(path) ? 'page' : undefined}
                       className={cn(
-                        'flex h-10 items-center gap-3 rounded-md px-3 text-[15px] transition-colors hover:bg-sidebar-accent hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
+                        'flex h-10 items-center gap-3 rounded-md px-3 text-[15px] lg:h-9 transition-colors hover:bg-sidebar-accent hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
                         isActive(path) && 'bg-sidebar-accent font-semibold text-white',
                         collapsed && 'justify-center px-0'
                       )}

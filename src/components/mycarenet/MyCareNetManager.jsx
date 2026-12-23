@@ -280,7 +280,7 @@ export default function MyCareNetManager() {
         <TabsContent value="config" className="space-y-4">
           <Card>
             <CardHeader>
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-3">
                 <div>
                   <CardTitle className="flex items-center gap-2">
                     <Network className="w-5 h-5" />
@@ -340,7 +340,7 @@ export default function MyCareNetManager() {
                     return (
                       <div
                         key={service.id}
-                        className="flex items-center justify-between p-3 border rounded-lg"
+                        className="flex items-center justify-between gap-3 p-3 border rounded-lg"
                       >
                         <div className="flex items-center gap-3">
                           <Icon className="w-5 h-5 text-muted-foreground" />
@@ -360,7 +360,7 @@ export default function MyCareNetManager() {
                 </div>
               </div>
 
-              <div className="flex gap-3 pt-4 border-t">
+              <div className="flex flex-wrap gap-3 pt-4 border-t">
                 <Button onClick={handleSaveConfig} disabled={saveConfigMutation.isPending}>
                   {saveConfigMutation.isPending ? (
                     <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Sauvegarde...</>
@@ -416,7 +416,7 @@ export default function MyCareNetManager() {
                     return (
                       <Card key={service.id} className="border">
                         <CardContent className="p-4">
-                          <div className="flex items-center justify-between">
+                          <div className="flex items-center justify-between gap-3">
                             <div className="flex items-center gap-3">
                               <div className="p-2 rounded-lg bg-blue-50">
                                 <Icon className="w-5 h-5 text-blue-600" />
@@ -478,7 +478,7 @@ export default function MyCareNetManager() {
                       const service = MYCARENET_SERVICES.find(s => s.id === log.sync_type);
                       return (
                         <div key={log.id} className="p-4 border rounded-lg">
-                          <div className="flex items-center justify-between mb-2">
+                          <div className="flex items-center justify-between gap-3 mb-2">
                             <div className="flex items-center gap-2">
                               <Badge variant="outline">{service?.label || log.sync_type}</Badge>
                               {getStatusBadge(log.status)}
@@ -535,7 +535,7 @@ export default function MyCareNetManager() {
               <div className="space-y-4">
                 <div className="p-4 border rounded-lg">
                   <h3 className="font-semibold flex items-center gap-2 mb-2">
-                    <span className="w-6 h-6 rounded-full bg-blue-100 text-blue-800 flex items-center justify-center text-sm">1</span>
+                    <span className="w-6 h-6 shrink-0 rounded-full bg-blue-100 text-blue-800 flex items-center justify-center text-sm">1</span>
                     Prérequis techniques
                   </h3>
                   <ul className="text-sm text-muted-foreground space-y-1 ml-8">
@@ -548,7 +548,7 @@ export default function MyCareNetManager() {
 
                 <div className="p-4 border rounded-lg">
                   <h3 className="font-semibold flex items-center gap-2 mb-2">
-                    <span className="w-6 h-6 rounded-full bg-blue-100 text-blue-800 flex items-center justify-center text-sm">2</span>
+                    <span className="w-6 h-6 shrink-0 rounded-full bg-blue-100 text-blue-800 flex items-center justify-center text-sm">2</span>
                     Processus d'homologation
                   </h3>
                   <ul className="text-sm text-muted-foreground space-y-1 ml-8">
@@ -564,7 +564,7 @@ export default function MyCareNetManager() {
 
                 <div className="p-4 border rounded-lg">
                   <h3 className="font-semibold flex items-center gap-2 mb-2">
-                    <span className="w-6 h-6 rounded-full bg-blue-100 text-blue-800 flex items-center justify-center text-sm">3</span>
+                    <span className="w-6 h-6 shrink-0 rounded-full bg-blue-100 text-blue-800 flex items-center justify-center text-sm">3</span>
                     Services disponibles
                   </h3>
                   <div className="ml-8 space-y-2 text-sm">

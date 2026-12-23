@@ -153,7 +153,7 @@ export default function CareGoalsPanel({ patientId }) {
     <>
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <CardTitle className="flex items-center gap-2">
               <Target className="w-5 h-5" />
               Objectifs de Soins
@@ -186,7 +186,7 @@ export default function CareGoalsPanel({ patientId }) {
                   <div className="space-y-3">
                     {activeGoals.map(goal => (
                       <div key={goal.id} className="p-4 border rounded-lg space-y-3">
-                        <div className="flex items-start justify-between">
+                        <div className="flex items-start justify-between gap-3">
                           <div className="flex-1">
                             <h5 className="font-semibold">{goal.title}</h5>
                             {goal.description && (
@@ -218,7 +218,7 @@ export default function CareGoalsPanel({ patientId }) {
 
                         {goal.target_date && (
                           <div>
-                            <div className="flex items-center justify-between text-xs mb-1">
+                            <div className="flex items-center justify-between gap-3 text-xs mb-1">
                               <span>Échéance: {formatDate(goal.target_date)}</span>
                               <span title="Part du délai écoulée">{Math.round(calculateProgress(goal))}% du délai</span>
                             </div>
@@ -263,7 +263,7 @@ export default function CareGoalsPanel({ patientId }) {
                   <div className="space-y-2">
                     {achievedGoals.map(goal => (
                       <div key={goal.id} className="p-3 bg-green-50 border border-green-200 rounded-lg">
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-center justify-between gap-3">
                           <div>
                             <p className="font-medium text-green-900">{goal.title}</p>
                             {goal.achieved_at && (

@@ -144,7 +144,7 @@ export default function PayconiqQR({
 
   if (paymentStatus === 'confirmed') {
     return (
-      <Card className="p-6 bg-green-50 border-green-200 text-center">
+      <Card className="p-5 bg-green-50 border-green-200 text-center">
         <CheckCircle className="w-12 h-12 text-green-600 mx-auto mb-3" />
         <h3 className="text-lg font-bold text-green-900">Paiement reçu</h3>
         <p className="text-green-700 text-sm">{formatAmount(amount)} via Payconiq/Bancontact</p>
@@ -154,7 +154,7 @@ export default function PayconiqQR({
   }
 
   return (
-    <Card className="p-6 border-blue-200 bg-white">
+    <Card className="p-5 border-blue-200 bg-white">
       <div className="text-center space-y-4">
         {/* Header */}
         <div className="flex items-center justify-center gap-2">

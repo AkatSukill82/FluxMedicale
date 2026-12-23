@@ -148,8 +148,8 @@ export default function FacturationTab({ patient, onNewBilling }) {
       <PaymentHistory patient={patient} />
       {/* En-tête avec totaux */}
       <Card className="bg-blue-50 border-blue-200">
-        <CardContent className="p-6">
-          <div className="grid grid-cols-3 gap-6">
+        <CardContent className="p-5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
             <div>
               <div className="text-sm text-slate-600 mb-1">{t('billing.totalBilled')}</div>
               <div className="text-2xl font-bold text-slate-900">{formatEuros(totalFacture)}</div>
@@ -241,10 +241,10 @@ export default function FacturationTab({ patient, onNewBilling }) {
                 return (
                   <div 
                     key={invoice.id}
-                    className="flex items-center justify-between p-4 border rounded-lg hover:bg-slate-50 transition-colors"
+                    className="flex items-center justify-between gap-3 p-4 border rounded-lg hover:bg-slate-50 transition-colors"
                   >
                     <div className="flex items-center gap-4">
-                      <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
+                      <div className="w-12 h-12 shrink-0 bg-blue-100 rounded-lg flex items-center justify-center">
                         <CreditCard className="w-6 h-6 text-blue-600" />
                       </div>
                       <div>

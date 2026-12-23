@@ -55,7 +55,7 @@ export default function PathwayDetailView({ pathway, onBack }) {
                         </div>
                       </div>
                       <p className="text-xs text-muted-foreground">{step.description}</p>
-                      <div className="flex items-center gap-3 mt-2 text-xs text-muted-foreground">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-xs text-muted-foreground">
                         {step.recurring && (
                           <span className="flex items-center gap-1 text-blue-600">
                             <Repeat className="w-3 h-3" />

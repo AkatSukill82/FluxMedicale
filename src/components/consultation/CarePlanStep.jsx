@@ -173,7 +173,7 @@ export default function CarePlanStep({
 
       {/* Message "rien à prescrire" */}
       {activeCount === 0 && (
-        <Card className="p-6 text-center border-dashed bg-slate-50/50">
+        <Card className="p-5 text-center border-dashed bg-slate-50/50">
           <Stethoscope className="w-12 h-12 mx-auto mb-3 text-slate-300" />
           <p className="text-slate-500 font-medium">Aucune action planifiée</p>
           <p className="text-sm text-slate-400 mt-1">
@@ -286,7 +286,7 @@ function MedicationsSection({ patient, selectedMedications, onAdd, onRemove, onC
               <Card className="p-3">
                 <div className="flex items-start gap-3">
                   <div className="flex-1 space-y-2">
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <h3 className="font-bold">{med.product_name}</h3>
                         {med.substance_name && <p className="text-xs text-slate-600">{med.substance_name}</p>}

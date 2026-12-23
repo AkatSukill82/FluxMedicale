@@ -409,7 +409,7 @@ export default function Patients() {
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <nav aria-label="Dossier du patient" className="shrink-0 overflow-x-auto border-b bg-card lg:w-56 lg:overflow-y-auto lg:border-b-0 lg:border-r">
+        <nav aria-label="Dossier du patient" className="no-scrollbar shrink-0 overflow-x-auto border-b bg-card lg:w-56 lg:overflow-y-auto lg:border-b-0 lg:border-r lg:[scrollbar-width:thin]">
           <ul className="flex gap-1 p-2 lg:flex-col lg:p-3">
             {navItems.map(({ key, label, icon: Icon }) => {
               const isActive = currentTab === key;

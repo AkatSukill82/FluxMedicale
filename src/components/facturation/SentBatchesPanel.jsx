@@ -68,9 +68,9 @@ const TRIGGER_LABELS = {
         return (
           <Card key={batch.id} className="hover:shadow-sm transition-shadow">
             <CardContent className="p-4">
-              <div className="flex items-start justify-between">
-                <div className="flex items-start gap-3">
-                  <div className="w-10 h-10 bg-slate-100 rounded-lg flex items-center justify-center mt-0.5">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
+                <div className="flex min-w-0 items-start gap-3">
+                  <div className="w-10 h-10 shrink-0 bg-slate-100 rounded-lg flex items-center justify-center mt-0.5">
                     <Package className="w-5 h-5 text-slate-600" />
                   </div>
                   <div>
@@ -82,7 +82,7 @@ const TRIGGER_LABELS = {
                       </Badge>
                     </div>
                     <p className="text-sm font-semibold text-slate-900">{batch.oa_name}</p>
-                    <div className="flex items-center gap-4 mt-1 text-xs text-slate-500">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1 text-xs text-slate-500">
                       <span>{t('billing.invoicesCount', { count: batch.invoice_count })}</span>
                       <span>•</span>
                       <span>Total: <strong>{formatAmount(batch.total_amount)}</strong></span>
@@ -97,12 +97,12 @@ const TRIGGER_LABELS = {
                     </div>
                   </div>
                 </div>
-                <div className="text-right text-xs text-slate-500">
+                <div className="flex gap-3 pl-[52px] text-xs text-slate-500 sm:block sm:shrink-0 sm:pl-0 sm:text-right">
                   {batch.sent_at && (
                     <p>{formatDateSafe(batch.sent_at, "dd/MM/yyyy HH:mm", { locale: dateLocale })}</p>
                   )}
                   {batch.oa_code && (
-                    <p className="font-mono mt-1">OA: {batch.oa_code}</p>
+                    <p className="font-mono sm:mt-1">OA: {batch.oa_code}</p>
                   )}
                 </div>
               </div>

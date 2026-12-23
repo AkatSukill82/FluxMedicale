@@ -106,7 +106,7 @@ export default function ChapitreIV() {
     .sort((a, b) => getDaysLeft(a) - getDaysLeft(b));
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -130,7 +130,7 @@ export default function ChapitreIV() {
         <Card className="cursor-pointer" onClick={() => setStatusFilter('all')}>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-purple-100 flex items-center justify-center">
+              <div className="w-10 h-10 shrink-0 rounded-lg bg-purple-100 flex items-center justify-center">
                 <Shield className="w-5 h-5 text-purple-600" />
               </div>
               <div>
@@ -144,7 +144,7 @@ export default function ChapitreIV() {
         <Card className="cursor-pointer" onClick={() => setStatusFilter('open')}>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-blue-100 flex items-center justify-center">
+              <div className="w-10 h-10 shrink-0 rounded-lg bg-blue-100 flex items-center justify-center">
                 <Clock className="w-5 h-5 text-blue-600" />
               </div>
               <div>
@@ -158,7 +158,7 @@ export default function ChapitreIV() {
         <Card className="cursor-pointer" onClick={() => setStatusFilter('APPROVED')}>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-green-100 flex items-center justify-center">
+              <div className="w-10 h-10 shrink-0 rounded-lg bg-green-100 flex items-center justify-center">
                 <CheckCircle2 className="w-5 h-5 text-green-600" />
               </div>
               <div>
@@ -172,7 +172,7 @@ export default function ChapitreIV() {
         <Card className="cursor-pointer" onClick={() => setStatusFilter('REJECTED')}>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-red-100 flex items-center justify-center">
+              <div className="w-10 h-10 shrink-0 rounded-lg bg-red-100 flex items-center justify-center">
                 <XCircle className="w-5 h-5 text-red-600" />
               </div>
               <div>
@@ -189,7 +189,7 @@ export default function ChapitreIV() {
         >
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-orange-100 flex items-center justify-center">
+              <div className="w-10 h-10 shrink-0 rounded-lg bg-orange-100 flex items-center justify-center">
                 <AlertTriangle className="w-5 h-5 text-orange-600" />
               </div>
               <div>
@@ -301,9 +301,9 @@ export default function ChapitreIV() {
                 onClick={() => setSelectedRequest(request)}
               >
                 <CardContent className="p-4">
-                  <div className="flex items-start justify-between">
+                  <div className="flex items-start justify-between gap-3">
                     <div className="flex-1">
-                      <div className="flex items-center gap-2 mb-2">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-2">
                         <Pill className="w-4 h-4 text-purple-600" />
                         <span className="font-semibold">{request.medication_name || 'Médicament non précisé'}</span>
                         <Badge className={statusConfig.color}>

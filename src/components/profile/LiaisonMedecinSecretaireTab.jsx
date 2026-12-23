@@ -176,7 +176,7 @@ export default function LiaisonMedecinSecretaireTab({ user }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-lg font-semibold">Équipe & Stagiaires</h3>
           <p className="text-sm text-muted-foreground">Gérez vos secrétaires et stagiaires</p>
@@ -373,9 +373,9 @@ export default function LiaisonMedecinSecretaireTab({ user }) {
             {stagiaires.map((liaison) => (
               <Card key={liaison.id} className="border-blue-200 bg-blue-50/30">
                 <CardContent className="p-4">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-4">
-                      <div className="w-10 h-10 bg-blue-500 rounded-full flex items-center justify-center">
+                      <div className="w-10 h-10 shrink-0 bg-blue-500 rounded-full flex items-center justify-center">
                         <span className="text-white text-lg">🎓</span>
                       </div>
                       <div>
@@ -385,7 +385,7 @@ export default function LiaisonMedecinSecretaireTab({ user }) {
                           {getStatusBadge(liaison.statut)}
                         </div>
                         <p className="text-sm text-gray-500">{liaison.secretaire_email}</p>
-                        <div className="flex items-center gap-2 mt-1 text-xs text-gray-500">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1 text-xs text-gray-500">
                           {liaison.stagiaire_nihii && <span>NIHII: {liaison.stagiaire_nihii}</span>}
                           {liaison.universite && <span>• {liaison.universite}</span>}
                           {liaison.annee_stage && <span>• {liaison.annee_stage}{liaison.annee_stage === 1 ? "re" : "e"} année</span>}
@@ -438,9 +438,9 @@ export default function LiaisonMedecinSecretaireTab({ user }) {
             {secretaires.map((liaison) => (
               <Card key={liaison.id}>
                 <CardContent className="p-4">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-4">
-                      <div className="w-10 h-10 bg-slate-100 rounded-full flex items-center justify-center">
+                      <div className="w-10 h-10 shrink-0 bg-slate-100 rounded-full flex items-center justify-center">
                         <Users className="w-5 h-5 text-slate-600" />
                       </div>
                       <div>

@@ -138,7 +138,7 @@ export default function PrescriptionReminders({ patient }) {
   return (
     <Card>
       <CardHeader className="pb-3">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <CardTitle className="flex items-center gap-2 text-lg">
             <Bell className="w-5 h-5 text-blue-600" />
             Rappels ordonnances
@@ -186,7 +186,7 @@ export default function PrescriptionReminders({ patient }) {
                           <p className="font-medium text-sm truncate">
                             {reminder.medication_name}
                           </p>
-                          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                             <Badge variant="outline" className="text-xs">
                               {typeConfig.label}
                             </Badge>

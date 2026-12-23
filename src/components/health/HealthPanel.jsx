@@ -85,7 +85,7 @@ export default function HealthPage() {
           <h1 className="text-2xl font-semibold">Santé du système</h1>
           <p className="text-slate-600">Fonctionnement de l'application et état des connecteurs</p>
         </div>
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
           <Button 
             onClick={runAllTests} 
             disabled={isRunningTests}
@@ -117,8 +117,8 @@ export default function HealthPage() {
       {/* Vue d'ensemble */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
         <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
+          <CardContent className="p-5">
+            <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-sm font-medium text-slate-600">État Global</p>
                 <p className={`text-2xl font-bold ${overallStatus.color}`}>
@@ -133,8 +133,8 @@ export default function HealthPage() {
         </Card>
 
         <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
+          <CardContent className="p-5">
+            <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-sm font-medium text-slate-600">Modules opérationnels</p>
                 <p className="text-2xl font-bold text-slate-900">
@@ -147,8 +147,8 @@ export default function HealthPage() {
         </Card>
 
         <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
+          <CardContent className="p-5">
+            <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-sm font-medium text-slate-600">Tests Réussis</p>
                 <p className="text-2xl font-bold text-slate-900">
@@ -161,8 +161,8 @@ export default function HealthPage() {
         </Card>
 
         <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
+          <CardContent className="p-5">
+            <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-sm font-medium text-slate-600">Audit 24h</p>
                 <p className="text-2xl font-bold text-slate-900">{isLoading ? '…' : auditCount24h}</p>

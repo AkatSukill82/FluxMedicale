@@ -216,7 +216,7 @@ export default function QuickPrescription({ patient, isOpen, onClose, initialMed
         <div key={med.lineId} className="space-y-3">
           <Card>
             <CardContent className="p-4">
-              <div className="flex items-start justify-between mb-3">
+              <div className="flex items-start justify-between gap-3 mb-3">
                 <div>
                   <p className="font-semibold">{med.product_name}</p>
                   <p className="text-xs text-slate-600">
@@ -349,7 +349,7 @@ export default function QuickPrescription({ patient, isOpen, onClose, initialMed
     <Dialog open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-3">
             <DialogTitle className="flex items-center gap-2">
               <Pill className="w-5 h-5" />
               Prescription rapide
@@ -397,7 +397,7 @@ export default function QuickPrescription({ patient, isOpen, onClose, initialMed
                   >
                     <CardContent className="p-4">
                       <div className="flex items-start gap-4">
-                        <div className={`w-12 h-12 rounded-lg flex items-center justify-center ${template.color}`}>
+                        <div className={`w-12 h-12 shrink-0 rounded-lg flex items-center justify-center ${template.color}`}>
                           <Icon className="w-6 h-6" />
                         </div>
                         <div className="flex-1">

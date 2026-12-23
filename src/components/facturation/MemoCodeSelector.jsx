@@ -96,7 +96,7 @@ export default function MemoCodeSelector({ selectedMemoCodes, onSelect, onRemove
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <Package className="w-5 h-5 text-amber-600" />
           <Label className="text-base font-semibold">Frais fixes / Codes mémo</Label>

@@ -91,7 +91,7 @@ export default function BatchSendDialog({ groups, open, onOpenChange, onConfirm,
             </table>
 
             {/* Total général */}
-            <div className="flex items-center justify-between px-4 py-3 bg-blue-50 border-t-2 border-blue-200">
+            <div className="flex items-center justify-between gap-3 px-4 py-3 bg-blue-50 border-t-2 border-blue-200">
               <span className="font-bold text-blue-900 text-base">TOTAL</span>
               <div className="flex items-center gap-6">
                 <span className="text-sm text-blue-700">{t('billing.attestationsToSend', { count: totalInvoices })}</span>

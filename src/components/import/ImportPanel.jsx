@@ -52,7 +52,7 @@ export default function Import() {
   };
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -68,8 +68,8 @@ export default function Import() {
       {/* Statistiques rapides */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card>
-          <CardContent className="pt-6">
-            <div className="flex items-center justify-between">
+          <CardContent className="pt-5">
+            <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-sm text-slate-600">Total Imports</p>
                 <p className="text-3xl font-bold">{sessions.length}</p>
@@ -80,8 +80,8 @@ export default function Import() {
         </Card>
 
         <Card>
-          <CardContent className="pt-6">
-            <div className="flex items-center justify-between">
+          <CardContent className="pt-5">
+            <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-sm text-slate-600">Complétés</p>
                 <p className="text-3xl font-bold text-green-600">
@@ -94,8 +94,8 @@ export default function Import() {
         </Card>
 
         <Card>
-          <CardContent className="pt-6">
-            <div className="flex items-center justify-between">
+          <CardContent className="pt-5">
+            <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-sm text-slate-600">En attente</p>
                 <p className="text-3xl font-bold text-orange-600">
@@ -122,8 +122,8 @@ export default function Import() {
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="upload" className="mt-6">
-          <div className="max-w-3xl mx-auto">
+        <TabsContent value="upload">
+          <div className="max-w-3xl">
             <ImportUploader onImportComplete={handleImportComplete} />
             
             <Card className="mt-6 bg-slate-50 border-slate-200">
@@ -143,7 +143,7 @@ export default function Import() {
           </div>
         </TabsContent>
 
-        <TabsContent value="history" className="mt-6">
+        <TabsContent value="history">
           <Card>
             <CardHeader>
               <CardTitle>Historique des Imports</CardTitle>
@@ -160,9 +160,9 @@ export default function Import() {
                 <div className="space-y-3">
                   {sessions.map(session => (
                     <Card key={session.id} className="p-4 hover:bg-slate-50 transition-colors">
-                      <div className="flex items-start justify-between">
+                      <div className="flex items-start justify-between gap-3">
                         <div className="flex-1">
-                          <div className="flex items-center gap-2 mb-2">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-2">
                             <FileText className="w-5 h-5 text-slate-600" />
                             <h3 className="font-semibold">{session.file_name}</h3>
                             <Badge className={getStatusColor(session.status)}>
@@ -214,7 +214,7 @@ export default function Import() {
 
       {/* Info RGPD */}
       <Card className="bg-green-50 border-green-200">
-        <CardContent className="pt-6">
+        <CardContent className="pt-5">
           <div className="flex items-start gap-3">
             <Shield className="w-6 h-6 text-green-600 mt-1" />
             <div>

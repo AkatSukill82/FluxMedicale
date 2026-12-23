@@ -131,8 +131,8 @@ export default function ChapitreIVTab({ patient }) {
   return (
     <div className="space-y-4">
       {/* En-tête */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <Shield className="w-5 h-5 text-purple-600" />
           <h2 className="text-xl font-bold">{t('chapter4.title')}</h2>
           <Badge variant="outline">{allRequests.length}</Badge>
@@ -225,7 +225,7 @@ export default function ChapitreIVTab({ patient }) {
             return (
               <Card key={request.id} className="hover:shadow-md transition-shadow">
                 <CardContent className="p-4">
-                  <div className="flex items-start justify-between">
+                  <div className="flex items-start justify-between gap-3">
                     <div className="flex-1 cursor-pointer" onClick={() => setSelectedRequest(request)}>
                       {/* Médicament et statut */}
                       <div className="flex items-center gap-2 mb-2 flex-wrap">

@@ -116,21 +116,21 @@ export default function ParcoursPatient() {
       </div>
 
       <Tabs value={tab} onValueChange={setTab}>
-        <div className="flex items-center justify-between gap-3">
-          <TabsList>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <TabsList className="min-w-0 sm:flex-1">
             <TabsTrigger value="pathways" className="gap-1.5"><Route className="w-3.5 h-3.5" />Parcours ({pathways.length})</TabsTrigger>
             <TabsTrigger value="enrollments" className="gap-1.5">
               <Users className="w-3.5 h-3.5" />Inscriptions ({activeEnrollments.length})
               {overdueCount > 0 && <Badge className="bg-red-500 text-white text-[9px] ml-1">{overdueCount}</Badge>}
             </TabsTrigger>
           </TabsList>
-          <div className="relative w-56">
+          <div className="relative w-full shrink-0 sm:w-64">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
-            <Input className="pl-8 h-8 text-xs" aria-label="Rechercher un parcours" placeholder="Rechercher un parcours..." value={search} onChange={e => setSearch(e.target.value)} />
+            <Input className="pl-8" aria-label="Rechercher un parcours" placeholder="Rechercher un parcours..." value={search} onChange={e => setSearch(e.target.value)} />
           </div>
         </div>
 
-        <TabsContent value="pathways" className="mt-4">
+        <TabsContent value="pathways">
           {loadingPathways ? (
             <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin" /></div>
           ) : pathwaysError ? (
@@ -152,7 +152,7 @@ export default function ParcoursPatient() {
           )}
         </TabsContent>
 
-        <TabsContent value="enrollments" className="mt-4">
+        <TabsContent value="enrollments">
           {loadingEnrollments ? (
             <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin" /></div>
           ) : enrollmentsError ? (

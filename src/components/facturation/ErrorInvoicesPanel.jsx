@@ -66,7 +66,7 @@ export default function ErrorInvoicesPanel({ invoices, patients, isLoading }) {
     return (
       <Card className="border-dashed">
         <CardContent className="p-12 text-center">
-          <div className="w-16 h-16 rounded-full bg-green-100 flex items-center justify-center mx-auto mb-4">
+          <div className="w-16 h-16 shrink-0 rounded-full bg-green-100 flex items-center justify-center mx-auto mb-4">
             <RefreshCw className="w-8 h-8 text-green-500" />
           </div>
           <h3 className="font-semibold text-lg mb-1">{t('billing.noErrorInvoices')}</h3>
@@ -128,14 +128,14 @@ export default function ErrorInvoicesPanel({ invoices, patients, isLoading }) {
                   </div>
 
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-0.5">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-0.5">
                       <span className="font-semibold text-sm">{inv.patient_name || 'N/A'}</span>
                       <Badge className={`${sc.color} text-[10px]`}>{sc.label}</Badge>
                       {inv.oa_error_code && (
                         <Badge variant="outline" className="text-[10px] font-mono">{inv.oa_error_code}</Badge>
                       )}
                     </div>
-                    <div className="flex items-center gap-3 text-xs text-slate-500">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
                       <span>{formatDateSafe(inv.invoice_date)}</span>
                       <span>•</span>
                       <span>{inv.oa_name || '-'}</span>
@@ -153,7 +153,7 @@ export default function ErrorInvoicesPanel({ invoices, patients, isLoading }) {
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-1">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Button
                       size="sm"
                       variant="outline"

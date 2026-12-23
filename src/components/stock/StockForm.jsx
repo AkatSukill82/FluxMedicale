@@ -195,7 +195,7 @@ export default function StockForm({ isOpen, onClose, stock = null }) {
           </div>
 
           {/* Quantités */}
-          <div className="grid grid-cols-3 gap-4 pt-4 border-t">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t">
             <div className="space-y-2">
               <Label>Quantité en stock</Label>
               <Input

@@ -51,6 +51,11 @@
 @layer base {
   * {
     @apply border-border outline-ring/50;
+    scrollbar-width: thin;
+  }
+  /* Sous Windows, les barres par défaut (17 px, grises, avec flèches) mangent les marges. */
+  html {
+    scrollbar-color: hsl(var(--input)) transparent;
   }
   body {
     @apply bg-background text-foreground;
@@ -68,6 +73,15 @@
   table, time, .tabular {
     font-variant-numeric: tabular-nums;
   }
+  /* Libellé posé juste au-dessus de son champ : même écart partout, sauf si le parent l'espace déjà. */
+  :where(div:not([class*='space-y'], [class*='flex'], [class*='gap-']) > label:has(+ :is(input:not([type='checkbox'], [type='radio']), textarea, select, [role='combobox'], div:has(> :is(input, [role='combobox']))))) {
+    display: block;
+    margin-bottom: 0.5rem;
+  }
+  /* Une icône garde sa taille quand le texte voisin manque de place. */
+  .lucide {
+    flex-shrink: 0;
+  }
   button, [role='button'], [role='tab'] {
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
@@ -78,5 +92,14 @@
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
     }
+  }
+}
+
+@layer utilities {
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
   }
 }

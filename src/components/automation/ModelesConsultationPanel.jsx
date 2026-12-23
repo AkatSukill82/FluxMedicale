@@ -107,7 +107,7 @@ export default function ModelesConsultation() {
   const customCount = userTemplates.length;
 
   return (
-    <div className="max-w-6xl mx-auto space-y-6">
+    <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
@@ -127,8 +127,8 @@ export default function ModelesConsultation() {
       {/* Search & Filters */}
       <Card>
         <CardContent className="p-4">
-          <div className="flex flex-col sm:flex-row gap-3">
-            <div className="relative flex-1">
+          <div className="space-y-3">
+            <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
               <Input
                 placeholder="Rechercher un modèle (ex: grippe, diabète, pédiatrie)..."
@@ -182,7 +182,7 @@ export default function ModelesConsultation() {
                 className="cursor-pointer py-4"
                 onClick={() => toggleCategory(category)}
               >
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-3">
                   <CardTitle className="text-base flex items-center gap-2">
                     <FileText className="w-4 h-4 text-blue-600" />
                     {category}
@@ -246,7 +246,7 @@ export default function ModelesConsultation() {
 function TemplateCard({ template, onPreview, onEdit, onDuplicate, onDelete }) {
   return (
     <div className="border rounded-lg p-4 hover:border-blue-300 hover:shadow-sm transition-all group">
-      <div className="flex items-start justify-between mb-2">
+      <div className="flex items-start justify-between gap-3 mb-2">
         <div className="flex items-center gap-2 flex-1 min-w-0">
           <Stethoscope className="w-4 h-4 text-blue-600 flex-shrink-0" />
           <h4 className="font-medium text-sm truncate">{template.name}</h4>

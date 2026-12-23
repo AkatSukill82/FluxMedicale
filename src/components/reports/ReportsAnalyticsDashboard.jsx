@@ -198,7 +198,7 @@ export default function ReportsAnalyticsDashboard() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold flex items-center gap-2">
             <Activity className="w-5 h-5 text-blue-600" />
@@ -207,7 +207,7 @@ export default function ReportsAnalyticsDashboard() {
           <p className="text-sm text-muted-foreground">Vue d'ensemble des tendances médicales</p>
         </div>
         <Select value={periodMonths} onValueChange={setPeriodMonths}>
-          <SelectTrigger className="w-40">
+          <SelectTrigger className="w-48">
             <Calendar className="w-4 h-4 mr-2" />
             <SelectValue />
           </SelectTrigger>
@@ -224,7 +224,7 @@ export default function ReportsAnalyticsDashboard() {
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-blue-100 flex items-center justify-center">
+              <div className="w-10 h-10 shrink-0 rounded-lg bg-blue-100 flex items-center justify-center">
                 <Stethoscope className="w-5 h-5 text-blue-600" />
               </div>
               <div>
@@ -238,7 +238,7 @@ export default function ReportsAnalyticsDashboard() {
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-green-100 flex items-center justify-center">
+              <div className="w-10 h-10 shrink-0 rounded-lg bg-green-100 flex items-center justify-center">
                 <Pill className="w-5 h-5 text-green-600" />
               </div>
               <div>
@@ -252,7 +252,7 @@ export default function ReportsAnalyticsDashboard() {
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-purple-100 flex items-center justify-center">
+              <div className="w-10 h-10 shrink-0 rounded-lg bg-purple-100 flex items-center justify-center">
                 <Users className="w-5 h-5 text-purple-600" />
               </div>
               <div>
@@ -266,7 +266,7 @@ export default function ReportsAnalyticsDashboard() {
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-orange-100 flex items-center justify-center">
+              <div className="w-10 h-10 shrink-0 rounded-lg bg-orange-100 flex items-center justify-center">
                 <Target className="w-5 h-5 text-orange-600" />
               </div>
               <div>

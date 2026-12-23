@@ -267,7 +267,7 @@ export default function EPrescriptionViewer({
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-3xl max-h-[90vh] overflow-hidden flex flex-col">
         <DialogHeader>
-          <div className="flex items-start justify-between">
+          <div className="flex items-start justify-between gap-3">
             <div>
               <DialogTitle className="text-xl flex items-center gap-2">
                 <Pill className="w-5 h-5 text-blue-600" />
@@ -387,7 +387,7 @@ export default function EPrescriptionViewer({
                 {prescription.medicaments?.map((med, idx) => (
                   <Card key={idx}>
                     <CardContent className="p-4">
-                      <div className="flex items-start justify-between">
+                      <div className="flex items-start justify-between gap-3">
                         <div>
                           <h5 className="font-semibold">
                             {med.nom} {med.dosage}

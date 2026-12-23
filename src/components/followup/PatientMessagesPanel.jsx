@@ -81,7 +81,7 @@ export default function PatientMessagesPanel({ patientId, patientName = '', canE
   return (
     <div className="space-y-4">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-3">
         <div className="relative flex-1 max-w-sm">
           <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400 w-4 h-4" />
           <Input
@@ -174,7 +174,7 @@ export default function PatientMessagesPanel({ patientId, patientName = '', canE
           {selectedMessage ? (
             <>
               <CardHeader className="pb-2 border-b">
-                <div className="flex items-start justify-between">
+                <div className="flex items-start justify-between gap-3">
                   <div>
                     <CardTitle className="text-base">{selectedMessage.subject || 'Sans sujet'}</CardTitle>
                     <p className="text-sm text-muted-foreground mt-1">

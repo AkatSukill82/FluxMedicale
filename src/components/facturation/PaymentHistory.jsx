@@ -64,7 +64,7 @@ export default function PaymentHistory({ patient }) {
   if (isLoading) {
     return (
       <Card>
-        <CardContent className="p-6 text-center">
+        <CardContent className="p-5 text-center">
           <p className="text-muted-foreground">{t('billing.loadingHistory')}</p>
         </CardContent>
       </Card>
@@ -115,10 +115,10 @@ export default function PaymentHistory({ patient }) {
               {payments.map(payment => (
                 <div
                   key={payment.id}
-                  className="flex items-center justify-between p-4 border rounded-lg hover:bg-slate-50"
+                  className="flex items-center justify-between gap-3 p-4 border rounded-lg hover:bg-slate-50"
                 >
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-full bg-green-100 flex items-center justify-center text-green-600">
+                    <div className="w-10 h-10 shrink-0 rounded-full bg-green-100 flex items-center justify-center text-green-600">
                       {getPaymentIcon(payment.payment_method)}
                     </div>
                     <div>
@@ -164,10 +164,10 @@ export default function PaymentHistory({ patient }) {
               {creditNotes.map(cn => (
                 <div
                   key={cn.id}
-                  className="flex items-center justify-between p-4 border rounded-lg hover:bg-slate-50"
+                  className="flex items-center justify-between gap-3 p-4 border rounded-lg hover:bg-slate-50"
                 >
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center text-blue-600">
+                    <div className="w-10 h-10 shrink-0 rounded-full bg-blue-100 flex items-center justify-center text-blue-600">
                       <FileText className="w-4 h-4" />
                     </div>
                     <div>

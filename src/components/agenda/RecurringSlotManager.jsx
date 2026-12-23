@@ -84,7 +84,7 @@ export default function RecurringSlotManager({ onSave, onClose, praticien }) {
         {/* Formulaire d'ajout */}
         <div className="p-4 border rounded-lg bg-slate-50">
           <h3 className="font-semibold mb-4">Ajouter un créneau récurrent</h3>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <Label>Jour de la semaine</Label>
               <Select value={newSlot.dayOfWeek} onValueChange={(v) => setNewSlot({...newSlot, dayOfWeek: v})}>
@@ -153,7 +153,7 @@ export default function RecurringSlotManager({ onSave, onClose, praticien }) {
             {slots.map(slot => {
               const day = daysOfWeek.find(d => d.value === slot.dayOfWeek);
               return (
-                <div key={slot.id} className="flex items-center justify-between p-3 border rounded-lg bg-white">
+                <div key={slot.id} className="flex items-center justify-between gap-3 p-3 border rounded-lg bg-white">
                   <div className="flex items-center gap-3">
                     <Clock className="w-4 h-4 text-slate-500" />
                     <div>

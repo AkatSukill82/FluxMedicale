@@ -234,9 +234,9 @@ export default function RapportsMedicaux() {
           {filteredReports.map((report) => (
             <Card key={report.id} className="hover:shadow-md transition-shadow">
               <CardContent className="p-4">
-                <div className="flex items-start justify-between">
+                <div className="flex items-start justify-between gap-3">
                   <div className="flex-1">
-                    <div className="flex items-center gap-2 mb-2">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-2">
                       <h3 className="font-semibold text-gray-900">
                         {report.title}
                       </h3>
@@ -247,7 +247,7 @@ export default function RapportsMedicaux() {
                         {(STATUS_BADGES[report.statut] || STATUS_BADGES.brouillon).label}
                       </Badge>
                     </div>
-                    <div className="flex items-center gap-4 text-sm text-gray-500">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-500">
                       <span className="flex items-center gap-1">
                         <User className="w-4 h-4" />
                         {report.patient_name || "Patient non lié"}
@@ -334,11 +334,11 @@ export default function RapportsMedicaux() {
 
         </TabsContent>
 
-        <TabsContent value="templates" className="mt-4">
+        <TabsContent value="templates">
           <ReportTemplatesManager />
         </TabsContent>
 
-        <TabsContent value="analytics" className="mt-4">
+        <TabsContent value="analytics">
           <ReportsAnalyticsDashboard />
         </TabsContent>
       </Tabs>

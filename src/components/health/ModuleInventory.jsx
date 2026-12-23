@@ -53,7 +53,7 @@ export default function ModuleInventory({ moduleStatuses }) {
         <div className="space-y-4">
           {Object.entries(moduleStatuses).map(([moduleKey, module]) => {
             return (
-              <div key={moduleKey} className="flex items-center justify-between p-4 border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors">
+              <div key={moduleKey} className="flex items-center justify-between gap-3 p-4 border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors">
                 <div className="flex-1">
                   <div className="flex items-center gap-3 mb-1">
                     <h4 className="font-semibold text-slate-900">{module.name}</h4>

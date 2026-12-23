@@ -31,7 +31,7 @@ function AlertSection({ title, icon: Icon, items, color, actionLabel, onAction, 
         {items.map(item => (
           <div
             key={item.id}
-            className="flex items-center justify-between p-2 bg-slate-50 rounded"
+            className="flex items-center justify-between gap-3 p-2 bg-slate-50 rounded"
           >
             <div>
               <p className="font-medium text-sm">{item.product_name}</p>

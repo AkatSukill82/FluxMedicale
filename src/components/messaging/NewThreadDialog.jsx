@@ -304,7 +304,7 @@ export default function NewThreadDialog({
                     if (membersInList.length === 0) return null;
                     return (
                       <div key={cabinet.id}>
-                        <div className="flex items-center justify-between px-2 py-1.5 mt-1">
+                        <div className="flex items-center justify-between gap-3 px-2 py-1.5 mt-1">
                           <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
                             <Building2 className="w-3.5 h-3.5" />
                             {cabinet.nom}
@@ -358,7 +358,7 @@ export default function NewThreadDialog({
           </ScrollArea>
 
           {/* Urgent */}
-          <div className="flex items-center justify-between p-3 bg-slate-50 rounded-lg">
+          <div className="flex items-center justify-between gap-3 p-3 bg-slate-50 rounded-lg">
             <div className="flex items-center gap-2">
               <AlertCircle className="w-4 h-4 text-red-500" />
               <span className="text-sm font-medium">Marquer comme urgent</span>

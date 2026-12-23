@@ -71,7 +71,7 @@ export default function OAErrorExplainer({ errorCode, errorMessage, compact = fa
           }`}
         >
           {/* En-tête */}
-          <div className="flex items-start justify-between">
+          <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-2">
               {severityIcon[exp.severity]}
               <div>

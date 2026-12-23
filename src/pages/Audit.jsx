@@ -114,7 +114,7 @@ export default function AuditPage() {
           <TabsTrigger value="sante">Santé système</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="main" className="mt-4">
+        <TabsContent value="main">
           <div className="space-y-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -303,15 +303,15 @@ export default function AuditPage() {
 </div>
         </TabsContent>
 
-        <TabsContent value="securite" className="mt-4">
+        <TabsContent value="securite">
           <AuditSecurityPanel />
         </TabsContent>
 
-        <TabsContent value="rgpd" className="mt-4">
+        <TabsContent value="rgpd">
           <GDPRRegistryPanel />
         </TabsContent>
 
-        <TabsContent value="sante" className="mt-4">
+        <TabsContent value="sante">
           <HealthPanel />
         </TabsContent>
       </Tabs>

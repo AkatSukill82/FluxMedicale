@@ -170,7 +170,7 @@ export default function ETarification({ patient, codes, onTariffResult, isConven
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <Shield className="w-5 h-5 text-blue-600" />
           <span className="font-semibold text-sm">eTarification MyCareNet</span>
@@ -217,7 +217,7 @@ export default function ETarification({ patient, codes, onTariffResult, isConven
         <div className="space-y-2">
           {tariffResults.map(result => (
             <Card key={result.code} className={`p-3 ${result.changed ? 'border-blue-300 bg-blue-50/50' : 'bg-slate-50'}`}>
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
                   {result.changed ? (
                     <AlertTriangle className="w-4 h-4 text-blue-600" />
@@ -226,7 +226,7 @@ export default function ETarification({ patient, codes, onTariffResult, isConven
                   )}
                   <span className="font-mono text-sm font-semibold">{result.code}</span>
                 </div>
-                <div className="flex items-center gap-4 text-sm">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
                   <span>Honoraire: <strong>{formatAmount(result.tarif_honoraire)}</strong></span>
                   <span className="text-green-600">Mutuelle: <strong>{formatAmount(result.tarif_remboursement)}</strong></span>
                   <span className="text-orange-600">Patient: <strong>{formatAmount(result.tarif_patient)}</strong></span>

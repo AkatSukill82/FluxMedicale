@@ -133,11 +133,11 @@ export default function StockDashboard() {
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="overview" className="mt-4">
+        <TabsContent value="overview">
           <StockList stocks={stocks} isLoading={isLoading} />
         </TabsContent>
 
-        <TabsContent value="alerts" className="mt-4">
+        <TabsContent value="alerts">
           <StockAlerts 
             lowStock={stats.lowStock}
             outOfStock={stats.outOfStock}
@@ -147,7 +147,7 @@ export default function StockDashboard() {
           />
         </TabsContent>
 
-        <TabsContent value="orders" className="mt-4">
+        <TabsContent value="orders">
           <StockOrders
             stocks={stocks}
             productToOrder={productToOrder}
@@ -155,7 +155,7 @@ export default function StockDashboard() {
           />
         </TabsContent>
 
-        <TabsContent value="movements" className="mt-4">
+        <TabsContent value="movements">
           <StockMovements />
         </TabsContent>
       </Tabs>

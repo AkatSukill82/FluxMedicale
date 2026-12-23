@@ -95,9 +95,9 @@ export default function NomenSearch({ onSelect, selectedCodes = [] }) {
                         : 'hover:bg-muted'
                     }`}
                   >
-                    <div className="flex items-start justify-between">
+                    <div className="flex items-start justify-between gap-3">
                       <div className="flex-1">
-                        <div className="flex items-center gap-2 mb-1">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-1">
                           <FileText className="w-4 h-4 text-primary" />
                           <h4 className="font-semibold">{code.code}</h4>
                           <span className="text-sm text-muted-foreground">
@@ -108,7 +108,7 @@ export default function NomenSearch({ onSelect, selectedCodes = [] }) {
                           )}
                         </div>
                         <p className="text-sm">{title}</p>
-                        <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1 text-xs text-muted-foreground">
                           <span>Remb: {formatAmount(code.reimbursed)}</span>
                           <span>•</span>
                           <span>Ticket mod: {formatAmount(code.patient_share)}</span>

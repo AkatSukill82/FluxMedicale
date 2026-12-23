@@ -417,7 +417,7 @@ export default function CreatePrescriptionModal({ isOpen, onClose, onSuccess, pr
               <Label>Médicaments prescrits ({medicaments.length})</Label>
               <div className="space-y-2">
                 {medicaments.map((med) => (
-                  <div key={med.id} className="flex items-center justify-between p-3 bg-white border rounded-lg">
+                  <div key={med.id} className="flex items-center justify-between gap-3 p-3 bg-white border rounded-lg">
                     <div>
                       <p className="font-medium flex items-center gap-2">
                         {med.nom_produit}

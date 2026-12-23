@@ -139,7 +139,7 @@ export default function ConsultationTemplates({ isOpen, onClose, onSelectTemplat
                           className="cursor-pointer hover:border-blue-300 hover:shadow-sm transition-all"
                         >
                           <CardContent className="p-4">
-                            <div className="flex items-start justify-between">
+                            <div className="flex items-start justify-between gap-3">
                               <div 
                                 className="flex-1"
                                 onClick={() => {

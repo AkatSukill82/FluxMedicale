@@ -398,7 +398,7 @@ export default function DocumentEditor({
     <div className="fixed inset-0 bg-blue-950/60 z-50 flex items-center justify-center p-4">
       <Card className="w-full max-w-6xl h-[90vh] flex flex-col">
         <CardHeader className="border-b">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <CardTitle className="text-2xl">{title}</CardTitle>
               <p className="text-sm text-slate-500 mt-1">

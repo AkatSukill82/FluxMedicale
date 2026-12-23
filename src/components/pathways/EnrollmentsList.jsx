@@ -92,7 +92,7 @@ export default function EnrollmentsList({ enrollments, patients, pathways = [] }
             <CardContent className="p-4">
               <div className="flex items-start justify-between gap-3 mb-3">
                 <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center">
+                  <div className="w-8 h-8 shrink-0 rounded-full bg-slate-100 flex items-center justify-center">
                     <User className="w-4 h-4 text-slate-500" />
                   </div>
                   <div>
@@ -143,7 +143,7 @@ export default function EnrollmentsList({ enrollments, patients, pathways = [] }
               </div>
 
               {/* Next action */}
-              <div className="flex items-center justify-between text-xs">
+              <div className="flex items-center justify-between gap-3 text-xs">
                 <div className="flex items-center gap-2">
                   {overdueSteps.length > 0 && (
                     <Badge className="bg-red-100 text-red-700 text-[10px]">

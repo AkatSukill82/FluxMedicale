@@ -185,7 +185,7 @@ export default function PatientDocumentsManager({ patient, consultationId = null
     <div className="space-y-4">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <FolderOpen className="w-5 h-5 text-blue-600" />
           <h3 className="text-lg font-semibold">Documents</h3>
           <Badge variant="outline">{documents.length}</Badge>
@@ -642,7 +642,7 @@ function UploadDocumentModal({ isOpen, onClose, patientId, consultationId, onSuc
           {/* Zone de drop */}
           <div className="border-2 border-dashed rounded-lg p-6 text-center">
             {selectedFile ? (
-              <div className="flex items-center justify-between bg-slate-50 p-3 rounded">
+              <div className="flex items-center justify-between gap-3 bg-slate-50 p-3 rounded">
                 <div className="flex items-center gap-3">
                   {isImageFile(selectedFile.type) ? (
                     <Image className="w-8 h-8 text-blue-600" />

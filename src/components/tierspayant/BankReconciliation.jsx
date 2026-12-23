@@ -186,9 +186,9 @@ export default function BankReconciliation({ factures }) {
               {searchResults.map(f => {
                 const days = f.date_envoi ? getWaitingDays(f) : null;
                 return (
-                  <div key={f.id} className="flex items-center justify-between p-3 rounded-lg border hover:bg-slate-50 transition-colors">
+                  <div key={f.id} className="flex items-center justify-between gap-3 p-3 rounded-lg border hover:bg-slate-50 transition-colors">
                     <div className="flex items-center gap-3 flex-1">
-                      <div className="w-8 h-8 bg-slate-100 rounded-lg flex items-center justify-center">
+                      <div className="w-8 h-8 shrink-0 bg-slate-100 rounded-lg flex items-center justify-center">
                         <FileText className="w-4 h-4 text-slate-600" />
                       </div>
                       <div className="flex-1">
@@ -196,7 +196,7 @@ export default function BankReconciliation({ factures }) {
                           <span className="font-medium text-sm">{f.patient_name}</span>
                           <span className="text-xs text-slate-500 font-mono">{f.numero_facture}</span>
                         </div>
-                        <div className="flex items-center gap-3 text-xs text-slate-500">
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
                           <span>{f.mutuelle_nom || f.mutuelle_code}</span>
                           {f.date_envoi && <span>Envoyé le {formatDateSafe(f.date_envoi, 'dd/MM/yy')}</span>}
                           {days !== null && days >= OVERDUE_DAYS && (
@@ -226,8 +226,8 @@ export default function BankReconciliation({ factures }) {
               {unreconciledFactures.slice(0, 5).map(f => {
                 const days = f.date_envoi ? getWaitingDays(f) : null;
                 return (
-                  <div key={f.id} className="flex items-center justify-between p-2.5 rounded-lg border border-dashed hover:bg-slate-50 transition-colors">
-                    <div className="flex items-center gap-2 flex-1">
+                  <div key={f.id} className="flex items-center justify-between gap-3 p-2.5 rounded-lg border border-dashed hover:bg-slate-50 transition-colors">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 flex-1">
                       <span className="text-sm font-medium">{f.patient_name}</span>
                       <span className="text-xs text-slate-400">{f.mutuelle_nom}</span>
                       {days !== null && <span className="text-xs text-slate-500">{days}j</span>}

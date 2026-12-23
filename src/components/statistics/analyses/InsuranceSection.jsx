@@ -137,9 +137,9 @@ export default function InsuranceSection({ patients }) {
             {mutuelleData.map((m, i) => {
               const pct = total > 0 ? Math.round((m.value / total) * 100) : 0;
               return (
-                <div key={i} className="flex items-center justify-between p-2 rounded-lg bg-slate-50">
+                <div key={i} className="flex items-center justify-between gap-3 p-2 rounded-lg bg-slate-50">
                   <div className="flex items-center gap-2">
-                    <Badge variant="outline" className="w-6 h-6 flex items-center justify-center rounded-full text-xs"
+                    <Badge variant="outline" className="w-6 h-6 shrink-0 flex items-center justify-center rounded-full text-xs"
                       style={{ backgroundColor: COLORS[i % COLORS.length] + '20', color: COLORS[i % COLORS.length] }}>
                       {i + 1}
                     </Badge>

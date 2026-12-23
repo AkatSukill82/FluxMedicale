@@ -251,7 +251,7 @@ export default function AutoReminderScanner({ isOpen, onClose, onSuccess }) {
             <h4 className="font-medium">Configuration du scan</h4>
 
             {/* RDV */}
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <Checkbox 
                   id="scanRdv"
@@ -277,7 +277,7 @@ export default function AutoReminderScanner({ isOpen, onClose, onSuccess }) {
             </div>
 
             {/* Prescriptions */}
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <Checkbox 
                   id="scanPrescriptions"

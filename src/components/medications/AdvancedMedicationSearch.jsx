@@ -239,7 +239,7 @@ export default function AdvancedMedicationSearch({
                     onClick={() => handleSelect(med)}
                   >
                     <CardContent className="p-3">
-                      <div className="flex items-start justify-between">
+                      <div className="flex items-start justify-between gap-3">
                         <div>
                           <p className="font-medium">{med.product_name}</p>
                           <p className="text-xs text-slate-600">
@@ -291,7 +291,7 @@ export default function AdvancedMedicationSearch({
                   onClick={() => handleSelect(med)}
                 >
                   <CardContent className="p-3">
-                    <div className="flex items-start justify-between">
+                    <div className="flex items-start justify-between gap-3">
                       <div>
                         <p className="font-medium">{med.product_name}</p>
                         <p className="text-xs text-slate-600">{med.substance_name} • {med.form}</p>
@@ -325,7 +325,7 @@ export default function AdvancedMedicationSearch({
                       onClick={() => handleSelect(med)}
                     >
                       <CardContent className="p-3">
-                        <div className="flex items-start justify-between">
+                        <div className="flex items-start justify-between gap-3">
                           <div>
                             <p className="font-medium">{med.product_name}</p>
                             {med.posology && (

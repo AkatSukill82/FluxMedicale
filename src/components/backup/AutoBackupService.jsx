@@ -301,7 +301,7 @@ export default function AutoBackupService({ user }) {
   if (!canExport) {
     return (
       <Card>
-        <CardContent className="p-6 text-sm text-muted-foreground">
+        <CardContent className="p-5 text-sm text-muted-foreground">
           Votre rôle ne permet pas d&apos;exporter les données du cabinet. Adressez-vous à un administrateur.
         </CardContent>
       </Card>
@@ -318,7 +318,7 @@ export default function AutoBackupService({ user }) {
       </CardHeader>
       <CardContent className="space-y-6">
         {/* Statut dernière sauvegarde */}
-        <div className="flex items-center justify-between p-4 bg-slate-50 rounded-lg">
+        <div className="flex items-center justify-between gap-3 p-4 bg-slate-50 rounded-lg">
           <div className="flex items-center gap-3">
             {isUpToDate ? (
               <CheckCircle2 className="w-8 h-8 text-green-500" />
@@ -350,7 +350,7 @@ export default function AutoBackupService({ user }) {
 
         {/* Configuration */}
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-3">
             <div>
               <Label htmlFor="backup-reminder">Signaler les retards</Label>
               <p className="text-sm text-muted-foreground">
@@ -364,7 +364,7 @@ export default function AutoBackupService({ user }) {
             />
           </div>
 
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-3">
             <Label>Fréquence conseillée</Label>
             <Select 
               value={config.frequency} 

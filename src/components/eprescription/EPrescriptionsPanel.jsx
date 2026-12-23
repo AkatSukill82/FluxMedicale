@@ -244,9 +244,9 @@ export default function EPrescriptions() {
                 className="hover:shadow-md transition-shadow"
               >
                 <CardContent className="p-4">
-                  <div className="flex items-start justify-between">
+                  <div className="flex items-start justify-between gap-3">
                     <div className="flex-1">
-                      <div className="flex items-center gap-2 mb-2">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-2">
                         <Pill className="w-5 h-5 text-blue-600" />
                         <h3 className="font-semibold text-gray-900">
                           {prescription.patient_name || "Patient"}
@@ -260,7 +260,7 @@ export default function EPrescriptions() {
                         </Badge>
                       </div>
 
-                      <div className="flex items-center gap-4 text-sm text-gray-500 mb-2">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-500 mb-2">
                         <span className="flex items-center gap-1">
                           <Calendar className="w-4 h-4" />
                           {formatDate(prescription.date_prescription, "dd/MM/yyyy", "-")}

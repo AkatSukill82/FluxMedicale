@@ -175,9 +175,9 @@ export default function MedicalHistory({ patient }) {
                   className={`transition-colors ${highlighted ? 'border-blue-500 bg-blue-50 ring-2 ring-blue-200' : 'hover:border-blue-300'}`}
                 >
                   <CardContent className="p-4">
-                    <div className="flex items-start justify-between">
+                    <div className="flex items-start justify-between gap-3">
                       <div className="flex-1">
-                        <div className="flex items-center gap-2 mb-2">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-2">
                           <Calendar className="w-4 h-4 text-slate-500" />
                           <span className="font-medium">
                             {!isNaN(consultDate.getTime()) && format(consultDate, 'dd MMMM yyyy', { locale: dateLocale })}
@@ -239,9 +239,9 @@ export default function MedicalHistory({ patient }) {
             prescriptions.map(presc => (
               <Card key={presc.id} className="hover:border-green-300 transition-colors">
                 <CardContent className="p-4">
-                  <div className="flex items-start justify-between">
+                  <div className="flex items-start justify-between gap-3">
                     <div className="flex-1">
-                      <div className="flex items-center gap-2 mb-2">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-2">
                         <Pill className="w-4 h-4 text-green-600" />
                         <span className="font-medium">
                           {safeFormat(presc.date_prescription || presc.created_date, 'dd MMM yyyy', { locale: dateLocale })}
@@ -297,9 +297,9 @@ export default function MedicalHistory({ patient }) {
                   className={`transition-colors ${highlighted ? 'border-blue-500 bg-blue-50 ring-2 ring-blue-200' : 'hover:border-green-300'}`}
                 >
                   <CardContent className="p-4">
-                    <div className="flex items-start justify-between">
+                    <div className="flex items-start justify-between gap-3">
                       <div className="flex-1">
-                        <div className="flex items-center gap-2 mb-2">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-2">
                           <CreditCard className="w-4 h-4 text-green-600" />
                           <span className="font-medium">
                             {invoiceDate && !isNaN(invoiceDate.getTime()) && format(invoiceDate, 'dd MMMM yyyy', { locale: dateLocale })}

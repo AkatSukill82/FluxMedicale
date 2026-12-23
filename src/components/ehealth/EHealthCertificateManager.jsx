@@ -150,7 +150,7 @@ export default function EHealthCertificateManager() {
               {/* Current Certificate Summary */}
               {certificate && (
                 <div className="mt-4 p-4 bg-blue-50 rounded-lg border border-blue-200">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2">
                       <CheckCircle className="w-5 h-5 text-blue-600" />
                       <span className="font-medium">Format de fichier reconnu</span>
@@ -227,7 +227,7 @@ export default function EHealthCertificateManager() {
               <div className="space-y-4">
                 <div className="p-4 border rounded-lg">
                   <h3 className="font-semibold flex items-center gap-2 mb-2">
-                    <span className="w-6 h-6 rounded-full bg-blue-100 text-blue-800 flex items-center justify-center text-sm">1</span>
+                    <span className="w-6 h-6 shrink-0 rounded-full bg-blue-100 text-blue-800 flex items-center justify-center text-sm">1</span>
                     Prérequis
                   </h3>
                   <ul className="text-sm text-muted-foreground space-y-1 ml-8">
@@ -239,13 +239,13 @@ export default function EHealthCertificateManager() {
 
                 <div className="p-4 border rounded-lg">
                   <h3 className="font-semibold flex items-center gap-2 mb-2">
-                    <span className="w-6 h-6 rounded-full bg-blue-100 text-blue-800 flex items-center justify-center text-sm">2</span>
+                    <span className="w-6 h-6 shrink-0 rounded-full bg-blue-100 text-blue-800 flex items-center justify-center text-sm">2</span>
                     Demander le certificat
                   </h3>
                   <p className="text-sm text-muted-foreground ml-8 mb-3">
                     Connectez-vous au portail eHealth avec votre eID pour demander vos certificats :
                   </p>
-                  <Button variant="outline" className="ml-8" asChild>
+                  <Button variant="outline" className="sm:ml-8" asChild>
                     <a href="https://www.ehealth.fgov.be/ehealthplatform/fr/service-gestion-des-certificats" target="_blank" rel="noopener noreferrer">
                       <ExternalLink className="w-4 h-4 mr-2" />
                       Portail eHealth - Gestion des certificats
@@ -255,10 +255,10 @@ export default function EHealthCertificateManager() {
 
                 <div className="p-4 border rounded-lg">
                   <h3 className="font-semibold flex items-center gap-2 mb-2">
-                    <span className="w-6 h-6 rounded-full bg-blue-100 text-blue-800 flex items-center justify-center text-sm">3</span>
+                    <span className="w-6 h-6 shrink-0 rounded-full bg-blue-100 text-blue-800 flex items-center justify-center text-sm">3</span>
                     Types de certificats
                   </h3>
-                  <div className="ml-8 space-y-2">
+                  <div className="sm:ml-8 space-y-2">
                     <div className="flex items-start gap-2">
                       <Badge className="bg-blue-100 text-blue-800 mt-0.5">Auth</Badge>
                       <div>
@@ -285,7 +285,7 @@ export default function EHealthCertificateManager() {
 
                 <div className="p-4 border rounded-lg">
                   <h3 className="font-semibold flex items-center gap-2 mb-2">
-                    <span className="w-6 h-6 rounded-full bg-blue-100 text-blue-800 flex items-center justify-center text-sm">4</span>
+                    <span className="w-6 h-6 shrink-0 rounded-full bg-blue-100 text-blue-800 flex items-center justify-center text-sm">4</span>
                     Télécharger et sauvegarder
                   </h3>
                   <ul className="text-sm text-muted-foreground space-y-1 ml-8">

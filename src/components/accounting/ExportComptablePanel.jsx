@@ -112,18 +112,18 @@ export default function ExportComptable() {
 
       {/* Period & Format Selection */}
       <Card>
-        <CardContent className="p-6">
+        <CardContent className="p-5">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
             <div>
-              <label className="text-sm font-medium mb-1 block">Date de début</label>
+              <label className="text-sm font-medium mb-2 block">Date de début</label>
               <Input type="date" value={periodStart} onChange={e => setPeriodStart(e.target.value)} />
             </div>
             <div>
-              <label className="text-sm font-medium mb-1 block">Date de fin</label>
+              <label className="text-sm font-medium mb-2 block">Date de fin</label>
               <Input type="date" value={periodEnd} onChange={e => setPeriodEnd(e.target.value)} />
             </div>
             <div>
-              <label className="text-sm font-medium mb-1 block">Format d'export</label>
+              <label className="text-sm font-medium mb-2 block">Format d'export</label>
               <Select value={exportType} onValueChange={setExportType}>
                 <SelectTrigger><SelectValue placeholder="Choisir un format..." /></SelectTrigger>
                 <SelectContent>

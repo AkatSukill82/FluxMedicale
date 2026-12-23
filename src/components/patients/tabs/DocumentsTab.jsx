@@ -162,8 +162,8 @@ export default function DocumentsTab({ patient }) {
       <PatientDocumentsManager patient={patient} />
 
       {/* Séparateur */}
-      <div className="border-t pt-6">
-        <div className="flex items-center justify-between">
+      <div className="space-y-4 border-t pt-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-xl font-semibold text-slate-900">{t('docs.generatedDocs')}</h2>
         {canEdit && (
           <Button onClick={() => setShowTemplateSelector(true)} className="bg-blue-600 hover:bg-blue-700">
@@ -202,14 +202,14 @@ export default function DocumentsTab({ patient }) {
           {documents.map(doc => (
             <div key={doc.id} className="space-y-3">
               <Card className="transition-shadow">
-                <CardContent className="p-6">
-                  <div className="flex items-start justify-between">
-                    <div className="flex items-start gap-4 flex-1">
-                      <div className="w-12 h-12 bg-slate-100 rounded-lg flex items-center justify-center">
+                <CardContent className="p-5">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="flex min-w-0 flex-1 items-start gap-4">
+                      <div className="w-12 h-12 shrink-0 bg-slate-100 rounded-lg flex items-center justify-center">
                         <FileText className="w-6 h-6 text-slate-600" />
                       </div>
-                      <div className="flex-1">
-                        <div className="flex items-center gap-2 mb-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-2">
                           <h4 className="font-semibold text-slate-900">{doc.title}</h4>
                           {getTypeBadge(doc.type)}
                           {getStatusBadge(doc.status)}
@@ -219,7 +219,7 @@ export default function DocumentsTab({ patient }) {
                           <p className="text-sm text-slate-600 mb-2">{doc.subtype}</p>
                         )}
                         
-                        <div className="flex items-center gap-4 text-xs text-slate-500">
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
                           <div className="flex items-center gap-1">
                             <Calendar className="w-3 h-3" />
                             {safeFormat(doc.created_date, 'dd MMM yyyy', { locale: dateLocale })}
@@ -316,7 +316,7 @@ export default function DocumentsTab({ patient }) {
         <div className="fixed inset-0 bg-blue-950/60 z-50 flex items-center justify-center p-6">
           <Card className="w-full max-w-5xl max-h-[90vh] overflow-y-auto">
             <CardHeader>
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <CardTitle>{t('docs.chooseTemplate')}</CardTitle>
                 <Button variant="ghost" size="icon" onClick={() => setShowTemplateSelector(false)} aria-label="Fermer">
                   <XCircle className="w-5 h-5" />

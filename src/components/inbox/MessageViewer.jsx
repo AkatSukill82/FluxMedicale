@@ -57,7 +57,7 @@ export default function MessageViewer({ message, patients, onAssignToPatient, on
       {/* En-tête du message */}
       <Card>
         <CardHeader>
-          <div className="flex justify-between items-start">
+          <div className="flex flex-wrap justify-between items-start gap-3">
             <div>
               <CardTitle className="text-xl mb-2">{message.subject}</CardTitle>
               <div className="flex items-center gap-4 text-sm text-slate-600">
@@ -134,7 +134,7 @@ export default function MessageViewer({ message, patients, onAssignToPatient, on
               </h4>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {message.attachments.map((attachment, index) => (
-                  <div key={index} className="flex items-center justify-between p-3 border border-slate-200 rounded-lg">
+                  <div key={index} className="flex items-center justify-between gap-3 p-3 border border-slate-200 rounded-lg">
                     <div className="flex items-center gap-3">
                       {getAttachmentIcon(attachment.content_type)}
                       <div>
@@ -181,7 +181,7 @@ export default function MessageViewer({ message, patients, onAssignToPatient, on
       {viewingAttachment && (
         <Card>
           <CardHeader>
-            <div className="flex justify-between items-center">
+            <div className="flex flex-wrap justify-between items-center gap-3">
               <CardTitle>Prévisualisation - {viewingAttachment.filename}</CardTitle>
               <Button variant="outline" onClick={() => setViewingAttachment(null)}>
                 Fermer

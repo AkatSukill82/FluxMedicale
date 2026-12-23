@@ -78,7 +78,7 @@ export default function EPrescriptionHistory({ isOpen, onClose, patientId }) {
               {prescriptions.map((prescription) => (
                 <Card key={prescription.id}>
                   <CardContent className="p-4">
-                    <div className="flex items-start justify-between mb-3">
+                    <div className="flex items-start justify-between gap-3 mb-3">
                       <div className="flex items-center gap-2">
                         <Badge className={STATUS_CONFIG[prescription.statut]?.color}>
                           {STATUS_CONFIG[prescription.statut]?.label}
@@ -100,7 +100,7 @@ export default function EPrescriptionHistory({ isOpen, onClose, patientId }) {
                       {prescription.medicaments?.map((med, idx) => (
                         <div
                           key={idx}
-                          className="flex items-center gap-2 text-sm"
+                          className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm"
                         >
                           <Pill className="w-4 h-4 text-blue-500" />
                           <span className="font-medium">{med.nom}</span>

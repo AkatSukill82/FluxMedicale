@@ -105,7 +105,7 @@ export default function PrescriptionsList({ prescriptions, patientsMap, onRefres
               <div className="flex items-start justify-between gap-4">
                 <div className="flex-1">
                   {/* Patient et date */}
-                  <div className="flex items-center gap-3 mb-2">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mb-2">
                     <div className="flex items-center gap-2">
                       <User className="w-4 h-4 text-blue-600" />
                       <span className="font-semibold">{patientName}</span>

@@ -217,7 +217,7 @@ export default function InboxPage() {
           <TabsTrigger value="messages">Messages internes</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="main" className="mt-4">
+        <TabsContent value="main">
           <div className="space-y-6">
       {/* En-tête */}
       <div className="flex flex-wrap gap-4 justify-between items-start">
@@ -354,7 +354,7 @@ export default function InboxPage() {
                         <p className="text-xs text-muted-foreground mb-2">
                           De : {message.sender_name || message.sender}
                         </p>
-                        <div className="flex items-center justify-between text-xs text-muted-foreground">
+                        <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
                           <span>{formatReception(message.received_date)}</span>
                           {message.attachments?.length > 0 && (
                             <div className="flex items-center gap-1">
@@ -415,11 +415,11 @@ export default function InboxPage() {
 </div>
         </TabsContent>
 
-        <TabsContent value="chat" className="mt-4">
+        <TabsContent value="chat">
           <ChatInternePanel />
         </TabsContent>
 
-        <TabsContent value="messages" className="mt-4">
+        <TabsContent value="messages">
           <InternalMessaging />
         </TabsContent>
       </Tabs>

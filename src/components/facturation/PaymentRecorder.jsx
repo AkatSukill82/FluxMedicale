@@ -200,7 +200,7 @@ const PAYMENT_METHODS = [
               {selectedInvoice ? (
                 <Card className="bg-blue-50 border-blue-200">
                   <CardContent className="p-3">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-3">
                       <div>
                         <p className="font-medium">{getInvoiceLabel(selectedInvoice)}</p>
                         <p className="text-sm text-muted-foreground">{getPatientName(selectedInvoice)}</p>

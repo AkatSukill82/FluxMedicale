@@ -481,7 +481,7 @@ function EPrescriptionFormDialog({ isOpen, onClose, prescription, user }) {
             {/* Médicaments */}
             <Card>
               <CardContent className="p-4">
-                <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center justify-between gap-3 mb-4">
                   <Label className="text-base font-semibold flex items-center gap-2">
                     <Pill className="w-5 h-5" />
                     Médicaments
@@ -558,7 +558,7 @@ function EPrescriptionFormDialog({ isOpen, onClose, prescription, user }) {
                     {formData.medicaments.map((med, index) => (
                       <Card key={index} className="bg-gray-50">
                         <CardContent className="p-4">
-                          <div className="flex items-start justify-between mb-3">
+                          <div className="flex items-start justify-between gap-3 mb-3">
                             <h4 className="font-medium">Médicament {index + 1}</h4>
                             <Button
                               variant="ghost"
@@ -699,7 +699,7 @@ function EPrescriptionFormDialog({ isOpen, onClose, prescription, user }) {
             {/* Renouvellement */}
             <Card>
               <CardContent className="p-4">
-                <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center justify-between gap-3 mb-4">
                   <Label className="font-semibold">Renouvellement</Label>
                   <Switch
                     aria-label="Autoriser le renouvellement"

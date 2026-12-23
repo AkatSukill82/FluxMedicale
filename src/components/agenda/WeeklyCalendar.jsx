@@ -49,7 +49,7 @@ const AppointmentCard = ({ rdv, patientName, onEdit, onCancel, onDelete }) => {
         getAppointmentStyle(rdv.type_consultation, rdv.statut),
         estAnnule && 'opacity-60 line-through'
       )}>
-        <div className="flex items-center justify-between font-medium">
+        <div className="flex items-center justify-between gap-3 font-medium">
           <span>{rdv.heure_debut}{rdv.heure_fin ? ` - ${rdv.heure_fin}` : ''}</span>
           <MoreHorizontal className="w-4 h-4 opacity-50" />
         </div>

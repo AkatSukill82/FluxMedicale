@@ -380,7 +380,7 @@ export default function Statistiques() {
       />
 
       {/* Charts */}
-      <Tabs defaultValue="consultations" className="space-y-4">
+      <Tabs defaultValue="consultations">
         <TabsList>
           <TabsTrigger value="consultations" className="gap-2">
             <Stethoscope className="w-4 h-4" />
@@ -528,9 +528,9 @@ export default function Statistiques() {
             <CardContent>
               <div className="space-y-2">
                 {topDiagnostics.map((diag, index) => (
-                  <div key={index} className="flex items-center justify-between p-3 bg-slate-50 rounded-lg">
+                  <div key={index} className="flex items-center justify-between gap-3 p-3 bg-slate-50 rounded-lg">
                     <div className="flex items-center gap-3">
-                      <Badge variant="outline" className="w-8 h-8 flex items-center justify-center rounded-full">
+                      <Badge variant="outline" className="w-8 h-8 shrink-0 flex items-center justify-center rounded-full">
                         {index + 1}
                       </Badge>
                       <span className="font-medium">{diag.name}</span>
@@ -621,11 +621,11 @@ export default function Statistiques() {
               <CardContent>
                 <div className="space-y-2">
                   {topMedications.map((med, index) => (
-                    <div key={index} className="flex items-center justify-between p-3 bg-slate-50 rounded-lg">
+                    <div key={index} className="flex items-center justify-between gap-3 p-3 bg-slate-50 rounded-lg">
                       <div className="flex items-center gap-3">
                         <Badge 
                           variant="outline" 
-                          className="w-8 h-8 flex items-center justify-center rounded-full"
+                          className="w-8 h-8 shrink-0 flex items-center justify-center rounded-full"
                           style={{ backgroundColor: COLORS[index % COLORS.length] + '20', color: COLORS[index % COLORS.length] }}
                         >
                           {index + 1}

@@ -128,7 +128,7 @@ export default function TherapeuticLinkModal({ patient, isOpen, onClose, onSucce
               </TabsTrigger>
             </TabsList>
 
-            <TabsContent value="eid" className="mt-4">
+            <TabsContent value="eid">
               <div className="text-center py-6">
                 <CreditCard className="w-16 h-16 mx-auto mb-4 text-blue-600" />
                 <p className="text-sm text-muted-foreground mb-4">

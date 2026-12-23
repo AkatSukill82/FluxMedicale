@@ -54,7 +54,7 @@ function StepIndicator({ step, currentStep, label }) {
   
   return (
     <div className="flex items-center gap-2">
-      <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold transition-all ${
+      <div className={`w-8 h-8 shrink-0 rounded-full flex items-center justify-center text-sm font-bold transition-all ${
         isCompleted ? 'bg-green-500 text-white' : 
         isActive ? 'bg-blue-600 text-white ring-4 ring-blue-100' : 
         'bg-slate-200 text-slate-500'
@@ -227,7 +227,7 @@ export default function OfflineModePanel({ isOpen, onClose }) {
           )}
 
           {/* Workflow steps */}
-          <div className="flex items-center justify-between px-2">
+          <div className="flex items-center justify-between gap-3 px-2">
             <StepIndicator step={1} currentStep={currentStep} label="Préparer" />
             <ArrowRight className="w-4 h-4 text-slate-300 flex-shrink-0" />
             <StepIndicator step={2} currentStep={currentStep} label="Consulter" />
@@ -367,7 +367,7 @@ export default function OfflineModePanel({ isOpen, onClose }) {
           {stats && hasData && (
             <Card>
               <CardContent className="p-4">
-                <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center justify-between gap-3 mb-3">
                   <div className="flex items-center gap-2 text-sm font-medium text-slate-700">
                     <HardDrive className="w-4 h-4" />
                     Données disponibles hors-ligne
@@ -416,7 +416,7 @@ export default function OfflineModePanel({ isOpen, onClose }) {
           {showAdvanced && (
             <Card>
               <CardContent className="p-4 space-y-4">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-3">
                   <div>
                     <Label className="text-sm">Sync automatique au retour</Label>
                     <p className="text-xs text-muted-foreground">

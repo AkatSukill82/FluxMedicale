@@ -914,7 +914,7 @@ export default function ReferentialImport() {
   };
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold">Import des référentiels</h1>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -925,7 +925,7 @@ export default function ReferentialImport() {
       {/* Référentiel ancien */}
       {isOutdated && (
         <Card className="border-orange-200 bg-orange-50">
-          <CardContent className="p-6">
+          <CardContent className="p-5">
             <div className="flex items-start gap-4">
               <div className="w-12 h-12 rounded-lg bg-orange-500 flex items-center justify-center flex-shrink-0">
                 <AlertCircle className="w-6 h-6 text-white" />
@@ -959,9 +959,9 @@ export default function ReferentialImport() {
       {/* Statistiques */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card>
-          <CardContent className="p-6">
+          <CardContent className="p-5">
             <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-lg bg-blue-100 flex items-center justify-center">
+              <div className="w-12 h-12 shrink-0 rounded-lg bg-blue-100 flex items-center justify-center">
                 <Pill className="w-6 h-6 text-blue-600" />
               </div>
               <div>
@@ -973,9 +973,9 @@ export default function ReferentialImport() {
         </Card>
 
         <Card>
-          <CardContent className="p-6">
+          <CardContent className="p-5">
             <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-lg bg-green-100 flex items-center justify-center">
+              <div className="w-12 h-12 shrink-0 rounded-lg bg-green-100 flex items-center justify-center">
                 <Database className="w-6 h-6 text-green-600" />
               </div>
               <div>
@@ -987,9 +987,9 @@ export default function ReferentialImport() {
         </Card>
 
         <Card>
-          <CardContent className="p-6">
+          <CardContent className="p-5">
             <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-lg bg-purple-100 flex items-center justify-center">
+              <div className="w-12 h-12 shrink-0 rounded-lg bg-purple-100 flex items-center justify-center">
                 <FileText className="w-6 h-6 text-purple-600" />
               </div>
               <div>
@@ -1027,7 +1027,7 @@ export default function ReferentialImport() {
 
           {importing && (
             <div className="space-y-2">
-              <div className="flex items-center justify-between text-sm">
+              <div className="flex items-center justify-between gap-3 text-sm">
                 <span>Import en cours...</span>
                 <span>{Math.round(progress)}%</span>
               </div>
@@ -1035,7 +1035,7 @@ export default function ReferentialImport() {
             </div>
           )}
 
-          <div className="flex gap-3">
+          <div className="flex flex-col gap-3 sm:flex-row">
             <Button
               onClick={() => importDemoMutation.mutate()}
               disabled={importing}
@@ -1075,7 +1075,7 @@ export default function ReferentialImport() {
               <h4 className="font-semibold mb-3">Médicaments dans la base ({drugCountLabel})</h4>
               <div className="max-h-64 overflow-y-auto space-y-2">
                 {existingDrugs.slice(0, 20).map(drug => (
-                  <div key={drug.id} className="flex items-center justify-between p-2 bg-slate-50 rounded">
+                  <div key={drug.id} className="flex items-center justify-between gap-3 p-2 bg-slate-50 rounded">
                     <div>
                       <p className="font-medium text-sm">{drug.product_name}</p>
                       <p className="text-xs text-muted-foreground">
@@ -1128,7 +1128,7 @@ export default function ReferentialImport() {
 
           {uploadingFile && (
             <div className="space-y-2">
-              <div className="flex items-center justify-between text-sm">
+              <div className="flex items-center justify-between gap-3 text-sm">
                 <span>Import du fichier SAMV2...</span>
                 <span>{Math.round(progress)}%</span>
               </div>
@@ -1172,7 +1172,7 @@ export default function ReferentialImport() {
 
       {/* Info production */}
       <Card className="bg-slate-50">
-        <CardContent className="p-6">
+        <CardContent className="p-5">
           <div className="flex items-start gap-3">
             <Download className="w-6 h-6 text-slate-600 flex-shrink-0" />
             <div>

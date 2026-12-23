@@ -243,7 +243,7 @@ export default function InvoiceCreator({ isOpen, onClose, patient, onCreated }) 
             <div className="space-y-2">
               <Label>{t('billing.patient')}</Label>
               {selectedPatient ? (
-                <div className="flex items-center justify-between p-3 bg-blue-50 rounded-lg border border-blue-200">
+                <div className="flex items-center justify-between gap-3 p-3 bg-blue-50 rounded-lg border border-blue-200">
                   <div className="flex items-center gap-3">
                     <User className="w-5 h-5 text-blue-600" />
                     <div>
@@ -345,7 +345,7 @@ export default function InvoiceCreator({ isOpen, onClose, patient, onCreated }) 
 
           {/* Lignes de facturation */}
           <div className="space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <Label className="text-base">{t('billing.invoiceLines')}</Label>
               <Button variant="outline" size="sm" onClick={addLine}>
                 <Plus className="w-4 h-4 mr-1" />
@@ -355,8 +355,8 @@ export default function InvoiceCreator({ isOpen, onClose, patient, onCreated }) 
 
             <div className="space-y-2">
               {lines.map((line, index) => (
-                <div key={line.id} className="grid grid-cols-12 gap-2 items-end p-3 bg-slate-50 rounded-lg">
-                  <div className="col-span-5 space-y-1">
+                <div key={line.id} className="grid grid-cols-10 gap-2 items-end p-3 bg-slate-50 rounded-lg sm:grid-cols-12">
+                  <div className="col-span-10 space-y-1 sm:col-span-5">
                     <Label className="text-xs">{t('billing.description')}</Label>
                     <div className="flex gap-1">
                       <Select onValueChange={(v) => applyTarif(line.id, v)} disabled={tarifs.length === 0}>
@@ -388,7 +388,7 @@ export default function InvoiceCreator({ isOpen, onClose, patient, onCreated }) 
                       onChange={(e) => updateLine(line.id, 'quantity', Math.max(1, parseInt(e.target.value) || 1))}
                     />
                   </div>
-                  <div className="col-span-2 space-y-1">
+                  <div className="col-span-3 space-y-1 sm:col-span-2">
                     <Label className="text-xs">{t('billing.unitPrice')} (€)</Label>
                     <Input
                       type="number"
@@ -399,13 +399,13 @@ export default function InvoiceCreator({ isOpen, onClose, patient, onCreated }) 
                       onChange={(e) => updateLine(line.id, 'unit_price_eur', e.target.value)}
                     />
                   </div>
-                  <div className="col-span-2 space-y-1">
+                  <div className="col-span-3 space-y-1 sm:col-span-2">
                     <Label className="text-xs">Total</Label>
                     <div className="h-9 flex items-center px-3 bg-white border rounded-md font-medium">
                       {formatCents(line.amount_cents)}
                     </div>
                   </div>
-                  <div className="col-span-1">
+                  <div className="col-span-1 max-sm:-ml-1">
                     <Button
                       variant="ghost"
                       size="icon"
@@ -434,7 +434,7 @@ export default function InvoiceCreator({ isOpen, onClose, patient, onCreated }) 
           {/* Totaux */}
           <div className="bg-slate-50 rounded-lg p-4">
             <div className="flex justify-end">
-              <div className="w-64 space-y-2">
+              <div className="w-full space-y-2 sm:w-64">
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Sous-total</span>
                   <span>{formatCents(totalCents)}</span>

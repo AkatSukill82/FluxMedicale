@@ -21,7 +21,7 @@ export default function RouteGuard({ pageName, children }) {
   if (!isKnownPage(pageName)) {
     return (
       <div className="flex items-center justify-center h-64">
-        <Card className="p-6">
+        <Card className="p-5">
           <CardContent className="text-center">
             <Shield className="w-12 h-12 mx-auto text-slate-400 mb-3" />
             <h3 className="text-lg font-semibold text-slate-900 mb-1">Accès non défini</h3>

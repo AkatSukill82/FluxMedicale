@@ -188,7 +188,7 @@ export default function PrescriptionModal({ patient, isOpen, onClose }) {
           </TabsList>
 
           {/* Prescription Tab */}
-          <TabsContent value="prescription" className="space-y-6 pt-6">
+          <TabsContent value="prescription" className="space-y-6">
             {/* Medication search */}
             <div>
               <Label>Rechercher dans la base de médicaments</Label>
@@ -213,7 +213,7 @@ export default function PrescriptionModal({ patient, isOpen, onClose }) {
             <div className="space-y-4">
               {medications.map(med => (
                 <div key={med.id} className="p-4 border rounded-lg space-y-4">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-3">
                     <h4 className="font-semibold text-lg">{med.name}</h4>
                     <Button
                       variant="ghost"
@@ -322,7 +322,7 @@ export default function PrescriptionModal({ patient, isOpen, onClose }) {
           </TabsContent>
 
           {/* Aid Tab */}
-          <TabsContent value="aid" className="pt-6">
+          <TabsContent value="aid">
             {medications.length === 0 ? (
               <div className="bg-muted p-6 rounded-lg text-center">
                 <BookOpen className="w-12 h-12 mx-auto text-muted-foreground mb-3" />
@@ -386,7 +386,7 @@ export default function PrescriptionModal({ patient, isOpen, onClose }) {
           </TabsContent>
 
           {/* Comment Tab */}
-          <TabsContent value="comment" className="pt-6">
+          <TabsContent value="comment">
             <div>
               <Label className="text-lg mb-2 block">{t('rx.tabs.comment')}</Label>
               <Textarea

@@ -202,7 +202,7 @@ export default function InvoiceEditModal({ invoice, isOpen, onClose, onSave }) {
 
         <div className="space-y-6 py-4">
           {/* Infos générales */}
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="space-y-2">
               <Label>Date de facturation</Label>
               <Input
@@ -252,7 +252,7 @@ export default function InvoiceEditModal({ invoice, isOpen, onClose, onSave }) {
 
           {/* Lignes de facture */}
           <div className="space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <Label className="text-base font-semibold">Lignes de facturation</Label>
               <Button 
                 size="sm" 
@@ -281,8 +281,8 @@ export default function InvoiceEditModal({ invoice, isOpen, onClose, onSave }) {
                 {invoiceLines.map((line, idx) => (
                   <Card key={idx} className="bg-slate-50">
                     <CardContent className="p-3">
-                      <div className="flex items-center gap-3">
-                        <div className="flex-1">
+                      <div className="flex flex-wrap items-center gap-3">
+                        <div className="min-w-[12rem] flex-1">
                           <div className="flex items-center gap-2">
                             <Badge variant="outline" className="font-mono">
                               {line.nomenclature_code || '-'}
@@ -330,7 +330,7 @@ export default function InvoiceEditModal({ invoice, isOpen, onClose, onSave }) {
           </div>
 
           {/* Paiement */}
-          <div className="grid grid-cols-3 gap-4 p-4 bg-slate-100 rounded-lg">
+          <div className="grid grid-cols-1 gap-4 p-4 bg-slate-100 rounded-lg sm:grid-cols-3">
             <div className="space-y-2">
               <Label>Mode de paiement</Label>
               <Select

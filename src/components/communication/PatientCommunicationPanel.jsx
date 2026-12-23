@@ -83,7 +83,7 @@ export default function PatientCommunicationPanel({ patient }) {
   return (
     <Card>
       <CardHeader className="pb-3">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <CardTitle className="flex items-center gap-2">
             <MessageSquare className="w-5 h-5 text-blue-600" />
             Communications
@@ -159,7 +159,7 @@ export default function PatientCommunicationPanel({ patient }) {
 
         {/* Historique */}
         <div className="border-t pt-4">
-          <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center justify-between gap-3 mb-3">
             <h4 className="text-sm font-medium flex items-center gap-2">
               <History className="w-4 h-4" />
               Historique

@@ -177,7 +177,7 @@ export default function RBACGuard({
   if (!user) {
     return (
       <div className="flex items-center justify-center h-64">
-        <Card className="p-6">
+        <Card className="p-5">
           <CardContent className="text-center">
             <Shield className="w-12 h-12 mx-auto text-slate-400 mb-3" />
             <p className="text-slate-600">Authentification requise</p>
@@ -193,7 +193,7 @@ export default function RBACGuard({
     const colors = ROLE_COLORS[user.role] || ROLE_COLORS[ROLES.VIEWER];
     return (
       <div className="flex items-center justify-center h-64">
-        <Card className="p-6 border-red-200 bg-red-50">
+        <Card className="p-5 border-red-200 bg-red-50">
           <CardContent className="text-center">
             <AlertTriangle className="w-12 h-12 mx-auto text-red-500 mb-3" />
             <h3 className="text-lg font-semibold text-red-900 mb-2">Accès restreint</h3>

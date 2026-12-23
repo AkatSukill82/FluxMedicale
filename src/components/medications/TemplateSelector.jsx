@@ -78,7 +78,7 @@ export default function TemplateSelector({ onSelectTemplate, onCreateTemplate, c
                     className="p-3 hover:bg-slate-50 cursor-pointer transition-colors border-l-4 border-l-purple-500"
                     onClick={() => onSelectTemplate({ type: 'scheme', data: scheme })}
                   >
-                    <div className="flex items-start justify-between">
+                    <div className="flex items-start justify-between gap-3">
                       <div className="flex-1">
                         <h4 className="font-semibold mb-1">{scheme.name}</h4>
                         <p className="text-sm text-slate-600 mb-2">{scheme.condition}</p>

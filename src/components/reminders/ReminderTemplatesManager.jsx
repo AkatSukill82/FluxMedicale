@@ -162,7 +162,7 @@ export default function ReminderTemplatesManager() {
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-between items-center">
+      <div className="flex flex-wrap justify-between items-center gap-3">
         <h3 className="text-lg font-semibold">Modèles de rappels</h3>
         {peutModifier && <div className="flex gap-2">
           {!isLoading && templates.length === 0 && (
@@ -205,7 +205,7 @@ export default function ReminderTemplatesManager() {
             return (
               <Card key={template.id} className={!template.actif ? 'opacity-60' : ''}>
                 <CardHeader className="pb-2">
-                  <div className="flex items-start justify-between">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="flex items-center gap-2">
                       <TypeIcon className="w-5 h-5 text-blue-600" />
                       <CardTitle className="text-base">{template.nom}</CardTitle>
@@ -230,7 +230,7 @@ export default function ReminderTemplatesManager() {
                   </div>
                 </CardHeader>
                 <CardContent>
-                  <div className="flex items-center gap-2 mb-2">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-2">
                     <Badge className={typeConfig.color}>{typeConfig.label}</Badge>
                     <Badge variant="outline">
                       {template.canal === 'email' ? <Mail className="w-3 h-3 mr-1" /> : 

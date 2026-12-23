@@ -148,7 +148,7 @@ export default function TemplateEditor({ template, onClose, onSave }) {
 
           {/* Documents Bundle */}
           <div>
-            <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center justify-between gap-3 mb-3">
               <Label>Documents à générer</Label>
               <Button size="sm" variant="outline" onClick={handleAddDocument}>
                 <Plus className="w-3 h-3 mr-1" />
@@ -159,7 +159,7 @@ export default function TemplateEditor({ template, onClose, onSave }) {
             <div className="space-y-4">
               {(formData.documents_bundle || []).map((doc, index) => (
                 <div key={index} className="p-4 border rounded-lg space-y-3">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-3">
                     <h4 className="font-medium">Document {index + 1}</h4>
                     <Button
                       size="sm"
@@ -216,7 +216,7 @@ export default function TemplateEditor({ template, onClose, onSave }) {
           </div>
 
           {/* Options */}
-          <div className="flex items-center justify-between p-4 border rounded-lg">
+          <div className="flex items-center justify-between gap-3 p-4 border rounded-lg">
             <div>
               <Label>Modèle public</Label>
               <p className="text-xs text-muted-foreground">

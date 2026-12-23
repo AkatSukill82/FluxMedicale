@@ -168,7 +168,7 @@ export default function PrescriptionHistory({ patient }) {
       </div>
 
       {/* Statistiques rapides */}
-      <div className="grid grid-cols-4 gap-2">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         <div className="p-3 bg-blue-50 rounded-lg text-center">
           <p className="text-2xl font-bold text-blue-700">
             {prescriptions.filter(p => ['Brouillon', 'Envoyé', 'Validé'].includes(p.statut_recip_e || 'Brouillon')).length}
@@ -303,13 +303,13 @@ function PrescriptionCard({ prescription, patient, isExpanded, onToggle, onCopy,
     <Card className={`transition-shadow hover:shadow-md ${isExpired && isPending ? 'border-orange-300 bg-orange-50/30' : ''}`}>
       <CardContent className="p-4">
         {/* Header */}
-        <div className="flex items-start justify-between mb-3">
+        <div className="flex items-start justify-between gap-3 mb-3">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-purple-100 flex items-center justify-center">
+            <div className="w-10 h-10 shrink-0 rounded-lg bg-purple-100 flex items-center justify-center">
               <Pill className="w-5 h-5 text-purple-600" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <Badge className={statusConfig.color}>
                   <StatusIcon className="w-3 h-3 mr-1" />
                   {status === 'Brouillon' && isSimulated('recipE') ? 'Non transmis' : statusConfig.label}
@@ -346,7 +346,7 @@ function PrescriptionCard({ prescription, patient, isExpanded, onToggle, onCopy,
         {/* Médicaments (résumé) */}
         <div className="space-y-1">
           {prescription.medicaments?.slice(0, isExpanded ? undefined : 2).map((med, idx) => (
-            <div key={idx} className="flex items-center gap-2 text-sm">
+            <div key={idx} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
               <Pill className="w-3 h-3 text-purple-500" />
               <span className="font-medium">{med.nom_produit}</span>
               {med.cnk && <Badge variant="outline" className="text-xs">CNK: {med.cnk}</Badge>}
@@ -381,7 +381,7 @@ function PrescriptionCard({ prescription, patient, isExpanded, onToggle, onCopy,
 
             {/* Validité */}
             {prescription.recip_e_validity_start && prescription.recip_e_validity_end && (
-              <div className="flex items-center gap-4 text-sm">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
                 <div className="flex items-center gap-1">
                   <Calendar className="w-4 h-4 text-slate-400" />
                   <span>Validité:</span>

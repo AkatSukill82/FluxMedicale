@@ -229,7 +229,7 @@ export default function BillingModal({ patient, isOpen, onClose }) {
       <DialogContent className="max-w-6xl max-h-[90vh] overflow-hidden flex flex-col">
         <DialogHeader className="pb-4">
           <DialogTitle className="flex items-center gap-3 text-2xl">
-            <div className="w-12 h-12 rounded-xl bg-blue-100 flex items-center justify-center">
+            <div className="w-12 h-12 shrink-0 rounded-xl bg-blue-100 flex items-center justify-center">
               <Receipt className="w-6 h-6 text-blue-600" />
             </div>
             <div>
@@ -244,7 +244,7 @@ export default function BillingModal({ patient, isOpen, onClose }) {
         <div className="flex-1 overflow-y-auto space-y-6">
           {/* Recherche nomenclature */}
           <Card>
-            <CardContent className="p-6">
+            <CardContent className="p-5">
               <div className="flex items-center gap-3 mb-4">
                 <Search className="w-5 h-5 text-muted-foreground" />
                 <h3 className="font-semibold text-lg">{t('billing.searchAct')}</h3>
@@ -264,7 +264,7 @@ export default function BillingModal({ patient, isOpen, onClose }) {
           {/* Liste des actes */}
           {acts.length > 0 && (
             <Card>
-              <CardContent className="p-6">
+              <CardContent className="p-5">
                 <h3 className="font-semibold text-lg mb-4">{t('billing.selectedActs')}</h3>
                 <div className="space-y-3">
                   {acts.map(act => (
@@ -274,7 +274,7 @@ export default function BillingModal({ patient, isOpen, onClose }) {
                           <Badge variant="outline" className="font-mono">{act.code}</Badge>
                           <p className="font-medium">{act.label}</p>
                         </div>
-                        <div className="flex items-center gap-4 mt-2 text-sm text-muted-foreground">
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2 text-sm text-muted-foreground">
                           <span>{t('billing.honorarium')}: {formatCents(act.unitPrice)}</span>
                           <span>•</span>
                           <span>{t('billing.reimbursed')}: {formatCents(act.reimbursed)}</span>
@@ -314,7 +314,7 @@ export default function BillingModal({ patient, isOpen, onClose }) {
 
                 {/* Total */}
                 <div className="bg-blue-50 rounded-lg p-6">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-3">
                     <div>
                       <p className="text-sm text-muted-foreground mb-1">{t('billing.totalToBill')}</p>
                       <p className="text-4xl font-bold text-blue-600">{formatCents(total)}</p>
@@ -331,13 +331,13 @@ export default function BillingModal({ patient, isOpen, onClose }) {
 
           {/* Paiement */}
           <Card>
-            <CardContent className="p-6">
+            <CardContent className="p-5">
               <div className="flex items-center gap-3 mb-4">
                 <CreditCard className="w-5 h-5 text-muted-foreground" />
                 <h3 className="font-semibold text-lg">{t('billing.paymentMode')}</h3>
               </div>
               
-              <div className="grid grid-cols-3 gap-4 mb-6">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
                 <Button
                   variant={paymentMethod === 'CARD' ? 'default' : 'outline'}
                   onClick={() => setPaymentMethod('CARD')}
@@ -396,7 +396,7 @@ export default function BillingModal({ patient, isOpen, onClose }) {
 
           {/* Assurabilité */}
           <Card>
-            <CardContent className="p-6">
+            <CardContent className="p-5">
               <h3 className="font-semibold text-lg mb-4">{t('billing.insuranceInfo')}</h3>
               
               {/* Patient insurance status with BIM/MàF detection */}

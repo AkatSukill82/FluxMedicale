@@ -322,7 +322,7 @@ export default function GardeManager() {
       {gardeEnCours && (
         <Card className="border-green-200 bg-green-50">
           <CardHeader className="pb-2">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <CardTitle className="text-green-800 flex items-center gap-2">
                 <Phone className="w-5 h-5 animate-pulse" />
                 Garde en cours
@@ -379,12 +379,12 @@ export default function GardeManager() {
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="planning" className="mt-4">
+        <TabsContent value="planning">
           <div className="grid lg:grid-cols-3 gap-6">
             {/* Calendrier interactif */}
             <Card className="lg:col-span-2">
               <CardHeader className="pb-2">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <CardTitle className="text-lg">Calendrier des gardes</CardTitle>
                   <div className="flex items-center gap-2">
                     {isLoading && <span className="text-xs text-muted-foreground">Chargement...</span>}
@@ -476,7 +476,7 @@ export default function GardeManager() {
                     <div className="space-y-3">
                       {selectedDayGardes.map(garde => (
                         <div key={garde.id} className="p-3 border rounded-lg bg-slate-50">
-                          <div className="flex items-center justify-between mb-2">
+                          <div className="flex items-center justify-between gap-3 mb-2">
                             <Badge className={typeGarde(garde).color}>
                               {typeGarde(garde).label}
                             </Badge>
@@ -491,7 +491,7 @@ export default function GardeManager() {
                               {garde.zone_garde}
                             </div>
                           )}
-                          <div className="flex items-center gap-3 text-xs">
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
                             <span>{garde.nb_appels || 0}</span>
                             <span>{garde.nb_visites || 0}</span>
                             <span>{garde.nb_consultations || 0}</span>
@@ -499,7 +499,7 @@ export default function GardeManager() {
                           {garde.appels?.length > 0 && (
                             <div className="mt-2 pt-2 border-t space-y-1">
                               {garde.appels.map((appel, idx) => (
-                                <div key={idx} className="flex items-center gap-2 text-xs">
+                                <div key={idx} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
                                   <span className="text-muted-foreground">{formatDate(appel.heure, 'HH:mm')}</span>
                                   <Badge variant="outline" className={`text-[10px] ${URGENCE_LEVELS[appel.urgence_level]?.color}`}>
                                     {URGENCE_LEVELS[appel.urgence_level]?.label}
@@ -546,7 +546,7 @@ export default function GardeManager() {
                           onClick={() => { setSelectedDate(new Date(garde.date_debut)); setCalendarMonth(new Date(garde.date_debut)); }}
                           className="w-full p-2 border rounded-lg hover:bg-slate-50 text-left transition-colors"
                         >
-                          <div className="flex items-center justify-between">
+                          <div className="flex items-center justify-between gap-3">
                             <Badge className={`text-[10px] ${typeGarde(garde).color}`}>
                               {typeGarde(garde).label}
                             </Badge>
@@ -567,7 +567,7 @@ export default function GardeManager() {
           </div>
         </TabsContent>
 
-        <TabsContent value="historique" className="mt-4">
+        <TabsContent value="historique">
           <Card>
             <CardHeader className="pb-4">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -596,7 +596,7 @@ export default function GardeManager() {
                   
                   {/* Filtre par type */}
                   <Select value={filterType} onValueChange={setFilterType}>
-                    <SelectTrigger className="w-full sm:w-[150px]">
+                    <SelectTrigger className="w-full sm:w-[190px]">
                       <Filter className="w-4 h-4 mr-2" />
                       <SelectValue placeholder="Type" />
                     </SelectTrigger>
@@ -610,7 +610,7 @@ export default function GardeManager() {
                   
                   {/* Filtre par période */}
                   <Select value={filterPeriod} onValueChange={setFilterPeriod}>
-                    <SelectTrigger className="w-full sm:w-[150px]">
+                    <SelectTrigger className="w-full sm:w-[190px]">
                       <CalendarIcon className="w-4 h-4 mr-2" />
                       <SelectValue placeholder="Période" />
                     </SelectTrigger>
@@ -653,10 +653,10 @@ export default function GardeManager() {
                               {formatDate(garde.date_debut, 'd MMMM yyyy')}
                             </span>
                           </div>
-                          <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                            <span>{garde.nb_appels || 0}</span>
-                            <span>{garde.nb_visites || 0}</span>
-                            <span>{garde.nb_consultations || 0}</span>
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+                            <span>Appels : {garde.nb_appels || 0}</span>
+                            <span>Visites : {garde.nb_visites || 0}</span>
+                            <span>Consultations : {garde.nb_consultations || 0}</span>
                           </div>
                         </div>
                         
@@ -704,7 +704,7 @@ export default function GardeManager() {
           {/* Filtres pour statistiques */}
           <div className="flex flex-col sm:flex-row gap-2 justify-end">
             <Select value={filterType} onValueChange={setFilterType}>
-              <SelectTrigger className="w-full sm:w-[150px]">
+              <SelectTrigger className="w-full sm:w-[190px]">
                 <Filter className="w-4 h-4 mr-2" />
                 <SelectValue placeholder="Type" />
               </SelectTrigger>
@@ -717,7 +717,7 @@ export default function GardeManager() {
             </Select>
             
             <Select value={filterPeriod} onValueChange={setFilterPeriod}>
-              <SelectTrigger className="w-full sm:w-[150px]">
+              <SelectTrigger className="w-full sm:w-[190px]">
                 <CalendarIcon className="w-4 h-4 mr-2" />
                 <SelectValue placeholder="Période" />
               </SelectTrigger>
@@ -734,8 +734,8 @@ export default function GardeManager() {
           {/* Cartes statistiques principales */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <Card>
-              <CardContent className="pt-6">
-                <div className="flex items-center justify-between">
+              <CardContent className="pt-5">
+                <div className="flex items-center justify-between gap-3">
                   <div>
                     <div className="text-3xl font-bold text-blue-600">{statsFiltered.total}</div>
                     <p className="text-sm text-muted-foreground">Gardes totales</p>
@@ -747,8 +747,8 @@ export default function GardeManager() {
               </CardContent>
             </Card>
             <Card>
-              <CardContent className="pt-6">
-                <div className="flex items-center justify-between">
+              <CardContent className="pt-5">
+                <div className="flex items-center justify-between gap-3">
                   <div>
                     <div className="text-3xl font-bold text-green-600">{statsFiltered.appels}</div>
                     <p className="text-sm text-muted-foreground">Appels traités</p>
@@ -760,8 +760,8 @@ export default function GardeManager() {
               </CardContent>
             </Card>
             <Card>
-              <CardContent className="pt-6">
-                <div className="flex items-center justify-between">
+              <CardContent className="pt-5">
+                <div className="flex items-center justify-between gap-3">
                   <div>
                     <div className="text-3xl font-bold text-orange-600">{statsFiltered.visites}</div>
                     <p className="text-sm text-muted-foreground">Visites domicile</p>
@@ -773,8 +773,8 @@ export default function GardeManager() {
               </CardContent>
             </Card>
             <Card>
-              <CardContent className="pt-6">
-                <div className="flex items-center justify-between">
+              <CardContent className="pt-5">
+                <div className="flex items-center justify-between gap-3">
                   <div>
                     <div className="text-3xl font-bold text-purple-600">{statsFiltered.consultations}</div>
                     <p className="text-sm text-muted-foreground">Consultations</p>
@@ -800,7 +800,7 @@ export default function GardeManager() {
               <CardContent>
                 <div className="space-y-3">
                   {statsFiltered.byType.filter(t => t.count > 0).map(item => (
-                    <div key={item.type} className="flex items-center gap-3">
+                    <div key={item.type} className="flex flex-wrap items-center gap-x-3 gap-y-1">
                       <Badge className={item.color}>{item.label}</Badge>
                       <div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
                         <div 
@@ -829,7 +829,7 @@ export default function GardeManager() {
               <CardContent>
                 <div className="space-y-3">
                   {statsFiltered.byUrgence.filter(u => u.count > 0).map(item => (
-                    <div key={item.level} className="flex items-center gap-3">
+                    <div key={item.level} className="flex flex-wrap items-center gap-x-3 gap-y-1">
                       <Badge className={item.color}>{item.label}</Badge>
                       <div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
                         <div 
@@ -901,7 +901,7 @@ export default function GardeManager() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <Label htmlFor="garde-debut">Début</Label>
                 <Input
@@ -977,7 +977,7 @@ export default function GardeManager() {
                 onChange={(e) => setNewAppel({...newAppel, motif: e.target.value})}
               />
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <Label>Niveau d'urgence</Label>
                 <Select value={newAppel.urgence_level} onValueChange={(v) => setNewAppel({...newAppel, urgence_level: v})}>

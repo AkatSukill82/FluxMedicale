@@ -197,9 +197,9 @@ Fournis une analyse JSON avec:
       {/* Header + bouton analyse */}
       <Card className="bg-purple-50 border-purple-200">
         <CardContent className="p-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-purple-600 flex items-center justify-center">
+              <div className="w-10 h-10 shrink-0 rounded-lg bg-purple-600 flex items-center justify-center">
                 <Brain className="w-5 h-5 text-white" />
               </div>
               <div>
@@ -246,7 +246,7 @@ Fournis une analyse JSON avec:
               </CardHeader>
               <CardContent className="space-y-3">
                 <div className={`p-3 rounded-lg border ${getPredictionColor(analysis.prediction?.predicted_outcome)}`}>
-                  <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center justify-between gap-3 mb-2">
                     <span className="font-semibold capitalize">
                       {analysis.prediction?.predicted_outcome === 'success' && '✓ Succès probable'}
                       {analysis.prediction?.predicted_outcome === 'partial' && '◐ Résultat partiel'}
@@ -356,7 +356,7 @@ Fournis une analyse JSON avec:
               </CardHeader>
               <CardContent className="space-y-3">
                 {analysis.suggested_objectives.map((obj, i) => (
-                  <div key={i} className="flex items-start justify-between p-3 bg-purple-50 rounded-lg border border-purple-200">
+                  <div key={i} className="flex items-start justify-between gap-3 p-3 bg-purple-50 rounded-lg border border-purple-200">
                     <div className="flex-1">
                       <p className="font-medium">{obj.title}</p>
                       <p className="text-sm text-muted-foreground">

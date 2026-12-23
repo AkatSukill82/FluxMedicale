@@ -181,7 +181,7 @@ export default function TherapeuticGoalsPanel({ patient }) {
   return (
     <Card>
       <CardHeader className="pb-3">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <CardTitle className="flex items-center gap-2 text-lg">
             <Target className="w-5 h-5 text-blue-600" />
             Objectifs thérapeutiques
@@ -241,7 +241,7 @@ export default function TherapeuticGoalsPanel({ patient }) {
                   key={goal.id}
                   className="p-4 bg-slate-50 rounded-lg hover:bg-slate-100 transition-colors"
                 >
-                  <div className="flex items-start justify-between mb-2">
+                  <div className="flex items-start justify-between gap-3 mb-2">
                     <div className="flex items-center gap-2">
                       <span className="text-xl">{typeConfig.icon}</span>
                       <div>
@@ -278,7 +278,7 @@ export default function TherapeuticGoalsPanel({ patient }) {
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
                     <span>
                       {goal.last_measured_date 
                         ? `Dernière mesure: ${format(new Date(goal.last_measured_date), 'dd MMM yyyy', { locale: fr })}`
@@ -474,7 +474,7 @@ function GoalFormModal({ isOpen, onClose, goal, patientId, onSave, isLoading }) 
             </div>
           )}
 
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="space-y-2">
               <Label>Opérateur</Label>
               <Select 

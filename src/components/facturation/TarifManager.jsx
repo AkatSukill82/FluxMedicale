@@ -114,7 +114,7 @@ export default function TarifManager() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-xl font-semibold">Gestion des tarifs</h2>
         <Button onClick={() => { setEditingTarif(null); setShowForm(true); }}>
           <Plus className="w-4 h-4 mr-2" />
@@ -356,7 +356,7 @@ function TarifFormModal({ isOpen, onClose, tarif, onSave, isLoading }) {
             />
           </div>
 
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="space-y-2">
               <Label>Prix base (ct)</Label>
               <Input

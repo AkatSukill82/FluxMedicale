@@ -132,7 +132,7 @@ export default function HubAccessPanel({ patient }) {
           ) : (
             <div className="space-y-4">
               {/* Header avec infos */}
-              <div className="flex items-center justify-between pb-3 border-b">
+              <div className="flex items-center justify-between gap-3 pb-3 border-b">
                 <div className="flex items-center gap-2">
                   <CheckCircle className="w-4 h-4 text-green-500" />
                   <span className="text-sm text-green-600">Données récupérées</span>

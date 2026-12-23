@@ -384,8 +384,8 @@ export default function MedicalDocumentGenerator({ isOpen, onClose, patient }) {
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-4xl max-h-[90vh] p-0">
-        <DialogHeader className="px-6 pt-6 pb-4 border-b">
+      <DialogContent className="max-w-4xl max-h-[90vh] gap-0 p-0 sm:p-0">
+        <DialogHeader className="px-4 pt-4 sm:px-6 sm:pt-6 pb-4 pr-14 sm:pr-14 border-b">
           <DialogTitle className="flex items-center gap-2 text-xl">
             <FileText className="w-6 h-6 text-blue-600" />
             Générateur de Documents Médicaux
@@ -397,9 +397,9 @@ export default function MedicalDocumentGenerator({ isOpen, onClose, patient }) {
           )}
         </DialogHeader>
 
-        <div className="flex h-[calc(90vh-140px)]">
+        <div className="flex h-[calc(90vh-140px)] flex-col sm:flex-row">
           {/* Liste des templates */}
-          <div className="w-1/3 border-r">
+          <div className="h-2/5 shrink-0 border-b sm:h-auto sm:w-1/3 sm:border-b-0 sm:border-r">
             <div className="p-4 border-b">
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
@@ -450,12 +450,12 @@ export default function MedicalDocumentGenerator({ isOpen, onClose, patient }) {
           </div>
 
           {/* Formulaire */}
-          <div className="flex-1 flex flex-col">
+          <div className="min-h-0 min-w-0 flex-1 flex flex-col">
             {selectedTemplate ? (
               <>
-                <ScrollArea className="flex-1 p-6">
+                <ScrollArea className="flex-1 p-4 sm:p-6">
                   <div className="space-y-4">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-3">
                       <h3 className="text-lg font-semibold">{selectedTemplate.name}</h3>
                       <Badge>{selectedTemplate.category}</Badge>
                     </div>
@@ -534,7 +534,7 @@ export default function MedicalDocumentGenerator({ isOpen, onClose, patient }) {
                 <div>
                   <FileText className="w-16 h-16 mx-auto text-slate-300 mb-4" />
                   <p className="text-slate-500">
-                    Sélectionnez un modèle de document à gauche
+                    Sélectionnez un modèle de document
                   </p>
                 </div>
               </div>

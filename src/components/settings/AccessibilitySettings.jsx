@@ -34,7 +34,7 @@ export default function AccessibilitySettings() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             {fontSizes.map(({ id, label, size }) => (
               <Button
                 key={id}
@@ -62,7 +62,7 @@ export default function AccessibilitySettings() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-3">
             <div className="space-y-0.5">
               <Label htmlFor="high-contrast" className="text-base font-medium">
                 Contraste élevé
@@ -80,7 +80,7 @@ export default function AccessibilitySettings() {
             />
           </div>
 
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-3">
             <div className="space-y-0.5">
               <Label htmlFor="reduced-motion" className="text-base font-medium flex items-center gap-2">
                 <Zap className="w-4 h-4" />

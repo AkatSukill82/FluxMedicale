@@ -34,9 +34,9 @@ export default function ProtocolViewer({ protocol, isOpen, onClose, onApplyToCon
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden flex flex-col p-0">
-        <DialogHeader className="px-6 pt-6 pb-4 border-b bg-indigo-50">
-          <div className="flex items-center gap-3">
+      <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden flex flex-col gap-0 p-0 sm:p-0">
+        <DialogHeader className="px-4 pt-4 sm:px-6 sm:pt-6 pb-4 pr-14 sm:pr-14 border-b bg-indigo-50">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="text-3xl">{protocol.icon}</span>
             <div className="flex-1">
               <DialogTitle className="text-xl">{protocol.name}</DialogTitle>
@@ -57,7 +57,7 @@ export default function ProtocolViewer({ protocol, isOpen, onClose, onApplyToCon
           )}
         </DialogHeader>
 
-        <div className="flex-1 overflow-y-auto min-h-0 px-6 py-4">
+        <div className="flex-1 overflow-y-auto min-h-0 px-4 sm:px-6 py-4">
           <div className="space-y-4">
             {protocol.steps.map((step, idx) => (
               <ProtocolStepRenderer
@@ -72,7 +72,7 @@ export default function ProtocolViewer({ protocol, isOpen, onClose, onApplyToCon
           </div>
         </div>
 
-        <div className="px-6 py-4 border-t bg-slate-50 flex items-center justify-between">
+        <div className="px-4 sm:px-6 py-4 border-t bg-slate-50 flex items-center justify-between">
           <Button variant="outline" onClick={onClose}>
             <ArrowLeft className="w-4 h-4 mr-2" />
             Retour

@@ -171,11 +171,11 @@ export default function SecuritePage() {
         <TabsContent value="general" className="space-y-6">
           {/* Statut de sécurité global */}
           {mfaStatus && <Card className={hasMFA ? "border-green-200 bg-green-50" : "border-orange-200 bg-orange-50"}>
-            <CardContent className="p-6">
+            <CardContent className="p-5">
               <div className="flex items-start gap-4">
                 {hasMFA ? (
                   <>
-                    <div className="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center">
+                    <div className="w-12 h-12 shrink-0 bg-green-100 rounded-full flex items-center justify-center">
                       <CheckCircle className="w-6 h-6 text-green-600" />
                     </div>
                     <div className="flex-1">
@@ -190,7 +190,7 @@ export default function SecuritePage() {
                   </>
                 ) : (
                   <>
-                    <div className="w-12 h-12 bg-orange-100 rounded-full flex items-center justify-center">
+                    <div className="w-12 h-12 shrink-0 bg-orange-100 rounded-full flex items-center justify-center">
                       <AlertTriangle className="w-6 h-6 text-orange-600" />
                     </div>
                     <div className="flex-1">
@@ -217,7 +217,7 @@ export default function SecuritePage() {
 
           {/* Informations de sécurité */}
           <Card className="border-border bg-muted">
-            <CardContent className="p-6">
+            <CardContent className="p-5">
               <h4 className="font-semibold text-foreground mb-4">Bonnes pratiques de sécurité</h4>
               <ul className="space-y-2 text-sm text-foreground">
                 <li className="flex items-start gap-2">
@@ -255,7 +255,7 @@ export default function SecuritePage() {
         <TabsContent value="mfa" className="space-y-6">
           {mfaStatus && !hasMFA && (
             <Card>
-              <CardContent className="p-6 flex flex-wrap items-center justify-between gap-4">
+              <CardContent className="p-5 flex flex-wrap items-center justify-between gap-4">
                 <p className="text-foreground">Aucun appareil d'authentification n'est configuré sur votre compte.</p>
                 <Button onClick={() => setShowEnrollment(true)}>
                   <Shield className="w-4 h-4 mr-2" />
@@ -280,7 +280,7 @@ export default function SecuritePage() {
               <CardContent className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-4 p-4 border rounded-lg">
                   <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center">
+                    <div className="w-12 h-12 shrink-0 bg-purple-100 rounded-lg flex items-center justify-center">
                       <Shield className="w-6 h-6 text-purple-600" />
                     </div>
                     <div>
@@ -389,7 +389,7 @@ export default function SecuritePage() {
         </TabsContent>
         {/* Certificats eHealth du praticien : identifiants de
             connexion aux services, pas des documents patient. */}
-        <TabsContent value="certificats" className="mt-4">
+        <TabsContent value="certificats">
           <EHealthCertificateManager />
         </TabsContent>
       </Tabs>

@@ -264,7 +264,7 @@ export default function InvoiceDetailsModal({ invoice, patient, isOpen, onClose 
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-5xl max-h-[90vh] overflow-hidden flex flex-col">
         <DialogHeader>
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-3">
             <DialogTitle className="flex items-center gap-3">
               <FileText className="w-6 h-6" />
               Facture {getInvoiceLabel(invoice)}
@@ -348,8 +348,8 @@ export default function InvoiceDetailsModal({ invoice, patient, isOpen, onClose 
 
           {/* Codes nomenclature */}
           <Card>
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between mb-4">
+            <CardContent className="p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                 <h3 className="font-semibold text-lg">Codes nomenclature</h3>
                 {!isEditing ? (
                   canEdit && !isLocked && (
@@ -476,7 +476,7 @@ export default function InvoiceDetailsModal({ invoice, patient, isOpen, onClose 
 
                   {showAddLine && (
                     <div className="p-4 border-2 border-dashed border-blue-300 rounded-lg bg-blue-50">
-                      <div className="flex items-center justify-between mb-3">
+                      <div className="flex items-center justify-between gap-3 mb-3">
                         <Label>Rechercher un code nomenclature</Label>
                         <Button
                           variant="ghost"
@@ -496,7 +496,7 @@ export default function InvoiceDetailsModal({ invoice, patient, isOpen, onClose 
               <Separator className="my-4" />
 
               <div className="bg-blue-50 rounded-lg p-4">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-3">
                   <span className="text-lg font-semibold">Total calculé:</span>
                   <span className="text-2xl font-bold text-blue-600">
                     {formatCents(totalAmount)}

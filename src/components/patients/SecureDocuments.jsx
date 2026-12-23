@@ -182,7 +182,7 @@ export default function SecureDocuments({ patient }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="font-semibold flex items-center gap-2">
           <Lock className="w-5 h-5" />
           {t('secure.title')} ({documents.length})
@@ -248,7 +248,7 @@ export default function SecureDocuments({ patient }) {
                   return (
                     <Card key={doc.id} className="hover:border-blue-300 transition-colors">
                       <CardContent className="p-4">
-                        <div className="flex items-start justify-between">
+                        <div className="flex items-start justify-between gap-3">
                           <div className="flex-1">
                             <div className="flex items-center gap-2 mb-1">
                               <Lock className="w-3 h-3 text-green-600" />
@@ -257,7 +257,7 @@ export default function SecureDocuments({ patient }) {
                             {doc.notes && (
                               <p className="text-xs text-muted-foreground mt-1">{doc.notes}</p>
                             )}
-                            <div className="flex items-center gap-3 mt-2">
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2">
                               <Badge variant="outline" className="text-xs">
                                 {doc.uploaded_by?.split('@')[0]}
                               </Badge>

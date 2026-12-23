@@ -254,15 +254,15 @@ export default function Agenda() {
         
         {/* Header compact */}
         <div className="flex-shrink-0 flex flex-col md:flex-row justify-between items-start md:items-center gap-2 md:gap-4 pb-3">
-          <div className="flex items-center gap-4">
+          <div className="flex shrink-0 items-center gap-4">
             <h1 className="text-2xl font-semibold">Agenda</h1>
-            <span className="text-sm text-muted-foreground">
+            <span className="whitespace-nowrap text-sm text-muted-foreground">
               {libelleSemaine(weekStart, weekEnd)}
             </span>
           </div>
           
           <div className="flex items-center gap-2 flex-wrap">
-            <div className="flex items-center">
+            <div className="flex items-center gap-1">
               <Button
                 variant="outline"
                 size="sm"
@@ -285,7 +285,7 @@ export default function Agenda() {
             </div>
             
             <Select value={filterPraticien} onValueChange={setFilterPraticien}>
-              <SelectTrigger className="w-[160px] h-8 text-xs" aria-label="Filtrer par praticien">
+              <SelectTrigger className="w-[150px] h-8 text-xs" aria-label="Filtrer par praticien">
                 <SelectValue placeholder="Praticien" />
               </SelectTrigger>
               <SelectContent>
@@ -315,8 +315,8 @@ export default function Agenda() {
 
             <div className="flex items-center gap-1 flex-wrap">
               <Button variant="outline" size="sm" onClick={() => setShowRecurringSlots(true)} title="Créneaux récurrents" aria-label="Créneaux récurrents">
-                <Clock className="w-3 h-3 xl:mr-1" />
-                <span className="hidden xl:inline">Créneaux</span>
+                <Clock className="w-3 h-3" />
+                <span className="hidden 2xl:inline">Créneaux</span>
               </Button>
               <Button
                 variant={showAvailability ? 'secondary' : 'outline'}
@@ -342,8 +342,8 @@ export default function Agenda() {
                 <Bell className="w-3 h-3" />
               </Button>
               <Button variant="outline" size="sm" onClick={() => setShowGoogleSync(true)} title="Google Calendar" aria-label="Google Calendar">
-                <Calendar className="w-3 h-3 xl:mr-1" />
-                <span className="hidden xl:inline">Sync</span>
+                <Calendar className="w-3 h-3" />
+                <span className="hidden 2xl:inline">Sync</span>
               </Button>
               <Button variant="outline" size="sm" onClick={() => setShowTeleconsultation(true)} title="Planifier une téléconsultation" aria-label="Planifier une téléconsultation">
                 <Video className="w-3 h-3" />
@@ -455,7 +455,7 @@ export default function Agenda() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-blue-950/60 z-50 flex items-center justify-center p-6"
+              className="fixed inset-0 bg-blue-950/60 z-50 flex items-center justify-center p-4 sm:p-6"
               onClick={() => setShowRecurringSlots(false)}
             >
               <motion.div 
@@ -479,18 +479,18 @@ export default function Agenda() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-blue-950/60 z-50 flex items-center justify-center p-6"
+              className="fixed inset-0 bg-blue-950/60 z-50 flex items-center justify-center p-4 sm:p-6"
               onClick={() => setShowReminders(false)}
             >
               <motion.div 
-                className="w-full max-w-4xl max-h-[85vh] overflow-y-auto"
+                className="w-full max-w-4xl max-h-[85vh] overflow-y-auto rounded-xl border bg-card p-4 shadow-xl sm:p-6"
                 onClick={(e) => e.stopPropagation()}
                 initial={{ scale: 0.95 }}
                 animate={{ scale: 1 }}
                 exit={{ scale: 0.95 }}
               >
                 <Tabs defaultValue="rappels">
-                  <TabsList className="mb-4">
+                  <TabsList>
                     <TabsTrigger value="rappels">Rappels patients</TabsTrigger>
                     <TabsTrigger value="reglages">Réglages</TabsTrigger>
                   </TabsList>

@@ -221,7 +221,7 @@ export default function PrescriptionsPage() {
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="actives" className="mt-6">
+        <TabsContent value="actives">
           <PrescriptionsList 
             prescriptions={activePrescriptions} 
             patientsMap={patientsMap}
@@ -229,7 +229,7 @@ export default function PrescriptionsPage() {
           />
         </TabsContent>
 
-        <TabsContent value="archivees" className="mt-6">
+        <TabsContent value="archivees">
           <PrescriptionsList 
             prescriptions={archivedPrescriptions} 
             patientsMap={patientsMap}
@@ -238,19 +238,19 @@ export default function PrescriptionsPage() {
           />
         </TabsContent>
 
-        <TabsContent value="rappels" className="mt-6">
+        <TabsContent value="rappels">
           <PrescriptionRemindersDashboard />
         </TabsContent>
 
-        <TabsContent value="eprescriptions" className="mt-6">
+        <TabsContent value="eprescriptions">
           <EPrescriptionsPanel />
         </TabsContent>
 
-        <TabsContent value="renouvellements" className="mt-6">
+        <TabsContent value="renouvellements">
           <PrescriptionRenewalsPanel />
         </TabsContent>
 
-        <TabsContent value="chapitre4" className="mt-6">
+        <TabsContent value="chapitre4">
           <ChapterIVPage />
         </TabsContent>
       </Tabs>

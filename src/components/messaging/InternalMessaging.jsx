@@ -257,7 +257,7 @@ export default function InternalMessaging({ patientContext = null }) {
       {/* Liste des conversations */}
       <div className={`${selectedThread ? 'hidden md:flex' : 'flex'} w-full md:w-80 border-r flex-col`}>
         <div className="p-4 border-b">
-          <div className="flex items-center justify-between mb-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
             <h2 className="font-semibold text-lg">Messages</h2>
             <Button size="sm" aria-label="Nouvelle conversation" onClick={() => setShowNewThread(true)}>
               <Plus className="w-4 h-4" />
@@ -314,7 +314,7 @@ export default function InternalMessaging({ patientContext = null }) {
                       </AvatarFallback>
                     </Avatar>
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-3">
                         <h3 className={`font-medium truncate ${unread > 0 ? 'text-slate-900' : 'text-slate-700'}`}>
                           {getThreadTitle(thread)}
                         </h3>
@@ -352,7 +352,7 @@ export default function InternalMessaging({ patientContext = null }) {
         {selectedThread ? (
           <>
             {/* Header de la conversation */}
-            <div className="p-4 border-b flex items-center justify-between bg-slate-50">
+            <div className="p-4 border-b flex flex-wrap items-center justify-between bg-slate-50 gap-3">
               <div className="flex items-center gap-3">
                 <Button variant="ghost" size="icon" className="md:hidden" aria-label="Retour aux conversations" onClick={() => ouvrirThread(null)}>
                   <ArrowLeft className="w-4 h-4" />

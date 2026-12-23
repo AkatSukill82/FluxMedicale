@@ -21,8 +21,8 @@ export default function BillingTypeSelector({ invoiceType, onTypeChange, isTiers
               : 'border-slate-200 hover:border-green-300'
           }`}
         >
-          <div className="flex items-center gap-2 mb-2">
-            <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-2">
+            <div className={`w-8 h-8 shrink-0 rounded-lg flex items-center justify-center ${
               invoiceType === 'EFACT' ? 'bg-green-600 text-white' : 'bg-green-100 text-green-700'
             }`}>
               <Send className="w-4 h-4" />
@@ -55,7 +55,7 @@ export default function BillingTypeSelector({ invoiceType, onTypeChange, isTiers
           }`}
         >
           <div className="flex items-center gap-2 mb-2">
-            <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${
+            <div className={`w-8 h-8 shrink-0 rounded-lg flex items-center justify-center ${
               invoiceType === 'EATTEST' ? 'bg-blue-600 text-white' : 'bg-blue-100 text-blue-700'
             }`}>
               <FileText className="w-4 h-4" />

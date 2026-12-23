@@ -202,14 +202,14 @@ export default function MyCareNetPaymentTracker() {
                   REJECTED: 'bg-red-100 text-red-700'
                 };
                 return (
-                  <div key={inv.id} className="flex items-center justify-between px-4 py-2.5 hover:bg-slate-50">
+                  <div key={inv.id} className="flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-slate-50">
                     <div className="flex items-center gap-3">
                       <div>
                         <p className="text-sm font-medium">{inv.patient_name || 'Patient'}</p>
                         <p className="text-xs text-slate-500">{inv.oa_name || inv.oa_code || '-'}</p>
                       </div>
                     </div>
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                       <Badge className={`text-xs ${statusColors[inv.status] || 'bg-slate-100 text-slate-700'}`}>
                         {STATUS_LABELS[inv.status] || inv.status}
                       </Badge>

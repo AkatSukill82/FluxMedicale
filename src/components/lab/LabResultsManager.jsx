@@ -110,7 +110,7 @@ export default function LabResultsManager({ patientId }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-xl font-bold flex items-center gap-2">
             <TestTube className="w-5 h-5 text-blue-600" />
@@ -120,12 +120,12 @@ export default function LabResultsManager({ patientId }) {
             {unreadResults.length} non lu(s) • {criticalResults.length} critique(s)
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <div className="relative">
+        <div className="flex w-full items-center gap-2 sm:w-auto">
+          <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
               placeholder="Rechercher..."
-              className="pl-9 w-64"
+              className="pl-9 sm:w-64"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
@@ -193,7 +193,7 @@ export default function LabResultsManager({ patientId }) {
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value={activeTab} className="mt-4">
+        <TabsContent value={activeTab}>
           {isLoading ? (
             <div className="flex items-center justify-center py-12">
               <RefreshCw className="w-8 h-8 animate-spin text-blue-600" />
@@ -220,9 +220,9 @@ export default function LabResultsManager({ patientId }) {
                   onClick={() => setSelectedResult(result)}
                 >
                   <CardContent className="p-4">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-3">
                       <div className="flex items-center gap-4">
-                        <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${
+                        <div className={`w-10 h-10 shrink-0 rounded-lg flex items-center justify-center ${
                           result.has_critical ? 'bg-red-100' :
                           result.has_abnormal ? 'bg-orange-100' : 'bg-blue-100'
                         }`}>
@@ -232,7 +232,7 @@ export default function LabResultsManager({ patientId }) {
                           }`} />
                         </div>
                         <div>
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                             <span className="font-semibold">{result.laboratory_name}</span>
                             {!result.read_at && (
                               <Badge className="bg-blue-100 text-blue-700">Nouveau</Badge>
@@ -342,7 +342,7 @@ export default function LabResultsManager({ patientId }) {
                         key={idx} 
                         className={`p-3 rounded-lg border ${isAbnormal ? flagStyle.color : 'bg-white'}`}
                       >
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-center justify-between gap-3">
                           <div className="flex items-center gap-3">
                             <FlagIcon className={`w-4 h-4 ${
                               !isAbnormal ? 'text-green-600' :

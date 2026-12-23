@@ -11,11 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
-  User as UserIcon,
-  MapPin,
-  CreditCard,
   Shield,
-  Bell,
   Save,
   X,
   RefreshCw,
@@ -27,10 +23,7 @@ import {
   CheckCircle,
   AlertCircle,
   ExternalLink,
-  Building2,
-  Users,
-  Calendar,
-  Accessibility
+  Calendar
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -425,64 +418,52 @@ export default function ProfilMedecinPage() {
 
       {/* Tabs */}
       <Tabs defaultValue="identite" className="w-full">
-        <TabsList>
-          <TabsTrigger value="identite" className="text-xs">
-            <UserIcon className="w-4 h-4 mr-1" />
+        <TabsList className="gap-0">
+          <TabsTrigger value="identite" className="px-2.5">
             Identité
           </TabsTrigger>
-          <TabsTrigger value="coordonnees" className="text-xs">
-            <MapPin className="w-4 h-4 mr-1" />
+          <TabsTrigger value="coordonnees" className="px-2.5">
             Coordonnées
           </TabsTrigger>
-          <TabsTrigger value="cabinets" className="text-xs">
-            <Building2 className="w-4 h-4 mr-1" />
+          <TabsTrigger value="cabinets" className="px-2.5">
             Cabinets
           </TabsTrigger>
           {isAdmin && (
-            <TabsTrigger value="liaisons" className="text-xs">
-              <Users className="w-4 h-4 mr-1" />
+            <TabsTrigger value="liaisons" className="px-2.5">
               Secrétaires
             </TabsTrigger>
           )}
-          <TabsTrigger value="ehealth" className="text-xs">
-            <FileKey className="w-4 h-4 mr-1" />
+          <TabsTrigger value="ehealth" className="px-2.5">
             eHealth
           </TabsTrigger>
-          <TabsTrigger value="dmg" className="text-xs">
-            <Heart className="w-4 h-4 mr-1" />
+          <TabsTrigger value="dmg" className="px-2.5">
             DMG
           </TabsTrigger>
-          <TabsTrigger value="facturation" className="text-xs">
-            <CreditCard className="w-4 h-4 mr-1" />
+          <TabsTrigger value="facturation" className="px-2.5">
             Facturation
           </TabsTrigger>
-          <TabsTrigger value="securite" className="text-xs">
-            <Shield className="w-4 h-4 mr-1" />
+          <TabsTrigger value="securite" className="px-2.5">
             Sécurité
           </TabsTrigger>
-          <TabsTrigger value="notifications" className="text-xs">
-            <Bell className="w-4 h-4 mr-1" />
+          <TabsTrigger value="notifications" className="px-2.5">
             Notifications
           </TabsTrigger>
-          <TabsTrigger value="backup" className="text-xs">
-            <Save className="w-4 h-4 mr-1" />
+          <TabsTrigger value="backup" className="px-2.5">
             Backup
           </TabsTrigger>
-          <TabsTrigger value="agenda" className="text-xs">
-            <Calendar className="w-4 h-4 mr-1" />
+          <TabsTrigger value="agenda" className="px-2.5">
             Agenda externe
           </TabsTrigger>
-          <TabsTrigger value="accessibilite" className="text-xs">
-            <Accessibility className="w-4 h-4 mr-1" />
+          <TabsTrigger value="accessibilite" className="px-2.5">
             Affichage
           </TabsTrigger>
         </TabsList>
 
         {/* Tab Identité */}
-        <TabsContent value="identite" className="mt-6">
+        <TabsContent value="identite">
           <Card>
             <CardHeader>
-              <CardTitle className="flex items-center justify-between">
+              <CardTitle className="flex items-center justify-between gap-3">
                 <span>Informations d'identité</span>
                 {!canEditIdentity && (
                   <Badge variant="outline" className="text-xs">
@@ -553,7 +534,7 @@ export default function ProfilMedecinPage() {
         </TabsContent>
 
         {/* Tab Coordonnées */}
-        <TabsContent value="coordonnees" className="mt-6">
+        <TabsContent value="coordonnees">
           <Card>
             <CardHeader>
               <CardTitle>Coordonnées professionnelles</CardTitle>
@@ -613,19 +594,19 @@ export default function ProfilMedecinPage() {
         </TabsContent>
 
         {/* Tab Cabinets */}
-        <TabsContent value="cabinets" className="mt-6">
+        <TabsContent value="cabinets">
           <CabinetManager />
         </TabsContent>
 
         {/* Tab Liaisons Médecin/Secrétaire */}
         {isAdmin && (
-          <TabsContent value="liaisons" className="mt-6">
+          <TabsContent value="liaisons">
             <LiaisonMedecinSecretaireTab user={currentUser} />
           </TabsContent>
         )}
 
         {/* Tab eHealth */}
-        <TabsContent value="ehealth" className="mt-6">
+        <TabsContent value="ehealth">
           <div className="space-y-6">
             <Card>
               <CardHeader>
@@ -712,7 +693,7 @@ export default function ProfilMedecinPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between p-4 bg-muted rounded-lg">
+                <div className="flex items-center justify-between gap-3 p-4 bg-muted rounded-lg">
                   <div>
                     <p className="font-medium">Obtenir un certificat eHealth</p>
                     <p className="text-sm text-muted-foreground">
@@ -736,7 +717,7 @@ export default function ProfilMedecinPage() {
               <CardContent>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="p-4 bg-muted rounded-lg">
-                    <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center justify-between gap-3 mb-2">
                       <span className="font-medium">MyCareNet</span>
                       <IntegrationBadge service="myCareNet" />
                     </div>
@@ -745,7 +726,7 @@ export default function ProfilMedecinPage() {
                     </p>
                   </div>
                   <div className="p-4 bg-muted rounded-lg">
-                    <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center justify-between gap-3 mb-2">
                       <span className="font-medium">Recip-e</span>
                       <IntegrationBadge service="recipE" />
                     </div>
@@ -754,7 +735,7 @@ export default function ProfilMedecinPage() {
                     </p>
                   </div>
                   <div className="p-4 bg-muted rounded-lg">
-                    <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center justify-between gap-3 mb-2">
                       <span className="font-medium">eHealthBox</span>
                       <IntegrationBadge service="ehealthBox" />
                     </div>
@@ -763,7 +744,7 @@ export default function ProfilMedecinPage() {
                     </p>
                   </div>
                   <div className="p-4 bg-muted rounded-lg">
-                    <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center justify-between gap-3 mb-2">
                       <span className="font-medium">Hub RSW/Vitalink</span>
                       <IntegrationBadge service="hub" />
                     </div>
@@ -778,7 +759,7 @@ export default function ProfilMedecinPage() {
         </TabsContent>
 
         {/* Tab DMG */}
-        <TabsContent value="dmg" className="mt-6">
+        <TabsContent value="dmg">
           <div className="space-y-6">
             <Card>
               <CardHeader>
@@ -797,7 +778,7 @@ export default function ProfilMedecinPage() {
                 </Alert>
 
                 <div className="space-y-4">
-                  <div className="flex items-center justify-between p-4 bg-muted rounded-lg">
+                  <div className="flex items-center justify-between gap-3 p-4 bg-muted rounded-lg">
                     <div>
                       <div className="font-medium">Vérification automatique DMG</div>
                       <p className="text-xs text-muted-foreground">
@@ -813,7 +794,7 @@ export default function ProfilMedecinPage() {
                     />
                   </div>
 
-                  <div className="flex items-center justify-between p-4 bg-muted rounded-lg">
+                  <div className="flex items-center justify-between gap-3 p-4 bg-muted rounded-lg">
                     <div>
                       <div className="font-medium">Rappels de renouvellement</div>
                       <p className="text-xs text-muted-foreground">
@@ -829,7 +810,7 @@ export default function ProfilMedecinPage() {
                     />
                   </div>
 
-                  <div className="flex items-center justify-between p-4 bg-muted rounded-lg">
+                  <div className="flex items-center justify-between gap-3 p-4 bg-muted rounded-lg">
                     <div>
                       <div className="font-medium">Proposer l'ouverture DMG par défaut</div>
                       <p className="text-xs text-muted-foreground">
@@ -897,7 +878,7 @@ export default function ProfilMedecinPage() {
 
 
         {/* Tab Facturation */}
-        <TabsContent value="facturation" className="mt-6">
+        <TabsContent value="facturation">
           <Card>
             <CardHeader>
               <CardTitle>Paramètres de facturation</CardTitle>
@@ -983,7 +964,7 @@ export default function ProfilMedecinPage() {
         </TabsContent>
 
         {/* Tab Sécurité */}
-        <TabsContent value="securite" className="mt-6">
+        <TabsContent value="securite">
           <Card>
             <CardHeader>
               <CardTitle>Paramètres de sécurité</CardTitle>
@@ -999,7 +980,7 @@ export default function ProfilMedecinPage() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="p-4 bg-muted rounded-lg">
-                  <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center justify-between gap-3 mb-2">
                     <span className="font-medium">Authentification 2FA</span>
                     <Badge className={mfaStatus?.enrolled ? 'bg-green-600' : mfaStatus ? 'bg-orange-600' : 'bg-slate-500'}>
                       {mfaStatus?.enrolled
@@ -1013,7 +994,7 @@ export default function ProfilMedecinPage() {
                 </div>
                 
                 <div className="p-4 bg-muted rounded-lg">
-                  <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center justify-between gap-3 mb-2">
                     <span className="font-medium">Codes de secours</span>
                     <Badge variant="outline">
                       {mfaStatus?.enrolled ? `${mfaStatus.remaining_backup_codes ?? 0} restant(s)` : 'Aucun'}
@@ -1029,14 +1010,14 @@ export default function ProfilMedecinPage() {
         </TabsContent>
 
         {/* Tab Notifications */}
-        <TabsContent value="notifications" className="mt-6">
+        <TabsContent value="notifications">
           <Card>
             <CardHeader>
               <CardTitle>Préférences de notification</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-3">
-                <div className="flex items-center justify-between p-3 bg-muted rounded-lg">
+                <div className="flex items-center justify-between gap-3 p-3 bg-muted rounded-lg">
                   <div>
                     <div className="font-medium">Copies envois MyCareNet</div>
                     <p className="text-xs text-muted-foreground">
@@ -1052,7 +1033,7 @@ export default function ProfilMedecinPage() {
                   />
                 </div>
 
-                <div className="flex items-center justify-between p-3 bg-muted rounded-lg">
+                <div className="flex items-center justify-between gap-3 p-3 bg-muted rounded-lg">
                   <div>
                     <div className="font-medium">Alertes retours OA</div>
                     <p className="text-xs text-muted-foreground">
@@ -1068,7 +1049,7 @@ export default function ProfilMedecinPage() {
                   />
                 </div>
 
-                <div className="flex items-center justify-between p-3 bg-muted rounded-lg">
+                <div className="flex items-center justify-between gap-3 p-3 bg-muted rounded-lg">
                   <div>
                     <div className="font-medium">Rappels rendez-vous</div>
                     <p className="text-xs text-muted-foreground">
@@ -1089,17 +1070,17 @@ export default function ProfilMedecinPage() {
         </TabsContent>
 
         {/* Tab Backup */}
-        <TabsContent value="backup" className="mt-6">
+        <TabsContent value="backup">
           <AutoBackupService user={currentUser} />
         </TabsContent>
 
         {/* Tab Accessibilité */}
-        <TabsContent value="accessibilite" className="mt-6">
+        <TabsContent value="accessibilite">
           <AccessibilitySettings />
         </TabsContent>
 
         {/* Tab Agenda Externe */}
-        <TabsContent value="agenda" className="mt-6">
+        <TabsContent value="agenda">
           <div className="space-y-6">
             <Card>
               <CardHeader>
@@ -1172,7 +1153,7 @@ export default function ProfilMedecinPage() {
                       </div>
                     )}
 
-                    <div className="flex items-center justify-between p-4 bg-muted rounded-lg">
+                    <div className="flex items-center justify-between gap-3 p-4 bg-muted rounded-lg">
                       <div>
                         <div className="font-medium">Synchronisation automatique</div>
                         <p className="text-xs text-muted-foreground">
@@ -1200,7 +1181,7 @@ export default function ProfilMedecinPage() {
                 <div className="grid grid-cols-2 gap-4">
                   <div className="p-4 bg-muted rounded-lg">
                     <div className="flex items-center gap-3 mb-2">
-                      <div className="w-10 h-10 bg-blue-500 rounded-lg flex items-center justify-center">
+                      <div className="w-10 h-10 shrink-0 bg-blue-500 rounded-lg flex items-center justify-center">
                         <Calendar className="w-5 h-5 text-white" />
                       </div>
                       <div>
@@ -1215,7 +1196,7 @@ export default function ProfilMedecinPage() {
 
                   <div className="p-4 bg-muted rounded-lg opacity-60">
                     <div className="flex items-center gap-3 mb-2">
-                      <div className="w-10 h-10 bg-slate-400 rounded-lg flex items-center justify-center">
+                      <div className="w-10 h-10 shrink-0 bg-slate-400 rounded-lg flex items-center justify-center">
                         <Calendar className="w-5 h-5 text-white" />
                       </div>
                       <div>
@@ -1230,7 +1211,7 @@ export default function ProfilMedecinPage() {
 
                   <div className="p-4 bg-muted rounded-lg opacity-60">
                     <div className="flex items-center gap-3 mb-2">
-                      <div className="w-10 h-10 bg-slate-400 rounded-lg flex items-center justify-center">
+                      <div className="w-10 h-10 shrink-0 bg-slate-400 rounded-lg flex items-center justify-center">
                         <Calendar className="w-5 h-5 text-white" />
                       </div>
                       <div>
@@ -1245,7 +1226,7 @@ export default function ProfilMedecinPage() {
 
                   <div className="p-4 bg-muted rounded-lg opacity-60">
                     <div className="flex items-center gap-3 mb-2">
-                      <div className="w-10 h-10 bg-slate-400 rounded-lg flex items-center justify-center">
+                      <div className="w-10 h-10 shrink-0 bg-slate-400 rounded-lg flex items-center justify-center">
                         <Calendar className="w-5 h-5 text-white" />
                       </div>
                       <div>
@@ -1275,7 +1256,7 @@ export default function ProfilMedecinPage() {
           )}
         </div>
         
-        <div className="flex gap-3">
+        <div className="flex flex-wrap justify-end gap-3">
           <Button
             variant="outline"
             onClick={handleReset}

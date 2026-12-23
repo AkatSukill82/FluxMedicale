@@ -101,7 +101,7 @@ export default function FollowUpDashboard({ patient = null }) {
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-blue-100 flex items-center justify-center">
+              <div className="w-10 h-10 shrink-0 rounded-lg bg-blue-100 flex items-center justify-center">
                 <ClipboardList className="w-5 h-5 text-blue-600" />
               </div>
               <div>
@@ -115,7 +115,7 @@ export default function FollowUpDashboard({ patient = null }) {
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-green-100 flex items-center justify-center">
+              <div className="w-10 h-10 shrink-0 rounded-lg bg-green-100 flex items-center justify-center">
                 <TrendingUp className="w-5 h-5 text-green-600" />
               </div>
               <div>
@@ -129,7 +129,7 @@ export default function FollowUpDashboard({ patient = null }) {
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
-              <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${stats.needsReview > 0 ? 'bg-orange-100' : 'bg-slate-100'}`}>
+              <div className={`w-10 h-10 shrink-0 rounded-lg flex items-center justify-center ${stats.needsReview > 0 ? 'bg-orange-100' : 'bg-slate-100'}`}>
                 <Clock className={`w-5 h-5 ${stats.needsReview > 0 ? 'text-orange-600' : 'text-slate-600'}`} />
               </div>
               <div>
@@ -143,7 +143,7 @@ export default function FollowUpDashboard({ patient = null }) {
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
-              <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${stats.unreadMessages > 0 ? 'bg-red-100' : 'bg-slate-100'}`}>
+              <div className={`w-10 h-10 shrink-0 rounded-lg flex items-center justify-center ${stats.unreadMessages > 0 ? 'bg-red-100' : 'bg-slate-100'}`}>
                 <MessageSquare className={`w-5 h-5 ${stats.unreadMessages > 0 ? 'text-red-600' : 'text-slate-600'}`} />
               </div>
               <div>
@@ -175,7 +175,7 @@ export default function FollowUpDashboard({ patient = null }) {
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="plans" className="mt-4">
+        <TabsContent value="plans">
           <TreatmentPlansList 
             plans={plans} 
             isLoading={isLoading}
@@ -185,7 +185,7 @@ export default function FollowUpDashboard({ patient = null }) {
           />
         </TabsContent>
 
-        <TabsContent value="messages" className="mt-4">
+        <TabsContent value="messages">
           <PatientMessagesPanel 
             patientId={patient?.id}
             patientName={patient ? getPatientName(patient) : ''}
@@ -194,7 +194,7 @@ export default function FollowUpDashboard({ patient = null }) {
           />
         </TabsContent>
 
-        <TabsContent value="reports" className="mt-4">
+        <TabsContent value="reports">
           <FollowUpReportsList patientId={patient?.id} />
         </TabsContent>
       </Tabs>

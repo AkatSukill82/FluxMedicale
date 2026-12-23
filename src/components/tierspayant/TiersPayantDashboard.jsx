@@ -120,7 +120,7 @@ export default function TiersPayantDashboard() {
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
         <Card className="bg-blue-50 border-blue-200">
           <CardContent className="p-4">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-sm text-blue-600 font-medium">En attente</p>
                 <p className="text-2xl font-bold text-blue-900">{stats.enAttente}</p>
@@ -133,7 +133,7 @@ export default function TiersPayantDashboard() {
 
         <Card className="bg-orange-50 border-orange-200">
           <CardContent className="p-4">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-sm text-orange-600 font-medium">À envoyer</p>
                 <p className="text-2xl font-bold text-orange-900">{stats.aEnvoyer}</p>
@@ -146,7 +146,7 @@ export default function TiersPayantDashboard() {
 
         <Card className={`bg-gradient-to-br ${stats.overdue > 0 ? 'from-red-100 to-red-200 border-red-300 animate-pulse' : 'from-red-50 to-red-100 border-red-200'}`}>
           <CardContent className="p-4">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-sm text-red-600 font-medium">Impayées &gt;60j</p>
                 <p className="text-2xl font-bold text-red-900">{stats.overdue}</p>
@@ -159,7 +159,7 @@ export default function TiersPayantDashboard() {
 
         <Card className="bg-red-50 border-red-200">
           <CardContent className="p-4">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-sm text-red-600 font-medium">Refusées</p>
                 <p className="text-2xl font-bold text-red-900">{stats.refusees}</p>
@@ -172,7 +172,7 @@ export default function TiersPayantDashboard() {
 
         <Card className="bg-emerald-50 border-emerald-200">
           <CardContent className="p-4">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-sm text-emerald-600 font-medium">Reçu ce mois</p>
                 <p className="text-2xl font-bold text-emerald-900">{formatEuros(stats.payesCeMois)}</p>
@@ -221,30 +221,30 @@ export default function TiersPayantDashboard() {
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="factures" className="mt-6">
+        <TabsContent value="factures">
           <TiersPayantFacturesList 
             factures={factures} 
             onRefresh={refetchFactures}
           />
         </TabsContent>
 
-        <TabsContent value="suivi_mcn" className="mt-6">
+        <TabsContent value="suivi_mcn">
           <MyCareNetPaymentTracker />
         </TabsContent>
 
-        <TabsContent value="reconciliation" className="mt-6">
+        <TabsContent value="reconciliation">
           <BankReconciliation factures={factures} />
         </TabsContent>
 
-        <TabsContent value="lots" className="mt-6">
+        <TabsContent value="lots">
           <TiersPayantLotsList lots={lots} factures={factures} />
         </TabsContent>
 
-        <TabsContent value="conventions" className="mt-6">
+        <TabsContent value="conventions">
           <MutuelleConventionsManager />
         </TabsContent>
 
-        <TabsContent value="stats" className="mt-6">
+        <TabsContent value="stats">
           <TiersPayantStats factures={factures} />
         </TabsContent>
       </Tabs>

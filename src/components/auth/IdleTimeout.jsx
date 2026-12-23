@@ -97,7 +97,7 @@ export default function IdleTimeout() {
       <DialogContent className="max-w-sm" onInteractOutside={(e) => e.preventDefault()}>
         <DialogHeader>
           <div className="flex items-center gap-3 mb-2">
-            <div className="w-12 h-12 bg-orange-100 rounded-full flex items-center justify-center">
+            <div className="w-12 h-12 shrink-0 bg-orange-100 rounded-full flex items-center justify-center">
               <Lock className="w-6 h-6 text-orange-600" />
             </div>
             <div>

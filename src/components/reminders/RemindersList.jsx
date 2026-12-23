@@ -237,7 +237,7 @@ export default function RemindersList({ reminders, onRefresh, showActions = fals
                   )}
 
                   {/* Date et contact */}
-                  <div className="flex items-center gap-4 mt-2 text-sm text-muted-foreground">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2 text-sm text-muted-foreground">
                     <span className="flex items-center gap-1">
                       <Clock className="w-4 h-4" />
                       {formatDate(reminder.date_rappel, 'EEEE d MMMM yyyy à HH:mm')}

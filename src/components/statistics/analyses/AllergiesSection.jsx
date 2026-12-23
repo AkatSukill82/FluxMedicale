@@ -89,9 +89,9 @@ export default function AllergiesSection({ allergies }) {
         <CardContent>
           <div className="space-y-2 max-h-[260px] overflow-y-auto">
             {topData.map((a, i) => (
-              <div key={i} className="flex items-center justify-between p-2 bg-slate-50 rounded-lg">
+              <div key={i} className="flex items-center justify-between gap-3 p-2 bg-slate-50 rounded-lg">
                 <div className="flex items-center gap-2">
-                  <Badge variant="outline" className="w-6 h-6 flex items-center justify-center rounded-full text-xs"
+                  <Badge variant="outline" className="w-6 h-6 shrink-0 flex items-center justify-center rounded-full text-xs"
                     style={{ backgroundColor: COLORS[i % COLORS.length] + '20', color: COLORS[i % COLORS.length] }}>
                     {i + 1}
                   </Badge>

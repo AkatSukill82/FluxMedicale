@@ -77,7 +77,7 @@ export default function DoctorAvailabilityView({ currentDate }) {
   if (isLoading) {
     return (
       <Card>
-        <CardContent className="p-6">
+        <CardContent className="p-5">
           <div className="animate-pulse space-y-4">
             <div className="h-8 bg-slate-200 rounded w-1/3"></div>
             <div className="space-y-2">
@@ -117,7 +117,7 @@ export default function DoctorAvailabilityView({ currentDate }) {
           {availability?.map(({ doctor, dailyAvailability }) => (
             <div key={doctor.email} className="border rounded-lg p-4">
               <div className="flex items-center gap-3 mb-3">
-                <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
+                <div className="w-10 h-10 shrink-0 bg-blue-100 rounded-full flex items-center justify-center">
                   <User className="w-5 h-5 text-blue-600" />
                 </div>
                 <div>

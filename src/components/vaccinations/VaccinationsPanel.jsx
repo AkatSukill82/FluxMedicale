@@ -21,7 +21,7 @@ export default function VaccinationsPanel({ patient, showVaccinetSync = false })
     <div className="space-y-6">
       {/* En-tête */}
       {!showVaccinetSync && (
-        <div className="flex justify-between items-start">
+        <div className="flex flex-wrap justify-between items-start gap-3">
           <div>
             <h2 className="text-xl font-semibold text-slate-900">Vaccinations</h2>
             <p className="text-slate-600 text-sm mt-1">
@@ -80,7 +80,7 @@ export default function VaccinationsPanel({ patient, showVaccinetSync = false })
       {/* Liste des vaccinations */}
       {isError && (
         <Card>
-          <CardContent className="p-6 text-center space-y-3">
+          <CardContent className="p-5 text-center space-y-3">
             <p>Les vaccinations n'ont pas pu être chargées.</p>
             <Button variant="outline" size="sm" onClick={() => refetch()}>Réessayer</Button>
           </CardContent>
@@ -105,10 +105,10 @@ export default function VaccinationsPanel({ patient, showVaccinetSync = false })
         <div className="space-y-3">
           {vaccinations.map((vaccin) => (
             <Card key={vaccin.id} className="hover:shadow-md transition-shadow">
-              <CardContent className="p-6">
-                <div className="flex items-start justify-between">
+              <CardContent className="p-5">
+                <div className="flex items-start justify-between gap-3">
                   <div className="flex items-start gap-4 flex-1">
-                    <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
+                    <div className="w-12 h-12 shrink-0 bg-blue-100 rounded-lg flex items-center justify-center">
                       <Syringe className="w-6 h-6 text-blue-600" />
                     </div>
                     <div className="flex-1">

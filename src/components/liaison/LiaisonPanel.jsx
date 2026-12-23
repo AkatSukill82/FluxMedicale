@@ -422,9 +422,9 @@ export default function LiaisonMedecinSecretaire() {
           liaisons.map((liaison) => (
             <Card key={liaison.id}>
               <CardContent className="p-4">
-                <div className="flex items-start justify-between">
+                <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="flex items-start gap-4">
-                    <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center">
+                    <div className="w-12 h-12 shrink-0 bg-blue-100 rounded-full flex items-center justify-center">
                       <Users className="w-6 h-6 text-blue-600" />
                     </div>
                     <div>
@@ -533,7 +533,7 @@ export default function LiaisonMedecinSecretaire() {
               <div className="space-y-3">
                 {selectedLiaisonHistory.map((entry) => (
                   <div key={entry.id} className="p-3 bg-gray-50 rounded-lg border">
-                    <div className="flex items-start justify-between">
+                    <div className="flex items-start justify-between gap-3">
                       <div>
                         <Badge variant="outline" className="mb-2">
                           {ACTION_LABELS[entry.action_type] || entry.action_type}

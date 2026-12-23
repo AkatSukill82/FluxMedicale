@@ -549,7 +549,7 @@ function MedicationDetails({ medication, details, detailsFailed, alternatives, a
                     })}
                   >
                     <div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <p className="font-medium">{alt.product_name}</p>
                         {alt.is_generic && <Badge className="bg-green-600 text-xs">Générique</Badge>}
                         {alt.is_biosimilar && <Badge className="bg-blue-600 text-xs">Biosimilaire</Badge>}
@@ -594,7 +594,7 @@ function MedicationDetails({ medication, details, detailsFailed, alternatives, a
                   
                   return (
                     <div key={idx} className={`p-3 rounded-lg ${severityInfo.color}`}>
-                      <div className="flex items-center gap-2 mb-1">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-1">
                         <Icon className="w-4 h-4" />
                         <span className="font-medium">{int.drug_name}</span>
                         <Badge variant="outline" className="text-xs">{severityInfo.label}</Badge>

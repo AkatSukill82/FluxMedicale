@@ -20,7 +20,7 @@ function GaugeCard({ title, value, total, icon: Icon, color, description }) {
     <Card>
       <CardContent className="p-5">
         <div className="flex items-center gap-3 mb-3">
-          <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${color}`}>
+          <div className={`w-10 h-10 shrink-0 rounded-lg flex items-center justify-center ${color}`}>
             <Icon className="w-5 h-5 text-white" />
           </div>
           <div className="flex-1">
@@ -46,7 +46,7 @@ function StatCard({ title, value, subtitle, icon: Icon, color }) {
     <Card>
       <CardContent className="p-5">
         <div className="flex items-center gap-3">
-          <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${color}`}>
+          <div className={`w-10 h-10 shrink-0 rounded-lg flex items-center justify-center ${color}`}>
             <Icon className="w-5 h-5 text-white" />
           </div>
           <div>

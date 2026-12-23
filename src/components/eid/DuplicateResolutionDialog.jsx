@@ -44,7 +44,7 @@ export default function DuplicateResolutionDialog({
       <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
         <DialogHeader>
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 bg-orange-100 dark:bg-orange-900/30 rounded-full flex items-center justify-center">
+            <div className="w-12 h-12 shrink-0 bg-orange-100 dark:bg-orange-900/30 rounded-full flex items-center justify-center">
               <AlertTriangle className="w-6 h-6 text-orange-600 dark:text-orange-400" />
             </div>
             <div>
@@ -136,9 +136,9 @@ export default function DuplicateResolutionDialog({
                   onClick={() => setSelectedPatient(patient)}
                 >
                   <CardContent className="p-4">
-                    <div className="flex items-start justify-between">
+                    <div className="flex items-start justify-between gap-3">
                       <div className="flex items-start gap-3">
-                        <div className={`w-10 h-10 rounded-full flex items-center justify-center ${
+                        <div className={`w-10 h-10 shrink-0 rounded-full flex items-center justify-center ${
                           isSelected ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'
                         }`}>
                           {isSelected ? (

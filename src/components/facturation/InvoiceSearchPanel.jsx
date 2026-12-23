@@ -152,7 +152,7 @@ const formatAmount = (cents) => {
       </Card>
 
       {/* Results summary */}
-      <div className="flex items-center justify-between text-sm text-slate-600">
+      <div className="flex items-center justify-between gap-3 text-sm text-slate-600">
         <span>
           {t('billing.resultsCount', { count: filtered.length })}
           {filtered.length > MAX_ROWS && ` (les ${MAX_ROWS} premiers sont affichés)`}

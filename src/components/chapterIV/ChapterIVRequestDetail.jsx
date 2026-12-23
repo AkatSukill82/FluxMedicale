@@ -152,7 +152,7 @@ export default function ChapterIVRequestDetail({ isOpen, onClose, request, patie
           {/* Statut principal */}
           <Card className={`${request.status === 'APPROVED' ? 'bg-green-50 border-green-200' : request.status === 'REJECTED' ? 'bg-red-50 border-red-200' : 'bg-slate-50'}`}>
             <CardContent className="p-4">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <StatusIcon className={`w-8 h-8 ${request.status === 'APPROVED' ? 'text-green-600' : request.status === 'REJECTED' ? 'text-red-600' : 'text-slate-600'}`} />
                   <div>

@@ -99,7 +99,7 @@ export default function RecurringPrescriptionForm({
   return (
     <Card className={isRecurring ? 'border-purple-300 bg-purple-50/30' : ''}>
       <CardHeader className="pb-3">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-3">
           <CardTitle className="text-base flex items-center gap-2">
             <RefreshCw className="w-4 h-4" />
             Prescription récurrente

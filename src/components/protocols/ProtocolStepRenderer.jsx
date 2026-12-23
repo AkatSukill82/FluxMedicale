@@ -325,7 +325,7 @@ export default function ProtocolStepRenderer({ step, checkedItems, onToggleItem,
     return (
       <Card className="border-blue-200 bg-blue-50/50">
         <CardContent className="p-4">
-          <div className="flex items-center gap-2 mb-2">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-2">
             <Calendar className="w-4 h-4 text-blue-600" />
             <span className="font-semibold text-sm text-blue-800">{step.title}</span>
             {step.delay && (

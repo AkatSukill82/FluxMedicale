@@ -190,7 +190,7 @@ export default function GenerateReportModal({ isOpen, onClose, plan, progressEnt
 
         <div className="space-y-4">
           {/* Type et période */}
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="space-y-2">
               <Label>Type</Label>
               <Select value={formData.report_type} onValueChange={(v) => setFormData({ ...formData, report_type: v })}>

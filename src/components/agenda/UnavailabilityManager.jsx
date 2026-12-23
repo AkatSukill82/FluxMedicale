@@ -67,7 +67,7 @@ export default function UnavailabilityManager() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-semibold">Indisponibilités</h2>
         <Button onClick={() => setShowForm(!showForm)} size="sm">
           {showForm ? 'Annuler' : 'Ajouter une indisponibilité'}
@@ -76,7 +76,7 @@ export default function UnavailabilityManager() {
 
       {showForm && (
         <Card className="border-blue-200 bg-blue-50">
-          <CardContent className="pt-6 space-y-4">
+          <CardContent className="pt-5 space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <Label htmlFor="indispo-debut">Date de début</Label>

@@ -41,7 +41,7 @@ export default function TiersPayantDetailModal({ facture, isOpen, onClose }) {
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="flex items-center justify-between">
+          <DialogTitle className="flex items-center justify-between gap-3">
             <span className="flex items-center gap-2">
               <FileText className="w-5 h-5 text-blue-600" />
               Facture {facture.numero_facture}
@@ -80,7 +80,7 @@ export default function TiersPayantDetailModal({ facture, isOpen, onClose }) {
           </div>
 
           {/* Dates */}
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="text-center p-3 bg-slate-50 rounded">
               <Calendar className="w-4 h-4 mx-auto mb-1 text-muted-foreground" />
               <p className="text-xs text-muted-foreground">Date soins</p>

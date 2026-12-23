@@ -133,7 +133,7 @@ export default function ErrorExplanationCard({ invoice }) {
         <div className="flex items-start gap-3">
           <AlertTriangle className={`w-5 h-5 mt-0.5 flex-shrink-0 ${style.icon}`} />
           <div className="flex-1">
-            <div className="flex items-center gap-2 mb-1">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-1">
               <h4 className="font-semibold text-sm">
                 {resolution ? resolution.title : 'Erreur mutuelle'}
               </h4>

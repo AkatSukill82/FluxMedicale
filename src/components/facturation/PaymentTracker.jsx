@@ -88,8 +88,8 @@ export default function PaymentTracker() {
       {/* KPI Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
+          <CardContent className="p-5">
+            <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-sm text-slate-600 mb-1">{t('billing.paid')}</p>
                 <p className="text-2xl font-bold text-green-600">
@@ -105,8 +105,8 @@ export default function PaymentTracker() {
         </Card>
 
         <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
+          <CardContent className="p-5">
+            <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-sm text-slate-600 mb-1">{t('billing.pending')}</p>
                 <p className="text-2xl font-bold text-orange-600">
@@ -122,8 +122,8 @@ export default function PaymentTracker() {
         </Card>
 
         <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
+          <CardContent className="p-5">
+            <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-sm text-slate-600 mb-1">{t('billing.overdueLabel')}</p>
                 <p className="text-2xl font-bold text-red-600">
@@ -139,8 +139,8 @@ export default function PaymentTracker() {
         </Card>
 
         <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
+          <CardContent className="p-5">
+            <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-sm text-slate-600 mb-1">{t('billing.paymentRate')}</p>
                 <p className="text-2xl font-bold text-blue-600">
@@ -158,14 +158,14 @@ export default function PaymentTracker() {
 
       {/* Progress Bar */}
       <Card>
-        <CardContent className="p-6">
+        <CardContent className="p-5">
           <div className="space-y-3">
-            <div className="flex items-center justify-between text-sm">
+            <div className="flex items-center justify-between gap-3 text-sm">
               <span className="text-slate-600">{t('billing.paymentProgress')}</span>
               <span className="font-semibold">{paymentData.paymentRate}%</span>
             </div>
             <Progress value={parseFloat(paymentData.paymentRate)} className="h-3" />
-            <div className="flex items-center justify-between text-xs text-slate-500">
+            <div className="flex items-center justify-between gap-3 text-xs text-slate-500">
               <span>{t('billing.collectedAmount', { amount: paymentData.totalPaid.toFixed(2) })}</span>
               <span>{t('billing.totalAmount', { amount: paymentData.totalRevenue.toFixed(2) })}</span>
             </div>
@@ -187,7 +187,7 @@ export default function PaymentTracker() {
               {paymentData.urgentOverdue.map(inv => {
                 const daysOverdue = differenceInDays(new Date(), getDueDate(inv));
                 return (
-                  <div key={inv.id} className="flex items-center justify-between p-3 bg-white rounded-lg">
+                  <div key={inv.id} className="flex items-center justify-between gap-3 p-3 bg-white rounded-lg">
                     <div>
                       <p className="font-semibold">{t('billing.invoice')} {getInvoiceLabel(inv)}</p>
                       <p className="text-sm text-slate-600">
@@ -220,7 +220,7 @@ export default function PaymentTracker() {
               <p className="text-center text-muted-foreground py-4">{t('billing.noPayments')}</p>
             )}
             {paymentData.recentPayments.map(inv => (
-              <div key={inv.id} className="flex items-center justify-between p-3 bg-slate-50 rounded-lg">
+              <div key={inv.id} className="flex items-center justify-between gap-3 p-3 bg-slate-50 rounded-lg">
                 <div className="flex items-center gap-3">
                   <CheckCircle className="w-5 h-5 text-green-600" />
                   <div>

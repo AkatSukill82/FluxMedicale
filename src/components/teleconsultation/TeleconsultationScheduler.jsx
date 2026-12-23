@@ -285,7 +285,7 @@ Cabinet médical`
         ) : (
           <div className="space-y-4">
             <div className="text-center py-4">
-              <div className="w-16 h-16 mx-auto bg-green-100 rounded-full flex items-center justify-center mb-3">
+              <div className="w-16 h-16 shrink-0 mx-auto bg-green-100 rounded-full flex items-center justify-center mb-3">
                 <Video className="w-8 h-8 text-green-600" />
               </div>
               <h3 className="font-semibold text-lg">Téléconsultation planifiée</h3>
@@ -296,11 +296,11 @@ Cabinet médical`
 
             <Card>
               <CardContent className="p-4 space-y-3">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-3">
                   <span className="text-sm text-muted-foreground">Patient:</span>
                   <span className="font-medium">{patientName}</span>
                 </div>
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-3">
                   <span className="text-sm text-muted-foreground">Salle:</span>
                   <code className="text-xs bg-slate-100 px-2 py-1 rounded">{createdSession.video_room_id}</code>
                 </div>

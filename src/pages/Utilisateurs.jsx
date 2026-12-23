@@ -202,7 +202,7 @@ export default function Utilisateurs() {
           <TabsTrigger value="referentiel">Référentiel SAM</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="main" className="mt-4">
+        <TabsContent value="main">
           <div className="space-y-6">
       {/* En-tête */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
@@ -269,9 +269,9 @@ export default function Utilisateurs() {
           ) : (
             <div className="space-y-2">
               {filteredUsers.map((user) => (
-                <div key={user.id} className="flex items-center justify-between p-4 border border-slate-100 rounded-lg hover:bg-muted transition-colors">
-                  <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center">
+                <div key={user.id} className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between p-4 border border-slate-100 rounded-lg hover:bg-muted transition-colors">
+                  <div className="flex min-w-0 items-center gap-4">
+                    <div className="w-12 h-12 shrink-0 bg-blue-100 rounded-full flex items-center justify-center">
                       <span className="text-blue-600 font-semibold">
                         {(user.full_name || user.email)?.charAt(0).toUpperCase() || 'U'}
                       </span>
@@ -280,7 +280,7 @@ export default function Utilisateurs() {
                       <h4 className="font-semibold text-foreground">
                         {user.full_name || user.email}
                       </h4>
-                      <div className="flex items-center gap-4 text-sm text-muted-foreground mt-1">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground mt-1">
                         <div className="flex items-center gap-1">
                           <Mail className="w-4 h-4" />
                           {user.email}
@@ -300,7 +300,7 @@ export default function Utilisateurs() {
                       )}
                     </div>
                   </div>
-                  <div className="flex items-center gap-3">
+                  <div className="flex shrink-0 items-center gap-3">
                     {getRoleBadge(user.role)}
                     {/* Le champ n'est pas encore tenu à jour par le serveur : son
                         absence ne prouve pas que la 2FA est désactivée. */}
@@ -514,19 +514,19 @@ export default function Utilisateurs() {
 </div>
         </TabsContent>
 
-        <TabsContent value="cabinets" className="mt-4">
+        <TabsContent value="cabinets">
           <CabinetManager />
         </TabsContent>
 
-        <TabsContent value="import" className="mt-4">
+        <TabsContent value="import">
           <ImportPanel />
         </TabsContent>
 
-        <TabsContent value="liaison" className="mt-4">
+        <TabsContent value="liaison">
           <LiaisonPanel />
         </TabsContent>
 
-        <TabsContent value="referentiel" className="mt-4">
+        <TabsContent value="referentiel">
           <ReferentialImportPanel />
         </TabsContent>
       </Tabs>

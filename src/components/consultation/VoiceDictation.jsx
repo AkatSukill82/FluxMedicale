@@ -169,7 +169,7 @@ export default function VoiceDictation({ onTranscript, targetField = null }) {
                 <Square className="w-6 h-6" />
               </Button>
             ) : (
-              <div className="w-14 h-14 rounded-full bg-slate-200 flex items-center justify-center">
+              <div className="w-14 h-14 shrink-0 rounded-full bg-slate-200 flex items-center justify-center">
                 <Loader2 className="w-6 h-6 animate-spin text-purple-600" />
               </div>
             )}

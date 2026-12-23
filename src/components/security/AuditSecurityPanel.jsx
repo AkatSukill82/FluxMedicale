@@ -100,7 +100,7 @@ export default function AuditSecurity() {
   };
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -120,8 +120,8 @@ export default function AuditSecurity() {
       {/* Statistiques */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <Card>
-          <CardContent className="pt-6">
-            <div className="flex items-center justify-between">
+          <CardContent className="pt-5">
+            <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-sm text-slate-600">Total Accès</p>
                 <p className="text-3xl font-bold">{stats.totalAccess}</p>
@@ -132,8 +132,8 @@ export default function AuditSecurity() {
         </Card>
 
         <Card>
-          <CardContent className="pt-6">
-            <div className="flex items-center justify-between">
+          <CardContent className="pt-5">
+            <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-sm text-slate-600">Utilisateurs</p>
                 <p className="text-3xl font-bold">{stats.uniqueUsers}</p>
@@ -144,8 +144,8 @@ export default function AuditSecurity() {
         </Card>
 
         <Card>
-          <CardContent className="pt-6">
-            <div className="flex items-center justify-between">
+          <CardContent className="pt-5">
+            <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-sm text-slate-600">Actions Sensibles</p>
                 <p className="text-3xl font-bold">{stats.sensitiveActions}</p>
@@ -156,8 +156,8 @@ export default function AuditSecurity() {
         </Card>
 
         <Card>
-          <CardContent className="pt-6">
-            <div className="flex items-center justify-between">
+          <CardContent className="pt-5">
+            <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-sm text-slate-600">Dernières 24h</p>
                 <p className="text-3xl font-bold">{stats.last24h}</p>
@@ -201,7 +201,7 @@ export default function AuditSecurity() {
       {/* Logs */}
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center justify-between">
+          <CardTitle className="flex items-center justify-between gap-3">
             <span className="flex items-center gap-2">
               <FileText className="w-5 h-5" />
               Journal d'Accès ({filteredLogs.length})
@@ -223,7 +223,7 @@ export default function AuditSecurity() {
               <div className="space-y-2">
                 {filteredLogs.map((log, idx) => (
                   <Card key={log.id || idx} className="p-4 hover:bg-slate-50 transition-colors">
-                    <div className="flex items-start justify-between">
+                    <div className="flex items-start justify-between gap-3">
                       <div className="flex-1 space-y-2">
                         <div className="flex items-center gap-2 flex-wrap">
                           <Badge className={getActionColor(log.action)}>

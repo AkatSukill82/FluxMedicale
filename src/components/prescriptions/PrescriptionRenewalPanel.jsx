@@ -164,7 +164,7 @@ export default function PrescriptionRenewalPanel({ patient }) {
   if (isLoading) {
     return (
       <Card>
-        <CardContent className="p-6 flex items-center justify-center">
+        <CardContent className="p-5 flex items-center justify-center">
           <Loader2 className="w-6 h-6 animate-spin" />
         </CardContent>
       </Card>
@@ -174,7 +174,7 @@ export default function PrescriptionRenewalPanel({ patient }) {
   if (isError) {
     return (
       <Card>
-        <CardContent className="p-6 text-center space-y-3">
+        <CardContent className="p-5 text-center space-y-3">
           <AlertTriangle className="w-8 h-8 mx-auto text-red-500" />
           <p>Les ordonnances du patient n'ont pas pu être chargées.</p>
           <Button variant="outline" size="sm" onClick={() => refetch()}>Réessayer</Button>
@@ -186,7 +186,7 @@ export default function PrescriptionRenewalPanel({ patient }) {
   return (
     <Card>
       <CardHeader className="pb-3">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-3">
           <CardTitle className="text-lg flex items-center gap-2">
             <RefreshCw className="w-5 h-5 text-purple-600" />
             Traitements chroniques & Renouvellements
@@ -248,7 +248,7 @@ export default function PrescriptionRenewalPanel({ patient }) {
                 return (
                   <Card key={prescription.id} className={`border-l-4 ${status?.status === 'overdue' ? 'border-l-red-500' : 'border-l-orange-500'}`}>
                     <CardContent className="p-4">
-                      <div className="flex items-start justify-between">
+                      <div className="flex items-start justify-between gap-3">
                         <div className="flex-1">
                           <div className="flex items-center gap-2 mb-2">
                             <Badge className={status?.color}>
@@ -304,9 +304,9 @@ export default function PrescriptionRenewalPanel({ patient }) {
                 return (
                   <Card key={prescription.id}>
                     <CardContent className="p-4">
-                      <div className="flex items-start justify-between">
+                      <div className="flex items-start justify-between gap-3">
                         <div className="flex-1">
-                          <div className="flex items-center gap-2 mb-2">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-2">
                             <Badge variant="outline" className="bg-purple-50 gap-1">
                               <RefreshCw className="w-3 h-3" />
                               {FREQUENCIES[prescription.recurring_frequency]?.label || 'Récurrente'}
@@ -364,7 +364,7 @@ export default function PrescriptionRenewalPanel({ patient }) {
             {completedPrescriptions.map(prescription => (
               <Card key={prescription.id} className="opacity-75">
                 <CardContent className="p-3">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-3">
                     <div>
                       <div className="text-sm font-medium">
                         {prescription.medicaments?.map(m => m.nom_produit).join(', ')}

@@ -134,7 +134,7 @@ export default function VaccinationsSection({ vaccinations, patients, showCovera
             <div className="space-y-4">
               {coverageData.map((vacc, i) => (
                 <div key={i}>
-                  <div className="flex items-center justify-between mb-1">
+                  <div className="flex items-center justify-between gap-3 mb-1">
                     <span className="text-sm font-medium">{vacc.name}</span>
                     <div className="flex items-center gap-2">
                       <span className="text-sm text-muted-foreground">{vacc.patients}/{totalPatients}</span>

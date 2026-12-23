@@ -145,7 +145,7 @@ export default function StockOrders({ stocks = [], productToOrder = null, onProd
   return (
     <div className="space-y-4">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-3">
         <div>
           <p className="text-sm text-muted-foreground">
             {lowStockProducts.length} produit(s) à commander

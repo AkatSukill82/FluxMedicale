@@ -269,7 +269,7 @@ export default function FicheAdministrativeTab({ patient }) {
   return (
     <div className="space-y-6">
       {/* En-tête */}
-      <div className="flex justify-between items-center">
+      <div className="flex flex-wrap justify-between items-center gap-3">
         <h3 className="text-lg font-semibold text-slate-900">{t('admin.title')}</h3>
         {!isEditing ? (
           canEdit && (
@@ -519,13 +519,7 @@ export default function FicheAdministrativeTab({ patient }) {
 
       {/* Antécédents médicaux */}
       <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <AlertTriangle className="w-5 h-5 text-red-600" />
-            {t('admin.medicalHistoryTitle')}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
+        <CardContent className="p-5">
           <MedicalHistoryPanel patientId={patient.id} />
         </CardContent>
       </Card>

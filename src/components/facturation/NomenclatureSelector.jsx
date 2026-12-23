@@ -111,7 +111,7 @@ export default function NomenclatureSelector({ selectedCodes, onCodesChange, mut
       </div>
 
       {selectedCodes.length > 0 && (
-        <div className="flex items-center justify-between p-3 bg-slate-50 rounded-lg border">
+        <div className="flex items-center justify-between gap-3 p-3 bg-slate-50 rounded-lg border">
           <div className="flex items-center gap-2">
             <Edit2 className="w-4 h-4 text-slate-600" />
             <Label htmlFor="custom-prices" className="text-sm font-medium cursor-pointer">
@@ -137,7 +137,7 @@ export default function NomenclatureSelector({ selectedCodes, onCodesChange, mut
               <Card key={code.id} className="p-4">
                 <div className="flex items-start gap-3">
                   <div className="flex-1">
-                    <div className="flex items-center gap-2 mb-2">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-2">
                       <Badge variant="outline" className="font-mono">
                         {code.code}
                       </Badge>
@@ -251,7 +251,7 @@ export default function NomenclatureSelector({ selectedCodes, onCodesChange, mut
               <Calculator className="w-5 h-5 text-blue-600" />
               <h3 className="font-semibold text-blue-900">Total de la facture</h3>
             </div>
-            <div className="grid grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div>
                 <p className="text-xs text-blue-700 mb-1">Honoraire total</p>
                 <p className="text-xl font-bold text-blue-900">

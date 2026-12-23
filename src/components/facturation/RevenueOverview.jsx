@@ -152,7 +152,7 @@ export default function RevenueOverview() {
   return (
     <div className="space-y-6">
       {/* Sélecteur de période */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-xl font-semibold">{t('billing.revenueOverview')}</h2>
         <Select value={period} onValueChange={setPeriod}>
           <SelectTrigger className="w-40">
@@ -169,8 +169,8 @@ export default function RevenueOverview() {
       {/* KPIs principaux */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card>
-          <CardContent className="p-6">
-            <div className="flex items-start justify-between">
+          <CardContent className="p-5">
+            <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-sm text-muted-foreground">{t('billing.billed')}</p>
                 <p className="text-3xl font-bold mt-1">{data.totalBilled.toFixed(2)}€</p>
@@ -186,7 +186,7 @@ export default function RevenueOverview() {
                   <span className="text-xs text-muted-foreground">{t('billing.vsPrevPeriod')}</span>
                 </div>}
               </div>
-              <div className="w-12 h-12 rounded-xl bg-blue-100 flex items-center justify-center">
+              <div className="w-12 h-12 shrink-0 rounded-xl bg-blue-100 flex items-center justify-center">
                 <Euro className="w-6 h-6 text-blue-600" />
               </div>
             </div>
@@ -194,8 +194,8 @@ export default function RevenueOverview() {
         </Card>
 
         <Card>
-          <CardContent className="p-6">
-            <div className="flex items-start justify-between">
+          <CardContent className="p-5">
+            <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-sm text-muted-foreground">{t('billing.collected')}</p>
                 <p className="text-3xl font-bold mt-1 text-green-600">{data.totalCollected.toFixed(2)}€</p>
@@ -203,7 +203,7 @@ export default function RevenueOverview() {
                   {t('billing.rate')}: <span className="font-semibold">{data.collectionRate.toFixed(1)}%</span>
                 </p>
               </div>
-              <div className="w-12 h-12 rounded-xl bg-green-100 flex items-center justify-center">
+              <div className="w-12 h-12 shrink-0 rounded-xl bg-green-100 flex items-center justify-center">
                 <CheckCircle className="w-6 h-6 text-green-600" />
               </div>
             </div>
@@ -211,8 +211,8 @@ export default function RevenueOverview() {
         </Card>
 
         <Card>
-          <CardContent className="p-6">
-            <div className="flex items-start justify-between">
+          <CardContent className="p-5">
+            <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-sm text-muted-foreground">{t('billing.pending')}</p>
                 <p className="text-3xl font-bold mt-1 text-amber-600">{data.totalPending.toFixed(2)}€</p>
@@ -220,7 +220,7 @@ export default function RevenueOverview() {
                   {data.pendingCount} {t('billing.invoicesWord')}
                 </p>
               </div>
-              <div className="w-12 h-12 rounded-xl bg-amber-100 flex items-center justify-center">
+              <div className="w-12 h-12 shrink-0 rounded-xl bg-amber-100 flex items-center justify-center">
                 <Clock className="w-6 h-6 text-amber-600" />
               </div>
             </div>
@@ -228,8 +228,8 @@ export default function RevenueOverview() {
         </Card>
 
         <Card className={data.overdueCount > 0 ? 'border-red-200' : ''}>
-          <CardContent className="p-6">
-            <div className="flex items-start justify-between">
+          <CardContent className="p-5">
+            <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-sm text-muted-foreground">{t('billing.unpaidAmount')}</p>
                 <p className="text-3xl font-bold mt-1 text-red-600">{data.totalOverdue.toFixed(2)}€</p>
@@ -237,7 +237,7 @@ export default function RevenueOverview() {
                   {t('billing.invoicesOverdue', { count: data.overdueCount })}
                 </p>
               </div>
-              <div className="w-12 h-12 rounded-xl bg-red-100 flex items-center justify-center">
+              <div className="w-12 h-12 shrink-0 rounded-xl bg-red-100 flex items-center justify-center">
                 <AlertTriangle className="w-6 h-6 text-red-600" />
               </div>
             </div>

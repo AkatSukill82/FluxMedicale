@@ -188,7 +188,7 @@ export default function NotificationBell() {
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-96 p-0" align="end">
-        <div className="flex items-center justify-between p-3 border-b bg-slate-50">
+        <div className="flex flex-wrap items-center justify-between gap-3 p-3 border-b bg-slate-50">
           <div>
             <h3 className="font-semibold">Notifications</h3>
             {actionRequiredCount > 0 && (
@@ -212,7 +212,7 @@ export default function NotificationBell() {
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="rounded-none border-b bg-transparent h-9">
+          <TabsList className="px-1">
             <TabsTrigger value="all" className="text-xs">Toutes</TabsTrigger>
             <TabsTrigger value="unread" className="text-xs">
               Non lues {unreadCount > 0 && `(${unreadCount})`}
@@ -222,7 +222,7 @@ export default function NotificationBell() {
             </TabsTrigger>
           </TabsList>
 
-          <TabsContent value={activeTab} className="m-0">
+          <TabsContent value={activeTab} className="mt-0">
             <ScrollArea className="h-80">
               {filteredNotifications.length === 0 ? (
                 <div className="p-6 text-center text-gray-500">
@@ -271,7 +271,7 @@ export default function NotificationBell() {
                           <p className="text-xs text-gray-500 mt-0.5 line-clamp-2">
                             {notification.message}
                           </p>
-                          <div className="flex items-center justify-between mt-1">
+                          <div className="flex items-center justify-between gap-3 mt-1">
                             <p className="text-[10px] text-gray-400">
                               {depuis(notification.created_date)}
                             </p>

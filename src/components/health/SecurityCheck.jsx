@@ -48,7 +48,7 @@ export default function SecurityCheck({ auditCount24h }) {
   return (
     <Card>
       <CardHeader>
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-3">
           <CardTitle className="flex items-center gap-2">
             <Shield className="w-5 h-5 text-blue-600" />
             Sécurité & Conformité
@@ -64,7 +64,7 @@ export default function SecurityCheck({ auditCount24h }) {
             {Object.entries(securityChecks).map(([key, check]) => {
               const { Icon, color, badge, label } = RESULT[check.result];
               return (
-                <div key={key} className="flex items-center justify-between p-3 border border-slate-200 rounded-lg">
+                <div key={key} className="flex items-center justify-between gap-3 p-3 border border-slate-200 rounded-lg">
                   <div className="flex items-center gap-3">
                     <Icon className={`w-5 h-5 ${color}`} />
                     <span className="text-slate-700">{check.label}</span>
@@ -80,7 +80,7 @@ export default function SecurityCheck({ auditCount24h }) {
         <div>
           <h4 className="font-semibold text-slate-900 mb-3">Journal d'Audit</h4>
           <div className="p-4 bg-slate-50 rounded-lg">
-            <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center justify-between gap-3 mb-3">
               <div>
                 <p className="text-sm text-slate-600">Activité des dernières 24h</p>
                 <p className="text-2xl font-bold text-slate-900">{auditCount24h} événements</p>

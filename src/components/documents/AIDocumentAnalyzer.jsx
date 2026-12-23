@@ -317,7 +317,7 @@ Format JSON structuré:`;
                 <div className="space-y-2">
                   {analysisResult.diagnoses.map((diag, idx) => (
                     <div key={idx} className="p-2 bg-blue-50 rounded border border-blue-200 text-sm">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <span className="font-medium">{diag.condition}</span>
                         {diag.icd10_code && <Badge variant="outline">{diag.icd10_code}</Badge>}
                         <Badge className={
@@ -340,7 +340,7 @@ Format JSON structuré:`;
                 <div className="space-y-1">
                   {analysisResult.test_results.map((result, idx) => (
                     <div key={idx} className="p-2 bg-green-50 rounded border border-green-200 text-xs">
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-3">
                         <span className="font-medium">{result.test_name}</span>
                         <Badge className={
                           result.interpretation === 'NORMAL' ? 'bg-green-500 text-white' :

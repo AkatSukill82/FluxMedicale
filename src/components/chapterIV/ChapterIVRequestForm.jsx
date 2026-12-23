@@ -468,7 +468,7 @@ export default function ChapterIVRequestForm({
               <div className="space-y-2">
                 <p className="text-sm font-medium">Documents requis pour ce paragraphe:</p>
                 {currentPhase.documents.map(doc => (
-                  <div key={doc.id} className="flex items-center gap-2 p-2 rounded bg-blue-50 border border-blue-100 text-sm">
+                  <div key={doc.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 p-2 rounded bg-blue-50 border border-blue-100 text-sm">
                     <FileText className="w-4 h-4 text-blue-500" />
                     <span>{doc.text}</span>
                     {doc.required && <Badge className="bg-blue-600 text-[10px]">Obligatoire</Badge>}
@@ -497,7 +497,7 @@ export default function ChapterIVRequestForm({
               {formData.attachmentFiles.length > 0 && (
                 <div className="space-y-2">
                   {formData.attachmentFiles.map((file, idx) => (
-                    <div key={idx} className="flex items-center justify-between p-2 bg-slate-50 rounded border">
+                    <div key={idx} className="flex items-center justify-between gap-3 p-2 bg-slate-50 rounded border">
                       <div className="flex items-center gap-2">
                         <FileText className="w-4 h-4 text-slate-500" />
                         <span className="text-sm">{file.name}</span>

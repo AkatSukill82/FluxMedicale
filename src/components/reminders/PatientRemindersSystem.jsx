@@ -84,7 +84,7 @@ export default function PatientRemindersSystem() {
             et aucun service SMS n'est configuré.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={() => setShowScanner(true)}>
             <Zap className="w-4 h-4 mr-2" />
             Scanner auto
@@ -104,7 +104,7 @@ export default function PatientRemindersSystem() {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <Card className="bg-orange-50 border-orange-200">
           <CardContent className="p-4">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-sm text-orange-600 font-medium">Aujourd'hui</p>
                 <p className="text-2xl font-bold text-orange-900">{stats.aujourdhui}</p>
@@ -116,7 +116,7 @@ export default function PatientRemindersSystem() {
 
         <Card className="bg-blue-50 border-blue-200">
           <CardContent className="p-4">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-sm text-blue-600 font-medium">Planifiés</p>
                 <p className="text-2xl font-bold text-blue-900">{stats.planifies}</p>
@@ -128,7 +128,7 @@ export default function PatientRemindersSystem() {
 
         <Card className="bg-green-50 border-green-200">
           <CardContent className="p-4">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-sm text-green-600 font-medium">Envoyés</p>
                 <p className="text-2xl font-bold text-green-900">{stats.envoyes}</p>
@@ -140,7 +140,7 @@ export default function PatientRemindersSystem() {
 
         <Card className="bg-red-50 border-red-200">
           <CardContent className="p-4">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-sm text-red-600 font-medium">Échecs</p>
                 <p className="text-2xl font-bold text-red-900">{stats.echecs}</p>
@@ -174,19 +174,19 @@ export default function PatientRemindersSystem() {
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="pending" className="mt-6">
+        <TabsContent value="pending">
           <RemindersList reminders={pendingReminders} onRefresh={refetch} showActions />
         </TabsContent>
 
-        <TabsContent value="sent" className="mt-6">
+        <TabsContent value="sent">
           <RemindersList reminders={sentReminders} onRefresh={refetch} />
         </TabsContent>
 
-        <TabsContent value="failed" className="mt-6">
+        <TabsContent value="failed">
           <RemindersList reminders={failedReminders} onRefresh={refetch} showRetry />
         </TabsContent>
 
-        <TabsContent value="templates" className="mt-6">
+        <TabsContent value="templates">
           <ReminderTemplatesManager />
         </TabsContent>
       </Tabs>

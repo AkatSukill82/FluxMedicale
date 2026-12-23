@@ -150,7 +150,7 @@ export default function TOTPVerification({ userEmail, onSuccess, onCancel }) {
   return (
     <Card>
       <CardHeader>
-        <div className="w-16 h-16 bg-green-500 rounded-2xl flex items-center justify-center mx-auto mb-4">
+        <div className="w-16 h-16 shrink-0 bg-green-500 rounded-2xl flex items-center justify-center mx-auto mb-4">
           <Shield className="w-8 h-8 text-white" />
         </div>
         <CardTitle className="text-2xl text-center">Authentification à deux facteurs</CardTitle>

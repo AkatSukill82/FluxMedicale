@@ -159,8 +159,8 @@ IMPORTANT:
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-4xl max-h-[90vh] p-0">
-        <DialogHeader className="px-6 pt-6 pb-4 border-b bg-purple-50">
+      <DialogContent className="max-w-4xl max-h-[90vh] gap-0 p-0 sm:p-0">
+        <DialogHeader className="px-4 pt-4 sm:px-6 sm:pt-6 pb-4 pr-14 sm:pr-14 border-b bg-purple-50">
           <DialogTitle className="flex items-center gap-2 text-xl">
             <Sparkles className="w-6 h-6 text-purple-600" />
             Assistant IA - Génération de Notes
@@ -171,7 +171,7 @@ IMPORTANT:
         </DialogHeader>
 
         <ScrollArea className="max-h-[calc(90vh-180px)]">
-          <div className="p-6 space-y-6">
+          <div className="p-4 sm:p-6 space-y-6">
             {/* Info patient */}
             {patient && (
               <Card className="p-4 bg-blue-50 border-blue-200">
@@ -254,7 +254,7 @@ IMPORTANT:
             {/* Résultat généré */}
             {generatedNote && (
               <div className="space-y-4 pt-4 border-t">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <h3 className="text-lg font-bold text-green-700 flex items-center gap-2">
                     <Check className="w-5 h-5" />
                     Note générée
@@ -385,7 +385,7 @@ IMPORTANT:
 function SectionCard({ title, icon, content, onCopy, onApply, copied, extra }) {
   return (
     <Card className="p-4">
-      <div className="flex items-center justify-between mb-2">
+      <div className="flex items-center justify-between gap-3 mb-2">
         <h4 className="font-semibold flex items-center gap-2 text-slate-800">
           {icon}
           {title}

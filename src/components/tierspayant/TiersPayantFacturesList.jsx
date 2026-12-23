@@ -139,7 +139,7 @@ export default function TiersPayantFacturesList({ factures, onRefresh }) {
   return (
     <Card>
       <CardHeader className="pb-3">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-3">
           <CardTitle>Factures Tiers Payant</CardTitle>
           <Badge variant="outline">{filteredFactures.length} facture(s)</Badge>
         </div>
@@ -167,7 +167,7 @@ export default function TiersPayantFacturesList({ factures, onRefresh }) {
             </SelectContent>
           </Select>
           <Select value={filterMutuelle} onValueChange={setFilterMutuelle}>
-            <SelectTrigger className="w-[150px]">
+            <SelectTrigger className="w-[180px]">
               <SelectValue placeholder="Mutuelle" />
             </SelectTrigger>
             <SelectContent>

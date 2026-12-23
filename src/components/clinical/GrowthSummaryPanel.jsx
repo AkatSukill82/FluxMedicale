@@ -191,7 +191,7 @@ export default function GrowthSummaryPanel({ patient, measurements = [] }) {
   return (
     <Card className="border-indigo-200 bg-indigo-50/50">
       <CardContent className="p-4 space-y-4">
-        <div className="flex items-center gap-2 mb-1">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-1">
           <Activity className="w-4 h-4 text-indigo-600" />
           <h3 className="font-semibold text-sm text-indigo-900">Bilan de croissance</h3>
           <Badge variant="outline" className="text-xs ml-auto">
@@ -247,7 +247,7 @@ export default function GrowthSummaryPanel({ patient, measurements = [] }) {
         {/* IMC */}
         {analysis.imcAnalysis && (
           <div className={`p-3 rounded-lg border ${severityConfig[analysis.imcAnalysis.severity].color}`}>
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <TrendingUp className="w-4 h-4" />
                 <span className="text-xs font-semibold">IMC</span>

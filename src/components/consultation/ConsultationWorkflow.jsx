@@ -631,7 +631,7 @@ function ConsultationDialog({ patient, isOpen, onClose }) {
               />
 
               <div>
-                <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center justify-between gap-3 mb-3">
                   <Label className="text-lg font-semibold">Anamnèse</Label>
                   <Button 
                     variant="ghost" 
@@ -650,7 +650,7 @@ function ConsultationDialog({ patient, isOpen, onClose }) {
                 />
               </div>
               <div>
-                <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center justify-between gap-3 mb-3">
                   <Label className="text-lg font-semibold">Examen clinique</Label>
                   <Button 
                     variant="ghost" 
@@ -731,7 +731,7 @@ function ConsultationDialog({ patient, isOpen, onClose }) {
             <div className="space-y-6 max-w-4xl mx-auto">
               {/* Choix tarif conventionné/non-conventionné */}
               <Card className="p-4 bg-slate-50">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-4">
                     <div className="flex items-center space-x-2">
                       <Checkbox
@@ -857,7 +857,7 @@ function ConsultationDialog({ patient, isOpen, onClose }) {
                       <Card key={code.id} className={`p-4 ${code.is_memo ? 'border-amber-300 bg-amber-50/50' : code.is_custom_price ? 'border-orange-300 bg-orange-50/50' : ''}`}>
                         <div className="flex items-start justify-between gap-4">
                           <div className="flex-1">
-                            <div className="flex items-center gap-2 mb-2">
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-2">
                               <Badge variant="outline" className={`font-mono text-base ${code.is_memo ? 'border-amber-400 text-amber-700' : ''}`}>
                                 {code.code}
                               </Badge>
@@ -965,7 +965,7 @@ function ConsultationDialog({ patient, isOpen, onClose }) {
                     );
                   })}
                   <Card className="p-4 bg-blue-50 border-blue-200">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-3">
                       <div>
                         <span className="text-lg font-semibold text-blue-900">Total Honoraires</span>
                         {!isConventionne && (
@@ -986,7 +986,7 @@ function ConsultationDialog({ patient, isOpen, onClose }) {
               {(selectedCodes.length > 0) && (
                 <div className="space-y-3">
                   <Label className="text-lg font-semibold block">Mode de paiement</Label>
-                  <div className="grid grid-cols-4 gap-3">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     {[
                       { value: 'CARD', label: 'Bancontact', icon: '💳' },
                       { value: 'CASH', label: 'Espèces', icon: '💶' },
@@ -1041,9 +1041,9 @@ function ConsultationDialog({ patient, isOpen, onClose }) {
           {/* Étape 5: Résumé */}
           {currentStep === 4 && (
             <div className="space-y-6 max-w-4xl mx-auto">
-              <Card className="p-6 bg-green-50 border-green-200">
+              <Card className="p-5 bg-green-50 border-green-200">
                 <div className="flex items-center gap-4 mb-4">
-                  <div className="w-16 h-16 rounded-full bg-green-500 flex items-center justify-center">
+                  <div className="w-16 h-16 shrink-0 rounded-full bg-green-500 flex items-center justify-center">
                     <CheckCircle className="w-10 h-10 text-white" />
                   </div>
                   <div>
@@ -1053,7 +1053,7 @@ function ConsultationDialog({ patient, isOpen, onClose }) {
                 </div>
               </Card>
 
-              <Card className="p-6">
+              <Card className="p-5">
                 <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
                   <FileText className="w-5 h-5" />
                   Détails de la consultation
@@ -1078,7 +1078,7 @@ function ConsultationDialog({ patient, isOpen, onClose }) {
 
               {/* Plan de soins */}
               {(selectedMedications.length > 0 || consultationData.traitement || carePlanData.non_drug_treatment || carePlanData.lab_orders || carePlanData.certificate_type || carePlanData.followup_notes || carePlanData.followup_delay || carePlanData.referral_notes) && (
-                <Card className="p-6">
+                <Card className="p-5">
                   <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
                     <FileText className="w-5 h-5" />
                     Plan de soins
@@ -1138,7 +1138,7 @@ function ConsultationDialog({ patient, isOpen, onClose }) {
               )}
 
               {selectedCodes.length > 0 && (
-                <Card className="p-6">
+                <Card className="p-5">
                   <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
                     <Euro className="w-5 h-5" />
                     Facturation ({selectedCodes.length} codes)

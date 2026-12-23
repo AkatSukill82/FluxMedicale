@@ -127,45 +127,45 @@ export default function FacturationPage() {
           {canCreate && <TabsTrigger value="settings">{t('billing.config')}</TabsTrigger>}
         </TabsList>
 
-        <TabsContent value="pending" className="mt-4">
+        <TabsContent value="pending">
           <PendingInvoicesQueue invoices={invoices} isLoading={isLoading} />
         </TabsContent>
 
-        <TabsContent value="errors" className="mt-4">
+        <TabsContent value="errors">
           <ErrorInvoicesPanel invoices={invoices} patients={data?.patients || []} isLoading={isLoading} />
         </TabsContent>
 
-        <TabsContent value="batches" className="mt-4">
+        <TabsContent value="batches">
           <SentBatchesPanel />
         </TabsContent>
 
-        <TabsContent value="search" className="mt-4">
+        <TabsContent value="search">
           <InvoiceSearchPanel invoices={invoices} patients={data?.patients || []} isLoading={isLoading} />
         </TabsContent>
 
-        <TabsContent value="dashboard" className="mt-4">
+        <TabsContent value="dashboard">
           <RevenueOverview />
         </TabsContent>
 
-        <TabsContent value="payments" className="mt-4">
+        <TabsContent value="payments">
           <PaymentTracker />
         </TabsContent>
 
-        <TabsContent value="tierspayant" className="mt-4">
+        <TabsContent value="tierspayant">
           <TiersPayantDashboard />
         </TabsContent>
 
-        <TabsContent value="mycarenet" className="mt-4">
+        <TabsContent value="mycarenet">
           <MyCareNetManager />
         </TabsContent>
 
         {canExport && (
-          <TabsContent value="comptable" className="mt-4">
+          <TabsContent value="comptable">
             <ExportComptablePanel />
           </TabsContent>
         )}
 
-        {canCreate && <TabsContent value="settings" className="mt-4">
+        {canCreate && <TabsContent value="settings">
           <Tabs defaultValue="tarifs">
             <TabsList>
               <TabsTrigger value="tarifs">{t('billing.tariffs')}</TabsTrigger>

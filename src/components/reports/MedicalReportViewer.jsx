@@ -48,7 +48,7 @@ export default function MedicalReportViewer({ isOpen, onClose, report, onEdit, o
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-3xl max-h-[90vh] overflow-hidden flex flex-col">
         <DialogHeader>
-          <div className="flex items-start justify-between">
+          <div className="flex items-start justify-between gap-3">
             <div>
               <DialogTitle className="text-xl">{report.title}</DialogTitle>
               <div className="flex items-center gap-2 mt-2">

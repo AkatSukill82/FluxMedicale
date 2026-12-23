@@ -350,7 +350,7 @@ export default function DrugInteractionChecker({ medications = [], patientMedica
                   <div className="flex items-start gap-3">
                     <Icon className="w-5 h-5 mt-0.5 flex-shrink-0" />
                     <div className="flex-1">
-                      <div className="flex items-center gap-2 mb-2">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-2">
                         <Badge variant="outline" className="gap-1">
                           <Pill className="w-3 h-3" />
                           {interaction.drug1Name}

@@ -153,11 +153,11 @@ export default function GoogleCalendarSync({ isOpen, onClose }) {
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="w-full max-w-2xl max-h-[90vh] p-0 gap-0 overflow-hidden">
+      <DialogContent className="max-w-2xl max-h-[90vh] p-0 sm:p-0 gap-0 overflow-hidden">
         {/* Header */}
-        <DialogHeader className="p-4 sm:p-6 pb-4 border-b bg-blue-50">
+        <DialogHeader className="p-4 pr-14 sm:p-6 sm:pb-4 sm:pr-14 border-b bg-blue-50">
           <DialogTitle className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-500 flex items-center justify-center shadow-lg">
+            <div className="w-10 h-10 shrink-0 rounded-xl bg-blue-500 flex items-center justify-center shadow-lg">
               <Calendar className="w-5 h-5 text-white" />
             </div>
             <div>
@@ -253,8 +253,8 @@ export default function GoogleCalendarSync({ isOpen, onClose }) {
                   onClick={lancerSyncTotale}
                 >
                   <CardContent className="p-4">
-                    <div className="flex items-center gap-3">
-                      <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <div className={`w-10 h-10 shrink-0 rounded-lg flex items-center justify-center ${
                         unsyncedAppointments.length > 0 ? 'bg-blue-500' : 'bg-slate-200'
                       }`}>
                         {syncAllMutation.isPending ? (
@@ -281,7 +281,7 @@ export default function GoogleCalendarSync({ isOpen, onClose }) {
                 <Card className="border-slate-200">
                   <CardContent className="p-4">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center">
+                      <div className="w-10 h-10 shrink-0 rounded-lg bg-slate-100 flex items-center justify-center">
                         <Download className="w-5 h-5 text-slate-400" />
                       </div>
                       <div className="flex-1 min-w-0">
@@ -297,7 +297,7 @@ export default function GoogleCalendarSync({ isOpen, onClose }) {
             {/* Liste des RDV */}
             {isConnected && localAppointments.length > 0 && (
               <div>
-                <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center justify-between gap-3 mb-3">
                   <h3 className="font-semibold text-sm text-slate-700">Vos rendez-vous à venir</h3>
                   <Badge variant="outline" className="text-xs">
                     {syncedAppointments.length}/{localAppointments.length} synchronisés
@@ -328,7 +328,7 @@ export default function GoogleCalendarSync({ isOpen, onClose }) {
                           <p className="font-medium text-sm truncate">
                             {getRdvPatientName(apt, patients)}
                           </p>
-                          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                             <Clock className="w-3 h-3" />
                             <span>{parseLocalDate(apt.date) ? format(parseLocalDate(apt.date), 'dd MMM', { locale: fr }) : 'Date invalide'}</span>
                             <span>•</span>

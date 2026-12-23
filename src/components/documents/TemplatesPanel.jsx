@@ -173,10 +173,10 @@ export default function Templates() {
           {filteredTemplates.map(template => (
             <Card key={template.id} className="hover:shadow-lg transition-shadow">
               <CardHeader>
-                <div className="flex items-start justify-between">
+                <div className="flex items-start justify-between gap-3">
                   <div className="flex-1">
                     <CardTitle className="text-lg">{template.name}</CardTitle>
-                    <div className="flex items-center gap-2 mt-2">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-2">
                       <Badge variant="outline">{categories[template.category]?.label || template.category}</Badge>
                       {template.is_public && <Badge className="bg-purple-100 text-purple-800">Public</Badge>}
                       {template.usage_count > 0 && (

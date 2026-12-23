@@ -280,10 +280,10 @@ export default function RecurringInvoiceManager() {
 
           return (
             <Card key={recurring.id}>
-              <CardContent className="p-6">
-                <div className="flex items-start justify-between">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-3 mb-3">
+              <CardContent className="p-5">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mb-3">
                       <h3 className="font-semibold text-lg">{recurring.template_name}</h3>
                       <Badge className={statusColors[recurring.status]}>
                         {statusLabels[recurring.status] || recurring.status}
@@ -477,7 +477,7 @@ export default function RecurringInvoiceManager() {
             {(formData.invoice_lines.length > 0 || formData.medications.length > 0) && (
               <div className="space-y-2">
                 {formData.invoice_lines.map((line, idx) => (
-                  <div key={idx} className="flex items-center justify-between p-3 bg-slate-50 rounded">
+                  <div key={idx} className="flex items-center justify-between gap-3 p-3 bg-slate-50 rounded">
                     <div>
                       <p className="font-medium">{line.nomenclature_label}</p>
                       <p className="text-sm text-slate-600">Code: {line.nomenclature_code}</p>
@@ -500,7 +500,7 @@ export default function RecurringInvoiceManager() {
                 ))}
 
                 {formData.medications.map((med, idx) => (
-                  <div key={idx} className="flex items-center justify-between p-3 bg-green-50 rounded border border-green-200">
+                  <div key={idx} className="flex items-center justify-between gap-3 p-3 bg-green-50 rounded border border-green-200">
                     <div className="flex items-center gap-2">
                       <Pill className="w-4 h-4 text-green-600" />
                       <div>
@@ -538,7 +538,7 @@ export default function RecurringInvoiceManager() {
                 ))}
                 
                 <div className="bg-blue-50 p-4 rounded">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-3">
                     <span className="font-semibold">Total</span>
                     <span className="text-2xl font-bold text-blue-600">
                       {formatCents(linesTotal(formData.invoice_lines) + medicationsTotal(formData.medications))}

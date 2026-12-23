@@ -40,7 +40,7 @@ export default function PrescriptionDetailModal({ prescription, patient, isOpen,
     <Dialog open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="flex items-center justify-between pr-6">
+          <DialogTitle className="flex items-center justify-between gap-3 pr-6">
             <span className="flex items-center gap-2">
               <Pill className="w-5 h-5 text-blue-600" />
               Détail de la prescription
@@ -84,7 +84,7 @@ export default function PrescriptionDetailModal({ prescription, patient, isOpen,
 
                 return (
                   <div key={idx} className="p-3 border rounded-lg">
-                    <div className="flex items-start justify-between">
+                    <div className="flex items-start justify-between gap-3">
                       <div>
                         <p className="font-medium flex items-center gap-2">
                           {med.nom_produit}

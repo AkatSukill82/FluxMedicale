@@ -412,7 +412,7 @@ export default function DocumentationPage() {
           <TabsTrigger value="parcours">Parcours de soins</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="main" className="mt-4">
+        <TabsContent value="main">
           <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -545,19 +545,19 @@ export default function DocumentationPage() {
 </div>
         </TabsContent>
 
-        <TabsContent value="modeles-doc" className="mt-4">
+        <TabsContent value="modeles-doc">
           <TemplatesPanel />
         </TabsContent>
 
-        <TabsContent value="modeles-consult" className="mt-4">
+        <TabsContent value="modeles-consult">
           <ModelesConsultationPanel />
         </TabsContent>
 
-        <TabsContent value="rapports" className="mt-4">
+        <TabsContent value="rapports">
           <RapportsMedicauxPanel />
         </TabsContent>
 
-        <TabsContent value="parcours" className="mt-4">
+        <TabsContent value="parcours">
           <ParcoursPatientPanel />
         </TabsContent>
       </Tabs>

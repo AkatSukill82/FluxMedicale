@@ -144,7 +144,7 @@ export default function MyCareNetDataPanel({ patient }) {
   return (
     <Card>
       <CardHeader className="pb-3">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <CardTitle className="flex items-center gap-2 text-base">
             <CreditCard className="w-5 h-5 text-green-600" />
             Données MyCareNet
@@ -210,7 +210,7 @@ export default function MyCareNetDataPanel({ patient }) {
               <TabsContent value="assurabilite" className="mt-4 space-y-3">
                 {/* Statut assurabilité */}
                 <div className="p-3 bg-green-50 rounded-lg border border-green-200">
-                  <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center justify-between gap-3 mb-2">
                     <span className="font-medium text-green-900">Statut</span>
                     <Badge className="bg-green-600">
                       <CheckCircle className="w-3 h-3 mr-1" />
@@ -261,7 +261,7 @@ export default function MyCareNetDataPanel({ patient }) {
 
                 {/* MAF */}
                 <div className="p-3 bg-slate-50 rounded-lg">
-                  <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center justify-between gap-3 mb-2">
                     <span className="font-medium">Maximum à Facturer (MAF)</span>
                     <Badge variant={mcnData.assurabilite.maf.atteint ? 'default' : 'outline'}>
                       {mcnData.assurabilite.maf.atteint ? 'Atteint' : 'Non atteint'}
@@ -284,7 +284,7 @@ export default function MyCareNetDataPanel({ patient }) {
               <TabsContent value="medicaments" className="mt-4 space-y-2">
                 {mcnData.medicaments.map((med, idx) => (
                   <div key={idx} className="p-3 bg-slate-50 rounded-lg">
-                    <div className="flex items-start justify-between">
+                    <div className="flex items-start justify-between gap-3">
                       <div>
                         <p className="font-medium flex items-center gap-2">
                           <Pill className="w-4 h-4 text-purple-600" />
@@ -308,7 +308,7 @@ export default function MyCareNetDataPanel({ patient }) {
               <TabsContent value="soins" className="mt-4 space-y-2">
                 {mcnData.soins_recents.map((soin, idx) => (
                   <div key={idx} className="p-3 bg-slate-50 rounded-lg">
-                    <div className="flex items-start justify-between">
+                    <div className="flex items-start justify-between gap-3">
                       <div>
                         <p className="font-medium">{soin.type}</p>
                         <p className="text-xs text-muted-foreground">

@@ -296,7 +296,7 @@ export default function GrowthChart({ patient }) {
   return (
     <Card>
       <CardHeader className="pb-3">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <CardTitle className="flex items-center gap-2">
             <TrendingUp className="w-5 h-5 text-blue-600" />
             Courbes de croissance & Constantes
@@ -550,7 +550,7 @@ export default function GrowthChart({ patient }) {
                   </h4>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm">
                     {latestDeviations.weight && (
-                      <div className="flex items-center justify-between p-2 bg-white rounded">
+                      <div className="flex items-center justify-between gap-3 p-2 bg-white rounded">
                         <span className="text-slate-600">Poids</span>
                         <div className="text-right">
                           <span className="font-medium">{latestDeviations.weight.actual} kg</span>
@@ -566,7 +566,7 @@ export default function GrowthChart({ patient }) {
                       </div>
                     )}
                     {latestDeviations.height && (
-                      <div className="flex items-center justify-between p-2 bg-white rounded">
+                      <div className="flex items-center justify-between gap-3 p-2 bg-white rounded">
                         <span className="text-slate-600">Taille</span>
                         <div className="text-right">
                           <span className="font-medium">{latestDeviations.height.actual} cm</span>
@@ -582,7 +582,7 @@ export default function GrowthChart({ patient }) {
                       </div>
                     )}
                     {latestDeviations.imc && (
-                      <div className="flex items-center justify-between p-2 bg-white rounded">
+                      <div className="flex items-center justify-between gap-3 p-2 bg-white rounded">
                         <span className="text-slate-600">IMC</span>
                         <div className="text-right">
                           <span className="font-medium">{latestDeviations.imc.actual}</span>
@@ -598,7 +598,7 @@ export default function GrowthChart({ patient }) {
                       </div>
                     )}
                     {latestDeviations.bp && (
-                      <div className="flex items-center justify-between p-2 bg-white rounded">
+                      <div className="flex items-center justify-between gap-3 p-2 bg-white rounded">
                         <span className="text-slate-600">Tension</span>
                         <div className="text-right">
                           <span className="font-medium">{latestDeviations.bp.actual}</span>
@@ -623,7 +623,7 @@ export default function GrowthChart({ patient }) {
         {/* Graphiques */}
         {chartData.length > 0 ? (
           <Tabs value={activeTab} onValueChange={setActiveTab}>
-            <TabsList className="mb-4">
+            <TabsList>
               <TabsTrigger value="weight">Poids</TabsTrigger>
               <TabsTrigger value="height">Taille</TabsTrigger>
               <TabsTrigger value="imc">IMC</TabsTrigger>

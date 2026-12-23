@@ -230,7 +230,7 @@ Soyez précis et basé sur les guidelines médicales belges.`;
                     <Alert key={idx} className={`${config.color} border-2 mb-2`}>
                       <Icon className="w-5 h-5" />
                       <AlertDescription>
-                        <div className="flex items-start justify-between mb-2">
+                        <div className="flex items-start justify-between gap-3 mb-2">
                           <div className="flex-1">
                             <div className="font-bold text-base mb-1">
                               {interaction.drug1} ↔ {interaction.drug2}

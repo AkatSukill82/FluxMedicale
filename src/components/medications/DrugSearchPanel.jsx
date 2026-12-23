@@ -95,7 +95,7 @@ export default function DrugSearchPanel({ onViewInfo, onAddToInteractions }) {
     <div className="space-y-4">
       {/* Barre de recherche */}
       <Card>
-        <CardContent className="pt-6">
+        <CardContent className="pt-5">
           <div className="space-y-4">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 w-5 h-5" />
@@ -184,7 +184,7 @@ export default function DrugSearchPanel({ onViewInfo, onAddToInteractions }) {
                     key={drug.cnk || index}
                     className="p-4 border rounded-lg hover:border-blue-300 hover:bg-blue-50/50 transition-all"
                   >
-                    <div className="flex items-start justify-between">
+                    <div className="flex items-start justify-between gap-3">
                       <div className="flex-1">
                         <div className="flex items-center gap-2">
                           <h3 className="font-semibold">{drug.product_name}</h3>

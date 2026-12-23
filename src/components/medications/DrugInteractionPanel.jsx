@@ -57,7 +57,7 @@ export default function DrugInteractionPanel({ drugs, onRemoveDrug, onClear, onA
       {/* Médicaments sélectionnés */}
       <Card>
         <CardHeader className="pb-2">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <CardTitle className="flex items-center gap-2">
               <Pill className="w-5 h-5" />
               Médicaments à vérifier ({drugs.length})

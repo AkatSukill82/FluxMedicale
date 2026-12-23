@@ -189,7 +189,7 @@ export default function GDPRConsentManager({ patient, onUpdate }) {
   return (
     <Card>
       <CardHeader className="pb-3">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-3">
           <CardTitle className="text-base flex items-center gap-2">
             <Shield className="w-5 h-5" />
             Consentement RGPD

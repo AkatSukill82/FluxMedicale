@@ -212,7 +212,7 @@ export default function PediatricGrowthCharts({ patient }) {
   if (!isChild) {
     return (
       <Card>
-        <CardContent className="p-6 text-center text-muted-foreground">
+        <CardContent className="p-5 text-center text-muted-foreground">
           <Info className="w-10 h-10 mx-auto mb-2 opacity-50" />
           <p>Les courbes de croissance sont disponibles uniquement pour les patients pédiatriques.</p>
         </CardContent>
@@ -223,7 +223,7 @@ export default function PediatricGrowthCharts({ patient }) {
   return (
     <Card>
       <CardHeader className="pb-3">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-3">
           <CardTitle className="flex items-center gap-2 text-lg">
             <TrendingUp className="w-5 h-5 text-blue-600" />
             Courbes de croissance OMS

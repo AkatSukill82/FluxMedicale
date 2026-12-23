@@ -177,7 +177,7 @@ export default function MedicalHistoryPanel({ patientId }) {
           })}
         </TabsList>
 
-        <TabsContent value={activeTab} className="mt-4">
+        <TabsContent value={activeTab}>
           {isLoading ? (
             <div className="flex justify-center py-8">
               <Loader2 className="w-6 h-6 animate-spin" />
@@ -365,13 +365,13 @@ function MedicalHistoryForm({ isOpen, onClose, record, onSave, isLoading }) {
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-lg max-h-[90vh] p-0">
-        <DialogHeader className="p-4 pb-2 border-b">
+      <DialogContent className="max-w-lg max-h-[90vh] gap-0 p-0 sm:p-0">
+        <DialogHeader className="px-4 py-4 sm:px-6 pr-14 sm:pr-14 border-b">
           <DialogTitle>{record ? 'Modifier' : 'Ajouter'} un antécédent</DialogTitle>
         </DialogHeader>
         
         <ScrollArea className="max-h-[calc(90vh-120px)]">
-          <form onSubmit={handleSubmit} className="p-4 space-y-4">
+          <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4">
             <div>
               <Label>Type *</Label>
               <Select value={formData.type} onValueChange={(v) => setFormData({ ...formData, type: v })}>

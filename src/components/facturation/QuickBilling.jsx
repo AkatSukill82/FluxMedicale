@@ -226,7 +226,7 @@ const QUICK_BILLING_TEMPLATES = [
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
         <DialogHeader className="pb-4">
           <DialogTitle className="flex items-center gap-3 text-xl">
-            <div className="w-10 h-10 rounded-lg bg-blue-100 flex items-center justify-center">
+            <div className="w-10 h-10 shrink-0 rounded-lg bg-blue-100 flex items-center justify-center">
               <Euro className="w-5 h-5 text-blue-600" />
             </div>
             <div>
@@ -261,20 +261,20 @@ const QUICK_BILLING_TEMPLATES = [
         )}
 
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="mb-4">
+          <TabsList>
             <TabsTrigger value="quick" disabled={!insuranceVerified}>{t('billing.quickBilling')}</TabsTrigger>
             <TabsTrigger value="custom" disabled={!insuranceVerified}>{t('billing.inamiCodes')}</TabsTrigger>
           </TabsList>
 
           <TabsContent value="quick" className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {QUICK_BILLING_TEMPLATES.map(template => {
             const Icon = template.icon;
             const isSelected = selectedTemplate?.id === template.id;
             return (
               <button
                 key={template.id}
-                className={`p-6 border-2 rounded-xl transition-all text-left ${
+                className={`p-4 sm:p-5 border-2 rounded-xl transition-all text-left ${
                   isSelected 
                     ? 'border-blue-500 bg-blue-50 shadow-md' 
                     : 'border-slate-200 hover:border-blue-300 hover:shadow-sm'
@@ -317,7 +317,7 @@ const QUICK_BILLING_TEMPLATES = [
 
             {/* Résumé du paiement selon le type */}
             <div className={`p-4 rounded-lg border ${invoiceType === 'EFACT' ? 'bg-green-50 border-green-200' : 'bg-blue-50 border-blue-200'}`}>
-              <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center justify-between gap-3 mb-2">
                 <span className="text-sm font-medium">{t('billing.patientPaysLabel')}</span>
                 <span className={`text-xl font-bold ${invoiceType === 'EFACT' ? 'text-green-700' : 'text-blue-700'}`}>
                   {formatCents(templateBill.patientShare)}
@@ -333,7 +333,7 @@ const QUICK_BILLING_TEMPLATES = [
 
             <div>
               <p className="text-sm font-semibold mb-3">{t('billing.paymentMode')}</p>
-              <div className="grid grid-cols-4 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <Button variant={paymentMethod === 'CARD' ? 'default' : 'outline'} onClick={() => { setPaymentMethod('CARD'); setShowPayconiq(false); }} className="h-16 flex flex-col gap-1">
                   <CreditCard className="w-5 h-5" /><span className="text-xs">Bancontact</span>
                 </Button>
@@ -415,7 +415,7 @@ const QUICK_BILLING_TEMPLATES = [
                 {/* Résumé paiement codes INAMI */}
 
                     <div className={`p-4 rounded-lg border ${invoiceType === 'EFACT' ? 'bg-green-50 border-green-200' : 'bg-blue-50 border-blue-200'}`}>
-                      <div className="flex items-center justify-between mb-2">
+                      <div className="flex items-center justify-between gap-3 mb-2">
                         <span className="text-sm font-medium">{t('billing.patientPaysLabel')}</span>
                         <span className={`text-xl font-bold ${invoiceType === 'EFACT' ? 'text-green-700' : 'text-blue-700'}`}>
                           {formatCents(customBill.patientShare)}
@@ -431,7 +431,7 @@ const QUICK_BILLING_TEMPLATES = [
 
                 <div>
                   <p className="text-sm font-semibold mb-3">{t('billing.paymentMode')}</p>
-                  <div className="grid grid-cols-4 gap-3">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     <Button variant={paymentMethod === 'CARD' ? 'default' : 'outline'} onClick={() => { setPaymentMethod('CARD'); setShowPayconiq(false); }} className="h-16 flex flex-col gap-1">
                       <CreditCard className="w-5 h-5" /><span className="text-xs">Bancontact</span>
                     </Button>

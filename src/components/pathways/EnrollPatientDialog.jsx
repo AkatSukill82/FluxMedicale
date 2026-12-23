@@ -105,7 +105,7 @@ export default function EnrollPatientDialog({ isOpen, onClose, pathway }) {
                 className={`w-full flex items-center gap-3 px-3 py-2.5 text-left hover:bg-muted/50 transition-colors ${selectedPatientId === p.id ? 'bg-primary/5 border-l-2 border-l-primary' : ''}`}
                 onClick={() => setSelectedPatientId(p.id)}
               >
-                <div className="w-7 h-7 rounded-full bg-slate-100 flex items-center justify-center">
+                <div className="w-7 h-7 shrink-0 rounded-full bg-slate-100 flex items-center justify-center">
                   <User className="w-3.5 h-3.5 text-slate-500" />
                 </div>
                 <div>

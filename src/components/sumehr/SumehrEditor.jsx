@@ -264,9 +264,9 @@ export default function SumehrEditor({ patient, onClose }) {
           <IntegrationStatusBanner service="hub" />
         </div>
         <CardHeader className="border-b">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
+              <div className="w-10 h-10 shrink-0 bg-blue-100 rounded-lg flex items-center justify-center">
                 <FileText className="w-5 h-5 text-blue-600" />
               </div>
               <div>
@@ -325,7 +325,7 @@ export default function SumehrEditor({ patient, onClose }) {
               {/* Problèmes actifs */}
               <TabsContent value="problems" className="m-0 space-y-4">
                 <div>
-                  <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center justify-between gap-3 mb-3">
                     <Label className="text-base font-semibold">Problèmes actifs</Label>
                     <Button size="sm" variant="outline" onClick={() => addItem('active_problems', {
                       code: '', description: '', since: '', certainty: 'confirmed'
@@ -376,7 +376,7 @@ export default function SumehrEditor({ patient, onClose }) {
                 </div>
 
                 <div>
-                  <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center justify-between gap-3 mb-3">
                     <Label className="text-base font-semibold">Problèmes résolus</Label>
                     <Button size="sm" variant="outline" onClick={() => addItem('inactive_problems', {
                       code: '', description: '', resolved_date: ''
@@ -417,7 +417,7 @@ export default function SumehrEditor({ patient, onClose }) {
 
               {/* Allergies */}
               <TabsContent value="allergies" className="m-0">
-                <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center justify-between gap-3 mb-3">
                   <Label className="text-base font-semibold">Allergies & Intolérances</Label>
                   <Button size="sm" variant="outline" onClick={() => addItem('allergies', {
                     substance: '', type: 'medication', severity: 'moderate', reaction: ''
@@ -480,7 +480,7 @@ export default function SumehrEditor({ patient, onClose }) {
 
               {/* Médicaments */}
               <TabsContent value="medications" className="m-0">
-                <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center justify-between gap-3 mb-3">
                   <Label className="text-base font-semibold">Médicaments en cours</Label>
                   <Button size="sm" variant="outline" onClick={() => addItem('current_medications', {
                     name: '', cnk: '', posology: '', since: ''
@@ -525,7 +525,7 @@ export default function SumehrEditor({ patient, onClose }) {
 
               {/* Vaccinations */}
               <TabsContent value="vaccinations" className="m-0">
-                <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center justify-between gap-3 mb-3">
                   <Label className="text-base font-semibold">Vaccinations</Label>
                   <Button size="sm" variant="outline" onClick={() => addItem('vaccinations', {
                     name: '', date: '', lot: '', administrator: ''
@@ -610,7 +610,7 @@ export default function SumehrEditor({ patient, onClose }) {
 
                 <div>
                   <Label className="text-base font-semibold mb-3 block">Contexte social</Label>
-                  <div className="grid grid-cols-3 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
                       <Label className="text-sm">Tabac</Label>
                       <Input
@@ -688,7 +688,7 @@ export default function SumehrEditor({ patient, onClose }) {
 
               {/* Équipe de soins */}
               <TabsContent value="team" className="m-0">
-                <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center justify-between gap-3 mb-3">
                   <Label className="text-base font-semibold">Équipe de soins</Label>
                   <Button size="sm" variant="outline" onClick={() => addItem('care_team', {
                     role: '', name: '', nihii: '', specialty: ''

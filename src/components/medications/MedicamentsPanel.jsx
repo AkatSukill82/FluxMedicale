@@ -38,7 +38,7 @@ export default function Medicaments() {
   };
 
   return (
-    <div className="p-6 max-w-7xl mx-auto">
+    <div>
       {/* Header */}
       <div className="mb-6">
         <h1 className="text-2xl font-semibold">
@@ -54,7 +54,7 @@ export default function Medicaments() {
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="mb-6">
+        <TabsList>
           <TabsTrigger value="search" className="gap-2">
             <Search className="w-4 h-4" />
             Recherche
