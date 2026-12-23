@@ -4,15 +4,13 @@ import { Badge } from '@/components/ui/badge';
 import { 
   TrendingUp, 
   TrendingDown, 
-  DollarSign, 
   Clock, 
   AlertTriangle,
   CheckCircle,
   Wallet,
   Calendar
 } from 'lucide-react';
-import { differenceInDays, addDays, format } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { differenceInDays, addDays } from 'date-fns';
 
 export default function FinancialDashboard({ invoices = [] }) {
   // Calculs financiers

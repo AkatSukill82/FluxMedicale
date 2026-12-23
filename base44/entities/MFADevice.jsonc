@@ -148,10 +148,14 @@
   ],
   "rls": {
     "read": {
-      "user_email": "{{user.email}}"
+      "user_condition": {
+        "role": "admin"
+      }
     },
     "write": {
-      "user_email": "{{user.email}}"
+      "user_condition": {
+        "role": "admin"
+      }
     }
   }
 }

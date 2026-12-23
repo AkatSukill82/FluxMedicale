@@ -1,12 +1,10 @@
 import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { 
-  UserPlus, Users, Shield, Check, X, Clock, 
-  Link2, Unlink, Search, AlertTriangle, History
+  UserPlus, Users, Shield, Check, Unlink, AlertTriangle, History
 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
@@ -31,7 +29,7 @@ import {
   AlertTitle,
 } from "@/components/ui/alert";
 import { toast } from "sonner";
-import { format } from "date-fns";
+import { format, isValid } from "date-fns";
 import { fr } from "date-fns/locale";
 
 const PERMISSIONS = [
@@ -50,11 +48,18 @@ const ACTION_LABELS = {
   ehealth_toggle: "Modification eHealth"
 };
 
+/** Date affichable, ou repli si la valeur est absente ou invalide (format() plante sinon). */
+const formatDate = (value, pattern) => {
+  const date = value ? new Date(value) : null;
+  return date && isValid(date) ? format(date, pattern, { locale: fr }) : 'date inconnue';
+};
+
 export default function LiaisonMedecinSecretaire() {
   const [user, setUser] = useState(null);
   const [liaisons, setLiaisons] = useState([]);
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [historyDialogOpen, setHistoryDialogOpen] = useState(false);
   const [selectedLiaisonHistory, setSelectedLiaisonHistory] = useState([]);
@@ -73,7 +78,6 @@ export default function LiaisonMedecinSecretaire() {
 
   const loadData = async () => {
     try {
-      setLoading(true);
       const [userData, liaisonsData, usersData] = await Promise.all([
         base44.auth.me(),
         base44.entities.MedecinSecretaireLiaison.list("-created_date", 100),
@@ -112,16 +116,15 @@ export default function LiaisonMedecinSecretaire() {
     }
   };
 
-  const sendNotification = async (recipientEmail, type, title, message, link = "", relatedId = "") => {
+  // related_entity_type n'admet pas les liaisons : le message se suffit à lui-même.
+  const sendNotification = async (recipientEmail, type, title, message) => {
     try {
       await base44.entities.Notification.create({
         recipient_email: recipientEmail,
         type,
         title,
         message,
-        link,
-        read: false,
-        related_id: relatedId
+        read: false
       });
     } catch (error) {
       console.error("Error sending notification:", error);
@@ -130,6 +133,12 @@ export default function LiaisonMedecinSecretaire() {
 
   const handleCreateLiaison = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
+    if (!formData.target_email) {
+      toast.error("Sélectionnez une secrétaire");
+      return;
+    }
+    setIsSubmitting(true);
     try {
       const targetUser = users.find(u => u.email === formData.target_email);
       
@@ -141,9 +150,9 @@ export default function LiaisonMedecinSecretaire() {
       const liaisonData = {
         medecin_email: user.email,
         medecin_nom: user.full_name,
-        medecin_nihii: user.nihii || "",
+        medecin_nihii: user.numero_inami || "",
         secretaire_email: formData.target_email,
-        secretaire_nom: targetUser.full_name,
+        secretaire_nom: targetUser.full_name || targetUser.email,
         permissions: formData.permissions,
         statut: "active",
         date_debut: format(new Date(), "yyyy-MM-dd"),
@@ -165,9 +174,7 @@ export default function LiaisonMedecinSecretaire() {
         formData.target_email,
         "liaison_accepted",
         "Nouvelle liaison créée",
-        `Dr. ${user.full_name} vous a ajoutée comme secrétaire avec les permissions: ${formData.permissions.map(p => PERMISSIONS.find(perm => perm.id === p)?.label || p).join(", ")}`,
-        "LiaisonMedecinSecretaire",
-        created.id
+        `Dr. ${user.full_name} vous a ajoutée comme secrétaire avec les permissions: ${formData.permissions.map(p => PERMISSIONS.find(perm => perm.id === p)?.label || p).join(", ")}`
       );
 
       toast.success("Secrétaire liée avec succès");
@@ -177,10 +184,15 @@ export default function LiaisonMedecinSecretaire() {
     } catch (error) {
       console.error("Error creating liaison:", error);
       toast.error("Erreur lors de la création");
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   const handleUpdateStatus = async (liaison, newStatus) => {
+    if (newStatus === "revoked" && !confirm(`Révoquer la liaison avec ${liaison.secretaire_nom || liaison.secretaire_email} ?`)) {
+      return;
+    }
     try {
       const oldStatus = liaison.statut;
       await base44.entities.MedecinSecretaireLiaison.update(liaison.id, { statut: newStatus });
@@ -261,11 +273,12 @@ export default function LiaisonMedecinSecretaire() {
       pending: "En attente",
       revoked: "Révoquée"
     };
-    return <Badge className={styles[status]}>{labels[status]}</Badge>;
+    return <Badge className={styles[status] || styles.pending}>{labels[status] || status || labels.pending}</Badge>;
   };
 
   const availableUsers = users.filter(u => {
-    return u.role === "user" && !liaisons.some(l => l.secretaire_email === u.email);
+    // Une liaison révoquée n'empêche pas d'en créer une nouvelle.
+    return u.role === "user" && !liaisons.some(l => l.secretaire_email === u.email && l.statut !== "revoked");
   });
 
   if (loading) {
@@ -325,6 +338,9 @@ export default function LiaisonMedecinSecretaire() {
                     <SelectValue placeholder="Sélectionner..." />
                   </SelectTrigger>
                   <SelectContent>
+                    {availableUsers.length === 0 && (
+                      <p className="px-3 py-2 text-sm text-gray-500">Aucun compte « Lecteur » disponible</p>
+                    )}
                     {availableUsers.map(u => (
                       <SelectItem key={u.id} value={u.email}>
                         {u.full_name} ({u.email})
@@ -384,8 +400,8 @@ export default function LiaisonMedecinSecretaire() {
                 <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>
                   Annuler
                 </Button>
-                <Button type="submit" className="bg-blue-600 hover:bg-blue-700">
-                  Créer la liaison
+                <Button type="submit" className="bg-blue-600 hover:bg-blue-700" disabled={!formData.target_email || isSubmitting}>
+                  {isSubmitting ? "Création..." : "Créer la liaison"}
                 </Button>
               </div>
             </form>
@@ -428,7 +444,9 @@ export default function LiaisonMedecinSecretaire() {
                         {liaison.secretaire_email}
                       </p>
                       <p className="text-xs text-gray-400 mt-1">
-                        Depuis le {format(new Date(liaison.date_debut), "dd/MM/yyyy", { locale: fr })}
+                        {liaison.date_debut || liaison.created_date
+                          ? `Depuis le ${formatDate(liaison.date_debut || liaison.created_date, "dd/MM/yyyy")}`
+                          : "Date de début non renseignée"}
                       </p>
                       
                       {liaison.permissions?.length > 0 && (
@@ -449,6 +467,8 @@ export default function LiaisonMedecinSecretaire() {
                       size="sm"
                       variant="ghost"
                       onClick={() => openHistoryDialog(liaison)}
+                      aria-label="Voir l'historique"
+                      title="Voir l'historique"
                       className="text-gray-500 hover:text-gray-700"
                     >
                       <History className="w-4 h-4" />
@@ -470,7 +490,8 @@ export default function LiaisonMedecinSecretaire() {
                         <div className="flex items-center gap-2 px-3 py-1 bg-gray-50 rounded-lg">
                           <span className="text-xs text-gray-500">eHealth</span>
                           <Switch
-                            checked={liaison.ehealth_delegation_active}
+                            checked={!!liaison.ehealth_delegation_active}
+                            aria-label="Délégation eHealth"
                             onCheckedChange={() => handleToggleEHealth(liaison)}
                             disabled={liaison.statut !== "active"}
                           />
@@ -480,6 +501,8 @@ export default function LiaisonMedecinSecretaire() {
                           size="sm" 
                           variant="outline"
                           onClick={() => handleUpdateStatus(liaison, "revoked")}
+                          aria-label="Révoquer la liaison"
+                          title="Révoquer la liaison"
                           className="text-red-600 hover:bg-red-50"
                         >
                           <Unlink className="w-4 h-4" />
@@ -528,7 +551,7 @@ export default function LiaisonMedecinSecretaire() {
                         )}
                       </div>
                       <span className="text-xs text-gray-400">
-                        {format(new Date(entry.created_date), "dd/MM/yyyy HH:mm", { locale: fr })}
+                        {formatDate(entry.created_date, "dd/MM/yyyy HH:mm")}
                       </span>
                     </div>
                   </div>

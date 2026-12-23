@@ -14,7 +14,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Search, ArrowUpCircle, ArrowDownCircle, RefreshCw, AlertTriangle } from 'lucide-react';
-import { format } from 'date-fns';
+import { formatDateSafe } from '@/components/facturation/invoiceUtils';
 
 const MOVEMENT_CONFIG = {
   entree: { label: 'Entrée', icon: ArrowUpCircle, color: 'text-green-600 bg-green-50' },
@@ -29,13 +29,13 @@ export default function StockMovements() {
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('all');
 
-  const { data: movements = [], isLoading } = useQuery({
+  const { data: movements = [], isLoading, isError } = useQuery({
     queryKey: ['stockMovements'],
-    queryFn: () => base44.entities.StockMovement.list('-created_date', 200)
+    queryFn: () => base44.entities.StockMovement.list('-created_date', 500)
   });
 
   const filteredMovements = movements.filter(m => {
-    const matchSearch = m.product_name?.toLowerCase().includes(search.toLowerCase());
+    const matchSearch = !search || !!m.product_name?.toLowerCase().includes(search.toLowerCase());
     const matchType = typeFilter === 'all' || m.movement_type === typeFilter;
     return matchSearch && matchType;
   });
@@ -94,19 +94,22 @@ export default function StockMovements() {
             ) : filteredMovements.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
-                  Aucun mouvement trouvé
+                  {isError ? 'Impossible de charger les mouvements' : 'Aucun mouvement trouvé'}
                 </TableCell>
               </TableRow>
             ) : (
               filteredMovements.map(movement => {
                 const config = MOVEMENT_CONFIG[movement.movement_type] || MOVEMENT_CONFIG.sortie;
                 const Icon = config.icon;
-                const isPositive = movement.movement_type === 'entree';
+                // Un ajustement peut augmenter ou diminuer le stock.
+                const isPositive = movement.quantity_before != null && movement.quantity_after != null
+                  ? movement.quantity_after >= movement.quantity_before
+                  : movement.movement_type === 'entree';
 
                 return (
                   <TableRow key={movement.id}>
                     <TableCell className="text-sm">
-                      {format(new Date(movement.created_date), 'dd/MM/yyyy HH:mm')}
+                      {formatDateSafe(movement.created_date, 'dd/MM/yyyy HH:mm')}
                     </TableCell>
                     <TableCell className="font-medium">{movement.product_name}</TableCell>
                     <TableCell>
@@ -117,11 +120,11 @@ export default function StockMovements() {
                     </TableCell>
                     <TableCell className="text-center">
                       <span className={isPositive ? 'text-green-600' : 'text-red-600'}>
-                        {isPositive ? '+' : '-'}{movement.quantity}
+                        {isPositive ? '+' : '-'}{Math.abs(movement.quantity || 0)}
                       </span>
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">
-                      {movement.quantity_before} → {movement.quantity_after}
+                      {movement.quantity_before ?? '-'} → {movement.quantity_after ?? '-'}
                     </TableCell>
                     <TableCell className="text-sm max-w-[200px] truncate">
                       {movement.reason || '-'}

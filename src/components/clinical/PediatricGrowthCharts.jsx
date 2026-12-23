@@ -2,18 +2,11 @@ import React, { useState, useMemo } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+
+
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import {
-  LineChart,
   Line,
   XAxis,
   YAxis,
@@ -29,7 +22,6 @@ import {
   TrendingUp,
   Ruler,
   Scale,
-  Activity,
   Info,
   Loader2
 } from 'lucide-react';
@@ -133,8 +125,17 @@ const CHART_TYPES = {
 };
 
 const getPercentile = (value, whoData, month) => {
-  const dataPoint = whoData.find(d => d.month === month) || whoData[whoData.length - 1];
-  if (!dataPoint) return null;
+  // Interpolation entre les deux âges de référence qui encadrent la mesure.
+  // Hors de la table : pas de percentile (prendre le dernier point comparerait
+  // un nourrisson de 7 mois à un enfant de 5 ans).
+  const next = whoData.findIndex(d => d.month >= month);
+  if (next === -1 || month < whoData[0].month) return null;
+  const upper = whoData[next];
+  const lower = whoData[Math.max(0, next - 1)];
+  const ratio = upper.month === lower.month ? 0 : (month - lower.month) / (upper.month - lower.month);
+  const dataPoint = Object.fromEntries(
+    ['p3', 'p15', 'p50', 'p85', 'p97'].map(p => [p, lower[p] + ratio * (upper[p] - lower[p])])
+  );
   
   if (value <= dataPoint.p3) return '< P3';
   if (value <= dataPoint.p15) return 'P3-P15';
@@ -154,13 +155,14 @@ const getPercentileColor = (percentile) => {
 export default function PediatricGrowthCharts({ patient }) {
   const [chartType, setChartType] = useState('weight');
   
-  const birthDate = patient.birthDate ? new Date(patient.birthDate) : null;
+  const parsedBirthDate = patient.birthDate ? new Date(patient.birthDate) : null;
+  const birthDate = parsedBirthDate && !isNaN(parsedBirthDate.getTime()) ? parsedBirthDate : null;
   const ageInMonths = birthDate ? differenceInMonths(new Date(), birthDate) : 0;
   const ageInYears = birthDate ? differenceInYears(new Date(), birthDate) : 0;
   const isMale = patient.gender === 'male';
 
   // Vérifier si c'est un enfant (< 18 ans)
-  const isChild = ageInYears < 18;
+  const isChild = !!birthDate && ageInYears < 18;
   const isPediatric = ageInMonths <= 60; // Courbes OMS jusqu'à 5 ans
 
   const { data: measurements = [], isLoading } = useQuery({
@@ -184,7 +186,7 @@ export default function PediatricGrowthCharts({ patient }) {
     // Ajouter les mesures du patient
     const patientData = measurements.map(m => {
       const measureDate = new Date(m.date_mesure);
-      const monthAge = birthDate ? differenceInMonths(measureDate, birthDate) : 0;
+      const monthAge = differenceInMonths(measureDate, new Date(patient.birthDate));
       
       let value = null;
       if (chartType === 'weight') value = m.poids_kg;
@@ -192,28 +194,20 @@ export default function PediatricGrowthCharts({ patient }) {
       else if (chartType === 'headCircumference') value = m.perimetre_cranien_cm;
       
       return { month: monthAge, patientValue: value, date: m.date_mesure };
-    }).filter(d => d.patientValue !== null);
+    }).filter(d => d.patientValue != null && !isNaN(d.month));
 
-    // Fusionner avec les courbes OMS
-    return baseData.map(d => {
-      const patientPoint = patientData.find(p => Math.abs(p.month - d.month) <= 1);
-      return {
-        ...d,
-        patientValue: patientPoint?.patientValue,
-        patientDate: patientPoint?.date
-      };
-    });
-  }, [measurements, chartType, whoData, birthDate]);
+    // Ajouter chaque mesure à son âge réel, sans l'arrondir à un âge de référence
+    return [...baseData, ...patientData].sort((a, b) => a.month - b.month);
+  }, [measurements, chartType, whoData, patient.birthDate]);
 
   // Dernière mesure
-  const latestMeasurement = measurements[measurements.length - 1];
-  const currentValue = latestMeasurement ? 
-    (chartType === 'weight' ? latestMeasurement.poids_kg : 
-     chartType === 'height' ? latestMeasurement.taille_cm : 
-     latestMeasurement.perimetre_cranien_cm) : null;
+  const valueField = { weight: 'poids_kg', height: 'taille_cm', headCircumference: 'perimetre_cranien_cm' }[chartType];
+  const latestMeasurement = measurements.filter(m => m[valueField]).pop();
+  const currentValue = latestMeasurement ? latestMeasurement[valueField] : null;
 
-  const currentPercentile = currentValue && whoData[chartType] ? 
-    getPercentile(currentValue, whoData[chartType].data, ageInMonths) : null;
+  // Percentile à l'âge de la mesure, et non à l'âge d'aujourd'hui
+  const currentPercentile = currentValue && birthDate && whoData[chartType] ? 
+    getPercentile(currentValue, whoData[chartType].data, differenceInMonths(new Date(latestMeasurement.date_mesure), birthDate)) : null;
 
   if (!isChild) {
     return (
@@ -288,6 +282,8 @@ export default function PediatricGrowthCharts({ patient }) {
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                 <XAxis 
                   dataKey="month" 
+                  type="number"
+                  domain={[0, 'dataMax']}
                   label={{ value: 'Âge (mois)', position: 'insideBottom', offset: -5 }}
                   tick={{ fontSize: 12 }}
                 />
@@ -307,18 +303,18 @@ export default function PediatricGrowthCharts({ patient }) {
                 />
                 
                 {/* Zones de percentiles */}
-                <Area type="monotone" dataKey="p97" stackId="1" fill="#fee2e2" stroke="none" />
-                <Area type="monotone" dataKey="p85" stackId="2" fill="#fef3c7" stroke="none" />
-                <Area type="monotone" dataKey="p50" stackId="3" fill="#dcfce7" stroke="none" />
-                <Area type="monotone" dataKey="p15" stackId="4" fill="#fef3c7" stroke="none" />
-                <Area type="monotone" dataKey="p3" stackId="5" fill="#fee2e2" stroke="none" />
+                <Area type="monotone" dataKey="p97" connectNulls stackId="1" fill="#fee2e2" stroke="none" />
+                <Area type="monotone" dataKey="p85" connectNulls stackId="2" fill="#fef3c7" stroke="none" />
+                <Area type="monotone" dataKey="p50" connectNulls stackId="3" fill="#dcfce7" stroke="none" />
+                <Area type="monotone" dataKey="p15" connectNulls stackId="4" fill="#fef3c7" stroke="none" />
+                <Area type="monotone" dataKey="p3" connectNulls stackId="5" fill="#fee2e2" stroke="none" />
                 
                 {/* Lignes de percentiles */}
-                <Line type="monotone" dataKey="p97" stroke="#ef4444" strokeWidth={1} dot={false} strokeDasharray="5 5" />
-                <Line type="monotone" dataKey="p85" stroke="#f59e0b" strokeWidth={1} dot={false} strokeDasharray="3 3" />
-                <Line type="monotone" dataKey="p50" stroke="#22c55e" strokeWidth={2} dot={false} />
-                <Line type="monotone" dataKey="p15" stroke="#f59e0b" strokeWidth={1} dot={false} strokeDasharray="3 3" />
-                <Line type="monotone" dataKey="p3" stroke="#ef4444" strokeWidth={1} dot={false} strokeDasharray="5 5" />
+                <Line type="monotone" dataKey="p97" connectNulls stroke="#ef4444" strokeWidth={1} dot={false} strokeDasharray="5 5" />
+                <Line type="monotone" dataKey="p85" connectNulls stroke="#f59e0b" strokeWidth={1} dot={false} strokeDasharray="3 3" />
+                <Line type="monotone" dataKey="p50" connectNulls stroke="#22c55e" strokeWidth={2} dot={false} />
+                <Line type="monotone" dataKey="p15" connectNulls stroke="#f59e0b" strokeWidth={1} dot={false} strokeDasharray="3 3" />
+                <Line type="monotone" dataKey="p3" connectNulls stroke="#ef4444" strokeWidth={1} dot={false} strokeDasharray="5 5" />
                 
                 {/* Données du patient */}
                 <Line 

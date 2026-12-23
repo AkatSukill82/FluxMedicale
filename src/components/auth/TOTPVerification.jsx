@@ -32,11 +32,18 @@ export default function TOTPVerification({ userEmail, onSuccess, onCancel }) {
   const [lockedUntil, setLockedUntil] = useState(null);
 
   useEffect(() => {
-    if (attempts >= MAX_ATTEMPTS) {
-      const until = new Date(Date.now() + LOCKOUT_MINUTES * 60 * 1000);
-      setLockedUntil(until);
-      setError(`Trop de tentatives. Compte bloqué jusqu'à ${until.toLocaleTimeString('fr-BE')}.`);
-    }
+    if (attempts < MAX_ATTEMPTS) return undefined;
+    const until = new Date(Date.now() + LOCKOUT_MINUTES * 60 * 1000);
+    setLockedUntil(until);
+    setError(`Trop de tentatives. Compte bloqué jusqu'à ${until.toLocaleTimeString('fr-BE')}.`);
+
+    // À l'échéance, on rend la main sans exiger de recharger la page.
+    const timer = setTimeout(() => {
+      setAttempts(0);
+      setLockedUntil(null);
+      setError(null);
+    }, LOCKOUT_MINUTES * 60 * 1000);
+    return () => clearTimeout(timer);
   }, [attempts]);
 
   const isLocked = lockedUntil && new Date() < lockedUntil;
@@ -102,6 +109,7 @@ export default function TOTPVerification({ userEmail, onSuccess, onCancel }) {
       }
     } catch (err) {
       setError(err.message || 'Erreur de vérification. Réessayez.');
+      setTotpCode('');
     } finally {
       setIsLoading(false);
     }
@@ -129,11 +137,11 @@ export default function TOTPVerification({ userEmail, onSuccess, onCancel }) {
         });
         onSuccess();
       } else {
-        setError('Code de secours invalide ou déjà utilisé.');
+        setError(result?.error || 'Code de secours invalide ou déjà utilisé.');
         setBackupCode('');
       }
     } catch (err) {
-      setError(err.message || 'Erreur de vérification du code de secours.');
+      setError(err?.response?.data?.error || err.message || 'Erreur de vérification du code de secours.');
     } finally {
       setIsLoading(false);
     }
@@ -162,6 +170,8 @@ export default function TOTPVerification({ userEmail, onSuccess, onCancel }) {
                 value={totpCode}
                 onChange={(e) => setTotpCode(e.target.value.replace(/[^0-9]/g, ''))}
                 placeholder="000000"
+                aria-label="Code à 6 chiffres"
+                autoComplete="one-time-code"
                 className="text-center text-3xl font-mono tracking-widest"
                 autoFocus
                 disabled={isLocked}
@@ -202,7 +212,7 @@ export default function TOTPVerification({ userEmail, onSuccess, onCancel }) {
               <Button
                 type="button"
                 variant="link"
-                onClick={() => setShowBackupCode(true)}
+                onClick={() => { setShowBackupCode(true); setError(null); }}
                 className="text-sm text-slate-600"
               >
                 <Key className="w-3 h-3 mr-2" />
@@ -227,6 +237,8 @@ export default function TOTPVerification({ userEmail, onSuccess, onCancel }) {
               type="text"
               value={backupCode}
               onChange={(e) => setBackupCode(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter' && !isLoading) handleBackupCodeVerify(); }}
+              aria-label="Code de secours"
               placeholder="XXXX-XXXX-XXXX"
               className="text-center font-mono"
             />

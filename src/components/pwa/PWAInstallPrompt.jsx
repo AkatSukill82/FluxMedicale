@@ -91,7 +91,7 @@ export default function PWAInstallPrompt() {
               </Button>
             )}
           </div>
-          <button onClick={handleDismiss} className="text-slate-400 hover:text-slate-600">
+          <button onClick={handleDismiss} aria-label="Fermer" className="text-slate-400 hover:text-slate-600">
             <X className="w-4 h-4" />
           </button>
         </div>

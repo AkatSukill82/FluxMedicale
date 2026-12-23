@@ -1,4 +1,5 @@
 
+import { base44 } from '@/api/base44Client';
 import React, { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -18,7 +19,6 @@ import {
 import { format, isAfter, parseISO } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { useDMG } from './useDMG';
-import { DMG } from '@/entities/DMG';
 
 export default function DMGCard({ patient, currentUser }) {
   const [dmgData, setDmgData] = useState(null);
@@ -31,7 +31,7 @@ export default function DMGCard({ patient, currentUser }) {
     setIsLoading(true);
     try {
       // Chercher les données DMG existantes
-      const existingDMG = await DMG.filter({ patient_id: patient.id }, '-derniere_verification', 1);
+      const existingDMG = await base44.entities.DMG.filter({ patient_id: patient.id }, '-derniere_verification', 1);
       
       if (existingDMG.length > 0) {
         setDmgData(existingDMG[0]);
@@ -64,12 +64,12 @@ export default function DMGCard({ patient, currentUser }) {
       }
       
       // Sauvegarder ou mettre à jour les données DMG
-      const existingDMGRecords = await DMG.filter({ patient_id: patient.id }, '-id', 1);
+      const existingDMGRecords = await base44.entities.DMG.filter({ patient_id: patient.id }, '-id', 1);
       
       if (existingDMGRecords.length > 0) {
-        await DMG.update(existingDMGRecords[0].id, result);
+        await base44.entities.DMG.update(existingDMGRecords[0].id, result);
       } else {
-        await DMG.create(result);
+        await base44.entities.DMG.create(result);
       }
       
       setDmgData(result);
@@ -90,11 +90,11 @@ export default function DMGCard({ patient, currentUser }) {
         // Mettre à jour les données DMG locales
         const updatedData = { ...dmgData, ...result.dmg_data };
         
-        const existingDMGRecords = await DMG.filter({ patient_id: patient.id }, '-id', 1);
+        const existingDMGRecords = await base44.entities.DMG.filter({ patient_id: patient.id }, '-id', 1);
         if (existingDMGRecords.length > 0) {
-          await DMG.update(existingDMGRecords[0].id, updatedData);
+          await base44.entities.DMG.update(existingDMGRecords[0].id, updatedData);
         } else {
-          await DMG.create(updatedData);
+          await base44.entities.DMG.create(updatedData);
         }
         
         setDmgData(updatedData);
@@ -114,11 +114,11 @@ export default function DMGCard({ patient, currentUser }) {
       if (result.status === 'SUCCESS') {
         const updatedData = { ...dmgData, ...result.dmg_data };
         
-        const existingDMGRecords = await DMG.filter({ patient_id: patient.id }, '-id', 1);
+        const existingDMGRecords = await base44.entities.DMG.filter({ patient_id: patient.id }, '-id', 1);
         if (existingDMGRecords.length > 0) {
-          await DMG.update(existingDMGRecords[0].id, updatedData);
+          await base44.entities.DMG.update(existingDMGRecords[0].id, updatedData);
         } else {
-          await DMG.create(updatedData); // This case might happen if renew is called before check/open, which shouldn't ideally but handles defensively
+          await base44.entities.DMG.create(updatedData); // This case might happen if renew is called before check/open, which shouldn't ideally but handles defensively
         }
         
         setDmgData(updatedData);

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -16,19 +16,18 @@ import {
   CheckCircle,
   XCircle,
   Info,
-  Package,
   FileText,
   RefreshCw,
   Plus,
-  ExternalLink,
   ShieldAlert,
   Sparkles,
   TrendingDown
 } from 'lucide-react';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import debounce from 'lodash/debounce';
-import { samV2Search } from '@/functions/samV2Search';
+import { useQuery } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import ChapterIVRequestForm from '../chapterIV/ChapterIVRequestForm';
+
+const formatPrice = (cents) => (Number.isFinite(cents) ? `${(cents / 100).toFixed(2)} €` : 'Non disponible');
 
 // Catégories de remboursement INAMI
 const REIMBURSEMENT_CATEGORIES = {
@@ -49,33 +48,37 @@ const INTERACTION_SEVERITY = {
 
 export default function SAMv2Search({ onSelect, selectedMedications = [], patientStatus = 'normal', patient }) {
   const [searchQuery, setSearchQuery] = useState('');
-  const [searchResults, setSearchResults] = useState([]);
-  const [isSearching, setIsSearching] = useState(false);
+  const [debouncedQuery, setDebouncedQuery] = useState('');
   const [selectedMed, setSelectedMed] = useState(null);
   const [showDetails, setShowDetails] = useState(false);
   const [showChapterIV, setShowChapterIV] = useState(false);
   const [chapterIVMed, setChapterIVMed] = useState(null);
 
-  // Recherche SAM v2
-  const searchMutation = useMutation({
-    mutationFn: async (query) => {
-      const response = await samV2Search({ action: 'search', query, lang: 'fr' });
+  // Recherche SAM v2, après une courte pause dans la saisie
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedQuery(searchQuery.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  const hasQuery = searchQuery.trim().length >= 2;
+  const searchRequest = useQuery({
+    queryKey: ['sam-search', debouncedQuery],
+    queryFn: async () => {
+      const response = await base44.functions.invoke('samV2Search', { action: 'search', query: debouncedQuery, lang: 'fr' });
+      if (!Array.isArray(response.data?.results)) throw new Error(response.data?.error || 'Réponse invalide');
       return response.data;
     },
-    onSuccess: (data) => {
-      setSearchResults(data.results || []);
-      setIsSearching(false);
-    },
-    onError: () => {
-      setIsSearching(false);
-    }
+    enabled: debouncedQuery.length >= 2,
+    retry: false
   });
+  const isSearching = hasQuery && (searchRequest.isFetching || debouncedQuery !== searchQuery.trim());
+  const searchResults = (hasQuery && searchRequest.data?.results) || [];
 
   // Détails médicament
   const detailsQuery = useQuery({
     queryKey: ['sam-details', selectedMed?.cnk],
     queryFn: async () => {
-      const response = await samV2Search({ action: 'details', cnk: selectedMed.cnk, lang: 'fr' });
+      const response = await base44.functions.invoke('samV2Search', { action: 'details', cnk: selectedMed.cnk, lang: 'fr' });
       return response.data;
     },
     enabled: !!selectedMed?.cnk && showDetails
@@ -85,29 +88,12 @@ export default function SAMv2Search({ onSelect, selectedMedications = [], patien
   const alternativesQuery = useQuery({
     queryKey: ['sam-alternatives', selectedMed?.cnk],
     queryFn: async () => {
-      const response = await samV2Search({ action: 'alternatives', cnk: selectedMed.cnk, lang: 'fr' });
+      const response = await base44.functions.invoke('samV2Search', { action: 'alternatives', cnk: selectedMed.cnk, lang: 'fr' });
       return response.data;
     },
     enabled: !!selectedMed?.cnk && showDetails
   });
 
-  // Debounce search
-  const debouncedSearch = useCallback(
-    debounce((query) => {
-      if (query.length >= 2) {
-        setIsSearching(true);
-        searchMutation.mutate(query);
-      } else {
-        setSearchResults([]);
-      }
-    }, 300),
-    []
-  );
-
-  useEffect(() => {
-    debouncedSearch(searchQuery);
-    return () => debouncedSearch.cancel();
-  }, [searchQuery, debouncedSearch]);
 
   const handleSelectMedication = (med) => {
     setSelectedMed(med);
@@ -116,7 +102,9 @@ export default function SAMv2Search({ onSelect, selectedMedications = [], patien
 
   const handleAddToPresciption = (med) => {
     // Vérifier si Chapitre IV requis
-    if (med.chapter_iv?.required) {
+    if (med.chapter_iv?.required && !patient) {
+      toast.warning('Médicament du Chapitre IV : la demande devra être faite depuis le dossier du patient');
+    } else if (med.chapter_iv?.required) {
       setChapterIVMed(med);
       setShowChapterIV(true);
       return;
@@ -130,7 +118,6 @@ export default function SAMv2Search({ onSelect, selectedMedications = [], patien
     }
     setShowDetails(false);
     setSearchQuery('');
-    setSearchResults([]);
   };
 
   const handleChapterIVSuccess = (result) => {
@@ -139,7 +126,7 @@ export default function SAMv2Search({ onSelect, selectedMedications = [], patien
       onSelect({
         ...chapterIVMed,
         source: 'sam_v2',
-        chapter_iv_request_id: result.request_id,
+        chapter_iv_request_id: result.id,
         chapter_iv_reference: result.mycarenet_reference
       });
     }
@@ -147,19 +134,6 @@ export default function SAMv2Search({ onSelect, selectedMedications = [], patien
     setChapterIVMed(null);
     setShowDetails(false);
     setSearchQuery('');
-    setSearchResults([]);
-  };
-
-  const getPatientShare = (reimbursement) => {
-    if (!reimbursement) return null;
-    switch (patientStatus) {
-      case 'bim':
-        return reimbursement.patient_share_bim || reimbursement.patient_share;
-      case 'omnio':
-        return reimbursement.patient_share_omnio || reimbursement.patient_share;
-      default:
-        return reimbursement.patient_share;
-    }
   };
 
   return (
@@ -168,6 +142,7 @@ export default function SAMv2Search({ onSelect, selectedMedications = [], patien
       <div className="relative">
         <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400 w-5 h-5" />
         <Input
+          aria-label="Rechercher un médicament"
           placeholder="Rechercher un médicament (nom, DCI, CNK)..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
@@ -184,8 +159,16 @@ export default function SAMv2Search({ onSelect, selectedMedications = [], patien
           <Sparkles className="w-3 h-3" />
           SAM v2 - Source Authentique des Médicaments
         </Badge>
-        <span>Données AFMPS, CBIP, INAMI</span>
       </div>
+
+      {searchResults.length > 0 && searchRequest.data?.source === 'fallback' && (
+        <Alert className="border-orange-300 bg-orange-50">
+          <AlertTriangle className="w-4 h-4 text-orange-600" />
+          <AlertDescription className="text-orange-900">
+            Référentiel SAM indisponible ou sans résultat : liste interne réduite. Codes CNK, prix et remboursement à vérifier.
+          </AlertDescription>
+        </Alert>
+      )}
 
       {/* Résultats de recherche */}
       {searchResults.length > 0 && (
@@ -197,18 +180,29 @@ export default function SAMv2Search({ onSelect, selectedMedications = [], patien
               patientStatus={patientStatus}
               onSelect={() => handleSelectMedication(med)}
               onQuickAdd={() => handleAddToPresciption(med)}
-              isSelected={selectedMedications.some(m => m.cnk === med.cnk)}
+              isSelected={selectedMedications.some(m => (med.cnk ? m.cnk === med.cnk : (m.product_name || m.nom_produit || m.name) === med.product_name))}
             />
           ))}
         </div>
       )}
 
       {/* Message si pas de résultats */}
-      {searchQuery.length >= 2 && !isSearching && searchResults.length === 0 && (
+      {hasQuery && !isSearching && searchRequest.isError && (
+        <Alert variant="destructive">
+          <AlertTriangle className="w-4 h-4" />
+          <AlertDescription className="flex items-center justify-between gap-2">
+            La recherche a échoué : ce n'est pas une absence de résultat.
+            <Button variant="outline" size="sm" onClick={() => searchRequest.refetch()}>Réessayer</Button>
+          </AlertDescription>
+        </Alert>
+      )}
+      {hasQuery && !isSearching && !searchRequest.isError && searchResults.length === 0 && (
         <Alert>
           <Info className="w-4 h-4" />
           <AlertDescription>
-            Aucun médicament trouvé pour "{searchQuery}". Vérifiez l'orthographe ou essayez le nom DCI.
+            {searchRequest.data?.source === 'fallback'
+              ? `Référentiel SAM indisponible ou sans résultat, et « ${searchQuery} » est absent de la liste interne. Utilisez la saisie manuelle si nécessaire.`
+              : `Aucun médicament trouvé pour « ${searchQuery} ». Vérifiez l'orthographe ou essayez le nom DCI.`}
           </AlertDescription>
         </Alert>
       )}
@@ -228,6 +222,8 @@ export default function SAMv2Search({ onSelect, selectedMedications = [], patien
               medication={selectedMed}
               details={detailsQuery.data?.medication}
               alternatives={alternativesQuery.data?.alternatives}
+              alternativesFailed={alternativesQuery.isError || alternativesQuery.data?.status === 'unavailable' || !selectedMed.cnk}
+              detailsFailed={detailsQuery.isError || !selectedMed.cnk}
               isLoading={detailsQuery.isLoading}
               patientStatus={patientStatus}
               onAddToPrescription={handleAddToPresciption}
@@ -268,7 +264,7 @@ function MedicationResultCard({ medication, patientStatus, onSelect, onQuickAdd,
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-1">
             <h4 className="font-semibold text-slate-900 truncate">{medication.product_name}</h4>
-            {medication.availability?.status !== 'available' && (
+            {medication.availability?.status && medication.availability.status !== 'available' && (
               <Badge variant="destructive" className="text-xs">Indisponible</Badge>
             )}
           </div>
@@ -296,14 +292,14 @@ function MedicationResultCard({ medication, patientStatus, onSelect, onQuickAdd,
         </div>
 
         <div className="text-right flex-shrink-0">
-          {reimbursement?.public_price && (
+          {Number.isFinite(reimbursement?.public_price) && (
             <div className="mb-2">
               <p className="text-lg font-bold text-slate-900">
-                {(reimbursement.public_price / 100).toFixed(2)}€
+                {formatPrice(reimbursement.public_price)}
               </p>
-              {reimbursement.patient_share && (
+              {Number.isFinite(reimbursement.patient_share) && (
                 <p className="text-xs text-slate-500">
-                  Part patient: {(reimbursement.patient_share / 100).toFixed(2)}€
+                  Part patient: {formatPrice(reimbursement.patient_share)}
                 </p>
               )}
             </div>
@@ -325,7 +321,7 @@ function MedicationResultCard({ medication, patientStatus, onSelect, onQuickAdd,
 }
 
 // Détails complets du médicament
-function MedicationDetails({ medication, details, alternatives, isLoading, patientStatus, onAddToPrescription }) {
+function MedicationDetails({ medication, details, detailsFailed, alternatives, alternativesFailed, isLoading, patientStatus, onAddToPrescription }) {
   if (isLoading) {
     return (
       <div className="space-y-4">
@@ -335,7 +331,13 @@ function MedicationDetails({ medication, details, alternatives, isLoading, patie
     );
   }
 
-  const med = details || medication;
+  // Le détail complète le résultat de recherche sans effacer ce qu'il ne
+  // renvoie pas, notamment l'obligation d'une demande Chapitre IV.
+  const med = {
+    ...medication,
+    ...Object.fromEntries(Object.entries(details || {}).filter(([, value]) => value !== undefined && value !== null))
+  };
+  const category = REIMBURSEMENT_CATEGORIES[med.pricing?.category || med.reimbursement?.category];
 
   return (
     <Tabs defaultValue="info" className="w-full">
@@ -368,7 +370,7 @@ function MedicationDetails({ medication, details, alternatives, isLoading, patie
               </div>
               <div>
                 <p className="text-xs text-slate-500">Dosage</p>
-                <p>{med.strength}{med.unit}</p>
+                <p>{med.strength ? `${med.strength}${med.unit || ''}` : '-'}</p>
               </div>
               <div>
                 <p className="text-xs text-slate-500">Conditionnement</p>
@@ -385,7 +387,7 @@ function MedicationDetails({ medication, details, alternatives, isLoading, patie
             </div>
 
             {/* Disponibilité */}
-            {med.availability && (
+            {med.availability?.status && (
               <div className={`p-3 rounded-lg ${
                 med.availability.status === 'available' 
                   ? 'bg-green-50 border border-green-200' 
@@ -455,13 +457,13 @@ function MedicationDetails({ medication, details, alternatives, isLoading, patie
                   <div className="p-4 bg-slate-50 rounded-lg">
                     <p className="text-sm text-slate-500">Prix public</p>
                     <p className="text-2xl font-bold">
-                      {((med.pricing?.public_price || med.reimbursement?.public_price || 0) / 100).toFixed(2)}€
+                      {formatPrice(med.pricing?.public_price ?? med.reimbursement?.public_price)}
                     </p>
                   </div>
                   <div className="p-4 bg-blue-50 rounded-lg">
                     <p className="text-sm text-blue-600">Base de remboursement</p>
                     <p className="text-2xl font-bold text-blue-700">
-                      {((med.pricing?.reimbursement_basis || med.reimbursement?.basis || 0) / 100).toFixed(2)}€
+                      {formatPrice(med.pricing?.reimbursement_basis ?? med.reimbursement?.basis)}
                     </p>
                   </div>
                 </div>
@@ -472,34 +474,30 @@ function MedicationDetails({ medication, details, alternatives, isLoading, patie
                     <div className={`p-3 rounded-lg ${patientStatus === 'normal' ? 'bg-green-100 ring-2 ring-green-500' : 'bg-slate-50'}`}>
                       <p className="text-xs text-slate-500">Normal</p>
                       <p className="font-bold">
-                        {((med.pricing?.patient_share_normal || med.reimbursement?.patient_share || 0) / 100).toFixed(2)}€
+                        {formatPrice(med.pricing?.patient_share_normal ?? med.reimbursement?.patient_share)}
                       </p>
                     </div>
                     <div className={`p-3 rounded-lg ${patientStatus === 'bim' ? 'bg-green-100 ring-2 ring-green-500' : 'bg-slate-50'}`}>
                       <p className="text-xs text-slate-500">BIM</p>
                       <p className="font-bold">
-                        {((med.pricing?.patient_share_bim || 0) / 100).toFixed(2)}€
+                        {formatPrice(med.pricing?.patient_share_bim)}
                       </p>
                     </div>
                     <div className={`p-3 rounded-lg ${patientStatus === 'omnio' ? 'bg-green-100 ring-2 ring-green-500' : 'bg-slate-50'}`}>
                       <p className="text-xs text-slate-500">OMNIO</p>
                       <p className="font-bold">
-                        {((med.pricing?.patient_share_omnio || 0) / 100).toFixed(2)}€
+                        {formatPrice(med.pricing?.patient_share_omnio)}
                       </p>
                     </div>
                   </div>
                 </div>
 
                 {/* Catégorie */}
-                {(med.pricing?.category || med.reimbursement?.category) && (
+                {category && (
                   <div className="p-3 bg-slate-50 rounded-lg">
                     <p className="text-sm text-slate-500 mb-1">Catégorie de remboursement</p>
-                    <Badge className={REIMBURSEMENT_CATEGORIES[med.pricing?.category || med.reimbursement?.category]?.color}>
-                      {REIMBURSEMENT_CATEGORIES[med.pricing?.category || med.reimbursement?.category]?.label}
-                    </Badge>
-                    <p className="text-sm mt-1">
-                      {REIMBURSEMENT_CATEGORIES[med.pricing?.category || med.reimbursement?.category]?.description}
-                    </p>
+                    <Badge className={category.color}>{category.label}</Badge>
+                    <p className="text-sm mt-1">{category.description}</p>
                   </div>
                 )}
 
@@ -541,7 +539,14 @@ function MedicationDetails({ medication, details, alternatives, isLoading, patie
                   <div 
                     key={idx}
                     className="p-3 border rounded-lg hover:bg-slate-50 cursor-pointer flex items-center justify-between"
-                    onClick={() => onAddToPrescription(alt)}
+                    onClick={() => onAddToPrescription({
+                      // Même substance : nécessaire au contrôle des interactions et du Chapitre IV
+                      substance_name: med.substance_name,
+                      atc_code: med.atc_code,
+                      form: med.form,
+                      chapter_iv: med.chapter_iv,
+                      ...alt
+                    })}
                   >
                     <div>
                       <div className="flex items-center gap-2">
@@ -553,9 +558,9 @@ function MedicationDetails({ medication, details, alternatives, isLoading, patie
                       <p className="text-sm text-slate-500">{alt.manufacturer}</p>
                     </div>
                     <div className="text-right">
-                      <p className="font-bold">{(alt.public_price / 100).toFixed(2)}€</p>
+                      <p className="font-bold">{formatPrice(alt.public_price)}</p>
                       {alt.savings > 0 && (
-                        <p className="text-xs text-green-600">-{(alt.savings / 100).toFixed(2)}€</p>
+                        <p className="text-xs text-green-600">-{formatPrice(alt.savings)}</p>
                       )}
                     </div>
                   </div>
@@ -563,7 +568,9 @@ function MedicationDetails({ medication, details, alternatives, isLoading, patie
               </div>
             ) : (
               <p className="text-slate-500 text-center py-4">
-                Aucune alternative générique disponible
+                {alternativesFailed
+                  ? "Les alternatives n'ont pas pu être vérifiées"
+                  : 'Aucune alternative générique référencée'}
               </p>
             )}
           </CardContent>
@@ -602,7 +609,9 @@ function MedicationDetails({ medication, details, alternatives, isLoading, patie
               </div>
             ) : (
               <p className="text-slate-500 text-center py-4">
-                Aucune interaction connue référencée
+                {detailsFailed || !details?.interactions
+                  ? "Les interactions n'ont pas pu être vérifiées pour ce médicament."
+                  : "Aucune interaction référencée dans SAM. Vérifiez l'ensemble du traitement du patient."}
               </p>
             )}
           </CardContent>

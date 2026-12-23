@@ -1,23 +1,34 @@
+import { base44 } from '@/api/base44Client';
 import React, { useState, useEffect } from 'react';
-import { AuditLog } from "@/entities/AuditLog";
-import { User } from "@/entities/User";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Download, Shield, Search, Filter, Calendar } from "lucide-react";
-import { format } from "date-fns";
+import { format, isValid } from "date-fns";
 import { fr } from "date-fns/locale";
 import RBACGuard, { PERMISSIONS } from "../components/auth/RBACGuard";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import AuditSecurityPanel from '@/components/security/AuditSecurityPanel';
 import GDPRRegistryPanel from '@/components/gdpr/GDPRRegistryPanel';
 import HealthPanel from '@/components/health/HealthPanel';
+import { downloadCsv } from '@/components/utils/csv';
+
+/** Au-delà, l'affichage du tableau fige le navigateur ; l'export reste complet. */
+const MAX_ROWS = 500;
+
+/** Date locale formatée, ou texte neutre si l'horodatage est absent ou invalide. */
+const formatDate = (value, pattern) => {
+  const date = value ? new Date(value) : null;
+  return date && isValid(date) ? format(date, pattern, { locale: fr }) : '';
+};
 
 export default function AuditPage() {
   const [logs, setLogs] = useState([]);
   const [currentUser, setCurrentUser] = useState(null);
+  const [userLoaded, setUserLoaded] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [filterUser, setFilterUser] = useState("all");
   const [filterAction, setFilterAction] = useState("all");
@@ -31,67 +42,65 @@ export default function AuditPage() {
 
   const loadCurrentUser = async () => {
     try {
-      const user = await User.me();
+      const user = await base44.auth.me();
       setCurrentUser(user);
     } catch (error) {
       console.error("Erreur chargement utilisateur:", error);
+    } finally {
+      setUserLoaded(true);
     }
   };
 
   const loadLogs = async () => {
+    setLoading(true);
+    setLoadError(false);
     try {
-      const logData = await AuditLog.list("-timestamp");
+      const logData = await base44.entities.AuditLog.list("-timestamp");
       setLogs(logData);
     } catch (error) {
       console.error("Erreur chargement du journal d'audit:", error);
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
   };
 
+  const term = searchTerm.trim().toLowerCase();
   const filteredLogs = logs.filter(log => {
-    const matchesSearch = log.action?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         log.user_email?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         log.target_entity?.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesSearch = !term || [log.action, log.user_email, log.target_entity, log.target_id, log.details]
+      .some(value => String(value ?? '').toLowerCase().includes(term));
     const matchesUser = filterUser === "all" || log.user_email === filterUser;
-    const matchesAction = filterAction === "all" || log.action.includes(filterAction);
-    
-    let matchesDateRange = true;
-    if (startDate && endDate) {
-      const logDate = new Date(log.timestamp);
-      matchesDateRange = logDate >= new Date(startDate) && logDate <= new Date(endDate);
-    }
-    
+    const matchesAction = filterAction === "all" || log.action?.split('_')[0] === filterAction;
+
+    // Jours locaux, bornes incluses : comparer à minuit excluait tout le dernier jour.
+    const day = formatDate(log.timestamp, 'yyyy-MM-dd');
+    const matchesDateRange = (!startDate || day >= startDate) && (!endDate || (day && day <= endDate));
+
     return matchesSearch && matchesUser && matchesAction && matchesDateRange;
   });
 
   const exportToCSV = () => {
-    const headers = ["Timestamp", "Utilisateur", "Action", "Entité", "ID Entité", "Détails"];
-    const csvRows = [
-      headers.join(','),
+    downloadCsv(`audit_log_${format(new Date(), 'yyyy-MM-dd_HH-mm')}.csv`, [
+      ["Horodatage", "Utilisateur", "Action", "Entité", "ID entité", "Détails"],
       ...filteredLogs.map(log => [
-        `"${format(new Date(log.timestamp), 'yyyy-MM-dd HH:mm:ss')}"`,
-        `"${log.user_email}"`,
-        `"${log.action}"`,
-        `"${log.target_entity || ''}"`,
-        `"${log.target_id || ''}"`,
-        `"${(log.details || '').replace(/"/g, '""')}"`
-      ].join(','))
-    ];
-    
-    const csvString = csvRows.join('\n');
-    const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
-    const link = document.createElement("a");
-    const url = URL.createObjectURL(blob);
-    link.setAttribute("href", url);
-    link.setAttribute("download", `audit_log_${format(new Date(), 'yyyy-MM-dd_HH-mm')}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+        formatDate(log.timestamp, 'yyyy-MM-dd HH:mm:ss'),
+        log.user_email,
+        log.action,
+        log.target_entity,
+        log.target_id,
+        log.details
+      ])
+    ]);
   };
 
-  const uniqueUsers = [...new Set(logs.map(log => log.user_email))];
-  const uniqueActions = [...new Set(logs.map(log => log.action.split('_')[0]))];
+  const today = format(new Date(), 'yyyy-MM-dd');
+  const uniqueUsers = [...new Set(logs.map(log => log.user_email).filter(Boolean))].sort();
+  const uniqueActions = [...new Set(logs.map(log => log.action?.split('_')[0]).filter(Boolean))].sort();
+
+  // Évite d'afficher « Authentification requise » le temps de lire la session.
+  if (!userLoaded) {
+    return <p className="p-8 text-center text-muted-foreground">Chargement...</p>;
+  }
 
   return (
     <RBACGuard user={currentUser} permission={PERMISSIONS.VIEW_AUDIT}>
@@ -136,7 +145,7 @@ export default function AuditPage() {
                 <div>
                   <p className="text-sm font-medium text-muted-foreground">Aujourd'hui</p>
                   <p className="text-2xl font-bold text-foreground">
-                    {logs.filter(log => format(new Date(log.timestamp), 'yyyy-MM-dd') === format(new Date(), 'yyyy-MM-dd')).length}
+                    {logs.filter(log => formatDate(log.timestamp, 'yyyy-MM-dd') === today).length}
                   </p>
                 </div>
                 <Calendar className="w-8 h-8 text-green-600" />
@@ -181,6 +190,7 @@ export default function AuditPage() {
                 <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400 w-4 h-4" />
                 <Input
                   placeholder="Rechercher..."
+                  aria-label="Rechercher dans le journal"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className="pl-10"
@@ -210,13 +220,17 @@ export default function AuditPage() {
               </Select>
               <Input
                 type="date"
-                placeholder="Date début"
+                aria-label="Du"
+                title="Du"
+                max={endDate || undefined}
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
               />
               <Input
                 type="date"
-                placeholder="Date fin"
+                aria-label="Au (inclus)"
+                title="Au (inclus)"
+                min={startDate || undefined}
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
               />
@@ -258,6 +272,13 @@ export default function AuditPage() {
                         Chargement des données d'audit...
                       </td>
                     </tr>
+                  ) : loadError ? (
+                    <tr>
+                      <td colSpan="5" className="text-center p-8 text-red-700" role="alert">
+                        Le journal d'audit n'a pas pu être chargé.
+                        <Button variant="outline" size="sm" className="ml-3" onClick={loadLogs}>Réessayer</Button>
+                      </td>
+                    </tr>
                   ) : filteredLogs.length === 0 ? (
                     <tr>
                       <td colSpan="5" className="text-center p-8 text-muted-foreground">
@@ -265,28 +286,28 @@ export default function AuditPage() {
                       </td>
                     </tr>
                   ) : (
-                    filteredLogs.map(log => (
+                    filteredLogs.slice(0, MAX_ROWS).map(log => (
                       <tr key={log.id} className="hover:bg-gray-50">
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                          {format(new Date(log.timestamp), "dd/MM/yyyy HH:mm:ss", { locale: fr })}
+                          {formatDate(log.timestamp, "dd/MM/yyyy HH:mm:ss") || 'Date inconnue'}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                           {log.user_email}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">
                           <span className={`px-2 py-1 text-xs font-medium rounded-full ${
-                            log.action.includes('CREATION') ? 'bg-green-100 text-green-800' :
-                            log.action.includes('MODIFICATION') ? 'bg-blue-100 text-blue-800' :
-                            log.action.includes('SUPPRESSION') ? 'bg-red-100 text-red-800' :
+                            /CREATION|CREATE/.test(log.action) ? 'bg-green-100 text-green-800' :
+                            /MODIFICATION|UPDATE/.test(log.action) ? 'bg-blue-100 text-blue-800' :
+                            /SUPPRESSION|DELETE/.test(log.action) ? 'bg-red-100 text-red-800' :
                             'bg-gray-100 text-gray-800'
                           }`}>
-                            {log.action}
+                            {log.action || 'Non précisée'}
                           </span>
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                           {log.target_entity} {log.target_id && `(${log.target_id})`}
                         </td>
-                        <td className="px-6 py-4 text-sm text-gray-500 max-w-xs truncate">
+                        <td className="px-6 py-4 text-sm text-gray-500 max-w-xs truncate" title={log.details}>
                           {log.details}
                         </td>
                       </tr>
@@ -295,6 +316,11 @@ export default function AuditPage() {
                 </tbody>
               </table>
             </div>
+            {filteredLogs.length > MAX_ROWS && (
+              <p className="pt-4 text-sm text-center text-muted-foreground">
+                {MAX_ROWS} événements affichés sur {filteredLogs.length}. Affinez les filtres ou exportez le CSV pour tout voir.
+              </p>
+            )}
           </CardContent>
         </Card>
 

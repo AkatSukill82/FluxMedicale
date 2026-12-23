@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -23,6 +23,9 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Plus, Trash2, Save, Send, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { format } from "date-fns";
+import { handleError } from "../utils/ErrorHandler";
+import { getPatientDisplayName } from "../agenda/agendaUtils";
+import PatientPicker from "../communication/PatientPicker";
 
 const REPORT_TYPES = [
   { value: "consultation", label: "Consultation" },
@@ -34,9 +37,14 @@ const REPORT_TYPES = [
   { value: "autre", label: "Autre" },
 ];
 
+const CHAMPS = [
+  "patient_id", "patient_name", "report_type", "title", "date_rapport", "diagnostic", "traitement",
+  "pronostic", "observations", "antecedents", "examens_complementaires", "conclusion", "destinataire", "statut",
+];
+
 export default function MedicalReportForm({ isOpen, onClose, report, user }) {
   const queryClient = useQueryClient();
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState(() => ({
     patient_id: "",
     patient_name: "",
     report_type: "consultation",
@@ -51,36 +59,38 @@ export default function MedicalReportForm({ isOpen, onClose, report, user }) {
     conclusion: "",
     destinataire: "",
     statut: "brouillon",
-    custom_fields: [],
-  });
-  const [patientSearch, setPatientSearch] = useState("");
+    // Rapport existant : seuls les champs renseignés remplacent les valeurs ci-dessus.
+    ...Object.fromEntries(CHAMPS.filter((c) => report?.[c] != null).map((c) => [c, report[c]])),
+    custom_fields: (report?.custom_fields || []).map((f) => ({ label: f.label || "", value: f.value || "" })),
+  }));
+  const [isDirty, setIsDirty] = useState(false);
 
-  const { data: patients = [] } = useQuery({
-    queryKey: ["patients"],
-    queryFn: () => base44.entities.Patient.list("-created_date", 200),
+  const { data: patients = [], isLoading: patientsLoading } = useQuery({
+    queryKey: ["patients", "rapports"],
+    queryFn: () => base44.entities.Patient.list("-created_date"),
   });
 
-  useEffect(() => {
-    if (report) {
-      setFormData({
-        ...report,
-        custom_fields: report.custom_fields || [],
-      });
-    }
-  }, [report]);
+  const handleClose = () => {
+    if (isDirty && !window.confirm("Fermer sans enregistrer les modifications ?")) return;
+    onClose();
+  };
 
   const saveMutation = useMutation({
     mutationFn: async (data) => {
       const payload = {
         ...data,
-        medecin_email: user?.email,
-        medecin_nom: user?.full_name,
+        custom_fields: data.custom_fields.filter((f) => f.label.trim() || f.value.trim()),
       };
 
       if (report?.id) {
+        // L'auteur du rapport reste celui d'origine.
         return base44.entities.MedicalReport.update(report.id, payload);
       } else {
-        return base44.entities.MedicalReport.create(payload);
+        return base44.entities.MedicalReport.create({
+          ...payload,
+          medecin_email: user.email,
+          medecin_nom: user.full_name || undefined,
+        });
       }
     },
     onSuccess: () => {
@@ -88,70 +98,64 @@ export default function MedicalReportForm({ isOpen, onClose, report, user }) {
       toast.success(report ? "Rapport mis à jour" : "Rapport créé");
       onClose();
     },
-    onError: (error) => {
-      toast.error("Erreur lors de la sauvegarde");
-      console.error(error);
-    },
+    onError: (error) => handleError(error, "Enregistrement du rapport"),
   });
 
-  const handleChange = (field, value) => {
-    setFormData((prev) => ({ ...prev, [field]: value }));
+  const modifier = (changement) => {
+    setIsDirty(true);
+    setFormData(changement);
   };
 
-  const handlePatientSelect = (patientId) => {
-    const patient = patients.find((p) => p.id === patientId);
-    if (patient) {
-      const officialName = patient.name?.find((n) => n.use === "official") || {};
-      const fullName = `${(officialName.given || []).join(" ")} ${officialName.family || ""}`.trim();
-      setFormData((prev) => ({
-        ...prev,
-        patient_id: patientId,
-        patient_name: fullName,
-      }));
-    }
+  const handleChange = (field, value) => {
+    modifier((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const handlePatientSelect = (patient) => {
+    modifier((prev) => ({
+      ...prev,
+      patient_id: patient?.id || "",
+      patient_name: getPatientDisplayName(patient),
+    }));
   };
 
   const addCustomField = () => {
-    setFormData((prev) => ({
+    modifier((prev) => ({
       ...prev,
       custom_fields: [...prev.custom_fields, { label: "", value: "" }],
     }));
   };
 
   const updateCustomField = (index, field, value) => {
-    const newFields = [...formData.custom_fields];
-    newFields[index][field] = value;
-    setFormData((prev) => ({ ...prev, custom_fields: newFields }));
+    modifier((prev) => ({
+      ...prev,
+      custom_fields: prev.custom_fields.map((f, i) => (i === index ? { ...f, [field]: value } : f)),
+    }));
   };
 
   const removeCustomField = (index) => {
-    setFormData((prev) => ({
+    modifier((prev) => ({
       ...prev,
       custom_fields: prev.custom_fields.filter((_, i) => i !== index),
     }));
   };
 
   const handleSave = (asFinal = false) => {
-    if (!formData.title || !formData.patient_id) {
-      toast.error("Le titre et le patient sont obligatoires");
+    if (!formData.title.trim() || !formData.patient_id || !formData.date_rapport) {
+      toast.error("Le titre, le patient et la date sont obligatoires");
       return;
     }
 
     saveMutation.mutate({
       ...formData,
-      statut: asFinal ? "finalise" : "brouillon",
+      // Enregistrer une correction ne ramène pas un rapport finalisé ou envoyé à l'état de brouillon.
+      statut: asFinal && !estFinalise ? "finalise" : formData.statut,
     });
   };
 
-  const filteredPatients = patients.filter((p) => {
-    if (!patientSearch) return true;
-    const officialName = p.name?.find((n) => n.use === "official") || {};
-    const fullName = `${(officialName.given || []).join(" ")} ${officialName.family || ""}`.toLowerCase();
-    return fullName.includes(patientSearch.toLowerCase());
-  });
+  const estFinalise = ["finalise", "envoye"].includes(formData.statut);
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
         <DialogHeader>
           <DialogTitle>
@@ -164,34 +168,15 @@ export default function MedicalReportForm({ isOpen, onClose, report, user }) {
             {/* Patient & Type */}
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <Label>Patient *</Label>
-                <Select
+                <Label htmlFor="rapport-patient">Patient *</Label>
+                <PatientPicker
+                  id="rapport-patient"
+                  patients={patients}
+                  isLoading={patientsLoading}
                   value={formData.patient_id}
-                  onValueChange={handlePatientSelect}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Sélectionner un patient" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <div className="p-2">
-                      <Input
-                        placeholder="Rechercher..."
-                        value={patientSearch}
-                        onChange={(e) => setPatientSearch(e.target.value)}
-                        className="mb-2"
-                      />
-                    </div>
-                    {filteredPatients.slice(0, 20).map((p) => {
-                      const officialName = p.name?.find((n) => n.use === "official") || {};
-                      const fullName = `${(officialName.given || []).join(" ")} ${officialName.family || ""}`;
-                      return (
-                        <SelectItem key={p.id} value={p.id}>
-                          {fullName}
-                        </SelectItem>
-                      );
-                    })}
-                  </SelectContent>
-                </Select>
+                  valueName={formData.patient_name}
+                  onSelect={handlePatientSelect}
+                />
               </div>
               <div>
                 <Label>Type de rapport</Label>
@@ -357,6 +342,7 @@ export default function MedicalReportForm({ isOpen, onClose, report, user }) {
                         <Button
                           variant="ghost"
                           size="icon"
+                          aria-label="Supprimer le champ"
                           onClick={() => removeCustomField(index)}
                         >
                           <Trash2 className="w-4 h-4 text-red-500" />
@@ -372,24 +358,24 @@ export default function MedicalReportForm({ isOpen, onClose, report, user }) {
 
         {/* Actions */}
         <div className="flex items-center justify-end gap-3 pt-4 border-t">
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="outline" onClick={handleClose}>
             Annuler
           </Button>
           <Button
             variant="outline"
             onClick={() => handleSave(false)}
-            disabled={saveMutation.isPending}
+            disabled={saveMutation.isPending || !user}
           >
             {saveMutation.isPending ? (
               <Loader2 className="w-4 h-4 mr-2 animate-spin" />
             ) : (
               <Save className="w-4 h-4 mr-2" />
             )}
-            Enregistrer brouillon
+            {estFinalise ? "Enregistrer les modifications" : "Enregistrer brouillon"}
           </Button>
-          <Button
+          {!estFinalise && <Button
             onClick={() => handleSave(true)}
-            disabled={saveMutation.isPending}
+            disabled={saveMutation.isPending || !user}
             className="bg-blue-600 hover:bg-blue-700"
           >
             {saveMutation.isPending ? (
@@ -398,7 +384,7 @@ export default function MedicalReportForm({ isOpen, onClose, report, user }) {
               <Send className="w-4 h-4 mr-2" />
             )}
             Finaliser
-          </Button>
+          </Button>}
         </div>
       </DialogContent>
     </Dialog>

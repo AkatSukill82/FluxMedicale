@@ -16,7 +16,7 @@ export default function ModuleTests({ testResults, isRunningTests, onRunTests })
         <div className="flex items-center justify-between">
           <CardTitle className="flex items-center gap-2">
             <Activity className="w-5 h-5 text-blue-600" />
-            Tests d'Intégration
+            Tests de fonctionnement
           </CardTitle>
           <Button 
             onClick={onRunTests} 
@@ -29,7 +29,7 @@ export default function ModuleTests({ testResults, isRunningTests, onRunTests })
                 Tests en cours...
               </>
             ) : (
-              'Relancer les tests'
+              hasResults ? 'Relancer les tests' : 'Lancer les tests'
             )}
           </Button>
         </div>
@@ -45,7 +45,7 @@ export default function ModuleTests({ testResults, isRunningTests, onRunTests })
           </div>
         ) : isRunningTests ? (
           <div className="space-y-4">
-            {[...Array(6)].map((_, i) => (
+            {[...Array(5)].map((_, i) => (
               <div key={i} className="flex items-center gap-3 p-4 border border-slate-200 rounded-lg">
                 <Loader2 className="w-5 h-5 text-blue-600 animate-spin" />
                 <div className="flex-1">
@@ -85,14 +85,7 @@ export default function ModuleTests({ testResults, isRunningTests, onRunTests })
                   </Badge>
                 </div>
 
-                {result.details && (
-                  <div className="mt-3 p-3 bg-white rounded border border-slate-200">
-                    <p className="text-xs font-medium text-slate-700 mb-2">Détails:</p>
-                    <pre className="text-xs text-slate-600 overflow-x-auto">
-                      {JSON.stringify(result.details, null, 2)}
-                    </pre>
-                  </div>
-                )}
+                <p className="text-xs text-slate-500">Réponse en {result.duration} ms</p>
               </div>
             ))}
           </div>
@@ -102,8 +95,8 @@ export default function ModuleTests({ testResults, isRunningTests, onRunTests })
         {hasResults && !isRunningTests && (
           <Alert className="mt-6 bg-blue-50 border-blue-200">
             <AlertDescription className="text-blue-800">
-              <strong>Note:</strong> Tous les tests utilisent les environnements d'acceptance/sandbox. 
-              Aucune donnée réelle n'est envoyée aux services eHealth en production.
+              <strong>Note :</strong> ces tests portent sur l'application elle-même. Les services eHealth
+              (Recip-e, MyCareNet, eHealthBox…) sont simulés et ne peuvent pas encore être testés.
             </AlertDescription>
           </Alert>
         )}

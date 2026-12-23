@@ -11,20 +11,28 @@ import { Switch } from '@/components/ui/switch';
 import { Loader2, Save, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 
+const EMPTY_TEMPLATE = {
+  name: '',
+  category: 'CONSULTATION',
+  subcategory: '',
+  description: '',
+  documents_bundle: [],
+  consultation_notes_template: '',
+  is_public: false,
+  tags: []
+};
+
+// Champs modifiables d'un modèle, sans l'id ni les champs système
+export const pickTemplateFields = (template) => Object.fromEntries(
+  Object.entries(EMPTY_TEMPLATE).map(([key, fallback]) => [key, template?.[key] ?? fallback])
+);
+
 export default function TemplateEditor({ template, onClose, onSave }) {
-  const [formData, setFormData] = useState(template || {
-    name: '',
-    category: 'CONSULTATION',
-    subcategory: '',
-    description: '',
-    documents_bundle: [],
-    consultation_notes_template: '',
-    is_public: false,
-    tags: []
-  });
+  const [formData, setFormData] = useState(() => pickTemplateFields(template));
 
   const saveMutation = useMutation({
-    mutationFn: async (data) => {
+    mutationFn: async (formValues) => {
+      const data = { ...formValues, name: formValues.name.trim() };
       if (template?.id) {
         return base44.entities.DocumentTemplate.update(template.id, data);
       } else {
@@ -157,6 +165,7 @@ export default function TemplateEditor({ template, onClose, onSave }) {
                       size="sm"
                       variant="ghost"
                       onClick={() => handleRemoveDocument(index)}
+                      aria-label={`Retirer le document ${index + 1}`}
                     >
                       <Trash2 className="w-4 h-4 text-destructive" />
                     </Button>
@@ -185,7 +194,7 @@ export default function TemplateEditor({ template, onClose, onSave }) {
                     <div>
                       <Label className="text-xs">Titre</Label>
                       <Input
-                        value={doc.title}
+                        value={doc.title || ''}
                         onChange={(e) => handleUpdateDocument(index, 'title', e.target.value)}
                         placeholder="Titre du document"
                       />
@@ -195,7 +204,7 @@ export default function TemplateEditor({ template, onClose, onSave }) {
                   <div>
                     <Label className="text-xs">Contenu (template)</Label>
                     <Textarea
-                      value={doc.content_template}
+                      value={doc.content_template || ''}
                       onChange={(e) => handleUpdateDocument(index, 'content_template', e.target.value)}
                       placeholder="Contenu avec variables {{patient.name}}, {{today}}..."
                       rows={4}
@@ -228,7 +237,7 @@ export default function TemplateEditor({ template, onClose, onSave }) {
           </Button>
           <Button
             onClick={() => saveMutation.mutate(formData)}
-            disabled={!formData.name || saveMutation.isPending}
+            disabled={!formData.name.trim() || saveMutation.isPending}
           >
             {saveMutation.isPending ? (
               <Loader2 className="w-4 h-4 mr-2 animate-spin" />

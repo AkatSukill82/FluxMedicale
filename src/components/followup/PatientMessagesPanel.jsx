@@ -15,7 +15,6 @@ import {
   Plus,
   User,
   Stethoscope,
-  Clock,
   CheckCheck,
   Loader2,
   Search
@@ -33,13 +32,26 @@ const CATEGORIES = [
   { value: 'general', label: 'Général', color: 'bg-slate-100 text-slate-800' }
 ];
 
-export default function PatientMessagesPanel({ patientId, messages = [] }) {
+const getCategory = (value) => CATEGORIES.find(c => c.value === value) || CATEGORIES[CATEGORIES.length - 1];
+
+const formatDate = (value, pattern) => {
+  const date = value ? new Date(value) : null;
+  return date && !isNaN(date.getTime()) ? format(date, pattern, { locale: fr }) : '';
+};
+
+const getPatientName = (patient) => {
+  const name = patient?.name?.find(n => n.use === 'official') || patient?.name?.[0];
+  return [name?.given?.[0], name?.family].filter(Boolean).join(' ');
+};
+
+export default function PatientMessagesPanel({ patientId, patientName = '', canEdit = false, messages = [] }) {
   const queryClient = useQueryClient();
   const [showNewMessage, setShowNewMessage] = useState(false);
   const [selectedMessage, setSelectedMessage] = useState(null);
   const [search, setSearch] = useState('');
 
   const filteredMessages = messages.filter(m =>
+    !search ||
     m.subject?.toLowerCase().includes(search.toLowerCase()) ||
     m.content?.toLowerCase().includes(search.toLowerCase()) ||
     m.patient_name?.toLowerCase().includes(search.toLowerCase())
@@ -55,12 +67,13 @@ export default function PatientMessagesPanel({ patientId, messages = [] }) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['patientMessages'] });
-    }
+    },
+    onError: () => toast.error('Le message n\'a pas été marqué comme lu')
   });
 
   const handleSelectMessage = (message) => {
     setSelectedMessage(message);
-    if (!message.read && message.sender_type === 'patient') {
+    if (canEdit && !message.read && message.sender_type === 'patient') {
       markAsReadMutation.mutate(message.id);
     }
   };
@@ -78,11 +91,16 @@ export default function PatientMessagesPanel({ patientId, messages = [] }) {
             className="pl-10"
           />
         </div>
-        <Button onClick={() => setShowNewMessage(true)}>
-          <Plus className="w-4 h-4 mr-2" />
-          Nouveau message
-        </Button>
+        {canEdit && (
+          <Button onClick={() => setShowNewMessage(true)}>
+            <Plus className="w-4 h-4 mr-2" />
+            Nouveau message
+          </Button>
+        )}
       </div>
+      <p className="text-xs text-muted-foreground">
+        Les messages sont conservés dans le dossier. Ils ne sont pas transmis au patient.
+      </p>
 
       {/* Liste des messages */}
       <div className="grid md:grid-cols-2 gap-4">
@@ -101,7 +119,7 @@ export default function PatientMessagesPanel({ patientId, messages = [] }) {
               <div className="divide-y">
                 {filteredMessages.map(message => {
                   const isFromPatient = message.sender_type === 'patient';
-                  const categoryConfig = CATEGORIES.find(c => c.value === message.category);
+                  const categoryConfig = getCategory(message.category);
                   
                   return (
                     <button
@@ -131,14 +149,14 @@ export default function PatientMessagesPanel({ patientId, messages = [] }) {
                             )}
                           </div>
                           <p className="text-xs text-muted-foreground truncate">
-                            {isFromPatient ? message.patient_name : 'Vous'}
+                            {isFromPatient ? (message.patient_name || patientName || 'Patient') : (message.sender_name || 'Médecin')}
                           </p>
                           <div className="flex items-center gap-2 mt-1">
                             <Badge className={`text-xs ${categoryConfig?.color}`}>
                               {categoryConfig?.label}
                             </Badge>
                             <span className="text-xs text-muted-foreground">
-                              {format(new Date(message.created_date), 'dd/MM HH:mm')}
+                              {formatDate(message.created_date, 'dd/MM HH:mm')}
                             </span>
                           </div>
                         </div>
@@ -160,8 +178,8 @@ export default function PatientMessagesPanel({ patientId, messages = [] }) {
                   <div>
                     <CardTitle className="text-base">{selectedMessage.subject || 'Sans sujet'}</CardTitle>
                     <p className="text-sm text-muted-foreground mt-1">
-                      {selectedMessage.sender_type === 'patient' ? selectedMessage.patient_name : 'Vous'} • {' '}
-                      {format(new Date(selectedMessage.created_date), "dd MMMM yyyy 'à' HH:mm", { locale: fr })}
+                      {selectedMessage.sender_type === 'patient' ? (selectedMessage.patient_name || patientName || 'Patient') : (selectedMessage.sender_name || 'Médecin')} • {' '}
+                      {formatDate(selectedMessage.created_date, "dd MMMM yyyy 'à' HH:mm")}
                     </p>
                   </div>
                   {selectedMessage.read && (
@@ -175,7 +193,7 @@ export default function PatientMessagesPanel({ patientId, messages = [] }) {
               <CardContent className="flex-1 overflow-y-auto p-4">
                 <p className="whitespace-pre-wrap">{selectedMessage.content}</p>
               </CardContent>
-              <div className="p-3 border-t">
+              {canEdit && <div className="p-3 border-t">
                 <Button 
                   className="w-full" 
                   onClick={() => setShowNewMessage({ replyTo: selectedMessage })}
@@ -183,7 +201,7 @@ export default function PatientMessagesPanel({ patientId, messages = [] }) {
                   <Send className="w-4 h-4 mr-2" />
                   Répondre
                 </Button>
-              </div>
+              </div>}
             </>
           ) : (
             <div className="flex-1 flex items-center justify-center text-muted-foreground">
@@ -202,6 +220,7 @@ export default function PatientMessagesPanel({ patientId, messages = [] }) {
           isOpen={!!showNewMessage}
           onClose={() => setShowNewMessage(false)}
           patientId={patientId}
+          patientName={patientName}
           replyTo={showNewMessage.replyTo}
         />
       )}
@@ -209,7 +228,7 @@ export default function PatientMessagesPanel({ patientId, messages = [] }) {
   );
 }
 
-function NewMessageModal({ isOpen, onClose, patientId, replyTo }) {
+function NewMessageModal({ isOpen, onClose, patientId, patientName, replyTo }) {
   const queryClient = useQueryClient();
   
   const { data: patients = [] } = useQuery({
@@ -220,8 +239,8 @@ function NewMessageModal({ isOpen, onClose, patientId, replyTo }) {
 
   const [formData, setFormData] = useState({
     patient_id: patientId || replyTo?.patient_id || '',
-    patient_name: replyTo?.patient_name || '',
-    subject: replyTo ? `Re: ${replyTo.subject}` : '',
+    patient_name: replyTo?.patient_name || patientName || '',
+    subject: replyTo ? `Re: ${replyTo.subject || 'Sans sujet'}` : '',
     content: '',
     category: 'suivi',
     priority: 'normale'
@@ -235,16 +254,16 @@ function NewMessageModal({ isOpen, onClose, patientId, replyTo }) {
         sender_type: 'medecin',
         sender_email: currentUser.email,
         sender_name: currentUser.full_name,
-        reply_to_id: replyTo?.id
+        ...(replyTo && { reply_to_id: replyTo.id })
       });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['patientMessages'] });
-      toast.success('Message envoyé');
+      toast.success('Message enregistré dans le dossier (non transmis au patient)');
       onClose();
     },
     onError: () => {
-      toast.error("Erreur lors de l'envoi");
+      toast.error("Le message n'a pas été enregistré");
     }
   });
 
@@ -254,7 +273,7 @@ function NewMessageModal({ isOpen, onClose, patientId, replyTo }) {
       setFormData({
         ...formData,
         patient_id: patientId,
-        patient_name: `${patient.name?.[0]?.given?.[0] || ''} ${patient.name?.[0]?.family || ''}`.trim()
+        patient_name: getPatientName(patient)
       });
     }
   };
@@ -280,7 +299,7 @@ function NewMessageModal({ isOpen, onClose, patientId, replyTo }) {
                 <SelectContent>
                   {patients.map(p => (
                     <SelectItem key={p.id} value={p.id}>
-                      {p.name?.[0]?.given?.[0]} {p.name?.[0]?.family}
+                      {getPatientName(p) || 'Patient sans nom'}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -340,14 +359,14 @@ function NewMessageModal({ isOpen, onClose, patientId, replyTo }) {
           <Button variant="outline" onClick={onClose}>Annuler</Button>
           <Button 
             onClick={() => sendMutation.mutate(formData)} 
-            disabled={!formData.patient_id || !formData.content || sendMutation.isPending}
+            disabled={!formData.patient_id || !formData.content.trim() || sendMutation.isPending}
           >
             {sendMutation.isPending ? (
               <Loader2 className="w-4 h-4 mr-2 animate-spin" />
             ) : (
               <Send className="w-4 h-4 mr-2" />
             )}
-            Envoyer
+            Enregistrer
           </Button>
         </DialogFooter>
       </DialogContent>

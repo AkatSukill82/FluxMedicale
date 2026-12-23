@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { base44 } from "@/api/base44Client";
-import { purgeLocalData } from "@/lib/sessionPurge";
+import { useAuth } from "@/lib/AuthContext";
 import { Button } from "@/components/ui/button";
 import {
   Sidebar,
@@ -31,7 +31,6 @@ import {
   ChevronsRight,
   MessageSquare,
   Package,
-  Upload,
   BarChart3,
   WifiOff,
   Cloud,
@@ -39,16 +38,6 @@ import {
   Phone,
   BookOpen,
   Pill,
-  Bell,
-  Route,
-  PenTool,
-  Calculator,
-  Globe,
-  GraduationCap,
-  ArrowLeftRight,
-  MessageCircle,
-  Microscope,
-  ClipboardList,
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
@@ -62,14 +51,8 @@ import ThinLogoutCollector from './thin/ThinLogoutCollector';
 import OfflineModePanel from './offline/OfflineModePanel';
 import { useSyncManager } from './offline/useSyncManager';
 
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  DropdownMenuSeparator,
-  DropdownMenuLabel,
-} from "@/components/ui/dropdown-menu";
+
+
 
 export default function AppShell({ children, currentPageName }) {
   const { t } = useI18n();
@@ -78,6 +61,7 @@ export default function AppShell({ children, currentPageName }) {
   const [showThinDialog, setShowThinDialog] = useState(false);
   const [showOfflinePanel, setShowOfflinePanel] = useState(false);
   const location = useLocation();
+  const { logout } = useAuth();
   const { isOnline, pendingCount, isSyncing } = useSyncManager();
 
   useEffect(() => {
@@ -100,68 +84,14 @@ export default function AppShell({ children, currentPageName }) {
     }
   };
 
-  const handleLogoutClick = () => {
-        setShowThinDialog(true);
-      };
+  const handleLogoutClick = () => setShowThinDialog(true);
 
-      const handleLogout = async () => {
-        try {
-          // Auto-send pending invoices before logout
-          try {
-            const pendingInvoices = await base44.entities.Invoice.filter({ status: 'PENDING' });
-            if (pendingInvoices.length > 0) {
-              // Group by mutuelle
-              const groups = {};
-              for (const inv of pendingInvoices) {
-                const key = inv.oa_code || inv.oa_name || 'INCONNU';
-                if (!groups[key]) groups[key] = { oa_code: key, oa_name: inv.oa_name || 'Mutuelle inconnue', invoices: [], total: 0, insuranceTotal: 0, patientTotal: 0 };
-                groups[key].invoices.push(inv);
-                groups[key].total += inv.total_amount || 0;
-                groups[key].insuranceTotal += inv.insurance_contribution || 0;
-                groups[key].patientTotal += inv.patient_contribution || 0;
-              }
-
-              for (const group of Object.values(groups)) {
-                const batchNum = `LOT-${new Date().toISOString().slice(0,10).replace(/-/g,'')}-${group.oa_code.slice(0,6)}-AUTO`;
-                const batch = await base44.entities.InvoiceBatch.create({
-                  batch_number: batchNum,
-                  oa_code: group.oa_code,
-                  oa_name: group.oa_name,
-                  invoice_count: group.invoices.length,
-                  total_amount: group.total,
-                  insurance_total: group.insuranceTotal,
-                  patient_total: group.patientTotal,
-                  status: 'SENT',
-                  invoice_ids: group.invoices.map(i => i.id),
-                  trigger: 'auto_logout',
-                  sent_at: new Date().toISOString()
-                });
-                for (const inv of group.invoices) {
-                  await base44.entities.Invoice.update(inv.id, { status: 'SENT', batch_id: batch.id, sent_at: new Date().toISOString() });
-                }
-              }
-              console.info(`[Auto-send] ${pendingInvoices.length} facture(s) envoyée(s) en ${Object.keys(groups).length} lot(s) avant déconnexion`);
-            }
-          } catch (autoSendErr) {
-            console.warn('Auto-send invoices before logout failed:', autoSendErr);
-          }
-
-          // Efface brouillons de consultation, cohortes et base hors-ligne
-          // avant de rendre le poste à l'utilisateur suivant.
-          await purgeLocalData();
-          await base44.auth.logout();
-          window.location.href = '/';
-        } catch (error) {
-          console.error('Erreur déconnexion:', error);
-          // La purge locale doit avoir lieu même si l'envoi des factures ou
-          // l'appel de déconnexion a échoué.
-          await purgeLocalData().catch(() => {});
-        }
-      };
+  // AuthContext.logout efface d'abord les données de santé gardées sur le poste.
+  // Les factures en attente ne sont pas marquées « envoyées » ici : MyCareNet
+  // n'est pas connecté, elles disparaîtraient de la liste sans jamais partir.
+  const handleLogout = () => logout();
 
   const isAdmin = user?.role === 'admin';
-  const isEditor = user?.role === 'editor';
-  const canAccessAdmin = isAdmin;
 
   // Navigation reduite au quotidien du medecin. Les ecrans retires ne sont pas
   // perdus : leur logique vit dans src/components/ et sera rebranchee en onglet
@@ -171,7 +101,7 @@ export default function AppShell({ children, currentPageName }) {
         { title: t('nav.patients'), path: 'Patients', icon: Users },
         { title: t('nav.agenda'), path: 'Agenda', icon: Calendar },
         { title: t('nav.messaging'), path: 'Inbox', icon: MessageSquare },
-        { title: 'Prescriptions', path: 'Prescriptions', icon: Pill },
+        { title: t('dashboard.prescriptions'), path: 'Prescriptions', icon: Pill },
         { title: t('nav.billing'), path: 'Facturation', icon: CreditCard },
         { title: t('nav.guard'), path: 'Garde', icon: Phone },
         { title: t('nav.stocks'), path: 'Stock', icon: Package },
@@ -183,9 +113,17 @@ export default function AppShell({ children, currentPageName }) {
     { title: t('nav.users'), path: 'Utilisateurs', icon: Users, adminOnly: true },
     { title: t('nav.audit'), path: 'Audit', icon: Activity, adminOnly: true },
     { title: t('nav.security'), path: 'Securite', icon: Shield },
-  ];
+  ].filter((item) => isAdmin || !item.adminOnly);
 
   const profileNavItem = { title: t('nav.profile'), path: 'ProfilMedecin', icon: UserIcon };
+
+  // Correspondance exacte : avec includes(), une page dont le nom en contient un
+  // autre allumait deux entrées. « / » affiche le tableau de bord.
+  const isActive = (path) => location.pathname === createPageUrl(path)
+    || (path === 'Dashboard' && location.pathname === '/');
+
+  const pageTitle = [...navigationItems, ...adminNavItems, profileNavItem]
+    .find((item) => item.path === currentPageName)?.title || currentPageName;
 
   return (
     <SidebarProvider>
@@ -206,7 +144,7 @@ export default function AppShell({ children, currentPageName }) {
                 <SidebarMenu>
                   {navigationItems.map((item) => (
                     <SidebarMenuItem key={item.path} className="relative">
-                       {location.pathname.includes(createPageUrl(item.path)) && (
+                       {isActive(item.path) && (
                         <motion.div
                           layoutId="active-nav-indicator"
                           className="absolute left-0 top-0 h-full w-1 bg-primary rounded-r-full"
@@ -217,9 +155,10 @@ export default function AppShell({ children, currentPageName }) {
                           to={createPageUrl(item.path)} 
                           className={cn(
                             "flex items-center gap-3 justify-start text-muted-foreground hover:text-foreground hover:bg-secondary",
-                            location.pathname.includes(createPageUrl(item.path)) && "bg-secondary text-foreground"
+                            isActive(item.path) && "bg-secondary text-foreground"
                           )} 
                           title={item.title}
+                          aria-current={isActive(item.path) ? 'page' : undefined}
                         >
                           <item.icon className="w-5 h-5 flex-shrink-0" />
                            <motion.span animate={{ opacity: isCollapsed ? 0 : 1, width: isCollapsed ? 0 : 'auto' }} className="overflow-hidden whitespace-nowrap">{item.title}</motion.span>
@@ -228,13 +167,13 @@ export default function AppShell({ children, currentPageName }) {
                     </SidebarMenuItem>
                   ))}
                 </SidebarMenu>
-                 {canAccessAdmin && (
+                 {adminNavItems.length > 0 && (
                   <>
                     <p className={cn("text-xs font-semibold text-muted-foreground uppercase tracking-wider px-4 mt-6 mb-2", isCollapsed && "text-center")}>{isCollapsed ? "ADM" : t('nav.administration')}</p>
                     <SidebarMenu>
                       {adminNavItems.map((item) => (
                          <SidebarMenuItem key={item.path} className="relative">
-                          {location.pathname.includes(createPageUrl(item.path)) && (
+                          {isActive(item.path) && (
                             <motion.div
                               layoutId="active-nav-indicator"
                               className="absolute left-0 top-0 h-full w-1 bg-primary rounded-r-full"
@@ -245,9 +184,10 @@ export default function AppShell({ children, currentPageName }) {
                               to={createPageUrl(item.path)} 
                               className={cn(
                                 "flex items-center gap-3 justify-start text-muted-foreground hover:text-foreground hover:bg-secondary",
-                                location.pathname.includes(createPageUrl(item.path)) && "bg-secondary text-foreground"
+                                isActive(item.path) && "bg-secondary text-foreground"
                               )} 
                               title={item.title}
+                          aria-current={isActive(item.path) ? 'page' : undefined}
                             >
                               <item.icon className="w-5 h-5 flex-shrink-0" />
                               <motion.span animate={{ opacity: isCollapsed ? 0 : 1, width: isCollapsed ? 0 : 'auto' }} className="overflow-hidden whitespace-nowrap">{item.title}</motion.span>
@@ -264,7 +204,7 @@ export default function AppShell({ children, currentPageName }) {
           <SidebarFooter className="border-t border-border p-4 flex flex-col items-center">
              <SidebarMenu>
                 <SidebarMenuItem className="w-full relative">
-                  {location.pathname.includes(createPageUrl(profileNavItem.path)) && (
+                  {isActive(profileNavItem.path) && (
                     <motion.div
                       layoutId="active-nav-indicator"
                       className="absolute left-0 top-0 h-full w-1 bg-primary rounded-r-full"
@@ -275,7 +215,7 @@ export default function AppShell({ children, currentPageName }) {
                       to={createPageUrl(profileNavItem.path)} 
                       className={cn(
                         "flex items-center gap-3 justify-start w-full text-muted-foreground hover:text-foreground hover:bg-secondary",
-                        location.pathname.includes(createPageUrl(profileNavItem.path)) && "bg-secondary text-foreground"
+                        isActive(profileNavItem.path) && "bg-secondary text-foreground"
                       )} 
                       title={profileNavItem.title}
                     >
@@ -285,7 +225,7 @@ export default function AppShell({ children, currentPageName }) {
                   </SidebarMenuButton>
                 </SidebarMenuItem>
              </SidebarMenu>
-             <Button variant="ghost" size="icon" className="mt-4 text-muted-foreground hover:text-foreground hover:bg-secondary" onClick={() => setIsCollapsed(!isCollapsed)}>
+             <Button variant="ghost" size="icon" className="mt-4 text-muted-foreground hover:text-foreground hover:bg-secondary" onClick={() => setIsCollapsed(!isCollapsed)} aria-label={isCollapsed ? 'Déplier le menu' : 'Replier le menu'} aria-expanded={!isCollapsed}>
                 {isCollapsed ? <ChevronsRight /> : <ChevronsLeft />}
              </Button>
           </SidebarFooter>
@@ -297,7 +237,7 @@ export default function AppShell({ children, currentPageName }) {
               <div className="flex items-center gap-4">
                 <SidebarTrigger className="lg:hidden" />
                 <h1 className="text-sm font-medium text-foreground">
-                  {t(currentPageName.toLowerCase()) || currentPageName}
+                  {pageTitle}
                 </h1>
               </div>
               
@@ -353,10 +293,12 @@ export default function AppShell({ children, currentPageName }) {
                                         variant="ghost"
                                         size="icon"
                                         onClick={handleLogoutClick}
-                                        className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                                      >
-                                        <LogOut className="w-5 h-5" />
-                                      </Button>
+                  aria-label="Se déconnecter"
+                  title="Se déconnecter"
+                  className="text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                >
+                  <LogOut className="w-5 h-5" />
+                </Button>
               </div>
               )}
             </div>

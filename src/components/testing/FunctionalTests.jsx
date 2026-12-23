@@ -12,7 +12,6 @@ import {
   Calendar,
   Pill,
   Database,
-  Link2,
   Syringe,
   Bell,
   MessageSquare

@@ -1,12 +1,10 @@
 import React, { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { 
-  AlertTriangle, ChevronDown, ChevronUp, Lightbulb, 
+  AlertTriangle, ChevronDown, ChevronUp, 
   Wrench, HelpCircle, Info, XCircle, Clock
 } from 'lucide-react';
-import { getErrorExplanation, parseErrorCodes, SEVERITY_CONFIG, ERROR_CATEGORIES } from './oaErrorCodes';
+import { getErrorExplanation, parseErrorCodes, SEVERITY_CONFIG } from './oaErrorCodes';
 
 /**
  * Affiche l'explication claire d'une erreur mutualité pour le médecin.

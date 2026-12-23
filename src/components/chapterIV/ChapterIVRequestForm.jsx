@@ -1,6 +1,9 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { base44 } from '@/api/base44Client';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { isSimulated } from '@/lib/integrationStatus';
+import { getPatientFullName, getPatientNISS } from '@/components/prescriptions/prescriptionService';
+import { formatDate, normalizeText } from '@/components/prescriptions/drugSafety';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -33,17 +36,32 @@ const STEP_LABELS = {
 };
 
 export default function ChapterIVRequestForm({ 
-  isOpen, onClose, patient, medication, onSuccess 
+  isOpen, onClose, patient: initialPatient, patients = [], medication, onSuccess 
 }) {
   const queryClient = useQueryClient();
   const [currentStep, setCurrentStep] = useState(0);
-  const [currentUser, setCurrentUser] = useState(null);
+  // Selon l'écran d'origine, le patient et le médicament restent à choisir ici
+  const [pickedPatientId, setPickedPatientId] = useState('');
+  const [patientSearch, setPatientSearch] = useState('');
+  const patient = initialPatient || patients.find(p => p.id === pickedPatientId) || null;
+  const matchingPatients = patients.filter(p =>
+    p.id === pickedPatientId
+    || normalizeText(`${getPatientFullName(p)} ${getPatientNISS(p)}`).includes(normalizeText(patientSearch))
+  ).slice(0, 50);
+
+  const givenName = medication?.product_name || medication?.nom_produit || '';
+  const [typedName, setTypedName] = useState('');
+  const [typedCnk, setTypedCnk] = useState('');
+  const medicationName = givenName || typedName.trim();
+  const medicationCnk = String(medication?.cnk || typedCnk.trim());
 
   // Déterminer automatiquement le paragraphe
   const detectedParagraph = useMemo(() => {
-    if (medication?.chapter_iv?.paragraph) return medication.chapter_iv.paragraph;
-    return findParagraphForMedication(medication?.product_name || medication?.nom_produit || '');
-  }, [medication]);
+    const given = medication?.chapter_iv?.paragraph;
+    // Un code inconnu du formulaire laisserait l'étape bloquée sans explication
+    if (given && PARAGRAPH_CONDITIONS[given]) return given;
+    return findParagraphForMedication(medicationName);
+  }, [medication, medicationName]);
 
   const [formData, setFormData] = useState({
     requestType: 'first', // first ou renewal
@@ -56,9 +74,6 @@ export default function ChapterIVRequestForm({
     mutualCode: '',
   });
 
-  useEffect(() => {
-    base44.auth.me().then(setCurrentUser);
-  }, []);
 
   useEffect(() => {
     if (detectedParagraph && !formData.paragraph) {
@@ -72,11 +87,8 @@ export default function ChapterIVRequestForm({
     ? paragraphConfig?.firstRequest 
     : paragraphConfig?.renewal;
 
-  const getNISS = (p) => p?.identifier?.find(id => id.system?.includes('ssin'))?.value || '';
-  const getPatientName = (p) => {
-    const n = p?.name?.find(n => n.use === 'official');
-    return n ? `${(n.given || []).join(' ')} ${n.family || ''}`.trim() : 'Patient';
-  };
+  const getNISS = getPatientNISS;
+  const getPatientName = getPatientFullName;
 
   // Vérifier que toutes les conditions requises sont cochées
   const requiredConditionsMet = useMemo(() => {
@@ -103,7 +115,7 @@ export default function ChapterIVRequestForm({
   }, [currentPhase, formData.checkedConditions, formData.conditionValues]);
 
   const canProceed = (step) => {
-    if (step === 0) return !!formData.paragraph && !!paragraphConfig;
+    if (step === 0) return !!getNISS(patient) && !!medicationName && !!paragraphConfig;
     if (step === 1) return requiredConditionsMet && groupRulesMet && valuesMet;
     if (step === 2) return true; // Documents are optional at this stage
     return true;
@@ -112,6 +124,8 @@ export default function ChapterIVRequestForm({
   // Soumission
   const submitMutation = useMutation({
     mutationFn: async () => {
+      const currentUser = await base44.auth.me();
+
       // Upload files if any
       let uploadedAttachments = [];
       for (const file of formData.attachmentFiles) {
@@ -145,14 +159,14 @@ export default function ChapterIVRequestForm({
         patient_id: patient.id,
         patient_niss: getNISS(patient),
         request_type: 'medication',
-        medication_cnk: medication?.cnk || '',
-        medication_name: medication?.product_name || medication?.nom_produit || '',
+        medication_cnk: medicationCnk,
+        medication_name: medicationName,
         paragraph: formData.paragraph,
         diagnosis_code: '',
         diagnosis_description: paragraphConfig.title,
         justification,
-        prescriber_email: currentUser?.email,
-        prescriber_nihii: currentUser?.numero_inami || '',
+        prescriber_email: currentUser.email,
+        prescriber_nihii: currentUser.numero_inami || '',
         duration_requested: formData.requestType === 'first' 
           ? paragraphConfig.duration.first 
           : paragraphConfig.duration.renewal,
@@ -163,13 +177,16 @@ export default function ChapterIVRequestForm({
       });
     },
     onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ['chapter4-requests'] });
-      queryClient.invalidateQueries({ queryKey: ['chapter4-patient'] });
-      toast.success('Demande Chapitre IV créée en brouillon', {
-        description: 'Vous pouvez la soumettre à la mutualité via MyCareNet/CIVARS'
+      queryClient.invalidateQueries({
+        predicate: ({ queryKey }) => /chapter|chapitre/i.test(String(queryKey?.[0]))
       });
-      if (onSuccess) onSuccess(data);
+      toast.success('Demande Chapitre IV créée en brouillon', {
+        description: isSimulated('chapterIV')
+          ? "Elle n'est pas transmise : envoyez-la au médecin-conseil par la voie habituelle."
+          : 'Vous pouvez la soumettre à la mutualité via MyCareNet/CIVARS'
+      });
       onClose();
+      if (onSuccess) onSuccess(data);
     },
     onError: (error) => {
       toast.error('Erreur lors de la création de la demande', {
@@ -180,6 +197,7 @@ export default function ChapterIVRequestForm({
 
   const handleFileUpload = (e) => {
     const files = Array.from(e.target.files);
+    e.target.value = ''; // permet de resélectionner un fichier retiré
     setFormData(prev => ({
       ...prev,
       attachmentFiles: [...prev.attachmentFiles, ...files]
@@ -194,7 +212,7 @@ export default function ChapterIVRequestForm({
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
+    <Dialog open={isOpen} onOpenChange={(open) => { if (!open && !submitMutation.isPending) onClose(); }}>
       <DialogContent className="max-w-3xl max-h-[92vh] overflow-y-auto">
         <IntegrationStatusBanner service="chapterIV" />
         <DialogHeader>
@@ -203,7 +221,7 @@ export default function ChapterIVRequestForm({
             Demande de remboursement Chapitre IV
           </DialogTitle>
           <p className="text-sm text-slate-500">
-            Formulaire conforme à la réglementation INAMI — Envoi via MyCareNet/CIVARS à la mutualité du patient
+            Préparation de la demande au médecin-conseil de la mutualité du patient
           </p>
         </DialogHeader>
 
@@ -237,8 +255,37 @@ export default function ChapterIVRequestForm({
                     <User className="w-4 h-4 text-slate-500" />
                     <span className="text-xs font-medium text-slate-500">Patient</span>
                   </div>
-                  <p className="font-semibold text-sm">{getPatientName(patient)}</p>
-                  <p className="text-xs text-slate-500 font-mono">NISS: {getNISS(patient) || 'Non renseigné'}</p>
+                  {!initialPatient && (
+                    <div className="space-y-2 mb-2">
+                      <Input
+                        aria-label="Rechercher un patient"
+                        placeholder="Rechercher un patient…"
+                        value={patientSearch}
+                        onChange={(e) => setPatientSearch(e.target.value)}
+                      />
+                      <Select value={pickedPatientId} onValueChange={setPickedPatientId}>
+                        <SelectTrigger aria-label="Patient">
+                          <SelectValue placeholder="Sélectionner le patient *" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {matchingPatients.map(p => (
+                            <SelectItem key={p.id} value={p.id}>
+                              {getPatientName(p)} {formatDate(p.birthDate)}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
+                  {patient && (
+                    <>
+                      <p className="font-semibold text-sm">{getPatientName(patient)}</p>
+                      <p className="text-xs text-slate-500 font-mono">NISS: {getNISS(patient) || 'Non renseigné'}</p>
+                      {!getNISS(patient) && (
+                        <p className="text-xs text-red-600 mt-1">Le NISS est obligatoire : complétez la fiche du patient.</p>
+                      )}
+                    </>
+                  )}
                 </CardContent>
               </Card>
               <Card>
@@ -247,8 +294,28 @@ export default function ChapterIVRequestForm({
                     <Pill className="w-4 h-4 text-purple-500" />
                     <span className="text-xs font-medium text-slate-500">Médicament</span>
                   </div>
-                  <p className="font-semibold text-sm">{medication?.product_name || medication?.nom_produit || 'Non spécifié'}</p>
-                  {medication?.cnk && <Badge variant="outline" className="text-xs mt-1">CNK: {medication.cnk}</Badge>}
+                  {givenName ? (
+                    <>
+                      <p className="font-semibold text-sm">{givenName}</p>
+                      {medication?.cnk && <Badge variant="outline" className="text-xs mt-1">CNK: {medication.cnk}</Badge>}
+                    </>
+                  ) : (
+                    <div className="space-y-2">
+                      <Input
+                        aria-label="Nom du médicament"
+                        placeholder="Nom du médicament *"
+                        value={typedName}
+                        onChange={(e) => setTypedName(e.target.value)}
+                      />
+                      <Input
+                        aria-label="Code CNK"
+                        placeholder="Code CNK"
+                        inputMode="numeric"
+                        value={typedCnk}
+                        onChange={(e) => setTypedCnk(e.target.value.replace(/\D/g, ''))}
+                      />
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             </div>
@@ -259,7 +326,7 @@ export default function ChapterIVRequestForm({
               <div className="grid grid-cols-2 gap-3">
                 <button
                   type="button"
-                  onClick={() => setFormData(prev => ({ ...prev, requestType: 'first', checkedConditions: {} }))}
+                  onClick={() => setFormData(prev => ({ ...prev, requestType: 'first', checkedConditions: {}, conditionValues: {} }))}
                   className={`p-3 rounded-lg border text-left transition-all ${
                     formData.requestType === 'first' ? 'border-purple-500 bg-purple-50 ring-1 ring-purple-500' : 'border-slate-200 hover:border-slate-300'
                   }`}
@@ -269,7 +336,7 @@ export default function ChapterIVRequestForm({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setFormData(prev => ({ ...prev, requestType: 'renewal', checkedConditions: {} }))}
+                  onClick={() => setFormData(prev => ({ ...prev, requestType: 'renewal', checkedConditions: {}, conditionValues: {} }))}
                   className={`p-3 rounded-lg border text-left transition-all ${
                     formData.requestType === 'renewal' ? 'border-purple-500 bg-purple-50 ring-1 ring-purple-500' : 'border-slate-200 hover:border-slate-300'
                   }`}
@@ -285,7 +352,7 @@ export default function ChapterIVRequestForm({
               <Label>Paragraphe Chapitre IV *</Label>
               <Select
                 value={formData.paragraph}
-                onValueChange={(value) => setFormData(prev => ({ ...prev, paragraph: value, checkedConditions: {} }))}
+                onValueChange={(value) => setFormData(prev => ({ ...prev, paragraph: value, checkedConditions: {}, conditionValues: {} }))}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="Sélectionner le paragraphe" />
@@ -454,7 +521,7 @@ export default function ChapterIVRequestForm({
               <CheckCircle className="w-4 h-4 text-green-600" />
               <AlertDescription className="text-green-900 text-sm">
                 Vérifiez les informations ci-dessous avant de créer la demande. 
-                Elle sera sauvegardée en brouillon et pourra être soumise via MyCareNet/CIVARS.
+                Elle sera sauvegardée en brouillon dans FluxMed, sans être transmise.
               </AlertDescription>
             </Alert>
 
@@ -469,7 +536,8 @@ export default function ChapterIVRequestForm({
                   </div>
                   <div>
                     <p className="text-slate-500 text-xs">Médicament</p>
-                    <p className="font-medium">{medication?.product_name || medication?.nom_produit || 'Non spécifié'}</p>
+                    <p className="font-medium">{medicationName}</p>
+                    {medicationCnk && <p className="text-xs text-slate-500">CNK: {medicationCnk}</p>}
                   </div>
                   <div>
                     <p className="text-slate-500 text-xs">Paragraphe</p>
@@ -508,10 +576,15 @@ export default function ChapterIVRequestForm({
                     <p className="text-xs text-slate-500 mb-1">Annexes: {formData.attachmentFiles.length} fichier(s)</p>
                   </div>
                 )}
+                {formData.attachmentFiles.length === 0 && currentPhase.documents?.some(d => d.required) && (
+                  <p className="border-t pt-3 text-xs text-orange-700">
+                    Aucune annexe jointe, alors que ce paragraphe exige : {currentPhase.documents.filter(d => d.required).map(d => d.text).join(', ')}.
+                  </p>
+                )}
 
                 {formData.mutualCode && (
                   <div className="border-t pt-3">
-                    <p className="text-xs text-slate-500">Envoi à:</p>
+                    <p className="text-xs text-slate-500">Mutualité destinataire :</p>
                     <div className="flex items-center gap-2 mt-1">
                       <Building2 className="w-4 h-4 text-slate-500" />
                       <span className="text-sm font-medium">
@@ -539,8 +612,9 @@ export default function ChapterIVRequestForm({
               <Clock className="w-4 h-4" />
               <AlertDescription className="text-sm">
                 <strong>Délai:</strong> Le médecin-conseil dispose de 10 jours ouvrables pour répondre. 
-                En l'absence de réponse, l'accord est considéré comme tacite.
-                La demande sera envoyée au médecin-conseil de la mutualité du patient via MyCareNet.
+                {isSimulated('chapterIV')
+                  ? " Il court à partir de votre envoi : cette demande n'est pas transmise par FluxMed."
+                  : " En l'absence de réponse, l'accord est considéré comme tacite."}
               </AlertDescription>
             </Alert>
           </div>

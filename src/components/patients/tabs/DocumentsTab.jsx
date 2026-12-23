@@ -27,6 +27,12 @@ import { useI18n } from '../../i18n/i18nContext';
 import AIDocumentAnalyzer from '../../documents/AIDocumentAnalyzer';
 import PatientDocumentsManager from '../../documents/PatientDocumentsManager';
 import DocumentScanner from '../../documents/DocumentScanner';
+import { usePermissions, PERMISSIONS } from '../../auth/RBACGuard';
+
+const safeFormat = (value, pattern, options) => {
+  const date = value ? new Date(value) : null;
+  return date && !isNaN(date.getTime()) ? format(date, pattern, options) : '';
+};
 
 export default function DocumentsTab({ patient }) {
   const { t, locale } = useI18n();
@@ -37,14 +43,21 @@ export default function DocumentsTab({ patient }) {
   const [analyzingDocument, setAnalyzingDocument] = useState(null);
   const [showScanner, setShowScanner] = useState(false);
 
-  const { data: documents = [], isLoading, refetch } = useQuery({
+  const { data: currentUser } = useQuery({
+    queryKey: ['currentUser'],
+    queryFn: () => base44.auth.me()
+  });
+  const canEdit = usePermissions(currentUser).hasPermission(PERMISSIONS.EDIT_MEDICAL_DATA);
+
+  const { data: documents = [], isLoading, isError, refetch } = useQuery({
     queryKey: ['documents', patient.id],
     queryFn: () => base44.entities.Document.filter({ patient_id: patient.id }, '-created_date'),
     enabled: !!patient.id
   });
 
-  const { data: templates = [] } = useQuery({
-    queryKey: ['documentTemplates'],
+  const { data: templates = [], isLoading: isLoadingTemplates } = useQuery({
+    // Même préfixe que la page Modèles, pour être rafraîchi avec elle
+    queryKey: ['templates', 'documents-tab'],
     queryFn: () => base44.entities.DocumentTemplate.list('-usage_count', 50)
   });
 
@@ -54,9 +67,8 @@ export default function DocumentsTab({ patient }) {
     setShowEditor(true);
   };
 
+  // L'éditeur reste ouvert : signature et envoi ne sont possibles qu'une fois enregistré
   const handleDocumentSaved = () => {
-    setShowEditor(false);
-    setSelectedTemplate(null);
     refetch();
   };
 
@@ -97,7 +109,22 @@ export default function DocumentsTab({ patient }) {
     );
   };
 
-  const groupedTemplates = templates.reduce((acc, template) => {
+  // Un modèle peut décrire plusieurs documents : chacun est proposé séparément
+  const documentModels = templates.flatMap(template => {
+    const bundle = template.documents_bundle || [];
+    if (bundle.length === 0) {
+      return [{ ...template, key: template.id, content_source: template.consultation_notes_template || '' }];
+    }
+    return bundle.map((item, idx) => ({
+      ...template,
+      key: `${template.id}-${idx}`,
+      name: item.title || template.name,
+      document_type: item.document_type,
+      content_source: item.content_template || ''
+    }));
+  });
+
+  const groupedTemplates = documentModels.reduce((acc, template) => {
     const category = template.category || 'AUTRE';
     if (!acc[category]) acc[category] = [];
     acc[category].push(template);
@@ -109,6 +136,11 @@ export default function DocumentsTab({ patient }) {
     LETTRE_LIAISON: t('docs.cat.liaisonLetters'),
     CERTIFICAT_MEDICAL: t('docs.cat.certificates'),
     RAPPORT_CONSULTATION: t('docs.cat.reports'),
+    CONSULTATION: 'Consultations',
+    CERTIFICAT: t('docs.cat.certificates'),
+    COURRIER: 'Courriers',
+    POST_OP: 'Post-opératoire',
+    PATHOLOGIE: 'Pathologies',
     ATTESTATION: t('docs.cat.attestations'),
     ORDONNANCE: t('docs.cat.prescriptions'),
     AUTRE: t('docs.cat.other')
@@ -117,12 +149,14 @@ export default function DocumentsTab({ patient }) {
   return (
     <div className="space-y-8">
       {/* Actions rapides documents */}
-      <div className="flex justify-end">
-        <Button onClick={() => setShowScanner(true)} variant="outline" className="gap-2">
-          <ScanLine className="w-4 h-4" />
-          {t('docs.scanDocument')}
-        </Button>
-      </div>
+      {canEdit && (
+        <div className="flex justify-end">
+          <Button onClick={() => setShowScanner(true)} variant="outline" className="gap-2">
+            <ScanLine className="w-4 h-4" />
+            {t('docs.scanDocument')}
+          </Button>
+        </div>
+      )}
 
       {/* Section fichiers uploadés */}
       <PatientDocumentsManager patient={patient} />
@@ -131,10 +165,12 @@ export default function DocumentsTab({ patient }) {
       <div className="border-t pt-6">
         <div className="flex items-center justify-between">
           <h2 className="text-xl font-semibold text-slate-900">{t('docs.generatedDocs')}</h2>
-        <Button onClick={() => setShowTemplateSelector(true)} className="bg-blue-600 hover:bg-blue-700">
-          <Plus className="w-4 h-4 mr-2" />
-          {t('docs.newDocument')}
-        </Button>
+        {canEdit && (
+          <Button onClick={() => setShowTemplateSelector(true)} className="bg-blue-600 hover:bg-blue-700">
+            <Plus className="w-4 h-4 mr-2" />
+            {t('docs.newDocument')}
+          </Button>
+        )}
       </div>
 
       {/* Liste des documents */}
@@ -143,6 +179,8 @@ export default function DocumentsTab({ patient }) {
           <Loader2 className="mr-2 h-5 w-5 animate-spin" />
           {t('docs.loading')}
         </div>
+      ) : isError ? (
+        <p className="text-sm text-red-600 text-center py-12">Impossible de charger les documents.</p>
       ) : documents.length === 0 ? (
         <Card>
           <CardContent className="p-12 text-center">
@@ -151,10 +189,12 @@ export default function DocumentsTab({ patient }) {
             <p className="text-slate-500 mb-4">
               {t('docs.noDocsCreated')}
             </p>
-            <Button onClick={() => setShowTemplateSelector(true)}>
-              <Plus className="w-4 h-4 mr-2" />
-              {t('docs.createFirst')}
-            </Button>
+            {canEdit && (
+              <Button onClick={() => setShowTemplateSelector(true)}>
+                <Plus className="w-4 h-4 mr-2" />
+                {t('docs.createFirst')}
+              </Button>
+            )}
           </CardContent>
         </Card>
       ) : (
@@ -182,7 +222,7 @@ export default function DocumentsTab({ patient }) {
                         <div className="flex items-center gap-4 text-xs text-slate-500">
                           <div className="flex items-center gap-1">
                             <Calendar className="w-3 h-3" />
-                            {doc.created_date && format(new Date(doc.created_date), 'dd MMM yyyy', { locale: dateLocale })}
+                            {safeFormat(doc.created_date, 'dd MMM yyyy', { locale: dateLocale })}
                           </div>
                           <div className="flex items-center gap-1">
                             <User className="w-3 h-3" />
@@ -202,7 +242,7 @@ export default function DocumentsTab({ patient }) {
                               <strong>{t('docs.signedDocument')}</strong>
                               {doc.signature.qes_compliant && ` • ${t('docs.qualifiedSignature')}`}
                               <br />
-                              {doc.signature.timestamp && format(new Date(doc.signature.timestamp), 'dd/MM/yyyy HH:mm', { locale: dateLocale })}
+                              {safeFormat(doc.signature.timestamp, 'dd/MM/yyyy HH:mm', { locale: dateLocale })}
                             </AlertDescription>
                           </Alert>
                         )}
@@ -224,7 +264,7 @@ export default function DocumentsTab({ patient }) {
                         variant="outline" 
                         size="sm"
                         onClick={() => {
-                          setSelectedTemplate({ ...doc, category: doc.type, content_html: doc.content_html });
+                          setSelectedTemplate(doc);
                           setShowEditor(true);
                         }}
                       >
@@ -235,12 +275,14 @@ export default function DocumentsTab({ patient }) {
                         <Button 
                           variant="outline" 
                           size="sm"
-                          onClick={() => window.open(doc.file_ref_pdf, '_blank')}
+                          onClick={() => window.open(doc.file_ref_pdf, '_blank', 'noopener')}
+                          aria-label="Télécharger le PDF"
+                          title="Télécharger le PDF"
                         >
                           <Download className="w-4 h-4" />
                         </Button>
                       )}
-                      {!doc.ai_analysis && (
+                      {canEdit && !doc.ai_analysis?.summary && doc.content_html && (
                         <Button 
                           variant="outline" 
                           size="sm"
@@ -260,10 +302,8 @@ export default function DocumentsTab({ patient }) {
                 <AIDocumentAnalyzer
                   document={doc}
                   patient={patient}
-                  onAnalysisComplete={() => {
-                    setAnalyzingDocument(null);
-                    refetch();
-                  }}
+                  onAnalysisComplete={() => refetch()}
+                  onClose={() => setAnalyzingDocument(null)}
                 />
               )}
             </div>
@@ -278,13 +318,27 @@ export default function DocumentsTab({ patient }) {
             <CardHeader>
               <div className="flex items-center justify-between">
                 <CardTitle>{t('docs.chooseTemplate')}</CardTitle>
-                <Button variant="ghost" size="icon" onClick={() => setShowTemplateSelector(false)}>
+                <Button variant="ghost" size="icon" onClick={() => setShowTemplateSelector(false)} aria-label="Fermer">
                   <XCircle className="w-5 h-5" />
                 </Button>
               </div>
             </CardHeader>
             <CardContent>
               <div className="space-y-6">
+                <button
+                  onClick={() => handleNewDocument({ name: 'Nouveau document', category: 'AUTRE', content_source: '' })}
+                  className="p-4 w-full border border-dashed border-slate-300 rounded-lg hover:border-blue-500 hover:bg-blue-50 transition-colors text-left font-medium text-slate-900"
+                >
+                  Document vierge
+                </button>
+                {isLoadingTemplates && (
+                  <div className="flex justify-center py-6"><Loader2 className="w-5 h-5 animate-spin" /></div>
+                )}
+                {!isLoadingTemplates && documentModels.length === 0 && (
+                  <p className="text-sm text-slate-500 text-center py-6">
+                    Aucun modèle de document. Créez-en dans la page Documentation, ou partez d'un document vierge.
+                  </p>
+                )}
                 {Object.entries(groupedTemplates).map(([category, categoryTemplates]) => (
                   <div key={category}>
                     <h3 className="font-semibold text-slate-900 mb-3">
@@ -293,7 +347,7 @@ export default function DocumentsTab({ patient }) {
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                       {categoryTemplates.map(template => (
                         <button
-                          key={template.id}
+                          key={template.key}
                           onClick={() => handleNewDocument(template)}
                           className="p-4 border border-slate-200 rounded-lg hover:border-blue-500 hover:bg-blue-50 transition-colors text-left"
                         >

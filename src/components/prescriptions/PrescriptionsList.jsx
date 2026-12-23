@@ -24,9 +24,11 @@ import {
   Bell,
   Printer
 } from 'lucide-react';
-import { format, addDays, isBefore } from 'date-fns';
-import { fr } from 'date-fns/locale';
 import { toast } from 'sonner';
+import { formatDate, getDaysUntilTreatmentEnd } from './drugSafety';
+import { invalidatePrescriptionQueries } from './usePatientSafetyData';
+import { getPatientFullName } from './prescriptionService';
+import { useCanPrescribe } from './useCanPrescribe';
 import PrescriptionDetailModal from './PrescriptionDetailModal';
 import CreateReminderModal from './CreateReminderModal';
 
@@ -40,6 +42,7 @@ const STATUS_CONFIG = {
 
 export default function PrescriptionsList({ prescriptions, patientsMap, onRefresh, isArchived = false }) {
   const queryClient = useQueryClient();
+  const canPrescribe = useCanPrescribe();
   const [selectedPrescription, setSelectedPrescription] = useState(null);
   const [showReminderModal, setShowReminderModal] = useState(false);
   const [reminderPrescription, setReminderPrescription] = useState(null);
@@ -47,11 +50,19 @@ export default function PrescriptionsList({ prescriptions, patientsMap, onRefres
   const updateStatusMutation = useMutation({
     mutationFn: ({ id, status }) => base44.entities.Prescription.update(id, { tracking_status: status }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['allPrescriptions'] });
+      invalidatePrescriptionQueries(queryClient);
       toast.success('Statut mis à jour');
       onRefresh?.();
+    },
+    onError: (error) => {
+      toast.error("Le statut n'a pas été modifié", { description: error?.message });
     }
   });
+
+  const handleDiscontinue = (prescription) => {
+    if (!window.confirm(`Arrêter l'ordonnance de ${getPatientName(prescription.patient_id)} ? Elle ne sera plus comptée dans le traitement en cours.`)) return;
+    updateStatusMutation.mutate({ id: prescription.id, status: 'DISCONTINUED' });
+  };
 
   const handleCreateReminder = (prescription) => {
     setReminderPrescription(prescription);
@@ -60,18 +71,7 @@ export default function PrescriptionsList({ prescriptions, patientsMap, onRefres
 
   const getPatientName = (patientId) => {
     const patient = patientsMap[patientId];
-    if (!patient) return 'Patient inconnu';
-    return `${patient.name?.[0]?.given?.[0] || ''} ${patient.name?.[0]?.family || ''}`.trim();
-  };
-
-  const isExpiringSoon = (prescription) => {
-    return prescription.medicaments?.some(m => {
-      if (!m.duree_traitement) return false;
-      const startDate = new Date(prescription.date_prescription);
-      const days = parseInt(m.duree_traitement) || 30;
-      const endDate = addDays(startDate, days);
-      return isBefore(endDate, addDays(new Date(), 7));
-    });
+    return patient ? getPatientFullName(patient) : 'Patient inconnu';
   };
 
   if (prescriptions.length === 0) {
@@ -92,7 +92,9 @@ export default function PrescriptionsList({ prescriptions, patientsMap, onRefres
         const statusConfig = STATUS_CONFIG[status] || STATUS_CONFIG.ACTIVE;
         const StatusIcon = statusConfig.icon;
         const patientName = getPatientName(prescription.patient_id);
-        const expiringSoon = !isArchived && isExpiringSoon(prescription);
+        const daysLeft = isArchived ? null : getDaysUntilTreatmentEnd(prescription);
+        const expiringSoon = daysLeft !== null && daysLeft >= 0 && daysLeft <= 7;
+        const isFinished = daysLeft !== null && daysLeft < 0;
 
         return (
           <Card 
@@ -118,13 +120,17 @@ export default function PrescriptionsList({ prescriptions, patientsMap, onRefres
                         À renouveler
                       </Badge>
                     )}
+                    {isFinished && (
+                      <Badge variant="outline" className="border-orange-300 text-orange-800">
+                        Durée de traitement dépassée
+                      </Badge>
+                    )}
                   </div>
 
                   {/* Date */}
                   <div className="flex items-center gap-2 text-sm text-muted-foreground mb-3">
                     <Calendar className="w-4 h-4" />
-                    {prescription.date_prescription && 
-                      format(new Date(prescription.date_prescription), 'dd MMMM yyyy', { locale: fr })}
+                    {formatDate(prescription.date_prescription, 'dd MMMM yyyy', 'Date inconnue')}
                   </div>
 
                   {/* Médicaments */}
@@ -145,7 +151,7 @@ export default function PrescriptionsList({ prescriptions, patientsMap, onRefres
                 {/* Actions */}
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon">
+                    <Button variant="ghost" size="icon" aria-label={`Actions sur l'ordonnance de ${patientName}`}>
                       <MoreVertical className="w-4 h-4" />
                     </Button>
                   </DropdownMenuTrigger>
@@ -158,12 +164,20 @@ export default function PrescriptionsList({ prescriptions, patientsMap, onRefres
                       <Bell className="w-4 h-4 mr-2" />
                       Créer un rappel
                     </DropdownMenuItem>
-                    <DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setSelectedPrescription(prescription)}>
                       <Printer className="w-4 h-4 mr-2" />
-                      Imprimer
+                      Imprimer / PDF
                     </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    {status === 'ACTIVE' && (
+                    {canPrescribe && <DropdownMenuSeparator />}
+                    {canPrescribe && (status === 'ON_HOLD' || status === 'PENDING') && (
+                      <DropdownMenuItem
+                        onClick={() => updateStatusMutation.mutate({ id: prescription.id, status: 'ACTIVE' })}
+                      >
+                        <RefreshCw className="w-4 h-4 mr-2 text-blue-600" />
+                        {status === 'ON_HOLD' ? 'Reprendre' : 'Activer'}
+                      </DropdownMenuItem>
+                    )}
+                    {canPrescribe && ['ACTIVE', 'ON_HOLD', 'PENDING'].includes(status) && (
                       <>
                         <DropdownMenuItem 
                           onClick={() => updateStatusMutation.mutate({ id: prescription.id, status: 'COMPLETED' })}
@@ -172,7 +186,7 @@ export default function PrescriptionsList({ prescriptions, patientsMap, onRefres
                           Marquer terminée
                         </DropdownMenuItem>
                         <DropdownMenuItem 
-                          onClick={() => updateStatusMutation.mutate({ id: prescription.id, status: 'DISCONTINUED' })}
+                          onClick={() => handleDiscontinue(prescription)}
                           className="text-red-600"
                         >
                           <XCircle className="w-4 h-4 mr-2" />
@@ -180,7 +194,7 @@ export default function PrescriptionsList({ prescriptions, patientsMap, onRefres
                         </DropdownMenuItem>
                       </>
                     )}
-                    {(status === 'COMPLETED' || status === 'DISCONTINUED') && (
+                    {canPrescribe && (status === 'COMPLETED' || status === 'DISCONTINUED') && (
                       <DropdownMenuItem 
                         onClick={() => updateStatusMutation.mutate({ id: prescription.id, status: 'ACTIVE' })}
                       >

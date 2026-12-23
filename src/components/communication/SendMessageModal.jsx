@@ -19,7 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
   Mail,
@@ -36,6 +36,19 @@ import {
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
+import { handleError } from '../utils/ErrorHandler';
+import { parseLocalDate } from '../agenda/agendaUtils';
+
+const formatDateRdv = (valeur, modele) => {
+  const date = parseLocalDate(valeur);
+  return date ? format(date, modele, { locale: fr }) : '';
+};
+
+// « Dr » est ajouté une seule fois, même si le nom du profil le contient déjà.
+const signature = (nomComplet) => {
+  const nom = (nomComplet || '').replace(/^(dr\.?|docteur)\s+/i, '').trim();
+  return nom ? `Dr ${nom}` : 'Votre médecin';
+};
 
 // Templates de messages
 const MESSAGE_TEMPLATES = {
@@ -51,10 +64,10 @@ Adresse du cabinet : {adresse_cabinet}
 En cas d'empêchement, merci de nous prévenir au moins 24h à l'avance.
 
 Cordialement,
-Dr {nom_medecin}`
+{nom_medecin}`
     },
     sms: {
-      content: `Rappel: RDV le {date_rdv} à {heure_rdv}. En cas d'empêchement, prévenez-nous 24h avant. Dr {nom_medecin}`
+      content: `Rappel: RDV le {date_rdv} à {heure_rdv}. En cas d'empêchement, prévenez-nous 24h avant. {nom_medecin}`
     }
   },
   resultat: {
@@ -67,10 +80,10 @@ Vos résultats d'examens sont maintenant disponibles.
 Je vous invite à prendre rendez-vous pour en discuter ensemble si vous le souhaitez.
 
 Cordialement,
-Dr {nom_medecin}`
+{nom_medecin}`
     },
     sms: {
-      content: `Bonjour {prenom}, vos résultats d'examens sont disponibles. N'hésitez pas à prendre RDV pour en discuter. Dr {nom_medecin}`
+      content: `Bonjour {prenom}, vos résultats d'examens sont disponibles. N'hésitez pas à prendre RDV pour en discuter. {nom_medecin}`
     }
   },
   prescription: {
@@ -83,10 +96,10 @@ Votre ordonnance est prête et peut être récupérée au cabinet ou envoyée di
 N'hésitez pas à me contacter si vous avez des questions sur votre traitement.
 
 Cordialement,
-Dr {nom_medecin}`
+{nom_medecin}`
     },
     sms: {
-      content: `Bonjour {prenom}, votre ordonnance est prête. Vous pouvez la récupérer au cabinet. Dr {nom_medecin}`
+      content: `Bonjour {prenom}, votre ordonnance est prête. Vous pouvez la récupérer au cabinet. {nom_medecin}`
     }
   },
   suivi: {
@@ -101,10 +114,10 @@ Comment vous sentez-vous ? Votre traitement se passe-t-il bien ?
 N'hésitez pas à me recontacter ou à prendre rendez-vous si nécessaire.
 
 Cordialement,
-Dr {nom_medecin}`
+{nom_medecin}`
     },
     sms: {
-      content: `Bonjour {prenom}, comment vous sentez-vous depuis notre dernière consultation ? N'hésitez pas à me recontacter. Dr {nom_medecin}`
+      content: `Bonjour {prenom}, comment vous sentez-vous depuis notre dernière consultation ? N'hésitez pas à me recontacter. {nom_medecin}`
     }
   },
   personnalise: {
@@ -142,11 +155,11 @@ export default function SendMessageModal({
   const { data: upcomingRdv = [] } = useQuery({
     queryKey: ['upcomingRdv', patient.id],
     queryFn: async () => {
-      const rdvs = await base44.entities.RendezVous.filter({
-        patient_id: patient.id,
-        statut: 'Planifié'
-      });
-      return rdvs.filter(r => new Date(r.date) >= new Date());
+      const rdvs = await base44.entities.RendezVous.filter({ patient_id: patient.id });
+      const aujourdhui = format(new Date(), 'yyyy-MM-dd');
+      return rdvs
+        .filter(r => r.date >= aujourdhui && ['Planifié', 'Confirmé'].includes(r.statut || 'Planifié'))
+        .sort((a, b) => `${a.date}${a.heure_debut}`.localeCompare(`${b.date}${b.heure_debut}`));
     },
     enabled: isOpen && category === 'rappel_rdv'
   });
@@ -157,17 +170,27 @@ export default function SendMessageModal({
     queryFn: () => base44.auth.me()
   });
 
-  // Appliquer le template quand la catégorie change
+  const selectedRdv = upcomingRdv.find(r => r.id === selectedRdvId);
+  const dateRdv = formatDateRdv(selectedRdv?.date, 'EEEE d MMMM yyyy');
+  const heureRdv = selectedRdv?.heure_debut || '';
+  const prenom = patient.name?.[0]?.given?.[0] || patientName || '';
+  const nomMedecin = signature(currentUser?.full_name);
+  const adresseCabinet = currentUser?.adresse_cabinet || '';
+
+  // Appliquer le template quand la catégorie change. Les dépendances sont des valeurs
+  // simples : un rafraîchissement des données n'écrase pas le texte en cours de saisie.
   useEffect(() => {
-    if (category && MESSAGE_TEMPLATES[category]) {
+    if (isOpen && category && MESSAGE_TEMPLATES[category]) {
       const template = MESSAGE_TEMPLATES[category][type] || MESSAGE_TEMPLATES[category].email;
       
       // Remplacer les variables
       let processedContent = template.content || '';
       let processedSubject = template.subject || '';
       
-      const prenom = patient.name?.[0]?.given?.[0] || 'Patient';
-      const nomMedecin = currentUser?.full_name || 'Votre médecin';
+      // Sans adresse au profil, la ligne disparaît plutôt que d'afficher la variable.
+      processedContent = adresseCabinet
+        ? processedContent.replace(/{adresse_cabinet}/g, adresseCabinet)
+        : processedContent.replace(/Adresse du cabinet : {adresse_cabinet}\n\n/g, '');
       
       processedContent = processedContent
         .replace(/{prenom}/g, prenom)
@@ -178,14 +201,10 @@ export default function SendMessageModal({
         .replace(/{nom_medecin}/g, nomMedecin);
       
       // Si un RDV est sélectionné, remplacer les variables de RDV
-      if (selectedRdvId && upcomingRdv.length > 0) {
-        const rdv = upcomingRdv.find(r => r.id === selectedRdvId);
-        if (rdv) {
-          const dateRdv = format(new Date(rdv.date), 'EEEE d MMMM yyyy', { locale: fr });
-          processedContent = processedContent
-            .replace(/{date_rdv}/g, dateRdv)
-            .replace(/{heure_rdv}/g, rdv.heure_debut || '');
-        }
+      if (dateRdv) {
+        processedContent = processedContent
+          .replace(/{date_rdv}/g, dateRdv)
+          .replace(/{heure_rdv}/g, heureRdv);
       }
       
       setContent(processedContent);
@@ -193,7 +212,7 @@ export default function SendMessageModal({
         setSubject(processedSubject);
       }
     }
-  }, [category, type, selectedRdvId, patient, currentUser, upcomingRdv]);
+  }, [isOpen, category, type, dateRdv, heureRdv, prenom, nomMedecin, adresseCabinet]);
 
   // Reset quand le modal s'ouvre
   useEffect(() => {
@@ -213,12 +232,12 @@ export default function SendMessageModal({
         patient_name: patientName,
         type: messageData.type,
         category: messageData.category,
-        subject: messageData.subject,
+        subject: messageData.type === 'email' ? messageData.subject : undefined,
         content: messageData.content,
-        recipient_email: messageData.type === 'email' ? patientEmail : null,
-        recipient_phone: messageData.type === 'sms' ? patientPhone : null,
+        recipient_email: messageData.type === 'email' ? patientEmail : undefined,
+        recipient_phone: messageData.type === 'sms' ? patientPhone : undefined,
         status: 'pending',
-        related_rdv_id: selectedRdvId || null,
+        related_rdv_id: (messageData.category === 'rappel_rdv' && selectedRdvId) || undefined,
         medecin_email: currentUser?.email
       });
 
@@ -230,37 +249,30 @@ export default function SendMessageModal({
             subject: messageData.subject,
             body: messageData.content
           });
-          
-          // Mettre à jour le statut
-          await base44.entities.PatientCommunication.update(communication.id, {
-            status: 'sent',
-            sent_at: new Date().toISOString()
-          });
         } catch (error) {
           await base44.entities.PatientCommunication.update(communication.id, {
             status: 'failed',
             error_message: error.message || 'Erreur lors de l\'envoi'
-          });
+          }).catch(() => {});
           throw error;
         }
-      } else if (messageData.type === 'sms') {
-        // Pour les SMS, on marque comme "sent" (simulation - à intégrer avec un service SMS réel)
+        // Hors du bloc précédent : l'email est parti, un échec ici n'est pas un échec d'envoi.
         await base44.entities.PatientCommunication.update(communication.id, {
           status: 'sent',
           sent_at: new Date().toISOString()
-        });
+        }).catch(() => toast.warning('Email envoyé, mais son statut n\'a pas pu être mis à jour.'));
       }
+      // SMS : aucun service n'est raccordé, le message reste « pending ».
 
       return communication;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['communications', patient.id] });
-      toast.success(type === 'email' ? 'Email envoyé avec succès' : 'SMS envoyé avec succès');
+    onSuccess: (_, messageData) => {
+      if (messageData.type === 'email') toast.success('Email envoyé');
+      else toast.warning('SMS enregistré mais non envoyé : aucun service SMS n\'est configuré.');
       onClose();
     },
-    onError: (error) => {
-      toast.error(`Erreur d'envoi: ${error.message}`);
-    }
+    onError: (error) => handleError(error, 'Envoi du message'),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['communications', patient.id] })
   });
 
   const handleSend = () => {
@@ -270,6 +282,12 @@ export default function SendMessageModal({
     }
     if (type === 'email' && !subject.trim()) {
       toast.error('Le sujet est requis pour un email');
+      return;
+    }
+    if (/{[a-z_]+}/.test(`${content} ${type === 'email' ? subject : ''}`)) {
+      toast.error(category === 'rappel_rdv' && !selectedRdv
+        ? 'Sélectionnez le rendez-vous concerné, ou remplacez les champs entre accolades.'
+        : 'Remplacez les champs entre accolades avant l\'envoi.');
       return;
     }
 
@@ -285,7 +303,7 @@ export default function SendMessageModal({
   const hasRecipient = !!recipient;
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -325,6 +343,15 @@ export default function SendMessageModal({
             </Alert>
           )}
 
+          {type === 'sms' && (
+            <Alert className="bg-orange-50 border-orange-200">
+              <AlertTriangle className="w-4 h-4 text-orange-600" />
+              <AlertDescription className="text-orange-900">
+                Aucun service SMS n'est configuré : le message sera enregistré dans l'historique, sans être envoyé.
+              </AlertDescription>
+            </Alert>
+          )}
+
           {/* Destinataire */}
           <div>
             <Label className="text-sm text-muted-foreground">Destinataire</Label>
@@ -354,6 +381,10 @@ export default function SendMessageModal({
             </Select>
           </div>
 
+          {category === 'rappel_rdv' && upcomingRdv.length === 0 && (
+            <p className="text-sm text-muted-foreground">Aucun rendez-vous à venir pour ce patient.</p>
+          )}
+
           {/* Sélection RDV pour rappels */}
           {category === 'rappel_rdv' && upcomingRdv.length > 0 && (
             <div className="space-y-2">
@@ -365,7 +396,7 @@ export default function SendMessageModal({
                 <SelectContent>
                   {upcomingRdv.map((rdv) => (
                     <SelectItem key={rdv.id} value={rdv.id}>
-                      {format(new Date(rdv.date), 'dd/MM/yyyy', { locale: fr })} à {rdv.heure_debut} - {rdv.type_consultation}
+                      {formatDateRdv(rdv.date, 'dd/MM/yyyy')} à {rdv.heure_debut} - {rdv.type_consultation}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -376,8 +407,9 @@ export default function SendMessageModal({
           {/* Sujet (email uniquement) */}
           {type === 'email' && (
             <div className="space-y-2">
-              <Label>Sujet</Label>
+              <Label htmlFor="com-sujet">Sujet</Label>
               <Input
+                id="com-sujet"
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
                 placeholder="Sujet de l'email..."
@@ -387,8 +419,9 @@ export default function SendMessageModal({
 
           {/* Contenu */}
           <div className="space-y-2">
-            <Label>Message</Label>
+            <Label htmlFor="com-message">Message</Label>
             <Textarea
+              id="com-message"
               value={content}
               onChange={(e) => setContent(e.target.value)}
               placeholder="Votre message..."
@@ -419,7 +452,7 @@ export default function SendMessageModal({
             ) : (
               <>
                 <Send className="w-4 h-4 mr-2" />
-                Envoyer
+                {type === 'sms' ? 'Enregistrer sans envoyer' : 'Envoyer'}
               </>
             )}
           </Button>

@@ -1,12 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Separator } from '@/components/ui/separator';
@@ -15,7 +13,6 @@ import {
   VideoOff,
   Mic,
   MicOff,
-  Phone,
   PhoneOff,
   MessageSquare,
   FileText,
@@ -28,14 +25,10 @@ import {
   Minimize,
   Send,
   Save,
-  Loader2,
-  AlertTriangle,
-  CheckCircle2,
-  Camera
+  Loader2
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { format, differenceInMinutes } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { format } from 'date-fns';
 
 export default function VideoConsultationRoom({ session, patient, onEnd }) {
   const queryClient = useQueryClient();

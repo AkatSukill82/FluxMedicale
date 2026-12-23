@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { 
   Bell, Check, Users, X, Calendar, Pill, FlaskConical, 
   Syringe, MessageSquare, FileText, AlertTriangle, Clock,
-  CheckCircle2, Archive, Trash2, Filter, Search, Mail,
+  CheckCircle2, Archive, Trash2, Search, Mail,
   MailOpen, RefreshCw
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -31,7 +31,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { format, formatDistanceToNow, subDays, isAfter } from 'date-fns';
+import { formatDistanceToNow, subDays, isAfter } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { useNavigate } from 'react-router-dom';
 import { createPageUrl } from '@/utils';

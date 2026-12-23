@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, Lightbulb, FileText, Wrench, Info } from 'lucide-react';
+import { AlertTriangle, Lightbulb, FileText } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 
 const ERROR_RESOLUTIONS = {

@@ -1,6 +1,4 @@
 import React, { useState } from 'react';
-import { base44 } from '@/api/base44Client';
-import { useQuery } from '@tanstack/react-query';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -16,6 +14,9 @@ import PediatricGrowthCharts from '../../clinical/PediatricGrowthCharts';
 import PrescriptionRenewalPanel from '../../prescriptions/PrescriptionRenewalPanel';
 import { differenceInYears } from 'date-fns';
 import { useOfflineConsultations } from '../../offline/useOfflineData';
+import { useQuery } from '@tanstack/react-query';
+import { base44 } from '@/api/base44Client';
+import { usePermissions, PERMISSIONS } from '../../auth/RBACGuard';
 
 export default function ConsultationTab({ patient }) {
   const { t, locale } = useI18n();
@@ -23,7 +24,13 @@ export default function ConsultationTab({ patient }) {
   const [selectedConsultation, setSelectedConsultation] = useState(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
 
-  const { data: consultations = [], isLoading, meta } = useOfflineConsultations(patient?.id);
+  const { data: currentUser } = useQuery({
+    queryKey: ['currentUser'],
+    queryFn: () => base44.auth.me()
+  });
+  const canCreate = usePermissions(currentUser).hasPermission(PERMISSIONS.CREATE_CONSULTATIONS);
+
+  const { data: consultations = [], isLoading, isError } = useOfflineConsultations(patient?.id);
 
   if (isLoading) {
     return <div className="flex justify-center p-8"><Loader2 className="animate-spin" /></div>;
@@ -43,25 +50,25 @@ export default function ConsultationTab({ patient }) {
           {selectedConsultation.anamnese && (
             <div>
               <p className="text-sm text-muted-foreground">{t('consultation.anamnesis')}</p>
-              <p>{selectedConsultation.anamnese}</p>
+              <p className="whitespace-pre-wrap">{selectedConsultation.anamnese}</p>
             </div>
           )}
           {selectedConsultation.examen_clinique && (
             <div>
               <p className="text-sm text-muted-foreground">{t('consultation.clinicalExam')}</p>
-              <p>{selectedConsultation.examen_clinique}</p>
+              <p className="whitespace-pre-wrap">{selectedConsultation.examen_clinique}</p>
             </div>
           )}
           {selectedConsultation.diagnostic && (
             <div>
               <p className="text-sm text-muted-foreground">{t('consultation.diagnostic')}</p>
-              <p className="font-medium">{selectedConsultation.diagnostic}</p>
+              <p className="font-medium whitespace-pre-wrap">{selectedConsultation.diagnostic}</p>
             </div>
           )}
           {selectedConsultation.prescriptions && (
             <div>
               <p className="text-sm text-muted-foreground">{t('consultation.prescriptions')}</p>
-              <p>{selectedConsultation.prescriptions}</p>
+              <p className="whitespace-pre-wrap">{selectedConsultation.prescriptions}</p>
             </div>
           )}
           <Button onClick={() => setSelectedConsultation(null)}>{t('patient.back')}</Button>
@@ -73,12 +80,14 @@ export default function ConsultationTab({ patient }) {
   return (
     <div className="space-y-6">
       {/* Bouton Nouvelle Consultation en haut */}
-      <div className="flex justify-end">
-        <Button onClick={() => setIsFormOpen(true)} size="lg" className="gap-2">
-          <Plus className="w-5 h-5" />
-          {t('consultation.new')}
-        </Button>
-      </div>
+      {canCreate && (
+        <div className="flex justify-end">
+          <Button onClick={() => setIsFormOpen(true)} size="lg" className="gap-2">
+            <Plus className="w-5 h-5" />
+            {t('consultation.new')}
+          </Button>
+        </div>
+      )}
 
       {/* Courbes de croissance et constantes */}
       <GrowthChart patient={patient} />
@@ -105,7 +114,9 @@ export default function ConsultationTab({ patient }) {
       />
 
       {/* Liste des consultations */}
-      {consultations.length === 0 ? (
+      {isError ? (
+        <p className="text-center text-red-600 py-8">Impossible de charger les consultations.</p>
+      ) : consultations.length === 0 ? (
         <p className="text-center text-muted-foreground py-8">{t('consultation.none')}</p>
       ) : (
         <div className="space-y-3">

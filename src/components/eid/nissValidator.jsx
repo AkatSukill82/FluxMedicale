@@ -10,7 +10,7 @@
 export const nissValidator = {
   normalize: (niss) => {
     if (!niss) return '';
-    return niss.replace(/[.\-\s]/g, '');
+    return String(niss).replace(/[.\-\s]/g, '');
   },
 
   validate: (niss) => {
@@ -60,7 +60,8 @@ export const nissValidator = {
     const fullYear = born2000 ? 2000 + yy : 1900 + yy;
 
     const date = new Date(fullYear, mm - 1, dd);
-    if (isNaN(date.getTime())) return null;
+    // Rejette les dates inexistantes (31/02…) que Date reporte au mois suivant
+    if (isNaN(date.getTime()) || date.getMonth() !== mm - 1 || date.getDate() !== dd) return null;
     return date;
   },
 

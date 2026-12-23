@@ -7,16 +7,13 @@ import { Button } from '@/components/ui/button';
 import {
   Calendar,
   Euro,
-  Bell,
-  Clock,
-  AlertTriangle,
   CheckCircle,
   MessageSquare,
   TrendingUp,
   Pill,
   FileText
 } from 'lucide-react';
-import { format, formatDistanceToNow, isPast, isFuture, isToday } from 'date-fns';
+import { format, formatDistanceToNow, isPast, isFuture } from 'date-fns';
 import { fr } from 'date-fns/locale';
 
 export default function PatientDashboardSummary({ patient, onNavigate }) {

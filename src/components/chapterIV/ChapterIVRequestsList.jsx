@@ -1,6 +1,7 @@
+import { base44 } from '@/api/base44Client';
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -19,7 +20,6 @@ import {
 } from 'lucide-react';
 import { format, differenceInDays } from 'date-fns';
 import { fr } from 'date-fns/locale';
-import { myCareNetChapter4 } from '@/functions/myCareNetChapter4';
 
 const STATUS_CONFIG = {
   DRAFT: { label: 'Brouillon', color: 'bg-slate-100 text-slate-800', icon: FileText },
@@ -37,7 +37,7 @@ export default function ChapterIVRequestsList({ patient, onCreateNew }) {
   const { data, isLoading, refetch } = useQuery({
     queryKey: ['chapter4-requests', patient?.id, statusFilter],
     queryFn: async () => {
-      const response = await myCareNetChapter4({
+      const response = await base44.functions.invoke('myCareNetChapter4', {
         action: 'list_requests',
         patient_id: patient.id,
         status_filter: statusFilter

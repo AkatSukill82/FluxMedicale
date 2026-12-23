@@ -1,5 +1,9 @@
 // Protocoles de soins guidés par pathologie pour la médecine générale belge
 
+// Critère coté : `options` liste les valeurs possibles. Un critère sans `options`
+// est une case à cocher qui vaut `points`.
+const scale = (min, max) => Array.from({ length: max - min + 1 }, (_, i) => ({ value: min + i, label: String(min + i) }));
+
 export const CARE_PROTOCOLS = [
   // ===== INFECTIOLOGIE =====
   {
@@ -95,10 +99,17 @@ export const CARE_PROTOCOLS = [
           { label: 'Absence de toux', points: 1 },
           { label: 'Adénopathies cervicales antérieures sensibles', points: 1 },
           { label: 'Atteinte amygdalienne (exsudat/gonflement)', points: 1 },
-          { label: 'Âge 3-14 ans (+1) / 15-44 ans (0) / ≥45 ans (-1)', points: 0 }
+          {
+            label: 'Âge',
+            options: [
+              { value: 1, label: '3-14 ans (+1)' },
+              { value: 0, label: '15-44 ans (0)' },
+              { value: -1, label: '45 ans et plus (-1)' }
+            ]
+          }
         ],
         interpretation: [
-          { range: [0, 1], text: 'Risque faible SGA (< 10%). Pas de TDR ni antibiotique.', color: 'green' },
+          { range: [-1, 1], text: 'Risque faible SGA (< 10%). Pas de TDR ni antibiotique.', color: 'green' },
           { range: [2, 3], text: 'Risque intermédiaire. TDR recommandé.', color: 'yellow' },
           { range: [4, 5], text: 'Risque élevé SGA (> 50%). TDR ou antibiothérapie directe.', color: 'red' }
         ]
@@ -366,11 +377,11 @@ export const CARE_PROTOCOLS = [
         type: 'score',
         scoreName: 'ACT',
         criteria: [
-          { label: 'Gêne dans les activités (1-5)', points: 0 },
-          { label: 'Essoufflement (1-5)', points: 0 },
-          { label: 'Réveils nocturnes (1-5)', points: 0 },
-          { label: 'Utilisation du bronchodilatateur de secours (1-5)', points: 0 },
-          { label: 'Auto-évaluation du contrôle (1-5)', points: 0 }
+          { label: 'Gêne dans les activités', options: scale(1, 5) },
+          { label: 'Essoufflement', options: scale(1, 5) },
+          { label: 'Réveils nocturnes', options: scale(1, 5) },
+          { label: 'Utilisation du bronchodilatateur de secours', options: scale(1, 5) },
+          { label: 'Auto-évaluation du contrôle', options: scale(1, 5) }
         ],
         interpretation: [
           { range: [5, 19], text: 'Asthme non contrôlé. Renforcer le traitement de fond.', color: 'red' },
@@ -549,15 +560,19 @@ export const CARE_PROTOCOLS = [
         type: 'score',
         scoreName: 'PHQ-9 simplifié',
         criteria: [
-          { label: 'Peu d\'intérêt ou de plaisir (0-3)', points: 0 },
-          { label: 'Humeur triste, déprimée (0-3)', points: 0 },
-          { label: 'Troubles du sommeil (0-3)', points: 0 },
-          { label: 'Fatigue, perte d\'énergie (0-3)', points: 0 },
-          { label: 'Appétit modifié (0-3)', points: 0 },
-          { label: 'Dévalorisation, culpabilité (0-3)', points: 0 },
-          { label: 'Difficultés de concentration (0-3)', points: 0 },
-          { label: 'Ralentissement ou agitation (0-3)', points: 0 },
-          { label: 'Idées suicidaires (0-3)', points: 0 }
+          { label: 'Peu d\'intérêt ou de plaisir', options: scale(0, 3) },
+          { label: 'Humeur triste, déprimée', options: scale(0, 3) },
+          { label: 'Troubles du sommeil', options: scale(0, 3) },
+          { label: 'Fatigue, perte d\'énergie', options: scale(0, 3) },
+          { label: 'Appétit modifié', options: scale(0, 3) },
+          { label: 'Dévalorisation, culpabilité', options: scale(0, 3) },
+          { label: 'Difficultés de concentration', options: scale(0, 3) },
+          { label: 'Ralentissement ou agitation', options: scale(0, 3) },
+          {
+            label: 'Idées suicidaires',
+            options: scale(0, 3),
+            warning: 'Idées suicidaires signalées : évaluez le risque suicidaire, quel que soit le score total.'
+          }
         ],
         interpretation: [
           { range: [0, 4], text: 'Pas de dépression significative', color: 'green' },
@@ -617,11 +632,11 @@ export const CARE_PROTOCOLS = [
         type: 'score',
         scoreName: 'Score de déshydratation',
         criteria: [
-          { label: 'Aspect général (0=normal, 1=agité, 2=léthargique)', points: 0 },
-          { label: 'Yeux (0=normaux, 1=légèrement creux, 2=très creux)', points: 0 },
-          { label: 'Muqueuses (0=humides, 1=collantes, 2=sèches)', points: 0 },
-          { label: 'Larmes (0=présentes, 1=diminuées, 2=absentes)', points: 0 },
-          { label: 'Pli cutané (0=normal, 1=ralenti, 2=persistant)', points: 0 }
+          { label: 'Aspect général', options: [{ value: 0, label: '0 - normal' }, { value: 1, label: '1 - agité' }, { value: 2, label: '2 - léthargique' }] },
+          { label: 'Yeux', options: [{ value: 0, label: '0 - normaux' }, { value: 1, label: '1 - légèrement creux' }, { value: 2, label: '2 - très creux' }] },
+          { label: 'Muqueuses', options: [{ value: 0, label: '0 - humides' }, { value: 1, label: '1 - collantes' }, { value: 2, label: '2 - sèches' }] },
+          { label: 'Larmes', options: [{ value: 0, label: '0 - présentes' }, { value: 1, label: '1 - diminuées' }, { value: 2, label: '2 - absentes' }] },
+          { label: 'Pli cutané', options: [{ value: 0, label: '0 - normal' }, { value: 1, label: '1 - ralenti' }, { value: 2, label: '2 - persistant' }] }
         ],
         interpretation: [
           { range: [0, 2], text: 'Pas de déshydratation significative. Réhydratation orale.', color: 'green' },

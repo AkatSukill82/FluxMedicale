@@ -1,14 +1,13 @@
 import React, { useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { Settings2, Plus, Eye, EyeOff, GripVertical, Trash2, Save } from 'lucide-react';
+import { Settings2, Plus, Eye, EyeOff, Trash2 } from 'lucide-react';
 
 // Analyses prédéfinies disponibles
 export const PREDEFINED_ANALYSES = [
@@ -44,10 +43,15 @@ export default function AnalysisSelector({ selectedAnalyses, onSelectionChange, 
     }
   };
 
+  // La métrique par tranche d'âge n'utilise pas de terme de recherche.
+  const rechercheRequise = newCustom.type !== 'age_group_metric';
+  const complete = !!newCustom.name.trim() && !!newCustom.type &&
+    (rechercheRequise ? !!newCustom.searchTerm.trim() : !!(newCustom.ageMin || newCustom.ageMax));
+
   const addCustomAnalysis = () => {
-    if (!newCustom.name || !newCustom.type || !newCustom.searchTerm) return;
+    if (!complete) return;
     const id = 'custom_' + Date.now();
-    const analysis = { ...newCustom, id };
+    const analysis = { ...newCustom, searchTerm: rechercheRequise ? newCustom.searchTerm.trim() : '', id };
     onCustomAnalysesChange([...customAnalyses, analysis]);
     onSelectionChange([...selectedAnalyses, id]);
     setNewCustom({ name: '', type: '', description: '', searchTerm: '', ageMin: '', ageMax: '', gender: '' });
@@ -121,10 +125,11 @@ export default function AnalysisSelector({ selectedAnalyses, onSelectionChange, 
                         <div className="flex-1">
                           <p className="text-sm font-medium">{analysis.name}</p>
                           <p className="text-xs text-muted-foreground">
-                            {CUSTOM_ANALYSIS_TYPES.find(t => t.value === analysis.type)?.label} — "{analysis.searchTerm}"
+                            {CUSTOM_ANALYSIS_TYPES.find(t => t.value === analysis.type)?.label}
+                            {analysis.searchTerm ? ` : "${analysis.searchTerm}"` : ''}
                           </p>
                         </div>
-                        <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={() => removeCustomAnalysis(analysis.id)}>
+                        <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" aria-label={`Supprimer l'analyse ${analysis.name}`} onClick={() => removeCustomAnalysis(analysis.id)}>
                           <Trash2 className="w-3 h-3" />
                         </Button>
                       </div>
@@ -168,7 +173,7 @@ export default function AnalysisSelector({ selectedAnalyses, onSelectionChange, 
                 </SelectContent>
               </Select>
             </div>
-            <div>
+            {rechercheRequise && <div>
               <Label>Terme de recherche</Label>
               <Input
                 placeholder={newCustom.type === 'vaccination_coverage' ? 'Ex: GRIPPE, COVID, TETANOS...' :
@@ -179,7 +184,7 @@ export default function AnalysisSelector({ selectedAnalyses, onSelectionChange, 
                 value={newCustom.searchTerm}
                 onChange={e => setNewCustom({ ...newCustom, searchTerm: e.target.value })}
               />
-            </div>
+            </div>}
             <div className="grid grid-cols-3 gap-3">
               <div>
                 <Label>Âge min (optionnel)</Label>
@@ -208,7 +213,7 @@ export default function AnalysisSelector({ selectedAnalyses, onSelectionChange, 
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowAddCustom(false)}>Annuler</Button>
-            <Button onClick={addCustomAnalysis} disabled={!newCustom.name || !newCustom.type || !newCustom.searchTerm}>
+            <Button onClick={addCustomAnalysis} disabled={!complete}>
               <Plus className="w-4 h-4 mr-1" />
               Créer l'analyse
             </Button>

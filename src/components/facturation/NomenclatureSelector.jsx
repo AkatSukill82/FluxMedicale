@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -9,85 +9,97 @@ import { Switch } from '@/components/ui/switch';
 import NomenSearch from '../nomenclature/NomenSearch';
 import { useI18n } from '../i18n/i18nContext';
 import AssurabilityChecker from './AssurabilityChecker';
+import { centsToInput, eurosToCents, getCodeAmounts } from './invoiceUtils';
 
+/** Champ en euros, valeur en centimes ; la frappe n'est pas reformatée en cours de saisie. */
+function PriceInput({ cents, onCommit, label }) {
+  const [text, setText] = useState(centsToInput(cents));
+
+  useEffect(() => {
+    setText(prev => (eurosToCents(prev) === cents ? prev : centsToInput(cents)));
+  }, [cents]);
+
+  return (
+    <div>
+      <Label className="text-xs text-muted-foreground mb-1 block">{label}</Label>
+      <Input
+        type="number"
+        step="0.01"
+        min="0"
+        aria-label={label}
+        value={text}
+        onChange={(e) => {
+          setText(e.target.value);
+          onCommit(Math.max(0, eurosToCents(e.target.value)));
+        }}
+        className="h-8 bg-white"
+      />
+    </div>
+  );
+}
+
+/**
+ * Quantité et prix personnalisés sont portés par chaque code sélectionné
+ * (`quantity`, `custom`) : la facture créée par le parent correspond ainsi
+ * exactement aux totaux affichés ici. `onCodesChange` est un setter d'état.
+ */
 export default function NomenclatureSelector({ selectedCodes, onCodesChange, mutuelle, patient }) {
   const { locale } = useI18n();
-  const [quantities, setQuantities] = useState({});
   const [useCustomPrices, setUseCustomPrices] = useState(false);
-  const [customPrices, setCustomPrices] = useState({});
+  const conventioned = mutuelle?.conventioned !== false;
+
+  const updateCode = (codeId, update) =>
+    onCodesChange(codes => codes.map(c => (c.id === codeId ? { ...c, ...update(c) } : c)));
 
   const handleAddCode = (code) => {
-    onCodesChange([...selectedCodes, code]);
-    setQuantities({ ...quantities, [code.id]: 1 });
+    onCodesChange(codes => [...codes, { ...code, quantity: 1 }]);
   };
 
   const handleRemoveCode = (codeId) => {
-    onCodesChange(selectedCodes.filter(c => c.id !== codeId));
-    const newQuantities = { ...quantities };
-    delete newQuantities[codeId];
-    setQuantities(newQuantities);
+    onCodesChange(codes => codes.filter(c => c.id !== codeId));
   };
 
   const handleQuantityChange = (codeId, quantity) => {
-    const qty = parseInt(quantity) || 1;
-    setQuantities({ ...quantities, [codeId]: qty });
+    updateCode(codeId, () => ({ quantity: Math.min(99, Math.max(1, parseInt(quantity) || 1)) }));
   };
 
-  const handleCustomPriceChange = (codeId, field, value) => {
-    const numValue = parseInt(value) || 0;
-    setCustomPrices({
-      ...customPrices,
-      [codeId]: {
-        ...customPrices[codeId],
-        [field]: numValue
-      }
+  // Modifier un montant ajuste les autres : honoraire = remboursé + ticket modérateur.
+  const handleCustomPriceChange = (codeId, field, cents) => {
+    updateCode(codeId, (code) => {
+      const { honorarium, reimbursed } = getCodeAmounts(code, conventioned);
+      if (field === 'honorarium') return { custom: { honorarium: cents, reimbursed: Math.min(reimbursed, cents) } };
+      const value = Math.min(cents, honorarium);
+      return { custom: { honorarium, reimbursed: field === 'reimbursed' ? value : honorarium - value } };
     });
   };
 
-  const handlePriceCorrection = (codeId, correctedPrices) => {
-    setCustomPrices({
-      ...customPrices,
-      [codeId]: correctedPrices
-    });
+  const handlePriceCorrection = (codeId, { honorarium, reimbursed }) => {
+    updateCode(codeId, () => ({ custom: { honorarium, reimbursed } }));
   };
 
-  const calculateTotals = () => {
-    let totalHonorarium = 0;
-    let totalReimbursed = 0;
-    let totalPatientShare = 0;
-
-    selectedCodes.forEach(code => {
-      const qty = quantities[code.id] || 1;
-      
-      if (useCustomPrices && customPrices[code.id]) {
-        const custom = customPrices[code.id];
-        totalHonorarium += (custom.honorarium || code.honorarium || 0) * qty;
-        totalReimbursed += (custom.reimbursed || code.reimbursed || 0) * qty;
-        totalPatientShare += (custom.patient_share || code.patient_share || 0) * qty;
-      } else {
-        totalHonorarium += (code.honorarium || 0) * qty;
-        totalReimbursed += (code.reimbursed || 0) * qty;
-        totalPatientShare += (code.patient_share || 0) * qty;
-      }
-    });
-
-    return { totalHonorarium, totalReimbursed, totalPatientShare };
+  const handleToggleCustomPrices = (enabled) => {
+    setUseCustomPrices(enabled);
+    if (!enabled) onCodesChange(codes => codes.map(c => ({ ...c, custom: undefined })));
   };
 
-  const { totalHonorarium, totalReimbursed, totalPatientShare } = calculateTotals();
+  const customPrices = Object.fromEntries(
+    selectedCodes.filter(c => c.custom).map(c => [c.id, getCodeAmounts(c, conventioned)])
+  );
+
+  const { totalHonorarium, totalReimbursed, totalPatientShare } = selectedCodes.reduce((totals, code) => {
+    const amounts = getCodeAmounts(code, conventioned);
+    return {
+      totalHonorarium: totals.totalHonorarium + amounts.honorarium * amounts.quantity,
+      totalReimbursed: totals.totalReimbursed + amounts.reimbursed * amounts.quantity,
+      totalPatientShare: totals.totalPatientShare + amounts.patient_share * amounts.quantity
+    };
+  }, { totalHonorarium: 0, totalReimbursed: 0, totalPatientShare: 0 });
 
   const formatAmount = (cents) => {
     if (!cents) return '0,00 €';
     return `${(cents / 100).toFixed(2).replace('.', ',')} €`;
   };
 
-  // Calcul du remboursement réel selon mutuelle
-  const getActualReimbursement = (code) => {
-    // Si mutuelle conventionnée, remboursement standard
-    // Sinon, remboursement réduit (généralement 75% du remboursement standard)
-    const isConventioned = mutuelle?.conventioned !== false;
-    return isConventioned ? code.reimbursed : Math.floor(code.reimbursed * 0.75);
-  };
 
   return (
     <div className="space-y-4">
@@ -102,13 +114,14 @@ export default function NomenclatureSelector({ selectedCodes, onCodesChange, mut
         <div className="flex items-center justify-between p-3 bg-slate-50 rounded-lg border">
           <div className="flex items-center gap-2">
             <Edit2 className="w-4 h-4 text-slate-600" />
-            <Label className="text-sm font-medium cursor-pointer">
+            <Label htmlFor="custom-prices" className="text-sm font-medium cursor-pointer">
               Utiliser des prix personnalisés
             </Label>
           </div>
           <Switch
+            id="custom-prices"
             checked={useCustomPrices}
-            onCheckedChange={setUseCustomPrices}
+            onCheckedChange={handleToggleCustomPrices}
           />
         </div>
       )}
@@ -117,10 +130,8 @@ export default function NomenclatureSelector({ selectedCodes, onCodesChange, mut
         <div className="space-y-3">
           <Label className="text-sm font-semibold">Prestations sélectionnées</Label>
           {selectedCodes.map(code => {
-            const title = locale === 'nl' ? code.title_nl : code.title_fr;
-            const actualReimbursed = getActualReimbursement(code);
-            const actualPatientShare = code.honorarium - actualReimbursed;
-            const qty = quantities[code.id] || 1;
+            const title = (locale === 'nl' && code.title_nl) || code.title_fr;
+            const { quantity: qty, honorarium, reimbursed, patient_share } = getCodeAmounts(code, conventioned);
 
             return (
               <Card key={code.id} className="p-4">
@@ -139,7 +150,7 @@ export default function NomenclatureSelector({ selectedCodes, onCodesChange, mut
                           Prix personnalisé
                         </Badge>
                       )}
-                      {!code.tiers_payant_allowed && (
+                      {code.tiers_payant_allowed === false && (
                         <Badge variant="destructive" className="text-xs">
                           <AlertCircle className="w-3 h-3 mr-1" />
                           Pas de tiers payant
@@ -150,55 +161,40 @@ export default function NomenclatureSelector({ selectedCodes, onCodesChange, mut
                     
                     {useCustomPrices ? (
                       <div className="grid grid-cols-3 gap-2 text-xs mt-2">
-                        <div>
-                          <Label className="text-xs text-muted-foreground mb-1 block">Honoraire (€)</Label>
-                          <Input
-                            type="number"
-                            step="0.01"
-                            value={((customPrices[code.id]?.honorarium || code.honorarium) / 100).toFixed(2)}
-                            onChange={(e) => handleCustomPriceChange(code.id, 'honorarium', Math.round(parseFloat(e.target.value) * 100))}
-                            className="h-8 bg-white"
-                          />
-                        </div>
-                        <div>
-                          <Label className="text-xs text-muted-foreground mb-1 block">Remboursé (€)</Label>
-                          <Input
-                            type="number"
-                            step="0.01"
-                            value={((customPrices[code.id]?.reimbursed || actualReimbursed) / 100).toFixed(2)}
-                            onChange={(e) => handleCustomPriceChange(code.id, 'reimbursed', Math.round(parseFloat(e.target.value) * 100))}
-                            className="h-8 bg-white"
-                          />
-                        </div>
-                        <div>
-                          <Label className="text-xs text-muted-foreground mb-1 block">Ticket mod. (€)</Label>
-                          <Input
-                            type="number"
-                            step="0.01"
-                            value={((customPrices[code.id]?.patient_share || actualPatientShare) / 100).toFixed(2)}
-                            onChange={(e) => handleCustomPriceChange(code.id, 'patient_share', Math.round(parseFloat(e.target.value) * 100))}
-                            className="h-8 bg-white"
-                          />
-                        </div>
+                        <PriceInput
+                          label="Honoraire (€)"
+                          cents={honorarium}
+                          onCommit={(cents) => handleCustomPriceChange(code.id, 'honorarium', cents)}
+                        />
+                        <PriceInput
+                          label="Remboursé (€)"
+                          cents={reimbursed}
+                          onCommit={(cents) => handleCustomPriceChange(code.id, 'reimbursed', cents)}
+                        />
+                        <PriceInput
+                          label="Ticket mod. (€)"
+                          cents={patient_share}
+                          onCommit={(cents) => handleCustomPriceChange(code.id, 'patient_share', cents)}
+                        />
                       </div>
                     ) : (
                       <div className="grid grid-cols-3 gap-2 text-xs mt-2">
                         <div>
                           <span className="text-muted-foreground">Honoraire:</span>
                           <p className="font-semibold">
-                            {formatAmount(code.honorarium * qty)}
+                            {formatAmount(honorarium * qty)}
                           </p>
                         </div>
                         <div>
                           <span className="text-muted-foreground">Remboursé:</span>
                           <p className="font-semibold text-green-600">
-                            {formatAmount(actualReimbursed * qty)}
+                            {formatAmount(reimbursed * qty)}
                           </p>
                         </div>
                         <div>
                           <span className="text-muted-foreground">Ticket mod.:</span>
                           <p className="font-semibold text-orange-600">
-                            {formatAmount(actualPatientShare * qty)}
+                            {formatAmount(patient_share * qty)}
                           </p>
                         </div>
                       </div>
@@ -228,6 +224,7 @@ export default function NomenclatureSelector({ selectedCodes, onCodesChange, mut
                       variant="ghost"
                       size="icon"
                       onClick={() => handleRemoveCode(code.id)}
+                      aria-label={`Retirer le code ${code.code}`}
                       className="text-red-500 hover:text-red-700 hover:bg-red-50 mt-5"
                     >
                       <X className="w-4 h-4" />

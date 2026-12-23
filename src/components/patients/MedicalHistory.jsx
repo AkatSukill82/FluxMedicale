@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
-import { FileText, Pill, Activity, Calendar, ChevronRight, CreditCard, Filter, X, Edit } from 'lucide-react';
+import { FileText, Pill, Activity, Calendar, CreditCard, Filter, X, Edit } from 'lucide-react';
 import { format, isSameDay, parseISO } from 'date-fns';
 import { fr, enUS, nl } from 'date-fns/locale';
 import { useI18n } from '../i18n/i18nContext';
@@ -15,6 +15,37 @@ import ConsultationEditModal from './ConsultationEditModal';
 import InvoiceEditModal from '../facturation/InvoiceEditModal';
 import { useOfflineConsultations, useOfflinePrescriptions } from '../offline/useOfflineData';
 import { useOnlineStatus } from '../OfflineIndicator';
+import { usePermissions, PERMISSIONS } from '../auth/RBACGuard';
+
+// Formate une date en tolérant les valeurs absentes ou invalides
+const safeFormat = (value, pattern, options) => {
+  if (!value) return '';
+  const date = new Date(value);
+  return isNaN(date.getTime()) ? '' : format(date, pattern, options);
+};
+
+const INVOICE_STATUS = {
+  DRAFT: { key: 'billing.draft', color: 'bg-slate-100 text-slate-800' },
+  PENDING: { key: 'billing.pending', color: 'bg-yellow-100 text-yellow-800' },
+  NOT_SENT: { key: 'billing.notSent', color: 'bg-yellow-100 text-yellow-800' },
+  SENT: { key: 'billing.sent', color: 'bg-blue-100 text-blue-800' },
+  ACCEPTED: { key: 'billing.accepted', color: 'bg-green-100 text-green-800' },
+  REJECTED: { key: 'billing.rejected', color: 'bg-red-100 text-red-800' },
+  PAID: { key: 'billing.paid', color: 'bg-purple-100 text-purple-800' },
+  PARTIAL: { label: 'Paiement partiel', color: 'bg-orange-100 text-orange-800' },
+  ERROR: { label: 'Erreur', color: 'bg-red-100 text-red-800' },
+  ERROR_CORRECTED: { label: 'Erreur corrigée', color: 'bg-blue-100 text-blue-800' },
+  CANCELLED: { label: 'Annulée', color: 'bg-slate-100 text-slate-500' },
+  CREDIT_NOTE: { label: 'Note de crédit', color: 'bg-slate-100 text-slate-800' }
+};
+
+const PRESCRIPTION_STATUS = {
+  ACTIVE: 'Active',
+  COMPLETED: 'Terminée',
+  DISCONTINUED: 'Arrêtée',
+  ON_HOLD: 'Suspendue',
+  PENDING: 'En attente'
+};
 
 export default function MedicalHistory({ patient }) {
   const { t, locale } = useI18n();
@@ -22,7 +53,9 @@ export default function MedicalHistory({ patient }) {
   const location = useLocation();
   const isOnline = useOnlineStatus();
   const urlParams = new URLSearchParams(location.search);
-  const filterDate = urlParams.get('date');
+  // Ignorer un ?date= invalide : parseISO + format lèverait une RangeError
+  const urlDate = urlParams.get('date');
+  const filterDate = urlDate && !isNaN(parseISO(urlDate).getTime()) ? urlDate : null;
   
   const [highlightDate, setHighlightDate] = useState(filterDate);
   const highlightRef = useRef(null);
@@ -32,19 +65,23 @@ export default function MedicalHistory({ patient }) {
 
   const { data: prescriptions = [], isLoading: isLoadingPrescriptions } = useOfflinePrescriptions(patient?.id);
 
-  const { data: vitalSigns = [], isLoading: isLoadingVitals } = useQuery({
+  const { data: currentUser } = useQuery({
+    queryKey: ['currentUser'],
+    queryFn: () => base44.auth.me()
+  });
+  const { hasPermission } = usePermissions(currentUser);
+  const canEditConsultations = hasPermission(PERMISSIONS.EDIT_CONSULTATIONS);
+  const canEditInvoices = hasPermission(PERMISSIONS.EDIT_INVOICES);
+
+  const { data: vitalSigns = [], isLoading: isLoadingVitals, isError: isVitalsError } = useQuery({
     queryKey: ['vitalSigns', patient.id, isOnline ? 'online' : 'offline'],
     queryFn: async () => {
       if (!isOnline) return [];
-      try {
-        return await base44.entities.VitalSigns.filter({ patient_id: patient.id }, '-measurement_time', 50);
-      } catch {
-        return [];
-      }
+      return await base44.entities.VitalSigns.filter({ patient_id: patient.id }, '-measured_at', 50);
     }
   });
 
-  const { data: invoices = [] } = useQuery({
+  const { data: invoices = [], isLoading: isLoadingInvoices, isError: isInvoicesError } = useQuery({
     queryKey: ['patientInvoices', patient.id, isOnline ? 'online' : 'offline'],
     queryFn: async () => {
       if (!isOnline) return [];
@@ -146,9 +183,9 @@ export default function MedicalHistory({ patient }) {
                             {!isNaN(consultDate.getTime()) && format(consultDate, 'dd MMMM yyyy', { locale: dateLocale })}
                           </span>
                           <Badge variant="outline" className="text-xs">
-                            Dr. {consult.medecin_email?.split('@')[0]}
+                            {consult.medecin_email ? `Dr. ${consult.medecin_email.split('@')[0]}` : 'Médecin non renseigné'}
                           </Badge>
-                          {highlighted && <Badge className="bg-blue-600">{t('history.today')}</Badge>}
+                          {highlighted && <Badge className="bg-blue-600">{t('history.thisDay')}</Badge>}
                         </div>
                         
                         {consult.motif && (
@@ -169,15 +206,19 @@ export default function MedicalHistory({ patient }) {
                           </p>
                         )}
                       </div>
-                      <Button 
-                        variant="outline" 
-                        size="sm"
-                        className="gap-1"
-                        onClick={() => setEditingConsultation(consult)}
-                      >
-                        <Edit className="w-3 h-3" />
-                        {t('common.modify')}
-                      </Button>
+                      {canEditConsultations && (
+                        <Button 
+                          variant="outline" 
+                          size="sm"
+                          className="gap-1"
+                          onClick={() => setEditingConsultation(consult)}
+                          disabled={consult.statut === 'Verrouillee'}
+                          title={consult.statut === 'Verrouillee' ? 'Consultation verrouillée' : undefined}
+                        >
+                          <Edit className="w-3 h-3" />
+                          {t('common.modify')}
+                        </Button>
+                      )}
                     </div>
                   </CardContent>
                 </Card>
@@ -187,7 +228,9 @@ export default function MedicalHistory({ patient }) {
         </TabsContent>
 
         <TabsContent value="prescriptions" className="space-y-3 mt-4">
-          {prescriptions.length === 0 ? (
+          {isLoadingPrescriptions ? (
+            <Skeleton className="h-24 w-full" />
+          ) : prescriptions.length === 0 ? (
             <div className="text-center py-8 text-slate-500">
               <Pill className="w-12 h-12 mx-auto mb-3 opacity-30" />
               <p>{t('history.noPrescriptions')}</p>
@@ -201,18 +244,20 @@ export default function MedicalHistory({ patient }) {
                       <div className="flex items-center gap-2 mb-2">
                         <Pill className="w-4 h-4 text-green-600" />
                         <span className="font-medium">
-                          {presc.created_date && format(new Date(presc.created_date), 'dd MMM yyyy', { locale: dateLocale })}
+                          {safeFormat(presc.date_prescription || presc.created_date, 'dd MMM yyyy', { locale: dateLocale })}
                         </span>
                         <Badge className="bg-green-100 text-green-800 text-xs">
-                          {presc.status || 'Active'}
+                          {PRESCRIPTION_STATUS[presc.tracking_status] || presc.statut_recip_e || 'Active'}
                         </Badge>
                       </div>
-                      {presc.medications && (
+                      {presc.medicaments?.length > 0 && (
                         <div className="space-y-1 mt-2">
-                          {presc.medications.map((med, idx) => (
+                          {presc.medicaments.map((med, idx) => (
                             <div key={idx} className="text-sm bg-slate-50 p-2 rounded">
-                              <p className="font-medium">{med.drug_name}</p>
-                              <p className="text-slate-600 text-xs">{med.posology}</p>
+                              <p className="font-medium">{med.nom_produit || 'Médicament sans nom'}</p>
+                              <p className="text-slate-600 text-xs">
+                                {[med.posologie, med.duree_traitement, med.instructions].filter(Boolean).join(' — ')}
+                              </p>
                             </div>
                           ))}
                         </div>
@@ -226,7 +271,11 @@ export default function MedicalHistory({ patient }) {
         </TabsContent>
 
         <TabsContent value="invoices" className="space-y-3 mt-4">
-          {invoices.length === 0 ? (
+          {isInvoicesError ? (
+            <p className="text-sm text-red-600 text-center py-8">Impossible de charger les factures.</p>
+          ) : isLoadingInvoices ? (
+            <Skeleton className="h-24 w-full" />
+          ) : invoices.length === 0 ? (
             <div className="text-center py-8 text-slate-500">
               <CreditCard className="w-12 h-12 mx-auto mb-3 opacity-30" />
               <p>{t('history.noInvoices')}</p>
@@ -237,23 +286,8 @@ export default function MedicalHistory({ patient }) {
               const invoiceDate = invoice.invoice_date ? new Date(invoice.invoice_date) : null;
               
               const getStatusBadge = (status) => {
-                const styles = {
-                  DRAFT: 'bg-slate-100 text-slate-800',
-                  NOT_SENT: 'bg-yellow-100 text-yellow-800',
-                  SENT: 'bg-blue-100 text-blue-800',
-                  ACCEPTED: 'bg-green-100 text-green-800',
-                  REJECTED: 'bg-red-100 text-red-800',
-                  PAID: 'bg-purple-100 text-purple-800'
-                };
-                const labels = {
-                  DRAFT: t('billing.draft'),
-                  NOT_SENT: t('billing.sent'),
-                  SENT: t('billing.sent'),
-                  ACCEPTED: t('billing.accepted'),
-                  REJECTED: t('billing.rejected'),
-                  PAID: t('billing.paid')
-                };
-                return <Badge className={styles[status] || styles.DRAFT}>{labels[status] || status}</Badge>;
+                const config = INVOICE_STATUS[status] || INVOICE_STATUS.DRAFT;
+                return <Badge className={config.color}>{config.key ? t(config.key) : config.label}</Badge>;
               };
               
               return (
@@ -290,15 +324,17 @@ export default function MedicalHistory({ patient }) {
                           ID: {invoice.id.substring(0, 12)}...
                         </p>
                       </div>
-                      <Button 
-                        variant="outline" 
-                        size="sm"
-                        className="gap-1"
-                        onClick={() => setEditingInvoice(invoice)}
-                      >
-                        <Edit className="w-3 h-3" />
-                        {t('common.modify')}
-                      </Button>
+                      {canEditInvoices && (
+                        <Button 
+                          variant="outline" 
+                          size="sm"
+                          className="gap-1"
+                          onClick={() => setEditingInvoice(invoice)}
+                        >
+                          <Edit className="w-3 h-3" />
+                          {t('common.modify')}
+                        </Button>
+                      )}
                     </div>
                   </CardContent>
                 </Card>
@@ -308,27 +344,49 @@ export default function MedicalHistory({ patient }) {
         </TabsContent>
 
         <TabsContent value="vitals" className="space-y-3 mt-4">
-          {vitalSigns.length === 0 ? (
+          {isVitalsError ? (
+            <p className="text-sm text-red-600 text-center py-8">Impossible de charger les constantes.</p>
+          ) : isLoadingVitals ? (
+            <Skeleton className="h-24 w-full" />
+          ) : vitalSigns.length === 0 ? (
             <div className="text-center py-8 text-slate-500">
               <Activity className="w-12 h-12 mx-auto mb-3 opacity-30" />
               <p>{t('history.noVitals')}</p>
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-3">
-              {vitalSigns.slice(0, 6).map(vital => (
+              {vitalSigns.map(vital => (
                 <Card key={vital.id}>
                   <CardContent className="p-3">
                     <p className="text-xs text-slate-500">
-                      {vital.measurement_time && format(new Date(vital.measurement_time), 'dd/MM HH:mm', { locale: dateLocale })}
+                      {safeFormat(vital.measured_at, 'dd/MM/yyyy HH:mm', { locale: dateLocale })}
                     </p>
-                    {vital.blood_pressure && (
-                      <p className="text-sm mt-1"><strong>TA:</strong> {vital.blood_pressure}</p>
+                    {(vital.systolic_bp || vital.diastolic_bp) && (
+                      <p className="text-sm mt-1"><strong>TA:</strong> {vital.systolic_bp ?? '?'}/{vital.diastolic_bp ?? '?'} mmHg</p>
                     )}
                     {vital.heart_rate && (
                       <p className="text-sm"><strong>FC:</strong> {vital.heart_rate} bpm</p>
                     )}
                     {vital.temperature && (
                       <p className="text-sm"><strong>T°:</strong> {vital.temperature}°C</p>
+                    )}
+                    {vital.oxygen_saturation && (
+                      <p className="text-sm"><strong>SpO₂:</strong> {vital.oxygen_saturation} %</p>
+                    )}
+                    {vital.respiratory_rate && (
+                      <p className="text-sm"><strong>FR:</strong> {vital.respiratory_rate} /min</p>
+                    )}
+                    {vital.weight && (
+                      <p className="text-sm"><strong>Poids:</strong> {vital.weight} kg</p>
+                    )}
+                    {vital.height && (
+                      <p className="text-sm"><strong>Taille:</strong> {vital.height} cm</p>
+                    )}
+                    {vital.bmi && (
+                      <p className="text-sm"><strong>IMC:</strong> {vital.bmi}</p>
+                    )}
+                    {vital.notes && (
+                      <p className="text-xs text-slate-500 mt-1">{vital.notes}</p>
                     )}
                   </CardContent>
                 </Card>

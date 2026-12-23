@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -6,9 +6,20 @@ import { Send, Package, Clock, Loader2 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { format } from 'date-fns';
+import IntegrationStatusBanner from '@/components/integrations/IntegrationStatusBanner';
 import BatchSendDialog from './BatchSendDialog';
 import { useI18n } from '../i18n/i18nContext';
+import { formatDateSafe, invalidateBilling, useBillingAccess } from './invoiceUtils';
+
+// Un code d'organisme assureur a trois chiffres. Certaines factures portent à la
+// place le numéro d'affiliation du patient : il ne doit pas servir à grouper.
+const isOaCode = (code) => /^\d{3}$/.test(code || '');
+
+const sumBatch = (invoices) => ({
+  total: invoices.reduce((s, i) => s + (i.total_amount || 0), 0),
+  insuranceTotal: invoices.reduce((s, i) => s + (i.insurance_contribution || 0), 0),
+  patientTotal: invoices.reduce((s, i) => s + (i.patient_contribution || 0), 0),
+});
 
 const formatAmount = (cents) => {
   if (!cents) return '0,00 €';
@@ -20,60 +31,114 @@ export default function PendingInvoicesQueue({ invoices, isLoading }) {
   const [showSendDialog, setShowSendDialog] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const queryClient = useQueryClient();
+  const { canSend } = useBillingAccess();
 
-  const pendingInvoices = invoices.filter(inv => inv.status === 'PENDING');
+  const pendingInvoices = useMemo(() => invoices.filter(inv => inv.status === 'PENDING'), [invoices]);
 
   // Grouper par mutuelle pour l'envoi
-  const groups = Object.values(
-    pendingInvoices.reduce((acc, inv) => {
-      const key = inv.oa_code || inv.oa_name || 'INCONNU';
-      const name = inv.oa_name || inv.oa_code || 'Mutuelle inconnue';
-      if (!acc[key]) {
-        acc[key] = { oa_code: key, oa_name: name, invoices: [], total: 0, insuranceTotal: 0, patientTotal: 0 };
+  const groups = useMemo(() => {
+    const byInsurer = {};
+    for (const inv of pendingInvoices) {
+      const key = inv.oa_name?.trim() || (isOaCode(inv.oa_code) ? inv.oa_code : 'INCONNU');
+      if (!byInsurer[key]) {
+        byInsurer[key] = { key, oa_code: key, oa_name: key === 'INCONNU' ? 'Mutuelle inconnue' : key, invoices: [] };
       }
-      acc[key].invoices.push(inv);
-      acc[key].total += inv.total_amount || 0;
-      acc[key].insuranceTotal += inv.insurance_contribution || 0;
-      acc[key].patientTotal += inv.patient_contribution || 0;
-      return acc;
-    }, {})
-  ).sort((a, b) => b.invoices.length - a.invoices.length);
+      if (isOaCode(inv.oa_code)) byInsurer[key].oa_code = inv.oa_code;
+      byInsurer[key].invoices.push(inv);
+    }
+    return Object.values(byInsurer)
+      .map(group => ({ ...group, ...sumBatch(group.invoices) }))
+      .sort((a, b) => b.invoices.length - a.invoices.length);
+  }, [pendingInvoices]);
+
+  /** Classe un groupe dans un lot. Renvoie le nombre de factures classées et en échec. */
+  const sendGroup = async (group) => {
+    const batch = await base44.entities.InvoiceBatch.create({
+      batch_number: group.batchNumber,
+      oa_code: group.oa_code,
+      oa_name: group.oa_name,
+      invoice_count: group.invoices.length,
+      total_amount: group.total,
+      insurance_total: group.insuranceTotal,
+      patient_total: group.patientTotal,
+      status: 'SENDING',
+      invoice_ids: group.invoices.map(i => i.id),
+      trigger: 'manual'
+    });
+
+    const sentAt = new Date().toISOString();
+    const sent = [];
+    for (const inv of group.invoices) {
+      try {
+        await base44.entities.Invoice.update(inv.id, { status: 'SENT', batch_id: batch.id, sent_at: sentAt });
+        sent.push(inv);
+      } catch (error) {
+        console.error('Facture non classée dans le lot:', inv.id, error);
+      }
+    }
+
+    // Le lot ne reprend que les factures réellement classées.
+    const failed = group.invoices.length - sent.length;
+    const totals = sumBatch(sent);
+    await base44.entities.InvoiceBatch.update(batch.id, {
+      status: sent.length > 0 ? 'SENT' : 'ERROR',
+      invoice_ids: sent.map(i => i.id),
+      invoice_count: sent.length,
+      total_amount: totals.total,
+      insurance_total: totals.insuranceTotal,
+      patient_total: totals.patientTotal,
+      ...(sent.length > 0 ? { sent_at: sentAt } : {}),
+      ...(failed > 0 ? { error_message: `${failed} facture(s) non enregistrée(s), restée(s) en attente` } : {})
+    });
+    return { sent: sent.length, failed };
+  };
 
   const handleConfirmSend = async (enrichedGroups) => {
     setIsSending(true);
     let totalSent = 0;
+    let totalFailed = 0;
+    let batchCount = 0;
 
-    for (const group of enrichedGroups) {
-      const batch = await base44.entities.InvoiceBatch.create({
-        batch_number: group.batchNumber,
-        oa_code: group.oa_code,
-        oa_name: group.oa_name,
-        invoice_count: group.invoices.length,
-        total_amount: group.total,
-        insurance_total: group.insuranceTotal,
-        patient_total: group.patientTotal,
-        status: 'SENT',
-        invoice_ids: group.invoices.map(i => i.id),
-        trigger: 'manual',
-        sent_at: new Date().toISOString()
-      });
+    try {
+      // Une facture peut avoir été envoyée depuis un autre poste entre-temps.
+      const stillPending = new Set(
+        (await base44.entities.Invoice.filter({ status: 'PENDING' }, '-invoice_date', 1000)).map(i => i.id)
+      );
 
-      for (const inv of group.invoices) {
-        await base44.entities.Invoice.update(inv.id, {
-          status: 'SENT',
-          batch_id: batch.id,
-          sent_at: new Date().toISOString()
+      for (const group of enrichedGroups) {
+        const toSend = group.invoices.filter(inv => stillPending.has(inv.id));
+        if (toSend.length === 0) continue;
+        try {
+          const result = await sendGroup({ ...group, invoices: toSend, ...sumBatch(toSend) });
+          totalSent += result.sent;
+          totalFailed += result.failed;
+          if (result.sent > 0) batchCount += 1;
+        } catch (error) {
+          console.error('Lot non enregistré:', group.oa_name, error);
+          totalFailed += toSend.length;
+        }
+      }
+
+      if (totalSent > 0) {
+        toast.success(`${totalSent} facture(s) classée(s) en ${batchCount} lot(s)`, {
+          description: 'Enregistré localement : l\'envoi à la mutuelle est simulé.'
         });
       }
-      totalSent += group.invoices.length;
+      if (totalFailed > 0) {
+        toast.error(`${totalFailed} facture(s) n'ont pas pu être traitées`, {
+          description: 'Vérifiez l\'onglet des lots avant de relancer l\'envoi.'
+        });
+      }
+      if (totalSent === 0 && totalFailed === 0) {
+        toast.info('Ces factures ont déjà été traitées.');
+      }
+      setShowSendDialog(false);
+    } catch (error) {
+      toast.error('L\'envoi n\'a pas pu démarrer', { description: error.message });
+    } finally {
+      invalidateBilling(queryClient);
+      setIsSending(false);
     }
-
-    toast.success(t('billing.sentSuccess', { count: totalSent }), {
-      description: t('billing.batchCreated', { count: enrichedGroups.length })
-    });
-    queryClient.invalidateQueries({ queryKey: ['facturation_data'] });
-    setIsSending(false);
-    setShowSendDialog(false);
   };
 
   if (isLoading) {
@@ -103,10 +168,12 @@ export default function PendingInvoicesQueue({ invoices, isLoading }) {
   return (
     <>
       <div className="space-y-4">
+        <IntegrationStatusBanner service="myCareNet" />
+
         {/* Bandeau résumé + bouton tout envoyer */}
         <Card className="bg-gradient-to-r from-blue-50 to-indigo-50 border-blue-200">
           <CardContent className="p-4">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-4">
                 <div className="w-12 h-12 bg-blue-600 rounded-xl flex items-center justify-center">
                   <Clock className="w-6 h-6 text-white" />
@@ -120,21 +187,23 @@ export default function PendingInvoicesQueue({ invoices, isLoading }) {
                   </p>
                 </div>
               </div>
-              <Button
-                onClick={() => setShowSendDialog(true)}
-                className="bg-blue-600 hover:bg-blue-700 h-12 px-6 text-base gap-2"
-              >
-                <Send className="w-5 h-5" />
-                {t('billing.sendAll')}
-              </Button>
+              {canSend && (
+                <Button
+                  onClick={() => setShowSendDialog(true)}
+                  className="bg-blue-600 hover:bg-blue-700 h-12 px-6 text-base gap-2"
+                >
+                  <Send className="w-5 h-5" />
+                  {t('billing.sendAll')}
+                </Button>
+              )}
             </div>
           </CardContent>
         </Card>
 
         {/* Liste plate de toutes les factures */}
         <Card>
-          <CardContent className="p-0">
-            <div className="grid grid-cols-6 gap-4 text-xs font-semibold text-slate-500 px-4 py-3 border-b bg-slate-50">
+          <CardContent className="p-0 overflow-x-auto">
+            <div className="min-w-[640px] grid grid-cols-6 gap-4 text-xs font-semibold text-slate-500 px-4 py-3 border-b bg-slate-50">
               <span>{t('billing.invoiceNumber')}</span>
               <span>{t('billing.patient')}</span>
               <span>{t('billing.date')}</span>
@@ -143,17 +212,17 @@ export default function PendingInvoicesQueue({ invoices, isLoading }) {
               <span className="text-right">{t('billing.amount')}</span>
             </div>
             {pendingInvoices.map(inv => (
-              <div key={inv.id} className="grid grid-cols-6 gap-4 text-sm py-3 px-4 border-b last:border-0 hover:bg-slate-50">
+              <div key={inv.id} className="min-w-[640px] grid grid-cols-6 gap-4 text-sm py-3 px-4 border-b last:border-0 hover:bg-slate-50">
                 <span className="font-mono text-xs text-slate-600">{inv.invoice_number || inv.id.slice(0, 10)}</span>
                 <span className="font-medium truncate">{inv.patient_name || 'Patient'}</span>
-                <span className="text-slate-600">{inv.invoice_date ? format(new Date(inv.invoice_date), 'dd/MM/yyyy') : '-'}</span>
+                <span className="text-slate-600">{formatDateSafe(inv.invoice_date)}</span>
                 <span className="text-slate-600 truncate">{inv.oa_name || '-'}</span>
                 <Badge variant="outline" className="w-fit text-xs">{inv.type}</Badge>
                 <span className="text-right font-semibold">{formatAmount(inv.total_amount)}</span>
               </div>
             ))}
             {/* Total */}
-            <div className="grid grid-cols-6 gap-4 text-sm py-3 px-4 bg-slate-100 font-bold">
+            <div className="min-w-[640px] grid grid-cols-6 gap-4 text-sm py-3 px-4 bg-slate-100 font-bold">
               <span className="col-span-5">Total</span>
               <span className="text-right">{formatAmount(totalAmount)}</span>
             </div>

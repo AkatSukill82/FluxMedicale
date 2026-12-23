@@ -1,11 +1,14 @@
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useQuery } from '@tanstack/react-query';
+import { formatDate, normalizeText, toDate } from '@/components/prescriptions/drugSafety';
+import { getPatientFullName } from '@/components/prescriptions/prescriptionService';
+import { useCanPrescribe } from '@/components/prescriptions/useCanPrescribe';
+import IntegrationStatusBanner from '@/components/integrations/IntegrationStatusBanner';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
@@ -21,17 +24,11 @@ import {
   FileText,
   Calendar,
   User,
-  Building,
   Filter,
-  Download,
   Eye,
-  RotateCcw,
-  TrendingUp,
   Loader2
 } from 'lucide-react';
-import { format, differenceInDays, addDays, isPast } from 'date-fns';
-import { fr } from 'date-fns/locale';
-import { toast } from 'sonner';
+import { differenceInCalendarDays } from 'date-fns';
 import ChapterIVRequestForm from '@/components/chapterIV/ChapterIVRequestForm';
 import ChapterIVRequestDetail from '@/components/chapterIV/ChapterIVRequestDetail';
 
@@ -45,78 +42,68 @@ const STATUS_CONFIG = {
   CANCELLED: { label: 'Annulée', color: 'bg-slate-100 text-slate-500', icon: XCircle }
 };
 
-const REQUEST_TYPES = {
-  MEDICATION: { label: 'Médicament', icon: Pill, color: 'text-purple-600' },
-  AMBULATORY_CARE: { label: 'Soins ambulatoires', icon: Building, color: 'text-blue-600' },
-  MEDICAL_DEVICE: { label: 'Dispositif médical', icon: FileText, color: 'text-green-600' }
+const getDaysLeft = (request) => {
+  const end = request.status === 'APPROVED' ? toDate(request.approval_end_date) : null;
+  return end ? differenceInCalendarDays(end, new Date()) : null;
+};
+const expiresWithin = (request, days) => {
+  const daysLeft = getDaysLeft(request);
+  return daysLeft !== null && daysLeft >= 0 && daysLeft <= days;
+};
+
+// Filtres regroupant plusieurs statuts, utilisés par les cartes de statistiques
+const matchesStatus = (request, filter) => {
+  if (filter === 'all') return true;
+  if (filter === 'open') return request.status === 'SUBMITTED' || request.status === 'PENDING';
+  if (filter === 'expiring') return expiresWithin(request, 30);
+  return request.status === filter;
 };
 
 export default function ChapitreIV() {
-  const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState('all');
+  const canPrescribe = useCanPrescribe();
   const [statusFilter, setStatusFilter] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [showNewRequest, setShowNewRequest] = useState(false);
   const [selectedRequest, setSelectedRequest] = useState(null);
-  const [selectedPatient, setSelectedPatient] = useState(null);
 
-  // Charger toutes les demandes
-  const { data: requests = [], isLoading, refetch } = useQuery({
-    queryKey: ['allChapter4Requests', statusFilter],
-    queryFn: async () => {
-      let filter = {};
-      if (statusFilter !== 'all') {
-        filter.status = statusFilter;
-      }
-      return base44.entities.ChapterIVRequest.filter(filter, '-created_date', 200);
-    }
+  // Toutes les demandes : les statistiques ne doivent pas dépendre du filtre affiché
+  const { data: requests = [], isLoading, isError, isFetching, refetch } = useQuery({
+    queryKey: ['allChapter4Requests'],
+    queryFn: () => base44.entities.ChapterIVRequest.list('-created_date', 1000)
   });
 
   // Charger les patients
   const { data: patients = [] } = useQuery({
-    queryKey: ['patientsForChapter4'],
-    queryFn: () => base44.entities.Patient.list('-created_date', 300)
+    queryKey: ['patients', 'prescriptions'],
+    queryFn: () => base44.entities.Patient.list('-created_date', 1000)
   });
+
+  const getPatientName = (patientId) => {
+    const patient = patients.find(p => p.id === patientId);
+    return patient ? getPatientFullName(patient) : 'Patient inconnu';
+  };
 
   // Filtrer les demandes
   const filteredRequests = requests.filter(req => {
-    if (searchTerm) {
-      const search = searchTerm.toLowerCase();
-      return (
-        req.medication_name?.toLowerCase().includes(search) ||
-        req.patient_niss?.includes(search) ||
-        req.mycarenet_reference?.toLowerCase().includes(search)
-      );
-    }
-    return true;
+    if (!matchesStatus(req, statusFilter)) return false;
+    const search = normalizeText(searchTerm);
+    return !search || [getPatientName(req.patient_id), req.medication_name, req.patient_niss, req.mycarenet_reference]
+      .some(value => normalizeText(value).includes(search));
   });
 
   // Calculer les stats
   const stats = {
     total: requests.length,
-    pending: requests.filter(r => r.status === 'SUBMITTED' || r.status === 'PENDING').length,
+    pending: requests.filter(r => matchesStatus(r, 'open')).length,
     approved: requests.filter(r => r.status === 'APPROVED').length,
     rejected: requests.filter(r => r.status === 'REJECTED').length,
-    expiringSoon: requests.filter(r => {
-      if (r.status !== 'APPROVED' || !r.approval_end_date) return false;
-      const daysLeft = differenceInDays(new Date(r.approval_end_date), new Date());
-      return daysLeft > 0 && daysLeft <= 30;
-    }).length
+    expiringSoon: requests.filter(r => expiresWithin(r, 30)).length
   };
 
   // Demandes à renouveler
-  const renewalNeeded = requests.filter(r => {
-    if (r.status !== 'APPROVED' || !r.approval_end_date) return false;
-    const daysLeft = differenceInDays(new Date(r.approval_end_date), new Date());
-    return daysLeft > 0 && daysLeft <= 60;
-  });
-
-  const getPatientName = (patientId) => {
-    const patient = patients.find(p => p.id === patientId);
-    if (!patient) return 'Patient inconnu';
-    const name = patient.name?.find(n => n.use === 'official');
-    return name ? `${name.given?.[0] || ''} ${name.family || ''}`.trim() : 'Patient';
-  };
+  const renewalNeeded = requests
+    .filter(r => expiresWithin(r, 60))
+    .sort((a, b) => getDaysLeft(a) - getDaysLeft(b));
 
   return (
     <div className="p-6 space-y-6">
@@ -127,13 +114,17 @@ export default function ChapitreIV() {
             <Shield className="w-7 h-7 text-purple-600" />
             Demandes Chapitre IV
           </h1>
-          <p className="text-muted-foreground">Gestion des demandes de remboursement MyCareNet</p>
+          <p className="text-muted-foreground">Préparation et suivi des demandes de remboursement</p>
         </div>
-        <Button onClick={() => setShowNewRequest(true)} className="bg-purple-600 hover:bg-purple-700">
-          <Plus className="w-4 h-4 mr-2" />
-          Nouvelle demande
-        </Button>
+        {canPrescribe && (
+          <Button onClick={() => setShowNewRequest(true)} className="bg-purple-600 hover:bg-purple-700">
+            <Plus className="w-4 h-4 mr-2" />
+            Nouvelle demande
+          </Button>
+        )}
       </div>
+
+      <IntegrationStatusBanner service="chapterIV" />
 
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
@@ -151,7 +142,7 @@ export default function ChapitreIV() {
           </CardContent>
         </Card>
 
-        <Card className="cursor-pointer hover:shadow-md" onClick={() => setStatusFilter('SUBMITTED')}>
+        <Card className="cursor-pointer hover:shadow-md" onClick={() => setStatusFilter('open')}>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-lg bg-blue-100 flex items-center justify-center">
@@ -193,7 +184,10 @@ export default function ChapitreIV() {
           </CardContent>
         </Card>
 
-        <Card className={`cursor-pointer hover:shadow-md ${stats.expiringSoon > 0 ? 'border-orange-300 bg-orange-50' : ''}`}>
+        <Card
+          className={`cursor-pointer hover:shadow-md ${stats.expiringSoon > 0 ? 'border-orange-300 bg-orange-50' : ''}`}
+          onClick={() => setStatusFilter('expiring')}
+        >
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-lg bg-orange-100 flex items-center justify-center">
@@ -217,7 +211,7 @@ export default function ChapitreIV() {
             <ul className="mt-1 text-sm">
               {renewalNeeded.slice(0, 3).map(r => (
                 <li key={r.id}>
-                  • {r.medication_name} ({getPatientName(r.patient_id)}) - expire le {format(new Date(r.approval_end_date), 'dd/MM/yyyy')}
+                  • {r.medication_name} ({getPatientName(r.patient_id)}) - expire le {formatDate(r.approval_end_date)}
                 </li>
               ))}
             </ul>
@@ -233,7 +227,8 @@ export default function ChapitreIV() {
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-slate-400" />
                 <Input
-                  placeholder="Rechercher par médicament, NISS, référence..."
+                  aria-label="Rechercher une demande"
+                  placeholder="Rechercher par patient, médicament, NISS, référence..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className="pl-10"
@@ -242,23 +237,26 @@ export default function ChapitreIV() {
             </div>
 
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="w-48">
+              <SelectTrigger className="w-48" aria-label="Filtrer par statut">
                 <Filter className="w-4 h-4 mr-2" />
                 <SelectValue placeholder="Statut" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Tous les statuts</SelectItem>
+                <SelectItem value="open">En attente</SelectItem>
+                <SelectItem value="expiring">À renouveler (30 jours)</SelectItem>
                 <SelectItem value="DRAFT">Brouillons</SelectItem>
                 <SelectItem value="PENDING">En préparation</SelectItem>
                 <SelectItem value="SUBMITTED">Soumises</SelectItem>
                 <SelectItem value="APPROVED">Approuvées</SelectItem>
                 <SelectItem value="REJECTED">Refusées</SelectItem>
                 <SelectItem value="EXPIRED">Expirées</SelectItem>
+                <SelectItem value="CANCELLED">Annulées</SelectItem>
               </SelectContent>
             </Select>
 
-            <Button variant="outline" onClick={() => refetch()}>
-              <RefreshCw className="w-4 h-4" />
+            <Button variant="outline" aria-label="Actualiser" onClick={() => refetch()} disabled={isFetching}>
+              <RefreshCw className={`w-4 h-4 ${isFetching ? 'animate-spin' : ''}`} />
             </Button>
           </div>
         </CardContent>
@@ -269,15 +267,24 @@ export default function ChapitreIV() {
         <div className="flex items-center justify-center py-12">
           <Loader2 className="w-8 h-8 animate-spin text-purple-600" />
         </div>
+      ) : isError ? (
+        <Card>
+          <CardContent className="py-12 text-center space-y-3">
+            <p>Les demandes n'ont pas pu être chargées.</p>
+            <Button variant="outline" onClick={() => refetch()}>Réessayer</Button>
+          </CardContent>
+        </Card>
       ) : filteredRequests.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center">
             <Shield className="w-16 h-16 mx-auto text-slate-300 mb-4" />
             <p className="text-muted-foreground">Aucune demande Chapitre IV trouvée</p>
-            <Button onClick={() => setShowNewRequest(true)} className="mt-4">
-              <Plus className="w-4 h-4 mr-2" />
-              Créer une demande
-            </Button>
+            {canPrescribe && (
+              <Button onClick={() => setShowNewRequest(true)} className="mt-4">
+                <Plus className="w-4 h-4 mr-2" />
+                Créer une demande
+              </Button>
+            )}
           </CardContent>
         </Card>
       ) : (
@@ -285,10 +292,8 @@ export default function ChapitreIV() {
           {filteredRequests.map(request => {
             const statusConfig = STATUS_CONFIG[request.status] || STATUS_CONFIG.PENDING;
             const StatusIcon = statusConfig.icon;
-            const daysRemaining = request.approval_end_date 
-              ? differenceInDays(new Date(request.approval_end_date), new Date())
-              : null;
-            const isExpiringSoon = daysRemaining !== null && daysRemaining > 0 && daysRemaining <= 30;
+            const daysRemaining = getDaysLeft(request);
+            const isExpiringSoon = expiresWithin(request, 30);
 
             return (
               <Card 
@@ -301,7 +306,7 @@ export default function ChapitreIV() {
                     <div className="flex-1">
                       <div className="flex items-center gap-2 mb-2">
                         <Pill className="w-4 h-4 text-purple-600" />
-                        <span className="font-semibold">{request.medication_name}</span>
+                        <span className="font-semibold">{request.medication_name || 'Médicament non précisé'}</span>
                         <Badge className={statusConfig.color}>
                           <StatusIcon className="w-3 h-3 mr-1" />
                           {statusConfig.label}
@@ -309,7 +314,7 @@ export default function ChapitreIV() {
                         {isExpiringSoon && (
                           <Badge className="bg-orange-100 text-orange-700">
                             <AlertTriangle className="w-3 h-3 mr-1" />
-                            Expire dans {daysRemaining}j
+                            {daysRemaining === 0 ? "Expire aujourd'hui" : `Expire dans ${daysRemaining} j`}
                           </Badge>
                         )}
                       </div>
@@ -325,7 +330,7 @@ export default function ChapitreIV() {
                         {request.submitted_at && (
                           <div className="flex items-center gap-1">
                             <Calendar className="w-3 h-3" />
-                            {format(new Date(request.submitted_at), 'dd/MM/yyyy')}
+                            {formatDate(request.submitted_at)}
                           </div>
                         )}
                         {request.mycarenet_reference && (
@@ -338,7 +343,7 @@ export default function ChapitreIV() {
                       {request.status === 'APPROVED' && request.approval_end_date && (
                         <div className="mt-2 text-sm text-green-700 bg-green-50 p-2 rounded inline-flex items-center gap-2">
                           <CheckCircle2 className="w-4 h-4" />
-                          Validité: {format(new Date(request.approval_start_date), 'dd/MM/yyyy')} → {format(new Date(request.approval_end_date), 'dd/MM/yyyy')}
+                          Validité: {formatDate(request.approval_start_date, 'dd/MM/yyyy', '?')} → {formatDate(request.approval_end_date, 'dd/MM/yyyy', '?')}
                         </div>
                       )}
 
@@ -350,7 +355,7 @@ export default function ChapitreIV() {
                       )}
                     </div>
 
-                    <Button variant="ghost" size="icon">
+                    <Button variant="ghost" size="icon" aria-label="Voir le détail de la demande">
                       <Eye className="w-4 h-4" />
                     </Button>
                   </div>
@@ -375,16 +380,8 @@ export default function ChapitreIV() {
       {showNewRequest && (
         <ChapterIVRequestForm
           isOpen={showNewRequest}
-          onClose={() => {
-            setShowNewRequest(false);
-            setSelectedPatient(null);
-          }}
-          patient={selectedPatient}
-          medication={{}}
-          onSuccess={() => {
-            refetch();
-            setShowNewRequest(false);
-          }}
+          onClose={() => setShowNewRequest(false)}
+          patients={patients}
         />
       )}
 

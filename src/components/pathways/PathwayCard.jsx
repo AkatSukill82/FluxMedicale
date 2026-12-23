@@ -2,9 +2,8 @@ import React from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Progress } from '@/components/ui/progress';
 import {
-  Play, Pause, Eye, Users, Calendar, ArrowRight, Repeat
+  Play, Eye, Users, ArrowRight, Repeat
 } from 'lucide-react';
 import { STEP_TYPE_CONFIG, CATEGORY_LABELS } from './PathwayTemplates';
 

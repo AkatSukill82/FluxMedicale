@@ -8,8 +8,8 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription
 } from '@/components/ui/dialog';
 import {
-  Mail, Bell, FileText, Printer, Send, Loader2, CheckCircle2,
-  Download, Users, Calendar
+  Mail, Bell, Printer, Send, Loader2,
+  Download
 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { toast } from 'sonner';

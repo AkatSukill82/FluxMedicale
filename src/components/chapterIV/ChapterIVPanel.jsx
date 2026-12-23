@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -16,10 +16,8 @@ import {
   AlertTriangle,
   RefreshCw,
   Pill,
-  Calendar,
   FileText,
   ChevronRight,
-  AlertOctagon,
   ServerCrash,
   WifiOff,
   HelpCircle,
@@ -27,9 +25,7 @@ import {
 } from 'lucide-react';
 import { format, differenceInDays } from 'date-fns';
 import { fr } from 'date-fns/locale';
-import { toast } from 'sonner';
 import ChapterIVRequestForm from './ChapterIVRequestForm';
-import { myCareNetChapter4 } from '@/functions/myCareNetChapter4';
 
 const STATUS_CONFIG = {
   DRAFT: { label: 'Brouillon', color: 'bg-slate-100 text-slate-800', icon: FileText },
@@ -170,7 +166,7 @@ export default function ChapterIVPanel({ patient }) {
   const { data, isLoading, refetch, isRefetching } = useQuery({
     queryKey: ['chapter4-requests', patient?.id, statusFilter],
     queryFn: async () => {
-      const response = await myCareNetChapter4({
+      const response = await base44.functions.invoke('myCareNetChapter4', {
         action: 'list_requests',
         patient_id: patient.id,
         status_filter: statusFilter

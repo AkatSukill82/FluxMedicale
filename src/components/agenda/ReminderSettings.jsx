@@ -8,18 +8,28 @@ import { Textarea } from '@/components/ui/textarea';
 import { Bell, Mail, MessageSquare, Save } from 'lucide-react';
 import { toast } from 'sonner';
 
+const REGLAGES_PAR_DEFAUT = {
+  email_enabled: true,
+  sms_enabled: false,
+  timing: '24', // heures avant RDV
+  email_template: 'Bonjour {{patient_name}},\n\nCeci est un rappel pour votre rendez-vous le {{date}} à {{time}}.\n\nCordialement,\nDr. {{doctor_name}}',
+  sms_template: 'Rappel RDV: {{date}} à {{time}}. Dr. {{doctor_name}}'
+};
+
+const lireReglages = () => {
+  try {
+    return { ...REGLAGES_PAR_DEFAUT, ...JSON.parse(localStorage.getItem('reminder_settings') || '{}') };
+  } catch {
+    return REGLAGES_PAR_DEFAUT;
+  }
+};
+
 export default function ReminderSettings({ onSave }) {
-  const [settings, setSettings] = useState({
-    email_enabled: true,
-    sms_enabled: false,
-    timing: '24', // heures avant RDV
-    email_template: 'Bonjour {{patient_name}},\n\nCeci est un rappel pour votre rendez-vous le {{date}} à {{time}}.\n\nCordialement,\nDr. {{doctor_name}}',
-    sms_template: 'Rappel RDV: {{date}} à {{time}}. Dr. {{doctor_name}}'
-  });
+  const [settings, setSettings] = useState(lireReglages);
 
   const handleSave = () => {
     onSave(settings);
-    toast.success('Paramètres de rappel enregistrés');
+    toast.success('Préférences de rappel enregistrées sur ce poste');
   };
 
   return (
@@ -27,8 +37,12 @@ export default function ReminderSettings({ onSave }) {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Bell className="w-5 h-5" />
-          Paramètres des rappels automatiques
+          Préférences de rappel
         </CardTitle>
+        <p className="text-sm text-muted-foreground">
+          Préférences conservées sur ce poste. L'envoi automatique n'est pas encore actif :
+          les rappels s'envoient depuis l'onglet « Rappels patients ».
+        </p>
       </CardHeader>
       <CardContent className="space-y-6">
         <div className="flex items-center justify-between p-4 border rounded-lg">
@@ -40,6 +54,7 @@ export default function ReminderSettings({ onSave }) {
             </div>
           </div>
           <Switch
+            aria-label="Rappels par email"
             checked={settings.email_enabled}
             onCheckedChange={(v) => setSettings({...settings, email_enabled: v})}
           />
@@ -50,10 +65,11 @@ export default function ReminderSettings({ onSave }) {
             <MessageSquare className="w-5 h-5 text-green-600" />
             <div>
               <p className="font-medium">Rappels par SMS</p>
-              <p className="text-sm text-slate-600">Envoyer un SMS de rappel (nécessite configuration)</p>
+              <p className="text-sm text-slate-600">Aucun service SMS n'est configuré : aucun SMS n'est envoyé</p>
             </div>
           </div>
           <Switch
+            aria-label="Rappels par SMS"
             checked={settings.sms_enabled}
             onCheckedChange={(v) => setSettings({...settings, sms_enabled: v})}
           />
@@ -84,7 +100,7 @@ export default function ReminderSettings({ onSave }) {
               className="h-32 font-mono text-sm"
             />
             <p className="text-xs text-slate-500 mt-2">
-              Variables disponibles: {'{'}{'{'} patient_name {'}'}{'}'},  {'{'}{'{'} date {'}'}{'}'},  {'{'}{'{'} time {'}'}{'}'},  {'{'}{'{'} doctor_name {'}'}{'}'} 
+              Variables disponibles : {'{{patient_name}}, {{date}}, {{time}}, {{doctor_name}}'}
             </p>
           </div>
         )}
@@ -106,7 +122,7 @@ export default function ReminderSettings({ onSave }) {
 
         <Button onClick={handleSave} className="w-full">
           <Save className="w-4 h-4 mr-2" />
-          Enregistrer les paramètres
+          Enregistrer les préférences
         </Button>
       </CardContent>
     </Card>

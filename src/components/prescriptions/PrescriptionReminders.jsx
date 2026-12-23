@@ -29,14 +29,17 @@ import {
   Pill,
   RefreshCw,
   Check,
-  X,
   Trash2,
-  AlertCircle,
   Loader2
 } from 'lucide-react';
-import { format, isPast, isToday, isTomorrow, addDays } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { format, differenceInCalendarDays, addDays } from 'date-fns';
 import { toast } from 'sonner';
+import { formatDate, toDate } from './drugSafety';
+
+const daysUntil = (value) => {
+  const date = toDate(value);
+  return date ? differenceInCalendarDays(date, new Date()) : null;
+};
 
 const REMINDER_TYPES = {
   renewal: { label: 'Renouvellement', icon: RefreshCw, color: 'bg-blue-100 text-blue-800' },
@@ -53,9 +56,15 @@ const FREQUENCIES = {
 export default function PrescriptionReminders({ patient }) {
   const queryClient = useQueryClient();
   const [showAddModal, setShowAddModal] = useState(false);
-  const [editingReminder, setEditingReminder] = useState(null);
 
-  const { data: reminders = [], isLoading } = useQuery({
+
+  const refreshReminders = () => {
+    queryClient.invalidateQueries({ queryKey: ['prescriptionReminders'] });
+    queryClient.invalidateQueries({ queryKey: ['allPrescriptionReminders'] });
+  };
+  const showError = (title) => (error) => toast.error(title, { description: error?.message });
+
+  const { data: reminders = [], isLoading, isError } = useQuery({
     queryKey: ['prescriptionReminders', patient.id],
     queryFn: () => base44.entities.PrescriptionReminder.filter(
       { patient_id: patient.id, status: 'active' },
@@ -65,29 +74,34 @@ export default function PrescriptionReminders({ patient }) {
   });
 
   const createMutation = useMutation({
-    mutationFn: (data) => base44.entities.PrescriptionReminder.create(data),
+    mutationFn: async (data) => {
+      const currentUser = await base44.auth.me();
+      return base44.entities.PrescriptionReminder.create({ ...data, status: 'active', medecin_email: currentUser.email });
+    },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['prescriptionReminders'] });
+      refreshReminders();
       toast.success('Rappel créé');
       setShowAddModal(false);
-    }
+    },
+    onError: showError("Le rappel n'a pas été créé")
   });
 
   const updateMutation = useMutation({
     mutationFn: ({ id, data }) => base44.entities.PrescriptionReminder.update(id, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['prescriptionReminders'] });
-      toast.success('Rappel mis à jour');
-      setEditingReminder(null);
-    }
+      refreshReminders();
+      toast.success('Rappel marqué comme traité');
+    },
+    onError: showError("Le rappel n'a pas été mis à jour")
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id) => base44.entities.PrescriptionReminder.delete(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['prescriptionReminders'] });
+      refreshReminders();
       toast.success('Rappel supprimé');
-    }
+    },
+    onError: showError("Le rappel n'a pas été supprimé")
   });
 
   const markAsCompleted = (reminder) => {
@@ -95,18 +109,19 @@ export default function PrescriptionReminders({ patient }) {
   };
 
   const getDateLabel = (dateStr) => {
-    const date = new Date(dateStr);
-    if (isToday(date)) return 'Aujourd\'hui';
-    if (isTomorrow(date)) return 'Demain';
-    if (isPast(date)) return 'En retard';
-    return format(date, 'dd MMM yyyy', { locale: fr });
+    const days = daysUntil(dateStr);
+    if (days === null) return 'Date inconnue';
+    if (days === 0) return 'Aujourd\'hui';
+    if (days === 1) return 'Demain';
+    if (days < 0) return `En retard (${formatDate(dateStr)})`;
+    return formatDate(dateStr, 'dd MMM yyyy');
   };
 
   const getDateColor = (dateStr) => {
-    const date = new Date(dateStr);
-    if (isPast(date) && !isToday(date)) return 'text-red-600 bg-red-50';
-    if (isToday(date)) return 'text-orange-600 bg-orange-50';
-    if (isTomorrow(date)) return 'text-blue-600 bg-blue-50';
+    const days = daysUntil(dateStr);
+    if (days !== null && days < 0) return 'text-red-600 bg-red-50';
+    if (days === 0) return 'text-orange-600 bg-orange-50';
+    if (days === 1) return 'text-blue-600 bg-blue-50';
     return 'text-slate-600 bg-slate-50';
   };
 
@@ -139,6 +154,8 @@ export default function PrescriptionReminders({ patient }) {
           <div className="flex items-center justify-center py-8">
             <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
           </div>
+        ) : isError ? (
+          <p className="text-center py-8 text-sm text-red-600">Les rappels n'ont pas pu être chargés.</p>
         ) : reminders.length === 0 ? (
           <div className="text-center py-8 text-muted-foreground">
             <Bell className="w-10 h-10 mx-auto mb-2 opacity-30" />
@@ -196,6 +213,9 @@ export default function PrescriptionReminders({ patient }) {
                             size="icon"
                             variant="ghost"
                             className="h-8 w-8 text-green-600 hover:bg-green-100"
+                            aria-label="Marquer comme traité"
+                            title="Marquer comme traité"
+                            disabled={updateMutation.isPending}
                             onClick={() => markAsCompleted(reminder)}
                           >
                             <Check className="w-4 h-4" />
@@ -204,7 +224,12 @@ export default function PrescriptionReminders({ patient }) {
                             size="icon"
                             variant="ghost"
                             className="h-8 w-8 text-red-600 hover:bg-red-100"
-                            onClick={() => deleteMutation.mutate(reminder.id)}
+                            aria-label="Supprimer le rappel"
+                            title="Supprimer le rappel"
+                            disabled={deleteMutation.isPending}
+                            onClick={() => {
+                              if (window.confirm(`Supprimer le rappel « ${reminder.medication_name} » ?`)) deleteMutation.mutate(reminder.id);
+                            }}
                           >
                             <Trash2 className="w-4 h-4" />
                           </Button>

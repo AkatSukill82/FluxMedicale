@@ -3,8 +3,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { CheckCircle, AlertTriangle, FileText, Upload } from 'lucide-react';
+import { AlertTriangle, FileText, Upload } from 'lucide-react';
 
 export default function ConditionsChecklist({ 
   conditions, 
@@ -41,7 +40,7 @@ export default function ConditionsChecklist({
     const isChecked = !!checkedConditions[condition.id];
     
     // Gérer les exclusions mutuelles
-    const isDisabled = condition.exclusive && checkedConditions[condition.exclusive];
+    const isDisabled = !isChecked && !!(condition.exclusive && checkedConditions[condition.exclusive]);
 
     return (
       <div key={condition.id} className="space-y-2">
@@ -50,7 +49,7 @@ export default function ConditionsChecklist({
             id={condition.id}
             checked={isChecked}
             disabled={isDisabled}
-            onCheckedChange={(checked) => onToggleCondition(condition.id, checked)}
+            onCheckedChange={(checked) => onToggleCondition(condition.id, checked === true)}
             className="mt-0.5 data-[state=checked]:bg-purple-600 data-[state=checked]:border-purple-600"
           />
           <div className="flex-1">
@@ -65,8 +64,9 @@ export default function ConditionsChecklist({
         {condition.needsValue && isChecked && (
           <div className="ml-10">
             <div className="flex items-center gap-2">
-              <Label className="text-xs text-slate-500 whitespace-nowrap">{condition.valueLabel}:</Label>
+              <Label htmlFor={`${condition.id}-valeur`} className="text-xs text-slate-500 whitespace-nowrap">{condition.valueLabel} *</Label>
               <Input
+                id={`${condition.id}-valeur`}
                 type={condition.valueType === 'number' ? 'number' : 'text'}
                 step="0.1"
                 placeholder={condition.valueLabel}

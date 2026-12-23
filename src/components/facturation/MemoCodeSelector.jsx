@@ -7,8 +7,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Plus, Package, Trash2, Star, Settings } from 'lucide-react';
+import { Plus, Package } from 'lucide-react';
 import { toast } from 'sonner';
+import { eurosToCents } from './invoiceUtils';
 
 const CATEGORY_LABELS = {
   FRAIS_ADMIN: { label: 'Frais administratifs', color: 'bg-slate-100 text-slate-700' },
@@ -47,6 +48,7 @@ export default function MemoCodeSelector({ selectedMemoCodes, onSelect, onRemove
       setShowCreate(false);
       toast.success('Code mémo créé et ajouté');
     },
+    onError: (error) => toast.error('Le code mémo n\'a pas pu être créé', { description: error.message }),
   });
 
   const formatAmount = (cents) => {
@@ -72,14 +74,20 @@ export default function MemoCodeSelector({ selectedMemoCodes, onSelect, onRemove
   };
 
   const handleCreate = () => {
-    if (!newCode.code || !newCode.label || !newCode.amount) {
+    if (!newCode.code.trim() || !newCode.label.trim() || !newCode.amount) {
       toast.error('Veuillez remplir tous les champs');
       return;
     }
+    const amount = eurosToCents(newCode.amount);
+    if (amount <= 0) {
+      toast.error('Le montant doit être supérieur à 0');
+      return;
+    }
     createMutation.mutate({
-      code: newCode.code,
-      label: newCode.label,
-      amount: Math.round(parseFloat(newCode.amount) * 100),
+      code: newCode.code.trim(),
+      label: newCode.label.trim(),
+      amount,
+      is_active: true,
       category: newCode.category,
     });
   };
@@ -160,6 +168,7 @@ export default function MemoCodeSelector({ selectedMemoCodes, onSelect, onRemove
               <Input
                 type="number"
                 step="0.01"
+                min="0"
                 value={newCode.amount}
                 onChange={(e) => setNewCode({ ...newCode, amount: e.target.value })}
                 placeholder="5.00"

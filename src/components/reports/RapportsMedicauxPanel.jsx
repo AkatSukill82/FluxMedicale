@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery } from "@tanstack/react-query";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -23,13 +23,13 @@ import {
   Download,
   Eye,
   Edit,
-  Trash2,
   BarChart3,
   Clock,
   Settings,
 } from "lucide-react";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
+import { parseLocalDate } from "@/components/agenda/agendaUtils";
 
 import MedicalReportForm from "@/components/reports/MedicalReportForm";
 import MedicalReportViewer from "@/components/reports/MedicalReportViewer";
@@ -70,9 +70,9 @@ export default function RapportsMedicaux() {
     queryFn: () => base44.auth.me(),
   });
 
-  const { data: reports = [], isLoading, refetch } = useQuery({
+  const { data: reports = [], isLoading, isError, refetch } = useQuery({
     queryKey: ["medicalReports"],
-    queryFn: () => base44.entities.MedicalReport.list("-created_date", 200),
+    queryFn: () => base44.entities.MedicalReport.list("-created_date"),
   });
 
   const filteredReports = reports.filter((report) => {
@@ -83,7 +83,7 @@ export default function RapportsMedicaux() {
       report.diagnostic?.toLowerCase().includes(searchTerm.toLowerCase());
 
     const matchesType = filterType === "all" || report.report_type === filterType;
-    const matchesStatus = filterStatus === "all" || report.statut === filterStatus;
+    const matchesStatus = filterStatus === "all" || (report.statut || "brouillon") === filterStatus;
 
     return matchesSearch && matchesType && matchesStatus;
   });
@@ -165,6 +165,7 @@ export default function RapportsMedicaux() {
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
               <Input
                 placeholder="Rechercher par titre, patient, diagnostic..."
+                aria-label="Rechercher un rapport"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="pl-10"
@@ -206,6 +207,13 @@ export default function RapportsMedicaux() {
         <div className="flex items-center justify-center h-64">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
         </div>
+      ) : isError ? (
+        <Card>
+          <CardContent role="alert" className="py-12 text-center">
+            <p className="text-gray-500">Les rapports n'ont pas pu être chargés.</p>
+            <Button variant="outline" className="mt-4" onClick={() => refetch()}>Réessayer</Button>
+          </CardContent>
+        </Card>
       ) : filteredReports.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center">
@@ -232,11 +240,11 @@ export default function RapportsMedicaux() {
                       <h3 className="font-semibold text-gray-900">
                         {report.title}
                       </h3>
-                      <Badge className={REPORT_TYPES[report.report_type]?.color}>
-                        {REPORT_TYPES[report.report_type]?.label}
+                      <Badge className={(REPORT_TYPES[report.report_type] || REPORT_TYPES.autre).color}>
+                        {(REPORT_TYPES[report.report_type] || REPORT_TYPES.autre).label}
                       </Badge>
-                      <Badge className={STATUS_BADGES[report.statut]?.color}>
-                        {STATUS_BADGES[report.statut]?.label}
+                      <Badge className={(STATUS_BADGES[report.statut] || STATUS_BADGES.brouillon).color}>
+                        {(STATUS_BADGES[report.statut] || STATUS_BADGES.brouillon).label}
                       </Badge>
                     </div>
                     <div className="flex items-center gap-4 text-sm text-gray-500">
@@ -246,8 +254,8 @@ export default function RapportsMedicaux() {
                       </span>
                       <span className="flex items-center gap-1">
                         <Calendar className="w-4 h-4" />
-                        {report.date_rapport
-                          ? format(new Date(report.date_rapport), "dd/MM/yyyy", {
+                        {parseLocalDate(report.date_rapport)
+                          ? format(parseLocalDate(report.date_rapport), "dd/MM/yyyy", {
                               locale: fr,
                             })
                           : "-"}
@@ -264,6 +272,7 @@ export default function RapportsMedicaux() {
                     <Button
                       variant="ghost"
                       size="icon"
+                      aria-label={`Voir ${report.title}`}
                       onClick={() => handleView(report)}
                       title="Voir"
                     >
@@ -272,6 +281,7 @@ export default function RapportsMedicaux() {
                     <Button
                       variant="ghost"
                       size="icon"
+                      aria-label={`Modifier ${report.title}`}
                       onClick={() => handleEdit(report)}
                       title="Modifier"
                     >
@@ -280,6 +290,7 @@ export default function RapportsMedicaux() {
                     <Button
                       variant="ghost"
                       size="icon"
+                      aria-label={`Générer le PDF de ${report.title}`}
                       onClick={() => handleGeneratePDF(report)}
                       title="Générer PDF"
                     >

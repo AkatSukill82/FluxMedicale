@@ -1,11 +1,18 @@
 import React, { forwardRef } from 'react';
-import { format } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { formatDateSafe, getInvoiceLabel, getPatientName } from './invoiceUtils';
+
+const TYPE_LABELS = { EATTEST: 'eAttest', EFACT: 'eFact', PAPER: 'Papier', STANDARD: 'Facture' };
+const PAYMENT_LABELS = {
+  CARD: 'Carte bancaire',
+  CASH: 'Espèces',
+  BANK: 'Virement',
+  PAYCONIQ: 'Payconiq / Bancontact',
+  DOMICILIATION: 'Domiciliation',
+  PAPER: 'Papier',
+};
 
 const InvoiceReceipt = forwardRef(({ invoice, patient, doctor, invoiceLines = [] }, ref) => {
-  const patientName = patient?.name?.[0] 
-    ? `${patient.name[0].given?.join(' ')} ${patient.name[0].family}` 
-    : 'Patient';
+  const patientName = getPatientName(patient, invoice?.patient_name || 'Patient');
   
   const patientNiss = patient?.identifier?.find(id => id.system?.includes('ssin'))?.value || '';
   const maskedNiss = patientNiss ? `***.**.***.${patientNiss.slice(-2)}` : 'N/A';
@@ -55,9 +62,9 @@ const InvoiceReceipt = forwardRef(({ invoice, patient, doctor, invoiceLines = []
       <div className="text-center mb-6">
         <h2 className="text-lg font-bold uppercase tracking-wide">Reçu de paiement</h2>
         <p className="text-sm mt-1">
-          Date: {format(new Date(invoice?.invoice_date || new Date()), 'dd/MM/yyyy', { locale: fr })}
+          Date: {formatDateSafe(invoice?.invoice_date || new Date())}
         </p>
-        <p className="text-sm font-mono">N° {invoice?.id?.slice(0, 8).toUpperCase() || '---'}</p>
+        <p className="text-sm font-mono">N° {getInvoiceLabel(invoice)}</p>
       </div>
 
       {/* Infos Patient */}
@@ -69,14 +76,10 @@ const InvoiceReceipt = forwardRef(({ invoice, patient, doctor, invoiceLines = []
       {/* Type de facturation */}
       <div className="mb-6">
         <p className="font-semibold">
-          Type: {invoice?.type === 'EATTEST' ? 'eAttest' : invoice?.type === 'EFACT' ? 'eFact' : 'Papier'}
+          Type: {TYPE_LABELS[invoice?.type] || invoice?.type}
         </p>
         <p className="text-sm">
-          Paiement: {
-            invoice?.payment_method === 'CARD' ? 'Carte bancaire' :
-            invoice?.payment_method === 'CASH' ? 'Espèces' :
-            invoice?.payment_method === 'BANK' ? 'Virement' : 'N/A'
-          }
+          Paiement: {PAYMENT_LABELS[invoice?.payment_method] || 'N/A'}
         </p>
       </div>
 
@@ -95,9 +98,9 @@ const InvoiceReceipt = forwardRef(({ invoice, patient, doctor, invoiceLines = []
             {invoiceLines.length > 0 ? (
               invoiceLines.map((line, idx) => (
                 <tr key={idx} className="border-b border-gray-300">
-                  <td className="py-2 font-mono">{line.nomenclature_code || line.code}</td>
-                  <td className="py-2">{line.nomenclature_label || line.title_fr || '-'}</td>
-                  <td className="py-2 text-right">{formatAmount(line.amount || line.unit_price)}</td>
+                  <td className="py-2 font-mono">{line.nomenclature_code || line.code || '-'}</td>
+                  <td className="py-2">{line.nomenclature_label || line.title_fr || '-'}{line.quantity > 1 && ` × ${line.quantity}`}</td>
+                  <td className="py-2 text-right">{formatAmount(line.amount ?? line.unit_price)}</td>
                 </tr>
               ))
             ) : (
@@ -120,7 +123,7 @@ const InvoiceReceipt = forwardRef(({ invoice, patient, doctor, invoiceLines = []
           <span>{formatAmount(invoice?.insurance_contribution)}</span>
         </div>
         <div className="flex justify-between text-lg font-bold mt-3 pt-2 border-t border-black">
-          <span>Montant payé par le patient:</span>
+          <span>Montant à charge du patient:</span>
           <span>{formatAmount(invoice?.patient_contribution)}</span>
         </div>
       </div>

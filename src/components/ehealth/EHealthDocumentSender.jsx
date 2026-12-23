@@ -38,17 +38,12 @@ import {
 import {
   Send,
   FileText,
-  Upload,
-  Shield,
   CheckCircle,
   AlertTriangle,
   Loader2,
-  Search,
-  Building2,
   User,
   ChevronsUpDown,
   Check,
-  Lock,
   Mail
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -56,6 +51,18 @@ import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
 import { recordAudit } from '@/lib/auditLog';
+import { isSimulated } from '@/lib/integrationStatus';
+import IntegrationStatusBanner from '@/components/integrations/IntegrationStatusBanner';
+import { handleError } from '../utils/ErrorHandler';
+import { construireMessageSortant, estMessageSortant, nouvelIdSortant } from './ehealthBoxUtils';
+
+// Correspondance avec les types prévus par EHealthBoxMessage ; le reste devient OTHER.
+const TYPES_MESSAGE = {
+  resultat: 'LAB_RESULT',
+  lettre_sortie: 'DISCHARGE_REPORT',
+  demande_avis: 'REFERRAL'
+};
+const PRIORITES_MESSAGE = { normal: 'NORMAL', urgent: 'HIGH', tres_urgent: 'URGENT' };
 
 const DOCUMENT_TYPES = [
   { value: 'rapport', label: 'Rapport médical', category: 'clinical' },
@@ -87,10 +94,9 @@ export default function EHealthDocumentSender({ patient }) {
     document_type: '',
     subject: '',
     message: '',
-    urgency: 'normal',
-    patient_id: patient?.id || '',
-    encrypt: true
+    urgency: 'normal'
   });
+  const simulation = isSimulated('ehealthBox');
 
   const { data: currentUser } = useQuery({
     queryKey: ['currentUser'],
@@ -106,12 +112,19 @@ export default function EHealthDocumentSender({ patient }) {
   // Historique des envois
   const { data: sentDocuments = [] } = useQuery({
     queryKey: ['ehealthSentDocuments', patient?.id],
-    queryFn: () => base44.entities.EHealthBoxMessage.filter({ 
-      patient_id: patient?.id,
-      direction: 'outgoing'
-    }),
+    queryFn: async () => {
+      const messages = await base44.entities.EHealthBoxMessage.filter(
+        { assigned_to_patient_id: patient.id }, '-received_date'
+      );
+      return messages.filter(estMessageSortant);
+    },
     enabled: !!patient?.id
   });
+
+  const nomDestinataire = (nihii) => {
+    const medecin = externalDoctors.find(d => d.nihii === nihii);
+    return medecin ? `${medecin.prenom} ${medecin.nom}` : `INAMI ${nihii}`;
+  };
 
   const handleFileUpload = async (e) => {
     const file = e.target.files?.[0];
@@ -126,59 +139,50 @@ export default function EHealthDocumentSender({ patient }) {
         type: file.type,
         size: file.size
       });
-      toast.success('Fichier uploadé');
+      toast.success('Fichier ajouté');
     } catch (error) {
-      toast.error('Erreur upload: ' + error.message);
+      handleError(error, 'Ajout de la pièce jointe');
     }
     setIsUploading(false);
   };
 
   const sendMutation = useMutation({
     mutationFn: async () => {
-      // Simulation d'envoi via eHealthBox
-      await new Promise(resolve => setTimeout(resolve, 2000));
-
-      const patientName = patient ? 
-        `${patient.name?.[0]?.given?.[0] || ''} ${patient.name?.[0]?.family || ''}`.trim() : '';
-
-      // Enregistrer dans EHealthBoxMessage
-      await base44.entities.EHealthBoxMessage.create({
-        direction: 'outgoing',
-        sender_nihii: currentUser?.inami || 'unknown',
-        sender_name: currentUser?.full_name,
-        recipient_nihii: selectedRecipient?.nihii,
-        recipient_name: `${selectedRecipient?.prenom} ${selectedRecipient?.nom}`,
-        recipient_email: selectedRecipient?.email,
-        subject: formData.subject,
-        content: formData.message,
-        document_type: formData.document_type,
-        urgency: formData.urgency,
-        patient_id: patient?.id,
-        patient_name: patientName,
-        attachments: uploadedFile ? [uploadedFile] : [],
-        status: 'sent',
-        sent_at: new Date().toISOString(),
-        encrypted: formData.encrypt
-      });
+      // Enregistrement local uniquement : le connecteur eHealthBox n'est pas câblé.
+      const message = await base44.entities.EHealthBoxMessage.create(construireMessageSortant({
+        messageId: nouvelIdSortant(),
+        user: currentUser,
+        patient,
+        destinataire: {
+          nihii: selectedRecipient.nihii,
+          nom: `${selectedRecipient.prenom} ${selectedRecipient.nom}`
+        },
+        sujet: formData.subject.trim(),
+        contenu: formData.message,
+        type: TYPES_MESSAGE[formData.document_type] || 'OTHER',
+        priorite: PRIORITES_MESSAGE[formData.urgency],
+        piecesJointes: uploadedFile
+          ? [{ filename: uploadedFile.name, content_type: uploadedFile.type, file_url: uploadedFile.url }]
+          : []
+      }));
 
       // Log audit
       await recordAudit({
         user_email: currentUser?.email,
         action: 'EHEALTHBOX_SEND',
         target_entity: 'EHealthBoxMessage',
-        target_id: selectedRecipient?.nihii,
-        details: `Envoi document eHealthBox - Type: ${formData.document_type}, Destinataire: ${selectedRecipient?.nom}`,
+        target_id: message.id,
+        details: `Message eHealthBox${simulation ? ' (envoi simulé)' : ''} - Type : ${formData.document_type || 'non précisé'}, destinataire : ${selectedRecipient.nom} (INAMI ${selectedRecipient.nihii})`,
         timestamp: new Date().toISOString()
       });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['ehealthSentDocuments'] });
-      toast.success('Document envoyé via eHealthBox');
+      if (simulation) toast.info('Enregistré localement (envoi simulé) : le destinataire n\'a rien reçu.');
+      else toast.success('Document envoyé via eHealthBox');
       resetForm();
     },
-    onError: (error) => {
-      toast.error('Erreur: ' + error.message);
-    }
+    onError: (error) => handleError(error, 'Envoi eHealthBox')
   });
 
   const resetForm = () => {
@@ -186,10 +190,9 @@ export default function EHealthDocumentSender({ patient }) {
       document_type: '',
       subject: '',
       message: '',
-      urgency: 'normal',
-      patient_id: patient?.id || '',
-      encrypt: true
+      urgency: 'normal'
     });
+    setRecipientSearch('');
     setSelectedRecipient(null);
     setUploadedFile(null);
     setShowModal(false);
@@ -208,7 +211,7 @@ export default function EHealthDocumentSender({ patient }) {
           <div className="flex items-center justify-between">
             <CardTitle className="flex items-center gap-2 text-base">
               <Mail className="w-5 h-5 text-cyan-600" />
-              Envoi sécurisé eHealthBox
+              Envoi eHealthBox
             </CardTitle>
             <Button size="sm" onClick={() => setShowModal(true)}>
               <Send className="w-4 h-4 mr-2" />
@@ -217,37 +220,32 @@ export default function EHealthDocumentSender({ patient }) {
           </div>
         </CardHeader>
         <CardContent>
-          <Alert className="bg-cyan-50 border-cyan-200 mb-4">
-            <Lock className="w-4 h-4 text-cyan-600" />
-            <AlertDescription className="text-cyan-900 text-sm">
-              Transmission sécurisée de documents via eHealthBox vers d'autres professionnels de santé.
-              <br />
-              <span className="text-xs text-cyan-700">Mode simulation actif</span>
-            </AlertDescription>
-          </Alert>
+          <div className="mb-4">
+            <IntegrationStatusBanner service="ehealthBox" />
+          </div>
 
           {/* Historique des envois */}
           {sentDocuments.length > 0 ? (
             <div className="space-y-2">
-              <p className="text-sm font-medium">Documents envoyés récemment</p>
-              {sentDocuments.slice(0, 5).map((doc, idx) => (
-                <div key={idx} className="p-2 bg-slate-50 rounded-lg text-sm flex items-center justify-between">
+              <p className="text-sm font-medium">{simulation ? 'Derniers envois enregistrés' : 'Derniers envois'}</p>
+              {sentDocuments.slice(0, 5).map((doc) => (
+                <div key={doc.id} className="p-2 bg-slate-50 rounded-lg text-sm flex items-center justify-between">
                   <div>
                     <p className="font-medium">{doc.subject}</p>
                     <p className="text-xs text-muted-foreground">
-                      À: {doc.recipient_name} • {doc.sent_at && format(new Date(doc.sent_at), 'dd/MM/yyyy', { locale: fr })}
+                      À : {nomDestinataire(doc.recipient)} • {doc.received_date && format(new Date(doc.received_date), 'dd/MM/yyyy', { locale: fr })}
                     </p>
                   </div>
-                  <Badge variant="outline" className="text-green-600">
-                    <CheckCircle className="w-3 h-3 mr-1" />
-                    Envoyé
+                  <Badge variant="outline" className={simulation ? 'text-orange-700' : 'text-green-600'}>
+                    {!simulation && <CheckCircle className="w-3 h-3 mr-1" />}
+                    {simulation ? 'Simulé, non transmis' : 'Envoyé'}
                   </Badge>
                 </div>
               ))}
             </div>
           ) : (
             <p className="text-center text-muted-foreground text-sm py-4">
-              Aucun document envoyé pour ce patient
+              Aucun envoi enregistré pour ce patient
             </p>
           )}
         </CardContent>
@@ -264,12 +262,14 @@ export default function EHealthDocumentSender({ patient }) {
           </DialogHeader>
 
           <div className="space-y-4">
-            <Alert className="bg-amber-50 border-amber-200">
-              <AlertTriangle className="w-4 h-4 text-amber-600" />
-              <AlertDescription className="text-amber-900 text-xs">
-                Mode simulation - En production, le document serait envoyé via eHealthBox.
-              </AlertDescription>
-            </Alert>
+            {simulation && (
+              <Alert className="bg-amber-50 border-amber-200">
+                <AlertTriangle className="w-4 h-4 text-amber-600" />
+                <AlertDescription className="text-amber-900 text-xs">
+                  Envoi simulé : le message est enregistré dans l'application, le destinataire ne le reçoit pas.
+                </AlertDescription>
+              </Alert>
+            )}
 
             {/* Destinataire */}
             <div className="space-y-2">
@@ -304,7 +304,7 @@ export default function EHealthDocumentSender({ patient }) {
                         {filteredDoctors.map((doc) => (
                           <CommandItem
                             key={doc.id}
-                            value={`${doc.prenom} ${doc.nom}`}
+                            value={`${doc.prenom} ${doc.nom} ${doc.nihii} ${doc.id}`}
                             onSelect={() => {
                               setSelectedRecipient(doc);
                               setRecipientOpen(false);
@@ -319,7 +319,7 @@ export default function EHealthDocumentSender({ patient }) {
                             <div>
                               <p>{doc.prenom} {doc.nom}</p>
                               <p className="text-xs text-muted-foreground">
-                                {doc.specialite} • NIHII: {doc.nihii}
+                                {doc.specialite ? `${doc.specialite} • ` : ''}INAMI : {doc.nihii}
                               </p>
                             </div>
                           </CommandItem>
@@ -373,8 +373,9 @@ export default function EHealthDocumentSender({ patient }) {
 
             {/* Sujet */}
             <div className="space-y-2">
-              <Label>Sujet</Label>
+              <Label htmlFor="ehdoc-sujet">Sujet</Label>
               <Input
+                id="ehdoc-sujet"
                 value={formData.subject}
                 onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
                 placeholder="Objet du message"
@@ -383,8 +384,9 @@ export default function EHealthDocumentSender({ patient }) {
 
             {/* Message */}
             <div className="space-y-2">
-              <Label>Message</Label>
+              <Label htmlFor="ehdoc-message">Message</Label>
               <Textarea
+                id="ehdoc-message"
                 value={formData.message}
                 onChange={(e) => setFormData({ ...formData, message: e.target.value })}
                 placeholder="Contenu du message..."
@@ -412,28 +414,20 @@ export default function EHealthDocumentSender({ patient }) {
               )}
             </div>
 
-            {/* Chiffrement */}
-            <div className="flex items-center gap-2 p-3 bg-green-50 rounded-lg border border-green-200">
-              <Lock className="w-4 h-4 text-green-600" />
-              <span className="text-sm text-green-800">
-                Document chiffré de bout en bout (eHealth)
-              </span>
-              <CheckCircle className="w-4 h-4 text-green-600 ml-auto" />
-            </div>
           </div>
 
           <DialogFooter>
             <Button variant="outline" onClick={resetForm}>Annuler</Button>
             <Button 
               onClick={() => sendMutation.mutate()} 
-              disabled={sendMutation.isPending || !selectedRecipient || !formData.subject}
+              disabled={sendMutation.isPending || isUploading || !currentUser || !selectedRecipient || !formData.subject.trim()}
             >
               {sendMutation.isPending ? (
                 <Loader2 className="w-4 h-4 mr-2 animate-spin" />
               ) : (
                 <Send className="w-4 h-4 mr-2" />
               )}
-              Envoyer
+              {simulation ? 'Enregistrer (envoi simulé)' : 'Envoyer'}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -1,12 +1,19 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
-import { AlertTriangle, Heart, Calendar, Loader2, FlaskConical, Syringe } from 'lucide-react';
+import { AlertTriangle, Heart, Loader2, FlaskConical, Syringe } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useNavigate } from 'react-router-dom';
 import { createPageUrl } from '@/utils';
-import { differenceInDays, format } from 'date-fns';
+import { differenceInCalendarDays, format } from 'date-fns';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { getPatientDisplayName, parseLocalDate } from '../../agenda/agendaUtils';
+
+// Jours calendaires jusqu'à la prochaine dose, ou null si la date est inexploitable.
+const joursAvant = (valeur) => {
+  const date = parseLocalDate(valeur);
+  return date ? differenceInCalendarDays(date, new Date()) : null;
+};
 
 export default function PatientAlertsWidget() {
   const navigate = useNavigate();
@@ -14,7 +21,8 @@ export default function PatientAlertsWidget() {
   const { data: allergies = [], isLoading: loadingAllergies } = useQuery({
     queryKey: ['active-allergies'],
     queryFn: async () => {
-      const all = await base44.entities.Allergy.filter({ status: 'ACTIVE' }, '-created_date', 50);
+      // Pas de limite avant le tri par gravité : une allergie vitale ancienne serait ignorée.
+      const all = await base44.entities.Allergy.filter({ status: 'ACTIVE' }, '-created_date');
       return all.filter(a => a.severity === 'LIFE_THREATENING' || a.severity === 'SEVERE');
     }
   });
@@ -22,11 +30,15 @@ export default function PatientAlertsWidget() {
   const { data: vaccinations = [], isLoading: loadingVaccinations } = useQuery({
     queryKey: ['vaccination-alerts'],
     queryFn: async () => {
-      const all = await base44.entities.Vaccination.list('-vaccination_date', 100);
+      const all = await base44.entities.Vaccination.list('-vaccination_date');
       return all.filter(v => {
-        if (!v.next_dose_date) return false;
-        const daysUntil = differenceInDays(new Date(v.next_dose_date), new Date());
-        return daysUntil <= 30; // inclut les dates passées (en retard) et proches
+        const daysUntil = joursAvant(v.next_dose_date);
+        if (daysUntil === null || daysUntil > 30) return false; // garde les dates passées et proches
+        // La dose suivante a déjà été administrée : plus rien à planifier.
+        return !all.some(autre =>
+          autre.id !== v.id && autre.patient_id === v.patient_id &&
+          autre.vaccine_name === v.vaccine_name && autre.vaccination_date > v.vaccination_date
+        );
       });
     }
   });
@@ -34,8 +46,8 @@ export default function PatientAlertsWidget() {
   const { data: criticalLabs = [], isLoading: loadingLabs } = useQuery({
     queryKey: ['critical-lab-results'],
     queryFn: async () => {
-      const results = await base44.entities.LabResult.list('-result_date', 100);
-      return results.filter(r => r.has_critical || (r.has_abnormal && r.status !== 'archived' && !r.read_by));
+      const results = await base44.entities.LabResult.list('-result_date', 500);
+      return results.filter(r => r.status !== 'archived' && (r.has_critical || (r.has_abnormal && !r.read_by)));
     }
   });
 
@@ -64,12 +76,8 @@ export default function PatientAlertsWidget() {
     );
   }
 
-  const getPatientName = (patientId) => {
-    const patient = patients.find(p => p.id === patientId);
-    if (!patient?.name?.[0]) return 'Patient inconnu';
-    const name = patient.name.find(n => n.use === 'official') || patient.name[0];
-    return `${(name.given || []).join(' ')} ${name.family || ''}`.trim();
-  };
+  const getPatientName = (patientId) =>
+    getPatientDisplayName(patients.find(p => p.id === patientId)) || 'Patient inconnu';
 
   // Build alerts list
   const alerts = [];
@@ -83,24 +91,28 @@ export default function PatientAlertsWidget() {
       r.flag === 'high' || r.flag === 'low' || r.flag === 'abnormal'
     );
 
-    if (criticalResults.length > 0) {
+    if (criticalResults.length > 0 || lab.has_critical) {
       alerts.push({
         type: 'lab_critical',
         priority: 1,
         severity: 'CRITICAL',
         patient_id: lab.patient_id,
-        message: `Résultat critique: ${criticalResults.map(r => r.name).join(', ')}`,
+        message: criticalResults.length > 0
+          ? `Résultat critique : ${criticalResults.map(r => r.name).join(', ')}`
+          : 'Résultat critique à consulter',
         detail: lab.laboratory_name,
         icon: <FlaskConical className="w-4 h-4" />,
         date: lab.result_date
       });
-    } else if (abnormalResults.length > 0 && !lab.read_by) {
+    } else if (!lab.read_by) {
       alerts.push({
         type: 'lab_abnormal',
         priority: 2,
         severity: 'HIGH',
         patient_id: lab.patient_id,
-        message: `Résultat anormal non lu: ${abnormalResults.map(r => r.name).slice(0, 3).join(', ')}`,
+        message: abnormalResults.length > 0
+          ? `Résultat anormal non lu : ${abnormalResults.map(r => r.name).slice(0, 3).join(', ')}`
+          : 'Résultat anormal non lu',
         detail: lab.laboratory_name,
         icon: <FlaskConical className="w-4 h-4" />,
         date: lab.result_date
@@ -110,15 +122,16 @@ export default function PatientAlertsWidget() {
 
   // Vaccins en retard (passés)
   vaccinations.forEach(v => {
-    const daysUntil = differenceInDays(new Date(v.next_dose_date), new Date());
+    const daysUntil = joursAvant(v.next_dose_date);
+    const datePrevue = format(parseLocalDate(v.next_dose_date), 'dd/MM/yyyy');
     if (daysUntil < 0) {
       alerts.push({
         type: 'vaccination_overdue',
         priority: 2,
         severity: 'HIGH',
         patient_id: v.patient_id,
-        message: `Vaccin en retard: ${v.vaccine_name}`,
-        detail: `Prévu le ${format(new Date(v.next_dose_date), 'dd/MM/yyyy')} (${Math.abs(daysUntil)}j de retard)`,
+        message: `Vaccin en retard : ${v.vaccine_name}`,
+        detail: `Prévu le ${datePrevue} (${Math.abs(daysUntil)} j de retard)`,
         icon: <Syringe className="w-4 h-4" />,
         date: v.next_dose_date
       });
@@ -128,8 +141,8 @@ export default function PatientAlertsWidget() {
         priority: 3,
         severity: 'MODERATE',
         patient_id: v.patient_id,
-        message: `Vaccination à planifier: ${v.vaccine_name}`,
-        detail: `Prévue le ${format(new Date(v.next_dose_date), 'dd/MM/yyyy')} (dans ${daysUntil}j)`,
+        message: `Vaccination à planifier : ${v.vaccine_name}`,
+        detail: `Prévue le ${datePrevue} (${daysUntil === 0 ? "aujourd'hui" : `dans ${daysUntil} j`})`,
         icon: <Syringe className="w-4 h-4" />,
         date: v.next_dose_date
       });
@@ -143,7 +156,7 @@ export default function PatientAlertsWidget() {
       priority: a.severity === 'LIFE_THREATENING' ? 1 : 2,
       severity: a.severity,
       patient_id: a.patient_id,
-      message: `Allergie sévère: ${a.allergen}`,
+      message: `Allergie sévère : ${a.allergen}`,
       detail: a.reaction || '',
       icon: <Heart className="w-4 h-4" />,
       date: a.created_date
@@ -162,7 +175,7 @@ export default function PatientAlertsWidget() {
     MODERATE: { bg: 'bg-yellow-50 hover:bg-yellow-100', icon: 'bg-yellow-200 text-yellow-700', badge: 'bg-yellow-500' },
   };
 
-  const criticalCount = alerts.filter(a => a.severity === 'CRITICAL' || a.severity === 'LIFE_THREATENING').length;
+
   const overdueCount = alerts.filter(a => a.type === 'vaccination_overdue').length;
   const labCount = alerts.filter(a => a.type === 'lab_critical' || a.type === 'lab_abnormal').length;
 
@@ -207,14 +220,15 @@ export default function PatientAlertsWidget() {
             {displayAlerts.map((alert, idx) => {
               const style = severityStyles[alert.severity] || severityStyles.MODERATE;
               return (
-                <div
+                <button
+                  type="button"
                   key={idx}
                   onClick={() => {
                     // Les resultats de laboratoire se consultent dans le
                     // dossier du patient concerne.
                     navigate(createPageUrl(`Patients?patient=${alert.patient_id}`));
                   }}
-                  className={`flex items-center gap-3 p-3 rounded-lg cursor-pointer transition-colors ${style.bg}`}
+                  className={`w-full text-left flex items-center gap-3 p-3 rounded-lg cursor-pointer transition-colors ${style.bg}`}
                 >
                   <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${style.icon}`}>
                     {alert.icon}
@@ -228,7 +242,7 @@ export default function PatientAlertsWidget() {
                       <p className="text-xs text-slate-500 truncate">{alert.detail}</p>
                     )}
                   </div>
-                </div>
+                </button>
               );
             })}
           </div>

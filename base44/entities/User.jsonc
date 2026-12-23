@@ -73,10 +73,85 @@
       "default": true,
       "description": "Rappels rendez-vous"
     },
+    "thin_last_collected_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Derniere collecte THIN. Evite de compter deux fois les memes consultations."
+    },
     "mfa_enabled": {
       "type": "boolean",
       "default": false,
       "description": "2FA activ\u00e9e"
+    },
+    "consultation_templates": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "description": "Modeles de consultation personnels"
+    },
+    "is_conventionne": {
+      "type": "boolean",
+      "default": true,
+      "description": "Medecin conventionne. Lu par la facturation."
+    },
+    "conventionnement": {
+      "type": "string",
+      "enum": [
+        "conventionne",
+        "partiellement_conventionne",
+        "non_conventionne"
+      ],
+      "default": "conventionne",
+      "description": "Statut de conventionnement INAMI"
+    },
+    "ehealth_certificate_url": {
+      "type": "string",
+      "description": "Certificat eHealth"
+    },
+    "ehealth_certificate_expiry": {
+      "type": "string",
+      "description": "Expiration du certificat eHealth (AAAA-MM-JJ)"
+    },
+    "ehealth_nihii": {
+      "type": "string",
+      "description": "Numero NIHII"
+    },
+    "ehealth_quality": {
+      "type": "string",
+      "description": "Qualite eHealth"
+    },
+    "dmg_auto_check": {
+      "type": "boolean",
+      "default": true,
+      "description": "Verifier le DMG automatiquement"
+    },
+    "dmg_auto_renewal_reminder": {
+      "type": "boolean",
+      "default": true,
+      "description": "Rappel de renouvellement DMG"
+    },
+    "dmg_default_open": {
+      "type": "boolean",
+      "default": true,
+      "description": "Proposer l ouverture du DMG"
+    },
+    "external_calendar_type": {
+      "type": "string",
+      "description": "Type d agenda externe"
+    },
+    "external_calendar_url": {
+      "type": "string",
+      "description": "URL de l agenda externe"
+    },
+    "external_calendar_id": {
+      "type": "string",
+      "description": "Identifiant de l agenda externe"
+    },
+    "sync_to_external": {
+      "type": "boolean",
+      "default": true,
+      "description": "Synchroniser vers l agenda externe"
     },
     "horaires_consultation": {
       "type": "string",

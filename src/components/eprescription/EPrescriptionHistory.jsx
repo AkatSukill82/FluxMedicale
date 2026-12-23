@@ -12,21 +12,15 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { History, Pill, Calendar, QrCode, User } from "lucide-react";
-import { format } from "date-fns";
-import { fr } from "date-fns/locale";
+import { formatDate } from "../prescriptions/drugSafety";
+import { getPatientFullName } from "../prescriptions/prescriptionService";
+import { EPRESCRIPTION_STATUS as STATUS_CONFIG, isSimulationMode } from "./RecipEService";
 
-const STATUS_CONFIG = {
-  brouillon: { label: "Brouillon", color: "bg-gray-100 text-gray-700" },
-  signe: { label: "Signé", color: "bg-blue-100 text-blue-700" },
-  envoye: { label: "Envoyé", color: "bg-green-100 text-green-700" },
-  delivre: { label: "Délivré", color: "bg-purple-100 text-purple-700" },
-  annule: { label: "Annulé", color: "bg-red-100 text-red-700" },
-  expire: { label: "Expiré", color: "bg-orange-100 text-orange-700" },
-};
 
 export default function EPrescriptionHistory({ isOpen, onClose, patientId }) {
-  const { data: prescriptions = [], isLoading } = useQuery({
-    queryKey: ["eprescriptions-history", patientId],
+  // Préfixe « eprescriptions » : rafraîchi avec les autres listes après chaque écriture
+  const { data: prescriptions = [], isLoading, isError, refetch } = useQuery({
+    queryKey: ["eprescriptions", "history", patientId],
     queryFn: async () => {
       const all = await base44.entities.EPrescription.filter(
         { patient_id: patientId },
@@ -39,14 +33,14 @@ export default function EPrescriptionHistory({ isOpen, onClose, patientId }) {
   });
 
   const { data: patients = [] } = useQuery({
-    queryKey: ["patients"],
-    queryFn: () => base44.entities.Patient.list("-created_date", 200),
+    queryKey: ["patients", "prescriptions"],
+    queryFn: () => base44.entities.Patient.list("-created_date", 1000),
   });
 
   const patient = patients.find((p) => p.id === patientId);
   const patientName = patient
-    ? `${(patient.name?.find((n) => n.use === "official")?.given || []).join(" ")} ${patient.name?.find((n) => n.use === "official")?.family || ""}`
-    : "Patient";
+    ? getPatientFullName(patient)
+    : prescriptions[0]?.patient_name || "Patient";
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -67,6 +61,11 @@ export default function EPrescriptionHistory({ isOpen, onClose, patientId }) {
             <div className="flex items-center justify-center h-64">
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
             </div>
+          ) : isError ? (
+            <div className="text-center py-12 space-y-3">
+              <p>L'historique n'a pas pu être chargé.</p>
+              <Button variant="outline" size="sm" onClick={() => refetch()}>Réessayer</Button>
+            </div>
           ) : prescriptions.length === 0 ? (
             <div className="text-center py-12">
               <Pill className="w-12 h-12 mx-auto text-gray-300 mb-4" />
@@ -84,7 +83,7 @@ export default function EPrescriptionHistory({ isOpen, onClose, patientId }) {
                         <Badge className={STATUS_CONFIG[prescription.statut]?.color}>
                           {STATUS_CONFIG[prescription.statut]?.label}
                         </Badge>
-                        {prescription.rid && (
+                        {prescription.rid && !isSimulationMode() && (
                           <Badge variant="outline" className="font-mono text-xs">
                             <QrCode className="w-3 h-3 mr-1" />
                             {prescription.rid}
@@ -93,13 +92,7 @@ export default function EPrescriptionHistory({ isOpen, onClose, patientId }) {
                       </div>
                       <div className="flex items-center gap-1 text-sm text-gray-500">
                         <Calendar className="w-4 h-4" />
-                        {prescription.date_prescription
-                          ? format(
-                              new Date(prescription.date_prescription),
-                              "dd/MM/yyyy",
-                              { locale: fr }
-                            )
-                          : "-"}
+                        {formatDate(prescription.date_prescription, "dd/MM/yyyy", "-")}
                       </div>
                     </div>
 
@@ -112,17 +105,17 @@ export default function EPrescriptionHistory({ isOpen, onClose, patientId }) {
                           <Pill className="w-4 h-4 text-blue-500" />
                           <span className="font-medium">{med.nom}</span>
                           <span className="text-gray-500">
-                            {med.dosage} - {med.forme}
+                            {[med.dosage, med.forme, med.posologie].filter(Boolean).join(" - ")}
                           </span>
                           <span className="text-gray-400">
-                            x{med.quantite} ({med.duree_jours}j)
+                            x{med.quantite || 1}{med.duree_jours ? ` (${med.duree_jours} j)` : ""}
                           </span>
                         </div>
                       ))}
                     </div>
 
                     <div className="mt-3 text-xs text-gray-400">
-                      Prescrit par {prescription.medecin_nom}
+                      Prescrit par {prescription.medecin_nom || prescription.medecin_email}
                     </div>
                   </CardContent>
                 </Card>

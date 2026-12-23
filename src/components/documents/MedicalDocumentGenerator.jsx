@@ -5,22 +5,15 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { 
   FileText, 
   Download, 
-  Printer, 
-  Mail,
-  Search,
-  Star,
-  Clock,
-  CheckCircle,
-  Edit,
-  Copy
+  Printer,
+  Search
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { jsPDF } from 'jspdf';
@@ -190,9 +183,8 @@ export default function MedicalDocumentGenerator({ isOpen, onClose, patient }) {
   };
 
   const getPatientName = () => {
-    if (!patient?.name?.[0]) return 'Patient';
-    const name = patient.name[0];
-    return `${name.given?.join(' ') || ''} ${name.family || ''}`.trim();
+    const name = patient?.name?.find(n => n.use === 'official') || patient?.name?.[0];
+    return [...(name?.given || []), name?.family].filter(Boolean).join(' ') || 'Patient';
   };
 
   const getPatientNISS = () => {
@@ -208,7 +200,8 @@ export default function MedicalDocumentGenerator({ isOpen, onClose, patient }) {
     });
   };
 
-  const generatePDF = async () => {
+  // print : ouvrir la boîte d'impression au lieu de télécharger
+  const generatePDF = async ({ print = false } = {}) => {
     if (!selectedTemplate) return;
 
     // Valider les champs requis
@@ -218,6 +211,18 @@ export default function MedicalDocumentGenerator({ isOpen, onClose, patient }) {
 
     if (missingFields.length > 0) {
       toast.error(`Champs requis manquants: ${missingFields.join(', ')}`);
+      return;
+    }
+
+    if (formData.date_debut && formData.date_fin && formData.date_fin < formData.date_debut) {
+      toast.error('La date de fin précède la date de début');
+      return;
+    }
+
+    // Ouvrir pendant le clic, sinon le navigateur bloque la fenêtre
+    const printWindow = print ? window.open('', '_blank') : null;
+    if (print && !printWindow) {
+      toast.error('Impression bloquée : autorisez les fenêtres pop-up pour ce site');
       return;
     }
 
@@ -235,7 +240,7 @@ export default function MedicalDocumentGenerator({ isOpen, onClose, patient }) {
       y += 6;
       doc.setFontSize(10);
       doc.setFont('helvetica', 'normal');
-      doc.text('Médecin généraliste', 20, y);
+      doc.text(currentUser?.specialite || 'Médecin', 20, y);
       y += 5;
       if (currentUser?.numero_inami) {
         doc.text(`INAMI: ${currentUser.numero_inami}`, 20, y);
@@ -291,6 +296,10 @@ export default function MedicalDocumentGenerator({ isOpen, onClose, patient }) {
       
       selectedTemplate.fields.forEach(field => {
         if (formData[field.name]) {
+          if (y > 262) {
+            doc.addPage();
+            y = 20;
+          }
           doc.setFont('helvetica', 'bold');
           doc.text(`${field.label}:`, 20, y);
           y += 5;
@@ -299,7 +308,7 @@ export default function MedicalDocumentGenerator({ isOpen, onClose, patient }) {
           const value = formData[field.name];
           if (field.type === 'date') {
             doc.text(formatDate(value), 25, y);
-          } else if (field.type === 'textarea') {
+          } else {
             const lines = doc.splitTextToSize(value, pageWidth - 50);
             lines.forEach(line => {
               if (y > 270) {
@@ -309,8 +318,6 @@ export default function MedicalDocumentGenerator({ isOpen, onClose, patient }) {
               doc.text(line, 25, y);
               y += 5;
             });
-          } else {
-            doc.text(value, 25, y);
           }
           y += 8;
         }
@@ -333,10 +340,15 @@ export default function MedicalDocumentGenerator({ isOpen, onClose, patient }) {
 
       // Télécharger
       const fileName = `${selectedTemplate.id}_${getPatientName().replace(/\s/g, '_')}_${formatDate(new Date()).replace(/\//g, '-')}.pdf`;
-      doc.save(fileName);
-      
-      toast.success('Document généré avec succès');
+      if (print) {
+        doc.autoPrint();
+        printWindow.location.href = doc.output('bloburl');
+      } else {
+        doc.save(fileName);
+        toast.success('Document généré avec succès');
+      }
     } catch (error) {
+      printWindow?.close();
       console.error('Erreur génération PDF:', error);
       toast.error('Erreur lors de la génération');
     } finally {
@@ -344,10 +356,7 @@ export default function MedicalDocumentGenerator({ isOpen, onClose, patient }) {
     }
   };
 
-  const printDocument = () => {
-    generatePDF();
-    // Le PDF sera ouvert et l'utilisateur pourra imprimer
-  };
+  const printDocument = () => generatePDF({ print: true });
 
   const allTemplates = [
     ...DOCUMENT_TEMPLATES.certificates,
@@ -506,12 +515,12 @@ export default function MedicalDocumentGenerator({ isOpen, onClose, patient }) {
                   <Button variant="outline" onClick={() => setFormData({})}>
                     Effacer
                   </Button>
-                  <Button variant="outline" onClick={printDocument}>
+                  <Button variant="outline" onClick={printDocument} disabled={isGenerating}>
                     <Printer className="w-4 h-4 mr-2" />
                     Imprimer
                   </Button>
                   <Button 
-                    onClick={generatePDF} 
+                    onClick={() => generatePDF()} 
                     disabled={isGenerating}
                     className="bg-blue-600 hover:bg-blue-700"
                   >

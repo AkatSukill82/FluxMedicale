@@ -3,17 +3,16 @@
  *
  * Conformité :
  *  - Art. 44 §1 CTVA belge : les actes médicaux sont exonérés de TVA (taux 0%)
- *  - AR 23/03/2012 (MyCareNet) : numérotation séquentielle des factures
+ *  - Numéro de facture unique (non séquentiel : une suite continue exige un compteur serveur)
  *  - AR 28/10/1993 : mentions obligatoires sur la facture (n° INAMI, etc.)
  *  - Conservation : 10 ans (Code des sociétés + comptabilité belge)
  *
  * Les montants sont stockés en centimes (entiers) pour éviter les erreurs
  * de virgule flottante. L'utilisateur saisit en euros (ex: 25.00).
  */
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -46,8 +45,21 @@ import {
 import { format, addDays } from 'date-fns';
 import { toast } from 'sonner';
 import { useI18n } from '../i18n/i18nContext';
+import {
+  createInvoiceLines,
+  eurosToCents,
+  formatCents,
+  generateInvoiceNumber,
+  getPatientName,
+  invalidateBilling,
+  toEmbeddedLines,
+} from './invoiceUtils';
 
-export default function InvoiceCreator({ isOpen, onClose, patient, consultation, onCreated }) {
+// Art. 44 §1 CTVA : actes médicaux exonérés de TVA en Belgique.
+// L'entité Invoice n'a pas de champ dédié : la mention est portée par les conditions.
+const VAT_EXEMPTION = 'Art. 44 §1 CTVA – Actes médicaux exonérés de TVA';
+
+export default function InvoiceCreator({ isOpen, onClose, patient, onCreated }) {
   const { t } = useI18n();
   const queryClient = useQueryClient();
   const [selectedPatient, setSelectedPatient] = useState(patient || null);
@@ -60,58 +72,68 @@ export default function InvoiceCreator({ isOpen, onClose, patient, consultation,
     due_date: format(addDays(new Date(), 30), 'yyyy-MM-dd'),
     payment_terms: 'Paiement à 30 jours',
     notes: '',
-    // Art. 44 §1 CTVA : actes médicaux exonérés de TVA en Belgique
-    vat_exempt: true,
-    vat_exempt_reason: 'Art. 44 §1 CTVA – Actes médicaux exonérés de TVA',
   });
 
   // Les lignes stockent les montants en CENTIMES (entiers).
   // L'utilisateur saisit en euros ; on convertit à la saisie (*100) et à l'affichage (/100).
   const [lines, setLines] = useState([
-    { id: '1', description: '', quantity: 1, unit_price_eur: 0, amount_cents: 0, nomenclature_code: '' }
+    { id: '1', description: '', quantity: 1, unit_price_eur: '', amount_cents: 0, nomenclature_code: '' }
   ]);
 
   const { data: patients = [] } = useQuery({
-    queryKey: ['patients'],
-    queryFn: () => base44.entities.Patient.list('-created_date', 200),
+    queryKey: ['patients', 'facturation'],
+    queryFn: () => base44.entities.Patient.list('-created_date', 1000),
     enabled: !patient
   });
 
   const { data: tarifs = [] } = useQuery({
-    queryKey: ['tarifs'],
+    queryKey: ['tarifs', 'active'],
     queryFn: () => base44.entities.Tarif.filter({ is_active: true })
   });
 
   const filteredPatients = patients.filter(p => {
     if (!patientSearch) return true;
-    const name = p.name?.find(n => n.use === 'official');
-    const fullName = `${(name?.given || []).join(' ')} ${name?.family || ''}`.toLowerCase();
-    return fullName.includes(patientSearch.toLowerCase());
+    return getPatientName(p).toLowerCase().includes(patientSearch.toLowerCase());
   });
 
   const createMutation = useMutation({
-    mutationFn: async (data) => {
+    mutationFn: async (billedLines) => {
       const user = await base44.auth.me();
-      // Numérotation séquentielle : FAC-YYYYMMDD-XXXXXXXX (AR 23/03/2012)
-      const seq = Date.now().toString(36).toUpperCase();
-      const invoiceNumber = `FAC-${format(new Date(), 'yyyyMMdd')}-${seq}`;
-
-      return base44.entities.Invoice.create({
-        ...data,
-        invoice_number: invoiceNumber,
+      const invoice = await base44.entities.Invoice.create({
+        invoice_number: generateInvoiceNumber('FAC'),
         patient_id: selectedPatient.id,
-        // Numéro INAMI/RIZIV obligatoire sur toute facture médicale
-        provider_inami: user.inami || user.numero_inami || '',
-        provider_name: user.full_name || user.email,
-        amount_due: data.total_amount_cents,
-        // Exonération TVA art. 44 §1 CTVA
-        vat_exempt: true,
-        vat_exempt_reason: 'Art. 44 §1 CTVA – Actes médicaux exonérés de TVA',
-        vat_amount_cents: 0,
+        patient_name: getPatientName(selectedPatient),
+        provider_id: user.email,
+        type: invoiceData.type,
+        payment_method: invoiceData.payment_method,
+        // Seules les factures électroniques passent par la file d'envoi mutuelle.
+        status: ['EFACT', 'EATTEST'].includes(invoiceData.type) ? 'PENDING' : 'NOT_SENT',
+        oa_name: selectedPatient.mutuelle || '',
+        invoice_date: invoiceData.invoice_date,
+        ...(invoiceData.due_date ? { due_date: invoiceData.due_date } : {}),
+        payment_terms: `${invoiceData.payment_terms} – ${VAT_EXEMPTION}`,
+        notes: invoiceData.notes,
+        invoice_lines: toEmbeddedLines(billedLines),
+        subtotal: totalCents,
+        vat_amount: 0,
+        total_amount: totalCents,
+        amount_paid: 0,
+        amount_due: totalCents,
+        patient_contribution: patientCents,
+        insurance_contribution: totalCents - patientCents,
       });
+
+      try {
+        await createInvoiceLines(invoice.id, billedLines, invoiceData.invoice_date);
+      } catch (error) {
+        // La facture existe et contient déjà ses lignes : ne pas proposer de la recréer.
+        console.error('Lignes détaillées non enregistrées:', error);
+        toast.warning('Facture créée, mais le détail par code INAMI n\'a pas pu être enregistré.');
+      }
+      return invoice;
     },
     onSuccess: (result) => {
-      queryClient.invalidateQueries({ queryKey: ['invoices'] });
+      invalidateBilling(queryClient);
       toast.success(t('billing.createdSuccess'));
       if (onCreated) onCreated(result);
       onClose();
@@ -126,21 +148,19 @@ export default function InvoiceCreator({ isOpen, onClose, patient, consultation,
       id: Date.now().toString(),
       description: '',
       quantity: 1,
-      unit_price_eur: 0,
+      unit_price_eur: '',
       amount_cents: 0,
       nomenclature_code: '',
     }]);
   };
 
-  // unit_price_eur est saisi en euros par l'utilisateur ; on stocke amount_cents en centimes
+  // unit_price_eur est saisi en euros ; le total est quantité × prix unitaire arrondi au centime
   const updateLine = (id, field, value) => {
     setLines(lines.map((line) => {
       if (line.id !== id) return line;
       const updated = { ...line, [field]: value };
       if (field === 'quantity' || field === 'unit_price_eur') {
-        const qty = field === 'quantity' ? Number(value) : line.quantity;
-        const priceEur = field === 'unit_price_eur' ? Number(value) : line.unit_price_eur;
-        updated.amount_cents = Math.round(qty * priceEur * 100);
+        updated.amount_cents = updated.quantity * eurosToCents(updated.unit_price_eur);
       }
       return updated;
     }));
@@ -155,52 +175,56 @@ export default function InvoiceCreator({ isOpen, onClose, patient, consultation,
     if (!tarif) return;
     setLines(lines.map((line) => {
       if (line.id !== lineId) return line;
-      // tarif.base_price est supposé en centimes dans la base
-      const priceEur = (tarif.base_price || 0) / 100;
       return {
         ...line,
         description: tarif.label || '',
-        unit_price_eur: priceEur,
-        amount_cents: Math.round(line.quantity * priceEur * 100),
+        unit_price_eur: ((tarif.base_price || 0) / 100).toFixed(2),
+        amount_cents: line.quantity * (tarif.base_price || 0),
         nomenclature_code: tarif.nomenclature_code || '',
+        patient_share: tarif.patient_share,
       };
     }));
   };
 
   // Totaux en centimes
   const totalCents = lines.reduce((sum, l) => sum + (l.amount_cents || 0), 0);
-  // Les actes médicaux sont exonérés de TVA (art. 44 §1 CTVA)
-  const vatCents = 0;
+  // Part patient : tout, sauf en eFact quand le tarif précise la part patient type
+  const patientCents = lines.reduce((sum, l) => {
+    if (invoiceData.type !== 'EFACT' || !Number.isFinite(l.patient_share)) return sum + l.amount_cents;
+    return sum + Math.min(l.amount_cents, l.quantity * l.patient_share);
+  }, 0);
 
   const handleSubmit = () => {
     if (!selectedPatient) {
       toast.error(t('billing.selectPatient'));
       return;
     }
-    if (lines.every((l) => !l.description)) {
+    if (!invoiceData.invoice_date) {
+      toast.error('Indiquez la date de la facture');
+      return;
+    }
+    // Une ligne chiffrée sans libellé compterait dans le total sans être détaillée.
+    if (lines.some((l) => !l.description.trim() && l.amount_cents !== 0)) {
+      toast.error('Ajoutez une description à chaque ligne chiffrée');
+      return;
+    }
+    const billedLines = lines.filter((l) => l.description.trim());
+    if (billedLines.length === 0) {
       toast.error(t('billing.addAtLeastOneLine'));
       return;
     }
+    if (billedLines.some((l) => l.amount_cents < 0) || totalCents <= 0) {
+      toast.error('Le montant de la facture doit être supérieur à zéro');
+      return;
+    }
 
-    createMutation.mutate({
-      ...invoiceData,
-      invoice_lines: lines.filter((l) => l.description).map((l) => ({
-        description: l.description,
-        quantity: l.quantity,
-        unit_price_cents: Math.round(l.unit_price_eur * 100),
-        amount_cents: l.amount_cents,
-        nomenclature_code: l.nomenclature_code || '',
-        vat_rate: 0,
-      })),
-      subtotal_cents: totalCents,
-      vat_amount_cents: vatCents,
-      total_amount_cents: totalCents,
-    });
-  };
-
-  const getPatientName = (p) => {
-    const name = p?.name?.find(n => n.use === 'official');
-    return `${(name?.given || []).join(' ')} ${name?.family || ''}`.trim();
+    createMutation.mutate(billedLines.map((l) => ({
+      nomenclature_code: l.nomenclature_code || '',
+      nomenclature_label: l.description.trim(),
+      quantity: l.quantity,
+      unit_price: eurosToCents(l.unit_price_eur),
+      amount: l.amount_cents,
+    })));
   };
 
   return (
@@ -243,8 +267,12 @@ export default function InvoiceCreator({ isOpen, onClose, patient, consultation,
                     />
                   </div>
                   <div className="max-h-40 overflow-y-auto border rounded-lg">
+                    {filteredPatients.length === 0 && (
+                      <p className="p-3 text-center text-sm text-muted-foreground">Aucun patient trouvé</p>
+                    )}
                     {filteredPatients.slice(0, 10).map(p => (
                       <button
+                        type="button"
                         key={p.id}
                         onClick={() => setSelectedPatient(p)}
                         className="w-full p-2 text-left hover:bg-slate-50 border-b last:border-0"
@@ -331,14 +359,14 @@ export default function InvoiceCreator({ isOpen, onClose, patient, consultation,
                   <div className="col-span-5 space-y-1">
                     <Label className="text-xs">{t('billing.description')}</Label>
                     <div className="flex gap-1">
-                      <Select onValueChange={(v) => applyTarif(line.id, v)}>
+                      <Select onValueChange={(v) => applyTarif(line.id, v)} disabled={tarifs.length === 0}>
                         <SelectTrigger className="w-24">
                           <SelectValue placeholder="Tarif" />
                         </SelectTrigger>
                         <SelectContent>
-                          {tarifs.map(t => (
-                            <SelectItem key={t.id} value={t.code}>
-                              {t.code} - {t.label}
+                          {tarifs.filter(tarif => tarif.code).map(tarif => (
+                            <SelectItem key={tarif.id} value={tarif.code}>
+                              {tarif.code} - {tarif.label}
                             </SelectItem>
                           ))}
                         </SelectContent>
@@ -357,7 +385,7 @@ export default function InvoiceCreator({ isOpen, onClose, patient, consultation,
                       type="number"
                       min="1"
                       value={line.quantity}
-                      onChange={(e) => updateLine(line.id, 'quantity', parseInt(e.target.value) || 1)}
+                      onChange={(e) => updateLine(line.id, 'quantity', Math.max(1, parseInt(e.target.value) || 1))}
                     />
                   </div>
                   <div className="col-span-2 space-y-1">
@@ -366,6 +394,7 @@ export default function InvoiceCreator({ isOpen, onClose, patient, consultation,
                       type="number"
                       min="0"
                       step="0.01"
+                      placeholder="0.00"
                       value={line.unit_price_eur}
                       onChange={(e) => updateLine(line.id, 'unit_price_eur', e.target.value)}
                     />
@@ -373,7 +402,7 @@ export default function InvoiceCreator({ isOpen, onClose, patient, consultation,
                   <div className="col-span-2 space-y-1">
                     <Label className="text-xs">Total</Label>
                     <div className="h-9 flex items-center px-3 bg-white border rounded-md font-medium">
-                      {(line.amount_cents / 100).toFixed(2)} €
+                      {formatCents(line.amount_cents)}
                     </div>
                   </div>
                   <div className="col-span-1">
@@ -382,6 +411,7 @@ export default function InvoiceCreator({ isOpen, onClose, patient, consultation,
                       size="icon"
                       onClick={() => removeLine(line.id)}
                       disabled={lines.length === 1}
+                      aria-label="Supprimer la ligne"
                       className="text-red-500 hover:bg-red-50"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -407,7 +437,7 @@ export default function InvoiceCreator({ isOpen, onClose, patient, consultation,
               <div className="w-64 space-y-2">
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Sous-total</span>
-                  <span>{(totalCents / 100).toFixed(2).replace('.', ',')} €</span>
+                  <span>{formatCents(totalCents)}</span>
                 </div>
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">TVA</span>
@@ -416,9 +446,21 @@ export default function InvoiceCreator({ isOpen, onClose, patient, consultation,
                 <div className="flex justify-between text-lg font-bold border-t pt-2">
                   <span>Total TVAC</span>
                   <span className="text-blue-600">
-                    {(totalCents / 100).toFixed(2).replace('.', ',')} €
+                    {formatCents(totalCents)}
                   </span>
                 </div>
+                {invoiceData.type === 'EFACT' && (
+                  <>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">Part patient</span>
+                      <span>{formatCents(patientCents)}</span>
+                    </div>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">Part mutuelle</span>
+                      <span>{formatCents(totalCents - patientCents)}</span>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
           </div>

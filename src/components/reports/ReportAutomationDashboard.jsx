@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   FileText,
@@ -12,12 +11,9 @@ import {
   Send,
   Plus,
   Calendar,
-  Clock,
-  TrendingUp,
-  Users,
-  Stethoscope
+  Clock
 } from 'lucide-react';
-import { format, subMonths, subWeeks } from 'date-fns';
+import { subMonths } from 'date-fns';
 import ReportTemplatesList from './ReportTemplatesList';
 import ReportGenerator from './ReportGenerator';
 import GeneratedReportsList from './GeneratedReportsList';

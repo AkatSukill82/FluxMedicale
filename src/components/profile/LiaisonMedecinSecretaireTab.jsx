@@ -1,11 +1,10 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { 
-  UserPlus, Users, Shield, Check, X, Clock, 
-  Link2, Unlink, Search, AlertTriangle, History
+  UserPlus, Users, Shield, Unlink, AlertTriangle
 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -33,7 +32,6 @@ import {
 } from "@/components/ui/alert";
 import { toast } from "sonner";
 import { format } from "date-fns";
-import { fr } from "date-fns/locale";
 
 const PERMISSIONS_SECRETAIRE = [
   { id: "agenda_read", label: "Lecture agenda", description: "Voir les rendez-vous" },
@@ -92,7 +90,7 @@ export default function LiaisonMedecinSecretaireTab({ user }) {
       const liaisonData = {
         medecin_email: user.email,
         medecin_nom: user.full_name,
-        medecin_nihii: user.numero_inami || user.nihii || "",
+        medecin_nihii: user.numero_inami || "",
         secretaire_email: data.target_email,
         secretaire_nom: targetUser?.full_name || data.target_email,
         type_liaison: data.type_liaison,
@@ -135,19 +133,28 @@ export default function LiaisonMedecinSecretaireTab({ user }) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["liaisons"] });
       toast.success("Statut mis à jour");
-    }
+    },
+    onError: () => toast.error("La liaison n'a pas pu être modifiée")
   });
+
+  const handleRevoke = (liaison) => {
+    if (confirm(`Révoquer la liaison avec ${liaison.secretaire_nom || liaison.secretaire_email} ?`)) {
+      updateStatusMutation.mutate({ id: liaison.id, statut: "revoked" });
+    }
+  };
 
   const toggleEHealthMutation = useMutation({
     mutationFn: ({ id, value }) => base44.entities.MedecinSecretaireLiaison.update(id, { ehealth_delegation_active: value }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["liaisons"] });
       toast.success("Délégation eHealth mise à jour");
-    }
+    },
+    onError: () => toast.error("La délégation n'a pas pu être modifiée")
   });
 
   const availableUsers = users.filter(u => 
-    u.role === "user" && !liaisons.some(l => l.secretaire_email === u.email)
+    // Une liaison révoquée n'empêche pas d'en créer une nouvelle.
+    u.role === "user" && !liaisons.some(l => l.secretaire_email === u.email && l.statut !== "revoked")
   );
 
   const getStatusBadge = (status) => {
@@ -157,7 +164,7 @@ export default function LiaisonMedecinSecretaireTab({ user }) {
       revoked: "bg-red-100 text-red-700"
     };
     const labels = { active: "Active", pending: "En attente", revoked: "Révoquée" };
-    return <Badge className={styles[status]}>{labels[status]}</Badge>;
+    return <Badge className={styles[status] || styles.pending}>{labels[status] || status || labels.pending}</Badge>;
   };
 
   if (isLoadingLiaisons) {
@@ -219,6 +226,9 @@ export default function LiaisonMedecinSecretaireTab({ user }) {
                     <SelectValue placeholder="Sélectionner..." />
                   </SelectTrigger>
                   <SelectContent>
+                    {availableUsers.length === 0 && (
+                      <p className="px-3 py-2 text-sm text-gray-500">Aucun compte « Lecteur » disponible</p>
+                    )}
                     {availableUsers.map(u => (
                       <SelectItem key={u.id} value={u.email}>
                         {u.full_name} ({u.email})
@@ -378,7 +388,7 @@ export default function LiaisonMedecinSecretaireTab({ user }) {
                         <div className="flex items-center gap-2 mt-1 text-xs text-gray-500">
                           {liaison.stagiaire_nihii && <span>NIHII: {liaison.stagiaire_nihii}</span>}
                           {liaison.universite && <span>• {liaison.universite}</span>}
-                          {liaison.annee_stage && <span>• {liaison.annee_stage}ème année</span>}
+                          {liaison.annee_stage && <span>• {liaison.annee_stage}{liaison.annee_stage === 1 ? "re" : "e"} année</span>}
                         </div>
                         <div className="flex flex-wrap gap-1 mt-2">
                           {liaison.permissions?.map(p => (
@@ -394,7 +404,10 @@ export default function LiaisonMedecinSecretaireTab({ user }) {
                       <Button 
                         size="sm" 
                         variant="outline"
-                        onClick={() => updateStatusMutation.mutate({ id: liaison.id, statut: "revoked" })}
+                        onClick={() => handleRevoke(liaison)}
+                        aria-label="Révoquer la liaison"
+                        title="Révoquer la liaison"
+                        disabled={updateStatusMutation.isPending}
                         className="text-red-600 hover:bg-red-50"
                       >
                         <Unlink className="w-4 h-4" />
@@ -457,14 +470,18 @@ export default function LiaisonMedecinSecretaireTab({ user }) {
                         <div className="flex items-center gap-2 px-3 py-1 bg-gray-50 rounded-lg">
                           <span className="text-xs text-gray-500">eHealth</span>
                           <Switch
-                            checked={liaison.ehealth_delegation_active}
+                            checked={!!liaison.ehealth_delegation_active}
+                            aria-label="Délégation eHealth"
                             onCheckedChange={(v) => toggleEHealthMutation.mutate({ id: liaison.id, value: v })}
                           />
                         </div>
                         <Button 
                           size="sm" 
                           variant="outline"
-                          onClick={() => updateStatusMutation.mutate({ id: liaison.id, statut: "revoked" })}
+                          onClick={() => handleRevoke(liaison)}
+                        aria-label="Révoquer la liaison"
+                        title="Révoquer la liaison"
+                        disabled={updateStatusMutation.isPending}
                           className="text-red-600 hover:bg-red-50"
                         >
                           <Unlink className="w-4 h-4" />

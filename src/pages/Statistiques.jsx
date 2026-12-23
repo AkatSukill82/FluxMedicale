@@ -20,7 +20,6 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
-  Legend,
   ResponsiveContainer,
   Cell
 } from 'recharts';
@@ -36,29 +35,49 @@ import {
   RefreshCw,
   Loader2
 } from 'lucide-react';
-import { format, subMonths, startOfMonth, endOfMonth, parseISO, isWithinInterval } from 'date-fns';
+import { format, subMonths, startOfMonth, endOfMonth, startOfDay, endOfDay, isValid, eachMonthOfInterval } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import ClinicalStatistics from '../components/statistics/ClinicalStatistics';
 import AnalysesMedicales from '../components/statistics/AnalysesMedicales';
+import { usePermissions, PERMISSIONS } from '../components/auth/RBACGuard';
+import { toast } from 'sonner';
 
 const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#06b6d4', '#84cc16'];
 
+const LIBELLES_STATUT = { Completee: 'Complétée', Verrouillee: 'Verrouillée' };
+
+// Les `n` derniers mois calendaires, mois en cours compris.
+const derniersMois = (n) => ({
+  start: startOfMonth(subMonths(new Date(), n - 1)),
+  end: endOfMonth(new Date())
+});
+
+// Cellule CSV : neutralise les formules interprétées par les tableurs.
+const celluleCsv = (valeur) => {
+  let texte = String(valeur ?? '');
+  if (/^[=+\-@\t\r]/.test(texte)) texte = `'${texte}`;
+  return /[";\n\r]/.test(texte) ? `"${texte.replace(/"/g, '""')}"` : texte;
+};
+
 export default function Statistiques() {
-  const [dateRange, setDateRange] = useState({
-    start: startOfMonth(subMonths(new Date(), 3)),
-    end: endOfMonth(new Date())
-  });
+  const [dateRange, setDateRange] = useState(() => derniersMois(3));
   const [selectedPraticien, setSelectedPraticien] = useState('all');
 
-  // Fetch all data
-  const { data, isLoading, refetch } = useQuery({
-    queryKey: ['statisticsData', dateRange, selectedPraticien],
+  const { data: currentUser } = useQuery({
+    queryKey: ['currentUser'],
+    queryFn: () => base44.auth.me()
+  });
+  const { hasPermission } = usePermissions(currentUser);
+
+  // Toutes les données sont chargées une fois ; période et praticien filtrent en mémoire.
+  const { data, isLoading, isError, isFetching, refetch } = useQuery({
+    queryKey: ['statisticsData'],
     queryFn: async () => {
       const [consultations, prescriptions, users, patients, vaccinations, allergies, medicalHistories, dmgs] = await Promise.all([
-        base44.entities.Consultation.list('-date_consultation', 1000),
-        base44.entities.Prescription.list('-date_prescription', 1000),
+        base44.entities.Consultation.list('-date_consultation', 5000),
+        base44.entities.Prescription.list('-date_prescription', 5000),
         base44.entities.User.list().catch(() => []),
-        base44.entities.Patient.list('-created_date', 2000).catch(() => []),
+        base44.entities.Patient.list('-created_date', 5000).catch(() => []),
         base44.entities.Vaccination.list('-vaccination_date', 5000).catch(() => []),
         base44.entities.Allergy.list('-created_date', 5000).catch(() => []),
         base44.entities.MedicalHistory.list('-created_date', 5000).catch(() => []),
@@ -68,24 +87,32 @@ export default function Statistiques() {
     }
   });
 
-  // Filter data by date range and praticien
-  const filteredConsultations = data?.consultations?.filter(c => {
-    const date = parseISO(c.date_consultation);
-    const inRange = isWithinInterval(date, { start: dateRange.start, end: dateRange.end });
-    const matchPraticien = selectedPraticien === 'all' || c.medecin_email === selectedPraticien;
-    return inRange && matchPraticien;
-  }) || [];
+  // Le dernier jour choisi est compris en entier.
+  const debutPeriode = startOfDay(dateRange.start);
+  const finPeriode = endOfDay(dateRange.end);
+  const dansPeriode = (valeur) => {
+    const date = new Date(valeur || NaN);
+    return isValid(date) && date >= debutPeriode && date <= finPeriode;
+  };
+  const duPraticien = (email) => selectedPraticien === 'all' || email === selectedPraticien;
 
-  const filteredPrescriptions = data?.prescriptions?.filter(p => {
-    const date = parseISO(p.date_prescription);
-    const inRange = isWithinInterval(date, { start: dateRange.start, end: dateRange.end });
-    const matchPraticien = selectedPraticien === 'all' || p.medecin_email === selectedPraticien;
-    return inRange && matchPraticien;
-  }) || [];
+  const filteredConsultations = data?.consultations?.filter(c =>
+    dansPeriode(c.date_consultation) && duPraticien(c.medecin_email)
+  ) || [];
+
+  const filteredPrescriptions = data?.prescriptions?.filter(p =>
+    dansPeriode(p.date_prescription) && duPraticien(p.medecin_email)
+  ) || [];
+
+  // Praticiens proposés : comptes accessibles, complétés par ceux présents dans les données.
+  const praticiens = [...(data?.users || [])];
+  [...(data?.consultations || []), ...(data?.prescriptions || [])].forEach(({ medecin_email: email }) => {
+    if (email && !praticiens.some(p => p.email === email)) praticiens.push({ email, full_name: email });
+  });
 
   // Consultations by status
   const consultationsByStatus = filteredConsultations.reduce((acc, c) => {
-    const status = c.statut || 'Non défini';
+    const status = LIBELLES_STATUT[c.statut] || c.statut || 'Non défini';
     acc[status] = (acc[status] || 0) + 1;
     return acc;
   }, {});
@@ -95,16 +122,17 @@ export default function Statistiques() {
     value
   }));
 
-  // Consultations by month (trend)
+  // Évolution mensuelle : les mois sans consultation apparaissent à zéro.
   const consultationsByMonth = filteredConsultations.reduce((acc, c) => {
-    const month = format(parseISO(c.date_consultation), 'MMM yyyy', { locale: fr });
+    const month = format(new Date(c.date_consultation), 'yyyy-MM');
     acc[month] = (acc[month] || 0) + 1;
     return acc;
   }, {});
 
-  const trendChartData = Object.entries(consultationsByMonth)
-    .map(([name, consultations]) => ({ name, consultations }))
-    .reverse();
+  const trendChartData = eachMonthOfInterval({ start: debutPeriode, end: finPeriode }).map(mois => ({
+    name: format(mois, 'MMM yyyy', { locale: fr }),
+    consultations: consultationsByMonth[format(mois, 'yyyy-MM')] || 0
+  }));
 
   // Consultations by praticien
   const consultationsByPraticien = filteredConsultations.reduce((acc, c) => {
@@ -166,6 +194,50 @@ export default function Statistiques() {
     ? (totalPrescriptions / totalConsultations).toFixed(2) 
     : 0;
 
+  // Export des chiffres affichés (agrégats uniquement, aucune donnée nominative).
+  const handleExport = () => {
+    const praticien = praticiens.find(p => p.email === selectedPraticien);
+    const lignes = [
+      ['Statistiques', `${format(debutPeriode, 'dd/MM/yyyy')} au ${format(finPeriode, 'dd/MM/yyyy')}`],
+      ['Praticien', selectedPraticien === 'all' ? 'Tous les praticiens' : (praticien?.full_name || selectedPraticien)],
+      [],
+      ['Indicateur', 'Valeur'],
+      ['Consultations', totalConsultations],
+      ['Prescriptions', totalPrescriptions],
+      ['Patients uniques', uniquePatients],
+      ['Prescriptions par consultation', String(avgPrescriptionsPerConsult).replace('.', ',')],
+      [],
+      ['Mois', 'Consultations'],
+      ...trendChartData.map(d => [d.name, d.consultations]),
+      [],
+      ['Statut des consultations', 'Nombre'],
+      ...statusChartData.map(d => [d.name, d.value]),
+      [],
+      ['Praticien', 'Consultations'],
+      ...Object.entries(consultationsByPraticien),
+      [],
+      ['Diagnostic', 'Cas'],
+      ...topDiagnostics.map(d => [d.name, d.value]),
+      [],
+      ['Médicament', 'Prescriptions'],
+      ...topMedications.map(d => [d.name, d.prescriptions]),
+      [],
+      ['Statut des prescriptions', 'Nombre'],
+      ...prescriptionStatusData.map(d => [d.name, d.value])
+    ];
+    const csv = lignes.map(ligne => ligne.map(celluleCsv).join(';')).join('\r\n');
+    // BOM : Excel reconnaît ainsi l'UTF-8.
+    const url = URL.createObjectURL(new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' }));
+    const lien = document.createElement('a');
+    lien.href = url;
+    lien.download = `statistiques_${format(debutPeriode, 'yyyy-MM-dd')}_${format(finPeriode, 'yyyy-MM-dd')}.csv`;
+    document.body.appendChild(lien);
+    lien.click();
+    lien.remove();
+    URL.revokeObjectURL(url);
+    toast.success('Statistiques exportées');
+  };
+
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-96">
@@ -174,8 +246,17 @@ export default function Statistiques() {
     );
   }
 
+  if (isError) {
+    return (
+      <div role="alert" className="flex flex-col items-center justify-center gap-4 h-96 text-muted-foreground">
+        <p>Impossible de charger les statistiques.</p>
+        <Button variant="outline" onClick={() => refetch()} disabled={isFetching}>Réessayer</Button>
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 p-6">
       {/* Header */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
@@ -183,14 +264,16 @@ export default function Statistiques() {
           <p className="text-muted-foreground">Analyse des données médicales</p>
         </div>
         <div className="flex items-center gap-3">
-          <Button variant="outline" onClick={() => refetch()}>
-            <RefreshCw className="w-4 h-4 mr-2" />
+          <Button variant="outline" onClick={() => refetch()} disabled={isFetching}>
+            <RefreshCw className={`w-4 h-4 mr-2 ${isFetching ? 'animate-spin' : ''}`} />
             Actualiser
           </Button>
-          <Button variant="outline">
-            <Download className="w-4 h-4 mr-2" />
-            Exporter
-          </Button>
+          {hasPermission(PERMISSIONS.EXPORT_DATA) && (
+            <Button variant="outline" onClick={handleExport}>
+              <Download className="w-4 h-4 mr-2" />
+              Exporter
+            </Button>
+          )}
         </div>
       </div>
 
@@ -211,6 +294,8 @@ export default function Statistiques() {
                   <Calendar
                     mode="single"
                     selected={dateRange.start}
+                    defaultMonth={dateRange.start}
+                    disabled={{ after: dateRange.end }}
                     onSelect={(date) => date && setDateRange({ ...dateRange, start: date })}
                     locale={fr}
                   />
@@ -230,6 +315,8 @@ export default function Statistiques() {
                   <Calendar
                     mode="single"
                     selected={dateRange.end}
+                    defaultMonth={dateRange.end}
+                    disabled={{ before: dateRange.start }}
                     onSelect={(date) => date && setDateRange({ ...dateRange, end: date })}
                     locale={fr}
                   />
@@ -239,14 +326,14 @@ export default function Statistiques() {
             <div>
               <Label className="text-sm mb-2 block">Praticien</Label>
               <Select value={selectedPraticien} onValueChange={setSelectedPraticien}>
-                <SelectTrigger className="w-48">
+                <SelectTrigger className="w-48" aria-label="Praticien">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Tous les praticiens</SelectItem>
-                  {data?.users?.map(user => (
+                  {praticiens.map(user => (
                     <SelectItem key={user.email} value={user.email}>
-                      {user.full_name}
+                      {user.full_name || user.email}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -266,22 +353,16 @@ export default function Statistiques() {
               <Button 
                 variant="outline" 
                 size="sm"
-                onClick={() => setDateRange({
-                  start: startOfMonth(subMonths(new Date(), 3)),
-                  end: endOfMonth(new Date())
-                })}
+                onClick={() => setDateRange(derniersMois(3))}
               >
                 3 mois
               </Button>
               <Button 
                 variant="outline" 
                 size="sm"
-                onClick={() => setDateRange({
-                  start: startOfMonth(subMonths(new Date(), 12)),
-                  end: endOfMonth(new Date())
-                })}
+                onClick={() => setDateRange(derniersMois(12))}
               >
-                1 an
+                12 mois
               </Button>
             </div>
           </div>
@@ -363,9 +444,9 @@ export default function Statistiques() {
             <BarChart3 className="w-4 h-4" />
             Clinique
           </TabsTrigger>
-          <TabsTrigger value="analyses" className="gap-2" onClick={() => window.location.href = '/Analyses'}>
+          <TabsTrigger value="analyses" className="gap-2">
             <TrendingUp className="w-4 h-4" />
-            Analyses →
+            Analyses
           </TabsTrigger>
         </TabsList>
 
@@ -385,7 +466,7 @@ export default function Statistiques() {
                   <LineChart data={trendChartData}>
                     <CartesianGrid strokeDasharray="3 3" />
                     <XAxis dataKey="name" fontSize={12} />
-                    <YAxis fontSize={12} />
+                    <YAxis fontSize={12} allowDecimals={false} />
                     <Tooltip />
                     <Line 
                       type="monotone" 

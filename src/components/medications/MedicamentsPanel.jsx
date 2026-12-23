@@ -1,10 +1,7 @@
 import React, { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import {
   Pill,
   Search,
@@ -12,8 +9,6 @@ import {
   BookOpen,
   Database,
   Star,
-  Plus,
-  Info,
   FileText,
   Beaker
 } from 'lucide-react';
@@ -21,6 +16,8 @@ import DrugSearchPanel from '@/components/medications/DrugSearchPanel';
 import DrugInteractionPanel from '@/components/medications/DrugInteractionPanel';
 import DrugFavorites from '@/components/medications/DrugFavorites';
 import DrugInfoModal from '@/components/medications/DrugInfoModal';
+import { isSameDrug } from '@/components/medications/favoriteDrugs';
+import IntegrationStatusBanner from '@/components/integrations/IntegrationStatusBanner';
 
 export default function Medicaments() {
   const [activeTab, setActiveTab] = useState('search');
@@ -33,11 +30,12 @@ export default function Medicaments() {
     setShowDrugInfo(true);
   };
 
+  const addInteractionDrug = (drug) => setInteractionDrugs(prev =>
+    (prev.some(d => isSameDrug(d, drug)) ? prev : [...prev, drug]));
+
   const handleAddToInteractionCheck = (drug) => {
-    if (!interactionDrugs.find(d => d.cnk === drug.cnk || d.product_name === drug.product_name)) {
-      setInteractionDrugs([...interactionDrugs, drug]);
-      setActiveTab('interactions');
-    }
+    addInteractionDrug(drug);
+    setActiveTab('interactions');
   };
 
   return (
@@ -51,6 +49,10 @@ export default function Medicaments() {
         <p className="text-slate-600 mt-1">
           Recherche SAM v2, interactions médicamenteuses, informations détaillées
         </p>
+      </div>
+
+      <div className="mb-4">
+        <IntegrationStatusBanner service="sam" />
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
@@ -88,13 +90,9 @@ export default function Medicaments() {
         <TabsContent value="interactions">
           <DrugInteractionPanel 
             drugs={interactionDrugs}
-            onRemoveDrug={(drug) => setInteractionDrugs(interactionDrugs.filter(d => d.cnk !== drug.cnk))}
+            onRemoveDrug={(drug) => setInteractionDrugs(interactionDrugs.filter(d => !isSameDrug(d, drug)))}
             onClear={() => setInteractionDrugs([])}
-            onAddDrug={(drug) => {
-              if (!interactionDrugs.find(d => d.cnk === drug.cnk)) {
-                setInteractionDrugs([...interactionDrugs, drug]);
-              }
-            }}
+            onAddDrug={addInteractionDrug}
           />
         </TabsContent>
 
@@ -149,8 +147,9 @@ export default function Medicaments() {
               </CardHeader>
               <CardContent className="space-y-3 text-sm">
                 <p>
-                  L'outil d'interactions vérifie les combinaisons de médicaments 
-                  et signale les risques potentiels.
+                  L'outil d'interactions compare les médicaments à une liste interne 
+                  d'associations fréquentes. Cette liste n'est pas exhaustive : 
+                  consultez le CBIP en cas de doute.
                 </p>
                 <div className="space-y-2">
                   <div className="flex items-center gap-2">
@@ -196,14 +195,13 @@ export default function Medicaments() {
               </CardHeader>
               <CardContent className="text-sm">
                 <p className="mb-3">
-                  Depuis cette page, vous pouvez rapidement créer une prescription 
-                  pour un patient.
+                  La prescription se crée avec le bouton « Prescrire » du dossier patient.
                 </p>
                 <ol className="text-slate-600 space-y-1 list-decimal list-inside">
                   <li>Recherchez le médicament</li>
-                  <li>Ajoutez la posologie</li>
-                  <li>Sélectionnez le patient</li>
-                  <li>Envoyez via Recip-e</li>
+                  <li>Indiquez la posologie et la durée</li>
+                  <li>Vérifiez les alertes d'allergie et d'interaction</li>
+                  <li>Enregistrez, imprimez et signez l'ordonnance</li>
                 </ol>
               </CardContent>
             </Card>

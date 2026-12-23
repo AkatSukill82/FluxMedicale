@@ -2,10 +2,8 @@ import React, { useState, useRef } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
-  FileDown,
   Stethoscope,
   Users,
   Calendar,
@@ -14,13 +12,8 @@ import {
   Package,
   BarChart3,
   MessageSquare,
-  Shield,
   Activity,
-  FileText,
   Pill,
-  Heart,
-  ClipboardList,
-  AlertTriangle,
   CheckCircle,
   BookOpen,
   Printer,
@@ -31,6 +24,26 @@ import TemplatesPanel from '@/components/documents/TemplatesPanel';
 import ModelesConsultationPanel from '@/components/automation/ModelesConsultationPanel';
 import RapportsMedicauxPanel from '@/components/reports/RapportsMedicauxPanel';
 import ParcoursPatientPanel from '@/components/pathway/ParcoursPatientPanel';
+import { toast } from 'sonner';
+import { getIntegration, STATUS } from '@/lib/integrationStatus';
+
+/** Raccourcis réellement gérés par l'application (palette et page Patients). */
+const SHORTCUTS = [
+  { key: 'Ctrl + K', action: 'Ouvrir la palette de commandes' },
+  { key: 'Alt + E', action: 'Lire la carte eID (page Patients)' },
+  { key: 'Alt + F', action: 'Facturation rapide (dossier patient ouvert)' },
+  { key: 'Alt + P', action: 'Prescription rapide (dossier patient ouvert)' },
+  { key: 'Alt + V', action: 'Vaccination rapide (dossier patient ouvert)' },
+  { key: 'Echap', action: 'Fermer les fenêtres de dialogue' }
+];
+
+/** Mention affichée tant qu'un connecteur n'échange pas réellement de données. */
+const statusSuffix = (service) => {
+  const status = getIntegration(service)?.status;
+  if (status === STATUS.SIMULATED) return ' (simulé, rien n\'est transmis)';
+  if (status === STATUS.PARTIAL) return ' (partiel)';
+  return '';
+};
 
 export default function DocumentationPage() {
   const [generating, setGenerating] = useState(false);
@@ -74,7 +87,7 @@ export default function DocumentationPage() {
         "Vue hebdomadaire interactive (glisser-déposer)",
         "Synchronisation Google Calendar",
         "Types de RDV personnalisables",
-        "Rappels automatiques par email/SMS",
+        "Rappels automatiques par email",
         "Gestion des créneaux récurrents",
         "Indisponibilités et congés",
         "Prise de RDV en ligne pour patients"
@@ -84,11 +97,11 @@ export default function DocumentationPage() {
       title: "Facturation & Tarification",
       icon: CreditCard,
       color: "bg-yellow-100 text-yellow-700",
-      description: "Facturation électronique conforme INAMI",
+      description: "Facturation et nomenclature INAMI",
       features: [
         "Nomenclature INAMI intégrée",
-        "Facturation eFact / eAttest (MyCareNet)",
-        "Vérification assurabilité en temps réel",
+        `Facturation eFact / eAttest (MyCareNet)${statusSuffix('myCareNet')}`,
+        `Vérification de l'assurabilité${statusSuffix('myCareNet')}`,
         "Gestion tiers-payant",
         "Attestations de soins",
         "Suivi des paiements",
@@ -100,10 +113,10 @@ export default function DocumentationPage() {
       title: "Prescriptions",
       icon: Pill,
       color: "bg-red-100 text-red-700",
-      description: "Prescriptions électroniques Recip-e",
+      description: "Rédaction et impression des prescriptions",
       features: [
         "Base de données SAM v2 (médicaments belges)",
-        "Envoi électronique Recip-e",
+        `Envoi électronique Recip-e${statusSuffix('recipE')}`,
         "Vérification des interactions médicamenteuses",
         "Modèles de prescription personnalisables",
         "Prescriptions récurrentes (chroniques)",
@@ -121,7 +134,7 @@ export default function DocumentationPage() {
         "Calendrier interactif des gardes",
         "Enregistrement des appels avec niveau d'urgence",
         "Statistiques détaillées (appels, visites, consultations)",
-        "Transmission au 1733",
+        "Suivi des gardes 1733",
         "Historique avec filtres et recherche",
         "Planning par zone géographique"
       ]
@@ -132,7 +145,7 @@ export default function DocumentationPage() {
       color: "bg-indigo-100 text-indigo-700",
       description: "Communication sécurisée entre professionnels",
       features: [
-        "eHealthBox intégré",
+        `eHealthBox${statusSuffix('ehealthBox')}`,
         "Messages internes entre médecins",
         "Pièces jointes sécurisées",
         "Fil de discussion par patient",
@@ -169,13 +182,14 @@ export default function DocumentationPage() {
   ];
 
   const integrations = [
-    { name: "eHealth", description: "Plateforme fédérale de santé belge" },
-    { name: "MyCareNet", description: "Facturation électronique INAMI" },
-    { name: "Recip-e", description: "Prescription électronique" },
-    { name: "RSW / Vitalink / CoZo", description: "Réseaux santé régionaux (Sumehr)" },
-    { name: "SAM v2", description: "Base de données médicaments AFMPS" },
+    { name: "MyCareNet", description: `Facturation électronique INAMI${statusSuffix('myCareNet')}` },
+    { name: "Recip-e", description: `Prescription électronique${statusSuffix('recipE')}` },
+    { name: "eHealthBox", description: `Messagerie sécurisée${statusSuffix('ehealthBox')}` },
+    { name: "RSW / Vitalink / CoZo", description: `Réseaux santé régionaux${statusSuffix('hub')}` },
+    { name: "SAM v2", description: `Base de données médicaments AFMPS${statusSuffix('sam')}` },
     { name: "Google Calendar", description: "Synchronisation agenda" },
-    { name: "eID / Itsme", description: "Authentification sécurisée" }
+    { name: "eID", description: "Lecture de la carte d'identité avec l'agent local" },
+    { name: "itsme", description: `Authentification et signature${statusSuffix('itsme')}` }
   ];
 
   const generatePDF = async () => {
@@ -228,20 +242,19 @@ export default function DocumentationPage() {
       yPos += 5;
       yPos = addText(
         'FluxMed est une solution complète de gestion de cabinet médical conçue spécifiquement pour les médecins généralistes belges. ' +
-        'Elle intègre toutes les fonctionnalités nécessaires à la pratique quotidienne : gestion des patients, agenda, facturation électronique, ' +
-        'prescriptions Recip-e, et bien plus encore.',
+        'Elle réunit les fonctionnalités de la pratique quotidienne : gestion des patients, agenda, facturation, ' +
+        'prescriptions et documents.',
         margin, yPos, 11
       );
       yPos += 10;
 
-      yPos = addText('Conformité et Sécurité', margin, yPos, 14, 'bold');
+      yPos = addText('Sécurité et état des services', margin, yPos, 14, 'bold');
       yPos += 3;
       const conformityItems = [
-        '• Conforme RGPD (protection des données personnelles)',
-        '• Intégration eHealth (plateforme fédérale de santé)',
-        '• Facturation MyCareNet / INAMI',
-        '• Prescription électronique Recip-e',
-        '• Authentification sécurisée (eID, Itsme)'
+        '• Accès limité selon le rôle (administrateur, éditeur, lecteur)',
+        '• Double authentification par application (TOTP)',
+        '• Journal d\'audit et registre RGPD',
+        '• Services eHealth (MyCareNet, Recip-e, eHealthBox, hubs) : simulés à ce stade, rien n\'est transmis'
       ];
       conformityItems.forEach(item => {
         yPos = addText(item, margin + 5, yPos, 10);
@@ -308,7 +321,7 @@ export default function DocumentationPage() {
         doc.text(integration.name, margin, yPos);
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(9);
-        doc.text(` - ${integration.description}`, margin + doc.getTextWidth(integration.name) + 2, yPos);
+        doc.text(integration.description, margin + 55, yPos);
         yPos += 7;
       });
 
@@ -325,18 +338,8 @@ export default function DocumentationPage() {
       doc.setTextColor(0, 0, 0);
       yPos = 35;
 
-      const shortcuts = [
-        { key: 'Ctrl + K', action: 'Ouvrir la palette de commandes' },
-        { key: 'Ctrl + P', action: 'Rechercher un patient' },
-        { key: 'Ctrl + N', action: 'Nouveau patient' },
-        { key: 'Ctrl + R', action: 'Nouveau rendez-vous' },
-        { key: 'Ctrl + E', action: 'Lire carte eID' },
-        { key: 'Ctrl + F', action: 'Nouvelle facture' },
-        { key: 'Ctrl + O', action: 'Nouvelle prescription' },
-        { key: 'Echap', action: 'Fermer les dialogues' }
-      ];
 
-      shortcuts.forEach(shortcut => {
+      SHORTCUTS.forEach(shortcut => {
         doc.setFillColor(245, 245, 245);
         doc.rect(margin, yPos - 3, 50, 8, 'F');
         doc.setFontSize(10);
@@ -368,7 +371,7 @@ export default function DocumentationPage() {
       yPos += 5;
       doc.text('• Utilisez l\'assistant médical IA (bouton en bas à droite)', margin + 5, yPos);
       yPos += 5;
-      doc.text('• Contactez le support technique via le menu Aide', margin + 5, yPos);
+      doc.text('• Contactez l\'administrateur de votre cabinet', margin + 5, yPos);
 
       // === FOOTER ===
       const totalPages = doc.internal.getNumberOfPages();
@@ -389,6 +392,7 @@ export default function DocumentationPage() {
       
     } catch (error) {
       console.error('Erreur génération PDF:', error);
+      toast.error('Le PDF n\'a pas pu être généré');
     } finally {
       setGenerating(false);
     }
@@ -451,16 +455,15 @@ export default function DocumentationPage() {
           </CardHeader>
           <CardContent>
             <p className="text-muted-foreground mb-4">
-              FluxMed intègre toutes les fonctionnalités nécessaires à la pratique quotidienne : 
-              gestion des patients, agenda, facturation électronique INAMI, prescriptions Recip-e, 
-              et connexion aux réseaux de santé belges (eHealth, MyCareNet, RSW/Vitalink).
+              FluxMed réunit les fonctionnalités de la pratique quotidienne : gestion des patients, agenda,
+              facturation INAMI, prescriptions et documents. Les échanges avec les services belges
+              (MyCareNet, Recip-e, eHealthBox, hubs) sont simulés à ce stade : rien n'est transmis.
             </p>
             <div className="flex flex-wrap gap-2">
-              <Badge variant="outline" className="bg-green-50">✓ Conforme RGPD</Badge>
-              <Badge variant="outline" className="bg-green-50">✓ eHealth intégré</Badge>
-              <Badge variant="outline" className="bg-green-50">✓ MyCareNet</Badge>
-              <Badge variant="outline" className="bg-green-50">✓ Recip-e</Badge>
-              <Badge variant="outline" className="bg-green-50">✓ eID / Itsme</Badge>
+              <Badge variant="outline" className="bg-green-50">✓ Registre RGPD</Badge>
+              <Badge variant="outline" className="bg-green-50">✓ Journal d'audit</Badge>
+              <Badge variant="outline" className="bg-green-50">✓ Double authentification</Badge>
+              <Badge variant="outline" className="bg-green-50">✓ Lecture eID</Badge>
             </div>
           </CardContent>
         </Card>
@@ -522,14 +525,7 @@ export default function DocumentationPage() {
           </CardHeader>
           <CardContent>
             <div className="grid sm:grid-cols-2 gap-2">
-              {[
-                { key: 'Ctrl + K', action: 'Palette de commandes' },
-                { key: 'Ctrl + P', action: 'Rechercher patient' },
-                { key: 'Ctrl + N', action: 'Nouveau patient' },
-                { key: 'Ctrl + R', action: 'Nouveau RDV' },
-                { key: 'Ctrl + E', action: 'Lire carte eID' },
-                { key: 'Ctrl + F', action: 'Nouvelle facture' },
-              ].map((shortcut, idx) => (
+              {SHORTCUTS.map((shortcut, idx) => (
                 <div key={idx} className="flex items-center gap-3">
                   <kbd className="px-2 py-1 bg-slate-100 rounded text-xs font-mono">{shortcut.key}</kbd>
                   <span className="text-sm">{shortcut.action}</span>

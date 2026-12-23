@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -44,13 +44,18 @@ import {
   ChevronsUpDown,
   Sparkles,
   Send,
-  Calendar,
   Bell
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { addDays, format } from 'date-fns';
 import RealTimeInteractionAlert from './RealTimeInteractionAlert';
+import { invalidatePrescriptionQueries, usePrescriptionSafety } from './usePatientSafetyData';
+import { confirmPrescriptionSafety, formatDate, formatDuration, getMaxDurationDays, normalizeText, toDate } from './drugSafety';
+import { getPatientFullName, getPatientNISS, savePrescription } from './prescriptionService';
+
+const EMPTY_MED = { nom_produit: '', posologie: '', duree_traitement: '', quantite: 1, isCustom: false };
+let nextMedId = 0;
 
 const COMMON_MEDICATIONS = [
   { name: 'Paracétamol 1g', posologie: '1 à 3x/jour', duree: '5' },
@@ -67,9 +72,9 @@ export default function CreatePrescriptionModal({ isOpen, onClose, onSuccess, pr
   const queryClient = useQueryClient();
   const [patientComboOpen, setPatientComboOpen] = useState(false);
   const [selectedPatient, setSelectedPatient] = useState(preselectedPatient);
-  const [datePrescription, setDatePrescription] = useState(new Date().toISOString().split('T')[0]);
+  const [datePrescription, setDatePrescription] = useState(() => format(new Date(), 'yyyy-MM-dd'));
   const [medicaments, setMedicaments] = useState([]);
-  const [newMed, setNewMed] = useState({ nom_produit: '', posologie: '', duree_traitement: '', quantite: 1, isCustom: false });
+  const [newMed, setNewMed] = useState(EMPTY_MED);
   
   // Options d'envoi et rappels
   const [sendToPatient, setSendToPatient] = useState(false);
@@ -78,10 +83,15 @@ export default function CreatePrescriptionModal({ isOpen, onClose, onSuccess, pr
   const [renewalDays, setRenewalDays] = useState(7); // Rappel X jours avant fin
 
   // Charger les patients
-  const { data: patients = [] } = useQuery({
-    queryKey: ['patients'],
-    queryFn: () => base44.entities.Patient.list('-created_date', 100)
+  // Clé propre : ['patients'] est partagée avec des écrans qui en chargent moins
+  const { data: patients = [], isError: isPatientsError } = useQuery({
+    queryKey: ['patients', 'prescriptions'],
+    queryFn: () => base44.entities.Patient.list('-created_date', 1000)
   });
+
+  const { safety, allergies, currentMeds, isError, isLoading, dataUnavailable } =
+    usePrescriptionSafety(selectedPatient, medicaments);
+  const maxDuration = useMemo(() => getMaxDurationDays(medicaments), [medicaments]);
 
   // Charger le médecin
   const { data: currentUser } = useQuery({
@@ -91,91 +101,125 @@ export default function CreatePrescriptionModal({ isOpen, onClose, onSuccess, pr
 
   const createMutation = useMutation({
     mutationFn: async () => {
-      // Calculer la durée max pour la date de fin de validité
-      const maxDuration = Math.max(...medicaments.map(m => parseInt(m.duree_traitement) || 30));
-      const validityEnd = addDays(new Date(datePrescription), maxDuration);
-      
+      const doctor = currentUser || await base44.auth.me();
+      const isToday = datePrescription === format(new Date(), 'yyyy-MM-dd');
+      const startDate = toDate(datePrescription);
+      // Durée max pour la date de fin de validité (30 jours si aucune durée n'est indiquée)
+      const validityEnd = addDays(startDate, maxDuration || 30);
+
       // Créer la prescription
-      const prescription = await base44.entities.Prescription.create({
-        patient_id: selectedPatient.id,
-        medecin_email: currentUser?.email,
-        date_prescription: new Date(datePrescription).toISOString(),
-        medicaments: medicaments,
-        tracking_status: 'ACTIVE',
-        statut_recip_e: 'Brouillon',
+      const prescription = await savePrescription({
+        patient: selectedPatient,
+        currentUser: doctor,
+        medicaments,
+        // Midi : le jour reste le même quel que soit le fuseau d'affichage
+        date_prescription: (isToday ? new Date() : new Date(`${datePrescription}T12:00:00`)).toISOString(),
         recip_e_validity_start: datePrescription,
         recip_e_validity_end: format(validityEnd, 'yyyy-MM-dd')
       });
 
-      const patientName = selectedPatient.name?.find(n => n.use === 'official');
-      const patientFullName = `${(patientName?.given || []).join(' ')} ${patientName?.family || ''}`.trim();
-      
-      // Envoyer via messagerie si demandé
-      if (sendToPatient) {
+      const patientFullName = getPatientFullName(selectedPatient);
+
+      // L'ordonnance existe : un échec du message ou du rappel ne doit plus
+      // faire échouer l'ensemble, sinon une nouvelle tentative la dupliquerait.
+      const failures = [];
+
+      const sendMessage = async () => {
         const medsText = medicaments.map(m => 
-          `• ${m.nom_produit}: ${m.posologie} pendant ${m.duree_traitement} jours`
+          `• ${m.nom_produit} : ${m.posologie}${m.duree_traitement ? `, durée : ${formatDuration(m.duree_traitement)}` : ''}`
         ).join('\n');
         
-        const defaultMessage = `Bonjour,\n\nVoici votre nouvelle ordonnance:\n\n${medsText}\n\n${messageContent ? messageContent + '\n\n' : ''}Cordialement,\nDr ${currentUser.full_name}`;
+        const defaultMessage = `Bonjour,\n\nVoici le détail de votre nouvelle ordonnance :\n\n${medsText}\n\n${messageContent ? messageContent + '\n\n' : ''}En pharmacie, présentez l'ordonnance signée remise par votre médecin.\n\nCordialement,\nDr ${doctor.full_name || ''}`;
         
         await base44.entities.PatientMessage.create({
           patient_id: selectedPatient.id,
           patient_name: patientFullName,
           sender_type: 'medecin',
-          sender_email: currentUser.email,
-          sender_name: currentUser.full_name,
+          sender_email: doctor.email,
+          sender_name: doctor.full_name || doctor.email,
           subject: 'Nouvelle ordonnance',
           content: defaultMessage,
           category: 'resultat',
           priority: 'normale'
         });
-      }
-      
-      // Créer un rappel de renouvellement si demandé
-      if (createRenewalReminder && maxDuration > renewalDays) {
+      };
+
+      const sendReminder = async () => {
         const reminderDate = addDays(validityEnd, -renewalDays);
-        
+        reminderDate.setHours(9, 0, 0, 0);
+
         await base44.entities.PatientReminder.create({
           patient_id: selectedPatient.id,
           patient_name: patientFullName,
           titre: `Renouvellement ordonnance`,
-          message: `L'ordonnance expire le ${format(validityEnd, 'dd/MM/yyyy')}. Médicaments: ${medicaments.map(m => m.nom_produit).join(', ')}`,
+          message: `L'ordonnance expire le ${format(validityEnd, 'dd/MM/yyyy')}. Médicaments : ${medicaments.map(m => m.nom_produit).join(', ')}`,
           type: 'prescription',
-          date_rappel: new Date(reminderDate).toISOString(),
+          date_rappel: reminderDate.toISOString(),
           statut: 'planifie',
-          medecin_email: currentUser.email,
+          medecin_email: doctor.email,
           related_entity_type: 'Prescription',
           related_entity_id: prescription.id,
           delai_avant_jours: renewalDays
         });
+      };
+
+      if (sendToPatient) {
+        try { await sendMessage(); } catch (error) { console.error(error); failures.push("le message au patient n'a pas été envoyé"); }
       }
-      
-      return prescription;
+      // Pas de rappel dans le passé (ordonnance antidatée ou traitement trop court)
+      if (createRenewalReminder && maxDuration && addDays(validityEnd, -renewalDays) > new Date()) {
+        try { await sendReminder(); } catch (error) { console.error(error); failures.push("le rappel n'a pas été créé"); }
+      }
+
+      return { prescription, failures };
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['allPrescriptions'] });
+    onSuccess: ({ failures }) => {
+      invalidatePrescriptionQueries(queryClient);
       queryClient.invalidateQueries({ queryKey: ['patientMessages'] });
       queryClient.invalidateQueries({ queryKey: ['patientReminders'] });
-      toast.success('Prescription créée' + (sendToPatient ? ' et envoyée au patient' : ''));
+      if (failures.length > 0) {
+        toast.warning(`Ordonnance enregistrée, mais ${failures.join(' et ')}`, { duration: 10000 });
+      } else {
+        toast.success('Ordonnance enregistrée', {
+          description: `${sendToPatient ? 'Son détail a été envoyé au patient par messagerie. ' : ''}Imprimez-la et signez-la : seul le papier fait foi en pharmacie.`
+        });
+      }
       onClose();
       onSuccess?.();
     },
     onError: (error) => {
-      toast.error('Erreur: ' + error.message);
+      toast.error("L'ordonnance n'a pas été enregistrée", {
+        description: error?.response?.data?.error || error.message
+      });
     }
   });
 
-  const getPatientName = (patient) => {
-    return `${patient.name?.[0]?.given?.[0] || ''} ${patient.name?.[0]?.family || ''}`.trim() || 'Patient sans nom';
-  };
+  const getPatientName = (patient) => getPatientFullName(patient);
+
+  // Distingue les homonymes dans la liste
+  const getPatientDetail = (patient) =>
+    formatDate(patient.birthDate) || getPatientNISS(patient) || '';
 
   const addMedicament = () => {
-    if (!newMed.nom_produit) {
+    if (!newMed.nom_produit.trim()) {
       toast.error('Nom du médicament requis');
       return;
     }
-    setMedicaments([...medicaments, { ...newMed, id: Date.now() }]);
-    setNewMed({ nom_produit: '', posologie: '', duree_traitement: '', quantite: 1, isCustom: false });
+    if (!newMed.posologie.trim()) {
+      toast.error('Posologie requise');
+      return;
+    }
+    if (medicaments.some(m => normalizeText(m.nom_produit) === normalizeText(newMed.nom_produit))) {
+      toast.error('Ce médicament est déjà dans la prescription');
+      return;
+    }
+    setMedicaments([...medicaments, {
+      ...newMed,
+      duree_traitement: formatDuration(newMed.duree_traitement),
+      quantite: Math.max(1, Math.round(Number(newMed.quantite)) || 1),
+      id: `med-${++nextMedId}`
+    }]);
+    setNewMed(EMPTY_MED);
   };
 
   const removeMedicament = (id) => {
@@ -201,11 +245,18 @@ export default function CreatePrescriptionModal({ isOpen, onClose, onSuccess, pr
       toast.error('Ajoutez au moins un médicament');
       return;
     }
+    if (!toDate(datePrescription)) {
+      toast.error('Indiquez la date de prescription');
+      return;
+    }
+    if (newMed.nom_produit.trim()
+      && !window.confirm(`« ${newMed.nom_produit} » est saisi mais n'a pas été ajouté à la prescription. Continuer sans ce médicament ?`)) return;
+    if (!confirmPrescriptionSafety(safety, { dataUnavailable })) return;
     createMutation.mutate();
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
+    <Dialog open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -236,12 +287,12 @@ export default function CreatePrescriptionModal({ isOpen, onClose, onSuccess, pr
                 <Command>
                   <CommandInput placeholder="Rechercher..." />
                   <CommandList>
-                    <CommandEmpty>Aucun patient trouvé</CommandEmpty>
+                    <CommandEmpty>{isPatientsError ? "Les patients n'ont pas pu être chargés" : 'Aucun patient trouvé'}</CommandEmpty>
                     <CommandGroup>
                       {patients.map((patient) => (
                         <CommandItem
                           key={patient.id}
-                          value={getPatientName(patient)}
+                          value={`${getPatientName(patient)} ${getPatientDetail(patient)} ${patient.id}`}
                           onSelect={() => {
                             setSelectedPatient(patient);
                             setPatientComboOpen(false);
@@ -254,6 +305,7 @@ export default function CreatePrescriptionModal({ isOpen, onClose, onSuccess, pr
                             )}
                           />
                           {getPatientName(patient)}
+                          <span className="ml-2 text-xs text-muted-foreground">{getPatientDetail(patient)}</span>
                         </CommandItem>
                       ))}
                     </CommandGroup>
@@ -278,14 +330,11 @@ export default function CreatePrescriptionModal({ isOpen, onClose, onSuccess, pr
             <Label>Médicaments courants</Label>
             <div className="flex flex-wrap gap-2">
               {COMMON_MEDICATIONS.map((med, idx) => (
-                <Badge
-                  key={idx}
-                  variant="outline"
-                  className="cursor-pointer hover:bg-blue-50"
-                  onClick={() => selectCommonMed(med)}
-                >
-                  {med.name}
-                </Badge>
+                <button key={idx} type="button" onClick={() => selectCommonMed(med)}>
+                  <Badge variant="outline" className="cursor-pointer hover:bg-blue-50">
+                    {med.name}
+                  </Badge>
+                </button>
               ))}
             </div>
           </div>
@@ -308,35 +357,39 @@ export default function CreatePrescriptionModal({ isOpen, onClose, onSuccess, pr
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <Label className="text-xs">Nom du médicament</Label>
+                <Label htmlFor="rx-nom" className="text-xs">Nom du médicament *</Label>
                 <Input
+                  id="rx-nom"
                   value={newMed.nom_produit}
                   onChange={(e) => setNewMed({ ...newMed, nom_produit: e.target.value })}
                   placeholder="Ex: Paracétamol 1g"
                 />
               </div>
               <div>
-                <Label className="text-xs">Posologie</Label>
+                <Label htmlFor="rx-posologie" className="text-xs">Posologie *</Label>
                 <Input
+                  id="rx-posologie"
                   value={newMed.posologie}
                   onChange={(e) => setNewMed({ ...newMed, posologie: e.target.value })}
                   placeholder="Ex: 1 à 3x/jour"
                 />
               </div>
               <div>
-                <Label className="text-xs">Durée (jours)</Label>
+                <Label htmlFor="rx-duree" className="text-xs">Durée (en jours, ou « 2 semaines », « 3 mois »)</Label>
                 <Input
+                  id="rx-duree"
                   value={newMed.duree_traitement}
                   onChange={(e) => setNewMed({ ...newMed, duree_traitement: e.target.value })}
                   placeholder="Ex: 7"
                 />
               </div>
               <div>
-                <Label className="text-xs">Quantité</Label>
+                <Label htmlFor="rx-quantite" className="text-xs">Quantité (conditionnements)</Label>
                 <Input
+                  id="rx-quantite"
                   type="number"
                   value={newMed.quantite}
-                  onChange={(e) => setNewMed({ ...newMed, quantite: Number(e.target.value) })}
+                  onChange={(e) => setNewMed({ ...newMed, quantite: e.target.value })}
                   min={1}
                 />
               </div>
@@ -351,8 +404,10 @@ export default function CreatePrescriptionModal({ isOpen, onClose, onSuccess, pr
           {medicaments.length > 0 && (
             <RealTimeInteractionAlert
               prescribedDrugs={medicaments}
-              patientCurrentMeds={selectedPatient?.medicaments_actuels || ''}
-              patientAllergies={selectedPatient?.allergies || ''}
+              patientCurrentMeds={currentMeds}
+              patientAllergies={allergies}
+              isLoading={isLoading}
+              isError={isError}
             />
           )}
 
@@ -374,13 +429,14 @@ export default function CreatePrescriptionModal({ isOpen, onClose, onSuccess, pr
                         )}
                       </p>
                       <p className="text-sm text-muted-foreground">
-                        {med.posologie} • {med.duree_traitement} jours • Qté: {med.quantite}
+                        {[med.posologie, med.duree_traitement, `Qté : ${med.quantite}`].filter(Boolean).join(' • ')}
                       </p>
                     </div>
                     <Button
                       variant="ghost"
                       size="icon"
                       className="text-red-600"
+                      aria-label={`Retirer ${med.nom_produit}`}
                       onClick={() => removeMedicament(med.id)}
                     >
                       <Trash2 className="w-4 h-4" />
@@ -405,10 +461,10 @@ export default function CreatePrescriptionModal({ isOpen, onClose, onSuccess, pr
                   <Checkbox
                     id="sendToPatient"
                     checked={sendToPatient}
-                    onCheckedChange={setSendToPatient}
+                    onCheckedChange={(checked) => setSendToPatient(checked === true)}
                   />
                   <label htmlFor="sendToPatient" className="text-sm cursor-pointer">
-                    Envoyer l'ordonnance au patient via messagerie sécurisée
+                    Envoyer le détail du traitement au patient via la messagerie
                   </label>
                 </div>
                 
@@ -429,7 +485,7 @@ export default function CreatePrescriptionModal({ isOpen, onClose, onSuccess, pr
                   <Checkbox
                     id="createReminder"
                     checked={createRenewalReminder}
-                    onCheckedChange={setCreateRenewalReminder}
+                    onCheckedChange={(checked) => setCreateRenewalReminder(checked === true)}
                   />
                   <label htmlFor="createReminder" className="text-sm cursor-pointer flex items-center gap-1">
                     <Bell className="w-3 h-3" />
@@ -456,6 +512,13 @@ export default function CreatePrescriptionModal({ isOpen, onClose, onSuccess, pr
                     </Select>
                     <span className="text-sm text-muted-foreground">avant expiration</span>
                   </div>
+                )}
+                {createRenewalReminder && (!maxDuration || maxDuration <= renewalDays) && (
+                  <p className="ml-6 text-xs text-amber-700">
+                    {maxDuration
+                      ? `Traitement de ${maxDuration} jours : trop court pour ce rappel, il ne sera pas créé.`
+                      : "Aucune durée indiquée : le rappel ne sera pas créé."}
+                  </p>
                 )}
               </div>
             </div>

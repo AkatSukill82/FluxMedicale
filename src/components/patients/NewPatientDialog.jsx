@@ -9,47 +9,55 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { UserPlus, Loader2 } from 'lucide-react';
 import { handleError, handleSuccess } from '@/components/utils/ErrorHandler';
 import { useNavigate } from 'react-router-dom';
-import { createPageUrl } from '@/utils';
+import { format } from 'date-fns';
+import { toast } from 'sonner';
 import { useI18n } from '../i18n/i18nContext';
+import { nissValidator } from '../eid/nissValidator';
+import { findPatientsByNiss } from '@/lib/patientLookup';
+
+const EMPTY_FORM = {
+  nom: '',
+  prenom: '',
+  date_naissance: '',
+  sexe: 'male',
+  email: '',
+  telephone: '',
+  niss: ''
+};
 
 export default function NewPatientDialog({ isOpen, onClose }) {
   const { t } = useI18n();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   
-  const [formData, setFormData] = useState({
-    nom: '',
-    prenom: '',
-    date_naissance: '',
-    sexe: 'male',
-    email: '',
-    telephone: '',
-    niss: ''
-  });
+  const [formData, setFormData] = useState(EMPTY_FORM);
+  const [isChecking, setIsChecking] = useState(false);
 
   const createPatientMutation = useMutation({
     mutationFn: async (data) => {
       return base44.entities.Patient.create({
         name: [{
           use: 'official',
-          family: data.nom,
-          given: [data.prenom]
+          family: data.nom.trim(),
+          given: [data.prenom.trim()]
         }],
         birthDate: data.date_naissance,
         gender: data.sexe,
         telecom: [
-          { system: 'email', value: data.email, use: 'home' },
-          { system: 'phone', value: data.telephone, use: 'mobile' }
-        ],
-        identifier: data.niss ? [{
+          { system: 'email', value: data.email.trim(), use: 'home' },
+          { system: 'phone', value: data.telephone.trim(), use: 'mobile' }
+        ].filter(c => c.value),
+        identifier: data.niss.trim() ? [{
           system: 'https://www.ehealth.fgov.be/standards/fhir/core/NamingSystem/ssin',
-          value: data.niss
+          value: nissValidator.normalize(data.niss)
         }] : [],
         statut: 'Actif'
       });
     },
     onSuccess: (patient) => {
       queryClient.invalidateQueries({ queryKey: ['patients'] });
+      queryClient.invalidateQueries({ queryKey: ['allPatients'] });
+      setFormData(EMPTY_FORM);
       handleSuccess('Patient créé avec succès');
       onClose();
       navigate(`/Patients?patient=${patient.id}`);
@@ -59,19 +67,58 @@ export default function NewPatientDialog({ isOpen, onClose }) {
     }
   });
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isChecking || createPatientMutation.isPending) return;
     
-    if (!formData.nom || !formData.prenom || !formData.date_naissance) {
-      handleError({ message: 'validation' }, 'Veuillez remplir les champs obligatoires');
+    if (!formData.nom.trim() || !formData.prenom.trim() || !formData.date_naissance) {
+      toast.error('Veuillez remplir les champs obligatoires');
       return;
+    }
+    if (formData.date_naissance > format(new Date(), 'yyyy-MM-dd')) {
+      toast.error('La date de naissance ne peut pas être dans le futur');
+      return;
+    }
+
+    if (formData.niss.trim()) {
+      const validation = nissValidator.validate(formData.niss);
+      if (!validation.isValid) {
+        toast.error(validation.error);
+        return;
+      }
+      // Éviter de créer un doublon d'un dossier existant
+      setIsChecking(true);
+      try {
+        const { matches, truncated } = await findPatientsByNiss(nissValidator.normalize(formData.niss));
+        if (matches.length > 0) {
+          toast.error('Un dossier existe déjà avec ce NISS', {
+            action: {
+              label: 'Ouvrir',
+              onClick: () => {
+                onClose();
+                navigate(`/Patients?patient=${matches[0].id}`);
+              }
+            }
+          });
+          return;
+        }
+        if (truncated) {
+          toast.error('Recherche de doublon incomplète : vérifiez par le nom, ou créez le dossier sans NISS.');
+          return;
+        }
+      } catch (error) {
+        toast.error(`${error.message}. Doublon non vérifiable : réessayez, ou créez le dossier sans NISS.`);
+        return;
+      } finally {
+        setIsChecking(false);
+      }
     }
 
     createPatientMutation.mutate(formData);
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -107,6 +154,7 @@ export default function NewPatientDialog({ isOpen, onClose }) {
               <Label>{t('newPatient.birthDate')} *</Label>
               <Input
                 type="date"
+                max={format(new Date(), 'yyyy-MM-dd')}
                 value={formData.date_naissance}
                 onChange={(e) => setFormData({ ...formData, date_naissance: e.target.value })}
                 required
@@ -165,8 +213,8 @@ export default function NewPatientDialog({ isOpen, onClose }) {
             <Button type="button" variant="outline" onClick={onClose}>
               {t('actions.cancel')}
             </Button>
-            <Button type="submit" disabled={createPatientMutation.isPending}>
-              {createPatientMutation.isPending ? (
+            <Button type="submit" disabled={isChecking || createPatientMutation.isPending}>
+              {isChecking || createPatientMutation.isPending ? (
                 <>
                   <Loader2 className="w-4 h-4 mr-2 animate-spin" />
                   {t('newPatient.creating')}

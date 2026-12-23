@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -15,19 +15,32 @@ import {
   Plus,
   Heart,
   AlertTriangle,
-  Pill,
   Scissors,
   Users,
   Calendar,
   Trash2,
   Edit,
   Loader2,
-  Activity,
-  X
+  Activity
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { toast } from 'sonner';
+import { usePermissions, PERMISSIONS } from '../auth/RBACGuard';
+
+const formatDate = (value) => {
+  const date = value ? new Date(value) : null;
+  return date && !isNaN(date.getTime()) ? format(date, 'dd MMMM yyyy', { locale: fr }) : null;
+};
+
+// Champs propres à un type : vidés si le type change
+const TYPE_FIELDS = {
+  allergie: ['severity', 'allergen_type', 'reaction'],
+  antecedent_familial: ['family_member'],
+  chirurgie: ['surgery_type', 'hospital', 'icd10_code']
+};
+// Champs date ou à liste fermée : une chaîne vide y serait refusée
+const NULLABLE_FIELDS = ['date_onset', 'date_end', 'severity', 'allergen_type', 'family_member'];
 
 const TYPE_CONFIG = {
   maladie_passee: { label: 'Maladie passée', icon: Activity, color: 'bg-blue-100 text-blue-700' },
@@ -56,7 +69,13 @@ export default function MedicalHistoryPanel({ patientId }) {
   const [editingRecord, setEditingRecord] = useState(null);
   const [activeTab, setActiveTab] = useState('all');
 
-  const { data: records = [], isLoading } = useQuery({
+  const { data: currentUser } = useQuery({
+    queryKey: ['currentUser'],
+    queryFn: () => base44.auth.me()
+  });
+  const canEdit = usePermissions(currentUser).hasPermission(PERMISSIONS.EDIT_MEDICAL_DATA);
+
+  const { data: records = [], isLoading, isError } = useQuery({
     queryKey: ['medicalHistory', patientId],
     queryFn: () => base44.entities.MedicalHistory.filter({ patient_id: patientId }, '-created_date'),
     enabled: !!patientId
@@ -68,7 +87,8 @@ export default function MedicalHistoryPanel({ patientId }) {
       queryClient.invalidateQueries({ queryKey: ['medicalHistory', patientId] });
       toast.success('Antécédent ajouté');
       setShowForm(false);
-    }
+    },
+    onError: (error) => toast.error(`Ajout impossible : ${error.message}`)
   });
 
   const updateMutation = useMutation({
@@ -78,7 +98,8 @@ export default function MedicalHistoryPanel({ patientId }) {
       toast.success('Antécédent mis à jour');
       setEditingRecord(null);
       setShowForm(false);
-    }
+    },
+    onError: (error) => toast.error(`Mise à jour impossible : ${error.message}`)
   });
 
   const deleteMutation = useMutation({
@@ -86,8 +107,13 @@ export default function MedicalHistoryPanel({ patientId }) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['medicalHistory', patientId] });
       toast.success('Antécédent supprimé');
-    }
+    },
+    onError: (error) => toast.error(`Suppression impossible : ${error.message}`)
   });
+
+  const handleDelete = (record) => {
+    if (confirm(`Supprimer définitivement « ${record.title} » ?`)) deleteMutation.mutate(record.id);
+  };
 
   const filteredRecords = activeTab === 'all' 
     ? records 
@@ -103,8 +129,12 @@ export default function MedicalHistoryPanel({ patientId }) {
         <Card className="border-red-200 bg-red-50">
           <CardContent className="p-4">
             <div className="flex flex-wrap gap-2">
-              {allergies.filter(a => a.severity === 'severe' || a.severity === 'critique').map(a => (
-                <Badge key={a.id} variant="destructive" className="gap-1">
+              {allergies.map(a => (
+                <Badge
+                  key={a.id}
+                  variant={a.severity === 'severe' || a.severity === 'critique' ? 'destructive' : 'outline'}
+                  className="gap-1"
+                >
                   <AlertTriangle className="w-3 h-3" />
                   {a.title}
                 </Badge>
@@ -123,10 +153,12 @@ export default function MedicalHistoryPanel({ patientId }) {
       {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
         <h3 className="text-lg font-semibold">Antécédents médicaux</h3>
-        <Button onClick={() => { setEditingRecord(null); setShowForm(true); }} size="sm">
-          <Plus className="w-4 h-4 mr-2" />
-          Ajouter
-        </Button>
+        {canEdit && (
+          <Button onClick={() => { setEditingRecord(null); setShowForm(true); }} size="sm">
+            <Plus className="w-4 h-4 mr-2" />
+            Ajouter
+          </Button>
+        )}
       </div>
 
       {/* Tabs */}
@@ -150,6 +182,8 @@ export default function MedicalHistoryPanel({ patientId }) {
             <div className="flex justify-center py-8">
               <Loader2 className="w-6 h-6 animate-spin" />
             </div>
+          ) : isError ? (
+            <p className="text-sm text-red-600 text-center py-8">Impossible de charger les antécédents.</p>
           ) : filteredRecords.length === 0 ? (
             <Card className="border-dashed">
               <CardContent className="py-8 text-center">
@@ -191,12 +225,14 @@ export default function MedicalHistoryPanel({ patientId }) {
                                 )}
                               </div>
                             </div>
-                            <div className="flex gap-1 flex-shrink-0">
+                            {canEdit && <div className="flex gap-1 flex-shrink-0">
                               <Button 
                                 size="icon" 
                                 variant="ghost" 
                                 className="h-8 w-8"
                                 onClick={() => { setEditingRecord(record); setShowForm(true); }}
+                                aria-label={`Modifier ${record.title}`}
+                                title="Modifier"
                               >
                                 <Edit className="w-4 h-4" />
                               </Button>
@@ -204,11 +240,14 @@ export default function MedicalHistoryPanel({ patientId }) {
                                 size="icon" 
                                 variant="ghost" 
                                 className="h-8 w-8 text-red-500 hover:text-red-700"
-                                onClick={() => deleteMutation.mutate(record.id)}
+                                onClick={() => handleDelete(record)}
+                                disabled={deleteMutation.isPending}
+                                aria-label={`Supprimer ${record.title}`}
+                                title="Supprimer"
                               >
                                 <Trash2 className="w-4 h-4" />
                               </Button>
-                            </div>
+                            </div>}
                           </div>
                           
                           {record.description && (
@@ -219,11 +258,11 @@ export default function MedicalHistoryPanel({ patientId }) {
                             <p className="text-sm mt-1"><span className="font-medium">Réaction:</span> {record.reaction}</p>
                           )}
                           
-                          {record.date_onset && (
+                          {(formatDate(record.date_onset) || formatDate(record.date_end)) && (
                             <p className="text-xs text-muted-foreground mt-2 flex items-center gap-1">
                               <Calendar className="w-3 h-3" />
-                              {format(new Date(record.date_onset), 'dd MMMM yyyy', { locale: fr })}
-                              {record.date_end && ` → ${format(new Date(record.date_end), 'dd MMM yyyy', { locale: fr })}`}
+                              {formatDate(record.date_onset)}
+                              {formatDate(record.date_end) && ` → ${formatDate(record.date_end)}`}
                             </p>
                           )}
                           
@@ -306,14 +345,26 @@ function MedicalHistoryForm({ isOpen, onClose, record, onSave, isLoading }) {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    const cleanData = Object.fromEntries(
-      Object.entries(formData).filter(([_, v]) => v !== '' && v !== null)
-    );
+    if (isLoading) return;
+    if (formData.date_onset && formData.date_end && formData.date_end < formData.date_onset) {
+      toast.error('La date de fin précède la date de début');
+      return;
+    }
+    const values = { ...formData, title: formData.title.trim() };
+    Object.entries(TYPE_FIELDS).forEach(([type, fields]) => {
+      if (type !== values.type) fields.forEach(field => { values[field] = ''; });
+    });
+    const cleanData = {};
+    Object.entries(values).forEach(([key, value]) => {
+      if (value !== '' && value !== null) cleanData[key] = value;
+      // En modification, un champ vidé doit être effacé et non ignoré
+      else if (record?.[key]) cleanData[key] = NULLABLE_FIELDS.includes(key) ? null : '';
+    });
     onSave(cleanData);
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-lg max-h-[90vh] p-0">
         <DialogHeader className="p-4 pb-2 border-b">
           <DialogTitle>{record ? 'Modifier' : 'Ajouter'} un antécédent</DialogTitle>
@@ -371,6 +422,19 @@ function MedicalHistoryForm({ isOpen, onClose, record, onSave, isLoading }) {
                 />
               </div>
             </div>
+
+            {(formData.type === 'maladie_passee' || formData.type === 'maladie_chronique') && (
+              <div className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  id="mh-active"
+                  checked={formData.is_active}
+                  onChange={(e) => setFormData({ ...formData, is_active: e.target.checked })}
+                  className="w-4 h-4"
+                />
+                <Label htmlFor="mh-active">Toujours actif</Label>
+              </div>
+            )}
 
             {/* Champs spécifiques allergies */}
             {formData.type === 'allergie' && (
@@ -459,7 +523,7 @@ function MedicalHistoryForm({ isOpen, onClose, record, onSave, isLoading }) {
 
             <div className="flex justify-end gap-2 pt-2">
               <Button type="button" variant="outline" onClick={onClose}>Annuler</Button>
-              <Button type="submit" disabled={isLoading || !formData.title}>
+              <Button type="submit" disabled={isLoading || !formData.title.trim()}>
                 {isLoading && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
                 {record ? 'Mettre à jour' : 'Ajouter'}
               </Button>

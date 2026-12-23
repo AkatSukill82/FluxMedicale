@@ -7,21 +7,19 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Loader2, Search, UserPlus, ArrowRight } from 'lucide-react';
 import { nissValidator } from './nissValidator';
 import { toast } from 'sonner';
+import { format } from 'date-fns';
 import { recordAudit } from '@/lib/auditLog';
+import { findPatientsByNiss } from '@/lib/patientLookup';
 
 const SSIN_SYSTEM = 'https://www.ehealth.fgov.be/standards/fhir/core/NamingSystem/ssin';
 
 function parseNISS(niss) {
   if (!niss || niss.length !== 11) return {};
-  const year = parseInt(niss.substring(0, 2));
-  const month = parseInt(niss.substring(2, 4));
-  const day = parseInt(niss.substring(4, 6));
-  const seq = parseInt(niss.substring(6, 9));
-  const currentYear = new Date().getFullYear() % 100;
-  const century = year > currentYear ? 1900 : 2000;
+  // Le siècle se déduit de la clé de contrôle, pas de l'année courante
+  const date = nissValidator.extractBirthDate(niss);
   return {
-    birthDate: `${century + year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
-    gender: seq % 2 === 1 ? 'male' : 'female'
+    birthDate: date ? format(date, 'yyyy-MM-dd') : '',
+    gender: nissValidator.extractGender(niss)
   };
 }
 
@@ -29,6 +27,7 @@ export default function ManualNISSLookup({ isOpen, onClose, onPatientFound, onPa
   const [niss, setNiss] = useState('');
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
+  const [birthDate, setBirthDate] = useState('');
   const [isSearching, setIsSearching] = useState(false);
   const [searchResult, setSearchResult] = useState(null); // null | 'not_found' | patient object
   const [nissError, setNissError] = useState('');
@@ -37,6 +36,7 @@ export default function ManualNISSLookup({ isOpen, onClose, onPatientFound, onPa
     setNiss('');
     setFirstName('');
     setLastName('');
+    setBirthDate('');
     setIsSearching(false);
     setSearchResult(null);
     setNissError('');
@@ -58,24 +58,24 @@ export default function ManualNISSLookup({ isOpen, onClose, onPatientFound, onPa
     setNissError('');
     setIsSearching(true);
 
-    const allPatients = await base44.entities.Patient.list('-created_date', 1000);
-    const match = allPatients.find(p =>
-      p.identifier?.some(id =>
-        id.system === SSIN_SYSTEM &&
-        nissValidator.normalize(id.value) === normalized
-      )
-    );
-
-    if (match) {
-      setSearchResult(match);
-      setIsSearching(false);
-    } else {
-      setSearchResult('not_found');
-      // Pre-fill from NISS
-      const parsed = parseNISS(normalized);
-      if (parsed.birthDate) {
-        // Keep existing entries if user already typed something
+    try {
+      // Recherche serveur sur toute la patientèle (Patient.list est paginé)
+      const { matches, truncated } = await findPatientsByNiss(normalized);
+      if (matches.length > 0) {
+        setSearchResult(matches[0]);
+        if (matches.length > 1) {
+          toast.warning(`${matches.length} dossiers portent ce NISS : vérifiez qu'il s'agit du bon.`);
+        }
+      } else if (truncated) {
+        // Balayage incomplet : ne pas proposer la création, risque de doublon
+        setNissError('Recherche incomplète : cherchez le patient par son nom avant de créer un dossier.');
+      } else {
+        setSearchResult('not_found');
+        setBirthDate(parseNISS(normalized).birthDate || '');
       }
+    } catch (error) {
+      setNissError(error.message || 'Recherche patient indisponible');
+    } finally {
       setIsSearching(false);
     }
   };
@@ -93,25 +93,36 @@ export default function ManualNISSLookup({ isOpen, onClose, onPatientFound, onPa
       toast.error('Veuillez saisir le nom et le prénom du patient.');
       return;
     }
+    if (!birthDate || birthDate > format(new Date(), 'yyyy-MM-dd')) {
+      toast.error('Veuillez saisir une date de naissance valide.');
+      return;
+    }
 
     setIsSearching(true);
     const parsed = parseNISS(normalized);
     
-    const newPatient = await base44.entities.Patient.create({
-      identifier: [{ system: SSIN_SYSTEM, value: normalized }],
-      name: [{ use: 'official', family: lastName.trim(), given: [firstName.trim()] }],
-      gender: parsed.gender || 'unknown',
-      birthDate: parsed.birthDate || null,
-      statut: 'Actif'
-    });
+    let newPatient;
+    try {
+      newPatient = await base44.entities.Patient.create({
+        identifier: [{ system: SSIN_SYSTEM, value: normalized }],
+        name: [{ use: 'official', family: lastName.trim(), given: [firstName.trim()] }],
+        gender: parsed.gender || 'unknown',
+        birthDate,
+        statut: 'Actif'
+      });
+    } catch (error) {
+      toast.error(`Création impossible : ${error.message || 'erreur inconnue'}`);
+      setIsSearching(false);
+      return;
+    }
 
-    const currentUser = await base44.auth.me();
+    const currentUser = await base44.auth.me().catch(() => null);
     await recordAudit({
-      user_email: currentUser.email,
+      user_email: currentUser?.email,
       action: 'MANUAL_PATIENT_CREATED',
       target_entity: 'Patient',
       target_id: newPatient.id,
-      details: `Patient créé manuellement: ${firstName} ${lastName} (NISS: ${nissValidator.format(normalized, true)})`,
+      details: `Patient créé manuellement (NISS: ${nissValidator.format(normalized, true)})`,
       timestamp: new Date().toISOString()
     }).catch(console.error);
 
@@ -125,7 +136,7 @@ export default function ManualNISSLookup({ isOpen, onClose, onPatientFound, onPa
   const parsed = normalizedNiss.length === 11 ? parseNISS(normalizedNiss) : null;
 
   return (
-    <Dialog open={isOpen} onOpenChange={handleClose}>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>Recherche patient par NISS</DialogTitle>
@@ -152,14 +163,15 @@ export default function ManualNISSLookup({ isOpen, onClose, onPatientFound, onPa
                 className="font-mono"
                 autoFocus
               />
-              <Button onClick={handleSearch} disabled={isSearching || !niss.trim()}>
+              <Button onClick={handleSearch} disabled={isSearching || !niss.trim()} aria-label="Rechercher">
                 {isSearching ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
               </Button>
             </div>
             {nissError && <p className="text-sm text-red-600 mt-1">{nissError}</p>}
             {parsed && !nissError && normalizedNiss.length === 11 && (
               <p className="text-xs text-muted-foreground mt-1">
-                Né(e) le {parsed.birthDate} • {parsed.gender === 'male' ? 'Masculin' : 'Féminin'}
+                {parsed.birthDate ? `Né(e) le ${parsed.birthDate}` : 'Date de naissance non déductible du NISS'}
+                {parsed.gender !== 'unknown' && ` • ${parsed.gender === 'male' ? 'Masculin' : 'Féminin'}`}
               </p>
             )}
           </div>
@@ -167,7 +179,7 @@ export default function ManualNISSLookup({ isOpen, onClose, onPatientFound, onPa
           {/* Result: Patient found */}
           {searchResult && searchResult !== 'not_found' && (
             <div className="p-4 bg-green-50 border border-green-200 rounded-lg">
-              <p className="text-sm font-semibold text-green-800 mb-1">✅ Patient trouvé</p>
+              <p className="text-sm font-semibold text-green-800 mb-1">Patient trouvé</p>
               <p className="text-green-700">
                 {(searchResult.name?.[0]?.given || []).join(' ')} {searchResult.name?.[0]?.family}
               </p>
@@ -209,10 +221,20 @@ export default function ManualNISSLookup({ isOpen, onClose, onPatientFound, onPa
                     onChange={(e) => setLastName(e.target.value)}
                   />
                 </div>
+                <div className="col-span-2">
+                  <Label htmlFor="manualBirthDate" className="text-xs">Date de naissance</Label>
+                  <Input
+                    id="manualBirthDate"
+                    type="date"
+                    max={format(new Date(), 'yyyy-MM-dd')}
+                    value={birthDate}
+                    onChange={(e) => setBirthDate(e.target.value)}
+                  />
+                </div>
               </div>
               <Button
                 onClick={handleCreatePatient}
-                disabled={isSearching || !firstName.trim() || !lastName.trim()}
+                disabled={isSearching || !firstName.trim() || !lastName.trim() || !birthDate}
                 className="w-full gap-2"
               >
                 {isSearching ? (

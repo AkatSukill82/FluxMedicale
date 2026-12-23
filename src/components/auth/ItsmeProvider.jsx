@@ -1,9 +1,9 @@
+import { base44 } from '@/api/base44Client';
 import React, { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Shield, Smartphone, CheckCircle, Loader2 } from 'lucide-react';
-import { User } from '@/entities/User';
 import { recordAudit } from '@/lib/auditLog';
 
 // Configuration itsme® OIDC
@@ -61,14 +61,14 @@ export default function ItsmeProvider({ onSuccess, environment = 'ACPT' }) {
       console.log('[itsme® OIDC] Claims récupérés:', mockClaims);
 
       // Vérifier si l'utilisateur existe déjà (match sur sub itsme)
-      const users = await User.list();
+      const users = await base44.entities.User.list();
       let user = users.find(u => u.itsme_sub === mockClaims.sub);
 
       if (!user) {
         // Créer un nouvel utilisateur
         console.log('[itsme® OIDC] Nouvel utilisateur - création du compte');
         
-        user = await User.create({
+        user = await base44.entities.User.create({
           full_name: mockClaims.name,
           email: mockClaims.email,
           role: 'user',

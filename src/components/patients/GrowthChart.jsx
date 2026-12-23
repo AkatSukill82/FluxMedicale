@@ -13,8 +13,8 @@ import {
   ResponsiveContainer, ReferenceLine, Area, ComposedChart
 } from 'recharts';
 import { Plus, TrendingUp, Scale, Ruler, Heart, Thermometer, Activity } from 'lucide-react';
-import { format, differenceInMonths, parseISO } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { format, differenceInMonths, isValid, parseISO } from 'date-fns';
+import { usePermissions, PERMISSIONS } from '../auth/RBACGuard';
 import { toast } from 'sonner';
 import GrowthSummaryPanel from '../clinical/GrowthSummaryPanel';
 
@@ -71,12 +71,17 @@ const interpolatePercentile = (data, ageMonths) => {
   return null;
 };
 
+const MEASURE_FIELDS = [
+  'poids_kg', 'taille_cm', 'perimetre_cranien_cm',
+  'tension_systolique', 'tension_diastolique', 'frequence_cardiaque', 'temperature'
+];
+
 export default function GrowthChart({ patient }) {
   const queryClient = useQueryClient();
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [activeTab, setActiveTab] = useState('weight');
   const [newMeasurement, setNewMeasurement] = useState({
-    date_mesure: new Date().toISOString().split('T')[0],
+    date_mesure: format(new Date(), 'yyyy-MM-dd'),
     poids_kg: '',
     taille_cm: '',
     perimetre_cranien_cm: '',
@@ -91,11 +96,40 @@ export default function GrowthChart({ patient }) {
   const patientGender = patient?.gender || 'unknown';
   const isChild = patientBirthDate ? differenceInMonths(new Date(), patientBirthDate) < 216 : false; // < 18 ans
 
-  const { data: measurements = [], isLoading } = useQuery({
+  const { data: currentUser } = useQuery({
+    queryKey: ['currentUser'],
+    queryFn: () => base44.auth.me()
+  });
+  const canEdit = usePermissions(currentUser).hasPermission(PERMISSIONS.EDIT_MEDICAL_DATA);
+
+  const { data: rawMeasurements = [], isLoading } = useQuery({
     queryKey: ['growth_measurements', patient?.id],
     queryFn: () => base44.entities.GrowthMeasurement.filter({ patient_id: patient.id }, '-date_mesure'),
     enabled: !!patient?.id
   });
+
+  // Écarter les dates illisibles et calculer l'âge depuis la date de naissance :
+  // l'âge enregistré devient faux si celle-ci a été corrigée depuis.
+  const measurements = rawMeasurements
+    .filter(m => m.date_mesure && isValid(parseISO(m.date_mesure)))
+    .map(m => ({
+      ...m,
+      age_mois: patientBirthDate
+        ? differenceInMonths(parseISO(m.date_mesure), patientBirthDate)
+        : (m.age_mois ?? null)
+    }));
+
+  const handleAdd = () => {
+    if (!newMeasurement.date_mesure) {
+      toast.error('Veuillez indiquer la date de la mesure');
+      return;
+    }
+    if (!MEASURE_FIELDS.some(field => newMeasurement[field] !== '')) {
+      toast.error('Veuillez saisir au moins une mesure');
+      return;
+    }
+    addMutation.mutate(newMeasurement);
+  };
 
   const addMutation = useMutation({
     mutationFn: async (data) => {
@@ -111,28 +145,30 @@ export default function GrowthChart({ patient }) {
         imc = Math.round((data.poids_kg / (tailleM * tailleM)) * 10) / 10;
       }
 
+      // N'envoyer que les valeurs réellement mesurées
+      const measured = Object.fromEntries(
+        MEASURE_FIELDS
+          .map(field => [field, parseFloat(data[field])])
+          .filter(([, value]) => !isNaN(value))
+      );
+
       return base44.entities.GrowthMeasurement.create({
         patient_id: patient.id,
         date_mesure: data.date_mesure,
-        age_mois: ageMois,
-        poids_kg: data.poids_kg ? parseFloat(data.poids_kg) : null,
-        taille_cm: data.taille_cm ? parseFloat(data.taille_cm) : null,
-        imc: imc,
-        perimetre_cranien_cm: data.perimetre_cranien_cm ? parseFloat(data.perimetre_cranien_cm) : null,
-        tension_systolique: data.tension_systolique ? parseInt(data.tension_systolique) : null,
-        tension_diastolique: data.tension_diastolique ? parseInt(data.tension_diastolique) : null,
-        frequence_cardiaque: data.frequence_cardiaque ? parseInt(data.frequence_cardiaque) : null,
-        temperature: data.temperature ? parseFloat(data.temperature) : null,
-        notes: data.notes,
+        ...(ageMois !== null && { age_mois: ageMois }),
+        ...measured,
+        ...(imc !== null && { imc }),
+        ...(data.notes && { notes: data.notes }),
         medecin_email: currentUser.email
       });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['growth_measurements', patient?.id] });
+      queryClient.invalidateQueries({ queryKey: ['growthMeasurements', patient?.id] });
       toast.success('Mesure enregistrée');
       setShowAddDialog(false);
       setNewMeasurement({
-        date_mesure: new Date().toISOString().split('T')[0],
+        date_mesure: format(new Date(), 'yyyy-MM-dd'),
         poids_kg: '',
         taille_cm: '',
         perimetre_cranien_cm: '',
@@ -266,12 +302,14 @@ export default function GrowthChart({ patient }) {
             Courbes de croissance & Constantes
           </CardTitle>
           <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
-            <DialogTrigger asChild>
-              <Button size="sm" className="gap-2">
-                <Plus className="w-4 h-4" />
-                Nouvelle mesure
-              </Button>
-            </DialogTrigger>
+            {canEdit && (
+              <DialogTrigger asChild>
+                <Button size="sm" className="gap-2">
+                  <Plus className="w-4 h-4" />
+                  Nouvelle mesure
+                </Button>
+              </DialogTrigger>
+            )}
             <DialogContent className="max-w-md">
               <DialogHeader>
                 <DialogTitle>Ajouter une mesure</DialogTitle>
@@ -383,7 +421,7 @@ export default function GrowthChart({ patient }) {
 
                 <Button 
                   className="w-full" 
-                  onClick={() => addMutation.mutate(newMeasurement)}
+                  onClick={handleAdd}
                   disabled={addMutation.isPending}
                 >
                   {addMutation.isPending ? 'Enregistrement...' : 'Enregistrer'}
@@ -446,7 +484,7 @@ export default function GrowthChart({ patient }) {
                   )}
                   {heightEvolution !== null && (
                     <p className="text-xs text-green-600">
-                      Évol: +{heightEvolution.toFixed(1)} cm
+                      Évol: {heightEvolution > 0 ? '+' : ''}{heightEvolution.toFixed(1)} cm
                     </p>
                   )}
                 </div>
@@ -609,11 +647,10 @@ export default function GrowthChart({ patient }) {
                     <Tooltip 
                       contentStyle={{ fontSize: 12 }}
                       formatter={(value, name) => {
-                        if (name === 'poids_kg') return [`${value} kg`, 'Poids'];
-                        if (name === 'p3') return [`${value?.toFixed(1)} kg`, 'P3'];
-                        if (name === 'p50') return [`${value?.toFixed(1)} kg`, 'P50 (médiane)'];
-                        if (name === 'p97') return [`${value?.toFixed(1)} kg`, 'P97'];
-                        return [value, name];
+                        // name est le libellé de la série, pas la clé de donnée
+                        if (name === 'Poids') return [`${value} kg`, name];
+                        const label = name === 'P50' ? 'P50 (médiane)' : name;
+                        return [value == null ? '—' : `${Number(value).toFixed(1)} kg`, label];
                       }}
                     />
                     <Legend />
@@ -666,11 +703,9 @@ export default function GrowthChart({ patient }) {
                     <Tooltip 
                       contentStyle={{ fontSize: 12 }}
                       formatter={(value, name) => {
-                        if (name === 'taille_cm') return [`${value} cm`, 'Taille'];
-                        if (name === 'p3') return [`${value?.toFixed(1)} cm`, 'P3'];
-                        if (name === 'p50') return [`${value?.toFixed(1)} cm`, 'P50 (médiane)'];
-                        if (name === 'p97') return [`${value?.toFixed(1)} cm`, 'P97'];
-                        return [value, name];
+                        if (name === 'Taille') return [`${value} cm`, name];
+                        const label = name === 'P50' ? 'P50 (médiane)' : name;
+                        return [value == null ? '—' : `${Number(value).toFixed(1)} cm`, label];
                       }}
                     />
                     <Legend />

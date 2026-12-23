@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -24,13 +24,48 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
+// Les montants des factures sont stockés en centimes
+const formatEuros = (cents) => `${((cents || 0) / 100).toFixed(2)}€`;
+
+const STATUS_CONFIG = {
+  DRAFT: { key: 'billing.draft', color: 'bg-slate-100 text-slate-800' },
+  PENDING: { key: 'billing.pending', color: 'bg-yellow-100 text-yellow-800' },
+  NOT_SENT: { key: 'billing.notSent', color: 'bg-yellow-100 text-yellow-800' },
+  SENT: { key: 'billing.sent', color: 'bg-blue-100 text-blue-800' },
+  ACCEPTED: { key: 'billing.accepted', color: 'bg-green-100 text-green-800' },
+  REJECTED: { key: 'billing.rejected', color: 'bg-red-100 text-red-800' },
+  PARTIAL: { label: 'Paiement partiel', color: 'bg-orange-100 text-orange-800' },
+  PAID: { key: 'billing.paid', color: 'bg-purple-100 text-purple-800' },
+  ERROR: { label: 'Erreur', color: 'bg-red-100 text-red-800' },
+  ERROR_CORRECTED: { label: 'Erreur corrigée', color: 'bg-blue-100 text-blue-800' },
+  CANCELLED: { label: 'Annulée', color: 'bg-slate-100 text-slate-500' },
+  CREDIT_NOTE: { key: 'billing.creditNote', color: 'bg-orange-100 text-orange-800' }
+};
+
+const TYPE_CONFIG = {
+  EFACT: { label: 'eFact', color: 'bg-blue-100 text-blue-800' },
+  EATTEST: { label: 'eAttest', color: 'bg-green-100 text-green-800' },
+  PAPER: { key: 'billing.paper', color: 'bg-slate-100 text-slate-800' },
+  STANDARD: { label: 'Standard', color: 'bg-slate-100 text-slate-800' }
+};
+
+// Factures sans valeur comptable : exclues des totaux
+const VOID_STATUSES = ['CANCELLED', 'CREDIT_NOTE'];
+
+// Cellule CSV : guillemets doublés, et formules de tableur neutralisées
+const csvCell = (value) => {
+  const text = String(value ?? '');
+  const safe = /^[=+\-@\t\r]/.test(text) && isNaN(Number(text.replace(',', '.'))) ? `'${text}` : text;
+  return `"${safe.replace(/"/g, '""')}"`;
+};
+
 export default function FacturationTab({ patient, onNewBilling }) {
   const { t, locale } = useI18n();
   const dateLocale = locale === 'nl' ? nl : locale === 'en' ? enUS : fr;
   const [filterType, setFilterType] = useState('ALL');
   const [filterStatus, setFilterStatus] = useState('ALL');
 
-  const { data: invoices = [], isLoading } = useQuery({
+  const { data: invoices = [], isLoading, isError } = useQuery({
     queryKey: ['invoices', patient?.id],
     queryFn: () => base44.entities.Invoice.filter({ patient_id: patient.id }, '-invoice_date'),
     enabled: !!patient?.id
@@ -42,52 +77,73 @@ export default function FacturationTab({ patient, onNewBilling }) {
     return typeMatch && statusMatch;
   });
 
-  const totalFacture = filteredInvoices.reduce((sum, inv) => sum + (inv.total_amount || 0), 0);
-  const totalPaye = filteredInvoices.filter(inv => inv.status === 'ACCEPTED' || inv.status === 'PAID').reduce((sum, inv) => sum + (inv.total_amount || 0), 0);
+  const countedInvoices = filteredInvoices.filter(inv => !VOID_STATUSES.includes(inv.status));
+  const totalFacture = countedInvoices.reduce((sum, inv) => sum + (inv.total_amount || 0), 0);
+  const totalPaye = countedInvoices.reduce((sum, inv) => sum + (
+    inv.status === 'ACCEPTED' || inv.status === 'PAID' ? (inv.total_amount || 0) : (inv.amount_paid || 0)
+  ), 0);
   const resteDu = totalFacture - totalPaye;
 
-  const getStatusBadge = (status) => {
-    const styles = {
-      DRAFT: 'bg-slate-100 text-slate-800',
-      SENT: 'bg-blue-100 text-blue-800',
-      ACCEPTED: 'bg-green-100 text-green-800',
-      REJECTED: 'bg-red-100 text-red-800',
-      PAID: 'bg-purple-100 text-purple-800'
-    };
+  const getLabel = (config, fallback) => (config?.key ? t(config.key) : config?.label || fallback || '—');
 
-    const labels = {
-      DRAFT: t('billing.draft'),
-      SENT: t('billing.sent'),
-      ACCEPTED: t('billing.accepted'),
-      REJECTED: t('billing.rejected'),
-      PAID: t('billing.paid')
-    };
+  const getStatusBadge = (status) => (
+    <Badge className={(STATUS_CONFIG[status] || STATUS_CONFIG.DRAFT).color}>{getLabel(STATUS_CONFIG[status], status)}</Badge>
+  );
 
-    return <Badge className={styles[status]}>{labels[status]}</Badge>;
-  };
-
-  const getTypeBadge = (type) => {
-    const styles = {
-      EFACT: 'bg-blue-100 text-blue-800',
-      EATTEST: 'bg-green-100 text-green-800',
-      PAPER: 'bg-slate-100 text-slate-800'
-    };
-
-    return <Badge className={styles[type]}>{type}</Badge>;
-  };
+  const getTypeBadge = (type) => (
+    <Badge className={(TYPE_CONFIG[type] || TYPE_CONFIG.STANDARD).color}>{getLabel(TYPE_CONFIG[type], type)}</Badge>
+  );
 
   const getPaymentLabel = (method) => {
     const labels = {
       CARD: t('billing.card'),
       CASH: t('billing.cash'),
       BANK: t('billing.transfer'),
-      PAPER: t('billing.paper')
+      PAPER: t('billing.paper'),
+      DOMICILIATION: 'Domiciliation',
+      PAYCONIQ: 'Payconiq'
     };
-    return labels[method] || method;
+    return labels[method] || method || '—';
+  };
+
+  const handleExportCsv = () => {
+    const toDecimal = (cents) => ((cents || 0) / 100).toFixed(2).replace('.', ',');
+    const rows = [
+      ['Date', 'Type', 'Statut', 'Paiement', 'OA', 'Référence', 'Montant (EUR)', 'Payé (EUR)'],
+      ...filteredInvoices.map(inv => {
+        const date = inv.invoice_date ? new Date(inv.invoice_date) : null;
+        return [
+          date && !isNaN(date.getTime()) ? format(date, 'dd/MM/yyyy') : '',
+          getLabel(TYPE_CONFIG[inv.type], inv.type),
+          getLabel(STATUS_CONFIG[inv.status], inv.status),
+          getPaymentLabel(inv.payment_method),
+          inv.oa_code,
+          inv.transaction_id,
+          toDecimal(inv.total_amount),
+          toDecimal(inv.status === 'PAID' ? inv.total_amount : inv.amount_paid)
+        ];
+      })
+    ];
+    // BOM + point-virgule : ouverture directe dans Excel en français
+    const csv = '\uFEFF' + rows.map(row => row.map(csvCell).join(';')).join('\r\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `factures_patient_${format(new Date(), 'yyyy-MM-dd')}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
   };
 
   return (
     <div className="space-y-6">
+      {onNewBilling && (
+        <div className="flex justify-end">
+          <Button onClick={onNewBilling} className="gap-2">
+            <CreditCard className="w-4 h-4" />
+            {t('billing.newInvoice')}
+          </Button>
+        </div>
+      )}
       {/* Historique des paiements */}
       <PaymentHistory patient={patient} />
       {/* En-tête avec totaux */}
@@ -96,15 +152,15 @@ export default function FacturationTab({ patient, onNewBilling }) {
           <div className="grid grid-cols-3 gap-6">
             <div>
               <div className="text-sm text-slate-600 mb-1">{t('billing.totalBilled')}</div>
-              <div className="text-2xl font-bold text-slate-900">{totalFacture.toFixed(2)}€</div>
+              <div className="text-2xl font-bold text-slate-900">{formatEuros(totalFacture)}</div>
             </div>
             <div>
               <div className="text-sm text-slate-600 mb-1">{t('billing.totalPaid')}</div>
-              <div className="text-2xl font-bold text-green-600">{totalPaye.toFixed(2)}€</div>
+              <div className="text-2xl font-bold text-green-600">{formatEuros(totalPaye)}</div>
             </div>
             <div>
               <div className="text-sm text-slate-600 mb-1">{t('billing.amountDue')}</div>
-              <div className="text-2xl font-bold text-orange-600">{resteDu.toFixed(2)}€</div>
+              <div className="text-2xl font-bold text-orange-600">{formatEuros(resteDu)}</div>
             </div>
           </div>
         </CardContent>
@@ -113,7 +169,7 @@ export default function FacturationTab({ patient, onNewBilling }) {
       {/* Filtres */}
       <Card>
         <CardContent className="p-4">
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-4">
             <div className="flex items-center gap-2">
               <Filter className="w-4 h-4 text-slate-500" />
               <span className="text-sm font-semibold">{t('billing.filters')}:</span>
@@ -124,9 +180,9 @@ export default function FacturationTab({ patient, onNewBilling }) {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="ALL">{t('billing.all')}</SelectItem>
-                <SelectItem value="EFACT">eFact</SelectItem>
-                <SelectItem value="EATTEST">eAttest</SelectItem>
-                <SelectItem value="PAPER">{t('billing.paper')}</SelectItem>
+                {Object.entries(TYPE_CONFIG).map(([value, config]) => (
+                  <SelectItem key={value} value={value}>{getLabel(config)}</SelectItem>
+                ))}
               </SelectContent>
             </Select>
 
@@ -136,15 +192,19 @@ export default function FacturationTab({ patient, onNewBilling }) {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="ALL">{t('billing.all')}</SelectItem>
-                <SelectItem value="DRAFT">{t('billing.draft')}</SelectItem>
-                <SelectItem value="SENT">{t('billing.sent')}</SelectItem>
-                <SelectItem value="ACCEPTED">{t('billing.accepted')}</SelectItem>
-                <SelectItem value="REJECTED">{t('billing.rejected')}</SelectItem>
-                <SelectItem value="PAID">{t('billing.paid')}</SelectItem>
+                {Object.entries(STATUS_CONFIG).map(([value, config]) => (
+                  <SelectItem key={value} value={value}>{getLabel(config)}</SelectItem>
+                ))}
               </SelectContent>
             </Select>
 
-            <Button variant="outline" size="sm" className="ml-auto">
+            <Button
+              variant="outline"
+              size="sm"
+              className="ml-auto"
+              onClick={handleExportCsv}
+              disabled={filteredInvoices.length === 0}
+            >
               <Download className="w-4 h-4 mr-2" />
               {t('billing.exportCsv')}
             </Button>
@@ -165,6 +225,8 @@ export default function FacturationTab({ patient, onNewBilling }) {
             <div className="flex items-center justify-center py-8">
               <Loader2 className="w-8 h-8 animate-spin text-primary" />
             </div>
+          ) : isError ? (
+            <p className="text-sm text-red-600 text-center py-8">Impossible de charger les factures.</p>
           ) : filteredInvoices.length === 0 ? (
             <div className="text-center py-8 text-slate-500">
               <FileText className="w-12 h-12 mx-auto mb-3 opacity-30" />
@@ -209,17 +271,23 @@ export default function FacturationTab({ patient, onNewBilling }) {
                     <div className="flex items-center gap-4">
                       <div className="text-right">
                         <div className="text-lg font-bold text-slate-900">
-                          {invoice.total_amount?.toFixed(2) || '0.00'}€
+                          {formatEuros(invoice.total_amount)}
                         </div>
                       </div>
                       <div className="flex gap-2">
                         {invoice.receipt_pdf_url && (
-                          <Button variant="outline" size="sm">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => window.open(invoice.receipt_pdf_url, '_blank', 'noopener')}
+                            title="Télécharger le reçu"
+                            aria-label="Télécharger le reçu"
+                          >
                             <Download className="w-4 h-4" />
                           </Button>
                         )}
                         {invoice.status === 'REJECTED' && (
-                          <Button variant="outline" size="sm">
+                          <Button variant="outline" size="sm" disabled title="Bientôt disponible">
                             <Send className="w-4 h-4 mr-2" />
                             {t('billing.resend')}
                           </Button>

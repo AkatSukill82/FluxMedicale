@@ -31,7 +31,7 @@ export default function ModelesConsultation() {
   const [editingTemplate, setEditingTemplate] = useState(null);
   const [expandedCategories, setExpandedCategories] = useState({});
 
-  const { data: userTemplates = [] } = useQuery({
+  const { data: userTemplates = [], isSuccess: isLoaded, isError } = useQuery({
     queryKey: ['consultationTemplates'],
     queryFn: async () => {
       const user = await base44.auth.me();
@@ -42,27 +42,41 @@ export default function ModelesConsultation() {
   const allTemplates = [...DEFAULT_CONSULTATION_TEMPLATES, ...userTemplates];
 
   const saveMutation = useMutation({
-    mutationFn: async (templates) => {
+    mutationFn: async ({ templates }) => {
       await base44.auth.updateMe({ consultation_templates: templates });
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['consultationTemplates'] });
-      toast.success('Modèle sauvegardé');
-    }
+    onSuccess: async (_, { message }) => {
+      await queryClient.invalidateQueries({ queryKey: ['consultationTemplates'] });
+      toast.success(message);
+      setShowEditor(false);
+      setEditingTemplate(null);
+    },
+    onError: (error) => toast.error(`Modification non enregistrée : ${error.message}`)
   });
 
   const handleSave = (template) => {
-    const newTemplates = editingTemplate?.id && !editingTemplate.id.startsWith('default_')
-      ? userTemplates.map(t => t.id === editingTemplate.id ? template : t)
+    if (saveMutation.isPending) return;
+    // La liste entière est réécrite : ne rien enregistrer tant qu'elle n'est pas lue
+    if (!isLoaded) {
+      toast.error('Vos modèles ne sont pas encore chargés, réessayez dans un instant');
+      return;
+    }
+    const isExisting = userTemplates.includes(editingTemplate);
+    const newTemplates = isExisting
+      ? userTemplates.map(t => t === editingTemplate
+        ? { ...t, ...template, id: t.id || `custom_${Date.now()}` }
+        : t)
       : [...userTemplates, { ...template, id: `custom_${Date.now()}` }];
-    saveMutation.mutate(newTemplates);
-    setShowEditor(false);
-    setEditingTemplate(null);
+    saveMutation.mutate({ templates: newTemplates, message: 'Modèle sauvegardé' });
   };
 
-  const handleDelete = (templateId) => {
-    if (templateId.startsWith('default_')) return;
-    saveMutation.mutate(userTemplates.filter(t => t.id !== templateId));
+  const handleDelete = (template) => {
+    if (saveMutation.isPending || !userTemplates.includes(template)) return;
+    if (!confirm(`Supprimer le modèle « ${template.name} » ?`)) return;
+    saveMutation.mutate({
+      templates: userTemplates.filter(t => t !== template),
+      message: 'Modèle supprimé'
+    });
   };
 
   const handleDuplicate = (template) => {
@@ -75,12 +89,14 @@ export default function ModelesConsultation() {
     setShowEditor(true);
   };
 
-  const categories = [...new Set(allTemplates.map(t => t.category).filter(Boolean))];
+  // Un modèle sans catégorie reste visible, sous « Autre »
+  const getCategory = (t) => t.category || 'Autre';
+  const categories = [...new Set(allTemplates.map(getCategory))];
 
   const filteredTemplates = allTemplates.filter(t => {
-    const matchSearch = t.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      t.category?.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchCategory = selectedCategory === 'all' || t.category === selectedCategory;
+    const matchSearch = (t.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      getCategory(t).toLowerCase().includes(searchTerm.toLowerCase());
+    const matchCategory = selectedCategory === 'all' || getCategory(t) === selectedCategory;
     return matchSearch && matchCategory;
   });
 
@@ -150,10 +166,14 @@ export default function ModelesConsultation() {
         <strong>Astuce :</strong> Utilisez des <code className="bg-blue-100 px-1 rounded">[variables]</code> dans vos modèles (ex: <code className="bg-blue-100 px-1 rounded">[température]</code>, <code className="bg-blue-100 px-1 rounded">[poids]</code>) pour créer des champs à remplir rapidement lors de la consultation.
       </div>
 
+      {isError && (
+        <p className="text-sm text-red-600">Impossible de charger vos modèles personnalisés.</p>
+      )}
+
       {/* Templates by category */}
       <div className="space-y-4">
         {categories.map(category => {
-          const catTemplates = filteredTemplates.filter(t => t.category === category);
+          const catTemplates = filteredTemplates.filter(t => getCategory(t) === category);
           if (catTemplates.length === 0) return null;
           const isExpanded = expandedCategories[category] !== false;
 
@@ -175,14 +195,14 @@ export default function ModelesConsultation() {
               {isExpanded && (
                 <CardContent className="pt-0">
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                    {catTemplates.map(template => (
+                    {catTemplates.map((template, idx) => (
                       <TemplateCard
-                        key={template.id}
+                        key={template.id || `${template.name}-${idx}`}
                         template={template}
                         onPreview={() => setPreviewTemplate(template)}
                         onEdit={() => { setEditingTemplate(template); setShowEditor(true); }}
                         onDuplicate={() => handleDuplicate(template)}
-                        onDelete={() => handleDelete(template.id)}
+                        onDelete={() => handleDelete(template)}
                       />
                     ))}
                   </div>
@@ -215,6 +235,8 @@ export default function ModelesConsultation() {
         <TemplateFormDialog
           template={editingTemplate}
           onSave={handleSave}
+          isEditing={userTemplates.includes(editingTemplate)}
+          isSaving={saveMutation.isPending}
           onClose={() => { setShowEditor(false); setEditingTemplate(null); }}
         />
       )}
@@ -237,7 +259,7 @@ function TemplateCard({ template, onPreview, onEdit, onDuplicate, onDelete }) {
       <p className="text-xs text-muted-foreground line-clamp-2 mb-3">
         {template.content?.motif || 'Pas de motif défini'}
       </p>
-      <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+      <div className="flex gap-1 md:opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
         <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={onPreview}>
           <Eye className="w-3 h-3 mr-1" /> Voir
         </Button>
@@ -246,10 +268,10 @@ function TemplateCard({ template, onPreview, onEdit, onDuplicate, onDelete }) {
         </Button>
         {!template.is_default && (
           <>
-            <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={onEdit}>
+            <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={onEdit} aria-label="Modifier le modèle">
               <Edit2 className="w-3 h-3" />
             </Button>
-            <Button variant="ghost" size="sm" className="h-7 text-xs text-red-500" onClick={onDelete}>
+            <Button variant="ghost" size="sm" className="h-7 text-xs text-red-500" onClick={onDelete} aria-label="Supprimer le modèle">
               <Trash2 className="w-3 h-3" />
             </Button>
           </>

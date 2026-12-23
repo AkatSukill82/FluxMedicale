@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -12,7 +12,6 @@ import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
 import {
   FileText,
-  Calendar,
   Briefcase,
   Heart,
   Car,
@@ -21,12 +20,10 @@ import {
   Baby,
   Loader2,
   Download,
-  Mail,
   Sparkles
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { format, addDays } from 'date-fns';
-import { fr } from 'date-fns/locale';
 
 const CERTIFICATE_TYPES = [
   { id: 'arret_travail', label: 'Arrêt de travail', icon: Briefcase, color: 'bg-blue-100 text-blue-700' },

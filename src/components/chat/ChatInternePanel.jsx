@@ -1,13 +1,14 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Send, AlertTriangle, MessageCircle, Loader2 } from 'lucide-react';
 import ChatMessageBubble from '@/components/chat/ChatMessageBubble';
 import ChatChannelList from '@/components/chat/ChatChannelList';
+import { handleError } from '@/components/utils/ErrorHandler';
 
 export default function ChatInterne() {
   const [user, setUser] = useState(null);
@@ -17,9 +18,11 @@ export default function ChatInterne() {
   const messagesEndRef = useRef(null);
   const queryClient = useQueryClient();
 
-  useEffect(() => { base44.auth.me().then(setUser); }, []);
+  useEffect(() => {
+    base44.auth.me().then(setUser).catch((error) => handleError(error, 'Chat interne'));
+  }, []);
 
-  const { data: messages = [], isLoading } = useQuery({
+  const { data: messages = [], isLoading, isError } = useQuery({
     queryKey: ['chatMessages', activeChannel],
     queryFn: () => base44.entities.ChatMessage.filter({ channel: activeChannel }, '-created_date', 100),
     refetchInterval: 3000,
@@ -29,10 +32,15 @@ export default function ChatInterne() {
 
   const sendMutation = useMutation({
     mutationFn: (data) => base44.entities.ChatMessage.create(data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['chatMessages', activeChannel] });
-      setNewMessage('');
-      setIsUrgent(false);
+    // Le canal affiché peut avoir changé pendant l'envoi : on se fie au message envoyé.
+    onSuccess: (_, message) => {
+      queryClient.invalidateQueries({ queryKey: ['chatMessages', message.channel] });
+    },
+    onError: (error, message) => {
+      // Rend le texte à l'utilisateur, sauf s'il a déjà commencé autre chose.
+      setNewMessage(prev => prev || message.content);
+      setIsUrgent(message.is_urgent);
+      handleError(error, 'Envoi du message');
     },
   });
 
@@ -51,15 +59,17 @@ export default function ChatInterne() {
   }, [activeChannel, queryClient]);
 
   const handleSend = () => {
-    if (!newMessage.trim() || !user) return;
+    if (!newMessage.trim() || !user || sendMutation.isPending) return;
     sendMutation.mutate({
       channel: activeChannel,
       sender_email: user.email,
-      sender_name: user.full_name,
+      sender_name: user.full_name || user.email,
       content: newMessage.trim(),
       is_urgent: isUrgent,
       is_read_by: [user.email],
     });
+    setNewMessage('');
+    setIsUrgent(false);
   };
 
   const handleKeyDown = (e) => {
@@ -76,7 +86,7 @@ export default function ChatInterne() {
       <div>
         <h1 className="text-2xl font-bold flex items-center gap-2">
           <MessageCircle className="w-7 h-7" />
-          Chat Interne
+          Chat interne
         </h1>
         <p className="text-muted-foreground">Messagerie temps réel entre praticiens du cabinet</p>
       </div>
@@ -106,6 +116,8 @@ export default function ChatInterne() {
               <div className="flex items-center justify-center h-32">
                 <Loader2 className="w-6 h-6 animate-spin text-primary" />
               </div>
+            ) : isError ? (
+              <p role="alert" className="text-center py-12 text-red-600">Les messages n'ont pas pu être chargés.</p>
             ) : sortedMessages.length === 0 ? (
               <div className="text-center py-12 text-muted-foreground">
                 <MessageCircle className="w-12 h-12 mx-auto mb-3 opacity-30" />
@@ -133,6 +145,8 @@ export default function ChatInterne() {
                 variant={isUrgent ? 'destructive' : 'ghost'}
                 size="icon"
                 onClick={() => setIsUrgent(!isUrgent)}
+                aria-label="Marquer comme urgent"
+                aria-pressed={isUrgent}
                 title="Marquer comme urgent"
               >
                 <AlertTriangle className="w-4 h-4" />
@@ -144,7 +158,7 @@ export default function ChatInterne() {
                 placeholder={`Message dans #${channelNames[activeChannel] || activeChannel}...`}
                 className="flex-1"
               />
-              <Button onClick={handleSend} disabled={!newMessage.trim() || sendMutation.isPending}>
+              <Button onClick={handleSend} aria-label="Envoyer" disabled={!newMessage.trim() || !user || sendMutation.isPending}>
                 <Send className="w-4 h-4" />
               </Button>
             </div>

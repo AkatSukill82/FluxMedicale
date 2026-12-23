@@ -13,7 +13,6 @@ import {
   RefreshCw,
   Lightbulb,
   FileText,
-  Stethoscope,
   AlertCircle
 } from 'lucide-react';
 import { toast } from 'sonner';

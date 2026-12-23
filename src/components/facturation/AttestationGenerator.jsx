@@ -3,7 +3,7 @@ import { base44 } from '@/api/base44Client';
 import { useMutation } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { FileText, Loader2, Printer, X } from 'lucide-react';
+import { FileText, Loader2, Printer } from 'lucide-react';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 

@@ -1,11 +1,10 @@
-import React, { useState, useRef } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
 import { 
   Upload, 
   Database, 
@@ -17,8 +16,8 @@ import {
   Download,
   FileUp
 } from 'lucide-react';
-import { useEffect } from 'react';
 import { toast } from 'sonner';
+import { differenceInMonths } from 'date-fns';
 
 // Données de démo pour test
 const DEMO_DRUGS = [
@@ -708,63 +707,62 @@ const DEMO_DRUGS = [
   }
 ];
 
+const PAGE_SIZE = 1000;
+
+/** Lit toute la table : au-delà d'une page, un doublon passerait inaperçu. */
+async function listAllDrugs() {
+  const byId = new Map();
+  for (let skip = 0; ; skip += PAGE_SIZE) {
+    const page = await base44.entities.Drug.list('created_date', PAGE_SIZE, skip);
+    const sizeBefore = byId.size;
+    page.forEach(drug => byId.set(drug.id, drug));
+    if (page.length < PAGE_SIZE || byId.size === sizeBefore) return [...byId.values()];
+  }
+}
+
+/** Un code CNK identifie un conditionnement ; à défaut, nom + dosage + conditionnement. */
+const drugKey = (drug) => (drug.cnk
+  ? `cnk:${String(drug.cnk).trim()}`
+  : `nom:${[drug.product_name, drug.strength, drug.package_size].map(v => String(v ?? '').trim().toLowerCase()).join('|')}`);
+
+/** Âge en mois d'une version « AAAA.MM.x », null si elle n'est pas datée. */
+function versionAgeInMonths(version) {
+  const match = /^(\d{4})\.(\d{2})/.exec(version || '');
+  return match ? differenceInMonths(new Date(), new Date(Number(match[1]), Number(match[2]) - 1, 1)) : null;
+}
+
 export default function ReferentialImport() {
   const queryClient = useQueryClient();
   const [importing, setImporting] = useState(false);
   const [progress, setProgress] = useState(0);
   const [uploadingFile, setUploadingFile] = useState(false);
-  const [checkingUpdate, setCheckingUpdate] = useState(false);
-  const [updateAvailable, setUpdateAvailable] = useState(null);
+  const [hideReminder, setHideReminder] = useState(false);
   const fileInputRef = useRef(null);
 
   const { data: existingDrugs = [] } = useQuery({
     queryKey: ['drugs'],
-    queryFn: () => base44.entities.Drug.list('-created_date', 1000)
+    queryFn: () => base44.entities.Drug.list('-created_date', PAGE_SIZE)
   });
+  const drugCountLabel = existingDrugs.length === PAGE_SIZE ? `${PAGE_SIZE}+` : existingDrugs.length;
 
   // Récupérer la version actuelle
-  const currentVersion = existingDrugs.length > 0 
-    ? existingDrugs[0]?.version || '1.0.0'
+  const currentVersion = existingDrugs.length > 0
+    ? existingDrugs[0]?.version || 'Non renseignée'
     : null;
 
-  // Vérifier les mises à jour au chargement
-  useEffect(() => {
-    if (currentVersion) {
-      checkForUpdates();
-    }
-  }, [currentVersion]);
+  // Aucun service ne publie ici la dernière version disponible : on se fonde sur
+  // l'ancienneté de l'import, le référentiel SAM étant actualisé chaque mois.
+  const importAge = versionAgeInMonths(currentVersion);
+  const isOutdated = importAge !== null && importAge >= 2 && !hideReminder;
 
-  const checkForUpdates = async () => {
-    setCheckingUpdate(true);
-    try {
-      // Simuler une vérification de version (en production, cela appellerait l'API INAMI/APB)
-      const latestVersion = '2024.12.0'; // Version format: YYYY.MM.patch
-      
-      if (currentVersion && currentVersion !== latestVersion) {
-        setUpdateAvailable({
-          version: latestVersion,
-          releaseDate: '2024-12-15',
-          changes: [
-            'Nouveaux médicaments ajoutés (450+)',
-            'Mise à jour des prix et remboursements',
-            'Corrections de données obsolètes',
-            'Nouveaux codes CNK'
-          ]
-        });
-        toast.info(`Nouvelle version SAMV2 disponible: ${latestVersion}`, {
-          duration: 10000,
-          action: {
-            label: 'Voir détails',
-            onClick: () => {}
-          }
-        });
-      }
-    } catch (error) {
-      console.error('Erreur vérification mises à jour:', error);
-    } finally {
-      setCheckingUpdate(false);
-    }
-  };
+  // Prévenir avant de quitter la page pendant un import, qui serait interrompu.
+  const isBusy = importing || uploadingFile;
+  useEffect(() => {
+    if (!isBusy) return undefined;
+    const warn = (e) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [isBusy]);
 
   const importDemoMutation = useMutation({
     mutationFn: async () => {
@@ -772,40 +770,19 @@ export default function ReferentialImport() {
       setProgress(0);
       
       const total = DEMO_DRUGS.length;
+      const current = await listAllDrugs();
+      const known = new Set(current.map(d => `${d.product_name}|${d.strength}`));
       let imported = 0;
-      let processed = 0;
-      
-      console.log('🔄 Début import:', total, 'médicaments à traiter');
-      console.log('📊 Médicaments existants:', existingDrugs.length);
-      
-      for (const drug of DEMO_DRUGS) {
-        processed++;
-        
-        // Vérifier si existe déjà
-        const exists = existingDrugs.find(d => 
-          d.product_name === drug.product_name && 
-          d.strength === drug.strength
-        );
-        
-        if (!exists) {
-          console.log('➕ Création:', drug.product_name);
-          try {
-            const result = await base44.entities.Drug.create(drug);
-            console.log('✅ Créé:', result.id);
-            imported++;
-          } catch (error) {
-            console.error('❌ Erreur création:', drug.product_name, error);
-            throw error;
-          }
-        } else {
-          console.log('⏭️ Existe déjà:', drug.product_name);
+
+      for (const [index, drug] of DEMO_DRUGS.entries()) {
+        if (!known.has(`${drug.product_name}|${drug.strength}`)) {
+          // Version « demo » : ces codes CNK sont fictifs et doivent rester identifiables.
+          await base44.entities.Drug.create({ ...drug, version: 'demo' });
+          imported++;
         }
-        
-        setProgress((processed / total) * 100);
-        await new Promise(resolve => setTimeout(resolve, 100));
+        setProgress(((index + 1) / total) * 100);
       }
-      
-      console.log('✅ Import terminé:', imported, 'médicaments importés sur', total);
+
       return imported;
     },
     onSuccess: (count) => {
@@ -814,7 +791,9 @@ export default function ReferentialImport() {
       setImporting(false);
     },
     onError: (error) => {
-      console.error('💥 Erreur mutation:', error);
+      console.error('Import de démonstration:', error);
+      // Les médicaments déjà créés restent en base.
+      queryClient.invalidateQueries({ queryKey: ['drugs'] });
       toast.error('Erreur lors de l\'importation: ' + error.message);
       setImporting(false);
     }
@@ -822,15 +801,16 @@ export default function ReferentialImport() {
 
   const clearMutation = useMutation({
     mutationFn: async () => {
-      const drugs = await base44.entities.Drug.list('-created_date', 10000);
+      const drugs = await listAllDrugs();
       for (const drug of drugs) {
         await base44.entities.Drug.delete(drug.id);
       }
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['drugs'] });
-      toast.success('Base de données vidée');
-    }
+      toast.success('Référentiel des médicaments vidé');
+    },
+    onError: (error) => toast.error('Suppression interrompue : ' + error.message),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['drugs'] })
   });
 
   const handleFileUpload = async (event) => {
@@ -877,33 +857,48 @@ export default function ReferentialImport() {
 
       if (result.status === 'success' && result.output?.drugs) {
         const drugs = result.output.drugs;
-        toast.success(`${drugs.length} médicaments détectés, import en cours...`);
+        toast.info(`${drugs.length} médicaments détectés, import en cours...`);
         
-        // Déterminer la version à partir du nom de fichier ou date
-        const newVersion = `${new Date().getFullYear()}.${String(new Date().getMonth() + 1).padStart(2, '0')}.0`;
+        // La date d'import tient lieu de version
+        const now = new Date();
+        const newVersion = `${now.getFullYear()}.${String(now.getMonth() + 1).padStart(2, '0')}.0`;
         
-        let imported = 0;
-        const total = drugs.length;
+        // Réimporter le référentiel met à jour les fiches existantes au lieu de
+        // créer une seconde fois chaque médicament.
+        const known = new Map((await listAllDrugs()).map(d => [drugKey(d), d.id]));
+        let created = 0;
+        let updated = 0;
+        let failed = 0;
         
-        for (const drug of drugs) {
+        for (const [index, drug] of drugs.entries()) {
           try {
-            await base44.entities.Drug.create({
-              ...drug,
+            if (!drug.product_name) throw new Error('Nom du médicament manquant');
+            const data = {
+              ...Object.fromEntries(Object.entries(drug).filter(([, v]) => v !== null && v !== '')),
               lang: 'fr',
               is_current: true,
-              version: newVersion,
-              import_date: new Date().toISOString()
-            });
-            imported++;
-            setProgress((imported / total) * 100);
+              version: newVersion
+            };
+            const existingId = known.get(drugKey(drug));
+            if (existingId) {
+              await base44.entities.Drug.update(existingId, data);
+              updated++;
+            } else {
+              const saved = await base44.entities.Drug.create(data);
+              known.set(drugKey(drug), saved.id);
+              created++;
+            }
           } catch (error) {
-            console.error('Erreur import:', error);
+            failed++;
+            console.error('Erreur import:', drug.product_name, error);
           }
+          setProgress(((index + 1) / drugs.length) * 100);
         }
         
         queryClient.invalidateQueries({ queryKey: ['drugs'] });
-        toast.success(`${imported} médicaments importés avec succès (v${newVersion})`);
-        setUpdateAvailable(null);
+        const summary = `${created} médicament(s) ajouté(s), ${updated} mis à jour (v${newVersion})`;
+        if (failed > 0) toast.warning(`${summary}, ${failed} en échec`, { duration: 10000 });
+        else toast.success(summary);
       } else {
         toast.error(result.details || 'Erreur lors de l\'extraction des données');
       }
@@ -927,8 +922,8 @@ export default function ReferentialImport() {
         </p>
       </div>
 
-      {/* Alerte mise à jour disponible */}
-      {updateAvailable && (
+      {/* Référentiel ancien */}
+      {isOutdated && (
         <Card className="border-orange-200 bg-orange-50">
           <CardContent className="p-6">
             <div className="flex items-start gap-4">
@@ -936,36 +931,22 @@ export default function ReferentialImport() {
                 <AlertCircle className="w-6 h-6 text-white" />
               </div>
               <div className="flex-1">
-                <h3 className="font-bold text-lg mb-2">
-                  Mise à jour SAMV2 disponible - Version {updateAvailable.version}
-                </h3>
-                <p className="text-sm text-orange-900 mb-3">
-                  Publiée le {new Date(updateAvailable.releaseDate).toLocaleDateString('fr-FR')}
+                <h3 className="font-bold text-lg mb-2">Référentiel importé il y a {importAge} mois</h3>
+                <p className="text-sm text-orange-900 mb-4">
+                  Les prix, remboursements et codes CNK évoluent chaque mois. Téléchargez le fichier
+                  officiel le plus récent, puis importez-le ici.
                 </p>
-                <div className="bg-white rounded-lg p-3 mb-4">
-                  <p className="text-sm font-semibold mb-2">Nouveautés :</p>
-                  <ul className="text-sm space-y-1">
-                    {updateAvailable.changes.map((change, idx) => (
-                      <li key={idx} className="flex items-start gap-2">
-                        <CheckCircle className="w-4 h-4 text-green-600 flex-shrink-0 mt-0.5" />
-                        <span>{change}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
                 <div className="flex gap-3">
                   <Button
                     onClick={() => fileInputRef.current?.click()}
+                    disabled={uploadingFile}
                     size="lg"
                     className="bg-orange-600 hover:bg-orange-700"
                   >
                     <Upload className="w-4 h-4 mr-2" />
-                    Installer la mise à jour
+                    Importer un nouveau fichier
                   </Button>
-                  <Button
-                    onClick={() => setUpdateAvailable(null)}
-                    variant="outline"
-                  >
+                  <Button onClick={() => setHideReminder(true)} variant="outline">
                     Plus tard
                   </Button>
                 </div>
@@ -985,7 +966,7 @@ export default function ReferentialImport() {
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">Médicaments</p>
-                <p className="text-2xl font-bold">{existingDrugs.length}</p>
+                <p className="text-2xl font-bold">{drugCountLabel}</p>
               </div>
             </div>
           </CardContent>
@@ -999,22 +980,7 @@ export default function ReferentialImport() {
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">Version actuelle</p>
-                <div className="flex items-center gap-2">
-                  <p className="text-lg font-bold">{currentVersion || 'Aucune'}</p>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={checkForUpdates}
-                    disabled={checkingUpdate || !currentVersion}
-                    className="h-6 px-2"
-                  >
-                    {checkingUpdate ? (
-                      <Loader2 className="w-3 h-3 animate-spin" />
-                    ) : (
-                      '🔄'
-                    )}
-                  </Button>
-                </div>
+                <p className="text-lg font-bold">{currentVersion || 'Aucune'}</p>
               </div>
             </div>
           </CardContent>
@@ -1106,7 +1072,7 @@ export default function ReferentialImport() {
 
           {existingDrugs.length > 0 && (
             <div className="pt-4 border-t">
-              <h4 className="font-semibold mb-3">Médicaments dans la base ({existingDrugs.length})</h4>
+              <h4 className="font-semibold mb-3">Médicaments dans la base ({drugCountLabel})</h4>
               <div className="max-h-64 overflow-y-auto space-y-2">
                 {existingDrugs.slice(0, 20).map(drug => (
                   <div key={drug.id} className="flex items-center justify-between p-2 bg-slate-50 rounded">
@@ -1121,7 +1087,7 @@ export default function ReferentialImport() {
                 ))}
                 {existingDrugs.length > 20 && (
                   <p className="text-sm text-center text-muted-foreground pt-2">
-                    ... et {existingDrugs.length - 20} autres
+                    ... et {existingDrugs.length === PAGE_SIZE ? 'plus de ' : ''}{existingDrugs.length - 20} autres
                   </p>
                 )}
               </div>
@@ -1145,8 +1111,8 @@ export default function ReferentialImport() {
               <div className="text-sm">
                 <p className="font-semibold text-green-900 mb-1">Import automatique SAMV2</p>
                 <p className="text-green-700 mb-3">
-                  Téléchargez le fichier SAMV2 officiel et importez-le ici. L'IA extraira automatiquement 
-                  tous les médicaments (CSV, XML, Excel supportés).
+                  Téléchargez le fichier SAMV2 officiel et importez-le ici. L'IA en extrait les
+                  médicaments (CSV, XML, Excel) : contrôlez un échantillon des codes CNK après l'import.
                 </p>
                 <div className="space-y-2 text-xs text-green-600">
                   <p><strong>Où télécharger SAMV2 ?</strong></p>

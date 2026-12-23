@@ -1,9 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Card, CardContent } from '@/components/ui/card';
-import {
-  Shield, Syringe, AlertTriangle, Heart, Users, Activity, FileCheck
+import { Syringe, AlertTriangle, Heart, Users, Activity, FileCheck
 } from 'lucide-react';
 import AnalysisSelector, { PREDEFINED_ANALYSES } from './analyses/AnalysisSelector';
 import CustomAnalysisCard from './analyses/CustomAnalysisCard';
@@ -62,26 +60,26 @@ function StatCard({ title, value, subtitle, icon: Icon, color }) {
   );
 }
 
+// Configuration enregistrée sur ce poste ; ignorée si elle est illisible.
+const lireConfig = () => {
+  try {
+    const config = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+    return {
+      selected: Array.isArray(config?.selected)
+        ? config.selected
+        : PREDEFINED_ANALYSES.filter(a => a.default).map(a => a.id),
+      custom: Array.isArray(config?.custom) ? config.custom : []
+    };
+  } catch {
+    return { selected: PREDEFINED_ANALYSES.filter(a => a.default).map(a => a.id), custom: [] };
+  }
+};
+
 export default function AnalysesMedicales({ patients, vaccinations, allergies, medicalHistories, dmgs, prescriptions }) {
   const totalPatients = patients?.length || 0;
 
-  const [selectedAnalyses, setSelectedAnalyses] = useState(() => {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      return parsed.selected || PREDEFINED_ANALYSES.filter(a => a.default).map(a => a.id);
-    }
-    return PREDEFINED_ANALYSES.filter(a => a.default).map(a => a.id);
-  });
-
-  const [customAnalyses, setCustomAnalyses] = useState(() => {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      return parsed.custom || [];
-    }
-    return [];
-  });
+  const [selectedAnalyses, setSelectedAnalyses] = useState(() => lireConfig().selected);
+  const [customAnalyses, setCustomAnalyses] = useState(() => lireConfig().custom);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ selected: selectedAnalyses, custom: customAnalyses }));
@@ -91,10 +89,11 @@ export default function AnalysesMedicales({ patients, vaccinations, allergies, m
   const visibleCustom = customAnalyses.filter(a => selectedAnalyses.includes(a.id));
 
   // Quick stats
-  const dmgActifs = (dmgs || []).filter(d => d.statut === 'ACTIF').length;
+  const allergiesActives = (allergies || []).filter(a => (a.status || 'ACTIVE') === 'ACTIVE');
+  const dmgActifs = new Set((dmgs || []).filter(d => d.statut === 'ACTIF').map(d => d.patient_id)).size;
   const vaccinatedCount = new Set((vaccinations || []).map(v => v.patient_id)).size;
-  const allergyPatientsCount = new Set((allergies || []).filter(a => a.status === 'ACTIVE').map(a => a.patient_id)).size;
-  const chronicPatientsCount = new Set((medicalHistories || []).filter(h => h.type === 'maladie_chronique' && h.is_active).map(h => h.patient_id)).size;
+  const allergyPatientsCount = new Set(allergiesActives.map(a => a.patient_id)).size;
+  const chronicPatientsCount = new Set((medicalHistories || []).filter(h => h.type === 'maladie_chronique' && h.is_active !== false).map(h => h.patient_id)).size;
 
   return (
     <div className="space-y-6">
@@ -150,7 +149,7 @@ export default function AnalysesMedicales({ patients, vaccinations, allergies, m
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <StatCard title="Total patients" value={totalPatients} icon={Users} color="bg-slate-700" />
           <StatCard title="Vaccinations" value={vaccinations?.length || 0} subtitle="doses administrées" icon={Syringe} color="bg-blue-500" />
-          <StatCard title="Allergies actives" value={(allergies || []).filter(a => a.status === 'ACTIVE').length} icon={AlertTriangle} color="bg-amber-500" />
+          <StatCard title="Allergies actives" value={allergiesActives.length} icon={AlertTriangle} color="bg-amber-500" />
           <StatCard title="Antécédents" value={(medicalHistories || []).length} subtitle="enregistrements" icon={Heart} color="bg-red-500" />
         </div>
       )}

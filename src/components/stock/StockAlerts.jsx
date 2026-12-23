@@ -9,81 +9,76 @@ import {
   Package, 
   Clock, 
   XCircle,
-  ShoppingCart,
   Trash2
 } from 'lucide-react';
-import { format, differenceInDays } from 'date-fns';
 import { toast } from 'sonner';
+import { formatDateSafe } from '@/components/facturation/invoiceUtils';
+import { applyMovement, getQuantity, invalidateStock, readStock } from './stockUtils';
 
-export default function StockAlerts({ lowStock, outOfStock, expiringSoon, expired }) {
+function AlertSection({ title, icon: Icon, items, color, actionLabel, onAction, disabled }) {
+  if (items.length === 0) return null;
+
+  return (
+    <Card className={`border-l-4 ${color}`}>
+      <CardHeader className="pb-2">
+        <CardTitle className="text-sm flex items-center gap-2">
+          <Icon className="w-4 h-4" />
+          {title}
+          <Badge variant="secondary">{items.length}</Badge>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-2">
+        {items.map(item => (
+          <div
+            key={item.id}
+            className="flex items-center justify-between p-2 bg-slate-50 rounded"
+          >
+            <div>
+              <p className="font-medium text-sm">{item.product_name}</p>
+              <p className="text-xs text-muted-foreground">
+                {getQuantity(item)} {item.unit || 'unité'}(s) en stock
+                {item.expiry_date && (
+                  <> • Exp: {formatDateSafe(item.expiry_date)}</>
+                )}
+              </p>
+            </div>
+            {onAction && (
+              <Button size="sm" variant="outline" disabled={disabled} onClick={() => onAction(item)}>
+                {actionLabel}
+              </Button>
+            )}
+          </div>
+        ))}
+      </CardContent>
+    </Card>
+  );
+}
+
+export default function StockAlerts({ lowStock, outOfStock, expiringSoon, expired, onOrder }) {
   const queryClient = useQueryClient();
 
   // Marquer un produit expiré comme retiré
   const removeExpiredMutation = useMutation({
     mutationFn: async (stock) => {
       const currentUser = await base44.auth.me();
-      
-      // Créer le mouvement
-      await base44.entities.StockMovement.create({
-        stock_id: stock.id,
-        product_name: stock.product_name,
-        movement_type: 'perime',
-        quantity: stock.quantity,
-        quantity_before: stock.quantity,
-        quantity_after: 0,
+      const current = await readStock(stock.id);
+      return applyMovement({
+        stockId: stock.id,
+        type: 'perime',
+        quantity: getQuantity(current),
         reason: 'Produit expiré - retiré du stock',
-        user_email: currentUser.email
-      });
-
-      // Mettre à jour le stock
-      await base44.entities.Stock.update(stock.id, {
-        quantity: 0,
-        status: 'expire'
+        userEmail: currentUser.email
       });
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['stocks'] });
-      toast.success('Produit retiré du stock');
-    }
+    onSuccess: () => toast.success('Produit retiré du stock'),
+    onError: (error) => toast.error('Le produit n\'a pas pu être retiré', { description: error.message }),
+    onSettled: () => invalidateStock(queryClient)
   });
 
-  const AlertSection = ({ title, icon: Icon, items, color, actionLabel, onAction }) => {
-    if (items.length === 0) return null;
-
-    return (
-      <Card className={`border-l-4 ${color}`}>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-sm flex items-center gap-2">
-            <Icon className="w-4 h-4" />
-            {title}
-            <Badge variant="secondary">{items.length}</Badge>
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-2">
-          {items.map(item => (
-            <div 
-              key={item.id} 
-              className="flex items-center justify-between p-2 bg-slate-50 rounded"
-            >
-              <div>
-                <p className="font-medium text-sm">{item.product_name}</p>
-                <p className="text-xs text-muted-foreground">
-                  {item.quantity} {item.unit}(s) en stock
-                  {item.expiry_date && (
-                    <> • Exp: {format(new Date(item.expiry_date), 'dd/MM/yyyy')}</>
-                  )}
-                </p>
-              </div>
-              {onAction && (
-                <Button size="sm" variant="outline" onClick={() => onAction(item)}>
-                  {actionLabel}
-                </Button>
-              )}
-            </div>
-          ))}
-        </CardContent>
-      </Card>
-    );
+  const handleRemoveExpired = (item) => {
+    if (confirm(`Retirer du stock ${getQuantity(item)} ${item.unit || 'unité'}(s) de ${item.product_name} ?`)) {
+      removeExpiredMutation.mutate(item);
+    }
   };
 
   const hasAlerts = lowStock.length > 0 || outOfStock.length > 0 || expiringSoon.length > 0 || expired.length > 0;
@@ -106,6 +101,7 @@ export default function StockAlerts({ lowStock, outOfStock, expiringSoon, expire
         items={outOfStock}
         color="border-l-red-500"
         actionLabel="Commander"
+        onAction={onOrder}
       />
 
       <AlertSection
@@ -114,6 +110,7 @@ export default function StockAlerts({ lowStock, outOfStock, expiringSoon, expire
         items={lowStock}
         color="border-l-orange-500"
         actionLabel="Commander"
+        onAction={onOrder}
       />
 
       <AlertSection
@@ -122,11 +119,12 @@ export default function StockAlerts({ lowStock, outOfStock, expiringSoon, expire
         items={expired}
         color="border-l-red-500"
         actionLabel="Retirer"
-        onAction={(item) => removeExpiredMutation.mutate(item)}
+        onAction={handleRemoveExpired}
+        disabled={removeExpiredMutation.isPending}
       />
 
       <AlertSection
-        title="Expiration proche (< 30 jours)"
+        title="Expiration proche (30 jours ou moins)"
         icon={Clock}
         items={expiringSoon}
         color="border-l-yellow-500"

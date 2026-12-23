@@ -26,7 +26,6 @@ import {
   Plus,
   TrendingUp,
   TrendingDown,
-  Minus,
   Check,
   AlertTriangle,
   Clock,
@@ -38,6 +37,9 @@ import {
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { toast } from 'sonner';
+import { usePermissions, PERMISSIONS } from '../auth/RBACGuard';
+
+const hasValue = (value) => value !== null && value !== undefined && value !== '';
 
 const GOAL_TYPES = {
   hba1c: { label: 'HbA1c', unit: '%', defaultTarget: 7, defaultOperator: '<', icon: '🩸', color: 'red' },
@@ -69,7 +71,7 @@ const STATUS_CONFIG = {
 };
 
 const evaluateGoalStatus = (goal) => {
-  if (!goal.current_value) return 'pending';
+  if (!hasValue(goal.current_value)) return 'pending';
   
   const { target_value, target_operator, target_value_max, current_value } = goal;
   
@@ -106,8 +108,10 @@ const evaluateGoalStatus = (goal) => {
   }
   
   if (isAchieved) return 'achieved';
-  if (distance > 80 || distance < -80) return 'on_track';
-  if (distance > 50 || distance < -50) return 'at_risk';
+  // Écart négatif = objectif manqué : un écart plus grand ne peut pas valoir mieux
+  // (une HbA1c à 16 % pour une cible de 7 % était « en bonne voie »).
+  if (distance > 80) return 'on_track';
+  if (distance > 50) return 'at_risk';
   return 'off_track';
 };
 
@@ -117,7 +121,13 @@ export default function TherapeuticGoalsPanel({ patient }) {
   const [editingGoal, setEditingGoal] = useState(null);
   const [showUpdateModal, setShowUpdateModal] = useState(null);
 
-  const { data: goals = [], isLoading } = useQuery({
+  const { data: currentUser } = useQuery({
+    queryKey: ['currentUser'],
+    queryFn: () => base44.auth.me()
+  });
+  const canEdit = usePermissions(currentUser).hasPermission(PERMISSIONS.EDIT_MEDICAL_DATA);
+
+  const { data: goals = [], isLoading, isError } = useQuery({
     queryKey: ['therapeuticGoals', patient.id],
     queryFn: () => base44.entities.TherapeuticGoal.filter({ patient_id: patient.id }, '-created_date', 50)
   });
@@ -128,7 +138,8 @@ export default function TherapeuticGoalsPanel({ patient }) {
       queryClient.invalidateQueries({ queryKey: ['therapeuticGoals'] });
       toast.success('Objectif créé');
       setShowAddModal(false);
-    }
+    },
+    onError: (error) => toast.error(`Objectif non créé : ${error.message}`)
   });
 
   const updateMutation = useMutation({
@@ -138,7 +149,8 @@ export default function TherapeuticGoalsPanel({ patient }) {
       toast.success('Objectif mis à jour');
       setEditingGoal(null);
       setShowUpdateModal(null);
-    }
+    },
+    onError: (error) => toast.error(`Objectif non mis à jour : ${error.message}`)
   });
 
   const deleteMutation = useMutation({
@@ -146,7 +158,8 @@ export default function TherapeuticGoalsPanel({ patient }) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['therapeuticGoals'] });
       toast.success('Objectif supprimé');
-    }
+    },
+    onError: (error) => toast.error(`Suppression impossible : ${error.message}`)
   });
 
   const handleUpdateValue = (goal, newValue) => {
@@ -178,10 +191,12 @@ export default function TherapeuticGoalsPanel({ patient }) {
               </Badge>
             )}
           </CardTitle>
-          <Button size="sm" onClick={() => setShowAddModal(true)}>
-            <Plus className="w-4 h-4 mr-1" />
-            Ajouter
-          </Button>
+          {canEdit && (
+            <Button size="sm" onClick={() => setShowAddModal(true)}>
+              <Plus className="w-4 h-4 mr-1" />
+              Ajouter
+            </Button>
+          )}
         </div>
       </CardHeader>
       <CardContent>
@@ -189,13 +204,17 @@ export default function TherapeuticGoalsPanel({ patient }) {
           <div className="flex items-center justify-center py-8">
             <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
           </div>
+        ) : isError ? (
+          <p className="text-sm text-red-600 text-center py-8">Impossible de charger les objectifs.</p>
         ) : goals.length === 0 ? (
           <div className="text-center py-8 text-muted-foreground">
             <Target className="w-10 h-10 mx-auto mb-2 opacity-30" />
             <p className="text-sm">Aucun objectif défini</p>
-            <Button variant="outline" size="sm" className="mt-3" onClick={() => setShowAddModal(true)}>
-              Définir un premier objectif
-            </Button>
+            {canEdit && (
+              <Button variant="outline" size="sm" className="mt-3" onClick={() => setShowAddModal(true)}>
+                Définir un premier objectif
+              </Button>
+            )}
           </div>
         ) : (
           <div className="space-y-3">
@@ -207,7 +226,9 @@ export default function TherapeuticGoalsPanel({ patient }) {
               
               // Calcul progression
               let progress = 0;
-              if (goal.current_value && goal.target_value) {
+              if (status === 'achieved') {
+                progress = 100;
+              } else if (goal.current_value && goal.target_value) {
                 if (goal.target_operator === '>' || goal.target_operator === '>=') {
                   progress = Math.min(100, (goal.current_value / goal.target_value) * 100);
                 } else {
@@ -247,7 +268,7 @@ export default function TherapeuticGoalsPanel({ patient }) {
                       <Progress value={progress} className="h-2" />
                     </div>
                     <div className="text-right">
-                      {goal.current_value ? (
+                      {hasValue(goal.current_value) ? (
                         <span className="font-bold text-lg">
                           {goal.current_value} <span className="text-xs text-muted-foreground">{goal.unit || typeConfig.unit}</span>
                         </span>
@@ -264,7 +285,7 @@ export default function TherapeuticGoalsPanel({ patient }) {
                         : 'Aucune mesure'
                       }
                     </span>
-                    <div className="flex gap-1">
+                    {canEdit && <div className="flex gap-1">
                       <Button 
                         size="sm" 
                         variant="ghost" 
@@ -278,6 +299,7 @@ export default function TherapeuticGoalsPanel({ patient }) {
                         size="icon" 
                         variant="ghost" 
                         className="h-7 w-7"
+                        aria-label="Modifier l'objectif"
                         onClick={() => setEditingGoal(goal)}
                       >
                         <Pencil className="w-3 h-3" />
@@ -286,11 +308,15 @@ export default function TherapeuticGoalsPanel({ patient }) {
                         size="icon" 
                         variant="ghost" 
                         className="h-7 w-7 text-red-600 hover:bg-red-100"
-                        onClick={() => deleteMutation.mutate(goal.id)}
+                        aria-label="Supprimer l'objectif"
+                        disabled={deleteMutation.isPending}
+                        onClick={() => {
+                          if (confirm(`Supprimer l'objectif « ${goal.title || typeConfig.label} » ?`)) deleteMutation.mutate(goal.id);
+                        }}
                       >
                         <Trash2 className="w-3 h-3" />
                       </Button>
-                    </div>
+                    </div>}
                   </div>
                 </div>
               );
@@ -307,7 +333,11 @@ export default function TherapeuticGoalsPanel({ patient }) {
         patientId={patient.id}
         onSave={(data) => {
           if (editingGoal) {
-            updateMutation.mutate({ id: editingGoal.id, data });
+            // La cible a pu changer : recalculer le statut enregistré
+            updateMutation.mutate({
+              id: editingGoal.id,
+              data: { ...data, status: evaluateGoalStatus({ ...editingGoal, ...data }) }
+            });
           } else {
             createMutation.mutate({ ...data, patient_id: patient.id });
           }
@@ -345,10 +375,10 @@ function GoalFormModal({ isOpen, onClose, goal, patientId, onSave, isLoading }) 
     if (goal) {
       setFormData({
         goal_type: goal.goal_type || 'hba1c',
-        target_value: goal.target_value || 7,
+        target_value: goal.target_value ?? '',
         target_operator: goal.target_operator || '<',
-        target_value_max: goal.target_value_max || null,
-        unit: goal.unit || '%',
+        target_value_max: goal.target_value_max ?? null,
+        unit: goal.unit || '',
         title: goal.title || '',
         description: goal.description || '',
         priority: goal.priority || 'medium'
@@ -367,6 +397,30 @@ function GoalFormModal({ isOpen, onClose, goal, patientId, onSave, isLoading }) 
       });
     }
   }, [goal, isOpen]);
+
+  const handleSubmit = () => {
+    const target = parseFloat(formData.target_value);
+    const max = parseFloat(formData.target_value_max);
+    const isBetween = formData.target_operator === 'between';
+    if (isNaN(target)) {
+      toast.error('Indiquez une valeur cible');
+      return;
+    }
+    if (isBetween && (isNaN(max) || max <= target)) {
+      toast.error('La valeur max doit être supérieure à la valeur cible');
+      return;
+    }
+    if (formData.goal_type === 'custom' && !formData.title.trim()) {
+      toast.error('Indiquez un titre pour cet objectif');
+      return;
+    }
+    onSave({
+      ...formData,
+      target_value: target,
+      // undefined : champ omis à l'enregistrement
+      target_value_max: isBetween ? max : undefined
+    });
+  };
 
   const handleTypeChange = (type) => {
     const config = GOAL_TYPES[type];
@@ -442,7 +496,7 @@ function GoalFormModal({ isOpen, onClose, goal, patientId, onSave, isLoading }) 
               <Input
                 type="number"
                 value={formData.target_value}
-                onChange={(e) => setFormData({ ...formData, target_value: parseFloat(e.target.value) })}
+                onChange={(e) => setFormData({ ...formData, target_value: e.target.value })}
               />
             </div>
             {formData.target_operator === 'between' && (
@@ -450,8 +504,8 @@ function GoalFormModal({ isOpen, onClose, goal, patientId, onSave, isLoading }) 
                 <Label>Valeur max</Label>
                 <Input
                   type="number"
-                  value={formData.target_value_max || ''}
-                  onChange={(e) => setFormData({ ...formData, target_value_max: parseFloat(e.target.value) })}
+                  value={formData.target_value_max ?? ''}
+                  onChange={(e) => setFormData({ ...formData, target_value_max: e.target.value })}
                 />
               </div>
             )}
@@ -484,7 +538,7 @@ function GoalFormModal({ isOpen, onClose, goal, patientId, onSave, isLoading }) 
 
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Annuler</Button>
-          <Button onClick={() => onSave(formData)} disabled={isLoading}>
+          <Button onClick={handleSubmit} disabled={isLoading}>
             {isLoading && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
             {goal ? 'Modifier' : 'Créer'}
           </Button>
@@ -495,7 +549,7 @@ function GoalFormModal({ isOpen, onClose, goal, patientId, onSave, isLoading }) 
 }
 
 function UpdateValueModal({ goal, isOpen, onClose, onSave, isLoading }) {
-  const [value, setValue] = useState(goal.current_value || '');
+  const [value, setValue] = useState(goal.current_value ?? '');
   const typeConfig = GOAL_TYPES[goal.goal_type] || GOAL_TYPES.custom;
 
   return (
@@ -526,7 +580,7 @@ function UpdateValueModal({ goal, isOpen, onClose, onSave, isLoading }) {
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Annuler</Button>
-          <Button onClick={() => onSave(parseFloat(value))} disabled={!value || isLoading}>
+          <Button onClick={() => onSave(parseFloat(value))} disabled={isNaN(parseFloat(value)) || isLoading}>
             {isLoading && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
             Enregistrer
           </Button>

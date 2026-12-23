@@ -32,22 +32,20 @@ import {
   Send,
   CheckCircle,
   XCircle,
-  Clock,
   AlertTriangle,
   Euro,
   MoreVertical,
   Search,
   Eye,
-  Pencil,
   Trash2,
   Download,
   CreditCard
 } from 'lucide-react';
-import { format } from 'date-fns';
-import { fr } from 'date-fns/locale';
 import { toast } from 'sonner';
+import { formatDateSafe, useBillingAccess } from '@/components/facturation/invoiceUtils';
 import TiersPayantDetailModal from './TiersPayantDetailModal';
 import EnregistrerPaiementModal from './EnregistrerPaiementModal';
+import { downloadFacturePdf, formatEuros, isAwaitingPayment, todayStr } from './tiersPayantUtils';
 
 const STATUT_CONFIG = {
   brouillon: { label: 'Brouillon', color: 'bg-slate-100 text-slate-800', icon: FileText },
@@ -59,8 +57,9 @@ const STATUT_CONFIG = {
   contestee: { label: 'Contestée', color: 'bg-purple-100 text-purple-800', icon: AlertTriangle }
 };
 
-export default function TiersPayantFacturesList({ factures, conventions, onRefresh }) {
+export default function TiersPayantFacturesList({ factures, onRefresh }) {
   const queryClient = useQueryClient();
+  const { canEdit, canSend } = useBillingAccess();
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatut, setFilterStatut] = useState('all');
   const [filterMutuelle, setFilterMutuelle] = useState('all');
@@ -74,14 +73,17 @@ export default function TiersPayantFacturesList({ factures, conventions, onRefre
       // Simuler l'envoi MyCareNet
       await base44.entities.TiersPayantFacture.update(factureId, {
         statut: 'envoyee',
-        date_envoi: new Date().toISOString().split('T')[0]
+        date_envoi: todayStr()
       });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tiersPayantFactures'] });
-      toast.success('Facture envoyée à la mutuelle');
+      toast.success('Facture marquée comme envoyée', {
+        description: 'Enregistré localement : l\'envoi à la mutuelle est simulé.'
+      });
       onRefresh?.();
-    }
+    },
+    onError: (error) => toast.error('La facture n\'a pas pu être envoyée', { description: error.message })
   });
 
   // Mutation pour supprimer
@@ -91,8 +93,17 @@ export default function TiersPayantFacturesList({ factures, conventions, onRefre
       queryClient.invalidateQueries({ queryKey: ['tiersPayantFactures'] });
       toast.success('Facture supprimée');
       onRefresh?.();
-    }
+    },
+    onError: (error) => toast.error('La facture n\'a pas pu être supprimée', { description: error.message })
   });
+
+  const handleTelechargerPdf = async (facture) => {
+    try {
+      await downloadFacturePdf(facture);
+    } catch (error) {
+      toast.error('Le PDF n\'a pas pu être généré', { description: error.message });
+    }
+  };
 
   // Filtrage
   const filteredFactures = factures.filter(f => {
@@ -108,7 +119,8 @@ export default function TiersPayantFacturesList({ factures, conventions, onRefre
   const mutuellesUniques = [...new Set(factures.map(f => f.mutuelle_code).filter(Boolean))];
 
   const handleEnvoyerFacture = (facture) => {
-    if (confirm(`Envoyer la facture ${facture.numero_facture} à ${facture.mutuelle_nom} ?`)) {
+    if (envoyerMutation.isPending) return;
+    if (confirm(`Marquer la facture ${facture.numero_facture || ''} comme envoyée à ${facture.mutuelle_nom || facture.mutuelle_code} ? (envoi simulé)`)) {
       envoyerMutation.mutate(facture.id);
     }
   };
@@ -213,18 +225,18 @@ export default function TiersPayantFacturesList({ factures, conventions, onRefre
                         </div>
                       </TableCell>
                       <TableCell>
-                        {facture.date_soins && format(new Date(facture.date_soins), 'dd/MM/yyyy', { locale: fr })}
+                        {formatDateSafe(facture.date_soins)}
                       </TableCell>
                       <TableCell className="text-right font-medium">
-                        {facture.montant_total_honoraires?.toFixed(2)} €
+                        {formatEuros(facture.montant_total_honoraires)}
                       </TableCell>
                       <TableCell className="text-right">
                         <span className="font-medium text-blue-600">
-                          {facture.montant_a_recevoir_mutuelle?.toFixed(2)} €
+                          {formatEuros(facture.montant_a_recevoir_mutuelle)}
                         </span>
-                        {facture.ecart_paiement && facture.ecart_paiement !== 0 && (
+                        {!!facture.ecart_paiement && (
                           <p className={`text-xs ${facture.ecart_paiement < 0 ? 'text-red-600' : 'text-orange-600'}`}>
-                            Écart: {facture.ecart_paiement.toFixed(2)} €
+                            Écart: {formatEuros(facture.ecart_paiement)}
                           </p>
                         )}
                       </TableCell>
@@ -237,7 +249,7 @@ export default function TiersPayantFacturesList({ factures, conventions, onRefre
                       <TableCell>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon">
+                            <Button variant="ghost" size="icon" aria-label={`Actions sur la facture ${facture.numero_facture || ''}`}>
                               <MoreVertical className="w-4 h-4" />
                             </Button>
                           </DropdownMenuTrigger>
@@ -248,27 +260,34 @@ export default function TiersPayantFacturesList({ factures, conventions, onRefre
                             </DropdownMenuItem>
                             {facture.statut === 'brouillon' && (
                               <>
-                                <DropdownMenuItem onClick={() => handleEnvoyerFacture(facture)}>
-                                  <Send className="w-4 h-4 mr-2" />
-                                  Envoyer
-                                </DropdownMenuItem>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem 
-                                  onClick={() => handleSupprimer(facture)}
-                                  className="text-red-600"
-                                >
-                                  <Trash2 className="w-4 h-4 mr-2" />
-                                  Supprimer
-                                </DropdownMenuItem>
+                                {canSend && (
+                                  <DropdownMenuItem onClick={() => handleEnvoyerFacture(facture)}>
+                                    <Send className="w-4 h-4 mr-2" />
+                                    Envoyer
+                                  </DropdownMenuItem>
+                                )}
+                                {/* Une facture déjà dans un lot fausserait le total du lot. */}
+                                {canEdit && !facture.lot_envoi_id && (
+                                  <>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem
+                                      onClick={() => handleSupprimer(facture)}
+                                      className="text-red-600"
+                                    >
+                                      <Trash2 className="w-4 h-4 mr-2" />
+                                      Supprimer
+                                    </DropdownMenuItem>
+                                  </>
+                                )}
                               </>
                             )}
-                            {(facture.statut === 'envoyee' || facture.statut === 'acceptee') && (
+                            {canEdit && isAwaitingPayment(facture) && (
                               <DropdownMenuItem onClick={() => handleEnregistrerPaiement(facture)}>
                                 <CreditCard className="w-4 h-4 mr-2" />
                                 Enregistrer paiement
                               </DropdownMenuItem>
                             )}
-                            <DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => handleTelechargerPdf(facture)}>
                               <Download className="w-4 h-4 mr-2" />
                               Télécharger PDF
                             </DropdownMenuItem>

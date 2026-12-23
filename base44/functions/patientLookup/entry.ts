@@ -1,4 +1,5 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.6';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { sessionUser } from '../../shared/auth.ts';
 
 /**
  * Recherche d'un patient par NISS, côté serveur.
@@ -13,7 +14,6 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.6';
  * la RLS de Patient continue de s'appliquer.
  */
 
-const SSIN_SYSTEM = 'https://www.ehealth.fgov.be/standards/fhir/core/NamingSystem/ssin';
 const PAGE_SIZE = 500;
 const MAX_PAGES = 40; // plafond de sécurité : 20 000 patients
 
@@ -34,7 +34,7 @@ function isValidNiss(niss: string): boolean {
 function matchesNiss(patient: Record<string, any>, niss: string): boolean {
   return (patient.identifier || []).some(
     (id: Record<string, string>) =>
-      id?.system === SSIN_SYSTEM && normalizeNiss(id.value) === niss,
+      /ssin/i.test(id?.system || '') && normalizeNiss(id.value) === niss,
   );
 }
 
@@ -54,15 +54,15 @@ function summarize(patient: Record<string, any>) {
   };
 }
 
-Deno.serve(async (req) => {
+export default async function (req: Request): Promise<Response> {
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
+    const user = await sessionUser(base44);
     if (!user) {
       return Response.json({ error: 'Non autorisé' }, { status: 401 });
     }
 
-    const { action, niss } = await req.json();
+    const { action, niss } = await req.json().catch(() => ({}));
 
     if (action !== 'by_niss') {
       return Response.json({ error: 'Action non reconnue' }, { status: 400 });
@@ -124,4 +124,4 @@ Deno.serve(async (req) => {
     console.error('patientLookup error:', error);
     return Response.json({ error: error.message }, { status: 500 });
   }
-});
+}

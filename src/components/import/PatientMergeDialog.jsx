@@ -1,6 +1,5 @@
+import { base44 } from '@/api/base44Client';
 import React, { useState } from 'react';
-import { PatientMerge } from '@/entities/PatientMerge';
-import { User } from '@/entities/User';
 import {
   Dialog,
   DialogContent,
@@ -38,7 +37,7 @@ export default function PatientMergeDialog({
 
   const loadCurrentUser = async () => {
     try {
-      const user = await User.me();
+      const user = await base44.auth.me();
       setCurrentUser(user);
     } catch (error) {
       console.error('Erreur chargement utilisateur:', error);
@@ -99,7 +98,7 @@ export default function PatientMergeDialog({
 
     try {
       // Créer l'enregistrement de fusion
-      const mergeRecord = await PatientMerge.create({
+      const mergeRecord = await base44.entities.PatientMerge.create({
         import_session_id: 'current_session', // À adapter
         existing_patient_id: existingPatient.id,
         imported_patient_data: importedPatient,

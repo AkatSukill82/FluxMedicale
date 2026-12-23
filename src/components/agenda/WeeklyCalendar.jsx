@@ -1,8 +1,8 @@
-import React from "react";
-import { Card, CardContent } from "@/components/ui/card";
+import React, { useMemo } from "react";
+import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Plus, User, Clock, MoreHorizontal, Users } from "lucide-react";
-import { format, addDays, startOfWeek, isToday, isValid } from "date-fns";
+import { Plus, User, MoreHorizontal, Users } from "lucide-react";
+import { format, addDays, setHours, startOfWeek, isToday } from "date-fns";
 import { fr } from "date-fns/locale";
 import { Droppable, Draggable } from "@hello-pangea/dnd";
 import { cn } from "@/lib/utils";
@@ -11,7 +11,11 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { getRdvPatientName, heureEnMinutes, intervalleCreneau, seChevauchent } from "./agendaUtils";
 
+// Plage affichée par défaut ; élargie si un rendez-vous de la semaine en sort.
+const PREMIERE_HEURE = 8;
+const DERNIERE_HEURE = 19;
 
 const getAppointmentStyle = (type, statut) => {
   const styles = {
@@ -25,15 +29,28 @@ const getAppointmentStyle = (type, statut) => {
   return styles[type] || styles['Consultation'];
 };
 
-const AppointmentCard = ({ rdv, patientName, onEdit, onCancel }) => (
+const AppointmentCard = ({ rdv, patientName, onEdit, onCancel, onDelete }) => {
+  const estAnnule = rdv.statut === 'Annulé';
+  return (
   <Popover>
     <PopoverTrigger asChild>
-      <div className={cn(
+      <div
+        role="button"
+        tabIndex={0}
+        aria-label={`${rdv.heure_debut}, ${patientName}, ${rdv.type_consultation}${estAnnule ? ', annulé' : ''}`}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            e.currentTarget.click();
+          }
+        }}
+        className={cn(
         'p-2 rounded-lg text-xs cursor-pointer transition-all duration-200 hover:shadow-lg hover:scale-105 border-l-4',
-        getAppointmentStyle(rdv.type_consultation, rdv.statut)
+        getAppointmentStyle(rdv.type_consultation, rdv.statut),
+        estAnnule && 'opacity-60 line-through'
       )}>
         <div className="flex items-center justify-between font-medium">
-          <span>{rdv.heure_debut}</span>
+          <span>{rdv.heure_debut}{rdv.heure_fin ? ` - ${rdv.heure_fin}` : ''}</span>
           <MoreHorizontal className="w-4 h-4 opacity-50" />
         </div>
         <div className="flex items-center gap-1.5 mt-1.5 font-semibold">
@@ -55,20 +72,27 @@ const AppointmentCard = ({ rdv, patientName, onEdit, onCancel }) => (
       <div className="space-y-3 text-sm">
         <h4 className="font-semibold">{patientName}</h4>
         <div className="text-muted-foreground">
-          <p><strong>Heure:</strong> {rdv.heure_debut}</p>
-          <p><strong>Type:</strong> {rdv.type_consultation}</p>
-          <p><strong>Statut:</strong> {rdv.statut}</p>
-          {rdv.medecin_assigne && <p><strong>Médecin:</strong> {rdv.medecin_assigne.split('@')[0]}</p>}
-          {rdv.motif && <p><strong>Motif:</strong> {rdv.motif}</p>}
+          <p><strong>Heure :</strong> {rdv.heure_debut}{rdv.heure_fin ? ` - ${rdv.heure_fin}` : ''}</p>
+          <p><strong>Type :</strong> {rdv.type_consultation}</p>
+          <p><strong>Statut :</strong> {rdv.statut === 'Report' ? 'Reporté' : (rdv.statut || 'Planifié')}</p>
+          {rdv.medecin_assigne && <p><strong>Médecin :</strong> {rdv.medecin_assigne.split('@')[0]}</p>}
+          {rdv.motif && <p><strong>Motif :</strong> {rdv.motif}</p>}
+          {!rdv.patient_id && rdv.patient_telephone && <p><strong>Téléphone :</strong> {rdv.patient_telephone}</p>}
+          {!rdv.patient_id && <p className="text-xs mt-1">Réservation non liée à un dossier patient</p>}
         </div>
         <div className="flex gap-2">
           <Button size="sm" className="flex-1" onClick={() => onEdit(rdv)}>Modifier</Button>
-          <Button size="sm" variant="destructive" className="flex-1" onClick={() => onCancel(rdv.id)}>Annuler</Button>
+          {estAnnule ? (
+            <Button size="sm" variant="destructive" className="flex-1" onClick={() => onDelete(rdv.id)}>Supprimer</Button>
+          ) : (
+            <Button size="sm" variant="destructive" className="flex-1" onClick={() => onCancel(rdv.id)}>Annuler le RDV</Button>
+          )}
         </div>
       </div>
     </PopoverContent>
   </Popover>
-);
+  );
+};
 
 export default function WeeklyCalendar({ 
   currentDate, 
@@ -78,22 +102,46 @@ export default function WeeklyCalendar({
   onNewAppointment, 
   onEditAppointment,
   onCancelAppointment,
+  onDeleteAppointment,
 }) {
   const weekStart = startOfWeek(currentDate, { weekStartsOn: 1 });
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
-  const hours = Array.from({ length: 12 }, (_, i) => String(i + 8).padStart(2, '0')); // 08 à 19
 
-  const getPatientName = (patientId) => {
-    const patient = patients.find(p => p.id === patientId);
-    if (!patient) return 'Patient inconnu';
-    const officialName = patient.name?.find(n => n.use === 'official') || {};
-    return `${(officialName.given || []).join(' ')} ${officialName.family || ''}`.trim();
-  };
+  // Regroupe les rendez-vous par jour et par heure de début.
+  const rdvParCase = new Map();
+  const joursAffiches = new Set(days.map(day => format(day, 'yyyy-MM-dd')));
+  let premiereHeure = PREMIERE_HEURE;
+  let derniereHeure = DERNIERE_HEURE;
+  rendezVous.forEach(rdv => {
+    const minutes = heureEnMinutes(rdv.heure_debut);
+    if (minutes === null || !joursAffiches.has(rdv.date)) return;
+    const heure = Math.floor(minutes / 60);
+    premiereHeure = Math.min(premiereHeure, heure);
+    derniereHeure = Math.max(derniereHeure, heure);
+    const cle = `${rdv.date}-${heure}`;
+    if (!rdvParCase.has(cle)) rdvParCase.set(cle, []);
+    rdvParCase.get(cle).push(rdv);
+  });
+  rdvParCase.forEach(liste =>
+    liste.sort((a, b) => heureEnMinutes(a.heure_debut) - heureEnMinutes(b.heure_debut))
+  );
+  const hours = Array.from(
+    { length: derniereHeure - premiereHeure + 1 },
+    (_, i) => String(i + premiereHeure).padStart(2, '0')
+  );
+
+  const blocages = useMemo(
+    () => (slots || [])
+      .filter(s => s.type === 'Bloque')
+      .map(s => ({ ...intervalleCreneau(s), medecin: s.medecin_email }))
+      .filter(b => b.debut),
+    [slots]
+  );
 
   return (
     <Card className="shadow-lg border-0 bg-card h-full flex flex-col">
       {/* Container principal - pleine hauteur sur desktop/tablet, scrollable sur mobile */}
-      <div className="flex-1 overflow-x-auto md:overflow-hidden">
+      <div className="flex-1 overflow-auto">
         <div className="grid grid-cols-[auto_repeat(7,minmax(100px,1fr))] min-w-[800px] md:min-w-0 h-full md:h-full">
           {/* En-tête vide */}
           <div className="sticky top-0 bg-card border-b p-2 md:p-3 z-10"></div>
@@ -125,19 +173,13 @@ export default function WeeklyCalendar({
                 const dayString = format(day, 'yyyy-MM-dd');
                 const dayHourId = `day-${format(day, 'yyyyMMdd')}-${hour}`;
 
-                const appointmentsInSlot = rendezVous.filter(rdv => 
-                  rdv.date === dayString && rdv.heure_debut?.startsWith(hour)
-                );
+                const appointmentsInSlot = rdvParCase.get(`${dayString}-${Number(hour)}`) || [];
 
-                const slotTime = `${hour}:00:00`;
-                const unavailableSlot = slots?.find(s => {
-                  if (!s.start_time) return false;
-                  const startDate = new Date(s.start_time);
-                  if (!isValid(startDate)) return false;
-                  return format(startDate, 'yyyy-MM-dd') === dayString && 
-                    format(startDate, 'HH:00:00') === slotTime &&
-                    s.type === 'Bloque';
-                });
+                // Une indisponibilité peut couvrir plusieurs heures ou plusieurs jours.
+                const casePlage = { debut: setHours(day, Number(hour)), fin: setHours(day, Number(hour) + 1) };
+                const blocagesCase = blocages.filter(b => seChevauchent(b, casePlage));
+                const estBloquee = blocagesCase.length > 0;
+                const medecinsBloques = [...new Set(blocagesCase.map(b => b.medecin?.split('@')[0]).filter(Boolean))].join(', ');
 
                 return (
                   <Droppable key={dayHourId} droppableId={dayHourId}>
@@ -148,20 +190,22 @@ export default function WeeklyCalendar({
                         className={cn(
                           "p-0.5 md:p-1 border-b border-r relative group",
                           snapshot.isDraggingOver && "bg-primary/10 ring-2 ring-primary",
-                          unavailableSlot && "bg-slate-200 opacity-50"
+                          estBloquee && "bg-slate-200"
                         )}
+                        title={estBloquee ? `Indisponible${medecinsBloques ? ` : ${medecinsBloques}` : ''}` : undefined}
                       >
-                        {unavailableSlot ? (
-                          <div className="absolute inset-0 flex items-center justify-center text-[10px] text-slate-600 font-semibold">
-                            -
+                        {estBloquee && appointmentsInSlot.length === 0 && (
+                          <div className="absolute inset-0 flex items-center justify-center text-[10px] text-slate-600 font-semibold pointer-events-none">
+                            Indisponible
                           </div>
-                        ) : (
+                        )}
                           <>
                             <Button
                               variant="ghost"
                               size="icon"
-                              className="absolute top-0 right-0 w-5 h-5 opacity-0 group-hover:opacity-100 transition-opacity z-10"
+                              className="absolute top-0 right-0 w-5 h-5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity z-10"
                               onClick={() => onNewAppointment(dayString, `${hour}:00`)}
+                              aria-label={`Nouveau rendez-vous le ${format(day, 'd MMMM', { locale: fr })} à ${hour}h`}
                             >
                               <Plus className="w-3 h-3" />
                             </Button>
@@ -179,9 +223,10 @@ export default function WeeklyCalendar({
                                     >
                                       <AppointmentCard 
                                         rdv={rdv} 
-                                        patientName={getPatientName(rdv.patient_id)} 
+                                        patientName={getRdvPatientName(rdv, patients)} 
                                         onEdit={onEditAppointment}
                                         onCancel={onCancelAppointment}
+                                        onDelete={onDeleteAppointment}
                                       />
                                     </div>
                                   )}
@@ -189,7 +234,6 @@ export default function WeeklyCalendar({
                               ))}
                             </div>
                           </>
-                        )}
                         {provided.placeholder}
                       </div>
                     )}

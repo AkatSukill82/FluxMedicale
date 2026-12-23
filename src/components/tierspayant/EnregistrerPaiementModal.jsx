@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { base44 } from '@/api/base44Client';
+
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Dialog,
@@ -28,47 +28,69 @@ import {
   Loader2
 } from 'lucide-react';
 import { toast } from 'sonner';
+import {
+  formatEuros,
+  getExpected,
+  getReceived,
+  getRemaining,
+  parseEuros,
+  recordPayment,
+  recordRefusal,
+  round2,
+  todayStr,
+} from './tiersPayantUtils';
 
 export default function EnregistrerPaiementModal({ facture, isOpen, onClose, onSuccess }) {
   const queryClient = useQueryClient();
-  const [montantRecu, setMontantRecu] = useState(facture.montant_a_recevoir_mutuelle || 0);
-  const [datePaiement, setDatePaiement] = useState(new Date().toISOString().split('T')[0]);
+  const attendu = getRemaining(facture);
+  const dejaRecu = getReceived(facture);
+  const [saisie, setSaisie] = useState(attendu.toFixed(2));
+  const [datePaiement, setDatePaiement] = useState(todayStr);
   const [referencePaiement, setReferencePaiement] = useState('');
   const [motifEcart, setMotifEcart] = useState('');
-  const [action, setAction] = useState('accepter'); // accepter, refuser, partiel
+  const [action, setAction] = useState('accepter'); // accepter, refuser
 
-  const ecart = montantRecu - (facture.montant_a_recevoir_mutuelle || 0);
-  const hasEcart = Math.abs(ecart) > 0.01;
+  const montantRecu = parseEuros(saisie) ?? 0;
+  const ecart = round2(montantRecu - attendu);
+  const hasEcart = action !== 'refuser' && ecart !== 0;
 
   const paiementMutation = useMutation({
-    mutationFn: async () => {
-      let statut = 'payee';
-      if (action === 'refuser') {
-        statut = 'refusee';
-      } else if (hasEcart && montantRecu > 0) {
-        statut = 'partielle';
-      }
-
-      await base44.entities.TiersPayantFacture.update(facture.id, {
-        statut,
-        date_paiement: datePaiement,
-        montant_paye: montantRecu,
-        ecart_paiement: ecart,
-        reference_paiement: referencePaiement,
-        motif_refus: action === 'refuser' ? motifEcart : null,
-        notes: hasEcart ? `Écart de ${ecart.toFixed(2)}€. ${motifEcart}` : facture.notes,
-        date_reponse_mutuelle: new Date().toISOString().split('T')[0]
-      });
-    },
-    onSuccess: () => {
+    // Un refus n'enregistre ni montant ni date de paiement : rien n'a été reçu.
+    mutationFn: () => action === 'refuser'
+      ? recordRefusal(facture.id, motifEcart.trim())
+      : recordPayment(facture.id, {
+          amount: montantRecu,
+          date: datePaiement,
+          reference: referencePaiement.trim(),
+          note: motifEcart
+        }),
+    onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ['tiersPayantFactures'] });
-      toast.success(action === 'refuser' ? 'Refus enregistré' : 'Paiement enregistré');
+      toast.success(action === 'refuser'
+        ? 'Refus enregistré'
+        : result.statut === 'partielle' ? 'Paiement partiel enregistré' : 'Facture payée');
       onSuccess?.();
     },
     onError: (error) => {
       toast.error('Erreur: ' + error.message);
     }
   });
+
+  const handleSubmit = () => {
+    if (action === 'refuser') {
+      if (!motifEcart.trim()) {
+        toast.error('Indiquez le motif du refus');
+        return;
+      }
+    } else if (montantRecu <= 0) {
+      toast.error('Le montant reçu doit être supérieur à 0');
+      return;
+    } else if (!datePaiement) {
+      toast.error('Indiquez la date du paiement');
+      return;
+    }
+    paiementMutation.mutate();
+  };
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -86,7 +108,10 @@ export default function EnregistrerPaiementModal({ facture, isOpen, onClose, onS
             <p><strong>Facture:</strong> {facture.numero_facture}</p>
             <p><strong>Patient:</strong> {facture.patient_name}</p>
             <p><strong>Mutuelle:</strong> {facture.mutuelle_nom}</p>
-            <p><strong>Montant attendu:</strong> <span className="font-bold text-blue-600">{facture.montant_a_recevoir_mutuelle?.toFixed(2)} €</span></p>
+            <p><strong>Montant attendu:</strong> <span className="font-bold text-blue-600">{formatEuros(getExpected(facture))}</span></p>
+            {dejaRecu > 0 && (
+              <p><strong>Déjà reçu:</strong> {formatEuros(dejaRecu)} — <strong>reste:</strong> {formatEuros(attendu)}</p>
+            )}
           </div>
 
           {/* Action */}
@@ -100,13 +125,7 @@ export default function EnregistrerPaiementModal({ facture, isOpen, onClose, onS
                 <SelectItem value="accepter">
                   <span className="flex items-center gap-2">
                     <CheckCircle className="w-4 h-4 text-green-600" />
-                    Paiement reçu
-                  </span>
-                </SelectItem>
-                <SelectItem value="partiel">
-                  <span className="flex items-center gap-2">
-                    <AlertTriangle className="w-4 h-4 text-orange-600" />
-                    Paiement partiel
+                    Paiement reçu (total ou partiel)
                   </span>
                 </SelectItem>
                 <SelectItem value="refuser">
@@ -130,8 +149,10 @@ export default function EnregistrerPaiementModal({ facture, isOpen, onClose, onS
                 <Input
                   type="number"
                   step="0.01"
-                  value={montantRecu}
-                  onChange={(e) => setMontantRecu(Number(e.target.value))}
+                  min="0"
+                  aria-label="Montant reçu (€)"
+                  value={saisie}
+                  onChange={(e) => setSaisie(e.target.value)}
                 />
               </div>
 
@@ -140,9 +161,11 @@ export default function EnregistrerPaiementModal({ facture, isOpen, onClose, onS
                 <Alert className={ecart < 0 ? 'bg-red-50 border-red-200' : 'bg-orange-50 border-orange-200'}>
                   <AlertTriangle className={`w-4 h-4 ${ecart < 0 ? 'text-red-600' : 'text-orange-600'}`} />
                   <AlertDescription>
-                    <strong>Écart détecté:</strong> {ecart > 0 ? '+' : ''}{ecart.toFixed(2)} €
+                    <strong>Écart détecté:</strong> {ecart > 0 ? '+' : ''}{formatEuros(ecart)}
                     <p className="text-sm mt-1">
-                      {ecart < 0 ? 'Montant inférieur au prévu' : 'Montant supérieur au prévu'}
+                      {ecart < 0
+                        ? 'Montant inférieur au prévu : la facture sera en paiement partiel.'
+                        : 'Montant supérieur au prévu : la facture sera marquée payée.'}
                     </p>
                   </AlertDescription>
                 </Alert>
@@ -187,7 +210,7 @@ export default function EnregistrerPaiementModal({ facture, isOpen, onClose, onS
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Annuler</Button>
           <Button 
-            onClick={() => paiementMutation.mutate()} 
+            onClick={handleSubmit}
             disabled={paiementMutation.isPending}
             className={action === 'refuser' ? 'bg-red-600 hover:bg-red-700' : ''}
           >

@@ -1,0 +1,71 @@
+import { base44 } from '@/api/base44Client';
+import { isSimulated } from '@/lib/integrationStatus';
+
+/** NISS du patient, quel que soit le système d'identification utilisé à l'encodage. */
+export const getPatientNISS = (patient) =>
+  patient?.identifier?.find(id => id.system?.includes('ssin') || id.system === 'nn')?.value || '';
+
+export const getPatientFullName = (patient) => {
+  const name = patient?.name?.find(n => n.use === 'official') || patient?.name?.[0];
+  return name ? `${(name.given || []).join(' ')} ${name.family || ''}`.trim() || 'Patient' : 'Patient';
+};
+
+/** Seule affirmation exacte tant que Recip-e n'est pas connecté. */
+export const NOT_SENT_MESSAGE =
+  "Recip-e n'est pas connecté : imprimez et signez l'ordonnance, seul le papier fait foi.";
+
+/** Ne garde que les champs du schéma Prescription.medicaments. */
+export function toMedicament(med) {
+  const cnk = med.cnk ? String(med.cnk) : '';
+  return {
+    nom_produit: String(med.nom_produit || med.product_name || med.nom || med.name || '').trim(),
+    ...(cnk ? { cnk } : {}),
+    posologie: String(med.posologie || med.posology || '').trim(),
+    duree_traitement: String(med.duree_traitement || med.duration || '').trim(),
+    quantite: Math.max(1, Math.round(Number(med.quantite || med.quantity)) || 1),
+    ...(med.instructions ? { instructions: String(med.instructions).trim() } : {})
+  };
+}
+
+/**
+ * Crée UNE ordonnance et la renvoie.
+ *
+ * La fonction backend recipE enregistre elle-même l'entité Prescription : il ne
+ * faut donc jamais créer l'entité ET l'appeler. Tant que Recip-e est simulé,
+ * l'écriture est locale, au statut « Brouillon » (non transmise).
+ */
+export async function savePrescription({ patient, currentUser, medicaments, ...extras }) {
+  const items = medicaments.map(toMedicament);
+  if (items.length === 0) throw new Error('Aucun médicament à prescrire');
+  if (items.some(m => !m.nom_produit || !m.posologie)) {
+    throw new Error('Chaque médicament doit avoir un nom et une posologie');
+  }
+  // Les valeurs vides ne sont pas envoyées : le schéma les refuserait.
+  const fields = Object.fromEntries(
+    Object.entries({ tracking_status: 'ACTIVE', ...extras }).filter(([, v]) => v !== undefined && v !== null && v !== '')
+  );
+
+  if (isSimulated('recipE')) {
+    return base44.entities.Prescription.create({
+      patient_id: patient.id,
+      medecin_email: currentUser.email,
+      date_prescription: new Date().toISOString(),
+      statut_recip_e: 'Brouillon',
+      ...fields,
+      medicaments: items
+    });
+  }
+
+  const niss = getPatientNISS(patient);
+  if (!niss) throw new Error('NISS du patient requis pour une prescription électronique');
+  const { data } = await base44.functions.invoke('recipE', {
+    action: 'create_prescription',
+    patient_id: patient.id,
+    patient_niss: niss,
+    medications: items,
+    prescriber_nihii: currentUser.numero_inami
+  });
+  if (!data?.prescription_id) throw new Error(data?.error || 'Prescription non enregistrée');
+  await base44.entities.Prescription.update(data.prescription_id, fields);
+  return { ...data.prescription, id: data.prescription_id, ...fields };
+}

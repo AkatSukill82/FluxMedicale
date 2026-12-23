@@ -1,5 +1,5 @@
 import jsPDF from 'jspdf';
-import 'jspdf-autotable';
+import autoTable from 'jspdf-autotable';
 
 export const exportToPDF = (data, tab) => {
   const doc = new jsPDF();
@@ -26,7 +26,7 @@ export const exportToPDF = (data, tab) => {
       ['Taux d\'occupation', `${data.kpi.occupationRate}%`]
     ];
 
-    doc.autoTable({
+    autoTable(doc, {
       startY: 55,
       head: [kpiData[0]],
       body: kpiData.slice(1),

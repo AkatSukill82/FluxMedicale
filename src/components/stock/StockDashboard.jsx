@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useQuery } from '@tanstack/react-query';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -11,49 +11,44 @@ import {
   AlertTriangle,
   Clock,
   Plus,
-  Search,
   ShoppingCart,
   TrendingDown,
-  Calendar,
   BarChart3,
   FileText
 } from 'lucide-react';
-import { format, differenceInDays, addDays } from 'date-fns';
-import { fr } from 'date-fns/locale';
+
 import StockList from './StockList';
 import StockForm from './StockForm';
 import StockAlerts from './StockAlerts';
 import StockOrders from './StockOrders';
 import StockMovements from './StockMovements';
+import { getQuantity, isExpired, isExpiringSoon, isLowStock, isOutOfStock } from './stockUtils';
 
 export default function StockDashboard() {
   const [activeTab, setActiveTab] = useState('overview');
   const [showAddForm, setShowAddForm] = useState(false);
+  const [productToOrder, setProductToOrder] = useState(null);
 
-  const { data: stocks = [], isLoading } = useQuery({
+  const { data: stocks = [], isLoading, isError, refetch } = useQuery({
     queryKey: ['stocks'],
-    queryFn: () => base44.entities.Stock.list('-created_date', 500)
+    queryFn: () => base44.entities.Stock.list('-created_date', 1000)
   });
+
+  const handleOrder = (stock) => {
+    setProductToOrder(stock);
+    setActiveTab('orders');
+  };
 
   // Calculer les statistiques
   const stats = React.useMemo(() => {
-    const today = new Date();
-    const in30Days = addDays(today, 30);
+    const outOfStock = stocks.filter(isOutOfStock);
+    // Sans quantité restante, il n'y a plus rien de périmé à retirer.
+    const expired = stocks.filter(s => !isOutOfStock(s) && isExpired(s));
+    const expiringSoon = stocks.filter(s => !isOutOfStock(s) && isExpiringSoon(s));
+    const lowStock = stocks.filter(isLowStock);
 
-    const lowStock = stocks.filter(s => s.quantity <= s.min_quantity && s.quantity > 0);
-    const outOfStock = stocks.filter(s => s.quantity === 0);
-    const expiringSoon = stocks.filter(s => {
-      if (!s.expiry_date) return false;
-      const expDate = new Date(s.expiry_date);
-      return expDate <= in30Days && expDate > today;
-    });
-    const expired = stocks.filter(s => {
-      if (!s.expiry_date) return false;
-      return new Date(s.expiry_date) <= today;
-    });
-
-    const totalValue = stocks.reduce((sum, s) => sum + (s.quantity * (s.purchase_price || 0)), 0);
-    const totalItems = stocks.reduce((sum, s) => sum + s.quantity, 0);
+    const totalValue = stocks.reduce((sum, s) => sum + (getQuantity(s) * (s.purchase_price || 0)), 0);
+    const totalItems = stocks.reduce((sum, s) => sum + getQuantity(s), 0);
 
     return {
       total: stocks.length,
@@ -67,10 +62,26 @@ export default function StockDashboard() {
     };
   }, [stocks]);
 
+  const alertSummary = [
+    stats.outOfStock.length > 0 && `${stats.outOfStock.length} rupture(s)`,
+    stats.lowStock.length > 0 && `${stats.lowStock.length} stock(s) bas`,
+    stats.expired.length > 0 && `${stats.expired.length} produit(s) expiré(s)`,
+    stats.expiringSoon.length > 0 && `${stats.expiringSoon.length} expiration(s) proche(s)`
+  ].filter(Boolean).join(', ');
+
+  if (isError) {
+    return (
+      <div className="py-12 text-center space-y-3">
+        <p className="text-red-600">Impossible de charger le stock.</p>
+        <Button variant="outline" onClick={() => refetch()}>Réessayer</Button>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">Gestion des stocks</h1>
           <p className="text-muted-foreground">Médicaments et fournitures médicales</p>
@@ -86,11 +97,7 @@ export default function StockDashboard() {
         <Alert className="bg-orange-50 border-orange-200">
           <AlertTriangle className="w-4 h-4 text-orange-600" />
           <AlertDescription className="text-orange-800">
-            <strong>{stats.alertCount} alerte(s) :</strong>{' '}
-            {stats.outOfStock.length > 0 && `${stats.outOfStock.length} rupture(s), `}
-            {stats.lowStock.length > 0 && `${stats.lowStock.length} stock(s) bas, `}
-            {stats.expired.length > 0 && `${stats.expired.length} produit(s) expiré(s), `}
-            {stats.expiringSoon.length > 0 && `${stats.expiringSoon.length} expiration(s) proche(s)`}
+            <strong>{stats.alertCount} alerte(s) :</strong> {alertSummary}
           </AlertDescription>
         </Alert>
       )}
@@ -156,7 +163,7 @@ export default function StockDashboard() {
 
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList>
+        <TabsList className="h-auto flex-wrap justify-start">
           <TabsTrigger value="overview" className="gap-2">
             <Package className="w-4 h-4" />
             Inventaire
@@ -188,11 +195,16 @@ export default function StockDashboard() {
             outOfStock={stats.outOfStock}
             expiringSoon={stats.expiringSoon}
             expired={stats.expired}
+            onOrder={handleOrder}
           />
         </TabsContent>
 
         <TabsContent value="orders" className="mt-4">
-          <StockOrders stocks={stocks} />
+          <StockOrders
+            stocks={stocks}
+            productToOrder={productToOrder}
+            onProductHandled={() => setProductToOrder(null)}
+          />
         </TabsContent>
 
         <TabsContent value="movements" className="mt-4">

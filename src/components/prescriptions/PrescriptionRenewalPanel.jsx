@@ -12,22 +12,36 @@ import {
   CheckCircle, 
   Pill, 
   Calendar,
-  Copy,
+
   Loader2,
   Bell,
   FileText
 } from 'lucide-react';
-import { format, differenceInDays, addMonths, isPast, isWithinInterval, addDays } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { format, differenceInCalendarDays, addMonths } from 'date-fns';
 import { toast } from 'sonner';
-import { handleError, handleSuccess } from '@/components/utils/ErrorHandler';
-import DrugInteractionChecker from '../clinical/DrugInteractionChecker';
+import RealTimeInteractionAlert from './RealTimeInteractionAlert';
+import { invalidatePrescriptionQueries, usePatientSafetyData } from './usePatientSafetyData';
+import { confirmPrescriptionSafety, excludeSameDrugs, formatDate, toDate } from './drugSafety';
+import { NOT_SENT_MESSAGE, savePrescription } from './prescriptionService';
+
+const FREQUENCIES = {
+  monthly: { label: 'Mensuel', months: 1 },
+  bimonthly: { label: 'Bimestriel', months: 2 },
+  quarterly: { label: 'Trimestriel', months: 3 },
+  biannual: { label: 'Semestriel', months: 6 },
+  annual: { label: 'Annuel', months: 12 }
+};
+
+const daysUntilRenewal = (prescription) => {
+  const date = toDate(prescription.next_renewal_date);
+  return date ? differenceInCalendarDays(date, new Date()) : null;
+};
 
 export default function PrescriptionRenewalPanel({ patient }) {
   const queryClient = useQueryClient();
   const [renewingId, setRenewingId] = useState(null);
 
-  const { data: prescriptions = [], isLoading } = useQuery({
+  const { data: prescriptions = [], isLoading, isError, refetch } = useQuery({
     queryKey: ['patientPrescriptions', patient.id],
     queryFn: () => base44.entities.Prescription.filter(
       { patient_id: patient.id },
@@ -39,88 +53,101 @@ export default function PrescriptionRenewalPanel({ patient }) {
   const recurringPrescriptions = prescriptions.filter(p => 
     p.is_recurring && 
     p.tracking_status === 'ACTIVE' &&
+    p.statut_recip_e !== 'Annulé' &&
     !p.archived
   );
 
-  // Prescriptions nécessitant un renouvellement (dans les 14 prochains jours)
-  const needsRenewal = recurringPrescriptions.filter(p => {
-    if (!p.next_renewal_date) return false;
-    const nextDate = new Date(p.next_renewal_date);
-    const daysUntil = differenceInDays(nextDate, new Date());
-    return daysUntil <= 14 && daysUntil >= -7; // 14 jours avant à 7 jours après
-  });
+  const { allergies, currentMeds, checkSafety, dataUnavailable, isError: isSafetyError, isLoading: isSafetyLoading } =
+    usePatientSafetyData(patient);
+
+  // Prescriptions à renouveler dans les 14 jours, ou dont l'échéance est dépassée
+  const needsRenewal = recurringPrescriptions
+    .filter(p => {
+      const days = daysUntilRenewal(p);
+      return days !== null && days <= 14;
+    })
+    .sort((a, b) => daysUntilRenewal(a) - daysUntilRenewal(b));
 
   // Prescriptions en retard
-  const overdueRenewals = recurringPrescriptions.filter(p => {
-    if (!p.next_renewal_date) return false;
-    return isPast(new Date(p.next_renewal_date)) && differenceInDays(new Date(), new Date(p.next_renewal_date)) > 7;
-  });
+  const overdueRenewals = needsRenewal.filter(p => daysUntilRenewal(p) < 0);
 
   const renewMutation = useMutation({
     mutationFn: async (prescription) => {
       const currentUser = await base44.auth.me();
-      const frequencyMonths = {
-        'monthly': 1,
-        'bimonthly': 2,
-        'quarterly': 3,
-        'biannual': 6,
-        'annual': 12
-      }[prescription.recurring_frequency] || 1;
+      const months = FREQUENCIES[prescription.recurring_frequency]?.months || 1;
+      const rootId = prescription.parent_prescription_id || prescription.id;
+      const renewalCount = (prescription.renewal_count || 0) + 1;
+
+      // Un essai précédent a pu créer la suivante sans clôturer celle-ci : ne pas en créer une deuxième
+      const existing = (await base44.entities.Prescription.filter({ parent_prescription_id: rootId }))
+        .find(p => (p.renewal_count || 0) === renewalCount && p.statut_recip_e !== 'Annulé');
 
       // Créer une nouvelle prescription basée sur l'ancienne
-      const newPrescription = await base44.entities.Prescription.create({
-        patient_id: prescription.patient_id,
-        medecin_email: currentUser.email,
-        date_prescription: new Date().toISOString(),
-        medicaments: prescription.medicaments,
-        statut_recip_e: 'Brouillon',
-        tracking_status: 'ACTIVE',
+      const newPrescription = existing || await savePrescription({
+        patient,
+        currentUser,
+        medicaments: prescription.medicaments || [],
         is_recurring: true,
         recurring_frequency: prescription.recurring_frequency,
         chronic_condition: prescription.chronic_condition,
-        parent_prescription_id: prescription.parent_prescription_id || prescription.id,
-        renewal_count: (prescription.renewal_count || 0) + 1,
+        parent_prescription_id: rootId,
+        renewal_count: renewalCount,
         max_renewals: prescription.max_renewals,
-        next_renewal_date: format(addMonths(new Date(), frequencyMonths), 'yyyy-MM-dd'),
+        next_renewal_date: format(addMonths(new Date(), months), 'yyyy-MM-dd'),
         recurring_end_date: prescription.recurring_end_date
       });
 
-      // Mettre à jour l'ancienne prescription
-      await base44.entities.Prescription.update(prescription.id, {
-        tracking_status: 'COMPLETED',
-        next_renewal_date: null
-      });
+      // Clôturer l'ancienne prescription
+      await base44.entities.Prescription.update(prescription.id, { tracking_status: 'COMPLETED' });
 
       return newPrescription;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['patientPrescriptions', patient.id] });
-      handleSuccess('Prescription renouvelée avec succès');
-      setRenewingId(null);
+      toast.success('Ordonnance renouvelée', { description: NOT_SENT_MESSAGE });
     },
     onError: (error) => {
-      handleError(error, 'Renouvellement');
+      toast.error("Le renouvellement n'a pas abouti", {
+        description: error?.response?.data?.error || error?.message
+      });
+    },
+    onSettled: () => {
+      invalidatePrescriptionQueries(queryClient);
       setRenewingId(null);
     }
   });
 
   const handleRenew = (prescription) => {
+    if (renewMutation.isPending) return;
     // Vérifier si max renewals atteint
-    if (prescription.max_renewals && prescription.renewal_count >= prescription.max_renewals) {
+    if (prescription.max_renewals && (prescription.renewal_count || 0) >= prescription.max_renewals) {
       toast.error('Nombre maximum de renouvellements atteint');
       return;
     }
+    const endDate = toDate(prescription.recurring_end_date);
+    if (endDate && differenceInCalendarDays(endDate, new Date()) < 0) {
+      toast.error('La période de renouvellement est terminée', {
+        description: 'Réévaluez le traitement et créez une nouvelle ordonnance.'
+      });
+      return;
+    }
+    const days = daysUntilRenewal(prescription);
+    if (days !== null && days > 14
+      && !window.confirm(`Le prochain renouvellement est prévu dans ${days} jours. Renouveler dès maintenant ?`)) return;
+    const safety = checkSafety(prescription.medicaments || [], prescription.id);
+    if (!confirmPrescriptionSafety(safety, { dataUnavailable })) return;
     setRenewingId(prescription.id);
     renewMutation.mutate(prescription);
   };
 
   const getRenewalStatus = (prescription) => {
-    if (!prescription.next_renewal_date) return null;
-    const nextDate = new Date(prescription.next_renewal_date);
-    const daysUntil = differenceInDays(nextDate, new Date());
+    const nextDate = toDate(prescription.next_renewal_date);
+    if (!nextDate) return null;
+    const daysUntil = daysUntilRenewal(prescription);
 
     if (daysUntil < 0) {
-      return { status: 'overdue', label: `En retard de ${Math.abs(daysUntil)} jours`, color: 'bg-red-100 text-red-800' };
+      return { status: 'overdue', label: `En retard de ${Math.abs(daysUntil)} jour${daysUntil < -1 ? 's' : ''}`, color: 'bg-red-100 text-red-800' };
+    } else if (daysUntil === 0) {
+      return { status: 'urgent', label: "Aujourd'hui", color: 'bg-orange-100 text-orange-800' };
     } else if (daysUntil <= 7) {
       return { status: 'urgent', label: `Dans ${daysUntil} jours`, color: 'bg-orange-100 text-orange-800' };
     } else if (daysUntil <= 14) {
@@ -130,15 +157,27 @@ export default function PrescriptionRenewalPanel({ patient }) {
   };
 
   // Collecter tous les médicaments des prescriptions actives pour vérifier les interactions
-  const allActiveMedications = recurringPrescriptions.flatMap(p => 
-    p.medicaments?.map(m => m.nom_produit) || []
-  );
+  const allActiveMedications = recurringPrescriptions.flatMap(p => p.medicaments || []);
+
+  const completedPrescriptions = prescriptions.filter(p => p.tracking_status === 'COMPLETED' || p.archived).slice(0, 10);
 
   if (isLoading) {
     return (
       <Card>
         <CardContent className="p-6 flex items-center justify-center">
           <Loader2 className="w-6 h-6 animate-spin" />
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (isError) {
+    return (
+      <Card>
+        <CardContent className="p-6 text-center space-y-3">
+          <AlertTriangle className="w-8 h-8 mx-auto text-red-500" />
+          <p>Les ordonnances du patient n'ont pas pu être chargées.</p>
+          <Button variant="outline" size="sm" onClick={() => refetch()}>Réessayer</Button>
         </CardContent>
       </Card>
     );
@@ -171,11 +210,13 @@ export default function PrescriptionRenewalPanel({ patient }) {
 
       <CardContent className="space-y-4">
         {/* Alertes interactions pour tous les médicaments chroniques */}
-        {allActiveMedications.length > 1 && (
-          <DrugInteractionChecker 
-            medications={allActiveMedications}
-            patientMedications={patient.medicaments_actuels?.split(',').map(m => m.trim()) || []}
-            showInline={true}
+        {allActiveMedications.length > 0 && (
+          <RealTimeInteractionAlert
+            prescribedDrugs={allActiveMedications}
+            patientCurrentMeds={excludeSameDrugs(currentMeds, allActiveMedications)}
+            patientAllergies={allergies}
+            isLoading={isSafetyLoading}
+            isError={isSafetyError}
           />
         )}
 
@@ -233,7 +274,7 @@ export default function PrescriptionRenewalPanel({ patient }) {
                         <Button 
                           size="sm"
                           onClick={() => handleRenew(prescription)}
-                          disabled={renewingId === prescription.id}
+                          disabled={renewMutation.isPending}
                           className="gap-1"
                         >
                           {renewingId === prescription.id ? (
@@ -268,9 +309,7 @@ export default function PrescriptionRenewalPanel({ patient }) {
                           <div className="flex items-center gap-2 mb-2">
                             <Badge variant="outline" className="bg-purple-50 gap-1">
                               <RefreshCw className="w-3 h-3" />
-                              {prescription.recurring_frequency === 'monthly' ? 'Mensuel' :
-                               prescription.recurring_frequency === 'quarterly' ? 'Trimestriel' :
-                               prescription.recurring_frequency}
+                              {FREQUENCIES[prescription.recurring_frequency]?.label || 'Récurrente'}
                             </Badge>
                             {prescription.chronic_condition && (
                               <Badge variant="secondary">{prescription.chronic_condition}</Badge>
@@ -292,7 +331,7 @@ export default function PrescriptionRenewalPanel({ patient }) {
                             ))}
                           </div>
                           <div className="flex items-center gap-4 text-xs text-muted-foreground mt-2">
-                            <span>Depuis: {format(new Date(prescription.date_prescription), 'dd/MM/yyyy')}</span>
+                            <span>Depuis: {formatDate(prescription.date_prescription, 'dd/MM/yyyy', 'date inconnue')}</span>
                             <span>Renouvellements: {prescription.renewal_count || 0}/{prescription.max_renewals || '∞'}</span>
                           </div>
                         </div>
@@ -301,11 +340,13 @@ export default function PrescriptionRenewalPanel({ patient }) {
                             variant="outline" 
                             size="sm"
                             onClick={() => handleRenew(prescription)}
-                            disabled={renewingId === prescription.id}
+                            disabled={renewMutation.isPending}
                             className="gap-1"
                           >
-                            <Copy className="w-3 h-3" />
-                            Dupliquer
+                            {renewingId === prescription.id
+                              ? <Loader2 className="w-3 h-3 animate-spin" />
+                              : <RefreshCw className="w-3 h-3" />}
+                            Renouveler
                           </Button>
                         </div>
                       </div>
@@ -317,7 +358,10 @@ export default function PrescriptionRenewalPanel({ patient }) {
           </TabsContent>
 
           <TabsContent value="history" className="space-y-3 mt-4">
-            {prescriptions.filter(p => p.tracking_status === 'COMPLETED' || p.archived).slice(0, 10).map(prescription => (
+            {completedPrescriptions.length === 0 && (
+              <p className="text-center py-8 text-muted-foreground">Aucune ordonnance terminée</p>
+            )}
+            {completedPrescriptions.map(prescription => (
               <Card key={prescription.id} className="opacity-75">
                 <CardContent className="p-3">
                   <div className="flex items-center justify-between">
@@ -326,7 +370,7 @@ export default function PrescriptionRenewalPanel({ patient }) {
                         {prescription.medicaments?.map(m => m.nom_produit).join(', ')}
                       </div>
                       <div className="text-xs text-muted-foreground">
-                        {format(new Date(prescription.date_prescription), 'dd/MM/yyyy', { locale: fr })}
+                        {formatDate(prescription.date_prescription, 'dd/MM/yyyy', 'Date inconnue')}
                         {prescription.chronic_condition && ` • ${prescription.chronic_condition}`}
                       </div>
                     </div>

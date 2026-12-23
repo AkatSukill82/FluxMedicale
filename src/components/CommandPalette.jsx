@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { createPageUrl } from '@/utils';
 import { useQuery } from '@tanstack/react-query';
@@ -19,35 +19,72 @@ import {
   FileText,
   CreditCard,
   Settings,
-  Upload,
   Inbox,
   Users,
   Shield,
-  Activity,
+  Package,
+  Pill,
   Zap,
   Clock,
   TrendingUp
 } from 'lucide-react';
 import { useI18n } from './i18n/i18nContext';
 import { Badge } from '@/components/ui/badge';
+import { DialogTitle } from '@/components/ui/dialog';
+import { format } from 'date-fns';
+import { PERMISSIONS, usePermissions } from './auth/RBACGuard';
+import { isKnownPage, permissionForPage } from '@/lib/routePermissions';
+import { useEIDReader } from './eid/useEIDReader';
+import { getPatientDisplayName, getRdvPatientName } from './agenda/agendaUtils';
+
+/**
+ * Lance une lecture eID au montage puis se retire. Isolé dans son propre composant
+ * pour que la détection du lecteur ne s'exécute qu'à la demande.
+ */
+function LectureEid({ onTerminee }) {
+  const { readEID } = useEIDReader();
+  const lancee = useRef(false);
+
+  useEffect(() => {
+    if (lancee.current) return;
+    lancee.current = true;
+    Promise.resolve(readEID()).then(onTerminee, () => onTerminee(null));
+  }, [readEID, onTerminee]);
+
+  return null;
+}
 
 export default function CommandPalette() {
   const navigate = useNavigate();
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
+  const [lectureEid, setLectureEid] = useState(false);
 
-  const { data: patients = [] } = useQuery({
-    queryKey: ['patients'],
-    queryFn: () => base44.entities.Patient.list('-created_date', 100),
+  const { data: currentUser } = useQuery({
+    queryKey: ['currentUser'],
+    queryFn: () => base44.auth.me()
+  });
+  const { hasPermission } = usePermissions(currentUser);
+  const peutOuvrir = (page) =>
+    isKnownPage(page) && (permissionForPage(page) === null || hasPermission(permissionForPage(page)));
+
+  const { data: patients = [], isLoading: chargementPatients } = useQuery({
+    queryKey: ['patients', 'palette'],
+    queryFn: () => base44.entities.Patient.list('-created_date'),
     enabled: open // Only load when palette is open
   });
 
   const { data: appointments = [] } = useQuery({
-    queryKey: ['appointments'],
-    queryFn: () => base44.entities.RendezVous.list('-date', 50),
+    queryKey: ['rendezVous', 'palette'],
+    queryFn: () => base44.entities.RendezVous.list('-date'),
     enabled: open
   });
+
+  const handleEidTerminee = useCallback((result) => {
+    setLectureEid(false);
+    if (result?.patient?.id) navigate(createPageUrl(`Patients?patient=${result.patient.id}`));
+  }, [navigate]);
 
   // Keyboard shortcut: Cmd/Ctrl + K
   useEffect(() => {
@@ -66,68 +103,64 @@ export default function CommandPalette() {
     { icon: TrendingUp, label: t('nav.dashboard'), value: 'Dashboard', keywords: ['home', 'accueil', 'dashboard'] },
     { icon: Users, label: t('nav.patients'), value: 'Patients', keywords: ['patients', 'dossiers'] },
     { icon: Calendar, label: t('nav.agenda'), value: 'Agenda', keywords: ['agenda', 'rendez-vous', 'calendar'] },
-    { icon: FileText, label: t('nav.templates'), value: 'Templates', keywords: ['templates', 'modèles', 'documents'] },
+    { icon: Clock, label: 'Garde', value: 'Garde', keywords: ['garde', 'permanence'] },
+    { icon: Pill, label: 'Prescriptions', value: 'Prescriptions', keywords: ['prescriptions', 'ordonnances', 'recip-e'] },
     { icon: Inbox, label: t('nav.inbox'), value: 'Inbox', keywords: ['inbox', 'messages', 'ehealth'] },
-    { icon: Upload, label: t('nav.import'), value: 'Import', keywords: ['import', 'pmf', 'smf'] },
+    { icon: TrendingUp, label: 'Statistiques', value: 'Statistiques', keywords: ['statistiques', 'analyses', 'rapports'] },
+    { icon: Package, label: 'Stock', value: 'Stock', keywords: ['stock', 'inventaire', 'matériel'] },
     { icon: CreditCard, label: t('nav.billing'), value: 'Facturation', keywords: ['facturation', 'billing', 'mycarenet'] },
     { icon: Settings, label: t('nav.profile'), value: 'ProfilMedecin', keywords: ['profil', 'settings', 'paramètres'] },
     { icon: Shield, label: t('nav.security'), value: 'Securite', keywords: ['sécurité', 'mfa', '2fa'] },
-    { icon: Activity, label: t('nav.health'), value: 'Health', keywords: ['santé', 'health', 'tests'] },
-  ];
+    { icon: FileText, label: 'Documentation', value: 'Documentation', keywords: ['documentation', 'aide', 'help'] },
+  ].filter(page => peutOuvrir(page.value));
 
   const actions = [
     { 
       icon: User, 
-      label: 'Nouveau patient', 
+      label: 'Gérer les patients', 
+      page: 'Patients',
       action: () => navigate(createPageUrl('Patients')),
       keywords: ['nouveau', 'patient', 'créer']
     },
     { 
       icon: Calendar, 
-      label: 'Nouveau rendez-vous', 
+      label: 'Planifier un rendez-vous', 
+      page: 'Agenda',
       action: () => navigate(createPageUrl('Agenda')),
       keywords: ['nouveau', 'rdv', 'rendez-vous']
     },
     { 
       icon: Zap, 
       label: 'Lire carte eID', 
-      action: () => {
-        // Trigger eID read
-        window.dispatchEvent(new CustomEvent('trigger-eid-read'));
-      },
+      page: 'Patients',
+      permission: PERMISSIONS.CREATE_PATIENTS, // la lecture crée le dossier s'il n'existe pas
+      action: () => setLectureEid(true),
       keywords: ['eid', 'carte', 'lecture']
     },
-  ];
+  ].filter(action => peutOuvrir(action.page) && (!action.permission || hasPermission(action.permission)));
 
   const filteredPatients = useMemo(() => {
     if (!search || search.length < 2) return [];
-    const term = search.toLowerCase();
+    const term = search.trim().toLowerCase();
     return patients.filter(p => {
-      const officialName = p.name?.find(n => n.use === 'official') || {};
-      const fullName = `${(officialName.given || []).join(' ')} ${officialName.family || ''}`.toLowerCase();
+      const fullName = getPatientDisplayName(p).toLowerCase();
       const niss = p.identifier?.find(id => id.system?.includes('ssin'))?.value || '';
-      return fullName.includes(term) || niss.includes(term);
+      return term.split(/\s+/).every(mot => fullName.includes(mot)) || niss.includes(term);
     }).slice(0, 5);
   }, [search, patients]);
 
   const filteredAppointments = useMemo(() => {
     if (!search || search.length < 2) return [];
-    const term = search.toLowerCase();
-    const today = new Date().toISOString().split('T')[0];
-    return appointments.filter(a => {
-      const patient = patients.find(p => p.id === a.patient_id);
-      const officialName = patient?.name?.find(n => n.use === 'official') || {};
-      const patientName = `${(officialName.given || []).join(' ')} ${officialName.family || ''}`.toLowerCase();
-      return a.date >= today && (patientName.includes(term) || a.motif?.toLowerCase().includes(term));
-    }).slice(0, 5);
+    const term = search.trim().toLowerCase();
+    const today = format(new Date(), 'yyyy-MM-dd');
+    // Les plus proches d'abord.
+    return appointments
+      .filter(a => a.date >= today && a.statut !== 'Annulé' && (
+        getRdvPatientName(a, patients).toLowerCase().includes(term) || a.motif?.toLowerCase().includes(term)
+      ))
+      .sort((a, b) => `${a.date}${a.heure_debut}`.localeCompare(`${b.date}${b.heure_debut}`))
+      .slice(0, 5);
   }, [search, appointments, patients]);
-
-  const getPatientName = useCallback((patientId) => {
-    const patient = patients.find(p => p.id === patientId);
-    if (!patient) return 'Patient inconnu';
-    const officialName = patient.name?.find(n => n.use === 'official') || {};
-    return `${(officialName.given || []).join(' ')} ${officialName.family || ''}`.trim();
-  }, [patients]);
 
   const handleSelect = useCallback((callback) => {
     setOpen(false);
@@ -140,30 +173,34 @@ export default function CommandPalette() {
       {/* Global search trigger button */}
       <button
         onClick={() => setOpen(true)}
+        aria-keyshortcuts="Control+K Meta+K"
         className="hidden lg:flex items-center gap-2 px-3 py-1.5 text-sm text-muted-foreground bg-muted rounded-lg hover:bg-muted/80 transition-colors"
       >
         <Search className="w-4 h-4" />
         <span>Recherche rapide</span>
         <kbd className="pointer-events-none inline-flex h-5 select-none items-center gap-1 rounded border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground opacity-100">
-          <span className="text-xs">⌘</span>K
+          Ctrl K
         </kbd>
       </button>
 
+      {lectureEid && <LectureEid onTerminee={handleEidTerminee} />}
+
       <CommandDialog open={open} onOpenChange={setOpen}>
+        <DialogTitle className="sr-only">Recherche rapide</DialogTitle>
         <CommandInput 
           placeholder="Rechercher patients, actions, pages..." 
           value={search}
           onValueChange={setSearch}
         />
         <CommandList>
-          <CommandEmpty>Aucun résultat trouvé.</CommandEmpty>
+          <CommandEmpty>{chargementPatients ? 'Chargement...' : 'Aucun résultat trouvé.'}</CommandEmpty>
 
           {/* Pages */}
           <CommandGroup heading="Pages">
             {pages.map((page) => (
               <CommandItem
                 key={page.value}
-                value={page.keywords.join(' ')}
+                value={`page ${page.label} ${page.keywords.join(' ')}`}
                 onSelect={() => handleSelect(() => navigate(createPageUrl(page.value)))}
               >
                 <page.icon className="mr-2 h-4 w-4" />
@@ -179,7 +216,7 @@ export default function CommandPalette() {
             {actions.map((action, index) => (
               <CommandItem
                 key={index}
-                value={action.keywords.join(' ')}
+                value={`action ${action.label} ${action.keywords.join(' ')}`}
                 onSelect={() => handleSelect(action.action)}
               >
                 <action.icon className="mr-2 h-4 w-4" />
@@ -194,22 +231,22 @@ export default function CommandPalette() {
               <CommandSeparator />
               <CommandGroup heading="Patients">
                 {filteredPatients.map((patient) => {
-                  const officialName = patient.name?.find(n => n.use === 'official') || {};
-                  const fullName = `${(officialName.given || []).join(' ')} ${officialName.family || ''}`;
+                  const fullName = getPatientDisplayName(patient) || 'Patient sans nom';
                   const niss = patient.identifier?.find(id => id.system?.includes('ssin'))?.value || '';
                   
                   return (
                     <CommandItem
                       key={patient.id}
-                      value={`patient ${fullName} ${niss}`}
+                      value={`patient ${fullName} ${niss} ${patient.id}`}
+                      keywords={[search]}
                       onSelect={() => handleSelect(() => navigate(createPageUrl(`Patients?patient=${patient.id}`)))}
                     >
                       <User className="mr-2 h-4 w-4" />
                       <div className="flex-1">
                         <div className="font-medium">{fullName}</div>
-                        <div className="text-xs text-muted-foreground">NISS: {niss}</div>
+                        <div className="text-xs text-muted-foreground">NISS : {niss || 'non renseigné'}</div>
                       </div>
-                      <Badge variant="outline">{patient.birthDate}</Badge>
+                      {patient.birthDate && <Badge variant="outline">{patient.birthDate.split('-').reverse().join('/')}</Badge>}
                     </CommandItem>
                   );
                 })}
@@ -225,14 +262,15 @@ export default function CommandPalette() {
                 {filteredAppointments.map((appointment) => (
                   <CommandItem
                     key={appointment.id}
-                    value={`rdv ${getPatientName(appointment.patient_id)} ${appointment.motif}`}
-                    onSelect={() => handleSelect(() => navigate(createPageUrl('Agenda')))}
+                    value={`rdv ${getRdvPatientName(appointment, patients)} ${appointment.motif || ''} ${appointment.id}`}
+                    keywords={[search]}
+                    onSelect={() => handleSelect(() => navigate(createPageUrl(`Agenda?date=${appointment.date}`)))}
                   >
                     <Clock className="mr-2 h-4 w-4" />
                     <div className="flex-1">
-                      <div className="font-medium">{getPatientName(appointment.patient_id)}</div>
+                      <div className="font-medium">{getRdvPatientName(appointment, patients)}</div>
                       <div className="text-xs text-muted-foreground">
-                        {appointment.date} à {appointment.heure_debut} • {appointment.motif}
+                        {appointment.date.split('-').reverse().join('/')} à {appointment.heure_debut}{appointment.motif ? ` • ${appointment.motif}` : ''}
                       </div>
                     </div>
                     <Badge variant="outline">{appointment.type_consultation}</Badge>

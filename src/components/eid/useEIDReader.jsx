@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect } from 'react';
+import { format } from 'date-fns';
 import { base44 } from '@/api/base44Client';
 import { eidDetectionService } from './eidDetectionService';
 import { eidAgentService } from './eidAgentService';
@@ -216,13 +217,28 @@ export const useEIDReader = () => {
       }
 
       if (matchingPatients.length === 0) {
+        // La carte peut ne pas fournir la date ou le sexe : les déduire du NISS
+        const nissDate = nissValidator.extractBirthDate(normalizedNiss);
+        const birthDate = /^\d{4}-\d{2}-\d{2}/.test(eidData.birthDate || '')
+          ? eidData.birthDate.slice(0, 10)
+          : (nissDate ? format(nissDate, 'yyyy-MM-dd') : null);
+        const gender = ['male', 'female', 'other'].includes(eidData.gender)
+          ? eidData.gender
+          : nissValidator.extractGender(normalizedNiss);
+        if (!birthDate || !eidData.lastName) {
+          const msg = 'Données de la carte incomplètes : créez le dossier via la saisie du NISS.';
+          setError(msg);
+          toast.error(msg);
+          return { status: 'ERROR', error: msg };
+        }
+
         toast.info(t('status.creating'));
         const newPatient = await base44.entities.Patient.create({
           identifier: [{ system: SSIN_SYSTEM, value: normalizedNiss }],
-          name: [{ use: 'official', family: eidData.lastName, given: [eidData.firstName] }],
-          gender: eidData.gender,
-          birthDate: eidData.birthDate,
-          address: eidData.address ? [eidData.address] : [],
+          name: [{ use: 'official', family: eidData.lastName, given: eidData.firstName ? [eidData.firstName] : [] }],
+          gender,
+          birthDate,
+          address: Array.isArray(eidData.address?.line) ? [eidData.address] : [],
           statut: 'Actif'
         });
 
@@ -271,7 +287,7 @@ export const useEIDReader = () => {
     } finally {
         setIsReading(false);
     }
-  }, [t, detectMiddleware, readViaWebEid, readViaEContract]);
+  }, [t, readViaWebEid, readViaEContract, readViaLocalAgent]);
 
   return {
     isReading,

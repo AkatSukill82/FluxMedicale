@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -9,175 +9,318 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Progress } from '@/components/ui/progress';
 import { 
   HardDrive, 
-  Cloud, 
   Download, 
   CheckCircle2, 
-  Clock, 
   Loader2,
   AlertTriangle,
   RefreshCw
 } from 'lucide-react';
-import { format, formatDistanceToNow } from 'date-fns';
+import { differenceInHours, format, formatDistanceToNow } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { toast } from 'sonner';
+import { useQueryClient } from '@tanstack/react-query';
 
+import { recordAudit } from '@/lib/auditLog';
+import { PERMISSIONS, usePermissions } from '@/components/auth/RBACGuard';
+
+// Cette clé est conservée à la déconnexion (voir sessionPurge) : la date de la
+// dernière sauvegarde y est donc rangée avec les préférences.
 const BACKUP_KEY = 'medical_app_backup_config';
-const LAST_BACKUP_KEY = 'medical_app_last_backup';
 
-export default function AutoBackupService() {
-  const [config, setConfig] = useState({
-    enabled: true,
-    frequency: 'daily', // daily, weekly
-    includeDocuments: false,
-    lastBackup: null
-  });
+const DEFAULT_CONFIG = { enabled: true, frequency: 'daily', lastBackup: null };
+
+function loadConfig() {
+  try {
+    return { ...DEFAULT_CONFIG, ...JSON.parse(localStorage.getItem(BACKUP_KEY) || '{}') };
+  } catch {
+    return DEFAULT_CONFIG;
+  }
+}
+
+/**
+ * Entités sauvegardées, parents avant enfants : la restauration suit cet ordre
+ * pour rattacher chaque enregistrement recréé au nouvel identifiant de son parent.
+ */
+const BACKUP_ENTITIES = [
+  'Patient',
+  'Allergy',
+  'MedicalHistory',
+  'RendezVous',
+  'Consultation',
+  'ConsultationNote',
+  'ClinicalNote',
+  'Prescription',
+  'EPrescription',
+  'LabResult',
+  'Vaccination',
+  'VitalSigns',
+  'GrowthMeasurement',
+  'DMG',
+  'CareGoal',
+  'TherapeuticGoal',
+  'TreatmentPlan',
+  'TreatmentProgress',
+  'MedicalReport',
+  'MedexCertificate',
+  'ChapterIVRequest',
+  'Annexe82',
+  'Document',
+  'PatientDocument',
+  'FollowUpTask',
+  'Invoice',
+  'InvoiceLine',
+  'CreditNote',
+  'Payment'
+];
+
+const PAGE_SIZE = 1000;
+
+/** Lit tous les enregistrements : un simple list() s'arrête à la limite du serveur. */
+async function listAll(entityName) {
+  const byId = new Map();
+  for (let skip = 0; ; skip += PAGE_SIZE) {
+    const page = await base44.entities[entityName].list('created_date', PAGE_SIZE, skip);
+    const sizeBefore = byId.size;
+    page.forEach(record => byId.set(record.id, record));
+    if (page.length < PAGE_SIZE || byId.size === sizeBefore) return [...byId.values()];
+  }
+}
+
+const SYSTEM_FIELDS = ['id', 'created_date', 'updated_date', 'created_by', 'created_by_id', 'is_sample'];
+
+const stripSystemFields = (record) =>
+  Object.fromEntries(Object.entries(record).filter(([key]) => !SYSTEM_FIELDS.includes(key)));
+
+/** Remplace, à toute profondeur, les anciens identifiants par les nouveaux. */
+function remapIds(value, idMap) {
+  if (typeof value === 'string') return idMap.get(value) || value;
+  if (Array.isArray(value)) return value.map(item => remapIds(item, idMap));
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, remapIds(v, idMap)]));
+  }
+  return value;
+}
+
+/** Empreinte du contenu, indépendante de l'ordre des champs et des champs vides. */
+function fingerprint(value) {
+  return JSON.stringify(value, (_, v) => (v && typeof v === 'object' && !Array.isArray(v)
+    ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== null).sort(([a], [b]) => (a < b ? -1 : 1)))
+    : v));
+}
+
+export default function AutoBackupService({ user }) {
+  const queryClient = useQueryClient();
+  const { hasPermission } = usePermissions(user);
+  const canExport = hasPermission(PERMISSIONS.EXPORT_DATA);
+  const canRestore = hasPermission(PERMISSIONS.MANAGE_SETTINGS);
+
+  const [config, setConfig] = useState(loadConfig);
   const [isBackingUp, setIsBackingUp] = useState(false);
-  const [backupProgress, setBackupProgress] = useState(0);
-  const [lastBackupInfo, setLastBackupInfo] = useState(null);
+  const [isRestoring, setIsRestoring] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [restoreReport, setRestoreReport] = useState(null);
+  const fileInputRef = useRef(null);
+
+  const lastBackupInfo = config.lastBackup;
+  const lastBackupDate = lastBackupInfo?.date ? new Date(lastBackupInfo.date) : null;
+  const isOverdue = config.enabled && lastBackupDate
+    && differenceInHours(new Date(), lastBackupDate) >= (config.frequency === 'weekly' ? 7 * 24 : 24);
+  const isUpToDate = lastBackupInfo && !isOverdue && !lastBackupInfo.missing?.length;
 
   useEffect(() => {
-    // Charger la config depuis localStorage
-    const savedConfig = localStorage.getItem(BACKUP_KEY);
-    if (savedConfig) {
-      setConfig(JSON.parse(savedConfig));
-    }
-    
-    const lastBackup = localStorage.getItem(LAST_BACKUP_KEY);
-    if (lastBackup) {
-      setLastBackupInfo(JSON.parse(lastBackup));
-    }
-  }, []);
-
-  useEffect(() => {
-    // Sauvegarder la config
     localStorage.setItem(BACKUP_KEY, JSON.stringify(config));
   }, [config]);
 
   const performBackup = async () => {
     setIsBackingUp(true);
-    setBackupProgress(0);
+    setProgress(0);
 
     try {
       const backup = {
-        version: '1.0',
+        version: '1.1',
         created_at: new Date().toISOString(),
-        entities: {}
+        entities: {},
+        missing: []
       };
 
-      // Liste des entités à sauvegarder
-      const entitiesToBackup = [
-        { name: 'Patient', entity: base44.entities.Patient },
-        { name: 'Consultation', entity: base44.entities.Consultation },
-        { name: 'Prescription', entity: base44.entities.Prescription },
-        { name: 'RendezVous', entity: base44.entities.RendezVous },
-        { name: 'Invoice', entity: base44.entities.Invoice },
-        { name: 'InvoiceLine', entity: base44.entities.InvoiceLine },
-        { name: 'LabResult', entity: base44.entities.LabResult },
-        { name: 'Vaccination', entity: base44.entities.Vaccination },
-        { name: 'Document', entity: base44.entities.Document }
-      ];
-
-      let completed = 0;
-      for (const { name, entity } of entitiesToBackup) {
+      for (const [index, name] of BACKUP_ENTITIES.entries()) {
         try {
-          const data = await entity.list();
-          backup.entities[name] = data;
-          completed++;
-          setBackupProgress(Math.round((completed / entitiesToBackup.length) * 100));
+          backup.entities[name] = await listAll(name);
         } catch (e) {
-          console.warn(`Skipping ${name}:`, e);
-          backup.entities[name] = [];
+          // Une entité illisible ne doit pas passer pour une entité vide.
+          console.error(`Lecture de ${name} impossible:`, e);
+          backup.missing.push(name);
         }
+        setProgress(Math.round(((index + 1) / BACKUP_ENTITIES.length) * 100));
       }
 
-      // Générer le fichier de backup
-      const backupContent = JSON.stringify(backup, null, 2);
-      const blob = new Blob([backupContent], { type: 'application/json' });
-      
-      // Sauvegarder localement aussi (IndexedDB via localStorage simplifié)
-      const backupInfo = {
-        date: new Date().toISOString(),
-        size: blob.size,
-        recordCount: Object.values(backup.entities).reduce((sum, arr) => sum + arr.length, 0)
-      };
-      
-      localStorage.setItem(LAST_BACKUP_KEY, JSON.stringify(backupInfo));
-      setLastBackupInfo(backupInfo);
+      if (backup.missing.length === BACKUP_ENTITIES.length) {
+        throw new Error('aucune donnée n\'a pu être lue');
+      }
 
-      // Télécharger
+      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+      const recordCount = Object.values(backup.entities).reduce((sum, arr) => sum + arr.length, 0);
+
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
       a.download = `backup_medical_${format(new Date(), 'yyyy-MM-dd_HH-mm')}.json`;
       a.click();
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
 
-      toast.success(`Backup terminé: ${backupInfo.recordCount} enregistrements`);
+      setConfig(prev => ({
+        ...prev,
+        lastBackup: { date: backup.created_at, size: blob.size, recordCount, missing: backup.missing }
+      }));
+      recordAudit({
+        action: 'BACKUP_EXPORT',
+        target_entity: 'System',
+        details: `Sauvegarde exportée : ${recordCount} enregistrements`
+      });
+
+      if (backup.missing.length > 0) {
+        toast.warning('Sauvegarde incomplète', {
+          description: `Données non lues : ${backup.missing.join(', ')}`,
+          duration: 10000
+        });
+      } else {
+        toast.success(`Sauvegarde terminée : ${recordCount} enregistrements`);
+      }
     } catch (error) {
       console.error('Backup error:', error);
-      toast.error('Erreur lors du backup');
+      toast.error(`Erreur lors de la sauvegarde : ${error.message}`);
     } finally {
       setIsBackingUp(false);
-      setBackupProgress(0);
+      setProgress(0);
     }
+  };
+
+  /**
+   * Recrée uniquement les enregistrements absents. Un enregistrement encore
+   * présent (même identifiant, ou même contenu après une restauration
+   * précédente) n'est ni modifié ni dupliqué.
+   */
+  const restoreBackup = async (backup) => {
+    const report = { created: 0, kept: 0, failed: 0, unreadable: [] };
+    const idMap = new Map();
+    const names = BACKUP_ENTITIES.filter(name => Array.isArray(backup.entities[name]));
+    const total = names.reduce((sum, name) => sum + backup.entities[name].length, 0);
+    let done = 0;
+
+    for (const name of names) {
+      const records = backup.entities[name];
+      if (records.length === 0) continue;
+
+      let existing;
+      try {
+        existing = await listAll(name);
+      } catch (e) {
+        // Sans savoir ce qui existe déjà, on créerait des doublons.
+        console.error(`Lecture de ${name} impossible:`, e);
+        report.unreadable.push(name);
+        report.failed += records.length;
+        done += records.length;
+        continue;
+      }
+      const existingIds = new Set(existing.map(record => record.id));
+      const existingContent = new Map(existing.map(r => [fingerprint(stripSystemFields(r)), r.id]));
+
+      for (const record of records) {
+        const data = remapIds(stripSystemFields(record), idMap);
+        const sameContentId = existingContent.get(fingerprint(data));
+        if (existingIds.has(record.id)) {
+          report.kept++;
+        } else if (sameContentId) {
+          if (record.id) idMap.set(record.id, sameContentId);
+          report.kept++;
+        } else {
+          try {
+            const created = await base44.entities[name].create(data);
+            if (record.id) idMap.set(record.id, created.id);
+            existingContent.set(fingerprint(data), created.id);
+            report.created++;
+          } catch (e) {
+            console.error(`Restauration ${name} ${record.id} refusée:`, e?.message);
+            report.failed++;
+          }
+        }
+        done++;
+        setProgress(Math.round((done / total) * 100));
+      }
+    }
+    return report;
   };
 
   const handleRestore = async (event) => {
     const file = event.target.files?.[0];
-    if (!file) return;
+    // Permet de resélectionner le même fichier ensuite.
+    event.target.value = '';
+    if (!file || isRestoring) return;
 
-    if (!confirm('ATTENTION: La restauration va écraser les données existantes. Continuer?')) {
+    let backup;
+    try {
+      backup = JSON.parse(await file.text());
+    } catch {
+      toast.error('Ce fichier n\'est pas une sauvegarde lisible');
+      return;
+    }
+    if (!backup?.version || !backup.entities || typeof backup.entities !== 'object') {
+      toast.error('Format de sauvegarde invalide');
       return;
     }
 
+    const count = BACKUP_ENTITIES.reduce((sum, name) => sum + (backup.entities[name]?.length || 0), 0);
+    if (!confirm(
+      `Cette sauvegarde contient ${count} enregistrements. Seuls ceux qui n'existent plus seront recréés ; `
+      + 'les données actuelles ne seront pas modifiées. Continuer ?'
+    )) return;
+
+    setIsRestoring(true);
+    setProgress(0);
+    setRestoreReport(null);
     try {
-      const content = await file.text();
-      const backup = JSON.parse(content);
-
-      if (!backup.version || !backup.entities) {
-        throw new Error('Format de backup invalide');
-      }
-
-      toast.info('Restauration en cours... Cette opération peut prendre plusieurs minutes.');
-
-      // Restaurer chaque entité
-      for (const [entityName, records] of Object.entries(backup.entities)) {
-        if (records.length === 0) continue;
-        
-        try {
-          const entity = base44.entities[entityName];
-          if (entity) {
-            // Créer les nouveaux enregistrements
-            for (const record of records) {
-              const { id, created_date, updated_date, created_by, ...data } = record;
-              await entity.create(data);
-            }
-          }
-        } catch (e) {
-          console.warn(`Erreur restauration ${entityName}:`, e);
-        }
-      }
-
-      toast.success('Restauration terminée');
+      const report = await restoreBackup(backup);
+      setRestoreReport(report);
+      recordAudit({
+        action: 'BACKUP_RESTORE',
+        target_entity: 'System',
+        details: `Restauration : ${report.created} recréés, ${report.kept} conservés, ${report.failed} échecs`
+      });
+      queryClient.invalidateQueries();
+      if (report.failed > 0) toast.warning(`Restauration incomplète : ${report.failed} échec(s)`);
+      else toast.success('Restauration terminée');
     } catch (error) {
       console.error('Restore error:', error);
-      toast.error('Erreur lors de la restauration: ' + error.message);
+      toast.error('Erreur lors de la restauration : ' + error.message);
+    } finally {
+      setIsRestoring(false);
+      setProgress(0);
     }
   };
+
+  if (!canExport) {
+    return (
+      <Card>
+        <CardContent className="p-6 text-sm text-muted-foreground">
+          Votre rôle ne permet pas d&apos;exporter les données du cabinet. Adressez-vous à un administrateur.
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <HardDrive className="w-5 h-5 text-blue-600" />
-          Sauvegarde automatique
+          Sauvegarde des données
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-6">
         {/* Statut dernière sauvegarde */}
         <div className="flex items-center justify-between p-4 bg-slate-50 rounded-lg">
           <div className="flex items-center gap-3">
-            {lastBackupInfo ? (
+            {isUpToDate ? (
               <CheckCircle2 className="w-8 h-8 text-green-500" />
             ) : (
               <AlertTriangle className="w-8 h-8 text-yellow-500" />
@@ -188,15 +331,20 @@ export default function AutoBackupService() {
               </p>
               {lastBackupInfo && (
                 <p className="text-sm text-muted-foreground">
-                  {formatDistanceToNow(new Date(lastBackupInfo.date), { addSuffix: true, locale: fr })}
+                  {formatDistanceToNow(lastBackupDate, { addSuffix: true, locale: fr })}
                   {' • '}{lastBackupInfo.recordCount} enregistrements
                   {' • '}{(lastBackupInfo.size / 1024).toFixed(1)} Ko
                 </p>
               )}
+              {lastBackupInfo?.missing?.length > 0 && (
+                <p className="text-sm text-orange-700">
+                  Incomplète, non lu : {lastBackupInfo.missing.join(', ')}
+                </p>
+              )}
             </div>
           </div>
-          <Badge variant={lastBackupInfo ? 'secondary' : 'destructive'}>
-            {lastBackupInfo ? 'OK' : 'Requis'}
+          <Badge variant={isUpToDate ? 'secondary' : 'destructive'}>
+            {isUpToDate ? 'OK' : !lastBackupInfo ? 'Requis' : isOverdue ? 'En retard' : 'Incomplète'}
           </Badge>
         </div>
 
@@ -204,17 +352,20 @@ export default function AutoBackupService() {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <Label>Sauvegarde automatique</Label>
-              <p className="text-sm text-muted-foreground">Rappel périodique pour effectuer une sauvegarde</p>
+              <Label htmlFor="backup-reminder">Signaler les retards</Label>
+              <p className="text-sm text-muted-foreground">
+                Affiche ici « En retard » passé le délai choisi. La sauvegarde reste manuelle.
+              </p>
             </div>
             <Switch
+              id="backup-reminder"
               checked={config.enabled}
               onCheckedChange={(checked) => setConfig({ ...config, enabled: checked })}
             />
           </div>
 
           <div className="flex items-center justify-between">
-            <Label>Fréquence des rappels</Label>
+            <Label>Fréquence conseillée</Label>
             <Select 
               value={config.frequency} 
               onValueChange={(value) => setConfig({ ...config, frequency: value })}
@@ -231,13 +382,23 @@ export default function AutoBackupService() {
         </div>
 
         {/* Progress bar pendant backup */}
-        {isBackingUp && (
+        {(isBackingUp || isRestoring) && (
           <div className="space-y-2">
             <div className="flex items-center gap-2">
               <Loader2 className="w-4 h-4 animate-spin" />
-              <span className="text-sm">Sauvegarde en cours...</span>
+              <span className="text-sm">
+                {isRestoring ? 'Restauration en cours, ne fermez pas cette page...' : 'Sauvegarde en cours...'}
+              </span>
             </div>
-            <Progress value={backupProgress} />
+            <Progress value={progress} />
+          </div>
+        )}
+
+        {restoreReport && (
+          <div role="status" className="p-3 text-sm rounded-lg border bg-slate-50">
+            {restoreReport.created} enregistrement(s) recréé(s), {restoreReport.kept} déjà présent(s),{' '}
+            {restoreReport.failed} échec(s).
+            {restoreReport.unreadable.length > 0 && ` Non restauré : ${restoreReport.unreadable.join(', ')}.`}
           </div>
         )}
 
@@ -245,7 +406,7 @@ export default function AutoBackupService() {
         <div className="flex gap-3">
           <Button 
             onClick={performBackup} 
-            disabled={isBackingUp}
+            disabled={isBackingUp || isRestoring}
             className="flex-1"
           >
             {isBackingUp ? (
@@ -256,28 +417,34 @@ export default function AutoBackupService() {
             Sauvegarder maintenant
           </Button>
           
-          <label>
-            <input
-              type="file"
-              accept=".json"
-              onChange={handleRestore}
-              className="hidden"
-            />
-            <Button variant="outline" asChild>
-              <span className="cursor-pointer">
+          {canRestore && (
+            <>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".json,application/json"
+                onChange={handleRestore}
+                className="hidden"
+                aria-label="Fichier de sauvegarde à restaurer"
+              />
+              <Button
+                variant="outline"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isBackingUp || isRestoring}
+              >
                 <RefreshCw className="w-4 h-4 mr-2" />
                 Restaurer
-              </span>
-            </Button>
-          </label>
+              </Button>
+            </>
+          )}
         </div>
 
         {/* Info stockage local */}
         <div className="text-xs text-muted-foreground p-3 bg-blue-50 rounded-lg">
           <p className="font-medium text-blue-800 mb-1">💡 Conseil sécurité</p>
           <p className="text-blue-700">
-            Conservez vos fichiers de backup sur un disque externe ou un service cloud sécurisé (Google Drive, OneDrive).
-            Pour une conformité RGPD optimale, chiffrez vos backups.
+            Le fichier contient des données de santé en clair : chiffrez-le et conservez-le sur un support protégé.
+            Il reprend uniquement les données accessibles à votre compte ; les fichiers joints y figurent sous forme de liens.
           </p>
         </div>
       </CardContent>

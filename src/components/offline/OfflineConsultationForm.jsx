@@ -20,8 +20,7 @@ import {
   Stethoscope,
   FileText,
   Pill,
-  AlertTriangle,
-  CheckCircle
+  AlertTriangle
 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { useOnlineStatus } from '../OfflineIndicator';

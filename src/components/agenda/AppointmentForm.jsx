@@ -12,17 +12,33 @@ import { format } from 'date-fns';
 import { cn } from "@/lib/utils";
 import { toast } from 'sonner';
 import { useI18n } from '../i18n/i18nContext';
+import {
+  DUREE_PAR_DEFAUT, decrireConflits, dureeRdv, getPatientDisplayName, getRdvPatientName,
+  heureEnMinutes, minutesEnHeure, trouverConflits
+} from './agendaUtils';
 
-export default function AppointmentForm({ appointment, patients, selectedSlot, onSave, onCancel }) {
+const DUREES = [10, 15, 20, 30, 45, 60, 90];
+
+// Prochain quart d'heure, sans déborder sur le lendemain.
+const heureParDefaut = () => {
+  const maintenant = heureEnMinutes(format(new Date(), 'HH:mm'));
+  return minutesEnHeure(Math.min(Math.ceil(maintenant / 15) * 15, 23 * 60 + 45));
+};
+
+export default function AppointmentForm({
+  appointment, patients, selectedSlot, onSave, onCancel,
+  praticiens = [], praticienParDefaut = '', rendezVous = [], slots = []
+}) {
   const { t } = useI18n();
   const [formData, setFormData] = useState({
     patient_id: '',
     date: '',
     heure_debut: '',
+    duree_estimee: DUREE_PAR_DEFAUT,
     type_consultation: 'Consultation',
     motif: '',
     statut: 'Planifié',
-    medecin_assigne: '',
+    medecin_assigne: praticienParDefaut,
   });
   const [isSaving, setIsSaving] = useState(false);
   const [openPatientSelector, setOpenPatientSelector] = useState(false);
@@ -32,7 +48,8 @@ export default function AppointmentForm({ appointment, patients, selectedSlot, o
       setFormData({
         patient_id: appointment.patient_id || '',
         date: appointment.date || '',
-        heure_debut: appointment.heure_debut || '',
+        heure_debut: appointment.heure_debut?.slice(0, 5) || '',
+        duree_estimee: dureeRdv(appointment),
         type_consultation: appointment.type_consultation || 'Consultation',
         motif: appointment.motif || '',
         statut: appointment.statut || 'Planifié',
@@ -42,34 +59,67 @@ export default function AppointmentForm({ appointment, patients, selectedSlot, o
       setFormData(prev => ({
         ...prev,
         date: selectedSlot.date || format(new Date(), 'yyyy-MM-dd'),
-        heure_debut: selectedSlot.time || format(new Date(), 'HH:mm')
+        heure_debut: selectedSlot.time || heureParDefaut()
       }));
     }
   }, [appointment, selectedSlot]);
 
+  // Réservation en ligne : le patient est décrit par son nom, sans dossier lié.
+  const sansDossier = !!appointment && !appointment.patient_id && !!(appointment.patient_nom || appointment.patient_prenom);
+  const debutMinutes = heureEnMinutes(formData.heure_debut);
+  const finMinutes = debutMinutes === null ? null : debutMinutes + Number(formData.duree_estimee);
+  const depasseMinuit = finMinutes !== null && finMinutes >= 24 * 60;
+
+  const conflits = decrireConflits(
+    trouverConflits({ ...formData, heure_fin: undefined, id: appointment?.id }, rendezVous, slots),
+    patients
+  );
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!formData.patient_id || !formData.date || !formData.heure_debut) {
+    if (isSaving) return;
+    if ((!formData.patient_id && !sansDossier) || !formData.date || !formData.heure_debut) {
       toast.error(t('toast.error.requiredFields'));
       return;
     }
+    if (depasseMinuit) {
+      toast.error('Le rendez-vous doit se terminer avant minuit.');
+      return;
+    }
+    if (conflits && !confirm(`Ce rendez-vous chevauche : ${conflits}.\nL'enregistrer quand même ?`)) return;
+
+    const data = { ...formData, heure_fin: minutesEnHeure(finMinutes) };
+    if (!data.patient_id) delete data.patient_id;
+    if (!data.medecin_assigne) delete data.medecin_assigne;
     setIsSaving(true);
-    await onSave(formData);
-    setIsSaving(false);
+    try {
+      await onSave(data);
+    } finally {
+      setIsSaving(false);
+    }
   };
-  
-  const getPatientName = (patientId) => {
-      const patient = patients.find(p => p.id === patientId);
-      if (!patient) return t('agenda.selectPatient');
-      const officialName = patient.name?.find(n => n.use === 'official') || {};
-      return `${(officialName.given || []).join(' ')} ${officialName.family || ''}`.trim();
-  }
+
+  const nomPatientChoisi = () => {
+    const patient = patients.find(p => p.id === formData.patient_id);
+    if (patient) return getPatientDisplayName(patient) || 'Patient sans nom';
+    if (sansDossier) return `${getRdvPatientName(appointment)} (sans dossier lié)`;
+    return t('agenda.selectPatient');
+  };
+
+  const dureesProposees = DUREES.includes(formData.duree_estimee)
+    ? DUREES
+    : [...DUREES, formData.duree_estimee].sort((a, b) => a - b);
+
+  // Conserve la valeur actuelle même si le praticien n'est pas dans la liste accessible.
+  const praticiensProposes = formData.medecin_assigne && !praticiens.some(p => p.email === formData.medecin_assigne)
+    ? [...praticiens, { email: formData.medecin_assigne, full_name: formData.medecin_assigne }]
+    : praticiens;
 
   return (
     <Card className="border-0 shadow-none">
       <CardHeader className="flex flex-row items-center justify-between">
         <CardTitle>{appointment ? t('agenda.editAppointment') : t('agenda.newAppointment')}</CardTitle>
-        <Button variant="ghost" size="icon" onClick={onCancel}>
+        <Button variant="ghost" size="icon" onClick={onCancel} aria-label="Fermer">
           <X className="w-5 h-5" />
         </Button>
       </CardHeader>
@@ -85,7 +135,7 @@ export default function AppointmentForm({ appointment, patients, selectedSlot, o
                   aria-expanded={openPatientSelector}
                   className="w-full justify-between"
                 >
-                  {getPatientName(formData.patient_id)}
+                  <span className="truncate">{nomPatientChoisi()}</span>
                   <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                 </Button>
               </PopoverTrigger>
@@ -95,12 +145,11 @@ export default function AppointmentForm({ appointment, patients, selectedSlot, o
                   <CommandEmpty>{t('dashboard.noResults')}</CommandEmpty>
                   <CommandGroup className="max-h-60 overflow-y-auto">
                     {patients.map((patient) => {
-                      const officialName = patient.name?.find(n => n.use === 'official') || {};
-                      const fullName = `${(officialName.given || []).join(' ')} ${officialName.family}`;
+                      const fullName = getPatientDisplayName(patient) || 'Patient sans nom';
                       return (
                         <CommandItem
                           key={patient.id}
-                          value={fullName}
+                          value={`${fullName} ${patient.id}`}
                           onSelect={() => {
                             setFormData(prev => ({ ...prev, patient_id: patient.id }));
                             setOpenPatientSelector(false);
@@ -113,6 +162,11 @@ export default function AppointmentForm({ appointment, patients, selectedSlot, o
                             )}
                           />
                           {fullName}
+                          {patient.birthDate && (
+                            <span className="ml-auto text-xs text-muted-foreground">
+                              {patient.birthDate.split('-').reverse().join('/')}
+                            </span>
+                          )}
                         </CommandItem>
                       );
                     })}
@@ -121,16 +175,32 @@ export default function AppointmentForm({ appointment, patients, selectedSlot, o
               </PopoverContent>
             </Popover>
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-3 gap-4">
             <div>
-              <Label>{t('common.date')}</Label>
-              <Input type="date" value={formData.date} onChange={(e) => setFormData({...formData, date: e.target.value})} />
+              <Label htmlFor="rdv-date">{t('common.date')}</Label>
+              <Input id="rdv-date" type="date" value={formData.date} onChange={(e) => setFormData({...formData, date: e.target.value})} />
             </div>
             <div>
-              <Label>{t('common.time')}</Label>
-              <Input type="time" value={formData.heure_debut} onChange={(e) => setFormData({...formData, heure_debut: e.target.value})} step="900" />
+              <Label htmlFor="rdv-heure">{t('common.time')}</Label>
+              <Input id="rdv-heure" type="time" value={formData.heure_debut} onChange={(e) => setFormData({...formData, heure_debut: e.target.value})} />
+            </div>
+            <div>
+              <Label>Durée</Label>
+              <Select value={String(formData.duree_estimee)} onValueChange={(value) => setFormData({...formData, duree_estimee: Number(value)})}>
+                <SelectTrigger aria-label="Durée"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {dureesProposees.map(duree => (
+                    <SelectItem key={duree} value={String(duree)}>{duree} min</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
+          {conflits && (
+            <p role="alert" className="text-sm rounded-md border border-orange-300 bg-orange-50 text-orange-900 p-2">
+              Chevauchement avec : {conflits}
+            </p>
+          )}
           <div>
             <Label>{t('agenda.type')}</Label>
             <Select value={formData.type_consultation} onValueChange={(value) => setFormData({...formData, type_consultation: value})}>
@@ -162,12 +232,23 @@ export default function AppointmentForm({ appointment, patients, selectedSlot, o
             </div>
             <div>
               <Label>Praticien assigné</Label>
-              <Input 
-                type="text" 
-                value={formData.medecin_assigne || ''} 
-                onChange={(e) => setFormData({...formData, medecin_assigne: e.target.value})} 
-                placeholder="Email du praticien"
-              />
+              {praticiensProposes.length > 0 ? (
+                <Select value={formData.medecin_assigne || undefined} onValueChange={(value) => setFormData({...formData, medecin_assigne: value})}>
+                  <SelectTrigger><SelectValue placeholder="Choisir un praticien" /></SelectTrigger>
+                  <SelectContent>
+                    {praticiensProposes.map(p => (
+                      <SelectItem key={p.email} value={p.email}>{p.full_name || p.email}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <Input
+                  type="email"
+                  value={formData.medecin_assigne || ''}
+                  onChange={(e) => setFormData({...formData, medecin_assigne: e.target.value})}
+                  placeholder="Email du praticien"
+                />
+              )}
             </div>
           </div>
           <div>

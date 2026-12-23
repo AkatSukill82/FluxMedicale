@@ -36,8 +36,19 @@ export function handleError(error, context = '') {
   
   let message = ERROR_MESSAGES.default;
   
+  // Le code HTTP est plus fiable que le texte du message
+  const byStatus = {
+    400: ERROR_MESSAGES.validation,
+    401: ERROR_MESSAGES.Unauthorized,
+    403: ERROR_MESSAGES.Forbidden,
+    404: ERROR_MESSAGES.not_found,
+    422: ERROR_MESSAGES.validation
+  }[error?.status ?? error?.response?.status];
+
   // Identifier le type d'erreur
-  if (error.message) {
+  if (byStatus) {
+    message = byStatus;
+  } else if (error?.message) {
     const errorMsg = error.message.toLowerCase();
     
     for (const [key, value] of Object.entries(ERROR_MESSAGES)) {

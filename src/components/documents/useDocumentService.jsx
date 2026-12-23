@@ -1,6 +1,5 @@
+import { base44 } from '@/api/base44Client';
 import { useState, useCallback } from 'react';
-import { Document } from '@/entities/Document';
-import { TimelineEvent } from '@/entities/TimelineEvent';
 import { recordAudit } from '@/lib/auditLog';
 
 export const useDocumentService = (currentUser, patient) => {
@@ -49,7 +48,7 @@ export const useDocumentService = (currentUser, patient) => {
     setError(null);
 
     try {
-      const doc = await Document.create({
+      const doc = await base44.entities.Document.create({
         ...documentData,
         patient_id: patient.id,
         created_by: currentUser.email,
@@ -57,7 +56,7 @@ export const useDocumentService = (currentUser, patient) => {
       });
 
       // Timeline event
-      await TimelineEvent.create({
+      await base44.entities.TimelineEvent.create({
         patient_id: patient.id,
         event_type: 'DOCUMENT',
         event_date: new Date().toISOString(),
@@ -107,7 +106,7 @@ export const useDocumentService = (currentUser, patient) => {
         qes_compliant: true
       };
 
-      await Document.update(documentId, {
+      await base44.entities.Document.update(documentId, {
         status: 'SIGNED',
         signature
       });
@@ -146,7 +145,7 @@ export const useDocumentService = (currentUser, patient) => {
         throw new Error('Erreur eHealthBox: Destinataire introuvable');
       }
 
-      await Document.update(documentId, {
+      await base44.entities.Document.update(documentId, {
         status: 'SENT',
         recipient,
         sent_via: 'EHEALTHBOX',
@@ -181,7 +180,7 @@ export const useDocumentService = (currentUser, patient) => {
     try {
       await new Promise(resolve => setTimeout(resolve, 1800));
 
-      await Document.update(documentId, {
+      await base44.entities.Document.update(documentId, {
         status: 'SENT',
         sent_via: 'MULTEMEDIATT',
         sent_at: new Date().toISOString()
@@ -215,7 +214,7 @@ export const useDocumentService = (currentUser, patient) => {
     
     const pdfUrl = `https://example.com/documents/${documentId}.pdf`;
     
-    await Document.update(documentId, {
+    await base44.entities.Document.update(documentId, {
       file_ref_pdf: pdfUrl
     });
 

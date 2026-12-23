@@ -5,8 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
-import { Search, Pill, Plus, AlertCircle, ArrowRight, Filter, X, Sparkles, Clock } from 'lucide-react';
-import { createPageUrl } from '@/utils';
+import { Search, Pill, Plus, AlertCircle, ArrowRight, Filter, X, Sparkles, Clock, Loader2 } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 // Synonymes et alternatives DCI courantes
@@ -57,13 +56,15 @@ export default function MedicationSearch({ onSelect, selectedMedications = [], s
 
   // Charger les recherches récentes
   useEffect(() => {
-    const saved = localStorage.getItem('recent_drug_searches');
-    if (saved) {
-      setRecentSearches(JSON.parse(saved).slice(0, 5));
+    try {
+      const saved = JSON.parse(localStorage.getItem('recent_drug_searches') || '[]');
+      if (Array.isArray(saved)) setRecentSearches(saved.filter(s => typeof s === 'string').slice(0, 5));
+    } catch {
+      // Historique illisible : simple confort, on l'ignore
     }
   }, []);
 
-  const { data: drugs = [] } = useQuery({
+  const { data: drugs = [], isLoading, isError, refetch } = useQuery({
     queryKey: ['drugs'],
     queryFn: () => base44.entities.Drug.list('-created_date', 2000)
   });
@@ -103,7 +104,7 @@ export default function MedicationSearch({ onSelect, selectedMedications = [], s
         const productName = drug.product_name?.toLowerCase() || '';
         const substanceName = drug.substance_name?.toLowerCase() || '';
         const atcCode = drug.atc_code?.toLowerCase() || '';
-        const cnk = drug.cnk?.toLowerCase() || '';
+        const cnk = String(drug.cnk || '').toLowerCase();
         
         // Score exact match (highest priority)
         if (productName === term) score += 100;
@@ -150,7 +151,11 @@ export default function MedicationSearch({ onSelect, selectedMedications = [], s
     // Sauvegarder dans les recherches récentes
     const newRecent = [drug.product_name, ...recentSearches.filter(r => r !== drug.product_name)].slice(0, 5);
     setRecentSearches(newRecent);
-    localStorage.setItem('recent_drug_searches', JSON.stringify(newRecent));
+    try {
+      localStorage.setItem('recent_drug_searches', JSON.stringify(newRecent));
+    } catch {
+      // Stockage indisponible : sans conséquence sur la sélection
+    }
     
     setSearchTerm('');
     setShowResults(false);
@@ -167,6 +172,26 @@ export default function MedicationSearch({ onSelect, selectedMedications = [], s
 
   const hasActiveFilters = filterForm !== 'all' || filterRoute !== 'all';
 
+  if (isLoading) {
+    return (
+      <Card className="p-6 flex items-center justify-center gap-2 text-sm text-muted-foreground">
+        <Loader2 className="w-5 h-5 animate-spin" />
+        Chargement des médicaments…
+      </Card>
+    );
+  }
+
+  if (isError) {
+    return (
+      <Card className="p-6 bg-red-50 border-2 border-red-300">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-sm text-red-900">La base des médicaments n'a pas pu être chargée.</p>
+          <Button variant="outline" size="sm" onClick={() => refetch()}>Réessayer</Button>
+        </div>
+      </Card>
+    );
+  }
+
   // Alerte si base vide
   if (drugs.length === 0) {
     return (
@@ -180,7 +205,7 @@ export default function MedicationSearch({ onSelect, selectedMedications = [], s
             </p>
             <Button
               disabled
-              title="L'import du referentiel est une operation d'administration"
+              title="L'import du référentiel est une opération d'administration"
               className="bg-orange-600 hover:bg-orange-700"
             >
               <ArrowRight className="w-4 h-4 mr-2" />
@@ -207,6 +232,8 @@ export default function MedicationSearch({ onSelect, selectedMedications = [], s
           />
           {searchTerm && (
             <button
+              type="button"
+              aria-label="Effacer la recherche"
               onClick={() => setSearchTerm('')}
               className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
             >
@@ -217,6 +244,8 @@ export default function MedicationSearch({ onSelect, selectedMedications = [], s
         <Button
           variant={showFilters ? "default" : "outline"}
           size="icon"
+          aria-label="Filtres de recherche"
+          aria-expanded={showFilters}
           onClick={() => setShowFilters(!showFilters)}
           className={hasActiveFilters ? "bg-blue-600 text-white" : ""}
         >

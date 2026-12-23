@@ -116,8 +116,9 @@ export default function AccessibilitySettings() {
               Ajustez les options ci-dessus pour personnaliser l'affichage.
             </p>
             <div className="mt-4 flex gap-2">
-              <Button size="sm">Bouton principal</Button>
-              <Button size="sm" variant="outline">Bouton secondaire</Button>
+              {/* Aperçu seulement : ce ne sont pas de vrais boutons. */}
+              <Button asChild size="sm" className="pointer-events-none"><span>Bouton principal</span></Button>
+              <Button asChild size="sm" variant="outline" className="pointer-events-none"><span>Bouton secondaire</span></Button>
             </div>
           </div>
         </CardContent>

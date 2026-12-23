@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { addDays, brusselsDate, daysBetween } from '../../shared/brussels.ts';
 
 // Génère les notifications automatiques : rappels RDV, prescriptions à
 // renouveler, résultats labo non lus, prochaines doses de vaccin.
@@ -16,36 +17,38 @@ export default async function (req) {
     }
 
     const db = base44.asServiceRole.entities;
-    const today = new Date();
-    const todayStr = today.toISOString().split('T')[0];
-    const tomorrow = new Date(today);
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    const tomorrowStr = tomorrow.toISOString().split('T')[0];
-    const in7 = new Date(today);
-    in7.setDate(in7.getDate() + 7);
-    const in7Str = in7.toISOString().split('T')[0];
+    // Dates du cabinet : à 0 h 30 en Belgique, le serveur UTC est encore la veille.
+    const todayStr = brusselsDate();
+    const tomorrowStr = addDays(todayStr, 1);
+    const in7Str = addDays(todayStr, 7);
 
     const results = { rdvReminders: 0, prescriptionAlerts: 0, vaccinationAlerts: 0, labAlerts: 0 };
 
     const [rdvs, prescriptions, labs, vaccinations] = await Promise.all([
-      db.RendezVous.filter({ date: { $in: [todayStr, tomorrowStr] }, statut: { $in: ['Planifié', 'Confirmé'] } }),
-      db.Prescription.filter({ is_recurring: true, tracking_status: 'ACTIVE', next_renewal_date: { $lte: in7Str } }),
-      db.LabResult.filter({ status: { $in: ['complete', 'partial'] } }),
-      db.Vaccination.filter({ next_dose_date: { $gte: todayStr, $lte: in7Str } }),
+      db.RendezVous.filter({ date: { $in: [todayStr, tomorrowStr] }, statut: { $in: ['Planifié', 'Confirmé'] } }, '-created_date', 1000),
+      db.Prescription.filter({ is_recurring: true, tracking_status: 'ACTIVE', next_renewal_date: { $lte: in7Str } }, '-created_date', 1000),
+      db.LabResult.filter({ status: { $in: ['complete', 'partial'] } }, '-created_date', 1000),
+      db.Vaccination.filter({ next_dose_date: { $gte: todayStr, $lte: in7Str } }, '-created_date', 1000),
     ]);
     const unreadLabs = labs.filter((l) => !l.read_by);
 
     // Notifications déjà créées pour ces éléments (une seule requête)
     const relatedIds = [...rdvs, ...prescriptions, ...unreadLabs, ...vaccinations].map((r) => r.id);
     const existing = relatedIds.length
-      ? await db.Notification.filter({ related_entity_id: { $in: relatedIds } })
+      ? await db.Notification.filter({ related_entity_id: { $in: relatedIds } }, '-created_date', 1000)
       : [];
     const already = new Set(existing.map((n) => `${n.related_entity_type}:${n.related_entity_id}`));
+
+    // Une prescription récurrente revient à chaque échéance : seule une alerte
+    // créée dans la fenêtre de l'échéance en cours compte comme déjà envoyée.
+    const renewalNotified = (p) => existing.some((n) => n.related_entity_type === 'Prescription'
+      && n.related_entity_id === p.id
+      && brusselsDate(new Date(n.created_date)) >= addDays(String(p.next_renewal_date).slice(0, 10), -7));
 
     // Patients concernés (une seule requête)
     const patientIds = [...new Set([...rdvs, ...prescriptions, ...unreadLabs, ...vaccinations]
       .map((r) => r.patient_id).filter(Boolean))];
-    const patients = patientIds.length ? await db.Patient.filter({ id: { $in: patientIds } }) : [];
+    const patients = patientIds.length ? await db.Patient.filter({ id: { $in: patientIds } }, '-created_date', 1000) : [];
     const byId = new Map(patients.map((p) => [p.id, p]));
 
     const toCreate = [];
@@ -69,15 +72,16 @@ export default async function (req) {
     }
 
     for (const p of prescriptions) {
-      if (!p.medecin_email || already.has(`Prescription:${p.id}`)) continue;
+      if (!p.medecin_email || renewalNotified(p)) continue;
       const name = patientName(byId.get(p.patient_id));
-      const daysUntil = Math.ceil((new Date(p.next_renewal_date) - today) / 86400000);
+      const daysUntil = daysBetween(todayStr, String(p.next_renewal_date).slice(0, 10));
       toCreate.push({
         recipient_email: p.medecin_email,
         type: 'prescription_renewal',
         priority: daysUntil <= 3 ? 'urgent' : daysUntil <= 5 ? 'high' : 'normal',
         title: 'Prescription à renouveler',
-        message: daysUntil < 0 ? `${name} - Renouvellement en retard` : `${name} - Renouvellement dans ${daysUntil} jour(s)`,
+        message: daysUntil < 0 ? `${name} - Renouvellement en retard`
+          : daysUntil === 0 ? `${name} - Renouvellement aujourd'hui` : `${name} - Renouvellement dans ${daysUntil} jour(s)`,
         link: `Patients?patient=${p.patient_id}`,
         related_entity_type: 'Prescription', related_entity_id: p.id,
         patient_id: p.patient_id, patient_name: name, action_required: true,

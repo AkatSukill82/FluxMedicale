@@ -78,16 +78,18 @@ export function validateActsCompatibility(selectedActs, newAct) {
   // Rule 2: Check visit + consultation conflicts
   const visitConsult = INCOMPATIBILITY_RULES.VISIT_AND_CONSULTATION.incompatible_pairs;
   visitConsult.forEach(pair => {
-    if (pair.codes.includes(newAct.code)) {
-      const hasConflict = selectedActs.some(act => pair.conflicts.includes(act.code));
-      if (hasConflict) {
-        errors.push({
-          rule: 'VISIT_AND_CONSULTATION',
-          message: INCOMPATIBILITY_RULES.VISIT_AND_CONSULTATION.message,
-          severity: 'error',
-          conflictingCodes: selectedActs.filter(act => pair.conflicts.includes(act.code)).map(a => a.code)
-        });
-      }
+    // Règle symétrique : l'ordre d'encodage des deux actes ne change rien.
+    const opposite = pair.codes.includes(newAct.code) ? pair.conflicts
+      : pair.conflicts.includes(newAct.code) ? pair.codes
+      : [];
+    const conflicting = selectedActs.filter(act => opposite.includes(act.code));
+    if (conflicting.length > 0) {
+      errors.push({
+        rule: 'VISIT_AND_CONSULTATION',
+        message: INCOMPATIBILITY_RULES.VISIT_AND_CONSULTATION.message,
+        severity: 'error',
+        conflictingCodes: conflicting.map(a => a.code)
+      });
     }
   });
 

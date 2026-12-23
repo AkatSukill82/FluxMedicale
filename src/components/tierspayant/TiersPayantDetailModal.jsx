@@ -12,7 +12,6 @@ import {
   Send,
   CheckCircle,
   XCircle,
-  Clock,
   AlertTriangle,
   Euro,
   User,
@@ -20,8 +19,9 @@ import {
   Calendar,
   Download
 } from 'lucide-react';
-import { format } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { toast } from 'sonner';
+import { formatDateSafe } from '@/components/facturation/invoiceUtils';
+import { downloadFacturePdf, formatEuros } from './tiersPayantUtils';
 
 const STATUT_CONFIG = {
   brouillon: { label: 'Brouillon', color: 'bg-slate-100 text-slate-800', icon: FileText },
@@ -85,21 +85,21 @@ export default function TiersPayantDetailModal({ facture, isOpen, onClose }) {
               <Calendar className="w-4 h-4 mx-auto mb-1 text-muted-foreground" />
               <p className="text-xs text-muted-foreground">Date soins</p>
               <p className="font-medium">
-                {facture.date_soins ? format(new Date(facture.date_soins), 'dd/MM/yyyy', { locale: fr }) : '-'}
+                {formatDateSafe(facture.date_soins)}
               </p>
             </div>
             <div className="text-center p-3 bg-slate-50 rounded">
               <Send className="w-4 h-4 mx-auto mb-1 text-muted-foreground" />
               <p className="text-xs text-muted-foreground">Date envoi</p>
               <p className="font-medium">
-                {facture.date_envoi ? format(new Date(facture.date_envoi), 'dd/MM/yyyy', { locale: fr }) : '-'}
+                {formatDateSafe(facture.date_envoi)}
               </p>
             </div>
             <div className="text-center p-3 bg-slate-50 rounded">
               <Euro className="w-4 h-4 mx-auto mb-1 text-muted-foreground" />
               <p className="text-xs text-muted-foreground">Date paiement</p>
               <p className="font-medium">
-                {facture.date_paiement ? format(new Date(facture.date_paiement), 'dd/MM/yyyy', { locale: fr }) : '-'}
+                {formatDateSafe(facture.date_paiement)}
               </p>
             </div>
           </div>
@@ -123,9 +123,9 @@ export default function TiersPayantDetailModal({ facture, isOpen, onClose }) {
                     <tr key={idx} className="border-t">
                       <td className="p-2 font-mono">{prest.code_nomenclature || '-'}</td>
                       <td className="p-2">{prest.libelle || '-'}</td>
-                      <td className="p-2 text-right">{prest.honoraire?.toFixed(2)} €</td>
-                      <td className="p-2 text-right text-green-700">{prest.remboursement_inami?.toFixed(2)} €</td>
-                      <td className="p-2 text-right">{prest.ticket_moderateur?.toFixed(2)} €</td>
+                      <td className="p-2 text-right">{formatEuros(prest.honoraire)}</td>
+                      <td className="p-2 text-right text-green-700">{formatEuros(prest.remboursement_inami)}</td>
+                      <td className="p-2 text-right">{formatEuros(prest.ticket_moderateur)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -138,35 +138,42 @@ export default function TiersPayantDetailModal({ facture, isOpen, onClose }) {
             <h4 className="font-semibold text-blue-900 mb-3">Récapitulatif financier</h4>
             <div className="grid grid-cols-2 gap-2 text-sm">
               <div>Total honoraires:</div>
-              <div className="text-right font-medium">{facture.montant_total_honoraires?.toFixed(2)} €</div>
+              <div className="text-right font-medium">{formatEuros(facture.montant_total_honoraires)}</div>
               
               <div>Remboursement INAMI:</div>
-              <div className="text-right font-medium text-green-700">{facture.montant_remboursement_inami?.toFixed(2)} €</div>
+              <div className="text-right font-medium text-green-700">{formatEuros(facture.montant_remboursement_inami)}</div>
               
               <div>Ticket modérateur:</div>
-              <div className="text-right">{facture.montant_ticket_moderateur?.toFixed(2)} €</div>
+              <div className="text-right">{formatEuros(facture.montant_ticket_moderateur)}</div>
+
+              {facture.montant_supplement > 0 && (
+                <>
+                  <div>Supplément (patient):</div>
+                  <div className="text-right">{formatEuros(facture.montant_supplement)}</div>
+                </>
+              )}
               
               <div className="border-t pt-2 font-semibold">À recevoir mutuelle:</div>
               <div className="border-t pt-2 text-right font-bold text-blue-700">
-                {facture.montant_a_recevoir_mutuelle?.toFixed(2)} €
+                {formatEuros(facture.montant_a_recevoir_mutuelle)}
               </div>
               
-              {facture.montant_paye !== undefined && (
+              {facture.montant_paye > 0 && (
                 <>
                   <div className="font-semibold text-emerald-700">Montant reçu:</div>
                   <div className="text-right font-bold text-emerald-700">
-                    {facture.montant_paye?.toFixed(2)} €
+                    {formatEuros(facture.montant_paye)}
                   </div>
                 </>
               )}
               
-              {facture.ecart_paiement && facture.ecart_paiement !== 0 && (
+              {!!facture.ecart_paiement && (
                 <>
                   <div className={facture.ecart_paiement < 0 ? 'text-red-600' : 'text-orange-600'}>
                     Écart:
                   </div>
                   <div className={`text-right font-bold ${facture.ecart_paiement < 0 ? 'text-red-600' : 'text-orange-600'}`}>
-                    {facture.ecart_paiement > 0 ? '+' : ''}{facture.ecart_paiement?.toFixed(2)} €
+                    {facture.ecart_paiement > 0 ? '+' : ''}{formatEuros(facture.ecart_paiement)}
                   </div>
                 </>
               )}
@@ -191,13 +198,17 @@ export default function TiersPayantDetailModal({ facture, isOpen, onClose }) {
           {facture.notes && (
             <div className="p-3 bg-slate-50 rounded-lg">
               <h4 className="font-medium text-sm mb-1">Notes</h4>
-              <p className="text-sm text-muted-foreground">{facture.notes}</p>
+              <p className="text-sm text-muted-foreground whitespace-pre-line">{facture.notes}</p>
             </div>
           )}
 
           {/* Actions */}
           <div className="flex justify-end gap-2 pt-4 border-t">
-            <Button variant="outline">
+            <Button
+              variant="outline"
+              onClick={() => downloadFacturePdf(facture).catch((error) =>
+                toast.error('Le PDF n\'a pas pu être généré', { description: error.message }))}
+            >
               <Download className="w-4 h-4 mr-2" />
               Télécharger PDF
             </Button>

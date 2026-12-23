@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -9,9 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { Calendar } from '@/components/ui/calendar';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import {
   Phone,
@@ -19,14 +17,12 @@ import {
   Calendar as CalendarIcon,
   Clock,
   MapPin,
-  User,
   AlertTriangle,
   CheckCircle,
   PhoneCall,
   Home,
   Building,
   Ambulance,
-  Send,
   History,
   Users,
   Search,
@@ -37,9 +33,10 @@ import {
   TrendingUp,
   X
 } from 'lucide-react';
-import { format, isToday, isFuture, isPast, startOfDay, endOfDay, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, isSameDay, addMonths, subMonths, getDay } from 'date-fns';
+import { format, isToday, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, isSameDay, addMonths, subDays, subMonths, getDay, startOfDay, endOfDay, isValid } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { toast } from 'sonner';
+import { handleError } from '../utils/ErrorHandler';
 
 const GARDE_TYPES = {
   semaine_nuit: { label: 'Semaine nuit', color: 'bg-blue-100 text-blue-700', hours: '20h-8h' },
@@ -54,6 +51,32 @@ const URGENCE_LEVELS = {
   moyenne: { label: 'Moyenne', color: 'bg-yellow-100 text-yellow-700', icon: Clock },
   haute: { label: 'Haute', color: 'bg-orange-100 text-orange-700', icon: AlertTriangle },
   vitale: { label: 'Vitale', color: 'bg-red-100 text-red-700', icon: Ambulance }
+};
+
+const TYPE_INCONNU = { label: 'Garde', color: 'bg-slate-100 text-slate-700', hours: '' };
+const typeGarde = (garde) => GARDE_TYPES[garde?.type_garde] || TYPE_INCONNU;
+
+// Une garde annulée ou reprise par un confrère n'est plus à assurer.
+const estActive = (garde) => !['annulee', 'remplacee'].includes(garde.status);
+
+const formatDate = (valeur, modele) => {
+  const date = new Date(valeur || NaN);
+  return isValid(date) ? format(date, modele, { locale: fr }) : '--';
+};
+
+/** Une garde de nuit ou de week-end couvre plusieurs jours du calendrier. */
+const couvreLeJour = (garde, jour) =>
+  new Date(garde.date_debut) <= endOfDay(jour) && new Date(garde.date_fin) > startOfDay(jour);
+
+const debutPeriode = (periode) => {
+  const maintenant = new Date();
+  switch (periode) {
+    case 'week': return subDays(maintenant, 7);
+    case 'month': return subDays(maintenant, 30);
+    case 'quarter': return subMonths(maintenant, 3);
+    case 'year': return subMonths(maintenant, 12);
+    default: return null;
+  }
 };
 
 export default function GardeManager() {
@@ -91,20 +114,28 @@ export default function GardeManager() {
   });
 
   // Charger les gardes
-  const { data: gardes = [], isLoading } = useQuery({
+  const { data: gardes = [], isLoading, isError, refetch } = useQuery({
     queryKey: ['gardes'],
-    queryFn: () => base44.entities.GardeService.list('-date_debut', 100)
+    queryFn: () => base44.entities.GardeService.list('-date_debut')
   });
+
+  const finAvantDebut = !!newGarde.date_debut && !!newGarde.date_fin
+    && new Date(newGarde.date_fin) <= new Date(newGarde.date_debut);
 
   // Créer une garde
   const createGardeMutation = useMutation({
     mutationFn: async (data) => {
       return base44.entities.GardeService.create({
-        ...data,
+        type_garde: data.type_garde,
+        // Le champ datetime-local est en heure locale : on enregistre l'instant exact.
+        date_debut: new Date(data.date_debut).toISOString(),
+        date_fin: new Date(data.date_fin).toISOString(),
+        zone_garde: data.zone_garde.trim() || undefined,
+        cercle_nom: data.cercle_nom.trim() || undefined,
         medecin_email: currentUser.email,
-        medecin_nom: currentUser.full_name,
-        medecin_nihii: currentUser.numero_inami,
-        medecin_telephone: currentUser.telephone_cabinet,
+        medecin_nom: currentUser.full_name || undefined,
+        medecin_nihii: currentUser.numero_inami || undefined,
+        medecin_telephone: currentUser.telephone_cabinet || undefined,
         status: 'planifiee'
       });
     },
@@ -113,13 +144,24 @@ export default function GardeManager() {
       toast.success('Garde planifiée');
       setShowNewGarde(false);
       setNewGarde({ type_garde: 'semaine_nuit', date_debut: '', date_fin: '', zone_garde: '', cercle_nom: '' });
-    }
+    },
+    onError: (error) => handleError(error, 'Planification de la garde')
+  });
+
+  const annulerGardeMutation = useMutation({
+    mutationFn: (gardeId) => base44.entities.GardeService.update(gardeId, { status: 'annulee' }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['gardes'] });
+      toast.success('Garde annulée');
+    },
+    onError: (error) => handleError(error, 'Annulation de la garde')
   });
 
   // Ajouter un appel
   const addAppelMutation = useMutation({
     mutationFn: async ({ gardeId, appel }) => {
-      const garde = gardes.find(g => g.id === gardeId);
+      // Relecture : la liste en mémoire peut dater, et l'écriture remplace tous les appels.
+      const garde = await base44.entities.GardeService.get(gardeId);
       const newAppels = [...(garde.appels || []), {
         ...appel,
         heure: new Date().toISOString()
@@ -140,23 +182,27 @@ export default function GardeManager() {
       toast.success('Appel enregistré');
       setShowNewAppel(false);
       setNewAppel({ patient_nom: '', motif: '', urgence_level: 'moyenne', action: 'conseil_tel', notes: '' });
-    }
+    },
+    onError: (error) => handleError(error, "Enregistrement de l'appel")
   });
 
-  // Garde en cours
-  const gardeEnCours = gardes.find(g => {
+  // Gardes en cours : la mienne passe avant celle d'un confrère.
+  const gardesEnCours = gardes.filter(g => {
     const now = new Date();
-    return new Date(g.date_debut) <= now && new Date(g.date_fin) >= now && g.status !== 'annulee';
+    return new Date(g.date_debut) <= now && new Date(g.date_fin) >= now && estActive(g);
   });
+  const estAMoi = (g) => !!currentUser?.email && [g.medecin_email, g.remplacant_email].includes(currentUser.email);
+  const gardeEnCours = gardesEnCours.find(estAMoi) || gardesEnCours[0];
 
-  // Prochaines gardes
+  // Prochaines gardes, la plus proche en premier
   const prochainesGardes = gardes
-    .filter(g => new Date(g.date_debut) > new Date() && g.status === 'planifiee')
-    .slice(0, 5);
+    .filter(g => new Date(g.date_debut) > new Date() && (g.status || 'planifiee') === 'planifiee')
+    .sort((a, b) => new Date(a.date_debut) - new Date(b.date_debut))
+    .slice(0, 4);
 
   // Gardes passées avec filtres
   const gardesPassees = useMemo(() => {
-    let filtered = gardes.filter(g => new Date(g.date_fin) < new Date());
+    let filtered = gardes.filter(g => new Date(g.date_fin) < new Date() && estActive(g));
     
     // Filtre par recherche
     if (searchHistorique) {
@@ -174,38 +220,19 @@ export default function GardeManager() {
     }
     
     // Filtre par période
-    if (filterPeriod !== 'all') {
-      const now = new Date();
-      let startDate;
-      if (filterPeriod === 'week') startDate = new Date(now.setDate(now.getDate() - 7));
-      else if (filterPeriod === 'month') startDate = new Date(now.setMonth(now.getMonth() - 1));
-      else if (filterPeriod === 'quarter') startDate = new Date(now.setMonth(now.getMonth() - 3));
-      else if (filterPeriod === 'year') startDate = new Date(now.setFullYear(now.getFullYear() - 1));
-      
-      if (startDate) {
-        filtered = filtered.filter(g => new Date(g.date_debut) >= startDate);
-      }
-    }
+    const startDate = debutPeriode(filterPeriod);
+    if (startDate) filtered = filtered.filter(g => new Date(g.date_debut) >= startDate);
     
-    return filtered.slice(0, 50);
+    return filtered;
   }, [gardes, searchHistorique, filterType, filterPeriod]);
 
   // Statistiques filtrées
   const statsFiltered = useMemo(() => {
-    let filtered = gardes;
+    // Gardes réellement commencées : les futures fausseraient les moyennes par garde.
+    let filtered = gardes.filter(g => new Date(g.date_debut) <= new Date() && estActive(g));
     
-    if (filterPeriod !== 'all') {
-      const now = new Date();
-      let startDate;
-      if (filterPeriod === 'week') startDate = new Date(now.setDate(now.getDate() - 7));
-      else if (filterPeriod === 'month') startDate = new Date(now.setMonth(now.getMonth() - 1));
-      else if (filterPeriod === 'quarter') startDate = new Date(now.setMonth(now.getMonth() - 3));
-      else if (filterPeriod === 'year') startDate = new Date(now.setFullYear(now.getFullYear() - 1));
-      
-      if (startDate) {
-        filtered = filtered.filter(g => new Date(g.date_debut) >= startDate);
-      }
-    }
+    const startDate = debutPeriode(filterPeriod);
+    if (startDate) filtered = filtered.filter(g => new Date(g.date_debut) >= startDate);
     
     if (filterType !== 'all') {
       filtered = filtered.filter(g => g.type_garde === filterType);
@@ -256,16 +283,27 @@ export default function GardeManager() {
     }
     
     return days.map(day => {
-      const dayGardes = gardes.filter(g => isSameDay(new Date(g.date_debut), day));
-      const dayAppels = dayGardes.reduce((sum, g) => sum + (g.appels?.length || 0), 0);
+      const dayGardes = gardes.filter(g => estActive(g) && couvreLeJour(g, day));
+      const dayAppels = dayGardes.reduce(
+        (sum, g) => sum + (g.appels?.filter(a => isSameDay(new Date(a.heure), day)).length || 0), 0
+      );
       return { date: day, gardes: dayGardes, appels: dayAppels };
     });
   }, [calendarMonth, gardes]);
 
   // Garde sélectionnée pour affichage détaillé
   const selectedDayGardes = useMemo(() => {
-    return gardes.filter(g => isSameDay(new Date(g.date_debut), selectedDate));
+    return gardes.filter(g => estActive(g) && couvreLeJour(g, selectedDate));
   }, [gardes, selectedDate]);
+
+  if (isError) {
+    return (
+      <div role="alert" className="text-center py-12 space-y-4">
+        <p className="text-muted-foreground">Les gardes n'ont pas pu être chargées.</p>
+        <Button variant="outline" onClick={() => refetch()}>Réessayer</Button>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -274,7 +312,7 @@ export default function GardeManager() {
           <h1 className="text-2xl font-bold">Service de Garde</h1>
           <p className="text-muted-foreground">Gérez vos gardes et appels</p>
         </div>
-        <Button onClick={() => setShowNewGarde(true)} className="bg-blue-600 hover:bg-blue-700">
+        <Button onClick={() => setShowNewGarde(true)} disabled={!currentUser} className="bg-blue-600 hover:bg-blue-700">
           <Plus className="w-4 h-4 mr-2" />
           Planifier une garde
         </Button>
@@ -289,8 +327,8 @@ export default function GardeManager() {
                 <Phone className="w-5 h-5 animate-pulse" />
                 Garde en cours
               </CardTitle>
-              <Badge className={GARDE_TYPES[gardeEnCours.type_garde]?.color}>
-                {GARDE_TYPES[gardeEnCours.type_garde]?.label}
+              <Badge className={typeGarde(gardeEnCours).color}>
+                {typeGarde(gardeEnCours).label}
               </Badge>
             </div>
           </CardHeader>
@@ -299,8 +337,9 @@ export default function GardeManager() {
               <div>
                 <p className="text-sm text-green-700">Période</p>
                 <p className="font-medium">
-                  {format(new Date(gardeEnCours.date_debut), 'dd/MM HH:mm')} - {format(new Date(gardeEnCours.date_fin), 'dd/MM HH:mm')}
+                  {formatDate(gardeEnCours.date_debut, 'dd/MM HH:mm')} - {formatDate(gardeEnCours.date_fin, 'dd/MM HH:mm')}
                 </p>
+                {gardeEnCours.medecin_nom && <p className="text-xs text-green-700">{gardeEnCours.medecin_nom}</p>}
               </div>
               <div>
                 <p className="text-sm text-green-700">Zone</p>
@@ -348,13 +387,14 @@ export default function GardeManager() {
                 <div className="flex items-center justify-between">
                   <CardTitle className="text-lg">Calendrier des gardes</CardTitle>
                   <div className="flex items-center gap-2">
-                    <Button variant="outline" size="icon" onClick={() => setCalendarMonth(subMonths(calendarMonth, 1))}>
+                    {isLoading && <span className="text-xs text-muted-foreground">Chargement...</span>}
+                    <Button variant="outline" size="icon" aria-label="Mois précédent" onClick={() => setCalendarMonth(subMonths(calendarMonth, 1))}>
                       <ChevronLeft className="w-4 h-4" />
                     </Button>
                     <span className="font-medium min-w-[140px] text-center">
                       {format(calendarMonth, 'MMMM yyyy', { locale: fr })}
                     </span>
-                    <Button variant="outline" size="icon" onClick={() => setCalendarMonth(addMonths(calendarMonth, 1))}>
+                    <Button variant="outline" size="icon" aria-label="Mois suivant" onClick={() => setCalendarMonth(addMonths(calendarMonth, 1))}>
                       <ChevronRight className="w-4 h-4" />
                     </Button>
                   </div>
@@ -380,8 +420,11 @@ export default function GardeManager() {
                     
                     return (
                       <button
+                        type="button"
                         key={date.toISOString()}
                         onClick={() => setSelectedDate(date)}
+                        aria-pressed={isSelected}
+                        aria-label={`${format(date, 'd MMMM yyyy', { locale: fr })}, ${dayGardes.length} garde(s)`}
                         className={`
                           relative p-1 min-h-[70px] md:min-h-[80px] rounded-lg border transition-all text-left
                           ${!isCurrentMonth ? 'opacity-40' : ''}
@@ -397,10 +440,10 @@ export default function GardeManager() {
                             {dayGardes.slice(0, 2).map(g => (
                               <div 
                                 key={g.id} 
-                                className={`text-[10px] px-1 py-0.5 rounded truncate ${GARDE_TYPES[g.type_garde]?.color}`}
+                                className={`text-[10px] px-1 py-0.5 rounded truncate ${typeGarde(g).color}`}
                               >
-                                <span className="hidden sm:inline">{GARDE_TYPES[g.type_garde]?.label}</span>
-                                <span className="sm:hidden">{GARDE_TYPES[g.type_garde]?.label.slice(0, 3)}</span>
+                                <span className="hidden sm:inline">{typeGarde(g).label}</span>
+                                <span className="sm:hidden">{typeGarde(g).label.slice(0, 3)}</span>
                               </div>
                             ))}
                             {appels > 0 && (
@@ -434,13 +477,14 @@ export default function GardeManager() {
                       {selectedDayGardes.map(garde => (
                         <div key={garde.id} className="p-3 border rounded-lg bg-slate-50">
                           <div className="flex items-center justify-between mb-2">
-                            <Badge className={GARDE_TYPES[garde.type_garde]?.color}>
-                              {GARDE_TYPES[garde.type_garde]?.label}
+                            <Badge className={typeGarde(garde).color}>
+                              {typeGarde(garde).label}
                             </Badge>
                             <span className="text-xs text-muted-foreground">
-                              {GARDE_TYPES[garde.type_garde]?.hours}
+                              {formatDate(garde.date_debut, 'dd/MM HH:mm')} - {formatDate(garde.date_fin, 'dd/MM HH:mm')}
                             </span>
                           </div>
+                          {garde.medecin_nom && <p className="text-xs mb-2">{garde.medecin_nom}</p>}
                           {garde.zone_garde && (
                             <div className="flex items-center gap-1 text-xs text-muted-foreground mb-2">
                               <MapPin className="w-3 h-3" />
@@ -454,9 +498,9 @@ export default function GardeManager() {
                           </div>
                           {garde.appels?.length > 0 && (
                             <div className="mt-2 pt-2 border-t space-y-1">
-                              {garde.appels.slice(0, 3).map((appel, idx) => (
+                              {garde.appels.map((appel, idx) => (
                                 <div key={idx} className="flex items-center gap-2 text-xs">
-                                  <span className="text-muted-foreground">{format(new Date(appel.heure), 'HH:mm')}</span>
+                                  <span className="text-muted-foreground">{formatDate(appel.heure, 'HH:mm')}</span>
                                   <Badge variant="outline" className={`text-[10px] ${URGENCE_LEVELS[appel.urgence_level]?.color}`}>
                                     {URGENCE_LEVELS[appel.urgence_level]?.label}
                                   </Badge>
@@ -464,6 +508,19 @@ export default function GardeManager() {
                                 </div>
                               ))}
                             </div>
+                          )}
+                          {new Date(garde.date_debut) > new Date() && (estAMoi(garde) || currentUser?.role === 'admin') && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="mt-2 h-7 text-xs text-red-600 hover:text-red-700"
+                              disabled={annulerGardeMutation.isPending}
+                              onClick={() => {
+                                if (window.confirm('Annuler cette garde ?')) annulerGardeMutation.mutate(garde.id);
+                              }}
+                            >
+                              Annuler la garde
+                            </Button>
                           )}
                         </div>
                       ))}
@@ -482,22 +539,23 @@ export default function GardeManager() {
                     <p className="text-sm text-muted-foreground text-center py-4">Aucune garde planifiée</p>
                   ) : (
                     <div className="space-y-2">
-                      {prochainesGardes.slice(0, 4).map(garde => (
+                      {prochainesGardes.map(garde => (
                         <button
+                          type="button"
                           key={garde.id}
                           onClick={() => { setSelectedDate(new Date(garde.date_debut)); setCalendarMonth(new Date(garde.date_debut)); }}
                           className="w-full p-2 border rounded-lg hover:bg-slate-50 text-left transition-colors"
                         >
                           <div className="flex items-center justify-between">
-                            <Badge className={`text-[10px] ${GARDE_TYPES[garde.type_garde]?.color}`}>
-                              {GARDE_TYPES[garde.type_garde]?.label}
+                            <Badge className={`text-[10px] ${typeGarde(garde).color}`}>
+                              {typeGarde(garde).label}
                             </Badge>
                             <span className="text-[10px] text-muted-foreground">
-                              {GARDE_TYPES[garde.type_garde]?.hours}
+                              {garde.medecin_nom}
                             </span>
                           </div>
                           <div className="text-xs mt-1">
-                            {format(new Date(garde.date_debut), 'EEE d MMM', { locale: fr })}
+                            {formatDate(garde.date_debut, 'EEE d MMM, HH:mm')}
                           </div>
                         </button>
                       ))}
@@ -526,6 +584,8 @@ export default function GardeManager() {
                     />
                     {searchHistorique && (
                       <button 
+                        type="button"
+                        aria-label="Effacer la recherche"
                         onClick={() => setSearchHistorique('')}
                         className="absolute right-2 top-1/2 -translate-y-1/2 p-1 hover:bg-slate-100 rounded"
                       >
@@ -586,11 +646,11 @@ export default function GardeManager() {
                       <div key={garde.id} className="p-4 border rounded-lg hover:bg-slate-50 transition-colors">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
                           <div className="flex items-center gap-3">
-                            <Badge className={GARDE_TYPES[garde.type_garde]?.color}>
-                              {GARDE_TYPES[garde.type_garde]?.label}
+                            <Badge className={typeGarde(garde).color}>
+                              {typeGarde(garde).label}
                             </Badge>
                             <span className="font-medium">
-                              {format(new Date(garde.date_debut), 'd MMMM yyyy', { locale: fr })}
+                              {formatDate(garde.date_debut, 'd MMMM yyyy')}
                             </span>
                           </div>
                           <div className="flex items-center gap-4 text-sm text-muted-foreground">
@@ -614,7 +674,7 @@ export default function GardeManager() {
                               {garde.appels.slice(0, 3).map((appel, idx) => (
                                 <div key={idx} className="flex flex-wrap items-center gap-2 text-sm">
                                   <span className="text-muted-foreground">
-                                    {format(new Date(appel.heure), 'HH:mm')}
+                                    {formatDate(appel.heure, 'HH:mm')}
                                   </span>
                                   <Badge variant="outline" className={URGENCE_LEVELS[appel.urgence_level]?.color}>
                                     {URGENCE_LEVELS[appel.urgence_level]?.label}
@@ -843,22 +903,28 @@ export default function GardeManager() {
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <Label>Début</Label>
+                <Label htmlFor="garde-debut">Début</Label>
                 <Input
+                  id="garde-debut"
                   type="datetime-local"
                   value={newGarde.date_debut}
                   onChange={(e) => setNewGarde({...newGarde, date_debut: e.target.value})}
                 />
               </div>
               <div>
-                <Label>Fin</Label>
+                <Label htmlFor="garde-fin">Fin</Label>
                 <Input
+                  id="garde-fin"
                   type="datetime-local"
+                  min={newGarde.date_debut || undefined}
                   value={newGarde.date_fin}
                   onChange={(e) => setNewGarde({...newGarde, date_fin: e.target.value})}
                 />
               </div>
             </div>
+            {finAvantDebut && (
+              <p role="alert" className="text-sm text-red-600">La fin de la garde doit être postérieure à son début.</p>
+            )}
             <div>
               <Label>Zone de garde</Label>
               <Input
@@ -879,9 +945,9 @@ export default function GardeManager() {
               <Button variant="outline" onClick={() => setShowNewGarde(false)}>Annuler</Button>
               <Button 
                 onClick={() => createGardeMutation.mutate(newGarde)}
-                disabled={!newGarde.date_debut || !newGarde.date_fin}
+                disabled={!newGarde.date_debut || !newGarde.date_fin || finAvantDebut || !currentUser || createGardeMutation.isPending}
               >
-                Planifier
+                {createGardeMutation.isPending ? 'Enregistrement...' : 'Planifier'}
               </Button>
             </div>
           </div>
@@ -953,9 +1019,9 @@ export default function GardeManager() {
               <Button variant="outline" onClick={() => setShowNewAppel(false)}>Annuler</Button>
               <Button 
                 onClick={() => addAppelMutation.mutate({ gardeId: selectedGarde?.id || gardeEnCours?.id, appel: newAppel })}
-                disabled={!newAppel.patient_nom || !newAppel.motif}
+                disabled={!newAppel.patient_nom.trim() || !newAppel.motif.trim() || addAppelMutation.isPending}
               >
-                Enregistrer
+                {addAppelMutation.isPending ? 'Enregistrement...' : 'Enregistrer'}
               </Button>
             </div>
           </div>

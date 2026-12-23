@@ -4,9 +4,10 @@ import { Badge } from '@/components/ui/badge';
 import { Send, CheckCircle, XCircle, Clock, Package, Loader2, AlertTriangle } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
-import { format } from 'date-fns';
 import { fr, enUS, nl } from 'date-fns/locale';
+import IntegrationStatusBanner from '@/components/integrations/IntegrationStatusBanner';
 import { useI18n } from '../i18n/i18nContext';
+import { formatDateSafe } from './invoiceUtils';
 
 const formatAmount = (cents) => {
   if (!cents) return '0,00 €';
@@ -32,13 +33,17 @@ const TRIGGER_LABELS = {
   auto_logout: t('billing.autoLogout'),
   scheduled: t('billing.scheduled'),
 };
-  const { data: batches = [], isLoading } = useQuery({
+  const { data: batches = [], isLoading, isError } = useQuery({
     queryKey: ['invoice_batches'],
     queryFn: () => base44.entities.InvoiceBatch.list('-created_date', 100),
   });
 
   if (isLoading) {
     return <Card><CardContent className="p-12 text-center"><Loader2 className="w-8 h-8 animate-spin mx-auto text-slate-400" /></CardContent></Card>;
+  }
+
+  if (isError) {
+    return <p className="text-center py-12 text-red-600">Impossible de charger les lots.</p>;
   }
 
   if (batches.length === 0) {
@@ -55,6 +60,7 @@ const TRIGGER_LABELS = {
 
   return (
     <div className="space-y-3">
+      <IntegrationStatusBanner service="myCareNet" />
       {batches.map(batch => {
         const status = BATCH_STATUS[batch.status] || BATCH_STATUS.PENDING;
         const StatusIcon = status.icon;
@@ -93,7 +99,7 @@ const TRIGGER_LABELS = {
                 </div>
                 <div className="text-right text-xs text-slate-500">
                   {batch.sent_at && (
-                    <p>{format(new Date(batch.sent_at), "dd/MM/yyyy HH:mm", { locale: dateLocale })}</p>
+                    <p>{formatDateSafe(batch.sent_at, "dd/MM/yyyy HH:mm", { locale: dateLocale })}</p>
                   )}
                   {batch.oa_code && (
                     <p className="font-mono mt-1">OA: {batch.oa_code}</p>

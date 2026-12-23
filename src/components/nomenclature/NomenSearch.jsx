@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Search, FileText, Plus, Loader2 } from 'lucide-react';
+import { format } from 'date-fns';
 import { useI18n } from '../i18n/i18nContext';
 
 export default function NomenSearch({ onSelect, selectedCodes = [] }) {
@@ -13,9 +14,10 @@ export default function NomenSearch({ onSelect, selectedCodes = [] }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [showResults, setShowResults] = useState(false);
 
-  const { data: codes = [], isLoading } = useQuery({
+  const { data: codes = [], isLoading, isError } = useQuery({
     queryKey: ['nomenclature'],
-    queryFn: () => base44.entities.NomenCode.list(),
+    // Limite explicite : sans elle, l'API tronque la liste et des codes sont introuvables.
+    queryFn: () => base44.entities.NomenCode.list('code', 5000),
     staleTime: 1000 * 60 * 30 // 30 minutes cache
   });
 
@@ -23,20 +25,13 @@ export default function NomenSearch({ onSelect, selectedCodes = [] }) {
     if (searchTerm.length < 2) return [];
     
     const term = searchTerm.toLowerCase();
-    const today = new Date();
+    const today = format(new Date(), 'yyyy-MM-dd');
 
     return codes
-      .filter(c => c.is_current)
-      .filter(c => {
-        // Check validity dates
-        const validFrom = c.valid_from ? new Date(c.valid_from) : null;
-        const validTo = c.valid_to ? new Date(c.valid_to) : null;
-        
-        if (validFrom && today < validFrom) return false;
-        if (validTo && today > validTo) return false;
-        
-        return true;
-      })
+      .filter(c => c.is_current !== false)
+      // Bornes incluses : un code reste valable son dernier jour.
+      .filter(c => !(c.valid_from && today < c.valid_from.slice(0, 10))
+        && !(c.valid_to && today > c.valid_to.slice(0, 10)))
       .filter(c => 
         c.code?.toLowerCase().includes(term) ||
         c.title_fr?.toLowerCase().includes(term) ||
@@ -81,13 +76,14 @@ export default function NomenSearch({ onSelect, selectedCodes = [] }) {
             </div>
           ) : filteredCodes.length === 0 ? (
             <div className="p-4 text-center text-muted-foreground">
-              Aucun code trouvé
+              {isError ? 'Impossible de charger la nomenclature' : 'Aucun code trouvé'}
             </div>
           ) : (
             <div className="p-2">
               {filteredCodes.map((code) => {
-                const isSelected = selectedCodes.some(s => s.id === code.id);
-                const title = locale === 'nl' ? code.title_nl : code.title_fr;
+                const isSelected = selectedCodes.some(s =>
+                  (s.id && s.id === code.id) || s.code === code.code || s.nomenclature_code === code.code);
+                const title = (locale === 'nl' && code.title_nl) || code.title_fr;
                 
                 return (
                   <div
@@ -119,7 +115,7 @@ export default function NomenSearch({ onSelect, selectedCodes = [] }) {
                         </div>
                       </div>
                       {!isSelected && (
-                        <Button size="sm" variant="ghost">
+                        <Button type="button" size="sm" variant="ghost" aria-label={`Ajouter le code ${code.code}`}>
                           <Plus className="w-4 h-4" />
                         </Button>
                       )}

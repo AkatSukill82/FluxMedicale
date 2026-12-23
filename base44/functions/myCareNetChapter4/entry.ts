@@ -1,31 +1,39 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.6';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { sessionUser } from '../../shared/auth.ts';
 
 // MyCareNet Chapter IV - Demandes d'autorisation préalable
 // Documentation: https://www.mycarenet.be
+//
+// SIMULÉ : rien n'est transmis au médecin-conseil (src/lib/integrationStatus.js).
+// Aucune référence ni décision n'est inventée.
 
-Deno.serve(async (req) => {
+export default async function (req: Request): Promise<Response> {
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
+    const user = await sessionUser(base44);
     
     if (!user) {
       return Response.json({ error: 'Non autorisé' }, { status: 401 });
     }
 
-    const body = await req.json();
+    const body = await req.json().catch(() => ({}));
     const { action } = body;
 
     switch (action) {
       case 'check_eligibility': {
         // Vérifier si un médicament nécessite Chapitre IV
-        const { cnk, patient_niss } = body;
+        const { cnk, product_name } = body;
         
         // Simulation - En production: appel API MyCareNet
-        const chapterIVRequired = await checkChapterIVRequired(cnk);
+        const chapterIVRequired = checkChapterIVRequired(product_name || cnk);
         
         return Response.json({
           cnk,
+          // null = inconnu. Ne jamais l'interpréter comme « non requis » : la liste
+          // interne ne couvre que quelques spécialités.
           chapter_iv_required: chapterIVRequired.required,
+          verified: false,
+          simulated: true,
           paragraph: chapterIVRequired.paragraph,
           conditions: chapterIVRequired.conditions,
           validity_period: chapterIVRequired.validity_period,
@@ -36,13 +44,12 @@ Deno.serve(async (req) => {
 
       case 'check_existing_agreement': {
         // Vérifier si le patient a déjà un accord
-        const { patient_niss, paragraph } = body;
-        
         // En production: appel MyCareNet ConsultAgreement
         return Response.json({
-          has_agreement: false,
+          has_agreement: null,
           agreements: [],
-          message: 'Aucun accord existant trouvé'
+          simulated: true,
+          message: 'MyCareNet n\'est pas connecté : accord existant non vérifié'
         });
       }
 
@@ -61,7 +68,7 @@ Deno.serve(async (req) => {
         } = body;
 
         // Validation
-        if (!patient_niss || !medication?.cnk || !paragraph || !diagnosis) {
+        if (!patient_id || !patient_niss || !medication?.cnk || !paragraph || !diagnosis) {
           return Response.json({ 
             error: 'Données manquantes pour la demande' 
           }, { status: 400 });
@@ -81,32 +88,23 @@ Deno.serve(async (req) => {
           prescriber_email: user.email,
           duration_requested: duration_months || 12,
           status: 'PENDING',
-          submitted_at: new Date().toISOString(),
           attachments: attachments || []
         });
 
-        // En production: envoi via MyCareNet AskAgreement
-        // Pour l'instant, simulation
-        const myCareNetResponse = await simulateMyCareNetSubmission(request);
-
-        // Mettre à jour avec la réponse
-        await base44.entities.ChapterIVRequest.update(request.id, {
-          mycarenet_reference: myCareNetResponse.reference,
-          status: myCareNetResponse.status,
-          response_date: myCareNetResponse.response_date,
-          response_message: myCareNetResponse.message
-        });
-
+        // En production : envoi via MyCareNet AskAgreement, puis enregistrement de
+        // la référence et du statut SUBMITTED renvoyés par le service.
         return Response.json({
           success: true,
+          simulated: true,
           request_id: request.id,
-          mycarenet_reference: myCareNetResponse.reference,
-          status: myCareNetResponse.status,
-          estimated_response: myCareNetResponse.estimated_response,
-          message: myCareNetResponse.message
+          mycarenet_reference: null,
+          status: 'PENDING',
+          message: 'Demande enregistrée dans FluxMed. MyCareNet n\'est pas connecté : '
+            + 'transmettez-la au médecin-conseil par la voie habituelle.'
         });
       }
 
+      case 'check_status':
       case 'get_status': {
         // Obtenir le statut d'une demande
         const { request_id } = body;
@@ -117,7 +115,10 @@ Deno.serve(async (req) => {
         }
 
         return Response.json({
-          request: requests[0]
+          request: requests[0],
+          simulated: true,
+          status_changed: false,
+          new_status: requests[0].status
         });
       }
 
@@ -125,12 +126,16 @@ Deno.serve(async (req) => {
         // Lister les demandes d'un patient
         const { patient_id, status_filter } = body;
         
-        let filter = { patient_id };
+        if (!patient_id) {
+          return Response.json({ error: 'Patient requis' }, { status: 400 });
+        }
+
+        const filter: Record<string, unknown> = { patient_id };
         if (status_filter && status_filter !== 'all') {
           filter.status = status_filter;
         }
 
-        const requests = await base44.entities.ChapterIVRequest.filter(filter, '-submitted_at', 50);
+        const requests = await base44.entities.ChapterIVRequest.filter(filter, '-created_date', 50);
 
         return Response.json({
           requests,
@@ -141,6 +146,9 @@ Deno.serve(async (req) => {
       case 'cancel_request': {
         // Annuler une demande en attente
         const { request_id, reason } = body;
+        if (!request_id) {
+          return Response.json({ error: 'Demande requise' }, { status: 400 });
+        }
         
         await base44.entities.ChapterIVRequest.update(request_id, {
           status: 'CANCELLED',
@@ -159,7 +167,7 @@ Deno.serve(async (req) => {
     console.error('MyCareNet Chapter IV Error:', error);
     
     // Classification de l'erreur pour le frontend
-    const errorMessage = error.message || 'Erreur inconnue';
+    const errorMessage = (error as Error).message || 'Erreur inconnue';
     const isExternalError = 
       errorMessage.includes('timeout') ||
       errorMessage.includes('ECONNREFUSED') ||
@@ -179,13 +187,13 @@ Deno.serve(async (req) => {
     
     return Response.json(errorResponse, { status: isExternalError ? 503 : 500 });
   }
-});
+}
 
 // Vérifier si un médicament nécessite Chapitre IV
-async function checkChapterIVRequired(cnk) {
+function checkChapterIVRequired(name?: string): Record<string, any> {
   // En production: appel API SAM ou base locale
   // Simulation basée sur patterns courants
-  const chapterIVMedications = {
+  const chapterIVMedications: Record<string, Record<string, any>> = {
     // Biologiques / Immunosuppresseurs
     'humira': { required: true, paragraph: '5.8.1', conditions: ['Polyarthrite rhumatoïde', 'Psoriasis', 'Crohn'], validity_period: 12, renewable: true },
     'enbrel': { required: true, paragraph: '5.8.1', conditions: ['Polyarthrite rhumatoïde', 'Psoriasis'], validity_period: 12, renewable: true },
@@ -203,26 +211,12 @@ async function checkChapterIVRequired(cnk) {
   };
 
   // Vérifier par nom (simplifié)
-  const cnkLower = (cnk || '').toLowerCase();
+  const nameLower = String(name || '').toLowerCase();
   for (const [medName, info] of Object.entries(chapterIVMedications)) {
-    if (cnkLower.includes(medName)) {
+    if (nameLower.includes(medName)) {
       return info;
     }
   }
 
-  return { required: false };
-}
-
-// Simulation envoi MyCareNet
-async function simulateMyCareNetSubmission(request) {
-  // En production: appel SOAP MyCareNet AskAgreement
-  const reference = `MCN-CH4-${Date.now()}-${Math.random().toString(36).substr(2, 6).toUpperCase()}`;
-  
-  return {
-    reference,
-    status: 'SUBMITTED',
-    response_date: null,
-    estimated_response: '5-10 jours ouvrables',
-    message: 'Demande transmise au médecin-conseil. Vous recevrez une notification lors de la décision.'
-  };
+  return { required: null };
 }

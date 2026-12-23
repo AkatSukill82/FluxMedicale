@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useEffect, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
 import { Input } from '@/components/ui/input';
@@ -13,26 +13,31 @@ import {
   Pill, 
   Star, 
   Clock,
-  Filter,
   X,
+  AlertTriangle,
   Database,
   Sparkles,
   History
 } from 'lucide-react';
-import { debounce } from 'lodash';
-import { samV2Search } from '@/functions/samV2Search';
+import { normalizeText } from '../prescriptions/drugSafety';
 
-// Médicaments fréquemment prescrits (cache local)
+// Médicaments courants. Sans CNK : seul le référentiel SAM fournit des codes fiables.
 const FREQUENT_MEDICATIONS = [
-  { product_name: 'PARACETAMOL 1000MG', cnk: '2047605', substance_name: 'Paracétamol', form: 'Comprimé' },
-  { product_name: 'IBUPROFENE 400MG', cnk: '0123456', substance_name: 'Ibuprofène', form: 'Comprimé' },
-  { product_name: 'AMOXICILLINE 500MG', cnk: '0234567', substance_name: 'Amoxicilline', form: 'Gélule' },
-  { product_name: 'OMEPRAZOLE 20MG', cnk: '0345678', substance_name: 'Oméprazole', form: 'Gélule' },
-  { product_name: 'METFORMINE 850MG', cnk: '0456789', substance_name: 'Metformine', form: 'Comprimé' },
-  { product_name: 'AMLODIPINE 5MG', cnk: '0567890', substance_name: 'Amlodipine', form: 'Comprimé' },
-  { product_name: 'SIMVASTATINE 20MG', cnk: '0678901', substance_name: 'Simvastatine', form: 'Comprimé' },
-  { product_name: 'LISINOPRIL 10MG', cnk: '0789012', substance_name: 'Lisinopril', form: 'Comprimé' },
+  { product_name: 'PARACETAMOL 1000MG', substance_name: 'Paracétamol', form: 'Comprimé' },
+  { product_name: 'IBUPROFENE 400MG', substance_name: 'Ibuprofène', form: 'Comprimé' },
+  { product_name: 'AMOXICILLINE 500MG', substance_name: 'Amoxicilline', form: 'Gélule' },
+  { product_name: 'OMEPRAZOLE 20MG', substance_name: 'Oméprazole', form: 'Gélule' },
+  { product_name: 'METFORMINE 850MG', substance_name: 'Metformine', form: 'Comprimé' },
+  { product_name: 'AMLODIPINE 5MG', substance_name: 'Amlodipine', form: 'Comprimé' },
+  { product_name: 'SIMVASTATINE 20MG', substance_name: 'Simvastatine', form: 'Comprimé' },
+  { product_name: 'LISINOPRIL 10MG', substance_name: 'Lisinopril', form: 'Comprimé' },
 ];
+
+const searchLocally = (query, type) => {
+  const search = normalizeText(query);
+  return FREQUENT_MEDICATIONS.filter(med =>
+    normalizeText(type === 'substance' ? med.substance_name : type === 'name' ? med.product_name : '').includes(search));
+};
 
 export default function AdvancedMedicationSearch({ 
   onSelect, 
@@ -44,10 +49,12 @@ export default function AdvancedMedicationSearch({
   const [searchType, setSearchType] = useState('name'); // name, substance, cnk
   const [isSearching, setIsSearching] = useState(false);
   const [searchResults, setSearchResults] = useState([]);
+  // '' : résultats SAM ; 'fallback' : jeu interne du serveur ; 'error' : recherche en échec
+  const [resultIssue, setResultIssue] = useState('');
   const [activeTab, setActiveTab] = useState('search');
 
   // Historique des prescriptions du patient
-  const { data: prescriptionHistory = [] } = useQuery({
+  const { data: prescriptionHistory = [], isError: isHistoryError } = useQuery({
     queryKey: ['prescriptionHistory', patient?.id],
     queryFn: async () => {
       const prescriptions = await base44.entities.Prescription.filter({
@@ -58,7 +65,7 @@ export default function AdvancedMedicationSearch({
       const medsMap = new Map();
       prescriptions.forEach(p => {
         p.medicaments?.forEach(med => {
-          if (!medsMap.has(med.nom_produit)) {
+          if (med.nom_produit && !medsMap.has(med.nom_produit)) {
             medsMap.set(med.nom_produit, {
               product_name: med.nom_produit,
               cnk: med.cnk,
@@ -74,69 +81,50 @@ export default function AdvancedMedicationSearch({
     enabled: !!patient?.id && showHistory
   });
 
-  // Recherche avec debounce
-  const performSearch = useCallback(
-    debounce(async (query, type) => {
-      if (!query || query.length < 2) {
-        setSearchResults([]);
-        return;
-      }
-
-      setIsSearching(true);
+  // Recherche différée, relancée si le type change. Une réponse arrivée après
+  // une nouvelle saisie est ignorée.
+  useEffect(() => {
+    const query = searchQuery.trim();
+    if (query.length < 2) {
+      setSearchResults([]);
+      setResultIssue('');
+      setIsSearching(false);
+      return;
+    }
+    let isCurrent = true;
+    setIsSearching(true);
+    const timer = setTimeout(async () => {
+      let results;
+      let issue = '';
       try {
         // Appeler l'API SAM v2
-        const response = await samV2Search({
+        const { data } = await base44.functions.invoke('samV2Search', {
+          action: 'search',
           query,
-          search_type: type,
+          search_type: searchType,
           limit: 30
         });
-
-        if (response.data?.results) {
-          setSearchResults(response.data.results);
-        } else {
-          // Fallback: recherche locale
-          const localResults = FREQUENT_MEDICATIONS.filter(med => {
-            const searchLower = query.toLowerCase();
-            if (type === 'name') {
-              return med.product_name.toLowerCase().includes(searchLower);
-            } else if (type === 'substance') {
-              return med.substance_name.toLowerCase().includes(searchLower);
-            } else if (type === 'cnk') {
-              return med.cnk.includes(query);
-            }
-            return false;
-          });
-          setSearchResults(localResults);
-        }
+        if (!Array.isArray(data?.results)) throw new Error(data?.error || 'Réponse invalide');
+        results = data.results;
+        if (data.source === 'fallback') issue = 'fallback';
       } catch (error) {
         console.error('Erreur recherche:', error);
-        // Fallback local en cas d'erreur
-        const localResults = FREQUENT_MEDICATIONS.filter(med =>
-          med.product_name.toLowerCase().includes(query.toLowerCase())
-        );
-        setSearchResults(localResults);
-      } finally {
-        setIsSearching(false);
+        results = searchLocally(query, searchType);
+        issue = 'error';
       }
-    }, 300),
-    []
-  );
-
-  const handleSearchChange = (e) => {
-    const query = e.target.value;
-    setSearchQuery(query);
-    performSearch(query, searchType);
-  };
+      if (!isCurrent) return;
+      setSearchResults(results);
+      setResultIssue(issue);
+      setIsSearching(false);
+    }, 300);
+    return () => {
+      isCurrent = false;
+      clearTimeout(timer);
+    };
+  }, [searchQuery, searchType]);
 
   const handleSelect = (medication) => {
-    // Vérifier si déjà sélectionné
-    const isSelected = selectedMedications.some(
-      m => m.product_name === medication.product_name || m.cnk === medication.cnk
-    );
-    
-    if (!isSelected) {
-      onSelect(medication);
-    }
+    if (!isAlreadySelected(medication)) onSelect(medication);
   };
 
   const isAlreadySelected = (med) => {
@@ -148,7 +136,7 @@ export default function AdvancedMedicationSearch({
   return (
     <div className="space-y-4">
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList className={`grid w-full ${showHistory ? 'grid-cols-3' : 'grid-cols-2'}`}>
           <TabsTrigger value="search" className="gap-1">
             <Search className="w-4 h-4" />
             Recherche
@@ -173,7 +161,8 @@ export default function AdvancedMedicationSearch({
                 <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400 w-4 h-4" />
                 <Input
                   value={searchQuery}
-                  onChange={handleSearchChange}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  aria-label="Rechercher un médicament"
                   placeholder={
                     searchType === 'name' ? 'Rechercher par nom de médicament...' :
                     searchType === 'substance' ? 'Rechercher par substance active...' :
@@ -186,10 +175,8 @@ export default function AdvancedMedicationSearch({
                     variant="ghost"
                     size="icon"
                     className="absolute right-2 top-1/2 transform -translate-y-1/2 h-6 w-6"
-                    onClick={() => {
-                      setSearchQuery('');
-                      setSearchResults([]);
-                    }}
+                    aria-label="Effacer la recherche"
+                    onClick={() => setSearchQuery('')}
                   >
                     <X className="w-4 h-4" />
                   </Button>
@@ -225,6 +212,15 @@ export default function AdvancedMedicationSearch({
               </Badge>
             </div>
           </div>
+
+          {resultIssue && !isSearching && (
+            <p role="status" className="flex items-start gap-2 text-xs text-orange-800 bg-orange-50 border border-orange-200 rounded p-2">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              {resultIssue === 'error'
+                ? "La recherche dans le référentiel a échoué : seuls quelques médicaments courants sont proposés, l'absence d'un résultat ne signifie rien."
+                : 'Référentiel SAM indisponible : liste interne réduite, codes CNK à vérifier.'}
+            </p>
+          )}
 
           {/* Résultats */}
           <ScrollArea className="h-[300px]">
@@ -265,10 +261,10 @@ export default function AdvancedMedicationSearch({
                   </Card>
                 ))}
               </div>
-            ) : searchQuery.length >= 2 ? (
+            ) : searchQuery.trim().length >= 2 ? (
               <div className="text-center py-8 text-slate-500">
                 <Search className="w-8 h-8 mx-auto mb-2 opacity-30" />
-                <p>Aucun résultat pour "{searchQuery}"</p>
+                <p>Aucun résultat pour « {searchQuery} »</p>
               </div>
             ) : (
               <div className="text-center py-8 text-slate-500">
@@ -284,7 +280,7 @@ export default function AdvancedMedicationSearch({
             <div className="space-y-2">
               <p className="text-xs text-slate-500 mb-3">
                 <Star className="w-3 h-3 inline mr-1" />
-                Médicaments les plus prescrits
+                Médicaments courants
               </p>
               {FREQUENT_MEDICATIONS.map((med, index) => (
                 <Card 
@@ -352,7 +348,9 @@ export default function AdvancedMedicationSearch({
               ) : (
                 <div className="text-center py-8 text-slate-500">
                   <History className="w-8 h-8 mx-auto mb-2 opacity-30" />
-                  <p>Aucun historique de prescription pour ce patient</p>
+                  <p>{isHistoryError
+                    ? "L'historique n'a pas pu être chargé"
+                    : 'Aucun historique de prescription pour ce patient'}</p>
                 </div>
               )}
             </ScrollArea>

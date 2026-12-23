@@ -76,6 +76,14 @@ export default function ReminderTemplatesManager() {
     queryFn: () => base44.entities.ReminderTemplate.list()
   });
 
+  // Seul un administrateur peut écrire les modèles (règle de l'entité).
+  const { data: currentUser } = useQuery({
+    queryKey: ['currentUser'],
+    queryFn: () => base44.auth.me()
+  });
+  const peutModifier = currentUser?.role === 'admin';
+  const signalerErreur = (error) => toast.error(`Erreur : ${error.message}`);
+
   const [formData, setFormData] = useState({
     nom: '',
     type: 'rdv',
@@ -98,7 +106,8 @@ export default function ReminderTemplatesManager() {
       queryClient.invalidateQueries({ queryKey: ['reminderTemplates'] });
       toast.success(editingTemplate ? 'Modèle mis à jour' : 'Modèle créé');
       resetForm();
-    }
+    },
+    onError: signalerErreur
   });
 
   const deleteMutation = useMutation({
@@ -106,19 +115,19 @@ export default function ReminderTemplatesManager() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['reminderTemplates'] });
       toast.success('Modèle supprimé');
-    }
+    },
+    onError: signalerErreur
   });
 
   const initDefaultsMutation = useMutation({
     mutationFn: async () => {
-      for (const template of DEFAULT_TEMPLATES) {
-        await base44.entities.ReminderTemplate.create({ ...template, actif: true });
-      }
+      await base44.entities.ReminderTemplate.bulkCreate(DEFAULT_TEMPLATES.map(t => ({ ...t, actif: true })));
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['reminderTemplates'] });
       toast.success('Modèles par défaut créés');
-    }
+    },
+    onError: signalerErreur
   });
 
   const resetForm = () => {
@@ -155,8 +164,8 @@ export default function ReminderTemplatesManager() {
     <div className="space-y-4">
       <div className="flex justify-between items-center">
         <h3 className="text-lg font-semibold">Modèles de rappels</h3>
-        <div className="flex gap-2">
-          {templates.length === 0 && (
+        {peutModifier && <div className="flex gap-2">
+          {!isLoading && templates.length === 0 && (
             <Button 
               variant="outline" 
               onClick={() => initDefaultsMutation.mutate()}
@@ -172,10 +181,14 @@ export default function ReminderTemplatesManager() {
             <Plus className="w-4 h-4 mr-2" />
             Nouveau modèle
           </Button>
-        </div>
+        </div>}
       </div>
 
-      {templates.length === 0 ? (
+      {isLoading ? (
+        <div className="flex justify-center py-8">
+          <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+        </div>
+      ) : templates.length === 0 ? (
         <Card>
           <CardContent className="py-8 text-center text-muted-foreground">
             <FileText className="w-12 h-12 mx-auto mb-4 opacity-50" />
@@ -197,19 +210,23 @@ export default function ReminderTemplatesManager() {
                       <TypeIcon className="w-5 h-5 text-blue-600" />
                       <CardTitle className="text-base">{template.nom}</CardTitle>
                     </div>
-                    <div className="flex gap-1">
-                      <Button variant="ghost" size="icon" onClick={() => handleEdit(template)}>
+                    {peutModifier && <div className="flex gap-1">
+                      <Button variant="ghost" size="icon" onClick={() => handleEdit(template)} aria-label={`Modifier le modèle ${template.nom}`}>
                         <Edit className="w-4 h-4" />
                       </Button>
                       <Button 
                         variant="ghost" 
                         size="icon" 
                         className="text-red-600"
-                        onClick={() => deleteMutation.mutate(template.id)}
+                        aria-label={`Supprimer le modèle ${template.nom}`}
+                        disabled={deleteMutation.isPending}
+                        onClick={() => {
+                          if (confirm(`Supprimer le modèle « ${template.nom} » ?`)) deleteMutation.mutate(template.id);
+                        }}
                       >
                         <Trash2 className="w-4 h-4" />
                       </Button>
-                    </div>
+                    </div>}
                   </div>
                 </CardHeader>
                 <CardContent>
@@ -343,7 +360,7 @@ export default function ReminderTemplatesManager() {
 
           <DialogFooter>
             <Button variant="outline" onClick={resetForm}>Annuler</Button>
-            <Button onClick={() => saveMutation.mutate(formData)} disabled={saveMutation.isPending}>
+            <Button onClick={() => saveMutation.mutate(formData)} disabled={saveMutation.isPending || !formData.nom.trim()}>
               {saveMutation.isPending ? 'Enregistrement...' : 'Enregistrer'}
             </Button>
           </DialogFooter>

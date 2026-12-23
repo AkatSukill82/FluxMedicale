@@ -26,6 +26,7 @@ export default function IdleTimeout() {
   const { isAuthenticated, logout } = useAuth();
   const [secondsLeft, setSecondsLeft] = useState(null);
   const loggingOutRef = useRef(false);
+  const warning = secondsLeft !== null;
 
   const markActivity = useCallback(() => {
     try {
@@ -51,14 +52,18 @@ export default function IdleTimeout() {
   }, [markActivity]);
 
   useEffect(() => {
-    if (!isAuthenticated) return undefined;
+    if (isAuthenticated) markActivity();
+  }, [isAuthenticated, markActivity]);
 
-    markActivity();
+  // Effet distinct du précédent : il se relance quand l'avertissement apparaît, et
+  // marquer une activité à ce moment-là annulait la déconnexion à chaque fois.
+  useEffect(() => {
+    if (!isAuthenticated) return undefined;
 
     // Pendant l'avertissement, l'activité ordinaire ne doit pas prolonger la
     // session en silence : c'est un clic explicite qui la prolonge.
     const onActivity = () => {
-      if (secondsLeft === null) markActivity();
+      if (!warning) markActivity();
     };
     ACTIVITY_EVENTS.forEach((evt) =>
       window.addEventListener(evt, onActivity, { passive: true }));
@@ -77,13 +82,13 @@ export default function IdleTimeout() {
       } else {
         setSecondsLeft(null);
       }
-    }, CHECK_INTERVAL_MS);
+    }, warning ? 1000 : CHECK_INTERVAL_MS);
 
     return () => {
       clearInterval(timer);
       ACTIVITY_EVENTS.forEach((evt) => window.removeEventListener(evt, onActivity));
     };
-  }, [isAuthenticated, secondsLeft, markActivity, readLastActivity, logout]);
+  }, [isAuthenticated, warning, markActivity, readLastActivity, logout]);
 
   if (!isAuthenticated || secondsLeft === null) return null;
 

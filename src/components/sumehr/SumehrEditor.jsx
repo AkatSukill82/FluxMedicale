@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -20,19 +20,45 @@ import {
   CheckCircle,
   AlertTriangle,
   Pill,
-  Heart,
   Syringe,
   Users,
   Activity,
   X,
-  Send,
-  History,
-  Download
+  History
 } from 'lucide-react';
-import { format } from 'date-fns';
-import { fr } from 'date-fns/locale';
 import { toast } from 'sonner';
 import IntegrationStatusBanner from '@/components/integrations/IntegrationStatusBanner';
+import { isSimulated } from '@/lib/integrationStatus';
+import { usePermissions, PERMISSIONS } from '../auth/RBACGuard';
+
+// Valeurs de MedicalHistory -> valeurs acceptées par Sumehr
+const ALLERGY_TYPES = { medicament: 'medication', alimentaire: 'food', environnemental: 'environmental' };
+const ALLERGY_SEVERITIES = { legere: 'mild', moderee: 'moderate', severe: 'severe', critique: 'life_threatening' };
+
+// Traitements en cours de la fiche patient (tableau JSON tenu par MedicationManager)
+const getCurrentMedications = (patient) => {
+  try {
+    const list = JSON.parse(patient?.medicaments_actuels || '[]');
+    if (!Array.isArray(list)) return [];
+    return list.filter(med => med?.name && !med.archived).map(med => ({
+      name: med.name,
+      posology: [med.dosage, med.frequency].filter(Boolean).join(' '),
+      since: med.startDate || ''
+    }));
+  } catch {
+    return [];
+  }
+};
+
+// Retire les champs vides des listes : une date vide n'est pas une date valide
+const cleanLists = (data) => Object.fromEntries(Object.entries(data).map(([key, value]) => [
+  key,
+  Array.isArray(value)
+    ? value
+      .map(item => Object.fromEntries(Object.entries(item).filter(([, v]) => v !== '' && v !== null && v !== undefined)))
+      .filter(item => Object.keys(item).length > 0)
+    : value
+]));
 
 export default function SumehrEditor({ patient, onClose }) {
   const queryClient = useQueryClient();
@@ -41,32 +67,32 @@ export default function SumehrEditor({ patient, onClose }) {
   const patientNiss = patient?.identifier?.find(id => id.system?.includes('ssin'))?.value || '';
 
   // Charger le Sumehr existant
-  const { data: existingSumehr, isLoading } = useQuery({
+  const { data: currentUser } = useQuery({
+    queryKey: ['currentUser'],
+    queryFn: () => base44.auth.me()
+  });
+  const canEdit = usePermissions(currentUser).hasPermission(PERMISSIONS.EDIT_MEDICAL_DATA);
+
+  const { data: existingSumehr, isFetching: isFetchingSumehr, isError } = useQuery({
     queryKey: ['sumehr', patient?.id],
     queryFn: async () => {
       const sumehrs = await base44.entities.Sumehr.filter({ patient_id: patient.id });
-      return sumehrs.sort((a, b) => b.version - a.version)[0] || null;
+      return sumehrs.sort((a, b) => (b.version || 0) - (a.version || 0))[0] || null;
     },
     enabled: !!patient?.id
   });
 
   // Charger l'historique médical du patient
-  const { data: medicalHistory = [] } = useQuery({
-    queryKey: ['medicalHistory', patient?.id],
+  const { data: medicalHistory, isFetching: isFetchingHistory } = useQuery({
+    queryKey: ['medicalHistory', patient?.id, 'sumehr'],
     queryFn: () => base44.entities.MedicalHistory.filter({ patient_id: patient.id }),
     enabled: !!patient?.id
   });
 
-  // Charger les prescriptions actives
-  const { data: prescriptions = [] } = useQuery({
-    queryKey: ['prescriptions', patient?.id],
-    queryFn: () => base44.entities.Prescription.filter({ patient_id: patient.id }),
-    enabled: !!patient?.id
-  });
 
   // Charger les vaccinations
-  const { data: vaccinations = [] } = useQuery({
-    queryKey: ['vaccinations', patient?.id],
+  const { data: vaccinations, isFetching: isFetchingVaccinations } = useQuery({
+    queryKey: ['vaccinations', patient?.id, 'sumehr'],
     queryFn: () => base44.entities.Vaccination.filter({ patient_id: patient.id }),
     enabled: !!patient?.id
   });
@@ -88,8 +114,15 @@ export default function SumehrEditor({ patient, onClose }) {
     notes: ''
   });
 
-  // Pré-remplir avec les données existantes
+  // Pré-remplir une seule fois, toutes les données chargées : un rafraîchissement
+  // en cours d'édition ne doit pas écraser la saisie.
+  const isLoadingSources = isFetchingSumehr || isFetchingHistory || isFetchingVaccinations;
+  const [isInitialized, setIsInitialized] = useState(false);
+  const initializedRef = useRef(false);
   useEffect(() => {
+    if (initializedRef.current || isLoadingSources || isError) return;
+    initializedRef.current = true;
+    setIsInitialized(true);
     if (existingSumehr) {
       setFormData({
         active_problems: existingSumehr.active_problems || [],
@@ -105,8 +138,9 @@ export default function SumehrEditor({ patient, onClose }) {
       });
     } else {
       // Pré-remplir depuis les données du patient
-      const problems = medicalHistory.filter(h => h.type === 'maladie_chronique' && h.is_active);
-      const allergies = medicalHistory.filter(h => h.type === 'allergie');
+      const history = medicalHistory || [];
+      const problems = history.filter(h => h.type === 'maladie_chronique' && h.is_active !== false);
+      const allergies = history.filter(h => h.type === 'allergie' && h.is_active !== false);
       
       setFormData(prev => ({
         ...prev,
@@ -118,11 +152,12 @@ export default function SumehrEditor({ patient, onClose }) {
         })),
         allergies: allergies.map(a => ({
           substance: a.title,
-          type: a.allergen_type || 'other',
-          severity: a.severity || 'moderate',
+          type: ALLERGY_TYPES[a.allergen_type] || 'other',
+          severity: ALLERGY_SEVERITIES[a.severity] || 'moderate',
           reaction: a.reaction || ''
         })),
-        vaccinations: vaccinations.map(v => ({
+        current_medications: getCurrentMedications(patient),
+        vaccinations: (vaccinations || []).map(v => ({
           name: v.vaccine_name,
           date: v.vaccination_date,
           lot: v.lot_number,
@@ -130,7 +165,7 @@ export default function SumehrEditor({ patient, onClose }) {
         }))
       }));
     }
-  }, [existingSumehr, medicalHistory, vaccinations]);
+  }, [existingSumehr, medicalHistory, vaccinations, isLoadingSources, isError, patient]);
 
   // Sauvegarder le Sumehr
   const saveMutation = useMutation({
@@ -139,9 +174,9 @@ export default function SumehrEditor({ patient, onClose }) {
       const sumehrData = {
         patient_id: patient.id,
         patient_niss: patientNiss,
-        version: existingSumehr ? existingSumehr.version + 1 : 1,
+        version: (existingSumehr?.version || 0) + 1,
         status: 'draft',
-        ...data,
+        ...cleanLists(data),
         author_email: user.email,
         author_nihii: user.numero_inami || user.nihii
       };
@@ -167,18 +202,18 @@ export default function SumehrEditor({ patient, onClose }) {
       const sumehrData = {
         patient_id: patient.id,
         patient_niss: patientNiss,
-        version: existingSumehr ? existingSumehr.version + 1 : 1,
-        status: 'published',
+        version: (existingSumehr?.version || 0) + 1,
+        // Tant que le hub est simulé, rien n'est publié : ne pas l'enregistrer comme tel
+        ...(isSimulated('hub')
+          ? { status: 'validated' }
+          : { status: 'published', published_at: new Date().toISOString() }),
         hub_target: hub,
-        published_at: new Date().toISOString(),
-        ...formData,
+        ...cleanLists(formData),
         author_email: user.email,
         author_nihii: user.numero_inami || user.nihii
       };
 
-      // Simuler l'envoi au Hub
-      await new Promise(resolve => setTimeout(resolve, 1500));
-      
+
       if (existingSumehr) {
         return base44.entities.Sumehr.update(existingSumehr.id, sumehrData);
       } else {
@@ -187,7 +222,9 @@ export default function SumehrEditor({ patient, onClose }) {
     },
     onSuccess: (_, hub) => {
       queryClient.invalidateQueries({ queryKey: ['sumehr'] });
-      toast.success(`Sumehr publié sur ${hub}`);
+      toast.success(isSimulated('hub')
+        ? `Sumehr enregistré localement (envoi simulé vers ${hub})`
+        : `Sumehr publié sur ${hub}`);
     },
     onError: () => toast.error('Erreur lors de la publication')
   });
@@ -216,9 +253,9 @@ export default function SumehrEditor({ patient, onClose }) {
     }));
   };
 
-  const patientName = patient?.name?.[0] 
-    ? `${(patient.name[0].given || []).join(' ')} ${patient.name[0].family || ''}`
-    : 'Patient';
+  const nameEntry = patient?.name?.find(n => n.use === 'official') || patient?.name?.[0];
+  const patientName = [...(nameEntry?.given || []), nameEntry?.family].filter(Boolean).join(' ') || 'Patient';
+  const isBusy = !isInitialized || saveMutation.isPending || publishMutation.isPending;
 
   return (
     <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
@@ -238,18 +275,23 @@ export default function SumehrEditor({ patient, onClose }) {
                   Dossier médical résumé • Version {existingSumehr?.version || 1}
                   {existingSumehr?.status === 'published' && (
                     <Badge className="ml-2 bg-green-100 text-green-700">
-                      Publié sur {existingSumehr.hub_target}
+                      {isSimulated('hub') ? 'Enregistré localement (envoi simulé)' : `Publié sur ${existingSumehr.hub_target}`}
                     </Badge>
                   )}
                 </CardDescription>
               </div>
             </div>
-            <Button variant="ghost" size="icon" onClick={onClose}>
+            <Button variant="ghost" size="icon" onClick={onClose} aria-label="Fermer">
               <X className="w-5 h-5" />
             </Button>
           </div>
         </CardHeader>
 
+        {isError && (
+          <p className="px-6 pt-4 text-sm text-red-600">
+            Impossible de charger le Sumehr existant. Fermez puis rouvrez cette fenêtre.
+          </p>
+        )}
         <div className="flex-1 overflow-hidden">
           <Tabs value={activeTab} onValueChange={setActiveTab} className="h-full flex flex-col">
             <TabsList className="mx-4 mt-4">
@@ -297,19 +339,19 @@ export default function SumehrEditor({ patient, onClose }) {
                         <Input
                           placeholder="Code ICD-10"
                           className="w-24"
-                          value={problem.code}
+                          value={problem.code || ''}
                           onChange={(e) => updateItem('active_problems', idx, { code: e.target.value })}
                         />
                         <Input
                           placeholder="Description"
                           className="flex-1"
-                          value={problem.description}
+                          value={problem.description || ''}
                           onChange={(e) => updateItem('active_problems', idx, { description: e.target.value })}
                         />
                         <Input
                           type="date"
                           className="w-40"
-                          value={problem.since}
+                          value={problem.since || ''}
                           onChange={(e) => updateItem('active_problems', idx, { since: e.target.value })}
                         />
                         <Select value={problem.certainty} onValueChange={(v) => updateItem('active_problems', idx, { certainty: v })}>
@@ -348,20 +390,20 @@ export default function SumehrEditor({ patient, onClose }) {
                         <Input
                           placeholder="Code"
                           className="w-24"
-                          value={problem.code}
+                          value={problem.code || ''}
                           onChange={(e) => updateItem('inactive_problems', idx, { code: e.target.value })}
                         />
                         <Input
                           placeholder="Description"
                           className="flex-1"
-                          value={problem.description}
+                          value={problem.description || ''}
                           onChange={(e) => updateItem('inactive_problems', idx, { description: e.target.value })}
                         />
                         <Input
                           type="date"
                           placeholder="Date résolution"
                           className="w-40"
-                          value={problem.resolved_date}
+                          value={problem.resolved_date || ''}
                           onChange={(e) => updateItem('inactive_problems', idx, { resolved_date: e.target.value })}
                         />
                         <Button size="icon" variant="ghost" onClick={() => removeItem('inactive_problems', idx)}>
@@ -389,7 +431,7 @@ export default function SumehrEditor({ patient, onClose }) {
                       <Input
                         placeholder="Substance"
                         className="flex-1"
-                        value={allergy.substance}
+                        value={allergy.substance || ''}
                         onChange={(e) => updateItem('allergies', idx, { substance: e.target.value })}
                       />
                       <Select value={allergy.type} onValueChange={(v) => updateItem('allergies', idx, { type: v })}>
@@ -417,7 +459,7 @@ export default function SumehrEditor({ patient, onClose }) {
                       <Input
                         placeholder="Réaction"
                         className="w-40"
-                        value={allergy.reaction}
+                        value={allergy.reaction || ''}
                         onChange={(e) => updateItem('allergies', idx, { reaction: e.target.value })}
                       />
                       <Button size="icon" variant="ghost" onClick={() => removeItem('allergies', idx)}>
@@ -429,7 +471,7 @@ export default function SumehrEditor({ patient, onClose }) {
                     <Alert className="bg-green-50 border-green-200">
                       <CheckCircle className="w-4 h-4 text-green-600" />
                       <AlertDescription className="text-green-700">
-                        Aucune allergie connue
+                        Aucune allergie renseignée
                       </AlertDescription>
                     </Alert>
                   )}
@@ -452,25 +494,25 @@ export default function SumehrEditor({ patient, onClose }) {
                       <Input
                         placeholder="Nom du médicament"
                         className="flex-1"
-                        value={med.name}
+                        value={med.name || ''}
                         onChange={(e) => updateItem('current_medications', idx, { name: e.target.value })}
                       />
                       <Input
                         placeholder="CNK"
                         className="w-24"
-                        value={med.cnk}
+                        value={med.cnk || ''}
                         onChange={(e) => updateItem('current_medications', idx, { cnk: e.target.value })}
                       />
                       <Input
                         placeholder="Posologie"
                         className="w-40"
-                        value={med.posology}
+                        value={med.posology || ''}
                         onChange={(e) => updateItem('current_medications', idx, { posology: e.target.value })}
                       />
                       <Input
                         type="date"
                         className="w-36"
-                        value={med.since}
+                        value={med.since || ''}
                         onChange={(e) => updateItem('current_medications', idx, { since: e.target.value })}
                       />
                       <Button size="icon" variant="ghost" onClick={() => removeItem('current_medications', idx)}>
@@ -497,25 +539,25 @@ export default function SumehrEditor({ patient, onClose }) {
                       <Input
                         placeholder="Vaccin"
                         className="flex-1"
-                        value={vax.name}
+                        value={vax.name || ''}
                         onChange={(e) => updateItem('vaccinations', idx, { name: e.target.value })}
                       />
                       <Input
                         type="date"
                         className="w-36"
-                        value={vax.date}
+                        value={vax.date || ''}
                         onChange={(e) => updateItem('vaccinations', idx, { date: e.target.value })}
                       />
                       <Input
                         placeholder="N° lot"
                         className="w-28"
-                        value={vax.lot}
+                        value={vax.lot || ''}
                         onChange={(e) => updateItem('vaccinations', idx, { lot: e.target.value })}
                       />
                       <Input
                         placeholder="Administrateur"
                         className="w-40"
-                        value={vax.administrator}
+                        value={vax.administrator || ''}
                         onChange={(e) => updateItem('vaccinations', idx, { administrator: e.target.value })}
                       />
                       <Button size="icon" variant="ghost" onClick={() => removeItem('vaccinations', idx)}>
@@ -543,19 +585,19 @@ export default function SumehrEditor({ patient, onClose }) {
                         <Input
                           placeholder="Intervention"
                           className="flex-1"
-                          value={surg.procedure}
+                          value={surg.procedure || ''}
                           onChange={(e) => updateItem('surgical_history', idx, { procedure: e.target.value })}
                         />
                         <Input
                           type="date"
                           className="w-36"
-                          value={surg.date}
+                          value={surg.date || ''}
                           onChange={(e) => updateItem('surgical_history', idx, { date: e.target.value })}
                         />
                         <Input
                           placeholder="Hôpital"
                           className="w-40"
-                          value={surg.hospital}
+                          value={surg.hospital || ''}
                           onChange={(e) => updateItem('surgical_history', idx, { hospital: e.target.value })}
                         />
                         <Button size="icon" variant="ghost" onClick={() => removeItem('surgical_history', idx)}>
@@ -573,7 +615,7 @@ export default function SumehrEditor({ patient, onClose }) {
                       <Label className="text-sm">Tabac</Label>
                       <Input
                         placeholder="Ex: Non-fumeur, Ex-fumeur..."
-                        value={formData.social_history.smoking}
+                        value={formData.social_history.smoking || ''}
                         onChange={(e) => setFormData(prev => ({
                           ...prev,
                           social_history: { ...prev.social_history, smoking: e.target.value }
@@ -584,7 +626,7 @@ export default function SumehrEditor({ patient, onClose }) {
                       <Label className="text-sm">Alcool</Label>
                       <Input
                         placeholder="Ex: Occasionnel..."
-                        value={formData.social_history.alcohol}
+                        value={formData.social_history.alcohol || ''}
                         onChange={(e) => setFormData(prev => ({
                           ...prev,
                           social_history: { ...prev.social_history, alcohol: e.target.value }
@@ -595,7 +637,7 @@ export default function SumehrEditor({ patient, onClose }) {
                       <Label className="text-sm">Profession</Label>
                       <Input
                         placeholder="Profession"
-                        value={formData.social_history.occupation}
+                        value={formData.social_history.occupation || ''}
                         onChange={(e) => setFormData(prev => ({
                           ...prev,
                           social_history: { ...prev.social_history, occupation: e.target.value }
@@ -632,7 +674,7 @@ export default function SumehrEditor({ patient, onClose }) {
                         <Input
                           placeholder="Pathologie"
                           className="flex-1"
-                          value={fam.condition}
+                          value={fam.condition || ''}
                           onChange={(e) => updateItem('family_history', idx, { condition: e.target.value })}
                         />
                         <Button size="icon" variant="ghost" onClick={() => removeItem('family_history', idx)}>
@@ -673,19 +715,19 @@ export default function SumehrEditor({ patient, onClose }) {
                       <Input
                         placeholder="Nom"
                         className="flex-1"
-                        value={member.name}
+                        value={member.name || ''}
                         onChange={(e) => updateItem('care_team', idx, { name: e.target.value })}
                       />
                       <Input
                         placeholder="NIHII"
                         className="w-32"
-                        value={member.nihii}
+                        value={member.nihii || ''}
                         onChange={(e) => updateItem('care_team', idx, { nihii: e.target.value })}
                       />
                       <Input
                         placeholder="Spécialité"
                         className="w-36"
-                        value={member.specialty}
+                        value={member.specialty || ''}
                         onChange={(e) => updateItem('care_team', idx, { specialty: e.target.value })}
                       />
                       <Button size="icon" variant="ghost" onClick={() => removeItem('care_team', idx)}>
@@ -713,19 +755,21 @@ export default function SumehrEditor({ patient, onClose }) {
             <Button variant="outline" onClick={onClose}>
               Annuler
             </Button>
+            {canEdit && <>
             <Button 
               variant="outline"
               onClick={() => saveMutation.mutate(formData)}
-              disabled={saveMutation.isPending}
+              disabled={isBusy}
             >
               <Save className="w-4 h-4 mr-2" />
               Sauvegarder brouillon
             </Button>
-            <Select onValueChange={(hub) => publishMutation.mutate(hub)}>
-              <SelectTrigger className="w-48 bg-blue-600 text-white hover:bg-blue-700">
+            {/* value vide : permet de choisir deux fois de suite le même hub */}
+            <Select value="" onValueChange={(hub) => hub && publishMutation.mutate(hub)} disabled={isBusy}>
+              <SelectTrigger className="w-56 bg-blue-600 text-white hover:bg-blue-700 data-[placeholder]:text-white">
                 <div className="flex items-center gap-2">
                   <Upload className="w-4 h-4" />
-                  <span>Publier sur Hub</span>
+                  <span>{publishMutation.isPending ? 'Enregistrement...' : isSimulated('hub') ? 'Valider (envoi simulé)' : 'Publier sur Hub'}</span>
                 </div>
               </SelectTrigger>
               <SelectContent>
@@ -734,6 +778,7 @@ export default function SumehrEditor({ patient, onClose }) {
                 <SelectItem value="COZO">CoZo/Abrumet (Bruxelles)</SelectItem>
               </SelectContent>
             </Select>
+            </>}
           </div>
         </div>
       </Card>

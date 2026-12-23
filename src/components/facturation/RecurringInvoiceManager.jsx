@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -8,17 +8,33 @@ import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
-import { Plus, Play, Pause, Trash2, Calendar, Euro, RefreshCw, Pill } from 'lucide-react';
-import { format, addDays, addMonths, addWeeks, addYears } from 'date-fns';
+import { Plus, Play, Pause, Trash2, Calendar, RefreshCw, Pill } from 'lucide-react';
+import { format, addMonths, addWeeks, addYears, isValid } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { toast } from 'sonner';
 import NomenSearch from '../nomenclature/NomenSearch';
 import MedicationSearch from '../medications/MedicationSearch';
+import {
+  createInvoiceLines,
+  eurosToCents,
+  formatCents,
+  formatDateSafe,
+  generateInvoiceNumber,
+  getPatientName,
+  invalidateBilling,
+  toEmbeddedLines,
+} from './invoiceUtils';
+
+// Tous les montants sont en centimes, sauf med.price : texte saisi en euros.
+const medicationsTotal = (medications) =>
+  medications.reduce((sum, med) => sum + eurosToCents(med.price), 0);
+
+const linesTotal = (lines) => lines.reduce((sum, line) => sum + (line.amount || 0), 0);
 
 export default function RecurringInvoiceManager() {
   const queryClient = useQueryClient();
   const [showDialog, setShowDialog] = useState(false);
-  const [selectedInvoice, setSelectedInvoice] = useState(null);
+
   const [formData, setFormData] = useState({
     patient_id: '',
     template_name: '',
@@ -31,24 +47,36 @@ export default function RecurringInvoiceManager() {
     medications: []
   });
 
-  const { data: recurringInvoices = [] } = useQuery({
+  const { data: recurringInvoices = [], isLoading } = useQuery({
     queryKey: ['recurringInvoices'],
     queryFn: () => base44.entities.RecurringInvoice.list('-created_date', 100)
   });
 
   const { data: patients = [] } = useQuery({
-    queryKey: ['patients'],
-    queryFn: () => base44.entities.Patient.list('-created_date', 200)
+    queryKey: ['patients', 'facturation'],
+    queryFn: () => base44.entities.Patient.list('-created_date', 1000)
   });
 
   const createMutation = useMutation({
-    mutationFn: async (data) => {
+    mutationFn: async ({ medications, end_date, ...data }) => {
       const user = await base44.auth.me();
-      const total = data.invoice_lines.reduce((sum, line) => sum + line.amount, 0);
-      
+      // L'entité n'a pas de champ « medications » : ils deviennent des lignes sans code INAMI.
+      const lines = [
+        ...data.invoice_lines,
+        ...medications.map(med => ({
+          nomenclature_code: '',
+          nomenclature_label: [med.drug_name, med.dosage].filter(Boolean).join(' '),
+          quantity: 1,
+          unit_price: eurosToCents(med.price),
+          amount: eurosToCents(med.price)
+        }))
+      ];
+
       return await base44.entities.RecurringInvoice.create({
         ...data,
-        total_amount: total,
+        ...(end_date ? { end_date } : {}),
+        invoice_lines: lines,
+        total_amount: linesTotal(lines),
         next_invoice_date: data.start_date,
         status: 'ACTIVE',
         invoices_generated: [],
@@ -60,7 +88,8 @@ export default function RecurringInvoiceManager() {
       toast.success('Facturation récurrente créée');
       setShowDialog(false);
       resetForm();
-    }
+    },
+    onError: (error) => toast.error('La facturation récurrente n\'a pas pu être créée', { description: error.message })
   });
 
   const updateStatusMutation = useMutation({
@@ -68,39 +97,45 @@ export default function RecurringInvoiceManager() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['recurringInvoices'] });
       toast.success('Statut mis à jour');
-    }
+    },
+    onError: (error) => toast.error('Le statut n\'a pas pu être modifié', { description: error.message })
   });
 
   const generateInvoiceMutation = useMutation({
     mutationFn: async (recurring) => {
       const user = await base44.auth.me();
       const patient = patients.find(p => p.id === recurring.patient_id);
-      
+      const today = format(new Date(), 'yyyy-MM-dd');
+      const lines = recurring.invoice_lines || [];
+      const total = recurring.total_amount || 0;
+
       // Create invoice
       const invoice = await base44.entities.Invoice.create({
+        invoice_number: generateInvoiceNumber('REC'),
         patient_id: recurring.patient_id,
+        patient_name: getPatientName(patient),
         provider_id: user.email,
         type: 'EATTEST',
-        payment_method: recurring.payment_method,
-        status: 'SENT',
-        total_amount: recurring.total_amount,
-        patient_contribution: recurring.total_amount,
+        payment_method: recurring.payment_method || 'BANK',
+        // Rien n'est encore transmis : la facture rejoint la file d'envoi.
+        status: recurring.auto_send === false ? 'NOT_SENT' : 'PENDING',
+        oa_name: patient?.mutuelle || '',
+        invoice_lines: toEmbeddedLines(lines),
+        subtotal: total,
+        vat_amount: 0,
+        total_amount: total,
+        amount_paid: 0,
+        amount_due: total,
+        patient_contribution: total,
         insurance_contribution: 0,
-        invoice_date: new Date().toISOString().split('T')[0],
+        invoice_date: today,
+        recurring_invoice_id: recurring.id,
         created_by: user.email
       });
 
-      // Create invoice lines
-      for (const line of recurring.invoice_lines) {
-        await base44.entities.InvoiceLine.create({
-          invoice_id: invoice.id,
-          ...line,
-          date_prestation: new Date().toISOString().split('T')[0]
-        });
-      }
-
       // Calculate next invoice date
-      let nextDate = new Date(recurring.next_invoice_date);
+      const planned = new Date(recurring.next_invoice_date || today);
+      let nextDate = isValid(planned) ? planned : new Date();
       switch (recurring.frequency) {
         case 'WEEKLY': nextDate = addWeeks(nextDate, 1); break;
         case 'MONTHLY': nextDate = addMonths(nextDate, 1); break;
@@ -108,19 +143,49 @@ export default function RecurringInvoiceManager() {
         case 'YEARLY': nextDate = addYears(nextDate, 1); break;
       }
 
-      // Update recurring invoice
+      // Update recurring invoice — avant les lignes détaillées : si celles-ci
+      // échouent, la même échéance ne doit pas être facturée une seconde fois.
+      const nextDay = format(nextDate, 'yyyy-MM-dd');
       await base44.entities.RecurringInvoice.update(recurring.id, {
-        next_invoice_date: format(nextDate, 'yyyy-MM-dd'),
-        invoices_generated: [...(recurring.invoices_generated || []), invoice.id]
+        next_invoice_date: nextDay,
+        invoices_generated: [...(recurring.invoices_generated || []), invoice.id],
+        ...(recurring.end_date && nextDay > recurring.end_date ? { status: 'COMPLETED' } : {})
       });
+
+      try {
+        await createInvoiceLines(invoice.id, lines, today);
+      } catch (error) {
+        console.error('Lignes détaillées non enregistrées:', error);
+        toast.warning('Facture créée, mais le détail par code INAMI n\'a pas pu être enregistré.');
+      }
 
       return invoice;
     },
-    onSuccess: () => {
+    onSuccess: (invoice) => {
+      toast.success('Facture générée', { description: invoice.invoice_number });
+    },
+    onError: (error) => toast.error('La facture n\'a pas pu être générée', {
+      description: `${error.message} Vérifiez la liste des factures avant de recommencer.`
+    }),
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['recurringInvoices'] });
-      toast.success('Facture générée avec succès');
+      invalidateBilling(queryClient);
     }
   });
+
+  const handleGenerate = (recurring) => {
+    const today = format(new Date(), 'yyyy-MM-dd');
+    if (recurring.next_invoice_date > today && !window.confirm(
+      `La prochaine échéance est le ${formatDateSafe(recurring.next_invoice_date)}. Générer la facture dès maintenant ?`
+    )) return;
+    generateInvoiceMutation.mutate(recurring);
+  };
+
+  const handleCancelRecurring = (recurring) => {
+    if (window.confirm(`Arrêter définitivement « ${recurring.template_name} » ?`)) {
+      updateStatusMutation.mutate({ id: recurring.id, status: 'CANCELLED' });
+    }
+  };
 
   const resetForm = () => {
     setFormData({
@@ -134,7 +199,6 @@ export default function RecurringInvoiceManager() {
       invoice_lines: [],
       medications: []
     });
-    setSelectedInvoice(null);
   };
 
   const handleAddMedication = (drug) => {
@@ -145,23 +209,22 @@ export default function RecurringInvoiceManager() {
         {
           drug_id: drug.id,
           drug_name: drug.product_name,
-          dosage: `${drug.strength} ${drug.unit}`,
-          quantity: 1,
-          price: 0
+          dosage: [drug.strength, drug.unit].filter(Boolean).join(' '),
+          price: ''
         }
       ]
     });
   };
 
   const handleAddLine = (nomenCode) => {
-    const unitPrice = (nomenCode.honorarium || 0) / 100;
+    const unitPrice = nomenCode.honorarium || 0;
     setFormData({
       ...formData,
       invoice_lines: [
         ...formData.invoice_lines,
         {
           nomenclature_code: nomenCode.code,
-          nomenclature_label: nomenCode.title_fr,
+          nomenclature_label: nomenCode.title_fr || nomenCode.title_nl || '',
           quantity: 1,
           unit_price: unitPrice,
           amount: unitPrice
@@ -177,6 +240,13 @@ export default function RecurringInvoiceManager() {
     YEARLY: 'Annuelle'
   };
 
+  const statusLabels = {
+    ACTIVE: 'Active',
+    PAUSED: 'En pause',
+    CANCELLED: 'Annulée',
+    COMPLETED: 'Terminée'
+  };
+
   const statusColors = {
     ACTIVE: 'bg-green-100 text-green-800',
     PAUSED: 'bg-yellow-100 text-yellow-800',
@@ -186,7 +256,7 @@ export default function RecurringInvoiceManager() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-2xl font-bold">Facturations récurrentes</h2>
         <Button onClick={() => setShowDialog(true)}>
           <Plus className="w-4 h-4 mr-2" />
@@ -194,13 +264,20 @@ export default function RecurringInvoiceManager() {
         </Button>
       </div>
 
+      <p className="text-sm text-slate-600">
+        Les factures ne sont pas générées automatiquement : utilisez « Générer maintenant » à chaque échéance.
+      </p>
+
       <div className="grid gap-4">
+        {!isLoading && recurringInvoices.length === 0 && (
+          <Card className="border-dashed">
+            <CardContent className="p-8 text-center text-slate-500">Aucune facturation récurrente</CardContent>
+          </Card>
+        )}
         {recurringInvoices.map(recurring => {
           const patient = patients.find(p => p.id === recurring.patient_id);
-          const patientName = patient?.name?.[0] 
-            ? `${patient.name[0].given?.join(' ')} ${patient.name[0].family}` 
-            : 'Patient inconnu';
-          
+          const patientName = getPatientName(patient, 'Patient inconnu');
+
           return (
             <Card key={recurring.id}>
               <CardContent className="p-6">
@@ -209,7 +286,7 @@ export default function RecurringInvoiceManager() {
                     <div className="flex items-center gap-3 mb-3">
                       <h3 className="font-semibold text-lg">{recurring.template_name}</h3>
                       <Badge className={statusColors[recurring.status]}>
-                        {recurring.status}
+                        {statusLabels[recurring.status] || recurring.status}
                       </Badge>
                       <Badge variant="outline">
                         {frequencyLabels[recurring.frequency]}
@@ -224,14 +301,16 @@ export default function RecurringInvoiceManager() {
                       <div>
                         <p className="text-slate-600">Montant</p>
                         <p className="font-medium text-lg text-blue-600">
-                          {(recurring.total_amount / 100).toFixed(2)}€
+                          {formatCents(recurring.total_amount)}
                         </p>
                       </div>
                       <div>
                         <p className="text-slate-600">Prochaine facturation</p>
                         <p className="font-medium flex items-center gap-1">
                           <Calendar className="w-4 h-4" />
-                          {format(new Date(recurring.next_invoice_date), 'dd MMM yyyy', { locale: fr })}
+                          {['ACTIVE', 'PAUSED'].includes(recurring.status)
+                            ? formatDateSafe(recurring.next_invoice_date, 'dd MMM yyyy', { locale: fr })
+                            : '-'}
                         </p>
                       </div>
                       <div>
@@ -247,8 +326,10 @@ export default function RecurringInvoiceManager() {
                         <Button
                           variant="outline"
                           size="icon"
-                          onClick={() => generateInvoiceMutation.mutate(recurring)}
+                          onClick={() => handleGenerate(recurring)}
+                          disabled={generateInvoiceMutation.isPending}
                           title="Générer maintenant"
+                          aria-label="Générer maintenant"
                         >
                           <RefreshCw className="w-4 h-4" />
                         </Button>
@@ -257,6 +338,7 @@ export default function RecurringInvoiceManager() {
                           size="icon"
                           onClick={() => updateStatusMutation.mutate({ id: recurring.id, status: 'PAUSED' })}
                           title="Mettre en pause"
+                          aria-label="Mettre en pause"
                         >
                           <Pause className="w-4 h-4" />
                         </Button>
@@ -268,19 +350,23 @@ export default function RecurringInvoiceManager() {
                         size="icon"
                         onClick={() => updateStatusMutation.mutate({ id: recurring.id, status: 'ACTIVE' })}
                         title="Reprendre"
+                        aria-label="Reprendre"
                       >
                         <Play className="w-4 h-4" />
                       </Button>
                     )}
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      onClick={() => updateStatusMutation.mutate({ id: recurring.id, status: 'CANCELLED' })}
-                      className="text-red-600"
-                      title="Annuler"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </Button>
+                    {['ACTIVE', 'PAUSED'].includes(recurring.status) && (
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        onClick={() => handleCancelRecurring(recurring)}
+                        className="text-red-600"
+                        title="Annuler"
+                        aria-label="Annuler"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    )}
                   </div>
                 </div>
               </CardContent>
@@ -305,8 +391,7 @@ export default function RecurringInvoiceManager() {
                   </SelectTrigger>
                   <SelectContent>
                     {patients.map(p => {
-                      const name = p.name?.[0] ? `${p.name[0].given?.join(' ')} ${p.name[0].family}` : p.id;
-                      return <SelectItem key={p.id} value={p.id}>{name}</SelectItem>;
+                      return <SelectItem key={p.id} value={p.id}>{getPatientName(p, p.id)}</SelectItem>;
                     })}
                   </SelectContent>
                 </Select>
@@ -322,7 +407,7 @@ export default function RecurringInvoiceManager() {
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-4">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <div>
                 <Label>Fréquence</Label>
                 <Select value={formData.frequency} onValueChange={(v) => setFormData({...formData, frequency: v})}>
@@ -344,6 +429,16 @@ export default function RecurringInvoiceManager() {
                   type="date"
                   value={formData.start_date}
                   onChange={(e) => setFormData({...formData, start_date: e.target.value})}
+                />
+              </div>
+
+              <div>
+                <Label>Date de fin (optionnelle)</Label>
+                <Input
+                  type="date"
+                  min={formData.start_date}
+                  value={formData.end_date}
+                  onChange={(e) => setFormData({...formData, end_date: e.target.value})}
                 />
               </div>
               
@@ -388,10 +483,11 @@ export default function RecurringInvoiceManager() {
                       <p className="text-sm text-slate-600">Code: {line.nomenclature_code}</p>
                     </div>
                     <div className="flex items-center gap-4">
-                      <p className="font-semibold text-blue-600">{line.amount.toFixed(2)}€</p>
+                      <p className="font-semibold text-blue-600">{formatCents(line.amount)}</p>
                       <Button
                         variant="ghost"
                         size="icon"
+                        aria-label="Retirer l'acte"
                         onClick={() => setFormData({
                           ...formData,
                           invoice_lines: formData.invoice_lines.filter((_, i) => i !== idx)
@@ -415,18 +511,21 @@ export default function RecurringInvoiceManager() {
                     <div className="flex items-center gap-4">
                       <Input
                         type="number"
+                        min="0"
+                        step="0.01"
                         value={med.price}
-                        onChange={(e) => {
-                          const newMeds = [...formData.medications];
-                          newMeds[idx].price = parseFloat(e.target.value) || 0;
-                          setFormData({...formData, medications: newMeds});
-                        }}
-                        placeholder="Prix"
+                        onChange={(e) => setFormData({
+                          ...formData,
+                          medications: formData.medications.map((m, i) => i === idx ? { ...m, price: e.target.value } : m)
+                        })}
+                        placeholder="Prix (€)"
+                        aria-label={`Prix de ${med.drug_name} (€)`}
                         className="w-24 h-8"
                       />
                       <Button
                         variant="ghost"
                         size="icon"
+                        aria-label="Retirer le médicament"
                         onClick={() => setFormData({
                           ...formData,
                           medications: formData.medications.filter((_, i) => i !== idx)
@@ -442,10 +541,7 @@ export default function RecurringInvoiceManager() {
                   <div className="flex items-center justify-between">
                     <span className="font-semibold">Total</span>
                     <span className="text-2xl font-bold text-blue-600">
-                      {(
-                        formData.invoice_lines.reduce((sum, line) => sum + line.amount, 0) +
-                        formData.medications.reduce((sum, med) => sum + (med.price || 0), 0)
-                      ).toFixed(2)}€
+                      {formatCents(linesTotal(formData.invoice_lines) + medicationsTotal(formData.medications))}
                     </span>
                   </div>
                 </div>
@@ -458,7 +554,11 @@ export default function RecurringInvoiceManager() {
               </Button>
               <Button
                 onClick={() => createMutation.mutate(formData)}
-                disabled={!formData.patient_id || !formData.template_name || formData.invoice_lines.length === 0}
+                disabled={
+                  createMutation.isPending || !formData.patient_id || !formData.template_name.trim()
+                  || !formData.start_date || formData.invoice_lines.length === 0
+                  || (!!formData.end_date && formData.end_date < formData.start_date)
+                }
               >
                 Créer la facturation récurrente
               </Button>

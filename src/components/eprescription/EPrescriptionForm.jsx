@@ -26,7 +26,6 @@ import {
   Trash2,
   Save,
   FileSignature,
-  Send,
   Loader2,
   Pill,
   Search,
@@ -35,6 +34,10 @@ import {
 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import * as RecipEService from "./RecipEService";
+import RealTimeInteractionAlert from "../prescriptions/RealTimeInteractionAlert";
+import { confirmPrescriptionSafety } from "../prescriptions/drugSafety";
+import { getPatientFullName, getPatientNISS, NOT_SENT_MESSAGE } from "../prescriptions/prescriptionService";
+import { invalidatePrescriptionQueries, usePrescriptionSafety } from "../prescriptions/usePatientSafetyData";
 import { toast } from "sonner";
 import { format, addDays } from "date-fns";
 
@@ -63,82 +66,121 @@ const PRESCRIPTION_TYPES = [
   { value: "hospitaliere", label: "Hospitalière" },
 ];
 
-export default function EPrescriptionForm({ isOpen, onClose, prescription, user }) {
+const EMPTY_RENEWAL = { autorise: false, nombre_max: 0, intervalle_jours: 30 };
+
+/** Valeur d'un champ numérique : vide pendant la saisie, jamais remplacée d'office. */
+const toNumberInput = (value) => (value === "" ? "" : Math.max(0, parseInt(value, 10) || 0));
+
+/** Garde les champs du schéma EPrescription ; les valeurs vides ne sont pas envoyées. */
+const toPayload = (data, user) => {
+  const optional = Object.fromEntries([
+    "patient_name", "patient_niss", "type_prescription", "date_validite_debut", "date_validite_fin",
+  ].filter((key) => data[key]).map((key) => [key, data[key]]));
+  return {
+    ...optional,
+    patient_id: data.patient_id,
+    notes_pharmacien: data.notes_pharmacien || "",
+    medicaments: data.medicaments.map((med) => ({
+      nom: med.nom.trim(),
+      cnk: med.cnk || "",
+      dci: med.dci || "",
+      dosage: med.dosage || "",
+      forme: med.forme || "",
+      posologie: (med.posologie || "").trim(),
+      quantite: Number(med.quantite) || 1,
+      // Durée absente d'un brouillon : laissée vide plutôt qu'inventée
+      ...(Number(med.duree_jours) > 0 ? { duree_jours: Number(med.duree_jours) } : {}),
+      instructions: med.instructions || "",
+      substitution_autorisee: med.substitution_autorisee !== false,
+    })),
+    renouvellement: {
+      autorise: !!data.renouvellement.autorise,
+      nombre_max: Number(data.renouvellement.nombre_max) || 0,
+      intervalle_jours: Number(data.renouvellement.intervalle_jours) || 30,
+    },
+    medecin_email: user.email,
+    ...(user.full_name ? { medecin_nom: user.full_name } : {}),
+    ...(user.numero_inami ? { medecin_inami: String(user.numero_inami) } : {}),
+    date_prescription: new Date().toISOString(),
+  };
+};
+
+/** Monté à chaque ouverture : un nouveau rendu du parent n'efface pas la saisie. */
+export default function EPrescriptionForm(props) {
+  if (!props.isOpen) return null;
+  return <EPrescriptionFormDialog key={props.prescription?.id || "new"} {...props} />;
+}
+
+function EPrescriptionFormDialog({ isOpen, onClose, prescription, user }) {
   const queryClient = useQueryClient();
   const [patientSearch, setPatientSearch] = useState("");
   const [drugSearch, setDrugSearch] = useState("");
   const [searchResults, setSearchResults] = useState([]);
   const [isSearching, setIsSearching] = useState(false);
+  // '' : résultats SAM ; 'fallback' : liste interne ; 'error' : recherche en échec
+  const [searchIssue, setSearchIssue] = useState("");
   const [recipEError, setRecipEError] = useState(null);
 
-  const [formData, setFormData] = useState({
-    patient_id: "",
-    patient_name: "",
-    patient_niss: "",
-    type_prescription: "standard",
-    date_validite_debut: format(new Date(), "yyyy-MM-dd"),
-    date_validite_fin: format(addDays(new Date(), 90), "yyyy-MM-dd"),
-    medicaments: [],
-    notes_pharmacien: "",
-    renouvellement: {
-      autorise: false,
-      nombre_max: 0,
-      intervalle_jours: 30,
-    },
+  const [formData, setFormData] = useState(() => ({
+    patient_id: prescription?.patient_id || "",
+    patient_name: prescription?.patient_name || "",
+    patient_niss: prescription?.patient_niss || "",
+    type_prescription: prescription?.type_prescription || "standard",
+    date_validite_debut: prescription?.date_validite_debut || format(new Date(), "yyyy-MM-dd"),
+    date_validite_fin: prescription?.date_validite_fin || format(addDays(new Date(), 90), "yyyy-MM-dd"),
+    medicaments: prescription?.medicaments || [],
+    notes_pharmacien: prescription?.notes_pharmacien || "",
+    renouvellement: { ...EMPTY_RENEWAL, ...prescription?.renouvellement },
+  }));
+
+  const { data: patients = [], isError: patientsError } = useQuery({
+    queryKey: ["patients", "prescriptions"],
+    queryFn: () => base44.entities.Patient.list("-created_date", 1000),
   });
 
-  const { data: patients = [] } = useQuery({
-    queryKey: ["patients"],
-    queryFn: () => base44.entities.Patient.list("-created_date", 200),
-  });
+  // Allergies, interactions et doublons, comme pour les autres prescriptions
+  const selectedPatient = patients.find((p) => p.id === formData.patient_id)
+    || (formData.patient_id ? { id: formData.patient_id } : null);
+  const { safety, allergies, currentMeds, isError, isLoading, dataUnavailable } =
+    usePrescriptionSafety(selectedPatient, formData.medicaments);
 
-  // Recherche de médicaments via Recip-e/SAM
-  const handleDrugSearch = async (query) => {
-    setDrugSearch(query);
+  // Recherche différée dans le référentiel SAM ; une réponse périmée est ignorée
+  useEffect(() => {
+    const query = drugSearch.trim();
     if (query.length < 2) {
       setSearchResults([]);
+      setSearchIssue("");
+      setIsSearching(false);
       return;
     }
-    
+    let isCurrent = true;
     setIsSearching(true);
-    try {
-      const result = await RecipEService.searchMedications(query, { limit: 15 });
-      if (result.success) {
-        setSearchResults(result.data.medications);
-      } else {
-        setSearchResults([]);
+    const timer = setTimeout(async () => {
+      let medications = [];
+      let issue = "";
+      try {
+        const result = await RecipEService.searchMedications(query, { limit: 15 });
+        medications = result.medications;
+        if (result.isFallback) issue = "fallback";
+        else if (medications.length === 0) issue = "empty";
+      } catch (error) {
+        console.error("Erreur recherche médicaments:", error);
+        issue = "error";
       }
-    } catch (error) {
-      console.error("Erreur recherche médicaments:", error);
-      setSearchResults([]);
-    } finally {
+      if (!isCurrent) return;
+      setSearchResults(medications);
+      setSearchIssue(issue);
       setIsSearching(false);
-    }
-  };
-
-  useEffect(() => {
-    if (prescription) {
-      setFormData({
-        ...prescription,
-        medicaments: prescription.medicaments || [],
-        renouvellement: prescription.renouvellement || {
-          autorise: false,
-          nombre_max: 0,
-          intervalle_jours: 30,
-        },
-      });
-    }
-  }, [prescription]);
+    }, 400);
+    return () => {
+      isCurrent = false;
+      clearTimeout(timer);
+    };
+  }, [drugSearch]);
 
   const saveMutation = useMutation({
     mutationFn: async (data) => {
-      const payload = {
-        ...data,
-        medecin_email: user?.email,
-        medecin_nom: user?.full_name,
-        medecin_inami: user?.numero_inami,
-        date_prescription: new Date().toISOString(),
-      };
+      const payload = { ...toPayload(data, user), statut: "brouillon" };
 
       if (prescription?.id) {
         return base44.entities.EPrescription.update(prescription.id, payload);
@@ -147,8 +189,8 @@ export default function EPrescriptionForm({ isOpen, onClose, prescription, user 
       }
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["eprescriptions"] });
-      toast.success(prescription ? "Prescription mise à jour" : "Prescription créée");
+      invalidatePrescriptionQueries(queryClient);
+      toast.success("Brouillon enregistré");
       onClose();
     },
     onError: (error) => {
@@ -161,14 +203,10 @@ export default function EPrescriptionForm({ isOpen, onClose, prescription, user 
     mutationFn: async (data) => {
       setRecipEError(null);
       
+      const content = toPayload(data, user);
+
       // Appel au service Recip-e
-      const recipEResult = await RecipEService.createPrescription(
-        {
-          ...data,
-          medecin_inami: user?.numero_inami,
-        },
-        user?.numero_inami
-      );
+      const recipEResult = await RecipEService.createPrescription(content, user.numero_inami);
 
       if (!recipEResult.success) {
         throw new Error(RecipEService.getErrorMessage(recipEResult.error?.code) || recipEResult.error?.message);
@@ -176,17 +214,14 @@ export default function EPrescriptionForm({ isOpen, onClose, prescription, user 
 
       const { rid, barcode } = recipEResult.data;
 
-      const payload = {
-        ...data,
-        medecin_email: user?.email,
-        medecin_nom: user?.full_name,
-        medecin_inami: user?.numero_inami,
-        date_prescription: new Date().toISOString(),
+      // Sans connecteur, ni signature électronique ni envoi : l'ordonnance est figée,
+      // prête à être imprimée.
+      const payload = isSimulation ? { ...content, statut: "signe" } : {
+        ...content,
         statut: "envoye",
         rid,
         barcode,
         signature_date: new Date().toISOString(),
-        signature_hash: btoa(JSON.stringify(data)).substr(0, 32),
         envoi_date: new Date().toISOString(),
       };
 
@@ -197,31 +232,25 @@ export default function EPrescriptionForm({ isOpen, onClose, prescription, user 
       }
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["eprescriptions"] });
-      toast.success(isSimulation 
-        ? "Prescription créée (mode simulation)" 
-        : "Prescription signée et envoyée via Recip-e"
-      );
+      invalidatePrescriptionQueries(queryClient);
+      if (isSimulation) toast.success("Ordonnance finalisée", { description: NOT_SENT_MESSAGE });
+      else toast.success("Prescription signée et envoyée via Recip-e");
       onClose();
     },
     onError: (error) => {
       setRecipEError(error.message);
-      toast.error(error.message || "Erreur lors de l'envoi à Recip-e");
+      toast.error(error.message || "L'ordonnance n'a pas pu être enregistrée");
     },
   });
 
   const handlePatientSelect = (patientId) => {
     const patient = patients.find((p) => p.id === patientId);
     if (patient) {
-      const officialName = patient.name?.find((n) => n.use === "official") || {};
-      const fullName = `${(officialName.given || []).join(" ")} ${officialName.family || ""}`.trim();
-      const niss = patient.identifier?.find((i) => i.system?.includes("ssin"))?.value || "";
-
       setFormData((prev) => ({
         ...prev,
         patient_id: patientId,
-        patient_name: fullName,
-        patient_niss: niss,
+        patient_name: getPatientFullName(patient),
+        patient_niss: getPatientNISS(patient),
       }));
     }
   };
@@ -233,10 +262,10 @@ export default function EPrescriptionForm({ isOpen, onClose, prescription, user 
           cnk: drug.cnk || "",
           dci: drug.dci || "",
           dosage: drug.dosage || "",
-          forme: drug.forme || "Comprimé",
+          forme: drug.forme || "",
           posologie: "",
           quantite: 1,
-          duree_jours: 30,
+          duree_jours: "",
           instructions: "",
           substitution_autorisee: true,
         }
@@ -245,10 +274,10 @@ export default function EPrescriptionForm({ isOpen, onClose, prescription, user 
           cnk: "",
           dci: "",
           dosage: "",
-          forme: "Comprimé",
+          forme: "",
           posologie: "",
           quantite: 1,
-          duree_jours: 30,
+          duree_jours: "",
           instructions: "",
           substitution_autorisee: true,
         };
@@ -262,9 +291,10 @@ export default function EPrescriptionForm({ isOpen, onClose, prescription, user 
   };
 
   const updateMedicament = (index, field, value) => {
-    const newMeds = [...formData.medicaments];
-    newMeds[index][field] = value;
-    setFormData((prev) => ({ ...prev, medicaments: newMeds }));
+    setFormData((prev) => ({
+      ...prev,
+      medicaments: prev.medicaments.map((med, i) => (i === index ? { ...med, [field]: value } : med)),
+    }));
   };
 
   const removeMedicament = (index) => {
@@ -274,59 +304,73 @@ export default function EPrescriptionForm({ isOpen, onClose, prescription, user 
     }));
   };
 
+  /** Contrôles communs. Renvoie le message d'erreur, ou null. */
+  const getCommonError = () => {
+    if (!user?.email) return "Votre profil n'est pas encore chargé, réessayez dans un instant";
+    if (!formData.patient_id) return "Veuillez sélectionner un patient";
+    if (formData.medicaments.length === 0) return "Veuillez ajouter au moins un médicament";
+    if (formData.medicaments.some((m) => !m.nom?.trim())) return "Indiquez le nom de chaque médicament";
+    return null;
+  };
+
   const handleSave = () => {
-    if (!formData.patient_id) {
-      toast.error("Veuillez sélectionner un patient");
+    const error = getCommonError();
+    if (error) {
+      toast.error(error);
       return;
     }
-    if (formData.medicaments.length === 0) {
-      toast.error("Veuillez ajouter au moins un médicament");
-      return;
-    }
-    saveMutation.mutate({ ...formData, statut: "brouillon" });
+    saveMutation.mutate(formData);
+  };
+
+  const getFinalError = () => {
+    const incomplete = formData.medicaments.find((m) => !m.posologie?.trim() || !(Number(m.duree_jours) > 0) || !(Number(m.quantite) > 0));
+    if (incomplete) return `Complétez la posologie, la durée et la quantité de ${incomplete.nom}`;
+    if (!formData.date_validite_debut || !formData.date_validite_fin) return "Indiquez les dates de validité";
+    if (formData.date_validite_fin < formData.date_validite_debut) return "La fin de validité précède le début";
+    return null;
   };
 
   const handleSignAndSend = () => {
-    if (!formData.patient_id) {
-      toast.error("Veuillez sélectionner un patient");
+    const error = getCommonError() || getFinalError();
+    if (error) {
+      toast.error(error);
       return;
     }
-    if (formData.medicaments.length === 0) {
-      toast.error("Veuillez ajouter au moins un médicament");
+    if (isLoading) {
+      toast.info("Contrôle des allergies et du traitement en cours, un instant…");
       return;
     }
+    if (!confirmPrescriptionSafety(safety, { dataUnavailable })) return;
     signAndSendMutation.mutate(formData);
   };
 
-  const filteredPatients = patients.filter((p) => {
-    if (!patientSearch) return true;
-    const officialName = p.name?.find((n) => n.use === "official") || {};
-    const fullName = `${(officialName.given || []).join(" ")} ${officialName.family || ""}`.toLowerCase();
-    return fullName.includes(patientSearch.toLowerCase());
-  });
-
-
+  const matchingPatients = patients
+    .filter((p) => getPatientFullName(p).toLowerCase().includes(patientSearch.trim().toLowerCase()))
+    .slice(0, 20);
+  // Le patient choisi reste dans la liste, sinon son nom disparaît du champ
+  const patientOptions = selectedPatient && !matchingPatients.some((p) => p.id === selectedPatient.id)
+    ? [selectedPatient, ...matchingPatients]
+    : matchingPatients;
 
   const isPending = saveMutation.isPending || signAndSendMutation.isPending;
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
+    <Dialog open={isOpen} onOpenChange={(open) => { if (!open && !isPending) onClose(); }}>
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
         <DialogHeader>
           <DialogTitle>
-            {prescription ? "Modifier la prescription" : "Nouvelle e-Prescription"}
+            {prescription?.id ? "Modifier la prescription" : "Nouvelle e-Prescription"}
           </DialogTitle>
         </DialogHeader>
 
-        <ScrollArea className="flex-1 pr-4">
+        <ScrollArea className="flex-1 min-h-0 overflow-y-auto pr-4">
           <div className="space-y-6 py-4">
             {/* Mode simulation warning */}
             {isSimulation && (
               <Alert className="bg-amber-50 border-amber-200">
                 <Info className="w-4 h-4 text-amber-600" />
                 <AlertDescription className="text-amber-800">
-                  <strong>Mode simulation actif.</strong> Les prescriptions ne sont pas envoyées à Recip-e. 
-                  Configurez les certificats eHealth pour une intégration réelle.
+                  {NOT_SENT_MESSAGE}
                 </AlertDescription>
               </Alert>
             )}
@@ -336,7 +380,7 @@ export default function EPrescriptionForm({ isOpen, onClose, prescription, user 
               <Alert className="bg-red-50 border-red-200">
                 <AlertTriangle className="w-4 h-4 text-red-600" />
                 <AlertDescription className="text-red-800">
-                  <strong>Erreur Recip-e:</strong> {recipEError}
+                  <strong>Ordonnance non enregistrée :</strong> {recipEError}
                 </AlertDescription>
               </Alert>
             )}
@@ -344,32 +388,36 @@ export default function EPrescriptionForm({ isOpen, onClose, prescription, user 
             {/* Patient & Type */}
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <Label>Patient *</Label>
+                <Label htmlFor="eprescription-patient">Patient *</Label>
                 <Select
                   value={formData.patient_id}
                   onValueChange={handlePatientSelect}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger id="eprescription-patient">
                     <SelectValue placeholder="Sélectionner un patient" />
                   </SelectTrigger>
                   <SelectContent>
                     <div className="p-2">
                       <Input
                         placeholder="Rechercher..."
+                        aria-label="Rechercher un patient"
+                        // Sinon la liste intercepte la frappe pour naviguer
+                        onKeyDown={(e) => { if (e.key !== "Escape") e.stopPropagation(); }}
                         value={patientSearch}
                         onChange={(e) => setPatientSearch(e.target.value)}
                         className="mb-2"
                       />
                     </div>
-                    {filteredPatients.slice(0, 20).map((p) => {
-                      const officialName = p.name?.find((n) => n.use === "official") || {};
-                      const fullName = `${(officialName.given || []).join(" ")} ${officialName.family || ""}`;
-                      return (
-                        <SelectItem key={p.id} value={p.id}>
-                          {fullName}
-                        </SelectItem>
-                      );
-                    })}
+                    {patientsError && (
+                      <p className="px-2 pb-2 text-sm text-red-700">Les patients n'ont pas pu être chargés.</p>
+                    )}
+                    {patientOptions.map((p) => (
+                      <SelectItem key={p.id} value={p.id}>
+                        {p.name ? getPatientFullName(p) : formData.patient_name || "Patient"}
+                        {/* Distingue les homonymes */}
+                        {p.birthDate ? ` (${p.birthDate.slice(0, 10).split("-").reverse().join("/")})` : ""}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
                 {formData.patient_niss && (
@@ -445,8 +493,9 @@ export default function EPrescriptionForm({ isOpen, onClose, prescription, user 
                   <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
                   <Input
                     placeholder="Rechercher un médicament (nom, DCI, CNK)..."
+                    aria-label="Rechercher un médicament"
                     value={drugSearch}
-                    onChange={(e) => handleDrugSearch(e.target.value)}
+                    onChange={(e) => setDrugSearch(e.target.value)}
                     className="pl-10"
                   />
                   {isSearching && (
@@ -458,28 +507,37 @@ export default function EPrescriptionForm({ isOpen, onClose, prescription, user 
                     <Card className="absolute z-10 w-full mt-1 max-h-64 overflow-y-auto shadow-lg">
                       <CardContent className="p-2">
                         {searchResults.map((drug, idx) => (
-                          <div
-                            key={drug.cnk || idx}
+                          <button
+                            type="button"
+                            key={`${drug.cnk}-${idx}`}
                             onClick={() => addMedicament(drug)}
-                            className="p-2 hover:bg-blue-50 rounded cursor-pointer border-b last:border-0"
+                            className="block w-full text-left p-2 hover:bg-blue-50 rounded cursor-pointer border-b last:border-0"
                           >
                             <div className="flex justify-between items-start">
                               <div>
                                 <p className="font-medium text-gray-900">{drug.name}</p>
                                 <p className="text-xs text-gray-500">
-                                  {drug.dci} • {drug.dosage} • {drug.forme}
+                                  {[drug.dci, drug.dosage, drug.forme].filter(Boolean).join(" • ")}
                                 </p>
                               </div>
                               <span className="text-xs text-gray-400 font-mono">
                                 {drug.cnk}
                               </span>
                             </div>
-                          </div>
+                          </button>
                         ))}
                       </CardContent>
                     </Card>
                   )}
                 </div>
+
+                {searchIssue && !isSearching && (
+                  <p role="status" className="mb-3 text-xs text-orange-800">
+                    {searchIssue === "error" && "La recherche a échoué. Réessayez ou ajoutez le médicament manuellement."}
+                    {searchIssue === "empty" && "Aucun médicament trouvé."}
+                    {searchIssue === "fallback" && "Référentiel SAM indisponible ou sans résultat : liste interne réduite, codes CNK à vérifier."}
+                  </p>
+                )}
 
                 <Button
                   variant="outline"
@@ -505,6 +563,7 @@ export default function EPrescriptionForm({ isOpen, onClose, prescription, user 
                             <Button
                               variant="ghost"
                               size="icon"
+                              aria-label={`Retirer ${med.nom || `le médicament ${index + 1}`}`}
                               onClick={() => removeMedicament(index)}
                             >
                               <Trash2 className="w-4 h-4 text-red-500" />
@@ -513,8 +572,9 @@ export default function EPrescriptionForm({ isOpen, onClose, prescription, user 
 
                           <div className="grid grid-cols-2 gap-3">
                             <div>
-                              <Label className="text-xs">Nom</Label>
+                              <Label className="text-xs">Nom *</Label>
                               <Input
+                                aria-label={`Nom du médicament ${index + 1}`}
                                 value={med.nom}
                                 onChange={(e) =>
                                   updateMedicament(index, "nom", e.target.value)
@@ -525,6 +585,7 @@ export default function EPrescriptionForm({ isOpen, onClose, prescription, user 
                             <div>
                               <Label className="text-xs">Dosage</Label>
                               <Input
+                                aria-label={`Dosage du médicament ${index + 1}`}
                                 value={med.dosage}
                                 onChange={(e) =>
                                   updateMedicament(index, "dosage", e.target.value)
@@ -540,11 +601,11 @@ export default function EPrescriptionForm({ isOpen, onClose, prescription, user 
                                   updateMedicament(index, "forme", v)
                                 }
                               >
-                                <SelectTrigger>
-                                  <SelectValue />
+                                <SelectTrigger aria-label={`Forme du médicament ${index + 1}`}>
+                                  <SelectValue placeholder="Choisir" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                  {FORMES.map((f) => (
+                                  {(med.forme && !FORMES.includes(med.forme) ? [med.forme, ...FORMES] : FORMES).map((f) => (
                                     <SelectItem key={f} value={f}>
                                       {f}
                                     </SelectItem>
@@ -553,23 +614,25 @@ export default function EPrescriptionForm({ isOpen, onClose, prescription, user 
                               </Select>
                             </div>
                             <div>
-                              <Label className="text-xs">Quantité</Label>
+                              <Label className="text-xs">Quantité *</Label>
                               <Input
+                                aria-label={`Quantité du médicament ${index + 1}`}
                                 type="number"
                                 value={med.quantite}
                                 onChange={(e) =>
                                   updateMedicament(
                                     index,
                                     "quantite",
-                                    parseInt(e.target.value) || 1
+                                    toNumberInput(e.target.value)
                                   )
                                 }
                                 min={1}
                               />
                             </div>
                             <div className="col-span-2">
-                              <Label className="text-xs">Posologie</Label>
+                              <Label className="text-xs">Posologie *</Label>
                               <Input
+                                aria-label={`Posologie du médicament ${index + 1}`}
                                 value={med.posologie}
                                 onChange={(e) =>
                                   updateMedicament(index, "posologie", e.target.value)
@@ -578,15 +641,16 @@ export default function EPrescriptionForm({ isOpen, onClose, prescription, user 
                               />
                             </div>
                             <div>
-                              <Label className="text-xs">Durée (jours)</Label>
+                              <Label className="text-xs">Durée (jours) *</Label>
                               <Input
+                                aria-label={`Durée en jours du médicament ${index + 1}`}
                                 type="number"
-                                value={med.duree_jours}
+                                value={med.duree_jours ?? ""}
                                 onChange={(e) =>
                                   updateMedicament(
                                     index,
                                     "duree_jours",
-                                    parseInt(e.target.value) || 30
+                                    toNumberInput(e.target.value)
                                   )
                                 }
                                 min={1}
@@ -594,7 +658,8 @@ export default function EPrescriptionForm({ isOpen, onClose, prescription, user 
                             </div>
                             <div className="flex items-center gap-2 pt-5">
                               <Switch
-                                checked={med.substitution_autorisee}
+                                aria-label={`Substitution autorisée pour le médicament ${index + 1}`}
+                                checked={med.substitution_autorisee !== false}
                                 onCheckedChange={(v) =>
                                   updateMedicament(index, "substitution_autorisee", v)
                                 }
@@ -604,6 +669,7 @@ export default function EPrescriptionForm({ isOpen, onClose, prescription, user 
                             <div className="col-span-2">
                               <Label className="text-xs">Instructions</Label>
                               <Input
+                                aria-label={`Instructions du médicament ${index + 1}`}
                                 value={med.instructions}
                                 onChange={(e) =>
                                   updateMedicament(index, "instructions", e.target.value)
@@ -620,12 +686,23 @@ export default function EPrescriptionForm({ isOpen, onClose, prescription, user 
               </CardContent>
             </Card>
 
+            {formData.patient_id && formData.medicaments.length > 0 && (
+              <RealTimeInteractionAlert
+                prescribedDrugs={formData.medicaments}
+                patientCurrentMeds={currentMeds}
+                patientAllergies={allergies}
+                isLoading={isLoading}
+                isError={isError}
+              />
+            )}
+
             {/* Renouvellement */}
             <Card>
               <CardContent className="p-4">
                 <div className="flex items-center justify-between mb-4">
                   <Label className="font-semibold">Renouvellement</Label>
                   <Switch
+                    aria-label="Autoriser le renouvellement"
                     checked={formData.renouvellement.autorise}
                     onCheckedChange={(v) =>
                       setFormData((prev) => ({
@@ -647,7 +724,7 @@ export default function EPrescriptionForm({ isOpen, onClose, prescription, user 
                             ...prev,
                             renouvellement: {
                               ...prev.renouvellement,
-                              nombre_max: parseInt(e.target.value) || 0,
+                              nombre_max: toNumberInput(e.target.value),
                             },
                           }))
                         }
@@ -664,7 +741,7 @@ export default function EPrescriptionForm({ isOpen, onClose, prescription, user 
                             ...prev,
                             renouvellement: {
                               ...prev.renouvellement,
-                              intervalle_jours: parseInt(e.target.value) || 30,
+                              intervalle_jours: toNumberInput(e.target.value),
                             },
                           }))
                         }
@@ -695,7 +772,7 @@ export default function EPrescriptionForm({ isOpen, onClose, prescription, user 
         </ScrollArea>
 
         {/* Actions */}
-        <div className="flex items-center justify-end gap-3 pt-4 border-t">
+        <div className="flex flex-wrap items-center justify-end gap-3 pt-4 border-t">
           <Button variant="outline" onClick={onClose} disabled={isPending}>
             Annuler
           </Button>
@@ -721,7 +798,7 @@ export default function EPrescriptionForm({ isOpen, onClose, prescription, user 
             ) : (
               <>
                 <FileSignature className="w-4 h-4 mr-2" />
-                Signer & Envoyer
+                {isSimulation ? "Finaliser l'ordonnance" : "Signer et envoyer"}
               </>
             )}
           </Button>

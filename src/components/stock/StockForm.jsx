@@ -9,6 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Loader2, Package, Save } from 'lucide-react';
 import { toast } from 'sonner';
+import { applyMovement, getStockStatus, invalidateStock } from './stockUtils';
 
 const CATEGORIES = [
   'Antibiotiques',
@@ -35,49 +36,86 @@ export default function StockForm({ isOpen, onClose, stock = null }) {
     cnk: stock?.cnk || '',
     reference: stock?.reference || '',
     category: stock?.category || '',
-    quantity: stock?.quantity || 0,
+    quantity: stock?.quantity ?? 0,
     unit: stock?.unit || 'boîte',
-    min_quantity: stock?.min_quantity || 5,
+    min_quantity: stock?.min_quantity ?? 5,
     expiry_date: stock?.expiry_date || '',
     lot_number: stock?.lot_number || '',
     supplier: stock?.supplier || '',
     supplier_reference: stock?.supplier_reference || '',
-    purchase_price: stock?.purchase_price || '',
-    selling_price: stock?.selling_price || '',
+    purchase_price: stock?.purchase_price ?? '',
+    selling_price: stock?.selling_price ?? '',
     location: stock?.location || '',
     notes: stock?.notes || ''
   });
 
   const saveMutation = useMutation({
-    mutationFn: async (data) => {
-      if (isEditing) {
-        await base44.entities.Stock.update(stock.id, data);
+    mutationFn: async ({ quantity, ...data }) => {
+      const currentUser = await base44.auth.me();
+      if (!isEditing) {
+        const created = await base44.entities.Stock.create({
+          ...data, quantity, status: getStockStatus({ ...data, quantity })
+        });
+        if (quantity > 0) {
+          await base44.entities.StockMovement.create({
+            stock_id: created.id,
+            product_name: data.product_name,
+            movement_type: 'entree',
+            quantity,
+            quantity_before: 0,
+            quantity_after: quantity,
+            reason: 'Stock initial',
+            user_email: currentUser.email
+          });
+        }
+      } else if (quantity !== (stock.quantity ?? 0)) {
+        // Une quantité corrigée depuis la fiche laisse une trace, comme un inventaire.
+        await applyMovement({
+          stockId: stock.id,
+          type: 'ajustement',
+          quantity,
+          reason: 'Correction depuis la fiche produit',
+          userEmail: currentUser.email,
+          changes: data
+        });
       } else {
-        await base44.entities.Stock.create(data);
+        // Quantité non envoyée : elle a pu changer depuis l'ouverture de la fiche.
+        await base44.entities.Stock.update(stock.id, {
+          ...data, status: getStockStatus({ ...stock, ...data })
+        });
       }
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['stocks'] });
       toast.success(isEditing ? 'Produit mis à jour' : 'Produit ajouté');
       onClose();
     },
-    onError: () => {
-      toast.error('Erreur lors de la sauvegarde');
-    }
+    onError: (error) => {
+      toast.error('Erreur lors de la sauvegarde', { description: error.message });
+    },
+    onSettled: () => invalidateStock(queryClient)
   });
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!formData.product_name) {
+    if (!formData.product_name.trim()) {
       toast.error('Le nom du produit est requis');
       return;
     }
+    // Champs facultatifs vides : une date '' est refusée par le schéma. null
+    // n'est envoyé que pour effacer une valeur existante.
+    const { expiry_date, purchase_price, selling_price, ...rest } = formData;
+    const optional = {
+      expiry_date: expiry_date || null,
+      purchase_price: purchase_price === '' ? null : Number(purchase_price),
+      selling_price: selling_price === '' ? null : Number(selling_price)
+    };
     saveMutation.mutate({
-      ...formData,
-      quantity: Number(formData.quantity) || 0,
-      min_quantity: Number(formData.min_quantity) || 5,
-      purchase_price: formData.purchase_price ? Number(formData.purchase_price) : null,
-      selling_price: formData.selling_price ? Number(formData.selling_price) : null
+      ...rest,
+      ...Object.fromEntries(Object.entries(optional).filter(([field, value]) =>
+        value !== null || (stock?.[field] ?? '') !== '')),
+      product_name: formData.product_name.trim(),
+      quantity: Math.max(0, Number(formData.quantity) || 0),
+      min_quantity: formData.min_quantity === '' ? 5 : Math.max(0, Number(formData.min_quantity) || 0)
     });
   };
 
@@ -184,6 +222,9 @@ export default function StockForm({ isOpen, onClose, stock = null }) {
                   <SelectItem value="pièce">Pièce</SelectItem>
                   <SelectItem value="tube">Tube</SelectItem>
                   <SelectItem value="sachet">Sachet</SelectItem>
+                  {!['boîte', 'flacon', 'unité', 'pièce', 'tube', 'sachet'].includes(formData.unit) && (
+                    <SelectItem value={formData.unit}>{formData.unit}</SelectItem>
+                  )}
                 </SelectContent>
               </Select>
             </div>

@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query';
-import { useLocation } from 'react-router-dom';
 import {
   Dialog,
   DialogContent,
@@ -25,35 +24,34 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { addYears, format } from 'date-fns';
-import { fr } from 'date-fns/locale';
 import { recordAudit } from '@/lib/auditLog';
+import { handleError } from '../utils/ErrorHandler';
+import { getPatientDisplayName } from '../agenda/agendaUtils';
+import { normaliserInami } from './ehealthBoxUtils';
 
 export default function TherapeuticLinkModal({ patient, isOpen, onClose, onSuccess }) {
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState('eid');
-  const [isProcessing, setIsProcessing] = useState(false);
+  const [activeTab, setActiveTab] = useState('manual');
   const [manualNihii, setManualNihii] = useState('');
-
-  // Reset state when modal opens
-  React.useEffect(() => {
-    if (isOpen) {
-      setActiveTab('eid');
-      setIsProcessing(false);
-      setManualNihii('');
-    }
-  }, [isOpen]);
 
   const { data: currentUser } = useQuery({
     queryKey: ['currentUser'],
     queryFn: () => base44.auth.me()
   });
 
-  const patientName = patient ? 
-    `${patient.name?.[0]?.given?.[0] || ''} ${patient.name?.[0]?.family || ''}`.trim() : 
-    'Patient';
+  // À l'ouverture : numéro INAMI du profil proposé d'office
+  const inamiProfil = currentUser?.numero_inami || '';
+  React.useEffect(() => {
+    if (isOpen) {
+      setActiveTab('manual');
+      setManualNihii(inamiProfil);
+    }
+  }, [isOpen, inamiProfil]);
+
+  const patientName = getPatientDisplayName(patient) || 'Patient';
 
   const createLinkMutation = useMutation({
-    mutationFn: async (method) => {
+    mutationFn: async () => {
       // Lien thérapeutique médecin généraliste : validité 1 an (AR 6 juin 2010)
       // Pour les spécialistes : validité par épisode de soins (non définie ici)
       const expiryDate = addYears(new Date(), 1);
@@ -61,13 +59,11 @@ export default function TherapeuticLinkModal({ patient, isOpen, onClose, onSucce
       await base44.entities.Patient.update(patient.id, {
         therapeutic_link: {
           active: true,
-          medecin_email: currentUser?.email,
-          medecin_nihii: manualNihii || currentUser?.inami || currentUser?.numero_inami || '',
+          medecin_email: currentUser.email,
+          medecin_nihii: normaliserInami(manualNihii),
           created_at: new Date().toISOString(),
           expires_at: expiryDate.toISOString(),
-          // AR 6 juin 2010 : le lien thérapeutique GP est valable 1 an, renouvelable
-          legal_basis: 'AR 6 juin 2010 – Lien thérapeutique médecin généraliste',
-          method, // 'eid' ou 'manual'
+          method: 'manual',
         },
       });
 
@@ -77,7 +73,7 @@ export default function TherapeuticLinkModal({ patient, isOpen, onClose, onSucce
         action: 'CREATE_THERAPEUTIC_LINK',
         target_entity: 'Patient',
         target_id: patient.id,
-        details: `Création lien thérapeutique via ${method === 'eid' ? 'carte eID' : 'saisie manuelle'} - Valide jusqu'au ${format(expiryDate, 'dd/MM/yyyy')}`,
+        details: `Lien thérapeutique encodé manuellement (AR 6 juin 2010, médecin généraliste) - Valide jusqu'au ${format(expiryDate, 'dd/MM/yyyy')}`,
         timestamp: new Date().toISOString()
       });
     },
@@ -86,34 +82,24 @@ export default function TherapeuticLinkModal({ patient, isOpen, onClose, onSucce
       queryClient.invalidateQueries({ queryKey: ['patient', patient.id] });
       queryClient.invalidateQueries({ queryKey: ['patientHubStatus', patient.id] });
       queryClient.invalidateQueries({ queryKey: ['allPatients'] });
-      toast.success('Lien thérapeutique créé — valide 1 an (AR 6 juin 2010)');
+      toast.success('Lien thérapeutique enregistré dans le dossier, valide 1 an');
       onClose();
       // Appeler onSuccess après la fermeture pour que le parent puisse refetch
       setTimeout(() => onSuccess?.(), 100);
     },
-    onError: (error) => {
-      toast.error('Erreur: ' + error.message);
-    }
+    onError: (error) => handleError(error, 'Création du lien thérapeutique')
   });
 
-  const handleEidRead = async () => {
-    setIsProcessing(true);
-    // Simulation lecture carte eID médecin
-    await new Promise(resolve => setTimeout(resolve, 2000));
-    createLinkMutation.mutate('eid');
-    setIsProcessing(false);
-  };
-
   const handleManualCreate = () => {
-    if (!manualNihii) {
-      toast.error('Veuillez entrer votre numéro INAMI');
+    if (!normaliserInami(manualNihii)) {
+      toast.error('Veuillez entrer un numéro INAMI valide (11 chiffres)');
       return;
     }
-    createLinkMutation.mutate('manual');
+    createLinkMutation.mutate();
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -126,7 +112,7 @@ export default function TherapeuticLinkModal({ patient, isOpen, onClose, onSucce
           <Alert className="bg-blue-50 border-blue-200">
             <Shield className="w-4 h-4 text-blue-600" />
             <AlertDescription className="text-blue-900 text-sm">
-              Le lien thérapeutique avec <strong>{patientName}</strong> sera valide pendant <strong>1 an</strong> (AR 6 juin 2010 — médecin généraliste).
+              Le lien thérapeutique avec <strong>{patientName}</strong> sera valide pendant <strong>1 an</strong> (AR 6 juin 2010 — médecin généraliste). Il est enregistré dans le dossier local, sans transmission à la plateforme eHealth.
             </AlertDescription>
           </Alert>
 
@@ -146,32 +132,20 @@ export default function TherapeuticLinkModal({ patient, isOpen, onClose, onSucce
               <div className="text-center py-6">
                 <CreditCard className="w-16 h-16 mx-auto mb-4 text-blue-600" />
                 <p className="text-sm text-muted-foreground mb-4">
-                  Insérez votre carte d'identité électronique (eID) dans le lecteur pour créer automatiquement le lien thérapeutique.
+                  La création du lien thérapeutique par lecture de carte eID n'est pas encore disponible. Utilisez l'encodage manuel.
                 </p>
-                <Button 
-                  onClick={handleEidRead} 
-                  disabled={isProcessing || createLinkMutation.isPending}
-                  className="w-full"
-                >
-                  {isProcessing ? (
-                    <>
-                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                      Lecture de la carte...
-                    </>
-                  ) : (
-                    <>
-                      <CreditCard className="w-4 h-4 mr-2" />
-                      Lire ma carte eID
-                    </>
-                  )}
+                <Button disabled title="Bientôt disponible" className="w-full">
+                  <CreditCard className="w-4 h-4 mr-2" />
+                  Lire ma carte eID
                 </Button>
               </div>
             </TabsContent>
 
             <TabsContent value="manual" className="mt-4 space-y-4">
               <div className="space-y-2">
-                <Label>Votre numéro INAMI/NIHII</Label>
+                <Label htmlFor="lien-inami">Votre numéro INAMI/NIHII</Label>
                 <Input
+                  id="lien-inami"
                   value={manualNihii}
                   onChange={(e) => setManualNihii(e.target.value)}
                   placeholder="X-XXXXX-XX-XXX"
@@ -186,7 +160,7 @@ export default function TherapeuticLinkModal({ patient, isOpen, onClose, onSucce
               </Alert>
               <Button 
                 onClick={handleManualCreate} 
-                disabled={createLinkMutation.isPending}
+                disabled={createLinkMutation.isPending || !currentUser}
                 className="w-full"
               >
                 {createLinkMutation.isPending ? (

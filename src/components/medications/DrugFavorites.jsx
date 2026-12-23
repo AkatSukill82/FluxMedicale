@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -9,31 +9,22 @@ import {
   Info,
   AlertTriangle,
   Euro,
-  Package,
-  Pill
+  Package
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { describeDrug, formatDrugPrice, isSameDrug, readFavorites, saveFavorites } from './favoriteDrugs';
 
 export default function DrugFavorites({ onSelect, onAddToInteractions }) {
-  const [favorites, setFavorites] = useState([]);
-
-  useEffect(() => {
-    const saved = localStorage.getItem('drug_favorites');
-    if (saved) {
-      setFavorites(JSON.parse(saved));
-    }
-  }, []);
+  const [favorites, setFavorites] = useState(readFavorites);
 
   const removeFavorite = (drug) => {
-    const newFavorites = favorites.filter(f => f.cnk !== drug.cnk);
+    const newFavorites = favorites.filter(f => !isSameDrug(f, drug));
+    if (!saveFavorites(newFavorites)) {
+      toast.error("Les favoris n'ont pas pu être enregistrés sur ce poste");
+      return;
+    }
     setFavorites(newFavorites);
-    localStorage.setItem('drug_favorites', JSON.stringify(newFavorites));
     toast.success('Retiré des favoris');
-  };
-
-  const formatPrice = (cents) => {
-    if (!cents) return '-';
-    return `€${(cents / 100).toFixed(2)}`;
   };
 
   return (
@@ -64,17 +55,19 @@ export default function DrugFavorites({ onSelect, onAddToInteractions }) {
                         )}
                       </div>
                       <p className="text-sm text-slate-600 mt-1">
-                        {drug.substance} • {drug.form} • {drug.strength}
+                        {describeDrug(drug)}
                       </p>
                       <div className="flex items-center gap-4 mt-2 text-sm">
-                        <span className="flex items-center gap-1 text-slate-500">
-                          <Package className="w-3 h-3" />
-                          CNK: {drug.cnk}
-                        </span>
-                        {drug.price && (
+                        {drug.cnk && (
+                          <span className="flex items-center gap-1 text-slate-500">
+                            <Package className="w-3 h-3" />
+                            CNK: {drug.cnk}
+                          </span>
+                        )}
+                        {Number.isFinite(drug.price) && (
                           <span className="flex items-center gap-1 text-slate-500">
                             <Euro className="w-3 h-3" />
-                            {formatPrice(drug.price)}
+                            {formatDrugPrice(drug.price)}
                           </span>
                         )}
                       </div>
@@ -84,6 +77,7 @@ export default function DrugFavorites({ onSelect, onAddToInteractions }) {
                       <Button
                         variant="ghost"
                         size="icon"
+                        aria-label={`Informations sur ${drug.product_name}`}
                         onClick={() => onSelect(drug)}
                       >
                         <Info className="w-4 h-4" />
@@ -93,12 +87,14 @@ export default function DrugFavorites({ onSelect, onAddToInteractions }) {
                         size="icon"
                         onClick={() => onAddToInteractions(drug)}
                         title="Vérifier les interactions"
+                        aria-label={`Vérifier les interactions de ${drug.product_name}`}
                       >
                         <AlertTriangle className="w-4 h-4" />
                       </Button>
                       <Button
                         variant="ghost"
                         size="icon"
+                        aria-label={`Retirer ${drug.product_name} des favoris`}
                         onClick={() => removeFavorite(drug)}
                         className="text-red-500 hover:text-red-700"
                       >

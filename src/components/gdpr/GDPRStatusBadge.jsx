@@ -1,6 +1,6 @@
 import React from 'react';
 import { Badge } from '@/components/ui/badge';
-import { Shield, ShieldCheck, ShieldAlert, ShieldX } from 'lucide-react';
+import { ShieldCheck, ShieldAlert, ShieldX } from 'lucide-react';
 
 export default function GDPRStatusBadge({ patient, onClick }) {
   const consent = patient?.gdpr_consent;

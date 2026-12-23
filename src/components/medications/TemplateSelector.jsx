@@ -6,26 +6,17 @@ import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { FileText, Star, Search, Plus, TrendingUp } from 'lucide-react';
+import { FileText, Search, Plus } from 'lucide-react';
 
 export default function TemplateSelector({ onSelectTemplate, onCreateTemplate, currentMedications }) {
   const [searchTerm, setSearchTerm] = useState('');
 
-  const { data: templates = [] } = useQuery({
-    queryKey: ['prescription-templates'],
-    queryFn: () => base44.entities.PrescriptionTemplate.list('-frequency_used', 100)
-  });
-
-  const { data: schemes = [] } = useQuery({
+  // PrescriptionTemplate décrit la mise en page de l'ordonnance (logo, signature),
+  // pas des médicaments : seuls les schémas thérapeutiques sont applicables ici.
+  const { data: schemes = [], isLoading, isError } = useQuery({
     queryKey: ['therapeutic-schemes'],
     queryFn: () => base44.entities.TherapeuticScheme.list('-created_date', 100)
   });
-
-  const filteredTemplates = templates.filter(t => 
-    t.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    t.use_case?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    t.tags?.some(tag => tag.toLowerCase().includes(searchTerm.toLowerCase()))
-  );
 
   const filteredSchemes = schemes.filter(s => 
     s.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -58,7 +49,8 @@ export default function TemplateSelector({ onSelectTemplate, onCreateTemplate, c
           <Input
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Rechercher un modèle ou schéma..."
+            aria-label="Rechercher un schéma thérapeutique"
+            placeholder="Rechercher un schéma thérapeutique..."
             className="pl-10"
           />
         </div>
@@ -72,51 +64,6 @@ export default function TemplateSelector({ onSelectTemplate, onCreateTemplate, c
 
       <ScrollArea className="h-96">
         <div className="space-y-4">
-          {/* Modèles de prescriptions */}
-          {filteredTemplates.length > 0 && (
-            <div>
-              <h3 className="font-semibold text-sm text-slate-600 mb-2 flex items-center gap-2">
-                <FileText className="w-4 h-4" />
-                Modèles de prescriptions ({filteredTemplates.length})
-              </h3>
-              <div className="space-y-2">
-                {filteredTemplates.map(template => (
-                  <Card
-                    key={template.id}
-                    className="p-3 hover:bg-slate-50 cursor-pointer transition-colors"
-                    onClick={() => onSelectTemplate({ type: 'template', data: template })}
-                  >
-                    <div className="flex items-start justify-between">
-                      <div className="flex-1">
-                        <div className="flex items-center gap-2 mb-1">
-                          <h4 className="font-semibold">{template.name}</h4>
-                          {template.is_favorite && <Star className="w-4 h-4 text-yellow-500 fill-yellow-500" />}
-                        </div>
-                        {template.use_case && (
-                          <p className="text-sm text-slate-600 mb-2">{template.use_case}</p>
-                        )}
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <Badge className={getCategoryColor(template.category)}>
-                            {template.category}
-                          </Badge>
-                          <Badge variant="outline" className="text-xs">
-                            {template.medications?.length || 0} médicaments
-                          </Badge>
-                          {template.frequency_used > 0 && (
-                            <Badge variant="secondary" className="text-xs flex items-center gap-1">
-                              <TrendingUp className="w-3 h-3" />
-                              {template.frequency_used}x utilisé
-                            </Badge>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  </Card>
-                ))}
-              </div>
-            </div>
-          )}
-
           {/* Schémas thérapeutiques */}
           {filteredSchemes.length > 0 && (
             <div>
@@ -156,12 +103,11 @@ export default function TemplateSelector({ onSelectTemplate, onCreateTemplate, c
             </div>
           )}
 
-          {filteredTemplates.length === 0 && filteredSchemes.length === 0 && (
+          {filteredSchemes.length === 0 && (
             <div className="text-center py-12">
               <FileText className="w-12 h-12 mx-auto mb-3 text-slate-300" />
-              <p className="text-slate-500">Aucun modèle trouvé</p>
-              <p className="text-sm text-slate-400 mt-1">
-                Créez votre premier modèle en prescrivant des médicaments
+              <p className="text-slate-500">
+                {isLoading ? 'Chargement…' : isError ? "Les schémas n'ont pas pu être chargés" : 'Aucun schéma thérapeutique trouvé'}
               </p>
             </div>
           )}

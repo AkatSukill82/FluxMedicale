@@ -124,13 +124,15 @@ export default function ProtocolStepRenderer({ step, checkedItems, onToggleItem,
 
   // Score step
   if (step.type === 'score') {
-    const totalScore = step.criteria.reduce((sum, _, idx) => {
-      return sum + (scoreValues?.[`${step.scoreName}-${idx}`] || 0);
-    }, 0);
+    const valueOf = (idx) => scoreValues?.[`${step.scoreName}-${idx}`];
+    const totalScore = step.criteria.reduce((sum, _, idx) => sum + (valueOf(idx) || 0), 0);
 
-    const interpretation = step.interpretation.find(i =>
+    // Un critère coté laissé vide n'est pas un zéro : pas d'interprétation sur un score incomplet
+    const missingCount = step.criteria.filter((c, idx) => c.options && valueOf(idx) === undefined).length;
+    const interpretation = missingCount === 0 && step.interpretation.find(i =>
       totalScore >= i.range[0] && totalScore <= i.range[1]
     );
+    const warnings = step.criteria.filter((c, idx) => c.warning && valueOf(idx) > 0).map(c => c.warning);
 
     const interpColors = { green: 'bg-green-100 text-green-800 border-green-300', yellow: 'bg-yellow-100 text-yellow-800 border-yellow-300', orange: 'bg-orange-100 text-orange-800 border-orange-300', red: 'bg-red-100 text-red-800 border-red-300' };
 
@@ -140,25 +142,53 @@ export default function ProtocolStepRenderer({ step, checkedItems, onToggleItem,
           <CardTitle className="text-base flex items-center gap-2">
             <ClipboardCheck className="w-5 h-5 text-purple-600" />
             {step.title}
-            <Badge variant="outline" className="ml-auto text-lg px-3">{totalScore}</Badge>
+            <Badge variant="outline" className="ml-auto text-lg px-3">{missingCount === 0 ? totalScore : '—'}</Badge>
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
           {step.criteria.map((criterion, idx) => {
             const key = `${step.scoreName}-${idx}`;
+            if (criterion.options) {
+              return (
+                <label key={idx} className="flex items-center gap-3 p-2 rounded-lg hover:bg-slate-50">
+                  <span className="text-sm flex-1">{criterion.label}</span>
+                  <select
+                    className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+                    value={scoreValues?.[key] ?? ''}
+                    onChange={(e) => onScoreChange(key, e.target.value === '' ? undefined : Number(e.target.value))}
+                  >
+                    <option value="">À coter</option>
+                    {criterion.options.map(option => (
+                      <option key={option.value} value={option.value}>{option.label}</option>
+                    ))}
+                  </select>
+                </label>
+              );
+            }
             return (
               <label key={idx} className="flex items-center gap-3 p-2 rounded-lg hover:bg-slate-50 cursor-pointer">
                 <Checkbox
                   checked={(scoreValues?.[key] || 0) > 0}
-                  onCheckedChange={(checked) => onScoreChange(key, checked ? criterion.points || 1 : 0)}
+                  onCheckedChange={(checked) => onScoreChange(key, checked ? criterion.points : 0)}
                 />
                 <span className="text-sm flex-1">{criterion.label}</span>
                 <Badge variant="outline" className="text-xs">
-                  +{criterion.points || 1}
+                  +{criterion.points}
                 </Badge>
               </label>
             );
           })}
+          {missingCount > 0 && (
+            <p className="text-sm text-muted-foreground">
+              {missingCount} critère{missingCount > 1 ? 's' : ''} à coter avant interprétation du score.
+            </p>
+          )}
+          {warnings.map(warning => (
+            <Alert key={warning} className="border-red-300 bg-red-50">
+              <AlertTriangle className="w-4 h-4 text-red-700" />
+              <AlertDescription className="text-sm font-semibold text-red-800">{warning}</AlertDescription>
+            </Alert>
+          ))}
           {interpretation && (
             <div className={`p-3 rounded-lg border ${interpColors[interpretation.color] || interpColors.yellow}`}>
               <p className="text-sm font-semibold">{interpretation.text}</p>

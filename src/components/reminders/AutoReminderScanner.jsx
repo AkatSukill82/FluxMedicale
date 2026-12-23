@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -9,7 +9,6 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
@@ -18,15 +17,32 @@ import {
   Zap,
   Calendar,
   Pill,
-  FileText,
   Loader2,
   CheckCircle,
-  AlertTriangle,
   Settings
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { format, addDays, isBefore, isAfter, subDays } from 'date-fns';
+import { format, addDays, addMonths, addWeeks, addYears, isAfter, isValid, subDays } from 'date-fns';
 import { fr } from 'date-fns/locale';
+import { getPatientDisplayName, intervalleRdv } from '../agenda/agendaUtils';
+
+/**
+ * Fin d'un traitement selon la durée saisie (« 10 », « 7 jours », « 3 semaines »,
+ * « 1 mois »). null si la durée n'est pas interprétable : mieux vaut aucun
+ * rappel qu'un rappel à une date fausse.
+ */
+const finTraitement = (debut, duree) => {
+  const match = /^\s*(\d+)\s*([a-zà-ü]*)/i.exec(String(duree ?? ''));
+  if (!match) return null;
+  const nombre = Number(match[1]);
+  const unite = match[2].toLowerCase();
+  if (!nombre) return null;
+  if (unite === '' || unite.startsWith('j')) return addDays(debut, nombre);
+  if (unite.startsWith('s')) return addWeeks(debut, nombre);
+  if (unite.startsWith('m')) return addMonths(debut, nombre);
+  if (unite.startsWith('a')) return addYears(debut, nombre);
+  return null;
+};
 
 export default function AutoReminderScanner({ isOpen, onClose, onSuccess }) {
   const queryClient = useQueryClient();
@@ -34,32 +50,40 @@ export default function AutoReminderScanner({ isOpen, onClose, onSuccess }) {
     scanRdv: true,
     rdvDelai: 1,
     scanPrescriptions: true,
-    prescriptionDelai: 7,
-    scanResultats: true
+    prescriptionDelai: 7
   });
-  const [scanning, setScanning] = useState(false);
   const [results, setResults] = useState(null);
 
+  // Repartir d'un scan neuf à chaque ouverture ou changement de réglage.
+  useEffect(() => {
+    setResults(null);
+  }, [isOpen, config]);
+
   // Charger les données
-  const { data: rdvs = [] } = useQuery({
-    queryKey: ['rdvs'],
-    queryFn: () => base44.entities.RendezVous.list('-date', 100)
+  const { data: rdvs = [], isLoading: chargementRdvs } = useQuery({
+    queryKey: ['rendezVous', 'scan-rappels'],
+    queryFn: () => base44.entities.RendezVous.list('-date'),
+    enabled: isOpen
   });
 
-  const { data: prescriptions = [] } = useQuery({
-    queryKey: ['allPrescriptions'],
-    queryFn: () => base44.entities.Prescription.list('-date_prescription', 100)
+  const { data: prescriptions = [], isLoading: chargementPrescriptions } = useQuery({
+    queryKey: ['prescriptions', 'scan-rappels'],
+    queryFn: () => base44.entities.Prescription.list('-date_prescription'),
+    enabled: isOpen
   });
 
-  const { data: patients = [] } = useQuery({
-    queryKey: ['patients'],
-    queryFn: () => base44.entities.Patient.list()
+  const { data: patients = [], isLoading: chargementPatients } = useQuery({
+    queryKey: ['patients', 'scan-rappels'],
+    queryFn: () => base44.entities.Patient.list(),
+    enabled: isOpen
   });
 
-  const { data: existingReminders = [] } = useQuery({
+  // Sans la liste des rappels existants, un scan créerait des doublons.
+  const { data: existingReminders, isLoading: chargementRappels } = useQuery({
     queryKey: ['patientReminders'],
-    queryFn: () => base44.entities.PatientReminder.list()
+    queryFn: () => base44.entities.PatientReminder.list('-date_rappel')
   });
+  const chargement = chargementRdvs || chargementPrescriptions || chargementPatients || chargementRappels;
 
   const { data: currentUser } = useQuery({
     queryKey: ['currentUser'],
@@ -71,10 +95,7 @@ export default function AutoReminderScanner({ isOpen, onClose, onSuccess }) {
     return acc;
   }, {});
 
-  const getPatientName = (patient) => {
-    if (!patient) return 'Patient inconnu';
-    return `${patient.name?.[0]?.given?.[0] || ''} ${patient.name?.[0]?.family || ''}`.trim();
-  };
+  const getPatientName = (patient) => getPatientDisplayName(patient) || 'Patient';
 
   const getPatientContact = (patient) => {
     if (!patient) return {};
@@ -83,26 +104,25 @@ export default function AutoReminderScanner({ isOpen, onClose, onSuccess }) {
     return { email, phone };
   };
 
-  const hasExistingReminder = (type, entityId) => {
+  // Un rappel déjà envoyé, ou annulé par l'utilisateur, ne doit pas être recréé.
+  const hasExistingReminder = (type, entityId, titre) => {
     return existingReminders.some(r => 
       r.related_entity_type === type && 
       r.related_entity_id === entityId &&
-      r.statut === 'planifie'
+      (!titre || r.titre === titre)
     );
   };
 
   const scan = () => {
-    setScanning(true);
     const remindersToCreate = [];
     const now = new Date();
 
     // Scanner les RDV
     if (config.scanRdv) {
       const futureRdvs = rdvs.filter(rdv => {
-        if (!rdv.date || rdv.statut === 'Annulé' || rdv.rappel_envoye) return false;
-        const rdvDate = new Date(rdv.date);
-        const reminderDate = subDays(rdvDate, config.rdvDelai);
-        return isAfter(rdvDate, now) && isAfter(reminderDate, now);
+        if (!['Planifié', 'Confirmé'].includes(rdv.statut || 'Planifié') || rdv.rappel_envoye) return false;
+        const rdvDate = intervalleRdv(rdv)?.debut;
+        return !!rdvDate && isAfter(subDays(rdvDate, config.rdvDelai), now);
       });
 
       futureRdvs.forEach(rdv => {
@@ -114,7 +134,7 @@ export default function AutoReminderScanner({ isOpen, onClose, onSuccess }) {
         const contact = getPatientContact(patient);
         if (!contact.email && !contact.phone) return;
 
-        const rdvDate = new Date(rdv.date);
+        const rdvDate = intervalleRdv(rdv).debut;
         const reminderDate = subDays(rdvDate, config.rdvDelai);
 
         remindersToCreate.push({
@@ -122,8 +142,8 @@ export default function AutoReminderScanner({ isOpen, onClose, onSuccess }) {
           patient_name: getPatientName(patient),
           type: 'rdv',
           canal: contact.email ? 'email' : 'sms',
-          titre: `Rappel: RDV le ${format(rdvDate, 'dd/MM/yyyy à HH:mm', { locale: fr })}`,
-          message: `Bonjour ${getPatientName(patient)},\n\nNous vous rappelons votre rendez-vous prévu le ${format(rdvDate, 'EEEE d MMMM yyyy à HH:mm', { locale: fr })}.\n\nType: ${rdv.type_consultation || 'Consultation'}\n${rdv.motif ? `Motif: ${rdv.motif}` : ''}\n\nCordialement,\nVotre cabinet médical`,
+          titre: `Rappel : RDV le ${format(rdvDate, 'dd/MM/yyyy à HH:mm', { locale: fr })}`,
+          message: `Bonjour ${getPatientName(patient)},\n\nNous vous rappelons votre rendez-vous prévu le ${format(rdvDate, 'EEEE d MMMM yyyy à HH:mm', { locale: fr })}.\n\nType : ${rdv.type_consultation || 'Consultation'}${rdv.motif ? `\nMotif : ${rdv.motif}` : ''}\n\nCordialement,\nVotre cabinet médical`,
           date_rappel: reminderDate.toISOString(),
           related_entity_type: 'RendezVous',
           related_entity_id: rdv.id,
@@ -139,12 +159,11 @@ export default function AutoReminderScanner({ isOpen, onClose, onSuccess }) {
     // Scanner les prescriptions à renouveler
     if (config.scanPrescriptions) {
       const activePrescriptions = prescriptions.filter(p => 
-        p.tracking_status === 'ACTIVE' || !p.tracking_status
+        (p.tracking_status === 'ACTIVE' || !p.tracking_status) &&
+        p.statut_recip_e !== 'Annulé' && !p.archived
       );
 
       activePrescriptions.forEach(prescription => {
-        if (hasExistingReminder('Prescription', prescription.id)) return;
-        
         const patient = patientsMap[prescription.patient_id];
         if (!patient) return;
         
@@ -155,20 +174,22 @@ export default function AutoReminderScanner({ isOpen, onClose, onSuccess }) {
         prescription.medicaments?.forEach(med => {
           if (!med.duree_traitement) return;
           
-          const startDate = new Date(prescription.date_prescription);
-          const days = parseInt(med.duree_traitement) || 30;
-          const endDate = addDays(startDate, days);
+          const startDate = new Date(prescription.date_prescription || NaN);
+          if (!isValid(startDate)) return;
+          const endDate = finTraitement(startDate, med.duree_traitement);
+          if (!endDate) return;
           const reminderDate = subDays(endDate, config.prescriptionDelai);
+          const titre = `Rappel : renouvellement ${med.nom_produit || 'du traitement'}`;
 
-          if (isBefore(endDate, now) || isBefore(reminderDate, now)) return;
+          if (reminderDate <= now || hasExistingReminder('Prescription', prescription.id, titre)) return;
 
           remindersToCreate.push({
             patient_id: prescription.patient_id,
             patient_name: getPatientName(patient),
             type: 'prescription',
             canal: contact.email ? 'email' : 'sms',
-            titre: `Rappel: Renouvellement ${med.nom_produit}`,
-            message: `Bonjour ${getPatientName(patient)},\n\nVotre traitement "${med.nom_produit}" arrive à terme le ${format(endDate, 'dd/MM/yyyy', { locale: fr })}.\n\nN'oubliez pas de prendre rendez-vous pour le renouvellement de votre ordonnance.\n\nCordialement,\nVotre cabinet médical`,
+            titre,
+            message: `Bonjour ${getPatientName(patient)},\n\nVotre traitement${med.nom_produit ? ` "${med.nom_produit}"` : ''} arrive à terme le ${format(endDate, 'dd/MM/yyyy', { locale: fr })}.\n\nN'oubliez pas de prendre rendez-vous pour le renouvellement de votre ordonnance.\n\nCordialement,\nVotre cabinet médical`,
             date_rappel: reminderDate.toISOString(),
             related_entity_type: 'Prescription',
             related_entity_id: prescription.id,
@@ -188,18 +209,17 @@ export default function AutoReminderScanner({ isOpen, onClose, onSuccess }) {
       total: remindersToCreate.length,
       reminders: remindersToCreate
     });
-    setScanning(false);
   };
 
   const createMutation = useMutation({
     mutationFn: async () => {
-      for (const reminder of results.reminders) {
-        await base44.entities.PatientReminder.create(reminder);
-      }
+      // En un seul appel : pas de création partielle suivie de doublons au nouvel essai.
+      await base44.entities.PatientReminder.bulkCreate(results.reminders);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['patientReminders'] });
-      toast.success(`${results.total} rappel(s) créé(s) avec succès`);
+      toast.success(`${results.total} rappel(s) préparé(s)`);
+      setResults(null);
       onSuccess?.();
     },
     onError: (error) => {
@@ -213,7 +233,7 @@ export default function AutoReminderScanner({ isOpen, onClose, onSuccess }) {
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Zap className="w-5 h-5 text-yellow-600" />
-            Scanner automatique de rappels
+            Recherche de rappels à préparer
           </DialogTitle>
         </DialogHeader>
 
@@ -221,7 +241,8 @@ export default function AutoReminderScanner({ isOpen, onClose, onSuccess }) {
           <Alert className="bg-blue-50 border-blue-200">
             <Settings className="w-4 h-4 text-blue-600" />
             <AlertDescription className="text-blue-900">
-              Ce scanner analyse vos rendez-vous et prescriptions pour créer automatiquement des rappels.
+              Analyse vos rendez-vous et prescriptions pour préparer les rappels. Ils apparaissent ensuite
+              dans « En attente », d'où vous les envoyez.
             </AlertDescription>
           </Alert>
 
@@ -235,7 +256,7 @@ export default function AutoReminderScanner({ isOpen, onClose, onSuccess }) {
                 <Checkbox 
                   id="scanRdv"
                   checked={config.scanRdv}
-                  onCheckedChange={(c) => setConfig({ ...config, scanRdv: c })}
+                  onCheckedChange={(c) => setConfig({ ...config, scanRdv: c === true })}
                 />
                 <Label htmlFor="scanRdv" className="flex items-center gap-2">
                   <Calendar className="w-4 h-4 text-blue-600" />
@@ -246,7 +267,8 @@ export default function AutoReminderScanner({ isOpen, onClose, onSuccess }) {
                 <Input
                   type="number"
                   value={config.rdvDelai}
-                  onChange={(e) => setConfig({ ...config, rdvDelai: Number(e.target.value) })}
+                  aria-label="Nombre de jours avant le rendez-vous"
+                  onChange={(e) => setConfig({ ...config, rdvDelai: Math.max(1, Number(e.target.value)) })}
                   className="w-16 h-8"
                   min={1}
                 />
@@ -260,7 +282,7 @@ export default function AutoReminderScanner({ isOpen, onClose, onSuccess }) {
                 <Checkbox 
                   id="scanPrescriptions"
                   checked={config.scanPrescriptions}
-                  onCheckedChange={(c) => setConfig({ ...config, scanPrescriptions: c })}
+                  onCheckedChange={(c) => setConfig({ ...config, scanPrescriptions: c === true })}
                 />
                 <Label htmlFor="scanPrescriptions" className="flex items-center gap-2">
                   <Pill className="w-4 h-4 text-purple-600" />
@@ -271,7 +293,8 @@ export default function AutoReminderScanner({ isOpen, onClose, onSuccess }) {
                 <Input
                   type="number"
                   value={config.prescriptionDelai}
-                  onChange={(e) => setConfig({ ...config, prescriptionDelai: Number(e.target.value) })}
+                  aria-label="Nombre de jours avant la fin du traitement"
+                  onChange={(e) => setConfig({ ...config, prescriptionDelai: Math.max(1, Number(e.target.value)) })}
                   className="w-16 h-8"
                   min={1}
                 />
@@ -313,8 +336,8 @@ export default function AutoReminderScanner({ isOpen, onClose, onSuccess }) {
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Fermer</Button>
           {!results ? (
-            <Button onClick={scan} disabled={scanning}>
-              {scanning ? (
+            <Button onClick={scan} disabled={chargement || !existingReminders}>
+              {chargement ? (
                 <Loader2 className="w-4 h-4 mr-2 animate-spin" />
               ) : (
                 <Zap className="w-4 h-4 mr-2" />

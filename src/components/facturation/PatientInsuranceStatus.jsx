@@ -1,18 +1,20 @@
-import React, { useEffect, useState } from 'react';
+import React, { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { Badge } from '@/components/ui/badge';
-import { Card, CardContent } from '@/components/ui/card';
 import { AlertCircle, CheckCircle, Shield, Loader2 } from 'lucide-react';
 
-export default function PatientInsuranceStatus({ patient }) {
-  const [insuranceStatus, setInsuranceStatus] = useState(null);
+/** Vrai si l'un des droits spéciaux contient un des termes cherchés. */
+export const hasSpecialRight = (rights, ...terms) =>
+  Array.isArray(rights) && rights.some(right =>
+    terms.some(term => String(right ?? '').toLowerCase().includes(term)));
 
+export default function PatientInsuranceStatus({ patient }) {
   // Fetch latest insurance data
   const { data: assurabilite, isLoading } = useQuery({
     queryKey: ['assurabilite', patient.id],
     queryFn: async () => {
-      const niss = patient.identifier?.find(id => id.system.includes('ssin'))?.value;
+      const niss = patient.identifier?.find(id => id.system?.includes('ssin'))?.value;
       if (!niss) return null;
       
       const results = await base44.entities.Assurabilite.filter({ 
@@ -24,37 +26,13 @@ export default function PatientInsuranceStatus({ patient }) {
     enabled: !!patient.id
   });
 
-  useEffect(() => {
-    if (assurabilite) {
-      const status = {
-        hasBIM: false,
-        hasMAF: false,
-        hasTiersPayant: false,
-        specialRights: [],
-        oaName: assurabilite.oa_name || patient.mutuelle || 'Non renseignée'
-      };
-
-      // Check special rights for BIM/OMNIO
-      if (assurabilite.special_rights && Array.isArray(assurabilite.special_rights)) {
-        status.hasBIM = assurabilite.special_rights.some(right => 
-          right.toLowerCase().includes('bim') || 
-          right.toLowerCase().includes('omnio') ||
-          right.toLowerCase().includes('increased')
-        );
-
-        status.hasMAF = assurabilite.special_rights.some(right =>
-          right.toLowerCase().includes('maf') ||
-          right.toLowerCase().includes('maximum')
-        );
-
-        status.specialRights = assurabilite.special_rights;
-      }
-
-      status.hasTiersPayant = assurabilite.tiers_payant_allowed || false;
-
-      setInsuranceStatus(status);
-    }
-  }, [assurabilite, patient]);
+  // Dérivé, jamais mémorisé : le statut d'un autre patient ne peut pas rester affiché.
+  const insuranceStatus = useMemo(() => assurabilite ? {
+    hasBIM: hasSpecialRight(assurabilite.special_rights, 'bim', 'omnio', 'increased'),
+    hasMAF: hasSpecialRight(assurabilite.special_rights, 'maf', 'maximum'),
+    hasTiersPayant: assurabilite.tiers_payant_allowed || false,
+    oaName: assurabilite.oa_name || patient.mutuelle || 'Non renseignée'
+  } : null, [assurabilite, patient.mutuelle]);
 
   if (isLoading) {
     return (
@@ -122,7 +100,7 @@ export default function PatientInsuranceStatus({ patient }) {
   );
 }
 
-// Export helper to calculate adjusted prices based on BIM status
+// Export helper to calculate adjusted prices based on BIM status (montants en centimes)
 export function calculateBIMPrices(basePrice, reimbursed, patientShare, hasBIM) {
   if (!hasBIM) {
     return { reimbursed, patientShare };
@@ -131,7 +109,7 @@ export function calculateBIMPrices(basePrice, reimbursed, patientShare, hasBIM) 
   // BIM patients have reduced ticket modérateur
   // Typical reduction: ticket modérateur reduced by 40-75%
   const bimReduction = 0.6; // 60% reduction on patient share
-  const adjustedPatientShare = patientShare * (1 - bimReduction);
+  const adjustedPatientShare = Math.round(patientShare * (1 - bimReduction));
   const adjustedReimbursed = basePrice - adjustedPatientShare;
 
   return {

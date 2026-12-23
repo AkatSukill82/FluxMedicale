@@ -1,4 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { format } from 'date-fns';
+import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -12,9 +15,63 @@ import { sanitizeInline } from '@/lib/sanitizeHtml';
 import NomenclatureSelector from './NomenclatureSelector';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import InsuranceVerification from './InsuranceVerification';
-import PayconiqQR from './PayconiqQR';
+import PayconiqQR, { generateStructuredComm } from './PayconiqQR';
 import BillingTypeSelector from './BillingTypeSelector';
+import InvoiceReceipt from './InvoiceReceipt';
 import { useI18n } from '../i18n/i18nContext';
+import {
+  createInvoiceLines,
+  eurosToCents,
+  formatCents,
+  generateInvoiceNumber,
+  getCodeAmounts,
+  getPatientName,
+  invalidateBilling,
+  toEmbeddedLines,
+} from './invoiceUtils';
+
+/** Part de la mutuelle estimée pour un modèle rapide en eFact (tarif réel : onglet codes INAMI). */
+const ESTIMATED_INSURANCE_RATE = 0.75;
+
+/**
+ * Lignes et parts d'une facture, en centimes. Source unique : l'écran, le QR de
+ * paiement et la facture enregistrée affichent forcément les mêmes montants.
+ */
+const buildBill = ({ template, codes, invoiceType, conventioned }) => {
+  let lines;
+  let reimbursable;
+  if (template) {
+    const amount = eurosToCents(template.amount);
+    lines = (template.codes.length > 0 ? template.codes : ['']).map(code => ({
+      nomenclature_code: code,
+      nomenclature_label: template.name,
+      quantity: 1,
+      unit_price: amount,
+      amount
+    }));
+    reimbursable = Math.round(lines.length * amount * ESTIMATED_INSURANCE_RATE);
+  } else {
+    lines = codes.map(code => {
+      const { quantity, honorarium } = getCodeAmounts(code, conventioned);
+      return {
+        nomenclature_code: code.code,
+        nomenclature_label: code.title_fr || code.title_nl || '',
+        quantity,
+        unit_price: honorarium,
+        amount: honorarium * quantity
+      };
+    });
+    reimbursable = codes.reduce((sum, code) => {
+      const { quantity, reimbursed } = getCodeAmounts(code, conventioned);
+      return sum + reimbursed * quantity;
+    }, 0);
+  }
+  const total = lines.reduce((sum, line) => sum + line.amount, 0);
+  // eFact (tiers payant) : le patient ne paie que le ticket modérateur.
+  // eAttest : il paie la totalité et se fait rembourser ensuite.
+  const insuranceShare = invoiceType === 'EFACT' ? Math.min(total, reimbursable) : 0;
+  return { lines, total, insuranceShare, patientShare: total - insuranceShare };
+};
 
 export default function QuickBilling({ patient, isOpen, onClose }) {
   const { t } = useI18n();
@@ -69,6 +126,24 @@ const QUICK_BILLING_TEMPLATES = [
   const [insuranceVerified, setInsuranceVerified] = useState(false);
   const [insuranceResult, setInsuranceResult] = useState(null);
   const [showPayconiq, setShowPayconiq] = useState(false);
+  // Référence figée : le QR scanné et la facture enregistrée portent la même communication.
+  const [paymentReference] = useState(() => Date.now().toString().slice(-10));
+  const [receipt, setReceipt] = useState(null);
+
+  const conventioned = patient?.mutuelle !== 'Non conventionné';
+  const patientName = getPatientName(patient, 'Patient');
+  const templateBill = selectedTemplate
+    ? buildBill({ template: selectedTemplate, invoiceType, conventioned })
+    : null;
+  const customBill = buildBill({ codes: selectedCodes, invoiceType, conventioned });
+
+  // Impression du reçu une fois celui-ci rendu, puis fermeture.
+  useEffect(() => {
+    if (!receipt) return;
+    window.print();
+    onClose();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [receipt]);
 
   // Gérer le résultat de la vérification d'assurance
   const handleInsuranceVerified = (result) => {
@@ -92,130 +167,54 @@ const QUICK_BILLING_TEMPLATES = [
   const billMutation = useMutation({
     mutationFn: async (data) => {
       const currentUser = await base44.auth.me();
-      
-      let totalAmount, patientShare, insuranceShare, codes, isCustom;
-      
-      if (data.isCustom) {
-        isCustom = true;
-        codes = data.codes;
-        totalAmount = data.codes.reduce((sum, code) => sum + (code.honorarium || 0), 0);
-        const totalReimbursed = data.codes.reduce((sum, code) => sum + (code.reimbursed || 0), 0);
-        
-        if (data.invoiceType === 'EFACT') {
-          // eFact (tiers payant): patient paie seulement le ticket modérateur
-          insuranceShare = totalReimbursed;
-          patientShare = totalAmount - insuranceShare;
-        } else {
-          // eAttest: patient paie la totalité, se fait rembourser après
-          insuranceShare = 0;
-          patientShare = totalAmount;
-        }
-      } else {
-        isCustom = false;
-        codes = data.template.codes;
-        totalAmount = data.template.amount * 100;
-        
-        if (data.invoiceType === 'EFACT') {
-          // eFact: estimation 75% remboursé par mutuelle
-          insuranceShare = Math.round(totalAmount * 0.75);
-          patientShare = totalAmount - insuranceShare;
-        } else {
-          // eAttest: patient paie tout
-          insuranceShare = 0;
-          patientShare = totalAmount;
-        }
-      }
-
-      // Générer le numéro de facture
-      const now = new Date();
-      const dateStr = now.toISOString().slice(0, 10).replace(/-/g, '');
-      const seq = now.getTime().toString().slice(-4);
-      const invoiceNumber = `FA-${dateStr}-${seq}`;
-
-      // Nom du patient
-      const patientName = patient?.name?.[0] 
-        ? `${(patient.name[0].given || []).join(' ')} ${patient.name[0].family}`
-        : 'Patient';
-
-      // Construire les lignes de facture embarquées
-      const invoiceLines = isCustom
-        ? codes.map((code, i) => ({
-            id: `line-${i}`,
-            description: code.title_fr,
-            nomenclature_code: code.code,
-            quantity: 1,
-            unit_price: code.honorarium,
-            amount: code.honorarium,
-            vat_rate: 0
-          }))
-        : codes.map((code, i) => ({
-            id: `line-${i}`,
-            description: data.template.name,
-            nomenclature_code: code,
-            quantity: 1,
-            unit_price: data.template.amount * 100,
-            amount: data.template.amount * 100,
-            vat_rate: 0
-          }));
+      const { lines, total, insuranceShare, patientShare } = data.bill;
+      const today = format(new Date(), 'yyyy-MM-dd');
 
       // Créer la facture
       const invoice = await base44.entities.Invoice.create({
-        invoice_number: invoiceNumber,
+        invoice_number: generateInvoiceNumber(),
         patient_id: patient.id,
         patient_name: patientName,
         provider_id: currentUser.email,
         type: data.invoiceType,
         payment_method: paymentMethod,
-        status: data.invoiceType === 'PAPER' ? 'NOT_SENT' : data.invoiceType === 'EFACT' ? 'PENDING' : 'NOT_SENT',
-        total_amount: totalAmount,
+        status: data.invoiceType === 'EFACT' ? 'PENDING' : 'NOT_SENT',
+        subtotal: total,
+        vat_amount: 0,
+        total_amount: total,
+        amount_paid: 0,
+        amount_due: total,
         patient_contribution: patientShare,
         insurance_contribution: insuranceShare,
-        invoice_date: now.toISOString().split('T')[0],
-        oa_code: patient?.numero_mutuelle || '',
+        invoice_date: today,
+        // oa_code reste vide : numero_mutuelle est le numéro d'affiliation du
+        // patient, pas le code de l'organisme assureur.
         oa_name: patient?.mutuelle || '',
-        invoice_lines: invoiceLines,
+        invoice_lines: toEmbeddedLines(lines),
+        ...(paymentMethod === 'PAYCONIQ'
+          ? { payconiq_reference: generateStructuredComm(paymentReference) }
+          : {}),
         created_by: currentUser.email
       });
 
-      // Créer les lignes de facture
-      if (isCustom) {
-        for (const code of codes) {
-          await base44.entities.InvoiceLine.create({
-            invoice_id: invoice.id,
-            nomenclature_code: code.code,
-            nomenclature_label: code.title_fr,
-            quantity: 1,
-            unit_price: code.honorarium,
-            amount: code.honorarium,
-            date_prestation: new Date().toISOString().split('T')[0]
-          });
-        }
-      } else {
-        for (const code of codes) {
-          await base44.entities.InvoiceLine.create({
-            invoice_id: invoice.id,
-            nomenclature_code: code,
-            nomenclature_label: data.template.name,
-            quantity: 1,
-            unit_price: data.template.amount,
-            amount: data.template.amount,
-            date_prestation: new Date().toISOString().split('T')[0]
-          });
-        }
+      // Créer les lignes de facture. La facture existe déjà et contient ses
+      // lignes : un échec ici ne doit pas inciter à la facturer une seconde fois.
+      try {
+        await createInvoiceLines(invoice.id, lines, today);
+      } catch (error) {
+        console.error('Lignes détaillées non enregistrées:', error);
+        toast.warning('Facture créée, mais le détail par code INAMI n\'a pas pu être enregistré.');
       }
 
-      return { invoice, shouldPrint: data.printOnClose };
+      return { invoice, lines, doctor: currentUser, shouldPrint: data.printOnClose };
     },
-    onSuccess: (result) => {
-      queryClient.invalidateQueries({ queryKey: ['invoices'] });
+    onSuccess: ({ invoice, lines, doctor, shouldPrint }) => {
+      invalidateBilling(queryClient);
       handleSuccess(t('billing.savedSuccess'));
-      
-      // Imprimer si demandé
-      if (result.shouldPrint) {
-        window.print();
-      }
-      
-      onClose();
+
+      // Imprimer si demandé ; la fenêtre se ferme après l'impression
+      if (shouldPrint) setReceipt({ invoice, lines, doctor });
+      else onClose();
     },
     onError: (error) => {
       handleError(error, 'Facturation');
@@ -233,7 +232,7 @@ const QUICK_BILLING_TEMPLATES = [
             <div>
               <h2 className="text-xl font-bold">{t('billing.invoicing')}</h2>
               <p className="text-sm font-normal text-muted-foreground">
-                {patient?.name?.[0] ? `${patient.name[0].given?.join(' ')} ${patient.name[0].family}` : 'Patient'}
+                {patientName}
               </p>
             </div>
           </DialogTitle>
@@ -321,16 +320,13 @@ const QUICK_BILLING_TEMPLATES = [
               <div className="flex items-center justify-between mb-2">
                 <span className="text-sm font-medium">{t('billing.patientPaysLabel')}</span>
                 <span className={`text-xl font-bold ${invoiceType === 'EFACT' ? 'text-green-700' : 'text-blue-700'}`}>
-                  {invoiceType === 'EFACT' 
-                    ? `${(selectedTemplate.amount * 0.25).toFixed(2)}€`
-                    : `${selectedTemplate.amount.toFixed(2)}€`
-                  }
+                  {formatCents(templateBill.patientShare)}
                 </span>
               </div>
               <p className="text-xs text-slate-500">
                 {invoiceType === 'EFACT' 
-                  ? `${t('billing.ticketModerateur')} — ${t('billing.mutuelleReceives')}: ${(selectedTemplate.amount * 0.75).toFixed(2)}€`
-                  : `${t('billing.totalConsultation')} — ${selectedTemplate.amount.toFixed(2)}€`
+                  ? `${t('billing.ticketModerateur')} — ${t('billing.mutuelleReceives')}: ${formatCents(templateBill.insuranceShare)} (estimation)`
+                  : `${t('billing.totalConsultation')} — ${formatCents(templateBill.total)}`
                 }
               </p>
             </div>
@@ -358,9 +354,9 @@ const QUICK_BILLING_TEMPLATES = [
               {showPayconiq && selectedTemplate && (
                 <div className="mt-4">
                   <PayconiqQR
-                    amount={selectedTemplate.amount * 100}
-                    patientName={patient?.name?.[0] ? `${patient.name[0].given?.join(' ')} ${patient.name[0].family}` : ''}
-                    invoiceRef={Date.now().toString().slice(-10)}
+                    amount={templateBill.patientShare}
+                    patientName={patientName}
+                    invoiceRef={paymentReference}
                     onPaymentConfirmed={() => setPaymentMethod('PAYCONIQ')}
                   />
                 </div>
@@ -381,8 +377,8 @@ const QUICK_BILLING_TEMPLATES = [
             <Button
               className="w-full bg-blue-600 hover:bg-blue-700"
               size="lg"
-              onClick={() => billMutation.mutate({ template: selectedTemplate, isCustom: false, invoiceType, printOnClose })}
-              disabled={billMutation.isPending}
+              onClick={() => billMutation.mutate({ bill: templateBill, invoiceType, printOnClose })}
+              disabled={billMutation.isPending || !!receipt}
             >
               {billMutation.isPending ? (
                 <>
@@ -404,7 +400,7 @@ const QUICK_BILLING_TEMPLATES = [
             <NomenclatureSelector
               selectedCodes={selectedCodes}
               onCodesChange={setSelectedCodes}
-              mutuelle={{ conventioned: patient?.mutuelle !== 'Non conventionné' }}
+              mutuelle={{ conventioned }}
               patient={patient}
             />
 
@@ -417,27 +413,21 @@ const QUICK_BILLING_TEMPLATES = [
                 />
 
                 {/* Résumé paiement codes INAMI */}
-                {(() => {
-                  const totalHonorarium = selectedCodes.reduce((sum, c) => sum + (c.honorarium || 0), 0);
-                  const totalReimbursed = selectedCodes.reduce((sum, c) => sum + (c.reimbursed || 0), 0);
-                  const patientPays = invoiceType === 'EFACT' ? totalHonorarium - totalReimbursed : totalHonorarium;
-                  return (
+
                     <div className={`p-4 rounded-lg border ${invoiceType === 'EFACT' ? 'bg-green-50 border-green-200' : 'bg-blue-50 border-blue-200'}`}>
                       <div className="flex items-center justify-between mb-2">
                         <span className="text-sm font-medium">{t('billing.patientPaysLabel')}</span>
                         <span className={`text-xl font-bold ${invoiceType === 'EFACT' ? 'text-green-700' : 'text-blue-700'}`}>
-                          {(patientPays / 100).toFixed(2)}€
+                          {formatCents(customBill.patientShare)}
                         </span>
                       </div>
                       <p className="text-xs text-slate-500">
                         {invoiceType === 'EFACT'
-                          ? `${t('billing.ticketModerateur')} — ${t('billing.mutuelleReceives')}: ${(totalReimbursed / 100).toFixed(2)}€`
-                          : `${t('billing.totalConsultation')} — ${(totalHonorarium / 100).toFixed(2)}€`
+                          ? `${t('billing.ticketModerateur')} — ${t('billing.mutuelleReceives')}: ${formatCents(customBill.insuranceShare)}`
+                          : `${t('billing.totalConsultation')} — ${formatCents(customBill.total)}`
                         }
                       </p>
                     </div>
-                  );
-                })()}
 
                 <div>
                   <p className="text-sm font-semibold mb-3">{t('billing.paymentMode')}</p>
@@ -462,9 +452,9 @@ const QUICK_BILLING_TEMPLATES = [
                   {showPayconiq && selectedCodes.length > 0 && (
                     <div className="mt-4">
                       <PayconiqQR
-                        amount={selectedCodes.reduce((sum, c) => sum + (c.honorarium || 0), 0)}
-                        patientName={patient?.name?.[0] ? `${patient.name[0].given?.join(' ')} ${patient.name[0].family}` : ''}
-                        invoiceRef={Date.now().toString().slice(-10)}
+                        amount={customBill.patientShare}
+                        patientName={patientName}
+                        invoiceRef={paymentReference}
                         onPaymentConfirmed={() => setPaymentMethod('PAYCONIQ')}
                       />
                     </div>
@@ -485,8 +475,8 @@ const QUICK_BILLING_TEMPLATES = [
                 <Button
                   className="w-full bg-blue-600 hover:bg-blue-700"
                   size="lg"
-                  onClick={() => billMutation.mutate({ codes: selectedCodes, isCustom: true, invoiceType, printOnClose })}
-                  disabled={billMutation.isPending}
+                  onClick={() => billMutation.mutate({ bill: customBill, invoiceType, printOnClose })}
+                  disabled={billMutation.isPending || !!receipt || customBill.total <= 0}
                 >
                   {billMutation.isPending ? (
                     <>
@@ -504,6 +494,16 @@ const QUICK_BILLING_TEMPLATES = [
             )}
           </TabsContent>
         </Tabs>
+
+        {receipt && createPortal(
+          <InvoiceReceipt
+            invoice={receipt.invoice}
+            invoiceLines={receipt.lines}
+            patient={patient}
+            doctor={receipt.doctor}
+          />,
+          document.body
+        )}
       </DialogContent>
     </Dialog>
   );

@@ -107,6 +107,10 @@ export const AuthProvider = ({ children }) => {
           type: 'auth_required',
           message: 'Authentication required'
         });
+      } else {
+        // Serveur injoignable : écran d'erreur avec nouvel essai, plutôt que des
+        // pages vides sans utilisateur.
+        setAuthError({ type: 'unknown', message: error.message || 'Failed to load user' });
       }
     }
   };

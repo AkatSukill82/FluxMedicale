@@ -19,7 +19,7 @@ export default function AllergiesSection({ allergies }) {
     const bySeverity = {};
     const topAllergens = {};
     const patientsSet = new Set();
-    (allergies || []).filter(a => a.status === 'ACTIVE').forEach(a => {
+    (allergies || []).filter(a => (a.status || 'ACTIVE') === 'ACTIVE').forEach(a => {
       byType[a.allergen_type || 'OTHER'] = (byType[a.allergen_type || 'OTHER'] || 0) + 1;
       bySeverity[a.severity || 'MILD'] = (bySeverity[a.severity || 'MILD'] || 0) + 1;
       topAllergens[a.allergen] = (topAllergens[a.allergen] || 0) + 1;

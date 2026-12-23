@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
@@ -31,15 +31,19 @@ import {
   ArrowRight,
   Shield,
   Stethoscope,
-  MapPin,
   ChevronDown,
   ChevronUp,
   CheckCircle2,
-  Circle,
   Loader2
 } from 'lucide-react';
 import { useSyncManager } from './useSyncManager';
-import { getExtendedOfflineStats, clearAllCache } from './OfflineService';
+import {
+  getExtendedOfflineStats,
+  getBlockedActions,
+  clearAllCache,
+  retryAction,
+  discardAction
+} from './OfflineService';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { toast } from 'sonner';
@@ -72,11 +76,12 @@ export default function OfflineModePanel({ isOpen, onClose }) {
     pendingCount,
     lastSyncDate,
     downloadForOffline,
-    syncPendingActions,
-    syncAll
+    syncAll,
+    refreshStats
   } = useSyncManager();
 
   const [stats, setStats] = useState(null);
+  const [blockedActions, setBlockedActions] = useState([]);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [autoSync, setAutoSync] = useState(
     localStorage.getItem('offline_auto_sync') !== 'false'
@@ -91,14 +96,42 @@ export default function OfflineModePanel({ isOpen, onClose }) {
   const currentStep = isOffline ? 2 : (hasPending ? 3 : (hasData ? 2 : 1));
 
   useEffect(() => {
-    if (isOpen) {
+    // Aussi à la fin d'une synchronisation automatique, panneau ouvert.
+    if (isOpen && !isSyncing) {
       loadStats();
     }
-  }, [isOpen]);
+  }, [isOpen, isSyncing]);
 
   const loadStats = async () => {
-    const offlineStats = await getExtendedOfflineStats();
-    setStats(offlineStats);
+    try {
+      const [offlineStats, blocked] = await Promise.all([
+        getExtendedOfflineStats(),
+        getBlockedActions()
+      ]);
+      setStats(offlineStats);
+      setBlockedActions(blocked);
+    } catch (error) {
+      console.error('Lecture du cache hors-ligne impossible:', error);
+      toast.error('Le stockage hors-ligne n\'est pas disponible sur ce navigateur');
+    }
+  };
+
+  const handleRetry = async (action) => {
+    const isConflict = action.status === 'conflict';
+    if (isConflict && !confirm('Votre version remplacera les champs modifiés entre-temps sur le serveur. Continuer ?')) {
+      return;
+    }
+    await retryAction(action.id, { force: isConflict });
+    await refreshStats();
+    if (isOnline) await syncAll();
+    await loadStats();
+  };
+
+  const handleDiscard = async (action) => {
+    if (!confirm('Abandonner définitivement cette modification faite hors-ligne ?')) return;
+    await discardAction(action);
+    await refreshStats();
+    await loadStats();
   };
 
   const handleDownload = async () => {
@@ -113,9 +146,15 @@ export default function OfflineModePanel({ isOpen, onClose }) {
 
   const handleClearCache = async () => {
     if (confirm('Êtes-vous sûr de vouloir supprimer toutes les données en cache ?')) {
-      await clearAllCache();
-      await loadStats();
-      toast.success('Cache vidé');
+      try {
+        await clearAllCache();
+        await refreshStats();
+        await loadStats();
+        toast.success('Cache vidé');
+      } catch (error) {
+        console.error('Vidage du cache impossible:', error);
+        toast.error('Le cache n\'a pas pu être vidé');
+      }
     }
   };
 
@@ -158,6 +197,35 @@ export default function OfflineModePanel({ isOpen, onClose }) {
             )}
           </div>
 
+          {/* Modifications bloquées : jamais écartées sans décision */}
+          {blockedActions.length > 0 && (
+            <Card className="border-red-200 bg-red-50/50">
+              <CardContent className="p-4 space-y-3">
+                <h3 className="font-semibold text-red-900 flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4" />
+                  {blockedActions.length} modification(s) non synchronisée(s)
+                </h3>
+                {blockedActions.map(action => (
+                  <div key={action.id} className="p-3 bg-white border border-red-100 rounded-lg text-sm space-y-2">
+                    <p className="font-medium text-slate-800">
+                      {action.entity === 'Prescription' ? 'Prescription' : action.entity === 'Patient' ? 'Fiche patient' : 'Consultation'}
+                      {action.timestamp && ` du ${format(new Date(action.timestamp), 'd MMM HH:mm', { locale: fr })}`}
+                    </p>
+                    <p className="text-xs text-red-700 break-words">{action.lastError || 'Erreur inconnue'}</p>
+                    <div className="flex gap-2">
+                      <Button size="sm" variant="outline" onClick={() => handleRetry(action)} disabled={isSyncing || !isOnline}>
+                        {action.status === 'conflict' ? 'Envoyer ma version' : 'Réessayer'}
+                      </Button>
+                      <Button size="sm" variant="ghost" className="text-red-600" onClick={() => handleDiscard(action)} disabled={isSyncing}>
+                        Abandonner
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          )}
+
           {/* Workflow steps */}
           <div className="flex items-center justify-between px-2">
             <StepIndicator step={1} currentStep={currentStep} label="Préparer" />
@@ -179,7 +247,7 @@ export default function OfflineModePanel({ isOpen, onClose }) {
                     <h3 className="font-semibold text-blue-900">Avant de partir</h3>
                     <p className="text-sm text-blue-700 mt-1">
                       Téléchargez les dossiers de vos patients sur votre appareil. 
-                      Vous pourrez ensuite les consulter et créer des consultations sans internet.
+                      Vous pourrez ensuite les consulter sans internet, en laissant l'application ouverte.
                     </p>
                   </div>
                 </div>
@@ -260,8 +328,8 @@ export default function OfflineModePanel({ isOpen, onClose }) {
                   <div className="flex-1">
                     <h3 className="font-semibold text-amber-900">Vous travaillez hors-ligne</h3>
                     <p className="text-sm text-amber-700 mt-1">
-                      Vous pouvez consulter les dossiers patients et créer des consultations. 
-                      Tout sera synchronisé automatiquement au retour de la connexion.
+                      Vous pouvez consulter les dossiers téléchargés. Encodez vos consultations
+                      et prescriptions au retour de la connexion et gardez cet onglet ouvert.
                     </p>
                   </div>
                 </div>
@@ -325,7 +393,7 @@ export default function OfflineModePanel({ isOpen, onClose }) {
                     <span>
                       {stats.offlineConsultations > 0 && `${stats.offlineConsultations} consultation(s) `}
                       {stats.offlinePrescriptions > 0 && `${stats.offlinePrescriptions} prescription(s) `}
-                      en attente de synchronisation
+                      modifiée(s) hors-ligne, pas encore sur le serveur
                     </span>
                   </div>
                 )}

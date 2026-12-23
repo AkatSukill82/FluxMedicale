@@ -1,16 +1,15 @@
 import React, { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
-import { Download, TrendingUp, TrendingDown, FileText, Calendar } from 'lucide-react';
+import { Download, TrendingUp, TrendingDown } from 'lucide-react';
 import { format, startOfMonth, endOfMonth, startOfYear, endOfYear, subMonths, subYears } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { BarChart, Bar, LineChart, Line, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import jsPDF from 'jspdf';
-import 'jspdf-autotable';
+import autoTable from 'jspdf-autotable';
 
 export default function FinancialReports() {
   const [period, setPeriod] = useState('month');
@@ -185,7 +184,7 @@ export default function FinancialReports() {
       ['Croissance', `${financialData.growthRate}%`]
     ];
 
-    doc.autoTable({
+    autoTable(doc, {
       startY: yPos,
       head: [['Indicateur', 'Valeur']],
       body: kpiData,
@@ -206,7 +205,7 @@ export default function FinancialReports() {
       p.count
     ]);
 
-    doc.autoTable({
+    autoTable(doc, {
       startY: yPos + 5,
       head: [['Praticien', 'Total', 'Encaissé', 'En attente', 'Factures']],
       body: practitionerData,
@@ -224,7 +223,7 @@ export default function FinancialReports() {
         `${s.value.toFixed(2)}€`
       ]);
 
-      doc.autoTable({
+      autoTable(doc, {
         startY: yPos + 5,
         head: [['Service', 'Montant']],
         body: serviceData,

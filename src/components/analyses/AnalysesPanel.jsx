@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import {
-  Search, Plus, Play, LayoutGrid, List, Loader2, RefreshCw, Trash2, X, Award, Users, BarChart3
+  Search, Plus, Play, LayoutGrid, List, Loader2, RefreshCw, X, Award, Users, BarChart3
 } from 'lucide-react';
 
 import AnalysisCatalog, { ANALYSIS_CATALOG } from '@/components/analyses/AnalysisCatalog';

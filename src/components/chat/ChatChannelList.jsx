@@ -1,8 +1,7 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
-import { Hash, Lock, Plus } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Hash } from 'lucide-react';
 
 const DEFAULT_CHANNELS = [
   { id: 'general', name: 'Général', icon: Hash },

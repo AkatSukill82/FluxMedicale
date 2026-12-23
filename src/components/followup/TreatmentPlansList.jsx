@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Input } from '@/components/ui/input';
@@ -15,9 +14,13 @@ import {
   PauseCircle,
   XCircle
 } from 'lucide-react';
-import { format, differenceInDays } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { format, differenceInCalendarDays } from 'date-fns';
 import TreatmentPlanDetail from './TreatmentPlanDetail';
+
+const formatDate = (value) => {
+  const date = value ? new Date(value) : null;
+  return date && !isNaN(date.getTime()) ? format(date, 'dd/MM/yyyy') : '-';
+};
 
 const STATUS_CONFIG = {
   actif: { label: 'Actif', color: 'bg-green-100 text-green-800', icon: Target },
@@ -32,10 +35,12 @@ const PRIORITY_CONFIG = {
   basse: { label: 'Basse', color: 'bg-slate-100 text-slate-800' }
 };
 
-export default function TreatmentPlansList({ plans = [], isLoading, patientId }) {
+export default function TreatmentPlansList({ plans = [], isLoading, isError, canEdit, patientId }) {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [selectedPlan, setSelectedPlan] = useState(null);
+  // Garder l'id et non le plan : le détail doit suivre les mises à jour
+  const [selectedPlanId, setSelectedPlanId] = useState(null);
+  const selectedPlan = plans.find(p => p.id === selectedPlanId);
 
   const filteredPlans = plans.filter(plan => {
     const matchSearch = plan.title?.toLowerCase().includes(search.toLowerCase()) ||
@@ -49,11 +54,16 @@ export default function TreatmentPlansList({ plans = [], isLoading, patientId })
     return <div className="text-center py-8 text-muted-foreground">Chargement...</div>;
   }
 
+  if (isError) {
+    return <div className="text-center py-8 text-red-600">Impossible de charger les plans de traitement.</div>;
+  }
+
   if (selectedPlan) {
     return (
       <TreatmentPlanDetail 
         plan={selectedPlan} 
-        onBack={() => setSelectedPlan(null)}
+        canEdit={canEdit}
+        onBack={() => setSelectedPlanId(null)}
       />
     );
   }
@@ -97,14 +107,14 @@ export default function TreatmentPlansList({ plans = [], isLoading, patientId })
             const statusConfig = STATUS_CONFIG[plan.status];
             const StatusIcon = statusConfig?.icon || Target;
             const daysRemaining = plan.target_end_date 
-              ? differenceInDays(new Date(plan.target_end_date), new Date())
+              ? differenceInCalendarDays(new Date(plan.target_end_date), new Date())
               : null;
 
             return (
               <Card 
                 key={plan.id} 
                 className="hover:shadow-md transition-shadow cursor-pointer"
-                onClick={() => setSelectedPlan(plan)}
+                onClick={() => setSelectedPlanId(plan.id)}
               >
                 <CardContent className="p-4">
                   <div className="flex items-start justify-between">
@@ -133,12 +143,12 @@ export default function TreatmentPlansList({ plans = [], isLoading, patientId })
                       <div className="flex items-center gap-4 text-xs text-muted-foreground">
                         <span className="flex items-center gap-1">
                           <Calendar className="w-3 h-3" />
-                          Début: {format(new Date(plan.start_date), 'dd/MM/yyyy')}
+                          Début: {formatDate(plan.start_date)}
                         </span>
                         {plan.target_end_date && (
                           <span className="flex items-center gap-1">
                             <Clock className="w-3 h-3" />
-                            {daysRemaining > 0 ? `${daysRemaining}j restants` : 'Échéance dépassée'}
+                            {daysRemaining > 0 ? `${daysRemaining}j restants` : daysRemaining === 0 ? 'Échéance aujourd\'hui' : 'Échéance dépassée'}
                           </span>
                         )}
                         <span>

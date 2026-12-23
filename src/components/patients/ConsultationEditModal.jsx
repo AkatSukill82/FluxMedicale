@@ -1,12 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Badge } from '@/components/ui/badge';
 import {
   Select,
   SelectContent,
@@ -14,13 +13,17 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { FileText, Calendar, Save, Loader2, Stethoscope, ClipboardList } from 'lucide-react';
+import { Calendar, Save, Loader2, Stethoscope, ClipboardList } from 'lucide-react';
 import { toast } from 'sonner';
 import { format, isValid } from 'date-fns';
-import { fr } from 'date-fns/locale';
 
 export default function ConsultationEditModal({ consultation, isOpen, onClose, onSave }) {
   const queryClient = useQueryClient();
+  const { data: currentUser } = useQuery({
+    queryKey: ['currentUser'],
+    queryFn: () => base44.auth.me()
+  });
+  const isLocked = consultation?.statut === 'Verrouillee';
   
   const [formData, setFormData] = useState({
     date_consultation: '',
@@ -68,16 +71,26 @@ export default function ConsultationEditModal({ consultation, isOpen, onClose, o
   });
 
   const handleSave = () => {
+    if (isLocked) return;
+    const date = new Date(formData.date_consultation);
+    if (!formData.date_consultation || !isValid(date)) {
+      toast.error('Veuillez indiquer une date de consultation valide');
+      return;
+    }
+    if (formData.statut === 'Verrouillee'
+      && !confirm('Une consultation verrouillée ne pourra plus être modifiée. Continuer ?')) return;
     updateMutation.mutate({
       ...formData,
-      date_consultation: new Date(formData.date_consultation).toISOString()
+      date_consultation: date.toISOString(),
+      version: (consultation.version || 1) + 1,
+      ...(currentUser?.email && { last_updated_by: currentUser.email })
     });
   };
 
   if (!consultation) return null;
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -86,7 +99,13 @@ export default function ConsultationEditModal({ consultation, isOpen, onClose, o
           </DialogTitle>
         </DialogHeader>
 
-        <div className="space-y-4 py-4">
+        {isLocked && (
+          <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded p-2">
+            Cette consultation est verrouillée : elle ne peut plus être modifiée.
+          </p>
+        )}
+
+        <fieldset disabled={isLocked} className="space-y-4 py-4">
           {/* Date et statut */}
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
@@ -174,7 +193,7 @@ export default function ConsultationEditModal({ consultation, isOpen, onClose, o
               rows={3}
             />
           </div>
-        </div>
+        </fieldset>
 
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
@@ -182,7 +201,7 @@ export default function ConsultationEditModal({ consultation, isOpen, onClose, o
           </Button>
           <Button 
             onClick={handleSave} 
-            disabled={updateMutation.isPending}
+            disabled={updateMutation.isPending || isLocked}
             className="gap-2"
           >
             {updateMutation.isPending ? (

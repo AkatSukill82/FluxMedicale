@@ -25,8 +25,7 @@ import {
   Stethoscope,
   Pill,
   Activity,
-  Target,
-  Calendar
+  Target
 } from 'lucide-react';
 import { format, subMonths, startOfMonth, endOfMonth, eachMonthOfInterval } from 'date-fns';
 import { fr } from 'date-fns/locale';

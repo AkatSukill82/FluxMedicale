@@ -1,9 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
 import {
   Heart,
@@ -46,7 +45,8 @@ const getStatusColor = (value, field) => {
 
 export default function VitalSignsInput({ data, onChange, patientBirthDate }) {
   const [expanded, setExpanded] = useState(true);
-  const [vitals, setVitals] = useState({
+  // Les valeurs viennent du parent : un brouillon restauré s'affiche tout de suite.
+  const vitals = {
     systolic: data?.systolic || '',
     diastolic: data?.diastolic || '',
     heart_rate: data?.heart_rate || '',
@@ -58,7 +58,7 @@ export default function VitalSignsInput({ data, onChange, patientBirthDate }) {
     pain_score: data?.pain_score || 0,
     glycemia: data?.glycemia || '',
     notes: data?.notes || ''
-  });
+  };
 
   // Calculer IMC
   const calculateBMI = () => {
@@ -80,9 +80,7 @@ export default function VitalSignsInput({ data, onChange, patientBirthDate }) {
   };
 
   const handleChange = (field, value) => {
-    const newVitals = { ...vitals, [field]: value };
-    setVitals(newVitals);
-    onChange(newVitals);
+    onChange({ ...vitals, [field]: value });
   };
 
   const bmi = calculateBMI();

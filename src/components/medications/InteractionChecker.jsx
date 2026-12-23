@@ -1,12 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { AlertTriangle, AlertCircle, Info, XCircle, Stethoscope, Brain } from 'lucide-react';
-import { useQuery, useMutation } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { toast } from 'sonner';
+import RealTimeInteractionAlert from '../prescriptions/RealTimeInteractionAlert';
+import { usePatientSafetyData } from '../prescriptions/usePatientSafetyData';
+import { getDrugName, normalizeText } from '../prescriptions/drugSafety';
 
 const SEVERITY_CONFIG = {
   CONTRAINDICATED: {
@@ -35,122 +37,79 @@ const SEVERITY_CONFIG = {
   }
 };
 
-export default function InteractionChecker({ selectedMedications, patientId }) {
-  const [interactions, setInteractions] = useState([]);
-  const [aiAnalysis, setAiAnalysis] = useState(null);
+const RISK_LABELS = { LOW: 'faible', MODERATE: 'modéré', HIGH: 'élevé', CRITICAL: 'critique' };
+
+// Vrai si le nom porté par la fiche médicament apparaît comme mot du médicament comparé
+const matchesDrug = (drugName, target) => {
+  const term = normalizeText(drugName);
+  if (term.length < 3) return false;
+  const text = normalizeText([getDrugName(target), target?.substance_name].filter(Boolean).join(' '));
+  return ` ${text}`.includes(` ${term}`);
+};
+
+/**
+ * Contrôle d'une prescription : règles internes (interactions, allergies,
+ * doublons), interactions portées par la fiche médicament, et analyse IA à la
+ * demande.
+ *
+ * @param {object} [patient] - Fiche patient ; à défaut, elle est lue via patientId
+ */
+export default function InteractionChecker({ selectedMedications, patientId, patient }) {
+  const [aiResult, setAiResult] = useState(null);
   const [loadingAI, setLoadingAI] = useState(false);
 
-  // Charger les médicaments actuels du patient
-  const { data: currentMedications = [] } = useQuery({
-    queryKey: ['patient-medications', patientId],
-    queryFn: async () => {
-      const prescriptions = await base44.entities.Prescription.filter({ patient_id: patientId });
-      // Récupérer les médicaments des prescriptions récentes (moins de 3 mois)
-      const recentPrescriptions = prescriptions.filter(p => {
-        const prescDate = new Date(p.date_prescription);
-        const threeMonthsAgo = new Date();
-        threeMonthsAgo.setMonth(threeMonthsAgo.getMonth() - 3);
-        return prescDate > threeMonthsAgo;
-      });
-      return recentPrescriptions.flatMap(p => p.medicaments || []);
-    },
-    enabled: !!patientId
-  });
+  const { allergies, currentMeds, isError, isLoading, dataUnavailable } =
+    usePatientSafetyData(patient || (patientId ? { id: patientId } : null));
 
-  // Charger les allergies du patient
-  const { data: allergies = [] } = useQuery({
-    queryKey: ['patient-allergies', patientId],
-    queryFn: () => base44.entities.Allergy.filter({ patient_id: patientId, status: 'ACTIVE' }),
-    enabled: !!patientId
-  });
+  // L'analyse IA ne vaut que pour la liste de médicaments qui lui a été soumise
+  const selectionKey = selectedMedications.map(m => `${getDrugName(m)}|${m.dosage_prescribed || m.posology || m.frequency || ''}`).join('\n');
+  const aiAnalysis = aiResult?.key === selectionKey ? aiResult.data : null;
 
-  useEffect(() => {
-    // Vérifier les interactions entre médicaments sélectionnés et médicaments actuels
-    const checkInteractions = async () => {
-      const allInteractions = [];
-      
-      // 1. Vérifier les allergies
-      for (const med of selectedMedications) {
-        for (const allergy of allergies) {
-          if (allergy.allergen_type === 'MEDICATION') {
-            // Vérifier si le médicament contient l'allergène
-            const allergenLower = allergy.allergen.toLowerCase();
-            if (med.product_name?.toLowerCase().includes(allergenLower) ||
-                med.substance_name?.toLowerCase().includes(allergenLower)) {
-              allInteractions.push({
-                type: 'ALLERGY',
-                drug1: med.product_name,
-                drug2: `Allergie: ${allergy.allergen}`,
-                severity: allergy.severity === 'LIFE_THREATENING' ? 'CONTRAINDICATED' : 
-                         allergy.severity === 'SEVERE' ? 'MAJOR' : 'MODERATE',
-                description: `Patient allergique à ${allergy.allergen}. Réaction: ${allergy.reaction}`,
-                recommendation: 'NE PAS PRESCRIRE - Allergie connue du patient'
-              });
-            }
-          }
+  // Interactions décrites dans la fiche du médicament (base Drug)
+  const interactions = useMemo(() => {
+    const found = [];
+    selectedMedications.forEach((med, index) => {
+      if (!Array.isArray(med.interactions)) return;
+      const others = [
+        ...currentMeds,
+        ...selectedMedications.filter((_, i) => i !== index)
+      ];
+      for (const other of others) {
+        const interaction = med.interactions.find(int => matchesDrug(int?.drug_name, other));
+        if (interaction) {
+          found.push({
+            drug1: getDrugName(med),
+            drug2: getDrugName(other),
+            severity: SEVERITY_CONFIG[interaction.severity] ? interaction.severity : 'MODERATE',
+            description: interaction.description || '',
+            recommendation: interaction.recommendation || ''
+          });
         }
       }
-      
-      // 2. Interactions avec médicaments actuels
-      for (const med of selectedMedications) {
-        if (med.interactions && Array.isArray(med.interactions)) {
-          for (const currentMed of currentMedications) {
-            const interaction = med.interactions.find(int => 
-              currentMed.nom_produit?.toLowerCase().includes(int.drug_name?.toLowerCase())
-            );
-            if (interaction) {
-              allInteractions.push({
-                type: 'DRUG_INTERACTION',
-                drug1: med.product_name,
-                drug2: currentMed.nom_produit,
-                ...interaction
-              });
-            }
-          }
-          
-          // 3. Interactions entre médicaments sélectionnés
-          for (const otherMed of selectedMedications) {
-            if (otherMed.id !== med.id) {
-              const interaction = med.interactions.find(int => 
-                otherMed.product_name?.toLowerCase().includes(int.drug_name?.toLowerCase()) ||
-                otherMed.substance_name?.toLowerCase().includes(int.drug_name?.toLowerCase())
-              );
-              if (interaction) {
-                allInteractions.push({
-                  type: 'DRUG_INTERACTION',
-                  drug1: med.product_name,
-                  drug2: otherMed.product_name,
-                  ...interaction
-                });
-              }
-            }
-          }
-        }
-      }
-      
-      setInteractions(allInteractions);
-    };
-
-    if (selectedMedications.length > 0) {
-      checkInteractions();
-    } else {
-      setInteractions([]);
-      setAiAnalysis(null);
-    }
-  }, [selectedMedications, currentMedications, allergies]);
+    });
+    return found.filter((f, i) => found.findIndex(g =>
+      [g.drug1, g.drug2].sort().join('|') === [f.drug1, f.drug2].sort().join('|')) === i);
+  }, [selectedMedications, currentMeds]);
 
   // Analyse IA avancée
   const analyzeWithAI = async () => {
+    if (dataUnavailable) {
+      toast.error("Allergies et traitement en cours non chargés : l'analyse serait incomplète");
+      return;
+    }
     setLoadingAI(true);
     try {
-      const medicationList = selectedMedications.map(m => 
-        `${m.product_name} (${m.substance_name}) - ${m.dosage_prescribed || m.strength + m.unit}`
-      ).join('\n');
-      
-      const currentMedsList = currentMedications.map(m => m.nom_produit).join(', ');
-      
-      const allergiesList = allergies.map(a => 
-        `${a.allergen} (${a.severity}): ${a.reaction}`
+      const medicationList = selectedMedications.map(m => [
+        getDrugName(m),
+        m.substance_name ? `(${m.substance_name})` : '',
+        m.dosage_prescribed || [m.strength, m.unit].filter(Boolean).join(' '),
+        m.posology || m.frequency || ''
+      ].filter(Boolean).join(' ')).join('\n');
+
+      const currentMedsList = currentMeds.map(getDrugName).join(', ');
+
+      const allergiesList = allergies.map(a =>
+        [a.label, a.severity ? `(${a.severity})` : '', a.reaction ? `: ${a.reaction}` : ''].filter(Boolean).join(' ')
       ).join('\n');
 
       const prompt = `En tant que pharmacologue clinique, analysez cette prescription:
@@ -159,10 +118,10 @@ NOUVEAUX MÉDICAMENTS:
 ${medicationList}
 
 MÉDICAMENTS ACTUELS DU PATIENT:
-${currentMedsList || 'Aucun'}
+${currentMedsList || 'Aucun renseigné'}
 
 ALLERGIES CONNUES:
-${allergiesList || 'Aucune'}
+${allergiesList || 'Aucune renseignée'}
 
 Fournissez une analyse complète incluant:
 1. Interactions médicamenteuses potentielles (même non répertoriées dans la base)
@@ -203,7 +162,7 @@ Soyez précis et basé sur les guidelines médicales belges.`;
         }
       });
 
-      setAiAnalysis(response);
+      setAiResult({ key: selectionKey, data: response });
       toast.success('Analyse IA terminée');
     } catch (error) {
       toast.error('Erreur lors de l\'analyse IA');
@@ -213,37 +172,9 @@ Soyez précis et basé sur les guidelines médicales belges.`;
     }
   };
 
-  const hasAllergies = allergies.length > 0;
-  const hasCriticalInteractions = interactions.some(i => 
-    i.severity === 'CONTRAINDICATED' || i.type === 'ALLERGY'
-  );
+  if (selectedMedications.length === 0) return null;
 
-  if (interactions.length === 0 && !aiAnalysis && !hasAllergies) {
-    return (
-      <Card className="p-4 border-2 border-green-300 bg-green-50">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Info className="w-5 h-5 text-green-600" />
-            <p className="text-sm font-semibold text-green-900">
-              Aucune interaction détectée dans la base de données
-            </p>
-          </div>
-          {selectedMedications.length >= 2 && (
-            <Button
-              onClick={analyzeWithAI}
-              disabled={loadingAI}
-              size="sm"
-              variant="outline"
-              className="border-green-600 text-green-700 hover:bg-green-100"
-            >
-              <Brain className="w-4 h-4 mr-2" />
-              {loadingAI ? 'Analyse...' : 'Analyse IA avancée'}
-            </Button>
-          )}
-        </div>
-      </Card>
-    );
-  }
+  const hasCriticalInteractions = interactions.some(i => i.severity === 'CONTRAINDICATED');
 
   // Grouper par sévérité
   const groupedBySeverity = interactions.reduce((acc, interaction) => {
@@ -255,25 +186,33 @@ Soyez précis et basé sur les guidelines médicales belges.`;
 
   return (
     <div className="space-y-4">
+      <RealTimeInteractionAlert
+        prescribedDrugs={selectedMedications}
+        patientCurrentMeds={currentMeds}
+        patientAllergies={allergies}
+        isLoading={isLoading}
+        isError={isError}
+      />
+
+      <div className="flex justify-end">
+        <Button
+          type="button"
+          onClick={analyzeWithAI}
+          disabled={loadingAI}
+          size="sm"
+          variant="outline"
+        >
+          <Brain className="w-4 h-4 mr-2" />
+          {loadingAI ? 'Analyse...' : 'Analyse IA approfondie'}
+        </Button>
+      </div>
+
+      {interactions.length > 0 && (
       <Card className={`p-4 border-2 ${hasCriticalInteractions ? 'border-red-300 bg-red-50' : 'border-amber-300 bg-amber-50'}`}>
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="font-bold text-lg flex items-center gap-2 text-amber-900">
-            <AlertTriangle className="w-5 h-5" />
-            {hasCriticalInteractions ? 'ALERTE CRITIQUE' : 'Interactions détectées'} ({interactions.length})
-          </h3>
-          {selectedMedications.length >= 2 && (
-            <Button
-              onClick={analyzeWithAI}
-              disabled={loadingAI}
-              size="sm"
-              variant="outline"
-              className="border-amber-600 text-amber-700 hover:bg-amber-100"
-            >
-              <Brain className="w-4 h-4 mr-2" />
-              {loadingAI ? 'Analyse...' : 'Analyse IA approfondie'}
-            </Button>
-          )}
-        </div>
+        <h3 className="font-bold text-lg flex items-center gap-2 text-amber-900 mb-4">
+          <AlertTriangle className="w-5 h-5" />
+          Interactions signalées par la fiche du médicament ({interactions.length})
+        </h3>
         
         <div className="space-y-3">
           {Object.entries(groupedBySeverity)
@@ -300,11 +239,6 @@ Soyez précis et basé sur les guidelines médicales belges.`;
                               <Badge className={config.badgeColor}>
                                 {config.label}
                               </Badge>
-                              {interaction.type === 'ALLERGY' && (
-                                <Badge className="bg-red-600 text-white">
-                                  ⚠️ ALLERGIE
-                                </Badge>
-                              )}
                             </div>
                           </div>
                         </div>
@@ -323,6 +257,7 @@ Soyez précis et basé sur les guidelines médicales belges.`;
             })}
         </div>
       </Card>
+      )}
 
       {aiAnalysis && (
         <Card className="p-4 border-2 border-purple-300 bg-purple-50">
@@ -330,15 +265,16 @@ Soyez précis et basé sur les guidelines médicales belges.`;
             <Brain className="w-5 h-5" />
             Analyse pharmacologique IA
           </h3>
+          <p className="text-xs text-purple-800 mb-3">Contenu généré par une IA : à vérifier avant toute décision.</p>
           
           <div className="space-y-3">
             <div className={`p-3 rounded-lg ${
               aiAnalysis.risk_level === 'CRITICAL' ? 'bg-red-100 border-2 border-red-300' :
               aiAnalysis.risk_level === 'HIGH' ? 'bg-orange-100 border-2 border-orange-300' :
               aiAnalysis.risk_level === 'MODERATE' ? 'bg-yellow-100 border-2 border-yellow-300' :
-              'bg-green-100 border-2 border-green-300'
+              'bg-slate-100 border-2 border-slate-300'
             }`}>
-              <p className="font-semibold text-sm mb-1">Niveau de risque: {aiAnalysis.risk_level}</p>
+              <p className="font-semibold text-sm mb-1">Niveau de risque estimé : {RISK_LABELS[aiAnalysis.risk_level] || 'non précisé'}</p>
               <p className="text-sm">{aiAnalysis.summary}</p>
             </div>
 
@@ -380,7 +316,7 @@ Soyez précis et basé sur les guidelines médicales belges.`;
                 <ul className="space-y-1">
                   {aiAnalysis.optimization_suggestions.map((sug, idx) => (
                     <li key={idx} className="text-sm flex items-start gap-2">
-                      <span className="text-purple-600">💡</span>
+                      <span className="text-purple-600">•</span>
                       {sug}
                     </li>
                   ))}

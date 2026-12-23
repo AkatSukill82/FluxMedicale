@@ -1,10 +1,11 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
-import { Badge } from '@/components/ui/badge';
-import { format } from 'date-fns';
+import { format, isToday, isValid } from 'date-fns';
 import { AlertTriangle } from 'lucide-react';
 
 export default function ChatMessageBubble({ message, isOwn }) {
+  const date = new Date(message.created_date || NaN);
+
   return (
     <div className={cn('flex gap-2 mb-3', isOwn ? 'justify-end' : 'justify-start')}>
       {!isOwn && (
@@ -30,7 +31,7 @@ export default function ChatMessageBubble({ message, isOwn }) {
           <p className="text-sm whitespace-pre-wrap">{message.content}</p>
         </div>
         <span className="text-[10px] text-muted-foreground mt-1">
-          {message.created_date ? format(new Date(message.created_date), 'HH:mm') : ''}
+          {isValid(date) ? format(date, isToday(date) ? 'HH:mm' : 'dd/MM HH:mm') : ''}
         </span>
       </div>
     </div>

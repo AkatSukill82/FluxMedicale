@@ -1,44 +1,55 @@
-import React, { useState, useRef, useCallback, useEffect } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { Camera, X, RotateCcw, Plus, FileText, Loader2, Check, Trash2, ScanLine } from 'lucide-react';
+import { Camera, X, Plus, FileText, Loader2, Trash2, ScanLine } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { toast } from 'sonner';
+import { useQueryClient } from '@tanstack/react-query';
+import { format } from 'date-fns';
 
 function CameraCapture({ onCapture, onClose }) {
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
-  const streamRef = useRef(null);
+  const [cameraError, setCameraError] = useState('');
 
   useEffect(() => {
+    let cancelled = false;
+    let stream = null;
+    const stop = () => stream?.getTracks().forEach(t => t.stop());
+
+    const startCamera = async () => {
+      try {
+        if (!navigator.mediaDevices?.getUserMedia) throw new Error('non disponible');
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }
+        });
+        // Fermé pendant la demande d'autorisation : ne pas laisser la caméra allumée
+        if (cancelled) return stop();
+        if (videoRef.current) videoRef.current.srcObject = stream;
+      } catch {
+        if (!cancelled) setCameraError('Caméra inaccessible : vérifiez l\'autorisation du navigateur, ou importez une image.');
+      }
+    };
+
     startCamera();
-    return () => stopCamera();
+    return () => {
+      cancelled = true;
+      stop();
+    };
   }, []);
-
-  const startCamera = async () => {
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }
-    });
-    streamRef.current = stream;
-    if (videoRef.current) {
-      videoRef.current.srcObject = stream;
-    }
-  };
-
-  const stopCamera = () => {
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach(t => t.stop());
-    }
-  };
 
   const capture = () => {
     const video = videoRef.current;
     const canvas = canvasRef.current;
     if (!video || !canvas) return;
+    if (!video.videoWidth) {
+      toast.error('La caméra n\'est pas encore prête');
+      return;
+    }
 
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
@@ -50,6 +61,7 @@ function CameraCapture({ onCapture, onClose }) {
 
   return (
     <div className="space-y-4">
+      {cameraError && <p className="text-sm text-red-600">{cameraError}</p>}
       <div className="relative bg-black rounded-lg overflow-hidden aspect-[4/3]">
         <video ref={videoRef} autoPlay playsInline className="w-full h-full object-contain" />
         {/* Overlay guide */}
@@ -60,7 +72,7 @@ function CameraCapture({ onCapture, onClose }) {
         <Button variant="outline" onClick={onClose}>
           <X className="w-4 h-4 mr-2" /> Annuler
         </Button>
-        <Button onClick={capture} className="bg-blue-600 hover:bg-blue-700" size="lg">
+        <Button onClick={capture} disabled={!!cameraError} className="bg-blue-600 hover:bg-blue-700" size="lg">
           <Camera className="w-5 h-5 mr-2" /> Capturer
         </Button>
       </div>
@@ -79,7 +91,8 @@ function PagePreview({ pages, onRemove }) {
           <Badge className="absolute top-1 left-1 text-xs">{idx + 1}</Badge>
           <button
             onClick={() => onRemove(idx)}
-            className="absolute top-1 right-1 p-1 bg-red-500 text-white rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
+            aria-label={`Retirer la page ${idx + 1}`}
+            className="absolute top-1 right-1 p-1 bg-red-500 text-white rounded-full md:opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
           >
             <Trash2 className="w-3 h-3" />
           </button>
@@ -89,7 +102,24 @@ function PagePreview({ pages, onRemove }) {
   );
 }
 
+const readAsDataUrl = (file) => new Promise((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(reader.result);
+  reader.onerror = () => reject(reader.error);
+  reader.readAsDataURL(file);
+});
+
+const loadImage = (src) => new Promise((resolve, reject) => {
+  const img = new Image();
+  img.onload = () => resolve(img);
+  img.onerror = () => reject(new Error('Image illisible'));
+  img.src = src;
+});
+
 export default function DocumentScanner({ isOpen, onClose, patient, onSaved }) {
+  const queryClient = useQueryClient();
+  // Lecture par IA : désactivée par défaut, le scan contient l'identité du patient
+  const [useOcr, setUseOcr] = useState(false);
   const [pages, setPages] = useState([]);
   const [showCamera, setShowCamera] = useState(false);
   const [title, setTitle] = useState('');
@@ -103,16 +133,18 @@ export default function DocumentScanner({ isOpen, onClose, patient, onSaved }) {
     setShowCamera(false);
   };
 
-  const handleFileUpload = (e) => {
+  const handleFileUpload = async (e) => {
     const files = Array.from(e.target.files);
-    files.forEach(file => {
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        setPages(prev => [...prev, ev.target.result]);
-      };
-      reader.readAsDataURL(file);
-    });
     e.target.value = '';
+    // Lire puis vérifier chaque image, en conservant l'ordre des pages
+    const results = await Promise.allSettled(files.map(async file => {
+      const dataUrl = await readAsDataUrl(file);
+      await loadImage(dataUrl);
+      return dataUrl;
+    }));
+    const valid = results.filter(r => r.status === 'fulfilled').map(r => r.value);
+    if (valid.length < results.length) toast.error('Certaines images sont illisibles et ont été ignorées');
+    setPages(prev => [...prev, ...valid]);
   };
 
   const removePage = (idx) => {
@@ -133,16 +165,28 @@ export default function DocumentScanner({ isOpen, onClose, patient, onSaved }) {
     if (!title.trim()) return toast.error('Veuillez saisir un titre');
 
     setProcessing(true);
+    try {
+      await processPages();
+    } catch (error) {
+      toast.error(`Le document n'a pas été enregistré : ${error.message}`);
+    } finally {
+      setProcessing(false);
+      setOcrProgress('');
+    }
+  };
 
-    // 1. Upload des images
-    setOcrProgress('Upload des images...');
+  const processPages = async () => {
+    // 1. Upload des images, utile uniquement à la lecture par IA
     const uploadedUrls = [];
-    for (let i = 0; i < pages.length; i++) {
-      setOcrProgress(`Upload page ${i + 1}/${pages.length}...`);
-      const blob = dataUrlToBlob(pages[i]);
-      const file = new File([blob], `scan_page_${i + 1}.jpg`, { type: 'image/jpeg' });
-      const { file_url } = await base44.integrations.Core.UploadFile({ file });
-      uploadedUrls.push(file_url);
+    if (useOcr) {
+      for (let i = 0; i < pages.length; i++) {
+        setOcrProgress(`Upload page ${i + 1}/${pages.length}...`);
+        const blob = dataUrlToBlob(pages[i]);
+        const extension = blob.type.split('/')[1] || 'jpg';
+        const file = new File([blob], `scan_page_${i + 1}.${extension}`, { type: blob.type });
+        const { file_url } = await base44.integrations.Core.UploadFile({ file });
+        uploadedUrls.push(file_url);
+      }
     }
 
     // 2. Génération du PDF via jsPDF
@@ -152,9 +196,7 @@ export default function DocumentScanner({ isOpen, onClose, patient, onSaved }) {
 
     for (let i = 0; i < pages.length; i++) {
       if (i > 0) doc.addPage();
-      const img = new Image();
-      img.src = pages[i];
-      await new Promise(resolve => { img.onload = resolve; });
+      const img = await loadImage(pages[i]);
       const pageW = 210;
       const pageH = 297;
       const ratio = Math.min(pageW / img.width, pageH / img.height);
@@ -162,7 +204,15 @@ export default function DocumentScanner({ isOpen, onClose, patient, onSaved }) {
       const h = img.height * ratio;
       const x = (pageW - w) / 2;
       const y = (pageH - h) / 2;
-      doc.addImage(pages[i], 'JPEG', x, y, w, h);
+      // Passer par un canvas : le PDF n'accepte pas tous les formats (WebP, HEIC…)
+      const canvas = document.createElement('canvas');
+      canvas.width = img.width;
+      canvas.height = img.height;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0);
+      doc.addImage(canvas.toDataURL('image/jpeg', 0.9), 'JPEG', x, y, w, h);
     }
 
     const pdfBlob = doc.output('blob');
@@ -170,10 +220,10 @@ export default function DocumentScanner({ isOpen, onClose, patient, onSaved }) {
     const { file_url: pdfUrl } = await base44.integrations.Core.UploadFile({ file: pdfFile });
 
     // 3. OCR via LLM vision
-    setOcrProgress('Reconnaissance de texte (OCR)...');
     let ocrText = '';
     let extractedData = {};
-    try {
+    if (useOcr) try {
+      setOcrProgress('Reconnaissance de texte (OCR)...');
       const result = await base44.integrations.Core.InvokeLLM({
         prompt: `Tu es un assistant OCR médical. Analyse cette/ces image(s) de document(s) médical/médicaux scanné(s).
 Extrais tout le texte visible sur le document, et identifie les informations clés.
@@ -197,24 +247,25 @@ Réponds en JSON avec:
       });
       ocrText = result.full_text || '';
       extractedData = result;
-    } catch (e) {
-      console.warn('OCR failed, continuing without:', e);
+    } catch {
+      toast.warning('Lecture du texte indisponible : le document est enregistré sans résumé.');
     }
 
     // 4. Sauvegarde dans PatientDocument
     setOcrProgress('Enregistrement dans le dossier...');
-    const patientName = patient?.name?.find(n => n.use === 'official');
-    const fullName = `${(patientName?.given || []).join(' ')} ${patientName?.family || ''}`.trim();
+    const user = await base44.auth.me();
 
     await base44.entities.PatientDocument.create({
       patient_id: patient.id,
       file_url: pdfUrl,
       file_name: `${title.trim()}.pdf`,
       file_type: 'application/pdf',
+      file_size: pdfFile.size,
+      medecin_email: user?.email,
       document_type: documentType,
       title: title.trim(),
       description: extractedData.summary || `Document scanné - ${pages.length} page(s)`,
-      document_date: new Date().toISOString().split('T')[0],
+      document_date: format(new Date(), 'yyyy-MM-dd'),
       source: 'scan',
       tags: [
         'scanné',
@@ -223,9 +274,8 @@ Réponds en JSON avec:
       ].filter(Boolean)
     });
 
-    setProcessing(false);
-    setOcrProgress('');
-    toast.success(`Document scanné et indexé avec succès (${pages.length} page(s))`);
+    toast.success(`Document scanné et enregistré (${pages.length} page(s))`);
+    queryClient.invalidateQueries({ queryKey: ['patientDocuments'] });
     setPages([]);
     setTitle('');
     setDocumentType('autre');
@@ -268,7 +318,7 @@ Réponds en JSON avec:
                   type="file"
                   accept="image/*"
                   multiple
-                  capture="environment"
+
                   className="hidden"
                   onChange={handleFileUpload}
                 />
@@ -313,6 +363,20 @@ Réponds en JSON avec:
                       </SelectContent>
                     </Select>
                   </div>
+                  <label className="flex items-start gap-2 text-sm cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={useOcr}
+                      onChange={(e) => setUseOcr(e.target.checked)}
+                      className="mt-1"
+                    />
+                    <span>
+                      Lire et résumer le texte par IA
+                      <span className="block text-xs text-muted-foreground">
+                        Les images, identité du patient comprise, seront transmises à un service d'IA.
+                      </span>
+                    </span>
+                  </label>
                 </div>
               )}
 
@@ -335,7 +399,7 @@ Réponds en JSON avec:
                   size="lg"
                 >
                   <FileText className="w-5 h-5 mr-2" />
-                  Scanner et indexer ({pages.length} page{pages.length > 1 ? 's' : ''})
+                  Enregistrer au dossier ({pages.length} page{pages.length > 1 ? 's' : ''})
                 </Button>
               )}
             </>

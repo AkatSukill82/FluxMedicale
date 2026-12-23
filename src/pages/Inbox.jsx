@@ -1,7 +1,5 @@
+import { base44 } from '@/api/base44Client';
 import React, { useState, useEffect } from 'react';
-import { EHealthBoxMessage } from '@/entities/EHealthBoxMessage';
-import { Patient } from '@/entities/Patient';
-import { User } from '@/entities/User';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -12,25 +10,44 @@ import {
   MailOpen, 
   Paperclip, 
   Search,
-  Download,
+  RefreshCw,
+  Send,
   FileText,
   Image
 } from 'lucide-react';
-import { format } from 'date-fns';
+import { format, isValid } from 'date-fns';
 import { fr } from 'date-fns/locale';
+import { toast } from 'sonner';
 
 import MessageViewer from '../components/inbox/MessageViewer';
 import PatientAssignment from '../components/inbox/PatientAssignment';
 import { recordAudit } from '@/lib/auditLog';
+import { handleError } from '@/components/utils/ErrorHandler';
+import { PERMISSIONS, usePermissions } from '@/components/auth/RBACGuard';
+import IntegrationStatusBanner from '@/components/integrations/IntegrationStatusBanner';
+import { estMessageSortant } from '@/components/ehealth/ehealthBoxUtils';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import ChatInternePanel from '@/components/chat/ChatInternePanel';
 import InternalMessaging from '@/components/messaging/InternalMessaging';
+
+const PRIORITES = { URGENT: 'Urgent', HIGH: 'Important', NORMAL: 'Normal', LOW: 'Faible' };
+
+const formatReception = (valeur) => {
+  const date = new Date(valeur || NaN);
+  return isValid(date) ? format(date, 'dd/MM HH:mm', { locale: fr }) : 'Date inconnue';
+};
 
 export default function InboxPage() {
   const [messages, setMessages] = useState([]);
   const [patients, setPatients] = useState([]);
   const [currentUser, setCurrentUser] = useState(null);
-  const [selectedMessage, setSelectedMessage] = useState(null);
+  const [selectedId, setSelectedId] = useState(null);
+  const [loadError, setLoadError] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const { hasPermission } = usePermissions(currentUser);
+  const canEdit = hasPermission(PERMISSIONS.EDIT_MEDICAL_DATA);
+  // Dérivé de la liste : le visualiseur suit ainsi l'assignation et les changements de statut.
+  const selectedMessage = messages.find(m => m.id === selectedId) || null;
   const [showAssignment, setShowAssignment] = useState(false);
   const [filters, setFilters] = useState({
     status: 'all',
@@ -47,31 +64,51 @@ export default function InboxPage() {
   const loadData = async () => {
     try {
       const [messagesData, patientsData, userData] = await Promise.all([
-        EHealthBoxMessage.list('-received_date'),
-        Patient.list(),
-        User.me()
+        base44.entities.EHealthBoxMessage.list('-received_date'),
+        base44.entities.Patient.list(),
+        base44.auth.me()
       ]);
       
       setMessages(messagesData);
       setPatients(patientsData);
       setCurrentUser(userData);
+      setLoadError(false);
+      return true;
     } catch (error) {
-      console.error('Erreur chargement inbox:', error);
+      handleError(error, 'Chargement de la boîte de réception');
+      setLoadError(true);
+      return false;
     } finally {
       setIsLoading(false);
     }
   };
 
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
+    if (await loadData()) toast.success('Liste des messages actualisée');
+    setIsRefreshing(false);
+  };
+
+  const remplacerMessage = (id, changements) =>
+    setMessages(prev => prev.map(m => (m.id === id ? { ...m, ...changements } : m)));
+
   const handleMessageOpen = async (message) => {
-    setSelectedMessage(message);
+    setSelectedId(message.id);
     
-    if (message.status === 'UNREAD') {
+    if (message.status === 'UNREAD' && currentUser) {
       // Marquer comme lu
-      await EHealthBoxMessage.update(message.id, {
+      const changements = {
         status: 'READ',
         opened_by: currentUser.email,
         opened_at: new Date().toISOString()
-      });
+      };
+      try {
+        await base44.entities.EHealthBoxMessage.update(message.id, changements);
+      } catch (error) {
+        handleError(error, 'Marquage du message comme lu');
+        return;
+      }
+      remplacerMessage(message.id, changements);
 
       // Audit
       await recordAudit({
@@ -79,22 +116,32 @@ export default function InboxPage() {
         action: 'OPEN_EHEALTH_MESSAGE',
         target_entity: 'EHealthBoxMessage',
         target_id: message.id,
-        details: `Ouverture message eHealthBox: ${message.subject} de ${message.sender_name}`,
+        details: `Ouverture message eHealthBox: ${message.subject} de ${message.sender_name || message.sender}`,
         timestamp: new Date().toISOString()
       });
+    }
+  };
 
-      loadData(); // Refresh
+  const handleArchive = async (message) => {
+    try {
+      await base44.entities.EHealthBoxMessage.update(message.id, { status: 'ARCHIVED' });
+      remplacerMessage(message.id, { status: 'ARCHIVED' });
+      toast.success('Message archivé');
+    } catch (error) {
+      handleError(error, 'Archivage du message');
     }
   };
 
   const handleAssignToPatient = async (message, patientId) => {
     try {
-      await EHealthBoxMessage.update(message.id, {
+      const changements = {
         assigned_to_patient_id: patientId,
         status: 'ASSIGNED',
         assigned_by: currentUser.email,
         assigned_at: new Date().toISOString()
-      });
+      };
+      await base44.entities.EHealthBoxMessage.update(message.id, changements);
+      remplacerMessage(message.id, changements);
 
       // Audit
       await recordAudit({
@@ -107,13 +154,16 @@ export default function InboxPage() {
       });
 
       setShowAssignment(false);
-      loadData();
+      toast.success('Message assigné au patient');
     } catch (error) {
-      console.error('Erreur assignation:', error);
+      handleError(error, 'Assignation du message');
     }
   };
 
   const getMessageIcon = (message) => {
+    if (estMessageSortant(message)) {
+      return <Send className="w-5 h-5 text-muted-foreground" />;
+    }
     if (message.status === 'UNREAD') {
       return <Mail className="w-5 h-5 text-blue-600" />;
     }
@@ -140,11 +190,17 @@ export default function InboxPage() {
   };
 
   const filteredMessages = messages.filter(message => {
-    const matchesStatus = filters.status === 'all' || message.status.toLowerCase() === filters.status;
+    const sortant = estMessageSortant(message);
+    const statut = message.status || 'UNREAD';
+    // Par défaut : courrier reçu et non archivé. Les archives et les envois ont leur propre filtre.
+    const matchesStatus = filters.status === 'outgoing'
+      ? sortant
+      : !sortant && (filters.status === 'all' ? statut !== 'ARCHIVED' : statut.toLowerCase() === filters.status);
     const matchesType = filters.type === 'all' || message.message_type === filters.type;
-    const matchesPriority = filters.priority === 'all' || message.priority === filters.priority;
-    const matchesSearch = message.subject.toLowerCase().includes(filters.search.toLowerCase()) ||
-                         message.sender_name.toLowerCase().includes(filters.search.toLowerCase());
+    const matchesPriority = filters.priority === 'all' || (message.priority || 'NORMAL') === filters.priority;
+    const recherche = filters.search.trim().toLowerCase();
+    const matchesSearch = !recherche ||
+      [message.subject, message.sender_name, message.sender].some(v => v?.toLowerCase().includes(recherche));
     
     return matchesStatus && matchesType && matchesPriority && matchesSearch;
   });
@@ -153,22 +209,22 @@ export default function InboxPage() {
   const assignedCount = messages.filter(m => m.status === 'ASSIGNED').length;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 p-6">
       <Tabs defaultValue="main">
         <TabsList>
-          <TabsTrigger value="main">📥 Boîte de réception</TabsTrigger>
-          <TabsTrigger value="chat">💬 Chat interne</TabsTrigger>
-          <TabsTrigger value="messages">✉️ Messages internes</TabsTrigger>
+          <TabsTrigger value="main">Boîte de réception</TabsTrigger>
+          <TabsTrigger value="chat">Chat interne</TabsTrigger>
+          <TabsTrigger value="messages">Messages internes</TabsTrigger>
         </TabsList>
 
         <TabsContent value="main" className="mt-4">
           <div className="space-y-6">
       {/* En-tête */}
-      <div className="flex justify-between items-start">
+      <div className="flex flex-wrap gap-4 justify-between items-start">
         <div>
-          <h1 className="text-3xl font-bold text-foreground">eHealthBox Inbox</h1>
+          <h1 className="text-3xl font-bold text-foreground">Boîte de réception eHealthBox</h1>
           <p className="text-muted-foreground mt-1">
-            Messages et résultats médicaux sécurisés
+            Messages et résultats médicaux enregistrés dans l'application
           </p>
         </div>
         <div className="flex items-center gap-4">
@@ -180,39 +236,49 @@ export default function InboxPage() {
               {assignedCount} assignés
             </Badge>
           </div>
-          <Button className="bg-blue-600 hover:bg-blue-700">
-            <Download className="w-4 h-4 mr-2" />
-            Synchroniser
+          <Button
+            onClick={handleRefresh}
+            disabled={isRefreshing || isLoading}
+            title="Recharge les messages déjà enregistrés ; aucune connexion eHealthBox n'est active"
+            className="bg-blue-600 hover:bg-blue-700"
+          >
+            <RefreshCw className={`w-4 h-4 mr-2 ${isRefreshing ? 'animate-spin' : ''}`} />
+            Actualiser
           </Button>
         </div>
       </div>
 
+      <IntegrationStatusBanner service="ehealthBox" />
+
       {/* Filtres */}
       <Card>
         <CardContent className="p-4">
-          <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400 w-4 h-4" />
               <Input
                 placeholder="Rechercher..."
+                aria-label="Rechercher un message"
                 value={filters.search}
                 onChange={(e) => setFilters({...filters, search: e.target.value})}
                 className="pl-10"
               />
             </div>
             <Select value={filters.status} onValueChange={(value) => setFilters({...filters, status: value})}>
-              <SelectTrigger>
+              <SelectTrigger aria-label="Filtrer par statut">
                 <SelectValue placeholder="Statut" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">Tous les statuts</SelectItem>
+                <SelectItem value="all">Tous (hors archives)</SelectItem>
                 <SelectItem value="unread">Non lus</SelectItem>
                 <SelectItem value="read">Lus</SelectItem>
                 <SelectItem value="assigned">Assignés</SelectItem>
+                <SelectItem value="archived">Archivés</SelectItem>
+                <SelectItem value="outgoing">Envois (simulés)</SelectItem>
               </SelectContent>
             </Select>
             <Select value={filters.type} onValueChange={(value) => setFilters({...filters, type: value})}>
-              <SelectTrigger>
+              <SelectTrigger aria-label="Filtrer par type">
                 <SelectValue placeholder="Type" />
               </SelectTrigger>
               <SelectContent>
@@ -221,10 +287,11 @@ export default function InboxPage() {
                 <SelectItem value="RADIOLOGY">Imagerie</SelectItem>
                 <SelectItem value="DISCHARGE_REPORT">Rapport de sortie</SelectItem>
                 <SelectItem value="REFERRAL">Courrier</SelectItem>
+                <SelectItem value="OTHER">Autre</SelectItem>
               </SelectContent>
             </Select>
             <Select value={filters.priority} onValueChange={(value) => setFilters({...filters, priority: value})}>
-              <SelectTrigger>
+              <SelectTrigger aria-label="Filtrer par priorité">
                 <SelectValue placeholder="Priorité" />
               </SelectTrigger>
               <SelectContent>
@@ -252,11 +319,23 @@ export default function InboxPage() {
             </CardHeader>
             <CardContent className="p-0">
               <div className="divide-y divide-slate-100 max-h-[600px] overflow-y-auto">
+                {isLoading && <p className="p-8 text-center text-sm text-muted-foreground">Chargement...</p>}
+                {!isLoading && loadError && messages.length === 0 && (
+                  <p role="alert" className="p-8 text-center text-sm text-red-600">
+                    Les messages n'ont pas pu être chargés.
+                  </p>
+                )}
+                {!isLoading && !loadError && filteredMessages.length === 0 && (
+                  <p className="p-8 text-center text-sm text-muted-foreground">
+                    {messages.length === 0 ? 'Aucun message' : 'Aucun message ne correspond aux filtres'}
+                  </p>
+                )}
                 {filteredMessages.map((message) => (
-                  <div
+                  <button
+                    type="button"
                     key={message.id}
                     onClick={() => handleMessageOpen(message)}
-                    className={`p-4 cursor-pointer hover:bg-slate-50 transition-colors ${
+                    className={`w-full text-left p-4 cursor-pointer hover:bg-slate-50 transition-colors ${
                       selectedMessage?.id === message.id ? 'bg-blue-50 border-r-2 border-blue-500' : ''
                     } ${message.status === 'UNREAD' ? 'font-semibold' : ''}`}
                   >
@@ -266,17 +345,17 @@ export default function InboxPage() {
                         <div className="flex items-center gap-2 mb-1">
                           {getTypeIcon(message.message_type)}
                           <Badge className={getPriorityColor(message.priority)} size="sm">
-                            {message.priority}
+                            {PRIORITES[message.priority] || PRIORITES.NORMAL}
                           </Badge>
                         </div>
                         <h4 className="text-sm font-medium text-foreground truncate mb-1">
                           {message.subject}
                         </h4>
                         <p className="text-xs text-muted-foreground mb-2">
-                          De: {message.sender_name}
+                          De : {message.sender_name || message.sender}
                         </p>
                         <div className="flex items-center justify-between text-xs text-muted-foreground">
-                          <span>{format(new Date(message.received_date), 'dd/MM HH:mm', { locale: fr })}</span>
+                          <span>{formatReception(message.received_date)}</span>
                           {message.attachments?.length > 0 && (
                             <div className="flex items-center gap-1">
                               <Paperclip className="w-3 h-3" />
@@ -291,7 +370,7 @@ export default function InboxPage() {
                         )}
                       </div>
                     </div>
-                  </div>
+                  </button>
                 ))}
               </div>
             </CardContent>
@@ -302,9 +381,11 @@ export default function InboxPage() {
         <div className="lg:col-span-2">
           {selectedMessage ? (
             <MessageViewer
+              key={selectedMessage.id}
               message={selectedMessage}
               patients={patients}
-              onAssignToPatient={() => setShowAssignment(true)}
+              onAssignToPatient={canEdit ? () => setShowAssignment(true) : undefined}
+              onArchive={canEdit ? () => handleArchive(selectedMessage) : undefined}
             />
           ) : (
             <Card className="h-full flex items-center justify-center">

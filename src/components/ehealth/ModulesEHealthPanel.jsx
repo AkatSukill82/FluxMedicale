@@ -8,7 +8,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   CheckCircle,
   XCircle,
-  AlertTriangle,
   Clock,
   ExternalLink,
   Shield,
@@ -22,7 +21,6 @@ import {
   Cloud,
   Settings,
   Info,
-  ArrowRight,
   Download
 } from 'lucide-react';
 import { downloadFluxMedDocumentation } from '@/components/documentation/GenerateDocumentation';

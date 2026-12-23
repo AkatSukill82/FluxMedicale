@@ -27,12 +27,14 @@ import {
   Edit,
   Trash2,
   Percent,
-  Phone,
   Mail,
   Clock,
   CheckCircle
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { useBillingAccess } from '@/components/facturation/invoiceUtils';
+
+const TYPE_LABELS = { standard: 'Standard', preferentiel: 'Préférentiel', bim: 'BIM', omnio: 'OMNIO' };
 
 // Mutuelles belges principales
 const MUTUELLES_BELGES = [
@@ -47,12 +49,14 @@ const MUTUELLES_BELGES = [
 
 export default function MutuelleConventionsManager() {
   const queryClient = useQueryClient();
+  const { user } = useBillingAccess();
+  const canManage = user?.role === 'admin'; // seul rôle autorisé en écriture sur l'entité
   const [showModal, setShowModal] = useState(false);
   const [editingConvention, setEditingConvention] = useState(null);
 
   const { data: conventions = [], isLoading } = useQuery({
-    queryKey: ['mutuelleConventions'],
-    queryFn: () => base44.entities.MutuelleConvention.list()
+    queryKey: ['mutuelleConventions', 'toutes'],
+    queryFn: () => base44.entities.MutuelleConvention.list('code_mutuelle', 200)
   });
 
   const [formData, setFormData] = useState({
@@ -83,7 +87,8 @@ export default function MutuelleConventionsManager() {
       queryClient.invalidateQueries({ queryKey: ['mutuelleConventions'] });
       toast.success(editingConvention ? 'Convention mise à jour' : 'Convention créée');
       resetForm();
-    }
+    },
+    onError: (error) => toast.error('La convention n\'a pas pu être enregistrée', { description: error.message })
   });
 
   const deleteMutation = useMutation({
@@ -91,7 +96,8 @@ export default function MutuelleConventionsManager() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['mutuelleConventions'] });
       toast.success('Convention supprimée');
-    }
+    },
+    onError: (error) => toast.error('La convention n\'a pas pu être supprimée', { description: error.message })
   });
 
   const resetForm = () => {
@@ -121,11 +127,11 @@ export default function MutuelleConventionsManager() {
       code_mutuelle: convention.code_mutuelle || '',
       nom_mutuelle: convention.nom_mutuelle || '',
       type_convention: convention.type_convention || 'standard',
-      taux_remboursement_base: convention.taux_remboursement_base || 75,
-      taux_remboursement_bim: convention.taux_remboursement_bim || 90,
-      taux_remboursement_omnio: convention.taux_remboursement_omnio || 85,
-      plafond_ticket_moderateur: convention.plafond_ticket_moderateur || '',
-      delai_paiement_jours: convention.delai_paiement_jours || 30,
+      taux_remboursement_base: convention.taux_remboursement_base ?? 75,
+      taux_remboursement_bim: convention.taux_remboursement_bim ?? 90,
+      taux_remboursement_omnio: convention.taux_remboursement_omnio ?? 85,
+      plafond_ticket_moderateur: convention.plafond_ticket_moderateur ?? '',
+      delai_paiement_jours: convention.delai_paiement_jours ?? 30,
       contact_email: convention.contact_email || '',
       contact_telephone: convention.contact_telephone || '',
       adresse_facturation: convention.adresse_facturation || '',
@@ -152,7 +158,29 @@ export default function MutuelleConventionsManager() {
       toast.error('Code et nom de mutuelle requis');
       return;
     }
-    saveMutation.mutate(formData);
+    const taux = ['taux_remboursement_base', 'taux_remboursement_bim', 'taux_remboursement_omnio']
+      .map(champ => formData[champ]);
+    if (taux.some(v => v === '' || !(Number(v) >= 0 && Number(v) <= 100))) {
+      toast.error('Les taux de remboursement doivent être compris entre 0 et 100');
+      return;
+    }
+
+    // Champs facultatifs vides : '' n'est ni un nombre ni un e-mail valide et ferait
+    // refuser l'enregistrement. null efface la valeur d'une convention existante.
+    const { plafond_ticket_moderateur, contact_email, ...reste } = formData;
+    const optional = {
+      plafond_ticket_moderateur: plafond_ticket_moderateur === '' ? null : Number(plafond_ticket_moderateur),
+      contact_email: contact_email.trim() || null
+    };
+    saveMutation.mutate({
+      ...reste,
+      taux_remboursement_base: Number(formData.taux_remboursement_base),
+      taux_remboursement_bim: Number(formData.taux_remboursement_bim),
+      taux_remboursement_omnio: Number(formData.taux_remboursement_omnio),
+      delai_paiement_jours: Number(formData.delai_paiement_jours) || 30,
+      ...Object.fromEntries(Object.entries(optional).filter(([champ, valeur]) =>
+        valeur !== null || editingConvention?.[champ] != null))
+    });
   };
 
   const handleDelete = (convention) => {
@@ -165,13 +193,17 @@ export default function MutuelleConventionsManager() {
     <div className="space-y-4">
       <div className="flex justify-between items-center">
         <h3 className="text-lg font-semibold">Conventions Mutuelles</h3>
-        <Button onClick={() => setShowModal(true)}>
-          <Plus className="w-4 h-4 mr-2" />
-          Nouvelle convention
-        </Button>
+        {canManage && (
+          <Button onClick={() => setShowModal(true)}>
+            <Plus className="w-4 h-4 mr-2" />
+            Nouvelle convention
+          </Button>
+        )}
       </div>
 
-      {conventions.length === 0 ? (
+      {isLoading ? (
+        <p className="py-8 text-center text-muted-foreground">Chargement...</p>
+      ) : conventions.length === 0 ? (
         <Card>
           <CardContent className="py-8 text-center text-muted-foreground">
             <Building2 className="w-12 h-12 mx-auto mb-4 opacity-50" />
@@ -192,19 +224,21 @@ export default function MutuelleConventionsManager() {
                       <p className="text-sm text-muted-foreground">Code OA: {convention.code_mutuelle}</p>
                     </div>
                   </div>
-                  <div className="flex gap-1">
-                    <Button variant="ghost" size="icon" onClick={() => handleEdit(convention)}>
+                  {canManage && <div className="flex gap-1">
+                    <Button variant="ghost" size="icon" onClick={() => handleEdit(convention)} aria-label={`Modifier ${convention.nom_mutuelle}`}>
                       <Edit className="w-4 h-4" />
                     </Button>
                     <Button 
                       variant="ghost" 
                       size="icon" 
                       className="text-red-600"
+                      aria-label={`Supprimer ${convention.nom_mutuelle}`}
+                      disabled={deleteMutation.isPending}
                       onClick={() => handleDelete(convention)}
                     >
                       <Trash2 className="w-4 h-4" />
                     </Button>
-                  </div>
+                  </div>}
                 </div>
               </CardHeader>
               <CardContent className="space-y-3">
@@ -217,7 +251,7 @@ export default function MutuelleConventionsManager() {
                   ) : (
                     <Badge variant="secondary">Inactive</Badge>
                   )}
-                  <Badge variant="outline">{convention.type_convention}</Badge>
+                  <Badge variant="outline">{TYPE_LABELS[convention.type_convention] || convention.type_convention}</Badge>
                 </div>
 
                 <div className="grid grid-cols-3 gap-2 text-sm">
@@ -304,6 +338,8 @@ export default function MutuelleConventionsManager() {
                   <SelectContent>
                     <SelectItem value="standard">Standard</SelectItem>
                     <SelectItem value="preferentiel">Préférentiel</SelectItem>
+                    <SelectItem value="bim">BIM</SelectItem>
+                    <SelectItem value="omnio">OMNIO</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -329,7 +365,7 @@ export default function MutuelleConventionsManager() {
                   <Input
                     type="number"
                     value={formData.taux_remboursement_base}
-                    onChange={(e) => setFormData({ ...formData, taux_remboursement_base: Number(e.target.value) })}
+                    onChange={(e) => setFormData({ ...formData, taux_remboursement_base: e.target.value })}
                     min={0}
                     max={100}
                   />
@@ -339,7 +375,7 @@ export default function MutuelleConventionsManager() {
                   <Input
                     type="number"
                     value={formData.taux_remboursement_bim}
-                    onChange={(e) => setFormData({ ...formData, taux_remboursement_bim: Number(e.target.value) })}
+                    onChange={(e) => setFormData({ ...formData, taux_remboursement_bim: e.target.value })}
                     min={0}
                     max={100}
                   />
@@ -349,7 +385,7 @@ export default function MutuelleConventionsManager() {
                   <Input
                     type="number"
                     value={formData.taux_remboursement_omnio}
-                    onChange={(e) => setFormData({ ...formData, taux_remboursement_omnio: Number(e.target.value) })}
+                    onChange={(e) => setFormData({ ...formData, taux_remboursement_omnio: e.target.value })}
                     min={0}
                     max={100}
                   />
@@ -363,7 +399,7 @@ export default function MutuelleConventionsManager() {
                 <Input
                   type="number"
                   value={formData.delai_paiement_jours}
-                  onChange={(e) => setFormData({ ...formData, delai_paiement_jours: Number(e.target.value) })}
+                  onChange={(e) => setFormData({ ...formData, delai_paiement_jours: e.target.value })}
                 />
               </div>
               <div className="space-y-2">
@@ -371,7 +407,7 @@ export default function MutuelleConventionsManager() {
                 <Input
                   type="number"
                   value={formData.plafond_ticket_moderateur}
-                  onChange={(e) => setFormData({ ...formData, plafond_ticket_moderateur: Number(e.target.value) })}
+                  onChange={(e) => setFormData({ ...formData, plafond_ticket_moderateur: e.target.value })}
                 />
               </div>
             </div>

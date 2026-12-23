@@ -10,6 +10,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Card, CardContent } from '@/components/ui/card';
 import { Loader2, Plus, X, Target, ListChecks } from 'lucide-react';
 import { toast } from 'sonner';
+import { format } from 'date-fns';
+
+const getPatientName = (patient) => {
+  const name = patient?.name?.find(n => n.use === 'official') || patient?.name?.[0];
+  return [name?.given?.[0], name?.family].filter(Boolean).join(' ');
+};
 
 const STEP_TYPES = [
   { value: 'medication', label: 'Médicament' },
@@ -29,16 +35,16 @@ export default function TreatmentPlanForm({ isOpen, onClose, patient = null, pla
   const { data: patients = [] } = useQuery({
     queryKey: ['patientsForPlan'],
     queryFn: () => base44.entities.Patient.list('-created_date', 100),
-    enabled: !patient
+    enabled: !patient && !isEditing
   });
 
   const [formData, setFormData] = useState({
     patient_id: plan?.patient_id || patient?.id || '',
-    patient_name: plan?.patient_name || (patient ? `${patient.name?.[0]?.given?.[0]} ${patient.name?.[0]?.family}` : ''),
+    patient_name: plan?.patient_name || getPatientName(patient),
     title: plan?.title || '',
     description: plan?.description || '',
     condition: plan?.condition || '',
-    start_date: plan?.start_date || new Date().toISOString().split('T')[0],
+    start_date: plan?.start_date || format(new Date(), 'yyyy-MM-dd'),
     target_end_date: plan?.target_end_date || '',
     priority: plan?.priority || 'moyenne',
     objectives: plan?.objectives || [],
@@ -51,18 +57,21 @@ export default function TreatmentPlanForm({ isOpen, onClose, patient = null, pla
 
   const saveMutation = useMutation({
     mutationFn: async (data) => {
-      const currentUser = await base44.auth.me();
-      const payload = {
-        ...data,
-        medecin_email: currentUser.email,
-        status: 'actif',
-        overall_progress: 0
-      };
+      const { target_end_date, ...payload } = data;
+      if (target_end_date) payload.target_end_date = target_end_date;
+      else if (plan?.target_end_date) payload.target_end_date = null;
 
       if (isEditing) {
+        // Statut, progression et médecin du plan ne sont pas dans ce formulaire
         await base44.entities.TreatmentPlan.update(plan.id, payload);
       } else {
-        await base44.entities.TreatmentPlan.create(payload);
+        const currentUser = await base44.auth.me();
+        await base44.entities.TreatmentPlan.create({
+          ...payload,
+          medecin_email: currentUser.email,
+          status: 'actif',
+          overall_progress: 0
+        });
       }
     },
     onSuccess: () => {
@@ -81,7 +90,7 @@ export default function TreatmentPlanForm({ isOpen, onClose, patient = null, pla
       setFormData({
         ...formData,
         patient_id: patientId,
-        patient_name: `${selectedPatient.name?.[0]?.given?.[0] || ''} ${selectedPatient.name?.[0]?.family || ''}`.trim()
+        patient_name: getPatientName(selectedPatient)
       });
     }
   };
@@ -130,8 +139,16 @@ export default function TreatmentPlanForm({ isOpen, onClose, patient = null, pla
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!formData.patient_id || !formData.title) {
-      toast.error('Veuillez remplir les champs obligatoires');
+    if (!formData.patient_id || !formData.title.trim() || !formData.start_date) {
+      toast.error('Veuillez indiquer le patient, le titre et la date de début');
+      return;
+    }
+    if (formData.target_end_date && formData.target_end_date < formData.start_date) {
+      toast.error('La date de fin précède la date de début');
+      return;
+    }
+    if (newObjective.title.trim() || newStep.title.trim()) {
+      toast.error('Un objectif ou une étape saisi n\'a pas été ajouté : cliquez sur « + » ou videz le champ');
       return;
     }
     saveMutation.mutate(formData);
@@ -149,7 +166,7 @@ export default function TreatmentPlanForm({ isOpen, onClose, patient = null, pla
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* Patient */}
-          {!patient && (
+          {!patient && !isEditing && (
             <div className="space-y-2">
               <Label>Patient *</Label>
               <Select value={formData.patient_id} onValueChange={handlePatientSelect}>
@@ -159,7 +176,7 @@ export default function TreatmentPlanForm({ isOpen, onClose, patient = null, pla
                 <SelectContent>
                   {patients.map(p => (
                     <SelectItem key={p.id} value={p.id}>
-                      {p.name?.[0]?.given?.[0]} {p.name?.[0]?.family}
+                      {getPatientName(p) || 'Patient sans nom'}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -247,7 +264,7 @@ export default function TreatmentPlanForm({ isOpen, onClose, patient = null, pla
                       </p>
                     )}
                   </div>
-                  <Button type="button" variant="ghost" size="icon" onClick={() => removeObjective(obj.id)}>
+                  <Button type="button" variant="ghost" size="icon" onClick={() => removeObjective(obj.id)} aria-label="Retirer l'objectif">
                     <X className="w-4 h-4" />
                   </Button>
                 </CardContent>
@@ -273,7 +290,7 @@ export default function TreatmentPlanForm({ isOpen, onClose, patient = null, pla
                 onChange={(e) => setNewObjective({ ...newObjective, unit: e.target.value })}
                 className="w-20"
               />
-              <Button type="button" variant="outline" onClick={addObjective}>
+              <Button type="button" variant="outline" onClick={addObjective} aria-label="Ajouter l'objectif">
                 <Plus className="w-4 h-4" />
               </Button>
             </div>
@@ -301,7 +318,7 @@ export default function TreatmentPlanForm({ isOpen, onClose, patient = null, pla
                       </p>
                     </div>
                   </div>
-                  <Button type="button" variant="ghost" size="icon" onClick={() => removeStep(step.id)}>
+                  <Button type="button" variant="ghost" size="icon" onClick={() => removeStep(step.id)} aria-label="Retirer l'étape">
                     <X className="w-4 h-4" />
                   </Button>
                 </CardContent>
@@ -331,7 +348,7 @@ export default function TreatmentPlanForm({ isOpen, onClose, patient = null, pla
                 onChange={(e) => setNewStep({ ...newStep, frequency: e.target.value })}
                 className="w-28"
               />
-              <Button type="button" variant="outline" onClick={addStep}>
+              <Button type="button" variant="outline" onClick={addStep} aria-label="Ajouter l'étape">
                 <Plus className="w-4 h-4" />
               </Button>
             </div>

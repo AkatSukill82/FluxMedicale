@@ -4,13 +4,17 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Switch } from '@/components/ui/switch';
-import { Badge } from '@/components/ui/badge';
-import { Plus, Trash2, Clock, Repeat } from 'lucide-react';
+import { Loader2, Plus, Trash2, Clock, Repeat } from 'lucide-react';
 import { toast } from 'sonner';
+import { handleError } from '../utils/ErrorHandler';
 
-export default function RecurringSlotManager({ onSave, onClose }) {
+// Valeurs de l'énumération CalendarSlot.type (sans accent) et leur libellé.
+const TYPES_CRENEAU = { Consultation: 'Consultation', Teleconsultation: 'Téléconsultation' };
+
+export default function RecurringSlotManager({ onSave, onClose, praticien }) {
   const [slots, setSlots] = useState([]);
+  const [semaines, setSemaines] = useState('4');
+  const [isSaving, setIsSaving] = useState(false);
   const [newSlot, setNewSlot] = useState({
     dayOfWeek: '1',
     startTime: '09:00',
@@ -34,8 +38,19 @@ export default function RecurringSlotManager({ onSave, onClose }) {
       toast.error('Veuillez remplir tous les champs');
       return;
     }
+    const enMinutes = (heure) => Number(heure.slice(0, 2)) * 60 + Number(heure.slice(3, 5));
+    if (enMinutes(newSlot.endTime) - enMinutes(newSlot.startTime) < Number(newSlot.slotDuration)) {
+      toast.error("L'heure de fin doit laisser la place à au moins un créneau.");
+      return;
+    }
+    const chevauche = slots.some(s =>
+      s.dayOfWeek === newSlot.dayOfWeek && newSlot.startTime < s.endTime && s.startTime < newSlot.endTime
+    );
+    if (chevauche) {
+      toast.error('Cette plage chevauche une plage déjà ajoutée.');
+      return;
+    }
     setSlots([...slots, { ...newSlot, id: Date.now().toString() }]);
-    toast.success('Créneau ajouté');
   };
 
   const handleRemoveSlot = (id) => {
@@ -43,9 +58,17 @@ export default function RecurringSlotManager({ onSave, onClose }) {
   };
 
   const handleSaveAll = async () => {
-    await onSave(slots);
-    toast.success('Créneaux récurrents enregistrés');
-    onClose();
+    setIsSaving(true);
+    try {
+      const nombre = await onSave(slots, Number(semaines));
+      if (nombre > 0) toast.success(`${nombre} créneau(x) créé(s) sur ${semaines} semaines`);
+      else toast.info('Ces créneaux existent déjà ou sont passés : rien à créer.');
+      onClose();
+    } catch (error) {
+      handleError(error, 'Créneaux récurrents');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -55,6 +78,7 @@ export default function RecurringSlotManager({ onSave, onClose }) {
           <Repeat className="w-5 h-5" />
           Gérer les créneaux récurrents
         </CardTitle>
+        {praticien && <p className="text-sm text-muted-foreground">Praticien : {praticien}</p>}
       </CardHeader>
       <CardContent className="space-y-6">
         {/* Formulaire d'ajout */}
@@ -77,9 +101,9 @@ export default function RecurringSlotManager({ onSave, onClose }) {
               <Select value={newSlot.type} onValueChange={(v) => setNewSlot({...newSlot, type: v})}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="Consultation">Consultation</SelectItem>
-                  <SelectItem value="Téléconsultation">Téléconsultation</SelectItem>
-                  <SelectItem value="Urgence">Urgence</SelectItem>
+                  {Object.entries(TYPES_CRENEAU).map(([valeur, libelle]) => (
+                    <SelectItem key={valeur} value={valeur}>{libelle}</SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
@@ -103,6 +127,18 @@ export default function RecurringSlotManager({ onSave, onClose }) {
                 </SelectContent>
               </Select>
             </div>
+            <div>
+              <Label>Répéter pendant</Label>
+              <Select value={semaines} onValueChange={setSemaines}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="4">4 semaines</SelectItem>
+                  <SelectItem value="8">8 semaines</SelectItem>
+                  <SelectItem value="12">12 semaines</SelectItem>
+                  <SelectItem value="26">26 semaines</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </div>
           <Button onClick={handleAddSlot} className="mt-4 w-full">
             <Plus className="w-4 h-4 mr-2" />
@@ -123,11 +159,11 @@ export default function RecurringSlotManager({ onSave, onClose }) {
                     <div>
                       <p className="font-medium">{day?.label}</p>
                       <p className="text-sm text-slate-600">
-                        {slot.startTime} - {slot.endTime} • {slot.slotDuration}min • {slot.type}
+                        {slot.startTime} - {slot.endTime} • {slot.slotDuration} min • {TYPES_CRENEAU[slot.type]}
                       </p>
                     </div>
                   </div>
-                  <Button variant="ghost" size="icon" onClick={() => handleRemoveSlot(slot.id)}>
+                  <Button variant="ghost" size="icon" onClick={() => handleRemoveSlot(slot.id)} aria-label="Retirer ce créneau">
                     <Trash2 className="w-4 h-4 text-red-500" />
                   </Button>
                 </div>
@@ -138,8 +174,9 @@ export default function RecurringSlotManager({ onSave, onClose }) {
 
         {/* Actions */}
         <div className="flex justify-end gap-3 pt-4 border-t">
-          <Button variant="outline" onClick={onClose}>Annuler</Button>
-          <Button onClick={handleSaveAll} disabled={slots.length === 0}>
+          <Button variant="outline" onClick={onClose} disabled={isSaving}>Annuler</Button>
+          <Button onClick={handleSaveAll} disabled={slots.length === 0 || isSaving}>
+            {isSaving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
             Enregistrer tous les créneaux
           </Button>
         </div>

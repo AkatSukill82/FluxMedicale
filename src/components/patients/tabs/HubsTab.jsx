@@ -4,11 +4,9 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { 
-  Loader2, 
   CheckCircle2, 
   AlertTriangle, 
-  ShieldCheck, 
-  ShieldAlert,
+  ShieldCheck,
   Link2,
   Shield,
   Database,
@@ -38,7 +36,7 @@ export default function HubsTab({ patient, onOpenSumehr }) {
 
   React.useEffect(() => {
     import('@/api/base44Client').then(({ base44 }) => {
-      base44.auth.me().then(setCurrentUser);
+      base44.auth.me().then(setCurrentUser).catch(() => setCurrentUser(null));
     });
   }, []);
   
@@ -50,10 +48,11 @@ export default function HubsTab({ patient, onOpenSumehr }) {
 
   // Vérifier le consentement
   const consent = patient?.gdpr_consent;
-  const hasValidConsent = consent?.has_consented && 
+  // expires_at est absent des consentements encodés sans échéance (et du schéma
+  // Patient) : l'exiger bloquerait définitivement l'accès.
+  const hasValidConsent = !!consent?.has_consented && 
     !consent?.revoked &&
-    consent?.expires_at && 
-    isAfter(new Date(consent.expires_at), new Date());
+    (!consent?.expires_at || isAfter(new Date(consent.expires_at), new Date()));
 
   // Les deux sont requis pour accéder au HUB
   const canAccessHub = hasValidLink && hasValidConsent;
@@ -82,8 +81,8 @@ export default function HubsTab({ patient, onOpenSumehr }) {
   };
 
   const formatExpiryDate = (dateStr) => {
-    if (!dateStr) return null;
-    return format(new Date(dateStr), 'dd/MM/yyyy', { locale: dateLocale });
+    const date = dateStr ? new Date(dateStr) : null;
+    return date && !isNaN(date.getTime()) ? format(date, 'dd/MM/yyyy', { locale: dateLocale }) : null;
   };
 
   return (
@@ -236,7 +235,7 @@ export default function HubsTab({ patient, onOpenSumehr }) {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            💉 {t('hub.vaccinetTitle')}
+            {t('hub.vaccinetTitle')}
           </CardTitle>
         </CardHeader>
         <CardContent>

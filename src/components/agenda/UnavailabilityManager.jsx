@@ -1,73 +1,69 @@
 import React, { useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
-import { Calendar, X, Coffee, Plane, Stethoscope } from 'lucide-react';
+import { Calendar, X } from 'lucide-react';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
+import { handleError } from '../utils/ErrorHandler';
+import { intervalleCreneau } from './agendaUtils';
 import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
 import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query';
 
+const FORMULAIRE_VIDE = { start_date: '', end_date: '', start_time: '09:00', end_time: '18:00' };
+
 export default function UnavailabilityManager() {
   const queryClient = useQueryClient();
   const [showForm, setShowForm] = useState(false);
-  const [formData, setFormData] = useState({
-    start_date: '',
-    end_date: '',
-    start_time: '09:00',
-    end_time: '18:00',
-    reason: '',
-    type: 'VACATION'
+  const [formData, setFormData] = useState(FORMULAIRE_VIDE);
+
+  const { data: unavailabilities = [], isLoading, isError } = useQuery({
+    queryKey: ['unavailabilities'],
+    queryFn: () => base44.entities.CalendarSlot.filter({ type: 'Bloque' }, '-start_time', 50)
   });
 
-  const { data: unavailabilities = [], isLoading } = useQuery({
-    queryKey: ['unavailabilities'],
-    queryFn: async () => {
-      try {
-        return await base44.entities.CalendarSlot.filter({ type: 'Bloque' }, '-start_time', 50);
-      } catch {
-        return [];
-      }
-    }
-  });
+  const rafraichir = () => {
+    queryClient.invalidateQueries({ queryKey: ['unavailabilities'] });
+    queryClient.invalidateQueries({ queryKey: ['agendaData'] });
+    queryClient.invalidateQueries({ queryKey: ['doctor-availability'] });
+  };
 
   const createMutation = useMutation({
     mutationFn: async (data) => {
       const user = await base44.auth.me();
       return await base44.entities.CalendarSlot.create({
         medecin_email: user.email,
-        start_time: `${data.start_date}T${data.start_time}:00`,
-        end_time: `${data.end_date}T${data.end_time}:00`,
+        // Heures saisies en heure locale, stockées en UTC.
+        start_time: new Date(`${data.start_date}T${data.start_time}:00`).toISOString(),
+        end_time: new Date(`${data.end_date}T${data.end_time}:00`).toISOString(),
         type: 'Bloque',
         statut: 'Indisponible'
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['unavailabilities'] });
+      rafraichir();
       toast.success('Indisponibilité ajoutée');
       setShowForm(false);
-      setFormData({ start_date: '', end_date: '', start_time: '09:00', end_time: '18:00', reason: '', type: 'VACATION' });
-    }
+      setFormData(FORMULAIRE_VIDE);
+    },
+    onError: (error) => handleError(error, 'Indisponibilité')
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id) => base44.entities.CalendarSlot.delete(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['unavailabilities'] });
+      rafraichir();
       toast.success('Indisponibilité supprimée');
-    }
+    },
+    onError: (error) => handleError(error, 'Suppression')
   });
 
-  const typeIcons = {
-    VACATION: Plane,
-    BREAK: Coffee,
-    TRAINING: Stethoscope,
-    OTHER: Calendar
-  };
+  const { start_date, start_time, end_date, end_time } = formData;
+  const complet = !!(start_date && start_time && end_date && end_time);
+  const ordreInvalide = complet && `${end_date}T${end_time}` <= `${start_date}T${start_time}`;
 
   return (
     <div className="space-y-4">
@@ -83,49 +79,53 @@ export default function UnavailabilityManager() {
           <CardContent className="pt-6 space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <Label>Date de début</Label>
+                <Label htmlFor="indispo-debut">Date de début</Label>
                 <Input
+                  id="indispo-debut"
                   type="date"
                   value={formData.start_date}
-                  onChange={(e) => setFormData({...formData, start_date: e.target.value})}
+                  onChange={(e) => setFormData({
+                    ...formData,
+                    start_date: e.target.value,
+                    end_date: formData.end_date || e.target.value
+                  })}
                 />
               </div>
               <div>
-                <Label>Date de fin</Label>
+                <Label htmlFor="indispo-fin">Date de fin</Label>
                 <Input
+                  id="indispo-fin"
+                  min={formData.start_date || undefined}
                   type="date"
                   value={formData.end_date}
                   onChange={(e) => setFormData({...formData, end_date: e.target.value})}
                 />
               </div>
               <div>
-                <Label>Heure de début</Label>
+                <Label htmlFor="indispo-heure-debut">Heure de début</Label>
                 <Input
+                  id="indispo-heure-debut"
                   type="time"
                   value={formData.start_time}
                   onChange={(e) => setFormData({...formData, start_time: e.target.value})}
                 />
               </div>
               <div>
-                <Label>Heure de fin</Label>
+                <Label htmlFor="indispo-heure-fin">Heure de fin</Label>
                 <Input
+                  id="indispo-heure-fin"
                   type="time"
                   value={formData.end_time}
                   onChange={(e) => setFormData({...formData, end_time: e.target.value})}
                 />
               </div>
             </div>
-            <div>
-              <Label>Motif</Label>
-              <Textarea
-                value={formData.reason}
-                onChange={(e) => setFormData({...formData, reason: e.target.value})}
-                placeholder="Vacances, formation, congé..."
-              />
-            </div>
+            {ordreInvalide && (
+              <p role="alert" className="text-sm text-red-600">La fin doit être postérieure au début.</p>
+            )}
             <Button
               onClick={() => createMutation.mutate(formData)}
-              disabled={!formData.start_date || !formData.end_date || createMutation.isPending}
+              disabled={!complet || ordreInvalide || createMutation.isPending}
               className="w-full"
             >
               Enregistrer l'indisponibilité
@@ -135,9 +135,13 @@ export default function UnavailabilityManager() {
       )}
 
       <div className="space-y-2">
+        {isLoading && <p className="text-sm text-muted-foreground">Chargement...</p>}
+        {isError && <p role="alert" className="text-sm text-red-600">Impossible de charger les indisponibilités.</p>}
+        {!isLoading && !isError && unavailabilities.length === 0 && (
+          <p className="text-sm text-muted-foreground">Aucune indisponibilité enregistrée.</p>
+        )}
         {unavailabilities.map(unavail => {
-          const start = new Date(unavail.start_time);
-          const end = new Date(unavail.end_time);
+          const plage = intervalleCreneau(unavail);
           return (
             <Card key={unavail.id} className="border-orange-200 bg-orange-50">
               <CardContent className="py-3 flex items-center justify-between">
@@ -145,15 +149,23 @@ export default function UnavailabilityManager() {
                   <Calendar className="w-5 h-5 text-orange-600" />
                   <div>
                     <p className="font-medium">
-                      {format(start, 'dd/MM/yyyy HH:mm', { locale: fr })} → {format(end, 'dd/MM/yyyy HH:mm', { locale: fr })}
+                      {plage
+                        ? `${format(plage.debut, 'dd/MM/yyyy HH:mm', { locale: fr })} → ${format(plage.fin, 'dd/MM/yyyy HH:mm', { locale: fr })}`
+                        : 'Dates invalides'}
                     </p>
-                    <Badge variant="outline" className="text-xs mt-1">Indisponible</Badge>
+                    <Badge variant="outline" className="text-xs mt-1">
+                      Indisponible{unavail.medecin_email ? ` : ${unavail.medecin_email.split('@')[0]}` : ''}
+                    </Badge>
                   </div>
                 </div>
                 <Button
                   variant="ghost"
                   size="icon"
-                  onClick={() => deleteMutation.mutate(unavail.id)}
+                  onClick={() => {
+                    if (confirm('Supprimer cette indisponibilité ?')) deleteMutation.mutate(unavail.id);
+                  }}
+                  disabled={deleteMutation.isPending}
+                  aria-label="Supprimer l'indisponibilité"
                 >
                   <X className="w-4 h-4" />
                 </Button>

@@ -13,22 +13,17 @@ import {
   Users,
   Euro,
   TrendingUp,
-  TrendingDown,
-  Calendar,
-  FileText,
   Pill,
   Activity,
-  Target,
   AlertTriangle,
   CheckCircle,
-  Clock,
   BarChart3,
   PieChart,
   Download,
   RefreshCw,
   Info
 } from 'lucide-react';
-import { format, subMonths, startOfYear, endOfYear, startOfMonth, endOfMonth, differenceInYears } from 'date-fns';
+import { format, startOfYear, endOfYear, startOfMonth, endOfMonth, differenceInYears } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import {
   BarChart,
@@ -38,12 +33,9 @@ import {
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
-  LineChart,
-  Line,
   PieChart as RechartsPie,
   Pie,
   Cell,
-  Legend,
   Area,
   AreaChart
 } from 'recharts';

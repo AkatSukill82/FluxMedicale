@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import { format, subMonths, startOfMonth, endOfMonth, differenceInYears } from 'date-fns';
 import { fr } from 'date-fns/locale';
+import { parseLocalDate } from '../agenda/agendaUtils';
 
 const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899'];
 
@@ -39,34 +40,42 @@ export default function ReportsAnalyticsDashboard() {
   // Charger les données
   const { data: consultations = [] } = useQuery({
     queryKey: ['analyticsConsultations'],
-    queryFn: () => base44.entities.Consultation.list('-date_consultation', 1000)
+    queryFn: () => base44.entities.Consultation.list('-date_consultation')
   });
 
   const { data: prescriptions = [] } = useQuery({
     queryKey: ['analyticsPrescriptions'],
-    queryFn: () => base44.entities.Prescription.list('-date_prescription', 1000)
+    queryFn: () => base44.entities.Prescription.list('-date_prescription')
   });
 
   const { data: patients = [] } = useQuery({
     queryKey: ['analyticsPatients'],
-    queryFn: () => base44.entities.Patient.list('-created_date', 500)
+    queryFn: () => base44.entities.Patient.list('-created_date')
   });
 
   const { data: treatmentPlans = [] } = useQuery({
     queryKey: ['analyticsTreatmentPlans'],
-    queryFn: () => base44.entities.TreatmentPlan.list('-created_date', 300)
+    queryFn: () => base44.entities.TreatmentPlan.list('-created_date')
   });
 
-  // Filtrer par période
-  const periodStart = subMonths(new Date(), parseInt(periodMonths));
+  // Mêmes mois calendaires que le graphique mensuel : les totaux concordent. Mémorisé,
+  // sans quoi une nouvelle date à chaque rendu annulerait les useMemo qui en dépendent.
+  const periodStart = useMemo(
+    () => startOfMonth(subMonths(new Date(), parseInt(periodMonths) - 1)),
+    [periodMonths]
+  );
+  const dansPeriode = (valeur, debut) => {
+    const date = new Date(valeur);
+    return date >= debut && date <= new Date();
+  };
 
   const filteredConsultations = useMemo(() => 
-    consultations.filter(c => new Date(c.date_consultation) >= periodStart),
+    consultations.filter(c => dansPeriode(c.date_consultation, periodStart)),
     [consultations, periodStart]
   );
 
   const filteredPrescriptions = useMemo(() =>
-    prescriptions.filter(p => new Date(p.date_prescription) >= periodStart),
+    prescriptions.filter(p => dansPeriode(p.date_prescription, periodStart)),
     [prescriptions, periodStart]
   );
 
@@ -75,7 +84,8 @@ export default function ReportsAnalyticsDashboard() {
     const months = [];
     for (let i = parseInt(periodMonths) - 1; i >= 0; i--) {
       const monthStart = startOfMonth(subMonths(new Date(), i));
-      const monthEnd = endOfMonth(monthStart);
+      // Mois en cours arrêté à maintenant, comme les totaux
+      const monthEnd = i === 0 ? new Date() : endOfMonth(monthStart);
       
       const monthConsults = consultations.filter(c => {
         const d = new Date(c.date_consultation);
@@ -115,19 +125,20 @@ export default function ReportsAnalyticsDashboard() {
 
   // 3. Répartition par âge
   const ageDistribution = useMemo(() => {
-    const ageGroups = { '0-18': 0, '19-35': 0, '36-50': 0, '51-65': 0, '65+': 0 };
+    const ageGroups = { '0-18': 0, '19-35': 0, '36-50': 0, '51-65': 0, '66+': 0 };
     const activePatientIds = new Set(filteredConsultations.map(c => c.patient_id));
     
     patients.forEach(p => {
       if (!activePatientIds.has(p.id)) return;
-      if (!p.birthDate) return;
+      const naissance = parseLocalDate(p.birthDate);
+      if (!naissance) return;
       
-      const age = differenceInYears(new Date(), new Date(p.birthDate));
+      const age = differenceInYears(new Date(), naissance);
       if (age <= 18) ageGroups['0-18']++;
       else if (age <= 35) ageGroups['19-35']++;
       else if (age <= 50) ageGroups['36-50']++;
       else if (age <= 65) ageGroups['51-65']++;
-      else ageGroups['65+']++;
+      else ageGroups['66+']++;
     });
 
     return Object.entries(ageGroups).map(([name, value]) => ({ name, value }));
@@ -162,7 +173,9 @@ export default function ReportsAnalyticsDashboard() {
     const medCounts = {};
     filteredPrescriptions.forEach(p => {
       p.medicaments?.forEach(med => {
-        const name = med.nom_produit?.split(' ')[0]?.toUpperCase() || 'Inconnu';
+        // Nom complet : le premier mot seul confondrait des produits différents.
+        const name = med.nom_produit?.trim().toUpperCase();
+        if (!name) return;
         medCounts[name] = (medCounts[name] || 0) + 1;
       });
     });
@@ -258,7 +271,7 @@ export default function ReportsAnalyticsDashboard() {
               </div>
               <div>
                 <p className="text-2xl font-bold">{treatmentStats.successRate}%</p>
-                <p className="text-xs text-muted-foreground">Succès traitements</p>
+                <p className="text-xs text-muted-foreground">Plans de traitement terminés</p>
               </div>
             </div>
           </CardContent>
@@ -295,10 +308,13 @@ export default function ReportsAnalyticsDashboard() {
           <CardHeader className="pb-2">
             <CardTitle className="text-sm flex items-center gap-2">
               <Target className="w-4 h-4" />
-              Résultats des traitements
+              Plans de traitement (toutes périodes)
             </CardTitle>
           </CardHeader>
           <CardContent>
+            {treatmentStats.total === 0 && (
+              <p className="text-center text-sm text-muted-foreground py-8">Aucun plan de traitement</p>
+            )}
             <ResponsiveContainer width="100%" height={250}>
               <PieChart>
                 <Pie
@@ -327,6 +343,9 @@ export default function ReportsAnalyticsDashboard() {
             <CardTitle className="text-sm">Pathologies les plus fréquentes</CardTitle>
           </CardHeader>
           <CardContent>
+            {topPathologies.length === 0 && (
+              <p className="text-center text-sm text-muted-foreground py-8">Aucun diagnostic encodé sur la période</p>
+            )}
             <ResponsiveContainer width="100%" height={250}>
               <BarChart data={topPathologies} layout="vertical">
                 <CartesianGrid strokeDasharray="3 3" />
@@ -372,6 +391,9 @@ export default function ReportsAnalyticsDashboard() {
         </CardHeader>
         <CardContent>
           <div className="flex flex-wrap gap-2">
+            {topMedications.length === 0 && (
+              <p className="text-sm text-muted-foreground">Aucune prescription sur la période</p>
+            )}
             {topMedications.map((med, i) => (
               <Badge key={i} variant="secondary" className="text-sm py-1 px-3">
                 {med.name} <span className="ml-1 text-muted-foreground">({med.count})</span>

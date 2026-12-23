@@ -5,35 +5,45 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Search, User, Calendar } from 'lucide-react';
 import { differenceInYears } from 'date-fns';
+import { getPatientDisplayName, parseLocalDate } from '../agenda/agendaUtils';
+
+const chiffres = (valeur) => String(valeur || '').replace(/\D/g, '');
+
+// « ssin » est le système officiel ; « identity-cards » subsiste sur d'anciens dossiers.
+const getNiss = (patient) =>
+  patient.identifier?.find(id => /ssin|identity-cards/i.test(id?.system || ''))?.value;
+
+const getAge = (patient) => {
+  const naissance = parseLocalDate(patient.birthDate);
+  return naissance ? differenceInYears(new Date(), naissance) : null;
+};
 
 export default function PatientAssignment({ message, patients, onAssign, onCancel }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedPatient, setSelectedPatient] = useState(null);
+  const [isAssigning, setIsAssigning] = useState(false);
 
   // Suggestion basée sur NISS si disponible dans le message
-  const suggestedPatients = patients.filter(patient => {
-    if (message.patient_niss) {
-      return patient.identifier?.some(id => 
-        id.system?.includes('identity-cards') && id.value === message.patient_niss
-      );
-    }
-    return false;
-  });
+  const nissMessage = chiffres(message.patient_niss);
+  const suggestedPatients = nissMessage
+    ? patients.filter(patient => chiffres(getNiss(patient)) === nissMessage)
+    : [];
 
   const filteredPatients = patients.filter(patient => {
-    if (!searchTerm) return true;
+    const terme = searchTerm.trim().toLowerCase();
+    if (!terme) return true;
     
-    const officialName = patient.name?.find(n => n.use === 'official') || patient.name?.[0] || {};
-    const fullName = `${(officialName.given || []).join(' ')} ${officialName.family || ''}`;
-    
-    return fullName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-           patient.identifier?.some(id => id.value?.includes(searchTerm));
+    const nom = getPatientDisplayName(patient).toLowerCase();
+    const niss = chiffres(terme);
+    return terme.split(/\s+/).every(mot => nom.includes(mot)) ||
+           (niss.length >= 3 && chiffres(getNiss(patient)).includes(niss));
   });
 
-  const handleAssign = () => {
-    if (selectedPatient) {
-      onAssign(selectedPatient.id);
-    }
+  const handleAssign = async () => {
+    if (!selectedPatient || isAssigning) return;
+    setIsAssigning(true);
+    await onAssign(selectedPatient.id);
+    setIsAssigning(false);
   };
 
   return (
@@ -42,9 +52,9 @@ export default function PatientAssignment({ message, patients, onAssign, onCance
         <DialogHeader>
           <DialogTitle>Assigner le message à un patient</DialogTitle>
           <p className="text-sm text-slate-600 mt-2">
-            Message: <strong>{message.subject}</strong>
+            Message : <strong>{message.subject}</strong>
             <br />
-            De: {message.sender_name}
+            De : {message.sender_name || message.sender}
           </p>
         </DialogHeader>
 
@@ -54,15 +64,16 @@ export default function PatientAssignment({ message, patients, onAssign, onCance
             <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
               <h4 className="font-semibold text-blue-900 mb-2">Correspondance NISS trouvée</h4>
               {suggestedPatients.map(patient => {
-                const officialName = patient.name?.find(n => n.use === 'official') || patient.name?.[0] || {};
-                const fullName = `${(officialName.given || []).join(' ')} ${officialName.family || ''}`;
-                const age = patient.birthDate ? differenceInYears(new Date(), new Date(patient.birthDate)) : null;
+                const fullName = getPatientDisplayName(patient) || 'Patient sans nom';
+                const age = getAge(patient);
                 
                 return (
-                  <div 
+                  <button
+                    type="button"
                     key={patient.id}
                     onClick={() => setSelectedPatient(patient)}
-                    className={`p-3 rounded cursor-pointer transition-colors ${
+                    aria-pressed={selectedPatient?.id === patient.id}
+                    className={`w-full text-left p-3 rounded cursor-pointer transition-colors ${
                       selectedPatient?.id === patient.id ? 'bg-blue-200' : 'bg-white hover:bg-blue-100'
                     }`}
                   >
@@ -71,14 +82,14 @@ export default function PatientAssignment({ message, patients, onAssign, onCance
                       <div>
                         <p className="font-semibold">{fullName}</p>
                         <p className="text-sm text-slate-600">
-                          {age ? `${age} ans` : ''} • NISS: {message.patient_niss}
+                          {age !== null ? `${age} ans • ` : ''}NISS : {message.patient_niss}
                         </p>
                       </div>
                       <Badge className="bg-blue-100 text-blue-800 ml-auto">
-                        Match NISS
+                        NISS identique
                       </Badge>
                     </div>
-                  </div>
+                  </button>
                 );
               })}
             </div>
@@ -90,6 +101,7 @@ export default function PatientAssignment({ message, patients, onAssign, onCance
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400 w-4 h-4" />
               <Input
                 placeholder="Rechercher un patient par nom ou NISS..."
+                aria-label="Rechercher un patient par nom ou NISS"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="pl-10"
@@ -107,16 +119,17 @@ export default function PatientAssignment({ message, patients, onAssign, onCance
             ) : (
               <div className="divide-y divide-slate-100">
                 {filteredPatients.map(patient => {
-                  const officialName = patient.name?.find(n => n.use === 'official') || patient.name?.[0] || {};
-                  const fullName = `${(officialName.given || []).join(' ')} ${officialName.family || ''}`;
-                  const age = patient.birthDate ? differenceInYears(new Date(), new Date(patient.birthDate)) : null;
-                  const niss = patient.identifier?.find(id => id.system?.includes('identity-cards'))?.value;
+                  const fullName = getPatientDisplayName(patient) || 'Patient sans nom';
+                  const age = getAge(patient);
+                  const niss = getNiss(patient);
                   
                   return (
-                    <div
+                    <button
+                      type="button"
                       key={patient.id}
                       onClick={() => setSelectedPatient(patient)}
-                      className={`p-4 cursor-pointer hover:bg-slate-50 transition-colors ${
+                      aria-pressed={selectedPatient?.id === patient.id}
+                      className={`w-full text-left p-4 cursor-pointer hover:bg-slate-50 transition-colors ${
                         selectedPatient?.id === patient.id ? 'bg-blue-50 border-r-2 border-blue-500' : ''
                       }`}
                     >
@@ -125,14 +138,14 @@ export default function PatientAssignment({ message, patients, onAssign, onCance
                         <div className="flex-1">
                           <p className="font-semibold text-slate-900">{fullName}</p>
                           <div className="flex items-center gap-4 text-sm text-slate-600">
-                            {age && (
+                            {age !== null && (
                               <div className="flex items-center gap-1">
                                 <Calendar className="w-3 h-3" />
                                 <span>{age} ans</span>
                               </div>
                             )}
                             {niss && (
-                              <span>NISS: {niss}</span>
+                              <span>NISS : {niss}</span>
                             )}
                           </div>
                         </div>
@@ -142,7 +155,7 @@ export default function PatientAssignment({ message, patients, onAssign, onCance
                           </Badge>
                         )}
                       </div>
-                    </div>
+                    </button>
                   );
                 })}
               </div>
@@ -157,10 +170,10 @@ export default function PatientAssignment({ message, patients, onAssign, onCance
           </Button>
           <Button 
             onClick={handleAssign} 
-            disabled={!selectedPatient}
+            disabled={!selectedPatient || isAssigning}
             className="bg-blue-600 hover:bg-blue-700"
           >
-            Assigner
+            {isAssigning ? 'Assignation...' : 'Assigner'}
           </Button>
         </div>
       </DialogContent>

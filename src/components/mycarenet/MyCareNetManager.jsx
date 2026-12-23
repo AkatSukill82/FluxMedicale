@@ -33,8 +33,10 @@ import {
   Info
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { format as dateFnsFormat } from 'date-fns';
 import IntegrationStatusBanner from '@/components/integrations/IntegrationStatusBanner';
+import { formatDateSafe } from '@/components/facturation/invoiceUtils';
+
+const isValidNihii = (nihii) => /^\d{11}$/.test(nihii || '');
 
 const MYCARENET_SERVICES = [
   { id: 'memberdata', label: 'MemberData', description: 'Vérification assurabilité', icon: Users },
@@ -48,16 +50,16 @@ const MYCARENET_SERVICES = [
 
 export default function MyCareNetManager() {
   const queryClient = useQueryClient();
-  const [currentUser, setCurrentUser] = useState(null);
+  const { data: currentUser, isError: userError } = useQuery({
+    queryKey: ['currentUser'],
+    queryFn: () => base44.auth.me()
+  });
   const [config, setConfig] = useState({
     nihii: '',
     environment: 'sandbox',
     services_enabled: []
   });
 
-  useEffect(() => {
-    base44.auth.me().then(setCurrentUser);
-  }, []);
 
   // Fetch existing config
   const { data: existingConfig, isLoading: loadingConfig } = useQuery({
@@ -92,7 +94,9 @@ export default function MyCareNetManager() {
         services_enabled: existingConfig.services_enabled || []
       });
     }
-  }, [existingConfig]);
+  // Au premier chargement seulement : un rafraîchissement n'écrase pas la saisie en cours.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [existingConfig?.id]);
 
   // Save config mutation
   const saveConfigMutation = useMutation({
@@ -129,23 +133,22 @@ export default function MyCareNetManager() {
         started_at: new Date().toISOString()
       });
 
-      // Simulate connection test (in production, this would call the actual MyCareNet endpoint)
-      await new Promise(resolve => setTimeout(resolve, 2000));
+      // Aucun appel à MyCareNet : seule la configuration locale est contrôlée.
+      const success = isValidNihii(config.nihii);
 
-      const success = config.nihii && config.nihii.length === 11;
-      
       await base44.entities.MyCareNetSyncLog.update(log.id, {
         status: success ? 'success' : 'failed',
         completed_at: new Date().toISOString(),
-        error_message: success ? null : 'NIHII invalide ou certificat manquant',
-        error_code: success ? null : 'AUTH_FAILED'
+        details: JSON.stringify({ simulated: true }),
+        ...(success ? {} : { error_message: 'Numéro INAMI invalide : 11 chiffres attendus', error_code: 'NIHII_INVALID' })
       });
 
       if (existingConfig) {
         await base44.entities.MyCareNetConfig.update(existingConfig.id, {
           last_connection_test: new Date().toISOString(),
-          connection_status: success ? 'connected' : 'error',
-          error_message: success ? null : 'Test de connexion échoué'
+          // Jamais « connected » : aucune connexion n'est établie.
+          connection_status: success ? 'configured' : 'error',
+          error_message: success ? '' : 'Configuration incomplète'
         });
       }
 
@@ -155,9 +158,11 @@ export default function MyCareNetManager() {
       queryClient.invalidateQueries({ queryKey: ['mycarenet-config'] });
       queryClient.invalidateQueries({ queryKey: ['mycarenet-logs'] });
       if (success) {
-        toast.success('Connexion MyCareNet réussie');
+        toast.success('Configuration valide', {
+          description: 'Simulation : aucune connexion à MyCareNet n\'a été établie.'
+        });
       } else {
-        toast.error('Échec de la connexion MyCareNet');
+        toast.error('Numéro INAMI invalide : 11 chiffres attendus');
       }
     },
     onError: (err) => toast.error(err.message)
@@ -173,38 +178,33 @@ export default function MyCareNetManager() {
         started_at: new Date().toISOString()
       });
 
-      // Simulate sync (in production, this would call actual MyCareNet services)
-      await new Promise(resolve => setTimeout(resolve, 3000));
-
-      const success = Math.random() > 0.2; // 80% success rate for demo
-      const recordsProcessed = Math.floor(Math.random() * 50) + 10;
-      
+      // MyCareNet n'est pas connecté : rien n'est échangé, donc aucun résultat inventé.
       await base44.entities.MyCareNetSyncLog.update(log.id, {
-        status: success ? 'success' : 'failed',
+        status: 'success',
         completed_at: new Date().toISOString(),
-        records_processed: recordsProcessed,
-        records_success: success ? recordsProcessed : Math.floor(recordsProcessed * 0.5),
-        records_failed: success ? 0 : Math.floor(recordsProcessed * 0.5),
-        error_message: success ? null : 'Erreur de communication avec MyCareNet',
-        error_code: success ? null : 'MCN_COMM_ERROR',
-        request_id: `MCN-${Date.now()}`
+        records_processed: 0,
+        records_success: 0,
+        records_failed: 0,
+        details: JSON.stringify({ simulated: true })
       });
 
-      return { success, syncType };
+      return syncType;
     },
-    onSuccess: ({ success, syncType }) => {
+    onSuccess: (syncType) => {
       queryClient.invalidateQueries({ queryKey: ['mycarenet-logs'] });
       const service = MYCARENET_SERVICES.find(s => s.id === syncType);
-      if (success) {
-        toast.success(`Synchronisation ${service?.label} terminée`);
-      } else {
-        toast.error(`Échec synchronisation ${service?.label}`);
-      }
+      toast.info(`${service?.label} : synchronisation simulée`, {
+        description: 'Aucune donnée n\'a été échangée avec MyCareNet.'
+      });
     },
     onError: (err) => toast.error(err.message)
   });
 
   const handleSaveConfig = () => {
+    if (!isValidNihii(config.nihii)) {
+      toast.error('Le numéro INAMI doit comporter 11 chiffres');
+      return;
+    }
     saveConfigMutation.mutate(config);
   };
 
@@ -219,25 +219,26 @@ export default function MyCareNetManager() {
 
   const getStatusBadge = (status) => {
     const styles = {
-      success: { bg: 'bg-green-100 text-green-800', icon: CheckCircle },
-      failed: { bg: 'bg-red-100 text-red-800', icon: XCircle },
-      partial: { bg: 'bg-yellow-100 text-yellow-800', icon: AlertTriangle },
-      in_progress: { bg: 'bg-blue-100 text-blue-800', icon: Loader2 },
-      pending: { bg: 'bg-gray-100 text-gray-800', icon: Clock }
+      success: { label: 'Simulation terminée', bg: 'bg-green-100 text-green-800', icon: CheckCircle },
+      failed: { label: 'Échec', bg: 'bg-red-100 text-red-800', icon: XCircle },
+      partial: { label: 'Partiel', bg: 'bg-yellow-100 text-yellow-800', icon: AlertTriangle },
+      in_progress: { label: 'En cours', bg: 'bg-blue-100 text-blue-800', icon: Loader2 },
+      pending: { label: 'En attente', bg: 'bg-gray-100 text-gray-800', icon: Clock }
     };
     const style = styles[status] || styles.pending;
     const Icon = style.icon;
     return (
       <Badge className={style.bg}>
         <Icon className={`w-3 h-3 mr-1 ${status === 'in_progress' ? 'animate-spin' : ''}`} />
-        {status}
+        {style.label}
       </Badge>
     );
   };
 
   const getConnectionStatusBadge = (status) => {
     const styles = {
-      connected: { bg: 'bg-green-100 text-green-800', label: 'Connecté', icon: CheckCircle },
+      // Statut écrit par d'anciens tests simulés : aucune connexion réelle n'existe.
+      connected: { bg: 'bg-blue-100 text-blue-800', label: 'Configuré', icon: Settings },
       configured: { bg: 'bg-blue-100 text-blue-800', label: 'Configuré', icon: Settings },
       error: { bg: 'bg-red-100 text-red-800', label: 'Erreur', icon: XCircle },
       not_configured: { bg: 'bg-gray-100 text-gray-800', label: 'Non configuré', icon: AlertTriangle }
@@ -252,7 +253,11 @@ export default function MyCareNetManager() {
     );
   };
 
-  if (loadingConfig) {
+  if (userError) {
+    return <p className="p-8 text-center text-red-600">Impossible de charger votre profil.</p>;
+  }
+
+  if (!currentUser || loadingConfig) {
     return (
       <div className="flex items-center justify-center p-8">
         <Loader2 className="w-6 h-6 animate-spin" />
@@ -264,7 +269,7 @@ export default function MyCareNetManager() {
     <div className="space-y-6">
       <IntegrationStatusBanner service="myCareNet" />
       <Tabs defaultValue="config" className="w-full">
-        <TabsList className="grid w-full grid-cols-4">
+        <TabsList className="grid h-auto w-full grid-cols-2 md:grid-cols-4">
           <TabsTrigger value="config"><Settings className="w-4 h-4 mr-2" /> Configuration</TabsTrigger>
           <TabsTrigger value="sync"><RefreshCw className="w-4 h-4 mr-2" /> Synchronisation</TabsTrigger>
           <TabsTrigger value="logs"><History className="w-4 h-4 mr-2" /> Historique</TabsTrigger>
@@ -301,7 +306,8 @@ export default function MyCareNetManager() {
                   <Input
                     id="nihii"
                     value={config.nihii}
-                    onChange={(e) => setConfig(prev => ({ ...prev, nihii: e.target.value }))}
+                    inputMode="numeric"
+                    onChange={(e) => setConfig(prev => ({ ...prev, nihii: e.target.value.replace(/\D/g, '') }))}
                     placeholder="12345678901"
                     maxLength={11}
                   />
@@ -344,6 +350,7 @@ export default function MyCareNetManager() {
                           </div>
                         </div>
                         <Switch
+                          aria-label={`Activer ${service.label}`}
                           checked={config.services_enabled.includes(service.id)}
                           onCheckedChange={() => toggleService(service.id)}
                         />
@@ -367,16 +374,16 @@ export default function MyCareNetManager() {
                   disabled={testConnectionMutation.isPending || !config.nihii}
                 >
                   {testConnectionMutation.isPending ? (
-                    <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Test en cours...</>
+                    <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Vérification...</>
                   ) : (
-                    <><Play className="w-4 h-4 mr-2" /> Tester la connexion</>
+                    <><Play className="w-4 h-4 mr-2" /> Vérifier la configuration</>
                   )}
                 </Button>
               </div>
 
               {existingConfig?.last_connection_test && (
                 <p className="text-sm text-muted-foreground">
-                  Dernier test: {dateFnsFormat(new Date(existingConfig.last_connection_test), 'dd/MM/yyyy HH:mm')}
+                  Dernière vérification: {formatDateSafe(existingConfig.last_connection_test, 'dd/MM/yyyy HH:mm')}
                 </p>
               )}
             </CardContent>
@@ -423,6 +430,8 @@ export default function MyCareNetManager() {
                               size="sm"
                               onClick={() => syncMutation.mutate(service.id)}
                               disabled={syncMutation.isPending}
+                              aria-label={`Simuler la synchronisation ${service.label}`}
+                              title="Simuler la synchronisation"
                             >
                               {isRunning ? (
                                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -475,17 +484,13 @@ export default function MyCareNetManager() {
                               {getStatusBadge(log.status)}
                             </div>
                             <span className="text-sm text-muted-foreground">
-                              {dateFnsFormat(new Date(log.started_at), 'dd/MM/yyyy HH:mm')}
+                              {formatDateSafe(log.started_at || log.created_date, 'dd/MM/yyyy HH:mm')}
                             </span>
                           </div>
                           
                           {log.status === 'success' || log.status === 'partial' ? (
                             <div className="text-sm">
-                              <span className="text-green-600">{log.records_success} réussis</span>
-                              {log.records_failed > 0 && (
-                                <span className="text-red-600 ml-2">{log.records_failed} échoués</span>
-                              )}
-                              <span className="text-muted-foreground ml-2">/ {log.records_processed} traités</span>
+                              <span className="text-muted-foreground">Aucune donnée échangée avec MyCareNet.</span>
                             </div>
                           ) : log.status === 'failed' && (
                             <div className="text-sm text-red-600">

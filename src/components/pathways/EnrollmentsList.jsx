@@ -1,16 +1,16 @@
 import React, { useMemo } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import {
-  CheckCircle2, Clock, AlertTriangle, Pause, User, Calendar, ChevronRight
+  CheckCircle2, AlertTriangle, Pause, User, Calendar
 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { format } from 'date-fns';
-import { fr } from 'date-fns/locale';
 import { Link } from 'react-router-dom';
+import { toast } from 'sonner';
+import { formatDate } from '@/components/prescriptions/drugSafety';
 
 function getPatientName(patient) {
   const n = (patient?.name || [])[0];
@@ -25,7 +25,7 @@ const STATUS_CONFIG = {
   abandoned: { label: 'Abandonné', color: 'bg-red-100 text-red-800', icon: AlertTriangle },
 };
 
-export default function EnrollmentsList({ enrollments, patients }) {
+export default function EnrollmentsList({ enrollments, patients, pathways = [] }) {
   const queryClient = useQueryClient();
   const patientMap = useMemo(() => {
     const map = {};
@@ -33,24 +33,35 @@ export default function EnrollmentsList({ enrollments, patients }) {
     return map;
   }, [patients]);
 
+  const getStepTitle = (enrollment, index) => {
+    const stepId = enrollment.step_statuses?.[index]?.step_id;
+    const steps = pathways.find(p => p.id === enrollment.pathway_id)?.steps || [];
+    return steps.find(s => s.id === stepId)?.title || `Étape ${index + 1}`;
+  };
+
   const completeStepMutation = useMutation({
     mutationFn: async ({ enrollment, stepIndex }) => {
       const statuses = [...(enrollment.step_statuses || [])];
       statuses[stepIndex] = { ...statuses[stepIndex], status: 'completed', completed_date: format(new Date(), 'yyyy-MM-dd') };
       const completedCount = statuses.filter(s => s.status === 'completed').length;
       const pct = Math.round((completedCount / statuses.length) * 100);
-      const nextPending = statuses.findIndex((s, i) => i > stepIndex && s.status === 'pending');
+      // Première étape restante : une étape antérieure peut encore être à faire
+      const nextPending = statuses.findIndex(s => !['completed', 'skipped'].includes(s.status));
 
       await base44.entities.PatientPathwayEnrollment.update(enrollment.id, {
         step_statuses: statuses,
         completion_percentage: pct,
         current_step_index: nextPending >= 0 ? nextPending : statuses.length,
         next_action_date: nextPending >= 0 ? statuses[nextPending].due_date : null,
-        next_action_description: nextPending >= 0 ? `Étape ${nextPending + 1}` : 'Parcours terminé',
-        status: pct >= 100 ? 'completed' : enrollment.status,
+        next_action_description: nextPending >= 0 ? getStepTitle(enrollment, nextPending) : 'Parcours terminé',
+        status: nextPending < 0 ? 'completed' : enrollment.status,
       });
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['enrollments'] }),
+    onSuccess: () => {
+      toast.success('Étape marquée comme faite');
+      return queryClient.invalidateQueries({ queryKey: ['enrollments'] });
+    },
+    onError: (error) => toast.error("L'étape n'a pas été mise à jour", { description: error?.message }),
   });
 
   if (!enrollments?.length) {
@@ -116,12 +127,14 @@ export default function EnrollmentsList({ enrollments, patients }) {
                         s.status === 'pending' ? 'bg-white text-muted-foreground border-border hover:bg-primary hover:text-primary-foreground' :
                         'bg-slate-100 text-slate-500 border-slate-200'
                       }`}
+                      disabled={s.status !== 'pending' || completeStepMutation.isPending}
                       onClick={() => {
-                        if (s.status === 'pending') {
+                        if (window.confirm(`Marquer « ${getStepTitle(enrollment, i)} » comme fait ?`)) {
                           completeStepMutation.mutate({ enrollment, stepIndex: i });
                         }
                       }}
-                      title={s.status === 'pending' ? 'Cliquer pour marquer comme fait' : s.status}
+                      aria-label={`${getStepTitle(enrollment, i)}${s.status === 'completed' ? ' (fait)' : isOverdue ? ' (en retard)' : ''}`}
+                      title={`${getStepTitle(enrollment, i)}${s.due_date ? ` — prévu le ${formatDate(s.due_date)}` : ''}${s.status === 'pending' ? ' — cliquer pour marquer comme fait' : ''}`}
                     >
                       {s.status === 'completed' ? '✓' : isOverdue ? '!' : i + 1}
                     </button>
@@ -141,7 +154,8 @@ export default function EnrollmentsList({ enrollments, patients }) {
                   {enrollment.next_action_date && (
                     <span className="flex items-center gap-1 text-muted-foreground">
                       <Calendar className="w-3 h-3" />
-                      Prochaine action : {enrollment.next_action_date}
+                      Prochaine action : {formatDate(enrollment.next_action_date)}
+                      {enrollment.next_action_description && ` — ${enrollment.next_action_description}`}
                     </span>
                   )}
                 </div>

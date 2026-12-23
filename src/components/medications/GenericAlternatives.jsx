@@ -4,34 +4,37 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
-import { AlertCircle, TrendingDown, CheckCircle, ArrowRight } from 'lucide-react';
+import { TrendingDown, ArrowRight } from 'lucide-react';
 import { toast } from 'sonner';
 
+// Marques de génériques, en mots entiers : « eg » figure dans beaucoup de noms
+const GENERIC_BRANDS = /\b(mylan|viatris|eg|sandoz|teva|alter)\b/i;
+const isGenericProduct = (drug) => GENERIC_BRANDS.test(drug.product_name || '');
+
 export default function GenericAlternatives({ medication, onSelectAlternative }) {
+  // Sans dosage ni forme connus, une équivalence ne peut pas être affirmée
+  const isComparable = !!(medication.substance_name && medication.strength && medication.form);
+
   const { data: alternatives = [] } = useQuery({
-    queryKey: ['generic-alternatives', medication.id],
+    queryKey: ['generic-alternatives', medication.product_name, medication.substance_name, medication.strength, medication.unit, medication.form],
     queryFn: async () => {
       const allDrugs = await base44.entities.Drug.list('-created_date', 1000);
       
       // Chercher les génériques avec la même substance active et dosage
       return allDrugs.filter(drug => 
-        drug.id !== medication.id &&
+        isGenericProduct(drug) &&
+        drug.product_name !== medication.product_name &&
         drug.substance_name === medication.substance_name &&
         drug.strength === medication.strength &&
         drug.unit === medication.unit &&
         drug.form === medication.form
       );
     },
-    enabled: !!medication.substance_name
+    enabled: isComparable && !isGenericProduct(medication)
   });
 
-  const isGeneric = medication.product_name?.toLowerCase().includes('mylan') ||
-                   medication.product_name?.toLowerCase().includes('eg') ||
-                   medication.product_name?.toLowerCase().includes('sandoz') ||
-                   medication.product_name?.toLowerCase().includes('teva') ||
-                   medication.product_name?.toLowerCase().includes('alter');
-
-  if (alternatives.length === 0 && isGeneric) {
+  // Rien à proposer : ne pas annoncer d'alternatives
+  if (isGenericProduct(medication) || alternatives.length === 0) {
     return null;
   }
 
@@ -40,28 +43,14 @@ export default function GenericAlternatives({ medication, onSelectAlternative })
       <CardHeader className="pb-3">
         <CardTitle className="text-sm flex items-center gap-2">
           <TrendingDown className="w-4 h-4 text-green-600" />
-          {isGeneric ? (
-            <span className="text-green-900">Médicament générique ✓</span>
-          ) : (
-            <span className="text-green-900">Alternatives génériques disponibles</span>
-          )}
+          <span className="text-green-900">Alternatives génériques disponibles</span>
         </CardTitle>
       </CardHeader>
       <CardContent className="pt-0 space-y-2">
-        {!isGeneric && alternatives.length > 0 && (
-          <>
             <p className="text-xs text-green-800 mb-3">
               Envisagez un générique pour réduire les coûts pour le patient et la mutuelle
             </p>
             {alternatives.slice(0, 3).map(alt => {
-              const isGenericAlt = alt.product_name?.toLowerCase().includes('mylan') ||
-                                  alt.product_name?.toLowerCase().includes('eg') ||
-                                  alt.product_name?.toLowerCase().includes('sandoz') ||
-                                  alt.product_name?.toLowerCase().includes('teva') ||
-                                  alt.product_name?.toLowerCase().includes('alter');
-              
-              if (!isGenericAlt) return null;
-
               return (
                 <div
                   key={alt.id}
@@ -92,26 +81,6 @@ export default function GenericAlternatives({ medication, onSelectAlternative })
                 </div>
               );
             })}
-          </>
-        )}
-
-        {isGeneric && (
-          <div className="flex items-start gap-2 p-3 bg-white rounded-lg">
-            <CheckCircle className="w-4 h-4 text-green-600 flex-shrink-0 mt-0.5" />
-            <p className="text-xs text-green-800">
-              Ce médicament est déjà un générique, offrant une alternative économique au patient.
-            </p>
-          </div>
-        )}
-
-        {!isGeneric && alternatives.length === 0 && (
-          <div className="flex items-start gap-2 p-3 bg-white rounded-lg">
-            <AlertCircle className="w-4 h-4 text-orange-600 flex-shrink-0 mt-0.5" />
-            <p className="text-xs text-slate-700">
-              Aucune alternative générique trouvée dans la base de données pour ce médicament.
-            </p>
-          </div>
-        )}
       </CardContent>
     </Card>
   );

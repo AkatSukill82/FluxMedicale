@@ -242,6 +242,42 @@
         "revoked_date": {
           "type": "string",
           "format": "date-time"
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Echeance du consentement (3 ans)"
+        },
+        "hub_access_consent": {
+          "type": "boolean",
+          "default": false,
+          "description": "Acces aux reseaux de sante"
+        },
+        "research_consent": {
+          "type": "boolean",
+          "default": false,
+          "description": "Recherche"
+        },
+        "communication_consent": {
+          "type": "boolean",
+          "default": false,
+          "description": "Communication"
+        },
+        "recorded_by": {
+          "type": "string",
+          "description": "Encode par"
+        },
+        "method": {
+          "type": "string",
+          "description": "Mode de recueil"
+        },
+        "revoke_reason": {
+          "type": "string",
+          "description": "Motif de la revocation"
+        },
+        "revoked_by": {
+          "type": "string",
+          "description": "Revoque par"
         }
       },
       "description": "Consentement RGPD"

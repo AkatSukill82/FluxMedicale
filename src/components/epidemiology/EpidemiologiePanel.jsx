@@ -3,13 +3,11 @@ import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
-import { Activity, TrendingUp, TrendingDown, AlertTriangle, Calendar, Users, Loader2, RefreshCw } from 'lucide-react';
-import { subDays, subMonths, parseISO } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { Activity, AlertTriangle, Calendar, Users, Loader2, RefreshCw } from 'lucide-react';
+import { subMonths } from 'date-fns';
 
 const COLORS = ['#3b82f6', '#ef4444', '#f59e0b', '#10b981', '#8b5cf6', '#ec4899', '#06b6d4', '#f97316'];
 

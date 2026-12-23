@@ -29,6 +29,7 @@ import {
   RefreshCw
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { validateEmail } from '@/components/utils/validators';
 
 const COLORS = [
   '#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', 
@@ -64,25 +65,48 @@ export default function CabinetManager() {
     queryFn: () => base44.auth.me()
   });
 
+  // Seul un administrateur peut écrire dans Cabinet (RLS).
+  const canEdit = currentUser?.role === 'admin';
+
+  /** Un seul cabinet principal : on retire le statut aux autres une fois le nouveau enregistré. */
+  const demoteOthers = async (principalId) => {
+    for (const cab of cabinets.filter(c => c.est_principal && c.id !== principalId)) {
+      await base44.entities.Cabinet.update(cab.id, { est_principal: false });
+    }
+  };
+
+  const showSaveError = (error) => {
+    queryClient.invalidateQueries({ queryKey: ['cabinets'] });
+    toast.error(`Le cabinet n'a pas pu être enregistré : ${error?.message || 'erreur inconnue'}`);
+  };
+
   const createMutation = useMutation({
-    mutationFn: (data) => base44.entities.Cabinet.create({
-      ...data,
-      medecins: [currentUser?.email]
-    }),
+    mutationFn: async (data) => {
+      const created = await base44.entities.Cabinet.create({
+        ...data,
+        medecins: currentUser?.email ? [currentUser.email] : []
+      });
+      if (data.est_principal) await demoteOthers(created.id);
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['cabinets'] });
       toast.success('Cabinet créé');
       resetForm();
-    }
+    },
+    onError: showSaveError
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, data }) => base44.entities.Cabinet.update(id, data),
+    mutationFn: async ({ id, data }) => {
+      await base44.entities.Cabinet.update(id, data);
+      if (data.est_principal) await demoteOthers(id);
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['cabinets'] });
       toast.success('Cabinet mis à jour');
       resetForm();
-    }
+    },
+    onError: showSaveError
   });
 
   const deleteMutation = useMutation({
@@ -90,7 +114,8 @@ export default function CabinetManager() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['cabinets'] });
       toast.success('Cabinet supprimé');
-    }
+    },
+    onError: () => toast.error('Le cabinet n\'a pas pu être supprimé')
   });
 
   const resetForm = () => {
@@ -133,21 +158,34 @@ export default function CabinetManager() {
       return;
     }
 
+    if (formData.email && !validateEmail(formData.email)) {
+      toast.error('Adresse email invalide');
+      return;
+    }
+
+    // Le champ email a un format imposé : une chaîne vide n'est envoyée que
+    // pour effacer une adresse existante.
+    const { email, ...rest } = formData;
+    const data = email || editingCabinet?.email ? formData : rest;
+
     if (editingCabinet) {
-      updateMutation.mutate({ id: editingCabinet.id, data: formData });
+      updateMutation.mutate({ id: editingCabinet.id, data });
     } else {
-      createMutation.mutate(formData);
+      createMutation.mutate(data);
     }
   };
 
   const handleSetPrincipal = async (cabinetId) => {
-    // Retirer le statut principal des autres
-    for (const cab of cabinets.filter(c => c.est_principal && c.id !== cabinetId)) {
-      await base44.entities.Cabinet.update(cab.id, { est_principal: false });
+    try {
+      await base44.entities.Cabinet.update(cabinetId, { est_principal: true });
+      await demoteOthers(cabinetId);
+      toast.success('Cabinet principal défini');
+    } catch (error) {
+      console.error('Changement de cabinet principal:', error);
+      toast.error('Le cabinet principal n\'a pas pu être modifié');
+    } finally {
+      queryClient.invalidateQueries({ queryKey: ['cabinets'] });
     }
-    await base44.entities.Cabinet.update(cabinetId, { est_principal: true });
-    queryClient.invalidateQueries({ queryKey: ['cabinets'] });
-    toast.success('Cabinet principal défini');
   };
 
   if (isLoading) {
@@ -165,10 +203,12 @@ export default function CabinetManager() {
           <h2 className="text-2xl font-bold">Mes Cabinets</h2>
           <p className="text-muted-foreground">Gérez vos différents lieux de pratique</p>
         </div>
-        <Button onClick={() => setShowDialog(true)} className="gap-2">
-          <Plus className="w-4 h-4" />
-          Ajouter un cabinet
-        </Button>
+        {canEdit && (
+          <Button onClick={() => setShowDialog(true)} className="gap-2">
+            <Plus className="w-4 h-4" />
+            Ajouter un cabinet
+          </Button>
+        )}
       </div>
 
       {/* Indicateur de synchronisation */}
@@ -178,9 +218,9 @@ export default function CabinetManager() {
             <div className="flex items-center gap-3">
               <RefreshCw className="w-5 h-5 text-blue-600" />
               <div>
-                <p className="font-medium text-blue-900">Synchronisation multi-cabinet active</p>
+                <p className="font-medium text-blue-900">Pratique multi-cabinet</p>
                 <p className="text-sm text-blue-700">
-                  Vos données sont synchronisées entre {cabinets.length} cabinets
+                  {cabinets.length} cabinets partagent les mêmes dossiers
                 </p>
               </div>
             </div>
@@ -245,7 +285,7 @@ export default function CabinetManager() {
                 </div>
               )}
 
-              <div className="flex gap-2 pt-2 border-t">
+              {canEdit && <div className="flex gap-2 pt-2 border-t">
                 <Button 
                   variant="outline" 
                   size="sm" 
@@ -259,6 +299,8 @@ export default function CabinetManager() {
                     variant="outline" 
                     size="sm"
                     onClick={() => handleSetPrincipal(cabinet.id)}
+                    aria-label="Définir comme cabinet principal"
+                    title="Définir comme cabinet principal"
                   >
                     <Star className="w-3 h-3" />
                   </Button>
@@ -268,6 +310,9 @@ export default function CabinetManager() {
                     variant="outline" 
                     size="sm"
                     className="text-red-600 hover:bg-red-50"
+                    aria-label="Supprimer le cabinet"
+                    title="Supprimer le cabinet"
+                    disabled={deleteMutation.isPending}
                     onClick={() => {
                       if (confirm('Supprimer ce cabinet ?')) {
                         deleteMutation.mutate(cabinet.id);
@@ -277,7 +322,7 @@ export default function CabinetManager() {
                     <Trash2 className="w-3 h-3" />
                   </Button>
                 )}
-              </div>
+              </div>}
             </CardContent>
           </Card>
         ))}
@@ -287,17 +332,21 @@ export default function CabinetManager() {
             <Building2 className="w-12 h-12 mx-auto text-slate-300 mb-4" />
             <h3 className="font-semibold text-slate-600 mb-2">Aucun cabinet configuré</h3>
             <p className="text-sm text-muted-foreground mb-4">
-              Ajoutez votre premier cabinet pour commencer
+              {canEdit
+                ? 'Ajoutez votre premier cabinet pour commencer'
+                : 'Un administrateur doit d\'abord configurer le cabinet'}
             </p>
-            <Button onClick={() => setShowDialog(true)}>
-              <Plus className="w-4 h-4 mr-2" /> Ajouter un cabinet
-            </Button>
+            {canEdit && (
+              <Button onClick={() => setShowDialog(true)}>
+                <Plus className="w-4 h-4 mr-2" /> Ajouter un cabinet
+              </Button>
+            )}
           </Card>
         )}
       </div>
 
       {/* Dialog d'édition */}
-      <Dialog open={showDialog} onOpenChange={resetForm}>
+      <Dialog open={showDialog} onOpenChange={(open) => !open && resetForm()}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
@@ -372,6 +421,9 @@ export default function CabinetManager() {
                   {COLORS.map(color => (
                     <button
                       key={color}
+                      type="button"
+                      aria-label={`Couleur ${color}`}
+                      aria-pressed={formData.couleur === color}
                       className={`w-8 h-8 rounded-full transition-all ${
                         formData.couleur === color ? 'ring-2 ring-offset-2 ring-slate-400' : ''
                       }`}

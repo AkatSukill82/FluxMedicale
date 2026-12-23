@@ -1,7 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import {
   Dialog,
@@ -12,10 +10,7 @@ import {
 } from '@/components/ui/dialog';
 import { 
   Settings2, 
-  GripVertical, 
-  Plus,
-  Eye,
-  EyeOff,
+  GripVertical,
   RotateCcw
 } from 'lucide-react';
 import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
@@ -23,18 +18,28 @@ import { AVAILABLE_WIDGETS, DEFAULT_WIDGET_ORDER } from './widgetConfig';
 
 const STORAGE_KEY = 'dashboard-widgets-config';
 
+const estListe = (valeur) => Array.isArray(valeur) && valeur.every(id => typeof id === 'string');
+
+/**
+ * Configuration complète et cohérente : chaque widget figure une seule fois dans
+ * `order` ; ceux qui n'y étaient pas encore sont ajoutés à la fin, masqués.
+ */
+const normaliser = (stored) => {
+  const ids = AVAILABLE_WIDGETS.map(w => w.id);
+  const order = [...new Set(estListe(stored?.order) ? stored.order : DEFAULT_WIDGET_ORDER)]
+    .filter(id => ids.includes(id));
+  const absents = ids.filter(id => !order.includes(id));
+  const hidden = (estListe(stored?.hidden) ? stored.hidden : []).filter(id => ids.includes(id));
+  return { order: [...order, ...absents], hidden: [...new Set([...hidden, ...absents])] };
+};
+
 export function useDashboardWidgets() {
   const [config, setConfig] = useState(() => {
-    if (typeof window !== 'undefined') {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      if (stored) {
-        return JSON.parse(stored);
-      }
+    try {
+      return normaliser(JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'));
+    } catch {
+      return normaliser(null);
     }
-    return {
-      order: DEFAULT_WIDGET_ORDER,
-      hidden: []
-    };
   });
 
   useEffect(() => {
@@ -53,10 +58,7 @@ export function useDashboardWidgets() {
         ...prev,
         hidden: isHidden 
           ? prev.hidden.filter(id => id !== widgetId)
-          : [...prev.hidden, widgetId],
-        order: isHidden || prev.order.includes(widgetId)
-          ? prev.order
-          : [...prev.order, widgetId]
+          : [...prev.hidden, widgetId]
       };
     });
   };
@@ -66,10 +68,7 @@ export function useDashboardWidgets() {
   };
 
   const resetToDefault = () => {
-    setConfig({
-      order: DEFAULT_WIDGET_ORDER,
-      hidden: []
-    });
+    setConfig(normaliser(null));
   };
 
   return {
@@ -122,12 +121,13 @@ export default function DashboardWidgetManager({ config, toggleWidget, reorderWi
             <Droppable droppableId="widgets">
               {(provided) => (
                 <div {...provided.droppableProps} ref={provided.innerRef} className="space-y-2">
-                  {AVAILABLE_WIDGETS.map((widget, index) => {
+                  {config.order.map((id, index) => {
+                    const widget = AVAILABLE_WIDGETS.find(w => w.id === id);
+                    if (!widget) return null;
                     const isVisible = !config.hidden.includes(widget.id);
-                    const orderIndex = config.order.indexOf(widget.id);
                     
                     return (
-                      <Draggable key={widget.id} draggableId={widget.id} index={orderIndex !== -1 ? orderIndex : index}>
+                      <Draggable key={widget.id} draggableId={widget.id} index={index}>
                         {(provided, snapshot) => (
                           <div
                             ref={provided.innerRef}
@@ -138,7 +138,7 @@ export default function DashboardWidgetManager({ config, toggleWidget, reorderWi
                               ${!isVisible ? 'opacity-60' : ''}
                             `}
                           >
-                            <div {...provided.dragHandleProps} className="cursor-grab active:cursor-grabbing touch-none">
+                            <div {...provided.dragHandleProps} aria-label={`Déplacer ${widget.title}`} className="cursor-grab active:cursor-grabbing touch-none">
                               <GripVertical className="w-5 h-5 text-muted-foreground" />
                             </div>
                             
@@ -152,6 +152,7 @@ export default function DashboardWidgetManager({ config, toggleWidget, reorderWi
                             </div>
 
                             <Switch
+                              aria-label={`Afficher ${widget.title}`}
                               checked={isVisible}
                               onCheckedChange={() => toggleWidget(widget.id)}
                             />

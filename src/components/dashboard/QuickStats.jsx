@@ -1,7 +1,7 @@
 import React from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Users, Calendar, Clock, Heart, Euro, Shield } from 'lucide-react';
+import { Users, Calendar, Euro, Shield } from 'lucide-react';
 
 export default function QuickStats({
   totalPatients,

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -24,7 +24,7 @@ import {
 import {
   AlertDialog,
   AlertDialogAction,
-  AlertDialogCancel,
+
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
@@ -53,6 +53,7 @@ import CabinetManager from '@/components/cabinet/CabinetManager';
 import ImportPanel from '@/components/import/ImportPanel';
 import LiaisonPanel from '@/components/liaison/LiaisonPanel';
 import ReferentialImportPanel from '@/components/referential/ReferentialImportPanel';
+import { validateEmail } from '@/components/utils/validators';
 
 export default function Utilisateurs() {
   const [searchTerm, setSearchTerm] = useState("");
@@ -74,7 +75,7 @@ export default function Utilisateurs() {
     queryFn: () => base44.auth.me()
   });
 
-  const { data: users = [], isLoading } = useQuery({
+  const { data: users = [], isLoading, isError, refetch } = useQuery({
     queryKey: ['users'],
     queryFn: () => base44.entities.User.list(),
     enabled: !!currentUser
@@ -85,7 +86,7 @@ export default function Utilisateurs() {
       return await base44.entities.User.update(userId, { role: newRole });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries(['users']);
+      queryClient.invalidateQueries({ queryKey: ['users'] });
       toast.success('Rôle modifié avec succès');
       setShowEditDialog(false);
       setSelectedUser(null);
@@ -100,7 +101,7 @@ export default function Utilisateurs() {
       return await base44.users.inviteUser(email, role);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries(['users']);
+      queryClient.invalidateQueries({ queryKey: ['users'] });
       toast.success('Invitation envoyée avec succès');
       setShowInviteDialog(false);
       setInviteForm({ email: '', role: 'user' });
@@ -130,11 +131,20 @@ export default function Utilisateurs() {
   );
 
   const handleInvite = () => {
-    if (!inviteForm.email) {
+    const email = inviteForm.email.trim().toLowerCase();
+    if (!email) {
       toast.error('Veuillez saisir un email');
       return;
     }
-    inviteMutation.mutate({ email: inviteForm.email, role: inviteForm.role });
+    if (!validateEmail(email)) {
+      toast.error('Adresse email invalide');
+      return;
+    }
+    if (users.some(u => u.email?.toLowerCase() === email)) {
+      toast.error('Cet utilisateur a déjà un compte');
+      return;
+    }
+    inviteMutation.mutate({ email, role: inviteForm.role });
   };
 
   const handleEditRole = (user) => {
@@ -150,6 +160,16 @@ export default function Utilisateurs() {
 
   const confirmRoleChange = () => {
     if (selectedUser && editRole) {
+      // Sans administrateur, plus personne ne pourrait gérer les accès.
+      const isLastAdmin = selectedUser.role === 'admin' && users.filter(u => u.role === 'admin').length <= 1;
+      if (isLastAdmin && editRole !== 'admin') {
+        toast.error('Impossible : c\'est le dernier administrateur. Nommez-en un autre d\'abord.');
+        return;
+      }
+      if (selectedUser.id === currentUser?.id && editRole !== 'admin'
+        && !confirm('Vous allez retirer vos propres droits d\'administrateur et perdre l\'accès à cette page. Continuer ?')) {
+        return;
+      }
       updateRoleMutation.mutate({ 
         userId: selectedUser.id, 
         newRole: editRole
@@ -157,10 +177,6 @@ export default function Utilisateurs() {
     }
   };
 
-  const confirmDelete = () => {
-    toast.info('La suppression d\'utilisateurs doit être effectuée depuis les paramètres Base44');
-    setShowDeleteDialog(false);
-  };
 
   const getRoleBadge = (role) => {
     const colors = ROLE_COLORS[role] || ROLE_COLORS[ROLES.VIEWER];
@@ -209,6 +225,7 @@ export default function Utilisateurs() {
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400 w-5 h-5" />
             <Input
               placeholder="Rechercher par nom, email ou spécialité..."
+              aria-label="Rechercher un utilisateur"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="pl-10"
@@ -300,12 +317,12 @@ export default function Utilisateurs() {
                   <div className="flex items-center gap-4">
                     <div className="w-12 h-12 bg-gradient-to-br from-blue-100 to-blue-200 rounded-full flex items-center justify-center">
                       <span className="text-blue-600 font-semibold">
-                        {user.full_name?.charAt(0) || 'U'}
+                        {(user.full_name || user.email)?.charAt(0).toUpperCase() || 'U'}
                       </span>
                     </div>
                     <div>
                       <h4 className="font-semibold text-foreground">
-                        {user.full_name}
+                        {user.full_name || user.email}
                       </h4>
                       <div className="flex items-center gap-4 text-sm text-muted-foreground mt-1">
                         <div className="flex items-center gap-1">
@@ -329,16 +346,17 @@ export default function Utilisateurs() {
                   </div>
                   <div className="flex items-center gap-3">
                     {getRoleBadge(user.role)}
-                    {user.role === 'admin' && (
-                      <Badge variant="outline" className="text-xs">
-                        MFA: {user.mfa_enabled ? 'Activé' : 'Désactivé'}
-                      </Badge>
+                    {/* Le champ n'est pas encore tenu à jour par le serveur : son
+                        absence ne prouve pas que la 2FA est désactivée. */}
+                    {user.mfa_enabled && (
+                      <Badge variant="outline" className="text-xs">MFA activée</Badge>
                     )}
                     <Button
                       variant="ghost"
                       size="icon"
                       onClick={() => handleEditRole(user)}
                       title="Modifier le rôle"
+                      aria-label={`Modifier le rôle de ${user.full_name || user.email}`}
                     >
                       <UserCog className="w-4 h-4" />
                     </Button>
@@ -348,13 +366,20 @@ export default function Utilisateurs() {
                       onClick={() => handleDeleteUser(user)}
                       className="text-red-600 hover:text-red-700 hover:bg-red-50"
                       title="Désactiver le compte"
+                      aria-label={`Désactiver le compte de ${user.full_name || user.email}`}
                     >
                       <Trash2 className="w-4 h-4" />
                     </Button>
                   </div>
                 </div>
               ))}
-              {filteredUsers.length === 0 && (
+              {isError && (
+                <div className="text-center py-8 text-red-700" role="alert">
+                  La liste des utilisateurs n'a pas pu être chargée.
+                  <Button variant="outline" size="sm" className="ml-3" onClick={() => refetch()}>Réessayer</Button>
+                </div>
+              )}
+              {!isError && filteredUsers.length === 0 && (
                 <div className="text-center py-8">
                   <Users className="w-12 h-12 mx-auto text-slate-300 mb-3" />
                   <p className="text-muted-foreground">Aucun utilisateur trouvé</p>
@@ -392,8 +417,9 @@ export default function Utilisateurs() {
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label>Email *</Label>
+              <Label htmlFor="invite-email">Email *</Label>
               <Input
+                id="invite-email"
                 type="email"
                 placeholder="email@exemple.be"
                 value={inviteForm.email}
@@ -447,7 +473,7 @@ export default function Utilisateurs() {
       <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Modifier le rôle de {selectedUser?.full_name}</DialogTitle>
+            <DialogTitle>Modifier le rôle de {selectedUser?.full_name || selectedUser?.email}</DialogTitle>
             <DialogDescription>
               Changez le niveau d'accès de cet utilisateur
             </DialogDescription>
@@ -519,15 +545,13 @@ export default function Utilisateurs() {
           <AlertDialogHeader>
             <AlertDialogTitle>Désactiver le compte</AlertDialogTitle>
             <AlertDialogDescription>
-              Êtes-vous sûr de vouloir désactiver le compte de {selectedUser?.full_name} ?
-              Cette action doit être effectuée depuis les paramètres de votre compte Base44.
+              Un compte ne peut pas être désactivé depuis l'application. Pour retirer l'accès de{' '}
+              {selectedUser?.full_name || selectedUser?.email}, supprimez l'utilisateur dans les paramètres
+              Base44 du projet. En attendant, vous pouvez réduire ses droits au rôle Lecteur.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Annuler</AlertDialogCancel>
-            <AlertDialogAction onClick={confirmDelete}>
-              Compris
-            </AlertDialogAction>
+            <AlertDialogAction>Compris</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

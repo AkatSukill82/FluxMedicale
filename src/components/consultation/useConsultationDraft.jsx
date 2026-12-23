@@ -11,6 +11,7 @@ export default function useConsultationDraft(patientId) {
   const [hasDraft, setHasDraft] = useState(false);
   const [draftData, setDraftData] = useState(null);
   const timerRef = useRef(null);
+  const pendingRef = useRef(null);
   const storageKey = DRAFT_KEY_PREFIX + (patientId || 'unknown');
 
   // Check for existing draft on mount
@@ -35,16 +36,27 @@ export default function useConsultationDraft(patientId) {
   }, [patientId, storageKey]);
 
   // Save draft (debounced)
-  const saveDraft = useCallback((data) => {
+  const flushDraft = useCallback(() => {
     if (timerRef.current) clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => {
-      const payload = { ...data, _savedAt: Date.now() };
-      localStorage.setItem(storageKey, JSON.stringify(payload));
-    }, AUTOSAVE_DELAY_MS);
+    if (!pendingRef.current) return;
+    try {
+      localStorage.setItem(storageKey, JSON.stringify({ ...pendingRef.current, _savedAt: Date.now() }));
+    } catch (error) {
+      // Stockage plein ou indisponible : la saisie en cours reste à l'écran.
+      console.warn('Brouillon non enregistré:', error);
+    }
+    pendingRef.current = null;
   }, [storageKey]);
+
+  const saveDraft = useCallback((data) => {
+    pendingRef.current = data;
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(flushDraft, AUTOSAVE_DELAY_MS);
+  }, [flushDraft]);
 
   // Clear draft (after successful save or explicit discard)
   const clearDraft = useCallback(() => {
+    pendingRef.current = null;
     if (timerRef.current) clearTimeout(timerRef.current);
     localStorage.removeItem(storageKey);
     setHasDraft(false);
@@ -58,10 +70,11 @@ export default function useConsultationDraft(patientId) {
     setDraftData(null);
   }, [storageKey]);
 
-  // Cleanup timer on unmount
+  // Pas d'écriture au démontage : à la déconnexion, elle recréerait un brouillon
+  // juste après l'effacement des données du poste. handleClose s'en charge.
   useEffect(() => {
     return () => { if (timerRef.current) clearTimeout(timerRef.current); };
   }, []);
 
-  return { hasDraft, draftData, saveDraft, clearDraft, dismissDraft };
+  return { hasDraft, draftData, saveDraft, flushDraft, clearDraft, dismissDraft };
 }

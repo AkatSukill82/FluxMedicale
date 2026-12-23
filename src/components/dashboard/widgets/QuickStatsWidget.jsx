@@ -1,34 +1,48 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
-import { Users, FileText, Calendar, TrendingUp, Loader2 } from 'lucide-react';
-import { startOfMonth, endOfMonth, startOfWeek, endOfWeek } from 'date-fns';
+import { Users, FileText, Calendar, TrendingUp } from 'lucide-react';
+import { endOfWeek, format, startOfMonth, startOfWeek, subMonths } from 'date-fns';
 
 export default function QuickStatsWidget() {
   const today = new Date();
+  const jour = format(today, 'yyyy-MM-dd');
 
   const { data: patients = [] } = useQuery({
     queryKey: ['patients'],
     queryFn: () => base44.entities.Patient.list()
   });
 
-  const { data: consultations = [] } = useQuery({
-    queryKey: ['monthly-consultations'],
+  // Mois en cours, et mois précédent arrêté au même moment pour comparer à durée égale.
+  const { data: consultations = { mois: 0, precedent: 0 } } = useQuery({
+    queryKey: ['monthly-consultations', jour],
     queryFn: async () => {
-      const all = await base44.entities.Consultation.list('-date_consultation', 500);
-      const monthStart = startOfMonth(today);
-      return all.filter(c => new Date(c.date_consultation) >= monthStart);
+      const all = await base44.entities.Consultation.list('-date_consultation');
+      const now = new Date();
+      const compter = (debut, fin) => all.filter(c => {
+        const date = new Date(c.date_consultation);
+        return date >= debut && date <= fin;
+      }).length;
+      return {
+        mois: compter(startOfMonth(now), now),
+        precedent: compter(startOfMonth(subMonths(now, 1)), subMonths(now, 1))
+      };
     }
   });
 
   const { data: appointments = [] } = useQuery({
-    queryKey: ['weekly-appointments'],
+    queryKey: ['weekly-appointments', jour],
     queryFn: async () => {
-      const all = await base44.entities.RendezVous.list('-date', 200);
-      const weekStart = startOfWeek(today, { weekStartsOn: 1 });
-      return all.filter(rdv => new Date(rdv.date) >= weekStart);
+      const all = await base44.entities.RendezVous.list('-date');
+      const debut = format(startOfWeek(today, { weekStartsOn: 1 }), 'yyyy-MM-dd');
+      const fin = format(endOfWeek(today, { weekStartsOn: 1 }), 'yyyy-MM-dd');
+      return all.filter(rdv => rdv.date >= debut && rdv.date <= fin && !['Annulé', 'Report'].includes(rdv.statut));
     }
   });
+
+  const evolution = consultations.precedent > 0
+    ? Math.round(((consultations.mois - consultations.precedent) / consultations.precedent) * 100)
+    : null;
 
   const stats = [
     {
@@ -39,7 +53,7 @@ export default function QuickStatsWidget() {
     },
     {
       label: 'Consultations (mois)',
-      value: consultations.length,
+      value: consultations.mois,
       icon: <FileText className="w-5 h-5 text-green-600" />,
       color: 'bg-green-100'
     },
@@ -50,8 +64,8 @@ export default function QuickStatsWidget() {
       color: 'bg-purple-100'
     },
     {
-      label: 'Activité',
-      value: `+${Math.round((consultations.length / 30) * 100)}%`,
+      label: 'Consultations vs mois précédent, à la même date',
+      value: evolution === null ? '-' : `${evolution > 0 ? '+' : ''}${evolution} %`,
       icon: <TrendingUp className="w-5 h-5 text-orange-600" />,
       color: 'bg-orange-100'
     }

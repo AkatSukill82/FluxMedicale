@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -19,18 +19,15 @@ import {
   Search,
   Clock,
   CheckCircle,
-  XCircle,
   AlertTriangle,
-  Calendar,
-  User,
   RefreshCw,
   Loader2,
   Bell,
-  FileText,
-  TrendingUp
+  FileText
 } from 'lucide-react';
-import { format, isAfter, isBefore, addDays } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { getDaysUntilTreatmentEnd, normalizeText } from '@/components/prescriptions/drugSafety';
+import { getPatientFullName } from '@/components/prescriptions/prescriptionService';
+import { useCanPrescribe } from '@/components/prescriptions/useCanPrescribe';
 import PrescriptionsList from '@/components/prescriptions/PrescriptionsList';
 import PrescriptionRemindersDashboard from '@/components/prescriptions/PrescriptionRemindersDashboard';
 import CreatePrescriptionModal from '@/components/prescriptions/CreatePrescriptionModal';
@@ -38,22 +35,28 @@ import EPrescriptionsPanel from '@/components/eprescription/EPrescriptionsPanel'
 import PrescriptionRenewalsPanel from '@/components/prescriptions/PrescriptionRenewalsPanel';
 import ChapterIVPage from '@/components/chapterIV/ChapterIVPage';
 
+// « En attente » et « En pause » restent à suivre : seules les ordonnances
+// terminées ou arrêtées sont archivées.
+const isArchivedPrescription = (p) => p.tracking_status === 'COMPLETED' || p.tracking_status === 'DISCONTINUED';
+
 export default function PrescriptionsPage() {
+  const canPrescribe = useCanPrescribe();
   const [activeTab, setActiveTab] = useState('actives');
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
   const [showCreateModal, setShowCreateModal] = useState(false);
 
   // Charger toutes les prescriptions
-  const { data: prescriptions = [], isLoading, refetch } = useQuery({
+  const { data: prescriptions = [], isLoading, isError, isFetching, refetch } = useQuery({
     queryKey: ['allPrescriptions'],
     queryFn: () => base44.entities.Prescription.list('-date_prescription', 200)
   });
 
   // Charger les patients pour affichage
   const { data: patients = [] } = useQuery({
-    queryKey: ['patients'],
-    queryFn: () => base44.entities.Patient.list()
+    // Clé propre : ['patients'] contient ailleurs une liste limitée
+    queryKey: ['patients', 'prescriptions'],
+    queryFn: () => base44.entities.Patient.list('-created_date', 1000)
   });
 
   // Charger les rappels
@@ -71,17 +74,11 @@ export default function PrescriptionsPage() {
   // Calcul des statistiques
   const stats = {
     total: prescriptions.length,
-    actives: prescriptions.filter(p => p.tracking_status === 'ACTIVE' || !p.tracking_status).length,
+    actives: prescriptions.filter(p => !isArchivedPrescription(p)).length,
     aRenouveler: prescriptions.filter(p => {
-      if (p.tracking_status !== 'ACTIVE' && p.tracking_status) return false;
-      // Vérifier si un médicament arrive à expiration dans 7 jours
-      return p.medicaments?.some(m => {
-        if (!m.duree_traitement) return false;
-        const startDate = new Date(p.date_prescription);
-        const days = parseInt(m.duree_traitement) || 30;
-        const endDate = addDays(startDate, days);
-        return isBefore(endDate, addDays(new Date(), 7)) && isAfter(endDate, new Date());
-      });
+      if (isArchivedPrescription(p)) return false;
+      const daysLeft = getDaysUntilTreatmentEnd(p);
+      return daysLeft !== null && daysLeft >= 0 && daysLeft <= 7;
     }).length,
     rappelsActifs: reminders.length
   };
@@ -89,16 +86,17 @@ export default function PrescriptionsPage() {
   // Filtrage
   const filteredPrescriptions = prescriptions.filter(p => {
     const patient = patientsMap[p.patient_id];
-    const patientName = patient ? 
-      `${patient.name?.[0]?.given?.[0] || ''} ${patient.name?.[0]?.family || ''}`.toLowerCase() : '';
-    
-    const matchSearch = !searchTerm || 
-      patientName.includes(searchTerm.toLowerCase()) ||
-      p.medicaments?.some(m => m.nom_produit?.toLowerCase().includes(searchTerm.toLowerCase()));
+    const search = normalizeText(searchTerm);
+
+    const matchSearch = !search ||
+      (patient && normalizeText(getPatientFullName(patient)).includes(search)) ||
+      p.medicaments?.some(m => normalizeText(m.nom_produit).includes(search));
     
     let matchStatus = true;
     if (filterStatus === 'active') {
       matchStatus = p.tracking_status === 'ACTIVE' || !p.tracking_status;
+    } else if (filterStatus === 'pending') {
+      matchStatus = p.tracking_status === 'PENDING' || p.tracking_status === 'ON_HOLD';
     } else if (filterStatus === 'completed') {
       matchStatus = p.tracking_status === 'COMPLETED';
     } else if (filterStatus === 'discontinued') {
@@ -109,12 +107,15 @@ export default function PrescriptionsPage() {
   });
 
   // Séparer actives et archivées
-  const activePrescriptions = filteredPrescriptions.filter(p => 
-    p.tracking_status === 'ACTIVE' || !p.tracking_status
-  );
-  const archivedPrescriptions = filteredPrescriptions.filter(p => 
-    p.tracking_status === 'COMPLETED' || p.tracking_status === 'DISCONTINUED'
-  );
+  const activePrescriptions = filteredPrescriptions.filter(p => !isArchivedPrescription(p));
+  const archivedPrescriptions = filteredPrescriptions.filter(isArchivedPrescription);
+
+  // Un filtre de statut peut vider l'onglet affiché : passer à celui qui contient les résultats
+  const handleStatusFilter = (status) => {
+    setFilterStatus(status);
+    if (status === 'completed' || status === 'discontinued') setActiveTab('archivees');
+    else if (status !== 'all') setActiveTab('actives');
+  };
 
   if (isLoading) {
     return (
@@ -125,7 +126,7 @@ export default function PrescriptionsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="p-6 space-y-6">
       {/* En-tête */}
       <div className="flex items-center justify-between">
         <div>
@@ -138,16 +139,25 @@ export default function PrescriptionsPage() {
           </p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" onClick={() => refetch()}>
-            <RefreshCw className="w-4 h-4 mr-2" />
+          <Button variant="outline" onClick={() => refetch()} disabled={isFetching}>
+            <RefreshCw className={`w-4 h-4 mr-2 ${isFetching ? 'animate-spin' : ''}`} />
             Actualiser
           </Button>
-          <Button onClick={() => setShowCreateModal(true)}>
-            <Plus className="w-4 h-4 mr-2" />
-            Nouvelle prescription
-          </Button>
+          {canPrescribe && (
+            <Button onClick={() => setShowCreateModal(true)}>
+              <Plus className="w-4 h-4 mr-2" />
+              Nouvelle prescription
+            </Button>
+          )}
         </div>
       </div>
+
+      {isError && (
+        <div role="alert" className="flex items-center gap-2 p-4 rounded-lg border border-red-300 bg-red-50 text-red-800">
+          <AlertTriangle className="w-5 h-5 shrink-0" />
+          Les prescriptions n'ont pas pu être chargées. Les listes ci-dessous sont incomplètes : cliquez sur « Actualiser ».
+        </div>
+      )}
 
       {/* Statistiques */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -211,13 +221,14 @@ export default function PrescriptionsPage() {
             className="pl-9"
           />
         </div>
-        <Select value={filterStatus} onValueChange={setFilterStatus}>
-          <SelectTrigger className="w-[180px]">
+        <Select value={filterStatus} onValueChange={handleStatusFilter}>
+          <SelectTrigger className="w-[180px]" aria-label="Filtrer par statut">
             <SelectValue placeholder="Statut" />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Tous les statuts</SelectItem>
             <SelectItem value="active">Actives</SelectItem>
+            <SelectItem value="pending">En attente / en pause</SelectItem>
             <SelectItem value="completed">Terminées</SelectItem>
             <SelectItem value="discontinued">Arrêtées</SelectItem>
           </SelectContent>
@@ -226,7 +237,7 @@ export default function PrescriptionsPage() {
 
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList>
+        <TabsList className="h-auto flex-wrap justify-start">
           <TabsTrigger value="actives" className="gap-2">
             <CheckCircle className="w-4 h-4" />
             Actives
@@ -289,15 +300,14 @@ export default function PrescriptionsPage() {
         </TabsContent>
       </Tabs>
 
-      {/* Modal création */}
-      <CreatePrescriptionModal
-        isOpen={showCreateModal}
-        onClose={() => setShowCreateModal(false)}
-        onSuccess={() => {
-          refetch();
-          setShowCreateModal(false);
-        }}
-      />
+      {/* Modal création : démontée à la fermeture, pour ne jamais conserver
+          le patient ou les médicaments de la prescription précédente */}
+      {showCreateModal && (
+        <CreatePrescriptionModal
+          isOpen={showCreateModal}
+          onClose={() => setShowCreateModal(false)}
+        />
+      )}
     </div>
   );
 }

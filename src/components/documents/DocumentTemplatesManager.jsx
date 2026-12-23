@@ -25,13 +25,11 @@ import {
   Copy,
   Download,
   Save,
-  X,
   FileSignature,
   Mail,
   Stethoscope,
   Heart,
-  Briefcase,
-  AlertCircle
+  Briefcase
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { jsPDF } from 'jspdf';

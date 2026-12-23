@@ -32,9 +32,19 @@ import {
   Search
 } from 'lucide-react';
 import { format } from 'date-fns';
-import { fr } from 'date-fns/locale';
 import { toast } from 'sonner';
 import { useI18n } from '../i18n/i18nContext';
+import {
+  centsToInput,
+  eurosToCents,
+  formatCents,
+  getBalance,
+  getInvoiceLabel,
+  getPatientName as formatPatientName,
+  invalidateBilling,
+  isUnpaid,
+  statusAfterPayment,
+} from './invoiceUtils';
 
 export default function PaymentRecorder({ isOpen, onClose, invoice = null, onRecorded }) {
   const { t } = useI18n();
@@ -52,51 +62,64 @@ const PAYMENT_METHODS = [
   const [invoiceSearch, setInvoiceSearch] = useState('');
 
   const [paymentData, setPaymentData] = useState({
-    amount: invoice ? (invoice.amount_due || invoice.total_amount) : 0,
+    amount: invoice ? centsToInput(getBalance(invoice)) : '', // saisie en euros
     payment_method: 'BANK_TRANSFER',
     payment_date: format(new Date(), 'yyyy-MM-dd'),
-    payment_type: 'FULL',
     reference: '',
     notes: ''
   });
 
-  const { data: unpaidInvoices = [] } = useQuery({
+  const amountCents = eurosToCents(paymentData.amount);
+  const balanceCents = getBalance(selectedInvoice);
+
+  const { data: unpaidInvoices = [], isLoading: loadingInvoices } = useQuery({
     queryKey: ['unpaidInvoices'],
     queryFn: async () => {
-      const invoices = await base44.entities.Invoice.list('-invoice_date', 200);
-      return invoices.filter(inv => 
-        inv.status !== 'PAID' && inv.status !== 'DRAFT' && inv.status !== 'CANCELLED'
-      );
+      const invoices = await base44.entities.Invoice.list('-invoice_date', 1000);
+      return invoices.filter(isUnpaid);
     },
     enabled: !invoice
   });
 
   const { data: patients = [] } = useQuery({
-    queryKey: ['patients'],
-    queryFn: () => base44.entities.Patient.list('-created_date', 500)
+    queryKey: ['patients', 'facturation'],
+    queryFn: () => base44.entities.Patient.list('-created_date', 1000)
   });
+
+  const getPatientName = (inv) =>
+    inv.patient_name || formatPatientName(patients.find(p => p.id === inv.patient_id), 'Patient');
 
   const filteredInvoices = unpaidInvoices.filter(inv => {
     if (!invoiceSearch) return true;
-    const patient = patients.find(p => p.id === inv.patient_id);
-    const name = patient?.name?.find(n => n.use === 'official');
-    const fullName = `${(name?.given || []).join(' ')} ${name?.family || ''}`.toLowerCase();
-    return fullName.includes(invoiceSearch.toLowerCase()) || 
-           inv.invoice_number?.toLowerCase().includes(invoiceSearch.toLowerCase());
+    const term = invoiceSearch.toLowerCase();
+    return getPatientName(inv).toLowerCase().includes(term) ||
+           inv.invoice_number?.toLowerCase().includes(term);
   });
 
   const recordMutation = useMutation({
     mutationFn: async (data) => {
       const user = await base44.auth.me();
-      
+
+      // Relire la facture : un autre paiement a pu être enregistré entre-temps.
+      const [current] = await base44.entities.Invoice.filter({ id: selectedInvoice.id });
+      if (!current) throw new Error('Cette facture n\'existe plus.');
+      const balance = getBalance(current);
+      if (amountCents > balance) {
+        throw new Error(`Le reste à payer de cette facture est maintenant de ${formatCents(balance)}.`);
+      }
+
+      const newAmountPaid = (current.amount_paid || 0) + amountCents;
+      const newAmountDue = balance - amountCents;
+      const newStatus = statusAfterPayment(current, newAmountDue);
+
       // Créer le paiement
       const payment = await base44.entities.Payment.create({
-        invoice_id: selectedInvoice.id,
-        patient_id: selectedInvoice.patient_id,
-        amount: data.amount,
+        invoice_id: current.id,
+        patient_id: current.patient_id,
+        amount: amountCents,
         payment_method: data.payment_method,
         payment_date: data.payment_date,
-        payment_type: data.payment_type,
+        payment_type: newAmountDue > 0 ? 'PARTIAL' : 'FULL',
         reference: data.reference,
         notes: data.notes,
         reconciled: true,
@@ -104,28 +127,30 @@ const PAYMENT_METHODS = [
         reconciled_at: new Date().toISOString()
       });
 
-      // Mettre à jour la facture
-      const newAmountPaid = (selectedInvoice.amount_paid || 0) + data.amount;
-      const newAmountDue = selectedInvoice.total_amount - newAmountPaid;
-      const newStatus = newAmountDue <= 0 ? 'PAID' : 'PARTIAL';
+      // Mettre à jour la facture ; si elle échoue, retirer le paiement pour ne
+      // pas laisser un encaissement qui ne se retrouve sur aucune facture.
+      try {
+        await base44.entities.Invoice.update(current.id, {
+          amount_paid: newAmountPaid,
+          amount_due: newAmountDue,
+          status: newStatus,
+          ...(newAmountDue <= 0 ? { paid_at: new Date().toISOString() } : {})
+        });
+      } catch (error) {
+        await base44.entities.Payment.delete(payment.id).catch((rollbackError) => {
+          console.error('Paiement orphelin à supprimer:', payment.id, rollbackError);
+        });
+        throw error;
+      }
 
-      await base44.entities.Invoice.update(selectedInvoice.id, {
-        amount_paid: newAmountPaid,
-        amount_due: Math.max(0, newAmountDue),
-        status: newStatus,
-        paid_at: newStatus === 'PAID' ? new Date().toISOString() : undefined
-      });
-
-      return { payment, newStatus };
+      return { payment, newAmountDue };
     },
-    onSuccess: ({ newStatus }) => {
-      queryClient.invalidateQueries({ queryKey: ['invoices'] });
-      queryClient.invalidateQueries({ queryKey: ['payments'] });
-      queryClient.invalidateQueries({ queryKey: ['unpaidInvoices'] });
-      
+    onSuccess: ({ newAmountDue }) => {
+      invalidateBilling(queryClient);
+
       toast.success(
-        newStatus === 'PAID' ? t('billing.invoicePaidFull') : t('billing.partialPaymentRecorded'),
-        { description: t('billing.paymentOf', { amount: (paymentData.amount / 100).toFixed(2) }) }
+        newAmountDue <= 0 ? t('billing.invoicePaidFull') : t('billing.partialPaymentRecorded'),
+        { description: t('billing.paymentOf', { amount: centsToInput(amountCents) }) }
       );
       
       if (onRecorded) onRecorded();
@@ -136,30 +161,22 @@ const PAYMENT_METHODS = [
     }
   });
 
-  const getPatientName = (patientId) => {
-    const patient = patients.find(p => p.id === patientId);
-    const name = patient?.name?.find(n => n.use === 'official');
-    return `${(name?.given || []).join(' ')} ${name?.family || ''}`.trim() || 'Patient';
-  };
-
-  const handleAmountChange = (value) => {
-    const amount = parseInt(value) || 0;
-    const maxAmount = selectedInvoice?.amount_due || selectedInvoice?.total_amount || 0;
-    
-    setPaymentData({
-      ...paymentData,
-      amount: Math.min(amount, maxAmount),
-      payment_type: amount < maxAmount ? 'PARTIAL' : 'FULL'
-    });
-  };
 
   const handleSubmit = () => {
     if (!selectedInvoice) {
       toast.error(t('billing.selectInvoice'));
       return;
     }
-    if (paymentData.amount <= 0) {
+    if (amountCents <= 0) {
       toast.error(t('billing.amountMustBePositive'));
+      return;
+    }
+    if (amountCents > balanceCents) {
+      toast.error(`Le montant dépasse le reste à payer (${formatCents(balanceCents)})`);
+      return;
+    }
+    if (!paymentData.payment_date) {
+      toast.error('Indiquez la date du paiement');
       return;
     }
     recordMutation.mutate(paymentData);
@@ -185,13 +202,13 @@ const PAYMENT_METHODS = [
                   <CardContent className="p-3">
                     <div className="flex items-center justify-between">
                       <div>
-                        <p className="font-medium">{selectedInvoice.invoice_number || `${t('billing.invoice')} ${selectedInvoice.id.slice(0, 8)}`}</p>
-                        <p className="text-sm text-muted-foreground">{getPatientName(selectedInvoice.patient_id)}</p>
+                        <p className="font-medium">{getInvoiceLabel(selectedInvoice)}</p>
+                        <p className="text-sm text-muted-foreground">{getPatientName(selectedInvoice)}</p>
                       </div>
                       <div className="text-right">
-                        <p className="font-bold text-lg">{((selectedInvoice.amount_due || selectedInvoice.total_amount) / 100).toFixed(2)}€</p>
-                        <Badge variant={selectedInvoice.status === 'PARTIAL' ? 'secondary' : 'outline'}>
-                          {selectedInvoice.status === 'PARTIAL' ? t('billing.partial') : t('billing.toPay')}
+                        <p className="font-bold text-lg">{formatCents(balanceCents)}</p>
+                        <Badge variant={selectedInvoice.amount_paid > 0 ? 'secondary' : 'outline'}>
+                          {selectedInvoice.amount_paid > 0 ? t('billing.partial') : t('billing.toPay')}
                         </Badge>
                       </div>
                     </div>
@@ -212,26 +229,31 @@ const PAYMENT_METHODS = [
                     />
                   </div>
                   <div className="max-h-48 overflow-y-auto border rounded-lg">
-                    {filteredInvoices.length === 0 ? (
+                    {loadingInvoices ? (
+                      <div className="flex justify-center p-4">
+                        <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
+                      </div>
+                    ) : filteredInvoices.length === 0 ? (
                       <p className="p-4 text-center text-muted-foreground">{t('billing.noPendingInvoice')}</p>
                     ) : (
-                      filteredInvoices.map(inv => (
+                      filteredInvoices.slice(0, 50).map(inv => (
                         <button
+                          type="button"
                           key={inv.id}
                           onClick={() => {
                             setSelectedInvoice(inv);
                             setPaymentData({
                               ...paymentData,
-                              amount: inv.amount_due || inv.total_amount
+                              amount: centsToInput(getBalance(inv))
                             });
                           }}
                           className="w-full p-3 text-left hover:bg-slate-50 border-b last:border-0 flex justify-between items-center"
                         >
                           <div>
-                            <p className="font-medium text-sm">{inv.invoice_number || inv.id.slice(0, 8)}</p>
-                            <p className="text-xs text-muted-foreground">{getPatientName(inv.patient_id)}</p>
+                            <p className="font-medium text-sm">{getInvoiceLabel(inv)}</p>
+                            <p className="text-xs text-muted-foreground">{getPatientName(inv)}</p>
                           </div>
-                          <span className="font-bold">{((inv.amount_due || inv.total_amount) / 100).toFixed(2)}€</span>
+                          <span className="font-bold">{formatCents(getBalance(inv))}</span>
                         </button>
                       ))
                     )}
@@ -243,22 +265,27 @@ const PAYMENT_METHODS = [
 
           {/* Montant */}
           <div className="space-y-2">
-            <Label>{t('billing.amountCents')}</Label>
-            <div className="relative">
-              <Input
-                type="number"
-                value={paymentData.amount}
-                onChange={(e) => handleAmountChange(e.target.value)}
-                className="pr-12 text-lg"
-              />
-              <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">
-                = {(paymentData.amount / 100).toFixed(2)}€
-              </span>
-            </div>
-            {selectedInvoice && paymentData.amount < (selectedInvoice.amount_due || selectedInvoice.total_amount) && (
+            <Label htmlFor="payment-amount">{t('billing.amount')} (€)</Label>
+            <Input
+              id="payment-amount"
+              type="number"
+              step="0.01"
+              min="0"
+              placeholder="0.00"
+              value={paymentData.amount}
+              onChange={(e) => setPaymentData({ ...paymentData, amount: e.target.value })}
+              className="text-lg"
+            />
+            {selectedInvoice && amountCents > 0 && amountCents < balanceCents && (
               <div className="flex items-center gap-2 text-amber-600 text-sm">
                 <AlertCircle className="w-4 h-4" />
-                {t('billing.partialPayment')} - {t('billing.remainder')}: {(((selectedInvoice.amount_due || selectedInvoice.total_amount) - paymentData.amount) / 100).toFixed(2)}€
+                {t('billing.partialPayment')} - {t('billing.remainder')}: {formatCents(balanceCents - amountCents)}
+              </div>
+            )}
+            {selectedInvoice && amountCents > balanceCents && (
+              <div className="flex items-center gap-2 text-red-600 text-sm">
+                <AlertCircle className="w-4 h-4" />
+                Le montant dépasse le reste à payer ({formatCents(balanceCents)})
               </div>
             )}
           </div>

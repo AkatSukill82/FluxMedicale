@@ -41,10 +41,10 @@
     }
   },
   "required": [
-    "age",
+    "age_bracket",
     "sex",
     "symptoms",
-    "consultation_date"
+    "consultation_week"
   ],
   "rls": {
     "read": {

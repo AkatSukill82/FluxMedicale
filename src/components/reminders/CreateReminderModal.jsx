@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -43,26 +43,37 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
-import { format } from 'date-fns';
+import { format, isValid } from 'date-fns';
+import { getPatientDisplayName } from '../agenda/agendaUtils';
+
+const formulaireVide = () => ({
+  type: 'custom',
+  canal: 'email',
+  titre: '',
+  message: '',
+  date_rappel: format(new Date(), "yyyy-MM-dd'T'HH:mm"),
+  recurrence: 'once'
+});
 
 export default function CreateReminderModal({ isOpen, onClose, onSuccess, preselectedPatient = null }) {
   const queryClient = useQueryClient();
   const [patientComboOpen, setPatientComboOpen] = useState(false);
   const [selectedPatient, setSelectedPatient] = useState(preselectedPatient);
 
-  const [formData, setFormData] = useState({
-    type: 'custom',
-    canal: 'email',
-    titre: '',
-    message: '',
-    date_rappel: format(new Date(), "yyyy-MM-dd'T'HH:mm"),
-    recurrence: 'once'
-  });
+  const [formData, setFormData] = useState(formulaireVide);
+
+  // La fenêtre reste montée : repartir d'un formulaire vierge à chaque ouverture.
+  useEffect(() => {
+    if (isOpen) {
+      setFormData(formulaireVide());
+      setSelectedPatient(preselectedPatient);
+    }
+  }, [isOpen, preselectedPatient]);
 
   // Charger les patients
   const { data: patients = [] } = useQuery({
     queryKey: ['patients'],
-    queryFn: () => base44.entities.Patient.list('-created_date', 100)
+    queryFn: () => base44.entities.Patient.list('-created_date')
   });
 
   const { data: currentUser } = useQuery({
@@ -70,9 +81,7 @@ export default function CreateReminderModal({ isOpen, onClose, onSuccess, presel
     queryFn: () => base44.auth.me()
   });
 
-  const getPatientName = (patient) => {
-    return `${patient.name?.[0]?.given?.[0] || ''} ${patient.name?.[0]?.family || ''}`.trim() || 'Patient sans nom';
-  };
+  const getPatientName = (patient) => getPatientDisplayName(patient) || 'Patient sans nom';
 
   const getPatientContact = (patient) => {
     const email = patient.telecom?.find(t => t.system === 'email')?.value;
@@ -101,7 +110,7 @@ export default function CreateReminderModal({ isOpen, onClose, onSuccess, presel
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['patientReminders'] });
-      toast.success('Rappel créé avec succès');
+      toast.success('Rappel planifié');
       onSuccess?.();
     },
     onError: (error) => {
@@ -114,8 +123,12 @@ export default function CreateReminderModal({ isOpen, onClose, onSuccess, presel
       toast.error('Sélectionnez un patient');
       return;
     }
-    if (!formData.titre) {
+    if (!formData.titre.trim()) {
       toast.error('Entrez un titre');
+      return;
+    }
+    if (!isValid(new Date(formData.date_rappel || NaN))) {
+      toast.error('Indiquez une date et une heure valides');
       return;
     }
     createMutation.mutate();
@@ -158,7 +171,7 @@ export default function CreateReminderModal({ isOpen, onClose, onSuccess, presel
                       {patients.map((patient) => (
                         <CommandItem
                           key={patient.id}
-                          value={getPatientName(patient)}
+                          value={`${getPatientName(patient)} ${patient.id}`}
                           onSelect={() => {
                             setSelectedPatient(patient);
                             setPatientComboOpen(false);
@@ -189,7 +202,7 @@ export default function CreateReminderModal({ isOpen, onClose, onSuccess, presel
                   {getPatientContact(selectedPatient).email}
                 </p>
               ) : (
-                <p className="text-orange-600">⚠️ Pas d'email renseigné</p>
+                <p className="text-orange-600">Pas d'email renseigné : ce rappel ne pourra pas être envoyé.</p>
               )}
               {getPatientContact(selectedPatient).phone && (
                 <p className="flex items-center gap-2 mt-1">
@@ -232,6 +245,12 @@ export default function CreateReminderModal({ isOpen, onClose, onSuccess, presel
               </Select>
             </div>
           </div>
+
+          {formData.canal !== 'email' && (
+            <p className="text-xs text-orange-600">
+              Aucun service SMS n'est configuré : seul l'email pourra être envoyé.
+            </p>
+          )}
 
           {/* Date et heure */}
           <div className="space-y-2">

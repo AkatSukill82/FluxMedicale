@@ -10,6 +10,7 @@
  * - Durée OU nombre d'unités
  * - Délivrance unique ou multiple (avec délai)
  */
+import { base44 } from '@/api/base44Client';
 import React, { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -21,7 +22,6 @@ import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Plus, Trash2, Send, Loader2, AlertTriangle, CheckCircle, Info } from 'lucide-react';
 import { useKmehrGenerator } from './useKmehrGenerator';
-import { Prescription } from '@/entities/Prescription';
 import { nissValidator } from '../eid/nissValidator';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
@@ -140,14 +140,14 @@ export default function PrescriptionForm({ patient, currentUser, onPrescriptionS
     const result = await generateAndSendKmehr(prescriptionData, patient, currentUser);
 
     if (result.success) {
-      await Prescription.create({
+      await base44.entities.Prescription.create({
         ...prescriptionData,
         statut_recip_e: 'Validé',
         recip_e_rid: result.rid,
       });
       if (onPrescriptionSent) onPrescriptionSent();
     } else {
-      await Prescription.create({
+      await base44.entities.Prescription.create({
         ...prescriptionData,
         statut_recip_e: 'Erreur',
         feedback_recip_e: result.error,

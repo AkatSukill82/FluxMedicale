@@ -1,7 +1,6 @@
 
+import { base44 } from '@/api/base44Client';
 import React, { useState, useEffect, useCallback } from 'react';
-import { ImportSession } from '@/entities/ImportSession';
-import { Patient } from '@/entities/Patient';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -26,7 +25,7 @@ export default function PatientMatching({ session, onMatchingComplete }) {
 
   const loadExistingPatients = useCallback(async () => {
     try {
-      const patients = await Patient.list();
+      const patients = await base44.entities.Patient.list();
       setExistingPatients(patients);
     } catch (error) {
       console.error('Erreur chargement patients:', error);
@@ -86,7 +85,7 @@ export default function PatientMatching({ session, onMatchingComplete }) {
       setMatchingResults(matchingResults);
 
       // Mise à jour de la session
-      await ImportSession.update(session.id, {
+      await base44.entities.ImportSession.update(session.id, {
         status: 'Matching',
         matching_results: matchingResults
       });
@@ -142,7 +141,7 @@ export default function PatientMatching({ session, onMatchingComplete }) {
       errors: Math.floor(Math.random() * 3)
     };
 
-    await ImportSession.update(session.id, {
+    await base44.entities.ImportSession.update(session.id, {
       status: 'Completed',
       import_statistics: stats
     });

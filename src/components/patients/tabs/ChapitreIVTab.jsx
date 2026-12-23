@@ -9,7 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
   Shield, Plus, Clock, CheckCircle, XCircle, AlertTriangle,
-  RefreshCw, Pill, Calendar, FileText, ChevronRight, HelpCircle, 
+  RefreshCw, Pill, FileText, ChevronRight, HelpCircle, 
   RotateCcw, Loader2
 } from 'lucide-react';
 import { format, differenceInDays } from 'date-fns';
@@ -18,6 +18,12 @@ import { toast } from 'sonner';
 import ChapterIVRequestForm from '../../chapterIV/ChapterIVRequestForm';
 import ChapterIVRequestDetail from '../../chapterIV/ChapterIVRequestDetail';
 import { useI18n } from '../../i18n/i18nContext';
+import { usePermissions, PERMISSIONS } from '../../auth/RBACGuard';
+
+const formatDate = (value, options) => {
+  const date = value ? new Date(value) : null;
+  return date && !isNaN(date.getTime()) ? format(date, 'dd/MM/yyyy', options) : '—';
+};
 
 const STATUS_COLORS = {
   DRAFT: { color: 'bg-slate-100 text-slate-800', icon: FileText },
@@ -48,18 +54,28 @@ export default function ChapitreIVTab({ patient }) {
   const [selectedRequest, setSelectedRequest] = useState(null);
   const [renewingRequestId, setRenewingRequestId] = useState(null);
 
-  const { data: requests = [], isLoading, refetch } = useQuery({
-    queryKey: ['chapter4-patient', patient?.id, statusFilter],
-    queryFn: async () => {
-      const filter = { patient_id: patient.id };
-      if (statusFilter !== 'all') filter.status = statusFilter;
-      return base44.entities.ChapterIVRequest.filter(filter, '-created_date');
-    },
+  const { data: currentUser } = useQuery({
+    queryKey: ['currentUser'],
+    queryFn: () => base44.auth.me()
+  });
+  const canEdit = usePermissions(currentUser).hasPermission(PERMISSIONS.CREATE_PRESCRIPTIONS);
+
+  // Charger toutes les demandes : les compteurs ne dépendent pas du filtre affiché
+  const { data: allRequests = [], isLoading, isError, isFetching, refetch } = useQuery({
+    queryKey: ['chapter4-patient', patient?.id],
+    queryFn: () => base44.entities.ChapterIVRequest.filter({ patient_id: patient.id }, '-created_date'),
     enabled: !!patient?.id
   });
 
+  const requests = allRequests.filter(r =>
+    statusFilter === 'all' ||
+    r.status === statusFilter ||
+    // « Soumises » regroupe aussi les demandes en attente de réponse
+    (statusFilter === 'SUBMITTED' && r.status === 'PENDING')
+  );
+
   const patientName = (() => {
-    const n = patient?.name?.find(n => n.use === 'official');
+    const n = patient?.name?.find(n => n.use === 'official') || patient?.name?.[0];
     return n ? `${(n.given || []).join(' ')} ${n.family || ''}`.trim() : 'Patient';
   })();
 
@@ -70,6 +86,7 @@ export default function ChapitreIVTab({ patient }) {
       return base44.entities.ChapterIVRequest.create({
         patient_id: request.patient_id,
         patient_niss: request.patient_niss,
+        request_type: request.request_type || 'medication',
         medication_cnk: request.medication_cnk,
         medication_name: request.medication_name,
         paragraph: request.paragraph,
@@ -86,17 +103,19 @@ export default function ChapitreIVTab({ patient }) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['chapter4-patient'] });
       toast.success(t('chapter4.renewalCreated'));
-      setRenewingRequestId(null);
-    }
+    },
+    onError: (error) => toast.error(`Renouvellement impossible : ${error.message}`),
+    onSettled: () => setRenewingRequestId(null)
   });
 
   const stats = {
-    total: requests.length,
-    pending: requests.filter(r => ['SUBMITTED', 'PENDING'].includes(r.status)).length,
-    approved: requests.filter(r => r.status === 'APPROVED').length,
-    expiringSoon: requests.filter(r => {
+    total: allRequests.length,
+    pending: allRequests.filter(r => ['SUBMITTED', 'PENDING'].includes(r.status)).length,
+    approved: allRequests.filter(r => r.status === 'APPROVED').length,
+    expiringSoon: allRequests.filter(r => {
       if (r.status !== 'APPROVED' || !r.approval_end_date) return false;
-      return differenceInDays(new Date(r.approval_end_date), new Date()) <= 30;
+      const days = differenceInDays(new Date(r.approval_end_date), new Date());
+      return days > 0 && days <= 30;
     }).length
   };
 
@@ -116,16 +135,18 @@ export default function ChapitreIVTab({ patient }) {
         <div className="flex items-center gap-2">
           <Shield className="w-5 h-5 text-purple-600" />
           <h2 className="text-xl font-bold">{t('chapter4.title')}</h2>
-          <Badge variant="outline">{requests.length}</Badge>
+          <Badge variant="outline">{allRequests.length}</Badge>
         </div>
-        <Button onClick={() => setShowRequestForm(true)} className="gap-2 bg-purple-600 hover:bg-purple-700">
-          <Plus className="w-4 h-4" />
-          {t('chapter4.newRequest')}
-        </Button>
+        {canEdit && (
+          <Button onClick={() => setShowRequestForm(true)} className="gap-2 bg-purple-600 hover:bg-purple-700">
+            <Plus className="w-4 h-4" />
+            {t('chapter4.newRequest')}
+          </Button>
+        )}
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Card className="p-3 cursor-pointer hover:bg-slate-50" onClick={() => setStatusFilter('all')}>
           <p className="text-xs text-slate-500">{t('chapter4.total')}</p>
           <p className="text-2xl font-bold">{stats.total}</p>
@@ -161,20 +182,31 @@ export default function ChapitreIVTab({ patient }) {
             <SelectItem value="EXPIRED">{t('chapter4.expired')}</SelectItem>
           </SelectContent>
         </Select>
-        <Button variant="outline" size="icon" onClick={() => refetch()}>
-          <RefreshCw className="w-4 h-4" />
+        <Button
+          variant="outline"
+          size="icon"
+          onClick={() => refetch()}
+          disabled={isFetching}
+          title="Actualiser"
+          aria-label="Actualiser"
+        >
+          <RefreshCw className={`w-4 h-4 ${isFetching ? 'animate-spin' : ''}`} />
         </Button>
       </div>
 
       {/* Liste */}
-      {requests.length === 0 ? (
+      {isError ? (
+        <Card className="p-8 text-center text-red-600">Impossible de charger les demandes.</Card>
+      ) : requests.length === 0 ? (
         <Card className="p-8 text-center">
           <Shield className="w-12 h-12 mx-auto mb-3 text-slate-300" />
           <p className="text-slate-500 mb-4">{t('chapter4.noRequests')}</p>
-          <Button onClick={() => setShowRequestForm(true)} className="gap-2">
-            <Plus className="w-4 h-4" />
-            {t('chapter4.createRequest')}
-          </Button>
+          {canEdit && (
+            <Button onClick={() => setShowRequestForm(true)} className="gap-2 mx-auto">
+              <Plus className="w-4 h-4" />
+              {t('chapter4.createRequest')}
+            </Button>
+          )}
         </Card>
       ) : (
         <div className="space-y-3">
@@ -184,8 +216,11 @@ export default function ChapitreIVTab({ patient }) {
             const approvalEndDate = request.approval_end_date ? new Date(request.approval_end_date) : null;
             const daysRemaining = approvalEndDate ? differenceInDays(approvalEndDate, new Date()) : null;
             const isExpiringSoon = daysRemaining !== null && daysRemaining <= 30 && daysRemaining > 0;
-            const canRenew = request.status === 'APPROVED' && daysRemaining !== null && daysRemaining <= 60;
-            const canProlongate = request.status === 'APPROVED' && daysRemaining !== null && daysRemaining > 0;
+            // Un renouvellement déjà en cours ne doit pas être créé une seconde fois
+            const hasRenewal = allRequests.some(r =>
+              r.renewal_of === request.id && !['REJECTED', 'CANCELLED'].includes(r.status));
+            const canRenew = canEdit && !hasRenewal
+              && request.status === 'APPROVED' && daysRemaining !== null && daysRemaining <= 60;
 
             return (
               <Card key={request.id} className="hover:shadow-md transition-shadow">
@@ -226,7 +261,7 @@ export default function ChapitreIVTab({ patient }) {
                         {request.submitted_at && (
                           <div>
                             <span className="text-slate-400">{t('chapter4.submittedOn')}:</span>{' '}
-                            {format(new Date(request.submitted_at), 'dd/MM/yyyy', { locale: dateLocale })}
+                            {formatDate(request.submitted_at, { locale: dateLocale })}
                           </div>
                         )}
                         {request.mycarenet_reference && (
@@ -242,7 +277,7 @@ export default function ChapitreIVTab({ patient }) {
                         <div className="mt-2 p-2 bg-green-50 rounded text-sm flex items-center gap-2">
                           <CheckCircle className="w-4 h-4 text-green-600" />
                           <span>
-                            {t('chapter4.validity')}: {format(new Date(request.approval_start_date), 'dd/MM/yyyy')} → {format(new Date(request.approval_end_date), 'dd/MM/yyyy')}
+                            {t('chapter4.validity')}: {formatDate(request.approval_start_date)} → {formatDate(request.approval_end_date)}
                           </span>
                         </div>
                       )}
@@ -268,7 +303,7 @@ export default function ChapitreIVTab({ patient }) {
                             setRenewingRequestId(request.id);
                             renewMutation.mutate(request);
                           }}
-                          disabled={renewMutation.isPending && renewingRequestId === request.id}
+                          disabled={renewMutation.isPending}
                         >
                           {renewMutation.isPending && renewingRequestId === request.id ? (
                             <Loader2 className="w-3 h-3 animate-spin" />
@@ -284,6 +319,8 @@ export default function ChapitreIVTab({ patient }) {
                         variant="ghost"
                         size="icon"
                         onClick={() => setSelectedRequest(request)}
+                        title="Voir le détail"
+                        aria-label="Voir le détail"
                       >
                         <ChevronRight className="w-4 h-4" />
                       </Button>

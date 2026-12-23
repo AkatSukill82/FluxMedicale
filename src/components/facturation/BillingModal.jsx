@@ -10,7 +10,6 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { 
   Search, 
-  Plus, 
   Trash2, 
   Send, 
   Save,
@@ -25,15 +24,31 @@ import {
 import { useI18n } from '../i18n/i18nContext';
 import { toast } from 'sonner';
 import NomenSearch from '../nomenclature/NomenSearch';
-import PatientInsuranceStatus, { calculateBIMPrices } from './PatientInsuranceStatus';
-import { useQuery } from '@tanstack/react-query';
+import PatientInsuranceStatus, { calculateBIMPrices, hasSpecialRight } from './PatientInsuranceStatus';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { format } from 'date-fns';
+import {
+  createInvoiceLines,
+  eurosToCents,
+  formatCents,
+  generateInvoiceNumber,
+  getPatientName,
+  invalidateBilling,
+  toEmbeddedLines,
+} from './invoiceUtils';
 import { validateActsCompatibility, validateAllActs } from '../nomenclature/ActCompatibilityRules';
 import CompatibilityAlert from '../nomenclature/CompatibilityAlert';
 
+/** Invoice.payment_method → Payment.payment_method (énumérations différentes). */
+const PAYMENT_METHODS = { CARD: 'CARD', CASH: 'CASH', BANK: 'BANK_TRANSFER' };
+
+// Les montants des actes sont en centimes ; seule la saisie se fait en euros.
 export default function BillingModal({ patient, isOpen, onClose }) {
   const { t, locale } = useI18n();
-  
+  const queryClient = useQueryClient();
+
   const [acts, setActs] = useState([]);
+  const [invoiceType, setInvoiceType] = useState('EATTEST');
   const [paymentMethod, setPaymentMethod] = useState('CARD');
   const [amountPaid, setAmountPaid] = useState('');
   const [isSending, setIsSending] = useState(false);
@@ -43,7 +58,7 @@ export default function BillingModal({ patient, isOpen, onClose }) {
   const { data: assurabilite } = useQuery({
     queryKey: ['assurabilite', patient.id],
     queryFn: async () => {
-      const niss = patient.identifier?.find(id => id.system.includes('ssin'))?.value;
+      const niss = patient.identifier?.find(id => id.system?.includes('ssin'))?.value;
       if (!niss) return null;
       const results = await base44.entities.Assurabilite.filter({ 
         patient_niss: niss 
@@ -53,17 +68,13 @@ export default function BillingModal({ patient, isOpen, onClose }) {
     enabled: !!patient.id && isOpen
   });
 
-  const hasBIM = assurabilite?.special_rights?.some(right => 
-    right.toLowerCase().includes('bim') || 
-    right.toLowerCase().includes('omnio') ||
-    right.toLowerCase().includes('increased')
-  ) || false;
+  const hasBIM = hasSpecialRight(assurabilite?.special_rights, 'bim', 'omnio', 'increased');
 
   const handleSelectCode = (nomenCode) => {
-    const title = locale === 'nl' ? nomenCode.title_nl : nomenCode.title_fr;
-    const basePrice = (nomenCode.honorarium || 0) / 100;
-    const baseReimbursed = (nomenCode.reimbursed || 0) / 100;
-    const basePatientShare = (nomenCode.patient_share || 0) / 100;
+    const title = (locale === 'nl' && nomenCode.title_nl) || nomenCode.title_fr;
+    const basePrice = nomenCode.honorarium || 0;
+    const baseReimbursed = nomenCode.reimbursed || 0;
+    const basePatientShare = nomenCode.patient_share || 0;
     
     // Adjust prices for BIM patients
     const { reimbursed, patientShare } = calculateBIMPrices(
@@ -74,8 +85,7 @@ export default function BillingModal({ patient, isOpen, onClose }) {
     );
     
     const newAct = {
-      id: Math.random().toString(),
-      nomenCode_id: nomenCode.id,
+      id: nomenCode.id,
       code: nomenCode.code,
       label: title,
       quantity: 1,
@@ -119,59 +129,96 @@ export default function BillingModal({ patient, isOpen, onClose }) {
   };
 
   const handleQuantityChange = (actId, quantity) => {
-    setActs(acts.map(a => 
-      a.id === actId 
-        ? { ...a, quantity: parseInt(quantity) || 1, amount: a.unitPrice * (parseInt(quantity) || 1) }
-        : a
+    const qty = Math.max(1, parseInt(quantity) || 1);
+    setActs(acts.map(a =>
+      a.id === actId ? { ...a, quantity: qty, amount: a.unitPrice * qty } : a
     ));
   };
 
   const total = acts.reduce((sum, act) => sum + act.amount, 0);
-  const remaining = total - (parseFloat(amountPaid) || 0);
+  // eAttest : le patient avance la totalité. eFact : il ne paie que le ticket modérateur.
+  const insuranceShare = invoiceType === 'EFACT'
+    ? Math.min(total, acts.reduce((sum, act) => sum + act.reimbursed * act.quantity, 0))
+    : 0;
+  const patientShare = total - insuranceShare;
+  const paidCents = Math.max(0, eurosToCents(amountPaid));
+  const remaining = patientShare - paidCents;
 
-  const handleSend = async (generateAttestation = false) => {
+  /**
+   * status : DRAFT (brouillon), NOT_SENT (enregistrée) ou PENDING (file d'envoi).
+   * Rien n'est transmis d'ici ; l'envoi se fait depuis la page Facturation.
+   */
+  const handleSave = async (status) => {
+    if (remaining < 0) {
+      toast.error(`Le montant payé dépasse la part du patient (${formatCents(patientShare)})`);
+      return;
+    }
     setIsSending(true);
     try {
       const currentUser = await base44.auth.me();
-      
+      const today = format(new Date(), 'yyyy-MM-dd');
+      const lines = acts.map(act => ({
+        nomenclature_code: act.code,
+        nomenclature_label: act.label,
+        quantity: act.quantity,
+        unit_price: act.unitPrice,
+        amount: act.amount
+      }));
+
       // Create invoice
       const invoice = await base44.entities.Invoice.create({
+        invoice_number: generateInvoiceNumber(),
         patient_id: patient.id,
+        patient_name: getPatientName(patient),
         provider_id: currentUser.email,
-        type: 'EATTEST',
+        type: invoiceType,
         payment_method: paymentMethod,
-        status: 'NOT_SENT',
-        oa_code: assurabilite?.oa_code || null,
-        total_amount: total * 100,
-        patient_contribution: (parseFloat(amountPaid) || 0) * 100,
-        insurance_contribution: (total - (parseFloat(amountPaid) || 0)) * 100,
-        invoice_date: new Date().toISOString().split('T')[0],
+        status,
+        oa_code: assurabilite?.oa_code || '',
+        oa_name: assurabilite?.oa_name || patient.mutuelle || '',
+        invoice_lines: toEmbeddedLines(lines),
+        subtotal: total,
+        vat_amount: 0,
+        total_amount: total,
+        amount_paid: paidCents,
+        amount_due: total - paidCents,
+        patient_contribution: patientShare,
+        insurance_contribution: insuranceShare,
+        invoice_date: today,
         created_by: currentUser.email
       });
 
-      // Create invoice lines
-      await Promise.all(acts.map(act => 
-        base44.entities.InvoiceLine.create({
-          invoice_id: invoice.id,
-          nomenclature_code: act.code,
-          nomenclature_label: act.label,
-          quantity: act.quantity,
-          unit_price: act.unitPrice,
-          amount: act.amount,
-          date_prestation: new Date().toISOString().split('T')[0]
-        })
-      ));
-
-      if (generateAttestation) {
-        toast.success(t('billing.invoiceCreatedAttest'));
-      } else {
-        toast.success(t('billing.invoiceSentSuccess'));
+      // La facture existe : à partir d'ici, un échec se signale sans inviter à la recréer.
+      try {
+        await createInvoiceLines(invoice.id, lines, today);
+        if (paidCents > 0) {
+          await base44.entities.Payment.create({
+            invoice_id: invoice.id,
+            patient_id: patient.id,
+            amount: paidCents,
+            payment_method: PAYMENT_METHODS[paymentMethod],
+            payment_date: today,
+            payment_type: paidCents >= total ? 'FULL' : 'PARTIAL',
+            created_by: currentUser.email
+          });
+        }
+      } catch (error) {
+        console.error('Billing detail error:', error);
+        toast.warning('Facture créée, mais son détail ou son paiement n\'a pas pu être enregistré entièrement.');
       }
-      
+
+      const messages = {
+        DRAFT: 'Brouillon enregistré',
+        NOT_SENT: 'Facture enregistrée, attestation à mettre en file d\'envoi depuis Facturation',
+        PENDING: 'Facture enregistrée et placée dans la file d\'envoi'
+      };
+      toast.success(messages[status], { description: invoice.invoice_number });
+
+      invalidateBilling(queryClient);
       onClose();
     } catch (error) {
       console.error('Billing error:', error);
-      toast.error(t('billing.invoiceSendError'));
+      toast.error('La facture n\'a pas pu être enregistrée', { description: error.message });
     } finally {
       setIsSending(false);
     }
@@ -188,7 +235,7 @@ export default function BillingModal({ patient, isOpen, onClose }) {
             <div>
               <h2 className="text-2xl font-bold">{t('billing.newBilling')}</h2>
               <p className="text-sm font-normal text-muted-foreground">
-                {patient.name?.[0]?.given?.join(' ')} {patient.name?.[0]?.family}
+                {getPatientName(patient, 'Patient')}
               </p>
             </div>
           </DialogTitle>
@@ -228,11 +275,11 @@ export default function BillingModal({ patient, isOpen, onClose }) {
                           <p className="font-medium">{act.label}</p>
                         </div>
                         <div className="flex items-center gap-4 mt-2 text-sm text-muted-foreground">
-                          <span>{t('billing.honorarium')}: {act.unitPrice.toFixed(2)}€</span>
+                          <span>{t('billing.honorarium')}: {formatCents(act.unitPrice)}</span>
                           <span>•</span>
-                          <span>{t('billing.reimbursed')}: {act.reimbursed.toFixed(2)}€</span>
+                          <span>{t('billing.reimbursed')}: {formatCents(act.reimbursed)}</span>
                           <span>•</span>
-                          <span>{t('billing.patientShare')}: {act.patient_share.toFixed(2)}€</span>
+                          <span>{t('billing.patientShare')}: {formatCents(act.patient_share)}</span>
                         </div>
                       </div>
                       <div className="flex items-center gap-3">
@@ -247,12 +294,13 @@ export default function BillingModal({ patient, isOpen, onClose }) {
                           />
                         </div>
                         <div className="text-right min-w-[80px]">
-                          <p className="text-xl font-bold text-blue-600">{act.amount.toFixed(2)}€</p>
+                          <p className="text-xl font-bold text-blue-600">{formatCents(act.amount)}</p>
                         </div>
                         <Button
                           variant="ghost"
                           size="icon"
                           onClick={() => handleRemoveAct(act.id)}
+                          aria-label={`Retirer l'acte ${act.code}`}
                           className="hover:bg-red-50 hover:text-red-600"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -269,7 +317,10 @@ export default function BillingModal({ patient, isOpen, onClose }) {
                   <div className="flex items-center justify-between">
                     <div>
                       <p className="text-sm text-muted-foreground mb-1">{t('billing.totalToBill')}</p>
-                      <p className="text-4xl font-bold text-blue-600">{total.toFixed(2)}€</p>
+                      <p className="text-4xl font-bold text-blue-600">{formatCents(total)}</p>
+                      <p className="text-sm text-muted-foreground mt-1">
+                        {t('billing.patientPaysLabel')} : {formatCents(patientShare)} • Part mutuelle : {formatCents(insuranceShare)}
+                      </p>
                     </div>
                     <CheckCircle2 className="w-12 h-12 text-blue-600" />
                   </div>
@@ -315,10 +366,12 @@ export default function BillingModal({ patient, isOpen, onClose }) {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <Label>{t('billing.patientAmountPaid')}</Label>
+                  <Label htmlFor="billing-amount-paid">{t('billing.patientAmountPaid')}</Label>
                   <Input
+                    id="billing-amount-paid"
                     type="number"
                     step="0.01"
+                    min="0"
                     value={amountPaid}
                     onChange={(e) => setAmountPaid(e.target.value)}
                     placeholder="0.00"
@@ -326,9 +379,9 @@ export default function BillingModal({ patient, isOpen, onClose }) {
                   />
                 </div>
                 <div>
-                  <Label>{t('billing.insuranceRemainder')}</Label>
+                  <Label>Reste à payer par le patient</Label>
                   <div className="h-12 px-4 rounded-md border bg-muted flex items-center justify-between">
-                    <span className="text-lg font-semibold">{remaining.toFixed(2)}€</span>
+                    <span className="text-lg font-semibold">{formatCents(remaining)}</span>
                     {remaining < 0 && (
                       <Badge variant="destructive">
                         <AlertCircle className="w-3 h-3 mr-1" />
@@ -358,13 +411,13 @@ export default function BillingModal({ patient, isOpen, onClose }) {
                 </div>
                 <div>
                   <Label>{t('billing.transactionType')}</Label>
-                  <Select defaultValue="EATTEST">
+                  <Select value={invoiceType} onValueChange={setInvoiceType}>
                     <SelectTrigger>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="EATTEST">eAttest (Tiers payant)</SelectItem>
-                      <SelectItem value="EFACT">eFact</SelectItem>
+                      <SelectItem value="EATTEST">eAttest (le patient avance les frais)</SelectItem>
+                      <SelectItem value="EFACT">eFact (tiers payant)</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -390,19 +443,25 @@ export default function BillingModal({ patient, isOpen, onClose }) {
         </div>
 
         {/* Actions footer */}
-        <div className="border-t pt-6 flex items-center justify-between bg-white">
+        <div className="border-t pt-6 flex flex-wrap items-center justify-between gap-3 bg-white">
           <Button variant="ghost" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
           
           <div className="flex gap-3">
-            <Button variant="outline" onClick={() => toast.info(t('billing.draft'))}>
+            <Button
+              variant="outline"
+              onClick={() => handleSave('DRAFT')}
+              disabled={isSending || acts.length === 0}
+              title="Enregistrer comme brouillon"
+            >
               <Save className="w-4 h-4 mr-2" />
               {t('actions.save')}
             </Button>
             <Button 
-              onClick={() => handleSend(true)} 
-              disabled={isSending || acts.length === 0}
+              onClick={() => handleSave('NOT_SENT')}
+              disabled={isSending || acts.length === 0 || (compatibilityValidation && !compatibilityValidation.isValid)}
+              title="Enregistre la facture sans la mettre en file d'envoi"
               size="lg"
               variant="outline"
               className="px-8"
@@ -415,7 +474,8 @@ export default function BillingModal({ patient, isOpen, onClose }) {
               {t('billing.withAttestation')}
             </Button>
             <Button 
-              onClick={() => handleSend(false)} 
+              onClick={() => handleSave('PENDING')}
+              title="Enregistre la facture et la place dans la file d'envoi"
               disabled={isSending || acts.length === 0 || (compatibilityValidation && !compatibilityValidation.isValid)}
               size="lg"
               className="bg-blue-600 hover:bg-blue-700 px-8"

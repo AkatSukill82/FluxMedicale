@@ -1,31 +1,25 @@
 import React from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Progress } from '@/components/ui/progress';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { format, formatDistanceToNow, differenceInDays, addDays, isPast, isFuture } from 'date-fns';
+import { format, differenceInDays, isFuture } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { 
   AlertTriangle, 
-  AlertCircle, 
   Calendar, 
   Pill, 
   Heart, 
   Activity,
-  Clock,
   FileText,
-  TrendingUp,
   ChevronRight,
   RefreshCw,
   Syringe,
   Stethoscope,
   CreditCard,
-  CheckCircle2,
-  XCircle,
-  Bell
+  CheckCircle2
 } from 'lucide-react';
 import { differenceInYears, isValid } from 'date-fns';
 import HubStatusCard from './HubStatusCard';

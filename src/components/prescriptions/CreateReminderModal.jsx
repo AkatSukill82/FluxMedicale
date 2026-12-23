@@ -22,22 +22,25 @@ import {
 import { Bell, Loader2, Pill } from 'lucide-react';
 import { toast } from 'sonner';
 import { addDays, format } from 'date-fns';
+import { getTreatmentEnd } from './drugSafety';
+import { getPatientFullName } from './prescriptionService';
 
 export default function CreateReminderModal({ prescription, patient, isOpen, onClose }) {
   const queryClient = useQueryClient();
   
-  // Calculer date suggérée (fin du traitement - 7 jours)
+  const today = format(new Date(), 'yyyy-MM-dd');
+  const medicationNames = [...new Set((prescription.medicaments || []).map(m => m.nom_produit).filter(Boolean))];
+
+  // Date suggérée : 7 jours avant la fin du traitement, jamais dans le passé
   const suggestRenewalDate = () => {
-    if (!prescription.medicaments?.length) return format(addDays(new Date(), 7), 'yyyy-MM-dd');
-    const firstMed = prescription.medicaments[0];
-    const days = parseInt(firstMed.duree_traitement) || 30;
-    const startDate = new Date(prescription.date_prescription);
-    return format(addDays(startDate, days - 7), 'yyyy-MM-dd');
+    const end = getTreatmentEnd(prescription);
+    const suggested = format(end ? addDays(end, -7) : addDays(new Date(), 7), 'yyyy-MM-dd');
+    return suggested < today ? today : suggested;
   };
 
   const [formData, setFormData] = useState({
     type: 'renewal',
-    medication_name: prescription.medicaments?.[0]?.nom_produit || '',
+    medication_name: medicationNames[0] || '',
     reminder_date: suggestRenewalDate(),
     reminder_time: '09:00',
     frequency: 'once',
@@ -50,7 +53,7 @@ export default function CreateReminderModal({ prescription, patient, isOpen, onC
   });
 
   const createMutation = useMutation({
-    mutationFn: () => base44.entities.PrescriptionReminder.create({
+    mutationFn: async () => base44.entities.PrescriptionReminder.create({
       patient_id: prescription.patient_id,
       prescription_id: prescription.id,
       type: formData.type,
@@ -60,7 +63,7 @@ export default function CreateReminderModal({ prescription, patient, isOpen, onC
       frequency: formData.frequency,
       notes: formData.notes,
       status: 'active',
-      medecin_email: currentUser?.email
+      medecin_email: currentUser?.email || (await base44.auth.me()).email
     }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['allPrescriptionReminders'] });
@@ -73,12 +76,22 @@ export default function CreateReminderModal({ prescription, patient, isOpen, onC
     }
   });
 
-  const patientName = patient ? 
-    `${patient.name?.[0]?.given?.[0] || ''} ${patient.name?.[0]?.family || ''}`.trim() : 
-    'Patient';
+  const patientName = getPatientFullName(patient);
+
+  const handleSubmit = () => {
+    if (!formData.medication_name) {
+      toast.error('Sélectionnez le médicament concerné');
+      return;
+    }
+    if (!formData.reminder_date || formData.reminder_date < today) {
+      toast.error("La date du rappel doit être aujourd'hui ou plus tard");
+      return;
+    }
+    createMutation.mutate();
+  };
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
+    <Dialog open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -115,11 +128,11 @@ export default function CreateReminderModal({ prescription, patient, isOpen, onC
                 <SelectValue placeholder="Sélectionner..." />
               </SelectTrigger>
               <SelectContent>
-                {prescription.medicaments?.map((med, idx) => (
-                  <SelectItem key={idx} value={med.nom_produit}>
+                {medicationNames.map((name) => (
+                  <SelectItem key={name} value={name}>
                     <span className="flex items-center gap-2">
                       <Pill className="w-4 h-4" />
-                      {med.nom_produit}
+                      {name}
                     </span>
                   </SelectItem>
                 ))}
@@ -132,6 +145,7 @@ export default function CreateReminderModal({ prescription, patient, isOpen, onC
               <Label>Date du rappel</Label>
               <Input
                 type="date"
+                min={today}
                 value={formData.reminder_date}
                 onChange={(e) => setFormData({ ...formData, reminder_date: e.target.value })}
               />
@@ -174,7 +188,7 @@ export default function CreateReminderModal({ prescription, patient, isOpen, onC
 
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Annuler</Button>
-          <Button onClick={() => createMutation.mutate()} disabled={createMutation.isPending}>
+          <Button onClick={handleSubmit} disabled={createMutation.isPending}>
             {createMutation.isPending ? (
               <Loader2 className="w-4 h-4 mr-2 animate-spin" />
             ) : (

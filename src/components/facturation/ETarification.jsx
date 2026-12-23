@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Loader2, RefreshCw, CheckCircle, AlertTriangle, Shield } from 'lucide-react';
 import { toast } from 'sonner';
+import IntegrationStatusBanner from '@/components/integrations/IntegrationStatusBanner';
 
 /**
  * eTarification — Simulates MyCareNet eTar service.
@@ -30,6 +31,9 @@ export default function ETarification({ patient, codes, onTariffResult, isConven
   const [isChecking, setIsChecking] = useState(false);
   const [tariffResults, setTariffResults] = useState(null);
   const [patientRights, setPatientRights] = useState(null);
+  // Le parent remplace les prix par le résultat : sans mémoriser les prix de
+  // départ, « Revérifier » cumulerait les suppléments et majorations.
+  const basePrices = useRef(new Map());
 
   const getNISS = () => {
     return patient?.identifier?.find(id => id.system?.includes('ssin'))?.value || '';
@@ -51,7 +55,7 @@ export default function ETarification({ patient, codes, onTariffResult, isConven
       const assurabilite = assurabiliteRecords?.[0];
 
       // Determine special rights
-      const specialRights = assurabilite?.special_rights || [];
+      const specialRights = Array.isArray(assurabilite?.special_rights) ? assurabilite.special_rights : [];
       const isBIM = specialRights.includes('BIM') || specialRights.includes('OMNIO');
       const hasDMG = specialRights.includes('DMG');
       const isMAF = specialRights.includes('MAF');
@@ -88,8 +92,14 @@ export default function ETarification({ patient, codes, onTariffResult, isConven
       // In a real MyCareNet integration, this would be a network call.
       // Here we simulate based on local nomenclature data + patient rights.
       const results = codes.map(code => {
-        const baseHonorarium = code.original_honorarium || code.honorarium || 0;
-        const baseReimbursed = code.reimbursed || 0;
+        const known = basePrices.current.get(code.id);
+        const alreadyApplied = known
+          && known.adjustedHonorarium === (code.original_honorarium ?? code.honorarium)
+          && known.adjustedReimbursement === code.reimbursed;
+        const baseHonorarium = alreadyApplied
+          ? known.baseHonorarium
+          : (code.original_honorarium ?? code.honorarium ?? 0);
+        const baseReimbursed = alreadyApplied ? known.baseReimbursed : (code.reimbursed || 0);
 
         let adjustedHonorarium = baseHonorarium;
         let adjustedReimbursement = baseReimbursed;
@@ -115,7 +125,11 @@ export default function ETarification({ patient, codes, onTariffResult, isConven
           adjustedReimbursement = adjustedHonorarium;
         }
 
-        const adjustedPatientShare = Math.max(0, adjustedHonorarium - adjustedReimbursement);
+        adjustedReimbursement = Math.min(adjustedReimbursement, adjustedHonorarium);
+        const adjustedPatientShare = adjustedHonorarium - adjustedReimbursement;
+        basePrices.current.set(code.id, {
+          baseHonorarium, baseReimbursed, adjustedHonorarium, adjustedReimbursement
+        });
 
         return {
           code: code.code,
@@ -140,7 +154,7 @@ export default function ETarification({ patient, codes, onTariffResult, isConven
         onTariffResult(results);
       }
 
-      toast.success('Tarification vérifiée avec succès');
+      toast.success('Tarifs calculés à partir du dossier (simulation, mutuelle non interrogée)');
     } catch (err) {
       console.error('eTarification error:', err);
       toast.error('Erreur lors de la vérification tarifaire');
@@ -160,6 +174,7 @@ export default function ETarification({ patient, codes, onTariffResult, isConven
         <div className="flex items-center gap-2">
           <Shield className="w-5 h-5 text-blue-600" />
           <span className="font-semibold text-sm">eTarification MyCareNet</span>
+          <IntegrationStatusBanner service="myCareNet" compact />
         </div>
         <Button
           size="sm"
@@ -231,7 +246,7 @@ export default function ETarification({ patient, codes, onTariffResult, isConven
 
       {!tariffResults && codes?.length > 0 && (
         <p className="text-xs text-slate-500">
-          Cliquez sur "Vérifier tarif" pour interroger la mutuelle et obtenir le tarif exact pour ce patient.
+          « Vérifier tarif » estime le tarif à partir de la nomenclature et des droits encodés pour ce patient.
         </p>
       )}
     </div>

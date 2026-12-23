@@ -1,3 +1,4 @@
+import { base44 } from '@/api/base44Client';
 import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -18,9 +19,6 @@ import {
   Send
 } from 'lucide-react';
 import { useMyCareNet } from '../facturation/useMyCareNet';
-import { Assurabilite } from '@/entities/Assurabilite';
-import { Invoice } from '@/entities/Invoice';
-import { InvoiceLine } from '@/entities/InvoiceLine';
 
 export default function InlineFacturation({ patient, consultation, currentUser }) {
   const [assurabilite, setAssurabilite] = useState(null);
@@ -40,7 +38,7 @@ export default function InlineFacturation({ patient, consultation, currentUser }
     setIsCheckingAssurability(true);
     try {
       // Chercher l'assurabilité en cache
-      const cached = await Assurabilite.filter({ patient_id: patient.id }, '-last_checked_at', 1);
+      const cached = await base44.entities.Assurabilite.filter({ patient_id: patient.id }, '-last_checked_at', 1);
       
       if (cached.length > 0) {
         setAssurabilite(cached[0]);
@@ -70,11 +68,11 @@ export default function InlineFacturation({ patient, consultation, currentUser }
         transaction_id: `ASSU-${Date.now()}`
       };
 
-      const existing = await Assurabilite.filter({ patient_id: patient.id }, '-id', 1);
+      const existing = await base44.entities.Assurabilite.filter({ patient_id: patient.id }, '-id', 1);
       if (existing.length > 0) {
-        await Assurabilite.update(existing[0].id, assurabiliteData);
+        await base44.entities.Assurabilite.update(existing[0].id, assurabiliteData);
       } else {
-        await Assurabilite.create(assurabiliteData);
+        await base44.entities.Assurabilite.create(assurabiliteData);
       }
 
       setAssurabilite(assurabiliteData);
@@ -120,7 +118,7 @@ export default function InlineFacturation({ patient, consultation, currentUser }
     const invoiceType = assurabilite?.tiers_payant_allowed ? 'EFACT' : 'EATTEST';
 
     // Créer la facture
-    const invoice = await Invoice.create({
+    const invoice = await base44.entities.Invoice.create({
       patient_id: patient.id,
       provider_id: currentUser.numero_inami,
       type: invoiceType,
@@ -135,7 +133,7 @@ export default function InlineFacturation({ patient, consultation, currentUser }
     // Créer les lignes de facture
     for (const line of nomenclatureCodes) {
       if (line.code) {
-        await InvoiceLine.create({
+        await base44.entities.InvoiceLine.create({
           invoice_id: invoice.id,
           nomenclature_code: line.code,
           nomenclature_label: line.label || '',
@@ -156,13 +154,13 @@ export default function InlineFacturation({ patient, consultation, currentUser }
     });
 
     if (result.status === 'ACCEPTED') {
-      await Invoice.update(invoice.id, {
+      await base44.entities.Invoice.update(invoice.id, {
         status: 'ACCEPTED',
         transaction_id: result.transaction_id
       });
       alert('Facturation acceptée !');
     } else {
-      await Invoice.update(invoice.id, {
+      await base44.entities.Invoice.update(invoice.id, {
         status: 'REJECTED',
         oa_error_code: result.message
       });

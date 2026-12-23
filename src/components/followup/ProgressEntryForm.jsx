@@ -9,6 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Loader2, TrendingUp } from 'lucide-react';
 import { toast } from 'sonner';
+import { format } from 'date-fns';
 
 const ENTRY_TYPES = [
   { value: 'measurement', label: 'Mesure / Valeur' },
@@ -32,7 +33,7 @@ export default function ProgressEntryForm({ isOpen, onClose, plan }) {
 
   const [formData, setFormData] = useState({
     type: 'measurement',
-    date: new Date().toISOString().split('T')[0],
+    date: format(new Date(), 'yyyy-MM-dd'),
     objective_id: '',
     numeric_value: '',
     unit: '',
@@ -44,18 +45,25 @@ export default function ProgressEntryForm({ isOpen, onClose, plan }) {
   const saveMutation = useMutation({
     mutationFn: async (data) => {
       const currentUser = await base44.auth.me();
+      const isMeasurement = data.type === 'measurement' && data.numeric_value !== '';
+      // N'envoyer que les champs remplis : une humeur vide est refusée (enum)
       await base44.entities.TreatmentProgress.create({
         plan_id: plan.id,
         patient_id: plan.patient_id,
-        ...data,
-        numeric_value: data.numeric_value ? Number(data.numeric_value) : null,
-        adherence_score: data.adherence_score ? Number(data.adherence_score) : null,
+        type: data.type,
+        date: data.date,
+        ...(data.objective_id && { objective_id: data.objective_id }),
+        ...(isMeasurement && { numeric_value: Number(data.numeric_value) }),
+        ...(isMeasurement && data.unit && { unit: data.unit }),
+        ...(data.notes.trim() && { notes: data.notes.trim() }),
+        ...(data.mood && { mood: data.mood }),
+        ...(data.adherence_score !== '' && { adherence_score: Number(data.adherence_score) }),
         reported_by: 'medecin',
         medecin_email: currentUser.email
       });
 
       // Si lié à un objectif, mettre à jour la valeur actuelle
-      if (data.objective_id && data.numeric_value) {
+      if (data.objective_id && isMeasurement) {
         const updatedObjectives = plan.objectives.map(obj => {
           if (obj.id === data.objective_id) {
             return { ...obj, current_value: data.numeric_value };
@@ -78,6 +86,14 @@ export default function ProgressEntryForm({ isOpen, onClose, plan }) {
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (!formData.date) {
+      toast.error('Indiquez une date');
+      return;
+    }
+    if (formData.type === 'measurement' && formData.numeric_value === '') {
+      toast.error('Indiquez la valeur mesurée');
+      return;
+    }
     saveMutation.mutate(formData);
   };
 
@@ -120,13 +136,13 @@ export default function ProgressEntryForm({ isOpen, onClose, plan }) {
           {plan.objectives?.length > 0 && (
             <div className="space-y-2">
               <Label>Objectif concerné (optionnel)</Label>
-              <Select value={formData.objective_id} onValueChange={(v) => setFormData({ ...formData, objective_id: v })}>
+              <Select value={formData.objective_id || 'none'} onValueChange={(v) => setFormData({ ...formData, objective_id: v === 'none' ? '' : v })}>
                 <SelectTrigger>
                   <SelectValue placeholder="Sélectionner..." />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={null}>Aucun</SelectItem>
-                  {plan.objectives.map(obj => (
+                  <SelectItem value="none">Aucun</SelectItem>
+                  {plan.objectives.filter(obj => obj.id).map(obj => (
                     <SelectItem key={obj.id} value={obj.id}>{obj.title}</SelectItem>
                   ))}
                 </SelectContent>

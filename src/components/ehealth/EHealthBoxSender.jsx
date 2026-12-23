@@ -1,11 +1,10 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
   Mail,
@@ -13,11 +12,15 @@ import {
   Loader2,
   CheckCircle,
   AlertCircle,
-  FileText,
-  Lock,
-  Shield
+  FileText
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { isSimulated } from '@/lib/integrationStatus';
+import IntegrationStatusBanner from '@/components/integrations/IntegrationStatusBanner';
+import { recordAudit } from '@/lib/auditLog';
+import { handleError } from '../utils/ErrorHandler';
+import { getPatientDisplayName } from '../agenda/agendaUtils';
+import { construireMessageSortant, normaliserInami, nouvelIdSortant } from './ehealthBoxUtils';
 
 export default function EHealthBoxSender({ 
   document, 
@@ -31,10 +34,13 @@ export default function EHealthBoxSender({
   const [priority, setPriority] = useState('NORMAL');
   const [isSending, setIsSending] = useState(false);
   const [sendStatus, setSendStatus] = useState(null);
+  const messageCree = useRef(null); // évite un second message si une étape suivante échoue
+  const simulation = isSimulated('ehealthBox');
+  const nihii = normaliserInami(recipientNIHII);
 
   const handleSendToEHealthBox = async () => {
-    if (!recipientNIHII || !recipientName) {
-      toast.error('Veuillez renseigner le destinataire');
+    if (!nihii || !recipientName.trim()) {
+      toast.error('Veuillez renseigner un numéro INAMI valide et le nom du destinataire');
       return;
     }
 
@@ -45,37 +51,35 @@ export default function EHealthBoxSender({
       const user = await base44.auth.me();
 
       // 1. Créer le message eHealthBox
-      const ehealthMessage = await base44.entities.EHealthBoxMessage.create({
-        message_id: `FLUX_${Date.now()}_${Math.random().toString(36).substring(7)}`,
-        sender_nihii: user.numero_inami || '12345678901',
-        sender_name: user.full_name,
-        recipient_nihii: recipientNIHII,
-        recipient_name: recipientName,
-        subject: `Document médical - ${document.title}`,
-        content: message || `Document médical concernant ${patient.name?.[0]?.family || 'le patient'}`,
-        message_type: document.type || 'DOCUMENT',
-        priority: priority,
-        status: 'SENT',
-        sent_date: new Date().toISOString(),
-        patient_niss: patient.identifier?.find(id => id.system.includes('ssin'))?.value,
-        assigned_to_patient_id: patient.id,
-        attachments: [{
-          filename: `${document.title}.pdf`,
-          file_url: document.file_ref_pdf || '#',
-          file_size: 0,
-          mime_type: 'application/pdf'
-        }]
-      });
+      if (!messageCree.current) {
+        messageCree.current = await base44.entities.EHealthBoxMessage.create(construireMessageSortant({
+          messageId: nouvelIdSortant(),
+          user,
+          patient,
+          destinataire: { nihii, nom: recipientName.trim() },
+          sujet: `Document médical - ${document.title}`,
+          contenu: message,
+          type: document.type === 'LETTER' ? 'REFERRAL' : 'OTHER',
+          priorite: priority,
+          piecesJointes: document.file_ref_pdf
+            ? [{ filename: `${document.title}.pdf`, content_type: 'application/pdf', file_url: document.file_ref_pdf }]
+            : []
+        }));
+        await recordAudit({
+          user_email: user.email,
+          action: 'EHEALTHBOX_SEND',
+          target_entity: 'EHealthBoxMessage',
+          target_id: messageCree.current.id,
+          details: `Document « ${document.title} » pour ${recipientName.trim()} (INAMI ${nihii})${simulation ? ' - envoi simulé' : ''}`,
+          timestamp: new Date().toISOString()
+        });
+      }
 
-      // 2. Mettre à jour le document
+      // 2. Mettre à jour le document. Tant que l'envoi est simulé, il n'est pas marqué
+      // « envoyé » : le destinataire n'a rien reçu.
       await base44.entities.Document.update(document.id, {
-        status: 'SENT',
-        sent_via: 'EHEALTHBOX',
-        sent_at: new Date().toISOString(),
-        recipient: {
-          nihii: recipientNIHII,
-          name: recipientName
-        }
+        recipient: { nihii, name: recipientName.trim() },
+        ...(!simulation && { status: 'SENT', sent_via: 'EHEALTHBOX', sent_at: new Date().toISOString() })
       });
 
       // 3. Créer un événement timeline
@@ -83,26 +87,26 @@ export default function EHealthBoxSender({
         patient_id: patient.id,
         event_type: 'DOCUMENT',
         event_date: new Date().toISOString(),
-        title: `Document envoyé via eHealthBox`,
-        description: `${document.title} envoyé à Dr. ${recipientName} (NIHII: ${recipientNIHII})`,
+        title: simulation ? 'Envoi eHealthBox simulé (non transmis)' : 'Document envoyé via eHealthBox',
+        description: `${document.title} - destinataire : ${recipientName.trim()} (INAMI ${nihii})`,
         source: 'FluxMed',
         source_id: document.id,
-        provider: user.email,
-        created_by: user.email
+        provider: user.email
       });
 
       setSendStatus('success');
-      toast.success('Document envoyé via eHealthBox avec succès');
+      if (simulation) toast.info('Enregistré localement (envoi simulé) : le destinataire n\'a rien reçu.');
+      else toast.success('Document envoyé via eHealthBox');
 
       setTimeout(() => {
-        if (onSent) onSent();
+        // onSent signifie « document envoyé » pour l'appelant : pas en simulation.
+        if (!simulation && onSent) onSent();
         if (onClose) onClose();
       }, 2000);
 
     } catch (error) {
-      console.error('Erreur envoi eHealthBox:', error);
       setSendStatus('error');
-      toast.error('Erreur lors de l\'envoi via eHealthBox');
+      handleError(error, 'Envoi eHealthBox');
     } finally {
       setIsSending(false);
     }
@@ -113,7 +117,7 @@ export default function EHealthBoxSender({
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Mail className="w-5 h-5 text-blue-600" />
-          Envoi sécurisé via eHealthBox
+          Envoi via eHealthBox
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -121,45 +125,36 @@ export default function EHealthBoxSender({
         <Alert>
           <FileText className="w-4 h-4" />
           <AlertDescription>
-            <strong>Document:</strong> {document.title}
+            <strong>Document :</strong> {document.title}
             <br />
-            <strong>Patient:</strong> {patient.name?.[0]?.given?.join(' ')} {patient.name?.[0]?.family}
+            <strong>Patient :</strong> {getPatientDisplayName(patient) || 'Patient sans nom'}
           </AlertDescription>
         </Alert>
 
-        {/* Sécurité */}
-        <Alert className="border-green-200 bg-green-50">
-          <Shield className="w-4 h-4 text-green-600" />
-          <AlertDescription className="text-green-800">
-            <div className="flex items-center gap-2">
-              <Lock className="w-3 h-3" />
-              <span className="font-semibold">Communication sécurisée eHealthBox</span>
-            </div>
-            <p className="text-xs mt-1">
-              Conforme aux normes belges de sécurité des données de santé
-            </p>
-          </AlertDescription>
-        </Alert>
+        <IntegrationStatusBanner service="ehealthBox" />
 
         {/* Formulaire destinataire */}
         <div className="space-y-4">
           <div>
-            <Label>N° INAMI/NIHII du destinataire *</Label>
+            <Label htmlFor="ehbox-nihii">N° INAMI/NIHII du destinataire *</Label>
             <Input
+              id="ehbox-nihii"
               value={recipientNIHII}
               onChange={(e) => setRecipientNIHII(e.target.value)}
-              placeholder="12345678901"
-              maxLength={11}
+              placeholder="1-12345-67-890"
+              maxLength={14}
               className="font-mono"
+              aria-invalid={!!recipientNIHII && !nihii}
             />
-            <p className="text-xs text-slate-500 mt-1">
-              Numéro INAMI à 11 chiffres du médecin ou établissement destinataire
+            <p className={`text-xs mt-1 ${recipientNIHII && !nihii ? 'text-red-600' : 'text-slate-500'}`}>
+              11 chiffres pour un prestataire, 8 pour un établissement
             </p>
           </div>
 
           <div>
-            <Label>Nom du destinataire *</Label>
+            <Label htmlFor="ehbox-nom">Nom du destinataire *</Label>
             <Input
+              id="ehbox-nom"
               value={recipientName}
               onChange={(e) => setRecipientName(e.target.value)}
               placeholder="Dr. Dupont"
@@ -167,8 +162,9 @@ export default function EHealthBoxSender({
           </div>
 
           <div>
-            <Label>Message (optionnel)</Label>
+            <Label htmlFor="ehbox-message">Message (optionnel)</Label>
             <Textarea
+              id="ehbox-message"
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               placeholder="Message d'accompagnement..."
@@ -199,10 +195,12 @@ export default function EHealthBoxSender({
 
         {/* Status */}
         {sendStatus === 'success' && (
-          <Alert className="border-green-200 bg-green-50">
-            <CheckCircle className="w-4 h-4 text-green-600" />
-            <AlertDescription className="text-green-800">
-              Document envoyé avec succès via eHealthBox
+          <Alert className={simulation ? 'border-orange-200 bg-orange-50' : 'border-green-200 bg-green-50'}>
+            <CheckCircle className={`w-4 h-4 ${simulation ? 'text-orange-600' : 'text-green-600'}`} />
+            <AlertDescription className={simulation ? 'text-orange-900' : 'text-green-800'}>
+              {simulation
+                ? 'Enregistré localement (envoi simulé). Transmettez le document par un autre moyen.'
+                : 'Document envoyé via eHealthBox'}
             </AlertDescription>
           </Alert>
         )}
@@ -211,7 +209,7 @@ export default function EHealthBoxSender({
           <Alert className="border-red-200 bg-red-50">
             <AlertCircle className="w-4 h-4 text-red-600" />
             <AlertDescription className="text-red-800">
-              Erreur lors de l'envoi. Vérifiez le N° INAMI du destinataire.
+              L'enregistrement a échoué. Réessayez.
             </AlertDescription>
           </Alert>
         )}
@@ -223,18 +221,18 @@ export default function EHealthBoxSender({
           </Button>
           <Button
             onClick={handleSendToEHealthBox}
-            disabled={isSending || !recipientNIHII || !recipientName}
+            disabled={isSending || sendStatus === 'success' || !nihii || !recipientName.trim()}
             className="bg-blue-600 hover:bg-blue-700"
           >
             {isSending ? (
               <>
                 <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                Envoi en cours...
+                Enregistrement...
               </>
             ) : (
               <>
                 <Send className="w-4 h-4 mr-2" />
-                Envoyer via eHealthBox
+                {simulation ? 'Enregistrer (envoi simulé)' : 'Envoyer via eHealthBox'}
               </>
             )}
           </Button>

@@ -6,7 +6,6 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
   Mic,
-  MicOff,
   Square,
   Loader2,
   Wand2,

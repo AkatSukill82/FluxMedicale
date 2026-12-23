@@ -18,6 +18,11 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 
+const TEMPLATE_FIELDS = [
+  'cabinet_name', 'logo_url', 'header_text', 'address', 'phone', 'email',
+  'inami_number', 'footer_text', 'primary_color', 'show_qr_code', 'signature_url'
+];
+
 export default function PrescriptionTemplateSettings({ onClose }) {
   const queryClient = useQueryClient();
   const [isUploading, setIsUploading] = useState(false);
@@ -53,18 +58,23 @@ export default function PrescriptionTemplateSettings({ onClose }) {
 
   const saveMutation = useMutation({
     mutationFn: async (data) => {
+      // Uniquement les champs du modèle : ni id, ni dates système
+      const fields = Object.fromEntries(
+        TEMPLATE_FIELDS
+          .filter(key => data[key] !== undefined && data[key] !== null)
+          // Une chaîne vide n'est ni une adresse e-mail ni une URL valide pour le schéma
+          .filter(key => data[key] !== '' || !['email', 'logo_url', 'signature_url'].includes(key))
+          .map(key => [key, data[key]])
+      );
       if (template?.id) {
-        await base44.entities.PrescriptionTemplate.update(template.id, data);
+        await base44.entities.PrescriptionTemplate.update(template.id, fields);
       } else {
-        await base44.entities.PrescriptionTemplate.create({
-          ...data,
-          medecin_email: currentUser.email
-        });
+        await base44.entities.PrescriptionTemplate.create({ ...fields, medecin_email: currentUser.email });
       }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['prescriptionTemplate'] });
-      toast.success('Template sauvegardé');
+      toast.success('Modèle sauvegardé');
       onClose?.();
     },
     onError: () => {
@@ -79,10 +89,10 @@ export default function PrescriptionTemplateSettings({ onClose }) {
     setIsUploading(true);
     try {
       const { file_url } = await base44.integrations.Core.UploadFile({ file });
-      setFormData({ ...formData, logo_url: file_url });
+      setFormData(prev => ({ ...prev, logo_url: file_url }));
       toast.success('Logo uploadé');
     } catch (error) {
-      toast.error('Erreur upload');
+      toast.error("Le fichier n'a pas pu être envoyé");
     } finally {
       setIsUploading(false);
     }
@@ -95,10 +105,10 @@ export default function PrescriptionTemplateSettings({ onClose }) {
     setIsUploading(true);
     try {
       const { file_url } = await base44.integrations.Core.UploadFile({ file });
-      setFormData({ ...formData, signature_url: file_url });
+      setFormData(prev => ({ ...prev, signature_url: file_url }));
       toast.success('Signature uploadée');
     } catch (error) {
-      toast.error('Erreur upload');
+      toast.error("Le fichier n'a pas pu être envoyé");
     } finally {
       setIsUploading(false);
     }
@@ -117,7 +127,7 @@ export default function PrescriptionTemplateSettings({ onClose }) {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Settings className="w-5 h-5" />
-          Personnaliser le template de prescription
+          Personnaliser le modèle d'ordonnance
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-6">
@@ -304,7 +314,7 @@ export default function PrescriptionTemplateSettings({ onClose }) {
           </Button>
           <Button 
             onClick={() => saveMutation.mutate(formData)}
-            disabled={saveMutation.isPending}
+            disabled={saveMutation.isPending || isUploading || !currentUser?.email}
           >
             {saveMutation.isPending ? (
               <Loader2 className="w-4 h-4 mr-2 animate-spin" />

@@ -1,17 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
-import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-// Tabs no longer used in patient record view
+import { Input } from '@/components/ui/input';
 import { 
   ArrowLeft, 
-  X, 
   CreditCard,
   Pill,
   FileText,
-  Globe,
   Shield,
   UserPlus,
   Stethoscope,
@@ -24,13 +20,13 @@ import {
   Tablets,
   RefreshCw,
   User,
-  Network
+  Network,
+  Search
 } from 'lucide-react';
 import { differenceInYears } from 'date-fns';
 import { useI18n } from '../components/i18n/i18nContext';
 import { createPageUrl } from '@/utils';
 import { useEIDReader } from '../components/eid/useEIDReader';
-import { toast } from 'sonner';
 import { usePermissions, PERMISSIONS } from '../components/auth/RBACGuard';
 import { useOfflinePatients, useOfflinePatient } from '../components/offline/useOfflineData';
 import OfflineBanner from '../components/offline/OfflineBanner';
@@ -42,7 +38,6 @@ import HubsTab from '../components/patients/tabs/HubsTab';
 import FacturationTab from '../components/patients/tabs/FacturationTab';
 import DocumentsTab from '../components/patients/tabs/DocumentsTab';
 import MedicalHistory from '../components/patients/MedicalHistory';
-import PatientNotifications from '../components/patients/PatientNotifications';
 import SecureDocuments from '../components/patients/SecureDocuments';
 import ProtocolesTab from '../components/patients/tabs/ProtocolesTab';
 import ChapitreIVTab from '../components/patients/tabs/ChapitreIVTab';
@@ -61,6 +56,29 @@ import LabResultsManager from '@/components/lab/LabResultsManager';
 import MedicamentsPanel from '@/components/medications/MedicamentsPanel';
 import FollowUpDashboard from '@/components/followup/FollowUpDashboard';
 
+const LIST_STEP = 100;
+const SEARCH_LIMIT = 1000;
+
+/** Nom officiel, à défaut le premier nom enregistré. */
+const getName = (patient) => patient?.name?.find(n => n.use === 'official') || patient?.name?.[0] || {};
+const getFullName = (patient) => {
+  const name = getName(patient);
+  return [...(name.given || []), name.family].filter(Boolean).join(' ') || 'Patient sans nom';
+};
+const getInitials = (patient) => {
+  const name = getName(patient);
+  return `${name.given?.[0]?.[0] || ''}${name.family?.[0] || ''}`;
+};
+const getNISS = (patient) => patient?.identifier?.find(id => /ssin/i.test(id.system || ''))?.value || '';
+const getAge = (patient) => {
+  const birthDate = patient?.birthDate ? new Date(patient.birthDate) : null;
+  return birthDate && !isNaN(birthDate.getTime()) ? differenceInYears(new Date(), birthDate) : null;
+};
+/** Noms d'onglets utilisés par les liens des notifications. */
+const TAB_ALIASES = { prescriptions: 'medicaments', vaccinations: 'history' };
+const GENDER_LABELS = { male: 'M', female: 'F', other: 'X' };
+const normalize = (text) => String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
 export default function Patients() {
   const { t } = useI18n();
   const navigate = useNavigate();
@@ -68,6 +86,7 @@ export default function Patients() {
   
   const urlParams = new URLSearchParams(location.search);
   const patientId = urlParams.get('patient');
+  const requestedTab = urlParams.get('tab');
   
   const [currentUser, setCurrentUser] = React.useState(null);
   const permissions = usePermissions(currentUser);
@@ -92,27 +111,50 @@ export default function Patients() {
   const [showDocumentGenerator, setShowDocumentGenerator] = useState(false);
   const [showNewPatientDialog, setShowNewPatientDialog] = useState(false);
   
-  const { readEID, isReading } = useEIDReader();
+  const [search, setSearch] = useState(() => urlParams.get('search') || '');
+  const [listLimit, setListLimit] = useState(LIST_STEP);
+
+  const { readEID } = useEIDReader();
+
+  // Chaque dossier s'ouvre sur l'onglet demandé ou le premier, sans fenêtre du précédent.
+  useEffect(() => {
+    setActiveTab(TAB_ALIASES[requestedTab] || requestedTab || 'consultation');
+    setShowQuickBilling(false);
+    setShowQuickPrescription(false);
+    setShowQuickVaccination(false);
+    setShowBillingModal(false);
+    setShowDocumentGenerator(false);
+    setShowSumehrEditor(false);
+  }, [patientId, requestedTab]);
+
+  const canBill = permissions.hasPermission(PERMISSIONS.CREATE_INVOICES);
+  const canPrescribe = permissions.hasPermission(PERMISSIONS.CREATE_PRESCRIPTIONS);
+  const canVaccinate = permissions.hasPermission(PERMISSIONS.EDIT_MEDICAL_DATA);
+  const canCreatePatient = permissions.hasPermission(PERMISSIONS.CREATE_PATIENTS);
 
   const { data: patient, isLoading } = useOfflinePatient(patientId);
 
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if (e.altKey) {
+      // AltGr (Ctrl+Alt sous Windows) sert à taper €, @… : ce n'est pas un raccourci.
+      if (e.altKey && !e.ctrlKey && !e.metaKey) {
         switch(e.key.toLowerCase()) {
           case 'e':
             e.preventDefault();
             handleReadEID();
             break;
           case 'f':
+            if (!patientId || !canBill) return;
             e.preventDefault();
             setShowQuickBilling(true);
             break;
           case 'p':
+            if (!patientId || !canPrescribe) return;
             e.preventDefault();
             setShowQuickPrescription(true);
             break;
           case 'v':
+            if (!patientId || !canVaccinate) return;
             e.preventDefault();
             setShowQuickVaccination(true);
             break;
@@ -124,7 +166,7 @@ export default function Patients() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [patientId]);
+  });
 
   const handleReadEID = async () => {
     const result = await readEID();
@@ -138,13 +180,16 @@ export default function Patients() {
     navigate(createPageUrl('Dashboard'));
   };
 
-  // Chargement paginé : 100 patients max pour ne pas bloquer l'interface
-  const { data: allPatientsRaw = [], isLoading: isLoadingList } = useOfflinePatients('-created_date', 100);
+  // Les plus récents d'abord ; une recherche élargit le chargement.
+  const effectiveLimit = search.trim() ? Math.max(SEARCH_LIMIT, listLimit) : listLimit;
+  const { data: allPatientsRaw = [], isLoading: isLoadingList, isError: isListError, refetch } =
+    useOfflinePatients('-created_date', effectiveLimit);
+  const mayHaveMore = allPatientsRaw.length >= effectiveLimit;
 
   const allPatients = React.useMemo(() => {
     return [...allPatientsRaw].sort((a, b) => {
-      const nameA = a.name?.find(n => n.use === 'official') || a.name?.[0] || {};
-      const nameB = b.name?.find(n => n.use === 'official') || b.name?.[0] || {};
+      const nameA = getName(a);
+      const nameB = getName(b);
       const familyA = (nameA.family || '').toLowerCase();
       const familyB = (nameB.family || '').toLowerCase();
       if (familyA !== familyB) return familyA.localeCompare(familyB, 'fr');
@@ -154,6 +199,17 @@ export default function Patients() {
     });
   }, [allPatientsRaw]);
 
+  const visiblePatients = React.useMemo(() => {
+    const words = normalize(search).split(/\s+/).filter(Boolean);
+    if (words.length === 0) return allPatients;
+    const digits = search.replace(/[\s.-]/g, '');
+    return allPatients.filter(p => {
+      const haystack = normalize(`${getFullName(p)} ${p.birthDate || ''}`);
+      return words.every(w => haystack.includes(w))
+        || (/^\d{4,}$/.test(digits) && getNISS(p).replace(/\D/g, '').includes(digits));
+    });
+  }, [allPatients, search]);
+
   if (!patientId) {
     return (
       <div className="p-6 space-y-5">
@@ -161,35 +217,56 @@ export default function Patients() {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <h2 className="text-lg font-medium">{t('patient.allPatients')}</h2>
-            <span className="text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded-full">{allPatients.length}</span>
+            <span className="text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded-full">{visiblePatients.length}{mayHaveMore && '+'}</span>
           </div>
           <div className="flex items-center gap-2">
-            <EIDReaderButton
+            {canCreatePatient && <EIDReaderButton
               onPatientFound={(p) => navigate(createPageUrl(`Patients?patient=${p.id}`))}
               onPatientCreated={(p) => {
                 if (p) navigate(createPageUrl(`Patients?patient=${p.id}`));
               }}
               variant="outline"
-            />
-            <Button onClick={() => setShowNewPatientDialog(true)} size="sm" className="gap-2">
+            />}
+            {canCreatePatient && <Button onClick={() => setShowNewPatientDialog(true)} size="sm" className="gap-2">
               <UserPlus className="w-3.5 h-3.5" />
               {t('patient.newPatient')}
-            </Button>
+            </Button>}
           </div>
         </div>
+
+        <div className="relative max-w-md">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+          <Input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Nom, date de naissance ou NISS"
+            aria-label="Rechercher un patient"
+            className="pl-9"
+          />
+        </div>
         
-        {isLoadingList ? (
+        {isListError ? (
+          <div className="text-center py-16 space-y-3">
+            <p className="text-sm text-muted-foreground">La liste des patients n&apos;a pas pu être chargée.</p>
+            <Button variant="outline" size="sm" onClick={() => refetch()}>Réessayer</Button>
+          </div>
+        ) : isLoadingList ? (
           <div className="flex items-center justify-center h-64">
             <div className="w-5 h-5 border-2 border-muted-foreground/30 border-t-foreground rounded-full animate-spin" />
           </div>
         ) : (
-          <div className="bg-card rounded-lg border divide-y">
-            {allPatients.map(p => {
-              const officialName = p.name?.find(n => n.use === 'official') || {};
-              const fullName = `${(officialName.given || []).join(' ')} ${officialName.family || ''}`.trim();
-              const birthDate = p.birthDate ? new Date(p.birthDate) : null;
-              const age = birthDate && !isNaN(birthDate.getTime()) ? differenceInYears(new Date(), birthDate) : null;
-              const niss = p.identifier?.find(id => id.system.includes('ssin'))?.value || '';
+          <>
+          {visiblePatients.length === 0 && (
+            <p className="text-sm text-muted-foreground text-center py-16">
+              {search.trim() ? `Aucun patient ne correspond à « ${search.trim()} »` : 'Aucun patient enregistré'}
+            </p>
+          )}
+          {visiblePatients.length > 0 && <div className="bg-card rounded-lg border divide-y">
+            {visiblePatients.map(p => {
+              const fullName = getFullName(p);
+              const age = getAge(p);
+              const niss = getNISS(p);
               
               return (
                 <button
@@ -199,24 +276,32 @@ export default function Patients() {
                 >
                   <div className="w-9 h-9 rounded-full bg-muted flex items-center justify-center flex-shrink-0">
                     <span className="text-xs font-medium text-muted-foreground">
-                      {officialName.given?.[0]?.[0]}{officialName.family?.[0]}
+                      {getInitials(p)}
                     </span>
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium truncate">{fullName}</p>
                     <p className="text-xs text-muted-foreground">
-                      {age && <span>{age} ans</span>}
-                      {age && niss && <span> · </span>}
+                      {age !== null && <span>{age} ans</span>}
+                      {age !== null && niss && <span> · </span>}
                       {niss && <span className="font-mono">***{niss.slice(-4)}</span>}
                     </p>
                   </div>
                   {p.allergies && (
-                    <span className="text-xs text-destructive font-medium">⚠️</span>
+                    <span className="text-xs text-destructive font-medium" role="img" aria-label="Allergies connues" title="Allergies connues">⚠️</span>
                   )}
                 </button>
               );
             })}
-          </div>
+          </div>}
+          {mayHaveMore && (
+            <div className="text-center">
+              <Button variant="outline" size="sm" onClick={() => setListLimit(effectiveLimit + (search.trim() ? SEARCH_LIMIT : LIST_STEP))}>
+                Charger plus de patients
+              </Button>
+            </div>
+          )}
+          </>
         )}
 
         <NewPatientDialog
@@ -243,11 +328,8 @@ export default function Patients() {
     );
   }
 
-  const officialName = patient.name?.find(n => n.use === 'official') || {};
-  const fullName = `${(officialName.given || []).join(' ')} ${officialName.family || ''}`.trim();
-  const age = patient.birthDate ? differenceInYears(new Date(), new Date(patient.birthDate)) : null;
-  const niss = patient.identifier?.find(id => id.system.includes('ssin'))?.value || '';
-  const maskedNISS = niss ? `***-**-***-${niss.slice(-2)}` : '';
+  const fullName = getFullName(patient);
+  const age = getAge(patient);
 
   const navItems = [
     permissions.hasPermission(PERMISSIONS.VIEW_MEDICAL_DATA) && { key: 'consultation', label: t('patient.consultation'), icon: Stethoscope },
@@ -264,13 +346,16 @@ export default function Patients() {
     { key: 'admin', label: t('patient.admin'), icon: User },
   ].filter(Boolean);
 
+  // Onglet non autorisé pour ce rôle : on affiche le premier disponible.
+  const currentTab = navItems.some(item => item.key === activeTab) ? activeTab : navItems[0].key;
+
   const renderContent = () => {
-    switch (activeTab) {
+    switch (currentTab) {
       case 'consultation': return <ConsultationTab patient={patient} />;
       case 'history': return <MedicalHistory patient={patient} />;
       case 'documents': return <DocumentsTab patient={patient} />;
       case 'secure-files': return <SecureDocuments patient={patient} />;
-      case 'billing': return <FacturationTab patient={patient} onNewBilling={() => setShowBillingModal(true)} />;
+      case 'billing': return <FacturationTab patient={patient} onNewBilling={canBill ? () => setShowBillingModal(true) : undefined} />;
       case 'protocoles': return <ProtocolesTab patient={patient} />;
       case 'chapter4': return <ChapitreIVTab patient={patient} />;
       case 'hubs': return <HubsTab patient={patient} onOpenSumehr={() => setShowSumehrEditor(true)} />;
@@ -296,15 +381,13 @@ export default function Patients() {
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center flex-shrink-0">
               <span className="text-sm font-medium text-muted-foreground">
-                {officialName.given?.[0]?.[0]}{officialName.family?.[0]}
+                {getInitials(patient)}
               </span>
             </div>
             <div className="min-w-0">
               <p className="text-sm font-medium truncate leading-tight">{fullName}</p>
               <p className="text-xs text-muted-foreground mt-0.5">
-                {age && <span>{age} ans</span>}
-                {age && <span> · </span>}
-                {patient.gender === 'male' ? 'M' : 'F'}
+                {[age !== null && `${age} ans`, GENDER_LABELS[patient.gender]].filter(Boolean).join(' · ')}
               </p>
             </div>
           </div>
@@ -320,11 +403,12 @@ export default function Patients() {
         <nav className="flex-1 overflow-y-auto py-2 px-2">
           {navItems.map(item => {
             const Icon = item.icon;
-            const isActive = activeTab === item.key;
+            const isActive = currentTab === item.key;
             return (
               <button
                 key={item.key}
                 onClick={() => setActiveTab(item.key)}
+                aria-current={isActive ? 'page' : undefined}
                 className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-[13px] transition-colors text-left mb-0.5 ${
                   isActive 
                     ? 'bg-foreground text-background font-medium' 
@@ -340,13 +424,13 @@ export default function Patients() {
 
         {/* Quick actions */}
         <div className="p-2 border-t space-y-1">
-          {permissions.hasPermission(PERMISSIONS.CREATE_INVOICES) && (
+          {canBill && (
             <Button onClick={() => setShowQuickBilling(true)} variant="ghost" className="w-full justify-start gap-2 h-8 text-xs" size="sm">
               <CreditCard className="w-3.5 h-3.5" />
               {t('actions.bill')}
             </Button>
           )}
-          {permissions.hasPermission(PERMISSIONS.CREATE_PRESCRIPTIONS) && (
+          {canPrescribe && (
             <Button onClick={() => setShowQuickPrescription(true)} variant="ghost" className="w-full justify-start gap-2 h-8 text-xs" size="sm">
               <Pill className="w-3.5 h-3.5" />
               {t('actions.prescribe')}

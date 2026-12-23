@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -16,18 +16,21 @@ import {
 import { toast } from 'sonner';
 import { recordAudit } from '@/lib/auditLog';
 
-const CHUNK_SIZE = 1024 * 1024; // 1MB chunks pour gros fichiers
 const MAX_FILE_SIZE = 500 * 1024 * 1024; // 500MB max
+
+// Seuls types acceptés par ImportSession.file_type
+const FILE_TYPES = { pmf: 'PMF', smf: 'SMF', xml: 'KMEHR' };
+const detectFileType = (filename) => FILE_TYPES[filename.split('.').pop().toLowerCase()];
 
 export default function ImportUploader({ onImportComplete }) {
   const [file, setFile] = useState(null);
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
   const [status, setStatus] = useState('idle'); // idle, uploading, processing, complete, error
-  const [sessionId, setSessionId] = useState(null);
 
   const handleFileSelect = (e) => {
     const selectedFile = e.target.files[0];
+    e.target.value = ''; // permettre de resélectionner le même fichier
     if (!selectedFile) return;
 
     // Vérifier la taille
@@ -37,18 +40,8 @@ export default function ImportUploader({ onImportComplete }) {
     }
 
     // Vérifier le type
-    const allowedTypes = [
-      'application/json',
-      'application/xml',
-      'text/xml',
-      'application/pdf',
-      'text/csv',
-      'application/vnd.ms-excel',
-      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-    ];
-    
-    if (!allowedTypes.includes(selectedFile.type) && !selectedFile.name.match(/\.(xml|json|pdf|csv|xls|xlsx)$/i)) {
-      toast.error('Type de fichier non supporté');
+    if (!detectFileType(selectedFile.name)) {
+      toast.error('Type de fichier non supporté : fichiers PMF, SMF ou KMEHR (.xml) uniquement');
       return;
     }
 
@@ -57,37 +50,20 @@ export default function ImportUploader({ onImportComplete }) {
     setProgress(0);
   };
 
-  const uploadFileInChunks = async (file) => {
-    const totalChunks = Math.ceil(file.size / CHUNK_SIZE);
-    let uploadedChunks = 0;
-
-    // Première étape: upload du fichier
-    setStatus('uploading');
-    
+  const uploadFile = async (file) => {
+    setProgress(5);
+    // Le service n'indique pas l'avancement : progression indicative
+    const progressInterval = setInterval(() => {
+      setProgress(prev => Math.min(prev + 5, 80));
+    }, 400);
     try {
-      // Pour les gros fichiers, on utilise l'API de fichiers privés
-      const fileData = await file.arrayBuffer();
-      const blob = new Blob([fileData], { type: file.type });
-      const formData = new FormData();
-      formData.append('file', blob, file.name);
-
-      // Simuler le progrès d'upload par chunks
-      const uploadPromise = base44.integrations.Core.UploadPrivateFile({ file: blob });
-      
-      // Simuler le progrès
-      const progressInterval = setInterval(() => {
-        uploadedChunks = Math.min(uploadedChunks + 1, totalChunks);
-        setProgress((uploadedChunks / totalChunks) * 50); // 50% pour l'upload
-      }, 200);
-
-      const result = await uploadPromise;
-      clearInterval(progressInterval);
-      setProgress(50);
-
+      const result = await base44.integrations.Core.UploadPrivateFile({ file });
       return result.file_uri;
     } catch (error) {
       console.error('Upload error:', error);
-      throw new Error('Erreur lors de l\'upload du fichier');
+      throw new Error('Erreur lors de l\'envoi du fichier');
+    } finally {
+      clearInterval(progressInterval);
     }
   };
 
@@ -101,7 +77,7 @@ export default function ImportUploader({ onImportComplete }) {
       const user = await base44.auth.me();
 
       // 1. Upload le fichier
-      const fileUri = await uploadFileInChunks(file);
+      const fileUri = await uploadFile(file);
       
       // 2. Créer une session d'import
       setStatus('processing');
@@ -114,12 +90,6 @@ export default function ImportUploader({ onImportComplete }) {
         user_email: user.email
       });
 
-      setSessionId(session.id);
-      setProgress(60);
-
-      // 3. Parser et valider le fichier
-      await parseAndValidateFile(session.id, fileUri, file);
-      
       setProgress(100);
       setStatus('complete');
       
@@ -129,11 +99,11 @@ export default function ImportUploader({ onImportComplete }) {
         action: 'PATIENT_DATA_IMPORT',
         target_entity: 'ImportSession',
         target_id: session.id,
-        details: `Import de dossier patient: ${file.name} (${(file.size / 1024 / 1024).toFixed(2)}MB)`,
+        details: `Dépôt d'un fichier de dossiers patients: ${file.name} (${(file.size / 1024 / 1024).toFixed(2)}MB)`,
         timestamp: new Date().toISOString()
       });
 
-      toast.success('Fichier importé avec succès');
+      toast.success('Fichier déposé. L\'extraction des dossiers n\'est pas encore disponible.');
       
       if (onImportComplete) {
         onImportComplete(session);
@@ -145,39 +115,6 @@ export default function ImportUploader({ onImportComplete }) {
     } finally {
       setUploading(false);
     }
-  };
-
-  const detectFileType = (filename) => {
-    const ext = filename.split('.').pop().toLowerCase();
-    if (ext === 'xml') return 'Dossier électronique';
-    if (ext === 'json') return 'Dossier électronique';
-    if (ext === 'pdf') return 'Document scanné';
-    if (ext === 'csv' || ext === 'xls' || ext === 'xlsx') return 'Tableau de données';
-    return 'Autre';
-  };
-
-  const parseAndValidateFile = async (sessionId, fileUri, file) => {
-    // Simuler le parsing progressif
-    for (let i = 60; i <= 90; i += 10) {
-      setProgress(i);
-      await new Promise(resolve => setTimeout(resolve, 300));
-    }
-
-    // Mettre à jour le statut
-    await base44.entities.ImportSession.update(sessionId, {
-      status: 'Validated',
-      validation_report: {
-        is_valid: true,
-        errors: [],
-        warnings: []
-      },
-      content_summary: {
-        patients_count: 1,
-        consultations_count: 0,
-        medications_count: 0,
-        documents_count: 0
-      }
-    });
   };
 
   const getStatusIcon = () => {
@@ -200,9 +137,9 @@ export default function ImportUploader({ onImportComplete }) {
       case 'uploading':
         return 'Upload en cours...';
       case 'processing':
-        return 'Traitement du fichier...';
+        return 'Enregistrement...';
       case 'complete':
-        return 'Import terminé avec succès';
+        return 'Fichier déposé';
       case 'error':
         return 'Erreur lors de l\'import';
       default:
@@ -222,12 +159,11 @@ export default function ImportUploader({ onImportComplete }) {
         <Alert className="bg-blue-50 border-blue-200">
           <Shield className="w-5 h-5 text-blue-600" />
           <AlertDescription className="text-blue-900">
-            <p className="font-semibold mb-1">Import Sécurisé RGPD</p>
+            <p className="font-semibold mb-1">Dépôt de fichier</p>
             <ul className="text-sm space-y-1">
-              <li>✓ Chiffrement automatique des données</li>
-              <li>✓ Support des gros fichiers (jusqu'à 500MB)</li>
-              <li>✓ Traçabilité complète</li>
-              <li>✓ Tous formats de dossiers médicaux acceptés</li>
+              <li>Fichiers PMF, SMF ou KMEHR (.xml), jusqu'à 500 Mo</li>
+              <li>Stockage privé, dépôt inscrit au journal d'audit</li>
+              <li>L'extraction automatique des patients n'est pas encore disponible</li>
             </ul>
           </AlertDescription>
         </Alert>
@@ -251,7 +187,7 @@ export default function ImportUploader({ onImportComplete }) {
                 )}
                 {!file && status === 'idle' && (
                   <p className="text-xs text-slate-500">
-                    Cliquez ou glissez un dossier patient (max 500MB)
+                    Cliquez pour choisir un fichier (max 500 Mo)
                   </p>
                 )}
               </div>
@@ -259,7 +195,7 @@ export default function ImportUploader({ onImportComplete }) {
                 type="file"
                 className="hidden"
                 onChange={handleFileSelect}
-                accept=".xml,.json,.pdf,.csv,.xls,.xlsx"
+                accept=".xml,.pmf,.smf"
                 disabled={uploading}
               />
             </label>
@@ -273,7 +209,7 @@ export default function ImportUploader({ onImportComplete }) {
               size="lg"
             >
               <Upload className="w-5 h-5 mr-2" />
-              Importer le Dossier
+              Déposer le fichier
             </Button>
           )}
 
@@ -281,7 +217,7 @@ export default function ImportUploader({ onImportComplete }) {
             <div className="space-y-2">
               <Progress value={progress} className="h-3" />
               <p className="text-sm text-center text-slate-600">
-                {progress < 50 ? 'Upload...' : 'Traitement...'} {progress.toFixed(0)}%
+                {status === 'uploading' ? 'Envoi du fichier...' : 'Enregistrement...'}
               </p>
             </div>
           )}
@@ -290,10 +226,9 @@ export default function ImportUploader({ onImportComplete }) {
             <Alert className="bg-green-50 border-green-200">
               <CheckCircle className="w-5 h-5 text-green-600" />
               <AlertDescription className="text-green-900">
-                <p className="font-semibold">Import réussi</p>
+                <p className="font-semibold">Fichier déposé</p>
                 <p className="text-sm mt-1">
-                  Le dossier a été importé et chiffré de manière sécurisée.
-                  Vous pouvez maintenant associer les patients.
+                  Le fichier est conservé. Aucun dossier patient n'a été créé.
                 </p>
               </AlertDescription>
             </Alert>
@@ -305,8 +240,11 @@ export default function ImportUploader({ onImportComplete }) {
               <AlertDescription className="text-red-900">
                 <p className="font-semibold">Erreur d'import</p>
                 <p className="text-sm mt-1">
-                  Une erreur s'est produite. Vérifiez le format du fichier.
+                  Le fichier n'a pas été déposé. Vous pouvez réessayer.
                 </p>
+                <Button variant="outline" size="sm" className="mt-2" onClick={() => setStatus('idle')}>
+                  Réessayer
+                </Button>
               </AlertDescription>
             </Alert>
           )}

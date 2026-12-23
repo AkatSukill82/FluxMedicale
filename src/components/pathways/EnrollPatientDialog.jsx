@@ -7,10 +7,10 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Loader2, Search, User, Plus } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { format, addDays } from 'date-fns';
+import { toast } from 'sonner';
 
 function getPatientName(p) {
   const n = (p.name || [])[0];
@@ -25,13 +25,18 @@ export default function EnrollPatientDialog({ isOpen, onClose, pathway }) {
 
   const { data: patients = [] } = useQuery({
     queryKey: ['patients_enroll'],
-    queryFn: () => base44.entities.Patient.list('-created_date', 500),
+    queryFn: () => base44.entities.Patient.list('-created_date', 2000),
+    enabled: isOpen,
   });
 
   const enrollMutation = useMutation({
     mutationFn: async () => {
       const patient = patients.find(p => p.id === selectedPatientId);
-      if (!patient || !pathway) return;
+      if (!patient || !pathway) throw new Error('Patient ou parcours introuvable');
+      const active = await base44.entities.PatientPathwayEnrollment.filter({
+        patient_id: patient.id, pathway_id: pathway.id, status: 'active'
+      });
+      if (active.length > 0) throw new Error('Ce patient suit déjà ce parcours');
       const user = await base44.auth.me();
 
       const enrolledDate = format(new Date(), 'yyyy-MM-dd');
@@ -59,18 +64,24 @@ export default function EnrollPatientDialog({ isOpen, onClose, pathway }) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['enrollments'] });
       queryClient.invalidateQueries({ queryKey: ['pathways'] });
-      onClose();
-      setSelectedPatientId('');
-      setSearch('');
+      toast.success('Patient inscrit au parcours');
+      handleClose();
     },
+    onError: (error) => toast.error("L'inscription n'a pas été enregistrée", { description: error?.message }),
   });
+
+  const handleClose = () => {
+    setSelectedPatientId('');
+    setSearch('');
+    onClose();
+  };
 
   const filtered = search
     ? patients.filter(p => getPatientName(p).toLowerCase().includes(search.toLowerCase()))
     : patients.slice(0, 20);
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
+    <Dialog open={isOpen} onOpenChange={(open) => { if (!open) handleClose(); }}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Inscrire un patient — {pathway?.name}</DialogTitle>
@@ -80,6 +91,7 @@ export default function EnrollPatientDialog({ isOpen, onClose, pathway }) {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
               placeholder="Rechercher un patient..."
+              aria-label="Rechercher un patient"
               className="pl-9"
               value={search}
               onChange={e => setSearch(e.target.value)}
@@ -125,7 +137,7 @@ export default function EnrollPatientDialog({ isOpen, onClose, pathway }) {
           )}
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Annuler</Button>
+          <Button variant="outline" onClick={handleClose}>Annuler</Button>
           <Button
             onClick={() => enrollMutation.mutate()}
             disabled={!selectedPatientId || enrollMutation.isPending}

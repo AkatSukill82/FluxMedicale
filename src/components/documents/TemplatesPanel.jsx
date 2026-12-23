@@ -18,7 +18,7 @@ import {
   Loader2
 } from 'lucide-react';
 import { toast } from 'sonner';
-import TemplateEditor from '@/components/templates/TemplateEditor';
+import TemplateEditor, { pickTemplateFields } from '@/components/templates/TemplateEditor';
 
 export default function Templates() {
   const queryClient = useQueryClient();
@@ -27,7 +27,14 @@ export default function Templates() {
   const [showEditor, setShowEditor] = useState(false);
   const [editingTemplate, setEditingTemplate] = useState(null);
 
-  const { data: templates = [], isLoading } = useQuery({
+  const { data: currentUser } = useQuery({
+    queryKey: ['currentUser'],
+    queryFn: () => base44.auth.me()
+  });
+  // Seul le créateur d'un modèle peut le modifier ou le supprimer (règle RLS)
+  const isOwner = (template) => !!currentUser?.email && template.created_by === currentUser.email;
+
+  const { data: templates = [], isLoading, isError } = useQuery({
     queryKey: ['templates'],
     queryFn: () => base44.entities.DocumentTemplate.list('-usage_count')
   });
@@ -37,26 +44,28 @@ export default function Templates() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['templates'] });
       toast.success('Modèle supprimé');
-    }
+    },
+    onError: (error) => toast.error(`Suppression impossible : ${error.message}`)
   });
 
   const duplicateTemplateMutation = useMutation({
     mutationFn: async (template) => {
-      const { id, created_by, created_date, updated_date, ...templateData } = template;
       return base44.entities.DocumentTemplate.create({
-        ...templateData,
-        name: `${templateData.name} (copie)`,
+        ...pickTemplateFields(template),
+        name: `${template.name} (copie)`,
+        is_public: false,
         usage_count: 0
       });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['templates'] });
       toast.success('Modèle dupliqué');
-    }
+    },
+    onError: (error) => toast.error(`Duplication impossible : ${error.message}`)
   });
 
   const filteredTemplates = templates.filter(t => {
-    const matchesSearch = t.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    const matchesSearch = (t.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
                           t.description?.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesCategory = selectedCategory === 'ALL' || t.category === selectedCategory;
     return matchesSearch && matchesCategory;
@@ -69,7 +78,8 @@ export default function Templates() {
     ORDONNANCE: { label: 'Ordonnances', icon: FileText },
     COURRIER: { label: 'Courriers', icon: FileText },
     POST_OP: { label: 'Post-opératoire', icon: FileText },
-    PATHOLOGIE: { label: 'Pathologies', icon: FileText }
+    PATHOLOGIE: { label: 'Pathologies', icon: FileText },
+    AUTRE: { label: 'Autres', icon: FileText }
   };
 
   const popularTemplates = templates.filter(t => t.usage_count > 0).slice(0, 5);
@@ -107,8 +117,8 @@ export default function Templates() {
                 <Badge 
                   key={t.id}
                   variant="secondary"
-                  className="cursor-pointer hover:bg-primary hover:text-primary-foreground"
-                  onClick={() => { setEditingTemplate(t); setShowEditor(true); }}
+                  className={isOwner(t) ? 'cursor-pointer hover:bg-primary hover:text-primary-foreground' : ''}
+                  onClick={isOwner(t) ? () => { setEditingTemplate(t); setShowEditor(true); } : undefined}
                 >
                   {t.name} ({t.usage_count})
                 </Badge>
@@ -121,7 +131,7 @@ export default function Templates() {
       {/* Search & Filter */}
       <Card>
         <CardContent className="p-4">
-          <div className="flex gap-4">
+          <div className="flex flex-col lg:flex-row gap-4">
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
               <Input
@@ -132,7 +142,7 @@ export default function Templates() {
               />
             </div>
             <Tabs value={selectedCategory} onValueChange={setSelectedCategory}>
-              <TabsList>
+              <TabsList className="flex-wrap h-auto">
                 {Object.entries(categories).map(([key, { label }]) => (
                   <TabsTrigger key={key} value={key}>{label}</TabsTrigger>
                 ))}
@@ -147,14 +157,16 @@ export default function Templates() {
         <div className="flex items-center justify-center py-12">
           <Loader2 className="w-8 h-8 animate-spin text-primary" />
         </div>
+      ) : isError ? (
+        <p className="text-sm text-red-600 text-center py-12">Impossible de charger les modèles.</p>
       ) : filteredTemplates.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center">
             <FileText className="w-12 h-12 mx-auto text-muted-foreground mb-3" />
             <p className="text-muted-foreground">Aucun modèle trouvé</p>
-            <Button variant="outline" className="mt-4" onClick={() => setShowEditor(true)}>
+            <Button variant="outline" className="mt-4" onClick={() => { setEditingTemplate(null); setShowEditor(true); }}>
               <Plus className="w-4 h-4 mr-2" />
-              Créer votre premier modèle
+              {templates.length === 0 ? 'Créer votre premier modèle' : 'Créer un modèle'}
             </Button>
           </CardContent>
         </Card>
@@ -180,46 +192,55 @@ export default function Templates() {
                 <p className="text-sm text-muted-foreground mb-4">
                   {template.description || 'Pas de description'}
                 </p>
-                {template.documents_bundle && (
+                {template.documents_bundle?.length > 0 && (
                   <div className="mb-4">
                     <p className="text-xs font-medium mb-1">Génère {template.documents_bundle.length} document(s):</p>
                     <div className="flex gap-1 flex-wrap">
                       {template.documents_bundle.map((doc, idx) => (
                         <Badge key={idx} variant="secondary" className="text-xs">
-                          {doc.document_type}
+                          {doc.title || doc.document_type}
                         </Badge>
                       ))}
                     </div>
                   </div>
                 )}
                 <div className="flex gap-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => { setEditingTemplate(template); setShowEditor(true); }}
-                    className="flex-1"
-                  >
-                    <Edit className="w-3 h-3 mr-1" />
-                    Modifier
-                  </Button>
+                  {isOwner(template) && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => { setEditingTemplate(template); setShowEditor(true); }}
+                      className="flex-1"
+                    >
+                      <Edit className="w-3 h-3 mr-1" />
+                      Modifier
+                    </Button>
+                  )}
                   <Button
                     size="sm"
                     variant="outline"
                     onClick={() => duplicateTemplateMutation.mutate(template)}
+                    disabled={duplicateTemplateMutation.isPending}
+                    title="Dupliquer"
+                    aria-label="Dupliquer le modèle"
                   >
                     <Copy className="w-3 h-3" />
                   </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => {
-                      if (confirm('Supprimer ce modèle ?')) {
-                        deleteTemplateMutation.mutate(template.id);
-                      }
-                    }}
-                  >
-                    <Trash2 className="w-3 h-3 text-destructive" />
-                  </Button>
+                  {isOwner(template) && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      title="Supprimer"
+                      aria-label="Supprimer le modèle"
+                      onClick={() => {
+                        if (confirm(`Supprimer le modèle « ${template.name} » ?`)) {
+                          deleteTemplateMutation.mutate(template.id);
+                        }
+                      }}
+                    >
+                      <Trash2 className="w-3 h-3 text-destructive" />
+                    </Button>
+                  )}
                 </div>
               </CardContent>
             </Card>

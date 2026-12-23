@@ -3,25 +3,32 @@ import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { 
   Upload, 
   FileText, 
-  Users, 
   CheckCircle, 
   Shield,
-  Download,
   Clock
 } from 'lucide-react';
 import ImportUploader from '@/components/import/ImportUploader';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 
+const STATUS_LABELS = {
+  Uploaded: 'Déposé',
+  Parsing: 'Analyse',
+  Validated: 'Validé',
+  Matching: 'Correspondance',
+  Importing: 'Import en cours',
+  Completed: 'Terminé',
+  Error: 'Erreur'
+};
+
 export default function Import() {
   const [activeTab, setActiveTab] = useState('upload');
 
-  const { data: sessions = [], refetch } = useQuery({
+  const { data: sessions = [], isError, refetch } = useQuery({
     queryKey: ['import-sessions'],
     queryFn: () => base44.entities.ImportSession.list('-created_date', 100)
   });
@@ -54,13 +61,13 @@ export default function Import() {
             Import de Dossiers Patients
           </h1>
           <p className="text-slate-600 mt-1">
-            Importez des dossiers médicaux de manière sécurisée et conforme RGPD
+            Déposez les fichiers exportés d'un autre logiciel médical (PMF, SMF, KMEHR)
           </p>
         </div>
       </div>
 
       {/* Statistiques rapides */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card>
           <CardContent className="pt-6">
             <div className="flex items-center justify-between">
@@ -91,7 +98,7 @@ export default function Import() {
           <CardContent className="pt-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-slate-600">En Cours</p>
+                <p className="text-sm text-slate-600">En attente</p>
                 <p className="text-3xl font-bold text-orange-600">
                   {sessions.filter(s => !['Completed', 'Error'].includes(s.status)).length}
                 </p>
@@ -101,17 +108,6 @@ export default function Import() {
           </CardContent>
         </Card>
 
-        <Card>
-          <CardContent className="pt-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-slate-600">Sécurisé</p>
-                <p className="text-3xl font-bold text-blue-600">100%</p>
-              </div>
-              <Shield className="w-8 h-8 text-blue-500" />
-            </div>
-          </CardContent>
-        </Card>
       </div>
 
       {/* Tabs */}
@@ -137,11 +133,11 @@ export default function Import() {
               </CardHeader>
               <CardContent className="space-y-2 text-sm">
                 <p className="text-slate-700">
-                  Tous les formats de dossiers médicaux sont supportés : 
-                  dossiers électroniques, documents scannés, tableaux de données.
+                  Exports de logiciels médicaux belges : PMF (.pmf), SMF (.smf) et KMEHR (.xml).
                 </p>
                 <p className="text-sm text-slate-600">
-                  Le système détecte automatiquement le format et l'importe de manière sécurisée.
+                  Le fichier est conservé dans un stockage privé. L'extraction automatique des patients
+                  n'est pas encore disponible : aucun dossier n'est créé à ce stade.
                 </p>
               </CardContent>
             </Card>
@@ -154,7 +150,9 @@ export default function Import() {
               <CardTitle>Historique des Imports</CardTitle>
             </CardHeader>
             <CardContent>
-              {sessions.length === 0 ? (
+              {isError ? (
+                <p className="text-sm text-red-600 text-center py-12">Impossible de charger l'historique.</p>
+              ) : sessions.length === 0 ? (
                 <div className="text-center py-12">
                   <FileText className="w-16 h-16 mx-auto mb-4 text-slate-300" />
                   <p className="text-slate-500">Aucun import effectué</p>
@@ -169,14 +167,14 @@ export default function Import() {
                             <FileText className="w-5 h-5 text-slate-600" />
                             <h3 className="font-semibold">{session.file_name}</h3>
                             <Badge className={getStatusColor(session.status)}>
-                              {session.status}
+                              {STATUS_LABELS[session.status] || session.status}
                             </Badge>
                           </div>
                           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
                             <div>
                               <span className="text-slate-600">Taille:</span>
                               <span className="font-semibold ml-2">
-                                {(session.file_size / 1024 / 1024).toFixed(2)} MB
+                                {session.file_size ? `${(session.file_size / 1024 / 1024).toFixed(2)} Mo` : '-'}
                               </span>
                             </div>
                             <div>
@@ -190,7 +188,7 @@ export default function Import() {
                             <div>
                               <span className="text-slate-600">Date:</span>
                               <span className="font-semibold ml-2">
-                                {format(new Date(session.created_date), 'dd/MM/yyyy HH:mm', { locale: fr })}
+                                {session.created_date ? format(new Date(session.created_date), 'dd/MM/yyyy HH:mm', { locale: fr }) : '-'}
                               </span>
                             </div>
                           </div>
@@ -223,11 +221,9 @@ export default function Import() {
             <div>
               <h3 className="font-bold text-green-900 mb-2">Sécurité et Conformité RGPD</h3>
               <ul className="text-sm text-green-800 space-y-1">
-                <li>✓ Tous les fichiers sont chiffrés automatiquement (AES-256)</li>
-                <li>✓ Traçabilité complète de tous les accès (audit logs)</li>
-                <li>✓ Stockage sécurisé avec accès restreint</li>
-                <li>✓ Suppression automatique après traitement (conservation selon RGPD)</li>
-                <li>✓ Aucune donnée n'est partagée avec des tiers</li>
+                <li>Chaque dépôt de fichier est inscrit au journal d'audit</li>
+                <li>Les fichiers sont placés dans un stockage privé, sans lien public</li>
+                <li>Les fichiers déposés ne sont pas supprimés automatiquement</li>
               </ul>
             </div>
           </div>

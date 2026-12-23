@@ -20,8 +20,12 @@ export default function ChronicDiseasesSection({ medicalHistories }) {
     const chronicPatients = new Set();
     (medicalHistories || []).forEach(h => {
       byType[h.type || 'autre'] = (byType[h.type || 'autre'] || 0) + 1;
-      if (h.type === 'maladie_chronique' && h.is_active) {
-        chronic[h.title] = (chronic[h.title] || 0) + 1;
+      if (h.type === 'maladie_chronique' && h.is_active !== false) {
+        // Patients distincts, sans tenir compte de la casse du libellé.
+        const libelle = (h.title || 'Non précisée').trim();
+        const cle = libelle.toLowerCase();
+        if (!chronic[cle]) chronic[cle] = { name: libelle, patients: new Set() };
+        chronic[cle].patients.add(h.patient_id);
         chronicPatients.add(h.patient_id);
       }
     });
@@ -32,10 +36,10 @@ export default function ChronicDiseasesSection({ medicalHistories }) {
     .map(([k, v]) => ({ name: TYPE_LABELS[k] || k, value: v }))
     .sort((a, b) => b.value - a.value);
 
-  const topChronic = Object.entries(stats.chronic)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 10)
-    .map(([name, value]) => ({ name, value }));
+  const topChronic = Object.values(stats.chronic)
+    .map(({ name, patients }) => ({ name, value: patients.size }))
+    .sort((a, b) => b.value - a.value)
+    .slice(0, 10);
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -84,7 +88,7 @@ export default function ChronicDiseasesSection({ medicalHistories }) {
                   </Badge>
                   <span className="text-sm font-medium">{c.name}</span>
                 </div>
-                <Badge>{c.value} patients</Badge>
+                <Badge>{c.value} patient{c.value > 1 ? 's' : ''}</Badge>
               </div>
             ))}
             {topChronic.length === 0 && (

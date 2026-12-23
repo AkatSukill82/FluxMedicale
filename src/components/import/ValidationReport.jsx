@@ -1,6 +1,6 @@
 
+import { base44 } from '@/api/base44Client';
 import React, { useState, useEffect, useCallback } from 'react';
-import { ImportSession } from '@/entities/ImportSession';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -56,7 +56,7 @@ export default function ValidationReport({ session, onValidationComplete }) {
       setValidationDetails(mockValidation);
       
       // Mise à jour de la session
-      await ImportSession.update(session.id, {
+      await base44.entities.ImportSession.update(session.id, {
         status: 'Validated',
         validation_report: mockValidation
       });

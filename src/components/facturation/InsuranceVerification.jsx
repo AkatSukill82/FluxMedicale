@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -10,7 +9,6 @@ import {
   XCircle, 
   Loader2, 
   RefreshCw,
-  Shield,
   Building2,
   Train,
   Globe,
@@ -18,6 +16,7 @@ import {
   HelpCircle
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { formatDateSafe } from './invoiceUtils';
 
 // Configuration des régimes d'assurance
 const INSURANCE_REGIMES = {
@@ -63,6 +62,13 @@ const INSURANCE_REGIMES = {
     reimbursementRate: 100,
     description: 'DKV, AG, Ethias, etc.'
   },
+  INCONNU: {
+    name: 'Couverture non renseignée',
+    icon: HelpCircle,
+    color: 'bg-slate-100 text-slate-800',
+    reimbursementRate: null,
+    description: 'Aucune mutuelle ni assurance dans le dossier du patient'
+  },
   AUCUN: {
     name: 'Aucune couverture',
     icon: XCircle,
@@ -81,8 +87,40 @@ const STATUS_CONFIG = {
   NON_VERIFIE: { label: 'Non vérifié', color: 'bg-slate-400', icon: HelpCircle }
 };
 
+/**
+ * Couverture d'après le dossier du patient. Aucun organisme n'est interrogé :
+ * le statut est celui qui a été encodé, « Non vérifié » par défaut.
+ */
+const readCoverage = (patient) => {
+  const details = patient.insurance_details || {};
+  const mutuelle = patient.mutuelle?.trim();
+  const isCaami = /caami|hziv/i.test(mutuelle || '');
+
+  let regime = 'INCONNU';
+  if (patient.insurance_regime === 'AUCUN' && !mutuelle) regime = 'AUCUN';
+  else if (details.rcam_number) regime = 'RCAM';
+  else if (details.sncb_number) regime = 'SNCB';
+  else if (isCaami) regime = 'CAAMI';
+  else if (mutuelle) regime = 'MUTUELLE_BE';
+  else if (details.private_insurer) regime = 'ASSURANCE_PRIVEE';
+
+  return {
+    found: !['INCONNU', 'AUCUN'].includes(regime),
+    regime,
+    status: patient.insurance_status || 'NON_VERIFIE',
+    details: {
+      mutuelle: mutuelle || details.private_insurer,
+      numero: patient.numero_mutuelle || details.private_policy_number,
+      rcam_number: details.rcam_number,
+      rcam_category: details.rcam_category,
+      sncb_number: details.sncb_number
+    },
+    verifiedAt: patient.insurance_verified_at,
+    reimbursementRate: details.reimbursement_rate ?? INSURANCE_REGIMES[regime].reimbursementRate
+  };
+};
+
 export default function InsuranceVerification({ patient, onVerified, autoCheck = true }) {
-  const queryClient = useQueryClient();
   const [verificationResult, setVerificationResult] = useState(null);
   const [isChecking, setIsChecking] = useState(false);
 
@@ -91,195 +129,34 @@ export default function InsuranceVerification({ patient, onVerified, autoCheck =
     if (autoCheck && patient) {
       checkInsurance();
     }
+  // Une seule lecture par patient, pas à chaque rendu du parent.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [patient?.id]);
 
-  const updatePatientMutation = useMutation({
-    mutationFn: async (data) => {
-      await base44.entities.Patient.update(patient.id, data);
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['patient', patient.id] });
-    }
-  });
-
+  // La vérification se limite à relire le dossier : elle n'écrit rien sur le
+  // patient, un résultat simulé ne doit pas devenir une donnée du dossier.
   const checkInsurance = async () => {
     if (!patient) return;
     
     setIsChecking(true);
-    setVerificationResult(null);
-
+    let record = patient;
     try {
-      const niss = patient.identifier?.find(id => id.system?.includes('ssin'))?.value;
-      
-      // Simuler les vérifications dans différentes bases de données
-      const results = await Promise.all([
-        checkMyCareNet(niss, patient),
-        checkRCAM(niss, patient),
-        checkSNCB(niss, patient),
-        checkCAAMI(niss, patient)
-      ]);
-
-      // Trouver le premier match valide
-      const validResult = results.find(r => r.found && r.status === 'EN_ORDRE');
-      const anyResult = results.find(r => r.found);
-
-      if (validResult) {
-        setVerificationResult(validResult);
-        
-        // Mettre à jour le patient avec les infos d'assurance
-        await updatePatientMutation.mutateAsync({
-          insurance_regime: validResult.regime,
-          insurance_status: 'EN_ORDRE',
-          insurance_verified_at: new Date().toISOString(),
-          insurance_details: validResult.details || {}
-        });
-
-        toast.success(`Patient trouvé: ${INSURANCE_REGIMES[validResult.regime].name}`);
-        onVerified?.(validResult);
-      } else if (anyResult) {
-        // Trouvé mais pas en ordre
-        setVerificationResult(anyResult);
-        
-        await updatePatientMutation.mutateAsync({
-          insurance_regime: anyResult.regime,
-          insurance_status: anyResult.status,
-          insurance_verified_at: new Date().toISOString(),
-          insurance_details: anyResult.details || {}
-        });
-
-        toast.warning(`Patient trouvé mais ${STATUS_CONFIG[anyResult.status].label.toLowerCase()}`);
-        onVerified?.(anyResult);
-      } else {
-        // Aucun match trouvé
-        const noInsurance = {
-          found: false,
-          regime: 'AUCUN',
-          status: 'NON_VERIFIE',
-          message: 'Aucune couverture d\'assurance trouvée'
-        };
-        setVerificationResult(noInsurance);
-        
-        await updatePatientMutation.mutateAsync({
-          insurance_regime: 'AUCUN',
-          insurance_status: 'NON_VERIFIE',
-          insurance_verified_at: new Date().toISOString()
-        });
-
-        toast.error('Aucune couverture trouvée - Patient non assuré');
-        onVerified?.(noInsurance);
-      }
+      const [fresh] = await base44.entities.Patient.filter({ id: patient.id });
+      if (fresh) record = fresh;
     } catch (error) {
-      console.error('Erreur vérification assurance:', error);
-      toast.error('Erreur lors de la vérification');
+      console.error('Erreur lecture du dossier patient:', error);
+      toast.error('Dossier non actualisé : la couverture affichée est celle déjà chargée');
     } finally {
+      const result = readCoverage(record);
+      setVerificationResult(result);
       setIsChecking(false);
+      onVerified?.(result);
     }
   };
 
-  // Simulation vérification MyCareNet (mutuelles belges)
-  const checkMyCareNet = async (niss, patient) => {
-    await new Promise(r => setTimeout(r, 500));
-    
-    // Simulation - en prod, appeler l'API MyCareNet
-    if (patient.mutuelle && patient.numero_mutuelle) {
-      const isInOrder = Math.random() > 0.2; // 80% en ordre
-      return {
-        found: true,
-        regime: 'MUTUELLE_BE',
-        status: isInOrder ? 'EN_ORDRE' : 'PAS_EN_ORDRE',
-        details: {
-          mutuelle: patient.mutuelle,
-          numero: patient.numero_mutuelle,
-          bim: Math.random() > 0.7, // 30% BIM
-          omnio: Math.random() > 0.8 // 20% OMNIO
-        },
-        reimbursementRate: isInOrder ? 75 : 0
-      };
-    }
-    return { found: false };
-  };
-
-  // Simulation vérification RCAM
-  const checkRCAM = async (niss, patient) => {
-    await new Promise(r => setTimeout(r, 400));
-    
-    // Simulation - chercher dans la base RCAM
-    // En prod, appeler l'API RCAM de la Commission Européenne
-    const rcamDetails = patient.insurance_details?.rcam_number;
-    
-    if (rcamDetails) {
-      return {
-        found: true,
-        regime: 'RCAM',
-        status: 'EN_ORDRE',
-        details: {
-          rcam_number: rcamDetails,
-          category: patient.insurance_details?.rcam_category || '1'
-        },
-        reimbursementRate: 85
-      };
-    }
-    
-    // Vérifier par le nom/NISS dans la base RCAM (simulation)
-    if (niss && niss.startsWith('9')) { // Simulation: NISS commençant par 9
-      return {
-        found: true,
-        regime: 'RCAM',
-        status: 'EN_ORDRE',
-        details: {
-          rcam_number: `RCAM-${niss.slice(-6)}`,
-          category: '1'
-        },
-        reimbursementRate: 85
-      };
-    }
-    
-    return { found: false };
-  };
-
-  // Simulation vérification SNCB/HR Rail
-  const checkSNCB = async (niss, patient) => {
-    await new Promise(r => setTimeout(r, 300));
-    
-    const sncbNumber = patient.insurance_details?.sncb_number;
-    
-    if (sncbNumber) {
-      return {
-        found: true,
-        regime: 'SNCB',
-        status: 'EN_ORDRE',
-        details: {
-          sncb_number: sncbNumber
-        },
-        reimbursementRate: 100
-      };
-    }
-    
-    return { found: false };
-  };
-
-  // Simulation vérification CAAMI
-  const checkCAAMI = async (niss, patient) => {
-    await new Promise(r => setTimeout(r, 300));
-    
-    // La CAAMI est souvent pour les personnes sans mutuelle classique
-    if (patient.mutuelle?.toLowerCase().includes('caami') || 
-        patient.mutuelle?.toLowerCase().includes('hziv')) {
-      return {
-        found: true,
-        regime: 'CAAMI',
-        status: 'EN_ORDRE',
-        details: {},
-        reimbursementRate: 75
-      };
-    }
-    
-    return { found: false };
-  };
-
-  const currentRegime = verificationResult?.regime || patient?.insurance_regime || 'NON_VERIFIE';
+  const currentRegime = verificationResult?.regime || patient?.insurance_regime || 'INCONNU';
   const currentStatus = verificationResult?.status || patient?.insurance_status || 'NON_VERIFIE';
-  const regimeConfig = INSURANCE_REGIMES[currentRegime] || INSURANCE_REGIMES.AUCUN;
+  const regimeConfig = INSURANCE_REGIMES[currentRegime] || INSURANCE_REGIMES.INCONNU;
   const statusConfig = STATUS_CONFIG[currentStatus] || STATUS_CONFIG.NON_VERIFIE;
   const StatusIcon = statusConfig.icon;
   const RegimeIcon = regimeConfig.icon;
@@ -296,12 +173,12 @@ export default function InsuranceVerification({ patient, onVerified, autoCheck =
         {isChecking ? (
           <>
             <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-            Vérification en cours...
+            Lecture du dossier...
           </>
         ) : (
           <>
             <RefreshCw className="w-4 h-4 mr-2" />
-            Vérifier l'assurabilité
+            Relire la couverture du dossier
           </>
         )}
       </Button>
@@ -342,6 +219,10 @@ export default function InsuranceVerification({ patient, onVerified, autoCheck =
               <p className="text-xs text-muted-foreground">
                 {regimeConfig.description}
               </p>
+              <p className="text-xs text-orange-800">
+                Données du dossier, non vérifiées auprès de l'organisme assureur (MyCareNet n'est pas connecté).
+                {verificationResult?.verifiedAt && ` Statut encodé le ${formatDateSafe(verificationResult.verifiedAt)}.`}
+              </p>
 
               {/* Détails spécifiques au régime */}
               {verificationResult?.details && (
@@ -361,22 +242,19 @@ export default function InsuranceVerification({ patient, onVerified, autoCheck =
                   {verificationResult.details.sncb_number && (
                     <p><strong>N° HR Rail:</strong> {verificationResult.details.sncb_number}</p>
                   )}
-                  {verificationResult.details.bim && (
-                    <Badge variant="outline" className="text-[10px] bg-blue-50">BIM</Badge>
-                  )}
-                  {verificationResult.details.omnio && (
-                    <Badge variant="outline" className="text-[10px] bg-purple-50 ml-1">OMNIO</Badge>
-                  )}
+
                 </div>
               )}
 
               {/* Taux de remboursement */}
-              <div className="flex items-center gap-2 pt-1">
-                <span className="text-xs font-medium">Taux remboursement:</span>
-                <Badge variant="outline" className="text-xs">
-                  {verificationResult?.reimbursementRate || regimeConfig.reimbursementRate}%
-                </Badge>
-              </div>
+              {(verificationResult?.reimbursementRate ?? regimeConfig.reimbursementRate) !== null && (
+                <div className="flex items-center gap-2 pt-1">
+                  <span className="text-xs font-medium">Taux de remboursement indicatif:</span>
+                  <Badge variant="outline" className="text-xs">
+                    {verificationResult?.reimbursementRate ?? regimeConfig.reimbursementRate}%
+                  </Badge>
+                </div>
+              )}
 
               {/* Alerte si pas en ordre */}
               {(currentStatus === 'PAS_EN_ORDRE' || currentStatus === 'EXPIRE' || currentStatus === 'SUSPENDU') && (
@@ -387,7 +265,7 @@ export default function InsuranceVerification({ patient, onVerified, autoCheck =
 
               {currentRegime === 'AUCUN' && (
                 <AlertDescription className="text-xs text-red-700 font-medium mt-2 p-2 bg-red-100 rounded">
-                  ⚠️ Aucune couverture trouvée. Le patient devra payer l'intégralité des soins.
+                  ⚠️ Patient encodé sans couverture. Il devra payer l'intégralité des soins.
                 </AlertDescription>
               )}
             </div>

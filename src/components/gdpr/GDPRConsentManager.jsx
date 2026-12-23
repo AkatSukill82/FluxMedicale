@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { base44 } from '@/api/base44Client';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { usePermissions, PERMISSIONS } from '../auth/RBACGuard';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -21,7 +22,6 @@ import {
   ShieldCheck,
   ShieldX,
   ShieldAlert,
-  Clock,
   CheckCircle2,
   XCircle,
   AlertTriangle,
@@ -69,18 +69,35 @@ const CONSENT_TYPES = [
   }
 ];
 
+// Après une révocation, repartir de cases vides : tout est à recueillir à nouveau
+const buildConsents = (consent) => {
+  const active = consent && !consent.revoked ? consent : {};
+  return Object.fromEntries(
+    CONSENT_TYPES.map(type => [type.id, !!active[`${type.id}_consent`]])
+  );
+};
+
+const formatDate = (value, pattern = 'dd MMMM yyyy') => {
+  const date = value ? new Date(value) : null;
+  return date && !isNaN(date.getTime()) ? format(date, pattern, { locale: fr }) : 'date inconnue';
+};
+
 export default function GDPRConsentManager({ patient, onUpdate }) {
   const queryClient = useQueryClient();
   const [showRevokeDialog, setShowRevokeDialog] = useState(false);
   const [showHistoryDialog, setShowHistoryDialog] = useState(false);
   const [revokeReason, setRevokeReason] = useState('');
-  const [consents, setConsents] = useState({
-    data_processing: patient?.gdpr_consent?.data_processing_consent || false,
-    data_sharing: patient?.gdpr_consent?.data_sharing_consent || false,
-    hub_access: patient?.gdpr_consent?.hub_access_consent || false,
-    research: patient?.gdpr_consent?.research_consent || false,
-    communication: patient?.gdpr_consent?.communication_consent || false
+  const [consents, setConsents] = useState(() => buildConsents(patient?.gdpr_consent));
+
+  const { data: currentUser } = useQuery({
+    queryKey: ['currentUser'],
+    queryFn: () => base44.auth.me()
   });
+  const canEdit = usePermissions(currentUser).hasPermission(PERMISSIONS.EDIT_PATIENTS);
+
+  useEffect(() => {
+    setConsents(buildConsents(patient?.gdpr_consent));
+  }, [patient?.id, patient?.gdpr_consent]);
 
   const gdprConsent = patient?.gdpr_consent || {};
   const hasConsent = gdprConsent.has_consented && !gdprConsent.revoked;
@@ -105,8 +122,6 @@ export default function GDPRConsentManager({ patient, onUpdate }) {
           research_consent: consents.research,
           communication_consent: consents.communication,
           revoked: false,
-          revoked_date: null,
-          revoke_reason: null,
           recorded_by: currentUser.email,
           method: 'manual'
         }
@@ -195,9 +210,9 @@ export default function GDPRConsentManager({ patient, onUpdate }) {
               <strong>Consentement actif</strong> (version {gdprConsent.consent_version})
               <br />
               <span className="text-sm">
-                Enregistré le {format(new Date(gdprConsent.consent_date), 'dd MMMM yyyy', { locale: fr })}
+                Enregistré le {formatDate(gdprConsent.consent_date)}
                 {gdprConsent.expires_at && (
-                  <> • Expire le {format(new Date(gdprConsent.expires_at), 'dd MMMM yyyy', { locale: fr })}</>
+                  <> • Expire le {formatDate(gdprConsent.expires_at)}</>
                 )}
               </span>
             </AlertDescription>
@@ -211,7 +226,7 @@ export default function GDPRConsentManager({ patient, onUpdate }) {
               <strong>Consentement expiré</strong>
               <br />
               <span className="text-sm">
-                Le consentement a expiré le {format(new Date(gdprConsent.expires_at), 'dd MMMM yyyy', { locale: fr })}.
+                Le consentement a expiré le {formatDate(gdprConsent.expires_at)}.
                 Veuillez le renouveler.
               </span>
             </AlertDescription>
@@ -225,7 +240,7 @@ export default function GDPRConsentManager({ patient, onUpdate }) {
               <strong>Consentement révoqué</strong>
               <br />
               <span className="text-sm">
-                Révoqué le {format(new Date(gdprConsent.revoked_date), 'dd MMMM yyyy', { locale: fr })}
+                Révoqué le {formatDate(gdprConsent.revoked_date)}
                 {gdprConsent.revoke_reason && <> • Motif: {gdprConsent.revoke_reason}</>}
               </span>
             </AlertDescription>
@@ -256,8 +271,8 @@ export default function GDPRConsentManager({ patient, onUpdate }) {
               <Checkbox
                 id={type.id}
                 checked={consents[type.id]}
-                onCheckedChange={(checked) => setConsents({ ...consents, [type.id]: checked })}
-                disabled={isRevoked}
+                onCheckedChange={(checked) => setConsents({ ...consents, [type.id]: checked === true })}
+                disabled={!canEdit}
               />
               <div className="flex-1">
                 <Label htmlFor={type.id} className="cursor-pointer font-medium">
@@ -283,7 +298,7 @@ export default function GDPRConsentManager({ patient, onUpdate }) {
         <div className="flex gap-2 pt-2">
           <Button
             onClick={() => saveConsentMutation.mutate()}
-            disabled={!canSave || saveConsentMutation.isPending || isRevoked}
+            disabled={!canEdit || !canSave || saveConsentMutation.isPending}
             className="flex-1"
           >
             {saveConsentMutation.isPending ? (
@@ -294,7 +309,7 @@ export default function GDPRConsentManager({ patient, onUpdate }) {
             {hasConsent ? 'Mettre à jour' : 'Enregistrer le consentement'}
           </Button>
 
-          {hasConsent && !isRevoked && (
+          {canEdit && hasConsent && !isRevoked && (
             <Button
               variant="outline"
               onClick={() => setShowRevokeDialog(true)}
@@ -310,6 +325,7 @@ export default function GDPRConsentManager({ patient, onUpdate }) {
             size="icon"
             onClick={() => setShowHistoryDialog(true)}
             title="Historique"
+            aria-label="Historique du consentement"
           >
             <History className="w-4 h-4" />
           </Button>
@@ -371,7 +387,7 @@ export default function GDPRConsentManager({ patient, onUpdate }) {
                   <div>
                     <p className="font-medium text-green-800">Consentement enregistré</p>
                     <p className="text-sm text-green-700">
-                      {format(new Date(gdprConsent.consent_date), "dd MMMM yyyy 'à' HH:mm", { locale: fr })}
+                      {formatDate(gdprConsent.consent_date, "dd MMMM yyyy 'à' HH:mm")}
                     </p>
                     <p className="text-xs text-green-600">
                       Version {gdprConsent.consent_version} • Méthode: {gdprConsent.method || 'manuel'}
@@ -386,7 +402,7 @@ export default function GDPRConsentManager({ patient, onUpdate }) {
                   <div>
                     <p className="font-medium text-red-800">Consentement révoqué</p>
                     <p className="text-sm text-red-700">
-                      {format(new Date(gdprConsent.revoked_date), "dd MMMM yyyy 'à' HH:mm", { locale: fr })}
+                      {formatDate(gdprConsent.revoked_date, "dd MMMM yyyy 'à' HH:mm")}
                     </p>
                     {gdprConsent.revoke_reason && (
                       <p className="text-xs text-red-600">Motif: {gdprConsent.revoke_reason}</p>

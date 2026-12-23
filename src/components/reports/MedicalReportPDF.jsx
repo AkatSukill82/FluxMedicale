@@ -13,6 +13,11 @@ import { toast } from "sonner";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { jsPDF } from "jspdf";
+import { parseLocalDate } from "../agenda/agendaUtils";
+import { handleError } from "../utils/ErrorHandler";
+
+// Pas de « Dr. Dr. » quand le nom du profil contient déjà le titre.
+const avecTitre = (nom) => (nom ? `Dr. ${nom.replace(/^(dr\.?|docteur)\s+/i, "")}` : "");
 
 const REPORT_TYPE_LABELS = {
   consultation: "Consultation",
@@ -25,15 +30,18 @@ const REPORT_TYPE_LABELS = {
 };
 
 export default function MedicalReportPDF({ report, onClose }) {
-  const [isGenerating, setIsGenerating] = useState(false);
+  const [isGenerating, setIsGenerating] = useState(true);
   const [pdfUrl, setPdfUrl] = useState(null);
 
-  const { data: user } = useQuery({
+  const { data: user, isLoading: userLoading } = useQuery({
     queryKey: ["currentUser"],
     queryFn: () => base44.auth.me(),
   });
 
-  const generatePDF = async () => {
+  const estAuteur = !report.medecin_email || report.medecin_email === user?.email;
+  const nomMedecin = report.medecin_nom || (estAuteur ? user?.full_name : "") || "";
+
+  const generatePDF = () => {
     setIsGenerating(true);
     try {
       const doc = new jsPDF();
@@ -52,8 +60,9 @@ export default function MedicalReportPDF({ report, onClose }) {
       // Title
       doc.setFontSize(18);
       doc.setTextColor(0);
-      doc.text(report.title || "Rapport médical", margin, y);
-      y += 10;
+      const titre = doc.splitTextToSize(report.title || "Rapport médical", contentWidth);
+      doc.text(titre, margin, y);
+      y += 10 + (titre.length - 1) * 8;
 
       // Type badge
       doc.setFontSize(10);
@@ -73,20 +82,16 @@ export default function MedicalReportPDF({ report, onClose }) {
       y += 7;
       doc.setFontSize(10);
       doc.setTextColor(60);
-      doc.text(`Patient: ${report.patient_name || "Non spécifié"}`, margin, y);
-      y += 6;
-      doc.text(
-        `Date du rapport: ${report.date_rapport ? format(new Date(report.date_rapport), "dd MMMM yyyy", { locale: fr }) : "-"}`,
-        margin,
-        y
-      );
-      y += 6;
-      doc.text(`Médecin: ${report.medecin_nom || user?.full_name || "-"}`, margin, y);
-      y += 6;
-      if (report.destinataire) {
-        doc.text(`Destinataire: ${report.destinataire}`, margin, y);
-        y += 6;
-      }
+      const ligne = (texte) => {
+        const lignes = doc.splitTextToSize(texte, contentWidth);
+        doc.text(lignes, margin, y);
+        y += 6 + (lignes.length - 1) * 5;
+      };
+      const dateRapport = parseLocalDate(report.date_rapport);
+      ligne(`Patient : ${report.patient_name || "Non spécifié"}`);
+      ligne(`Date du rapport : ${dateRapport ? format(dateRapport, "dd MMMM yyyy", { locale: fr }) : "-"}`);
+      ligne(`Médecin : ${nomMedecin || "-"}`);
+      if (report.destinataire) ligne(`Destinataire : ${report.destinataire}`);
       y += 10;
 
       // Helper function to add section
@@ -139,15 +144,18 @@ export default function MedicalReportPDF({ report, onClose }) {
         doc.text("INFORMATIONS COMPLÉMENTAIRES", margin, y);
         y += 7;
 
+        doc.setFontSize(10);
+        doc.setTextColor(60);
         report.custom_fields.forEach((field) => {
-          if (y > 280) {
-            doc.addPage();
-            y = 20;
-          }
-          doc.setFontSize(10);
-          doc.setTextColor(60);
-          doc.text(`${field.label}: ${field.value}`, margin, y);
-          y += 6;
+          doc.splitTextToSize(`${field.label || ""} : ${field.value || ""}`, contentWidth).forEach((l) => {
+            if (y > 280) {
+              doc.addPage();
+              y = 20;
+            }
+            doc.text(l, margin, y);
+            y += 5;
+          });
+          y += 1;
         });
         y += 8;
       }
@@ -164,36 +172,39 @@ export default function MedicalReportPDF({ report, onClose }) {
 
       doc.setFontSize(10);
       doc.setTextColor(0);
-      doc.text("Signature du médecin:", margin, y);
+      doc.text("Signature du médecin :", margin, y);
       y += 20;
-      doc.text(`Dr. ${report.medecin_nom || user?.full_name || ""}`, margin, y);
-      y += 5;
-      doc.setFontSize(8);
-      doc.setTextColor(100);
-      doc.text(`N° INAMI: ${user?.numero_inami || "-"}`, margin, y);
+      doc.text(avecTitre(nomMedecin), margin, y);
+      // Le numéro INAMI n'est connu que pour l'utilisateur connecté : ne pas l'attribuer
+      // au rapport d'un confrère.
+      if (estAuteur && user?.numero_inami) {
+        y += 5;
+        doc.setFontSize(8);
+        doc.setTextColor(100);
+        doc.text(`N° INAMI : ${user.numero_inami}`, margin, y);
+      }
 
       // Generate blob URL
-      const pdfBlob = doc.output("blob");
-      const url = URL.createObjectURL(pdfBlob);
+      const url = URL.createObjectURL(doc.output("blob"));
       setPdfUrl(url);
-
-      toast.success("PDF généré avec succès");
+      return url;
     } catch (error) {
-      console.error("Error generating PDF:", error);
-      toast.error("Erreur lors de la génération du PDF");
+      handleError(error, "Génération du PDF");
+      return null;
     } finally {
       setIsGenerating(false);
     }
   };
 
+  // Attend l'utilisateur : son nom et son numéro INAMI figurent dans la signature.
   useEffect(() => {
-    generatePDF();
+    if (userLoading) return undefined;
+    const url = generatePDF();
     return () => {
-      if (pdfUrl) {
-        URL.revokeObjectURL(pdfUrl);
-      }
+      if (url) URL.revokeObjectURL(url);
     };
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userLoading, report]);
 
   const handleDownload = () => {
     if (!pdfUrl) return;
@@ -213,6 +224,8 @@ export default function MedicalReportPDF({ report, onClose }) {
       printWindow.onload = () => {
         printWindow.print();
       };
+    } else {
+      toast.error("Fenêtre bloquée : autorisez les fenêtres pop-up pour imprimer.");
     }
   };
 

@@ -1,5 +1,5 @@
+import { base44 } from '@/api/base44Client';
 import React, { useState, useEffect } from 'react';
-import { EHealthBoxMessage } from '@/entities/EHealthBoxMessage';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -21,7 +21,7 @@ export default function EHealthBoxRail({ patient, currentUser }) {
     setIsLoading(true);
     try {
       // Récupérer tous les messages eHealthBox
-      const allMessages = await EHealthBoxMessage.list('-received_date');
+      const allMessages = await base44.entities.EHealthBoxMessage.list('-received_date');
       
       // Filtrer ceux qui correspondent au patient (par NISS ou déjà assignés)
       const patientNiss = patient.identifier?.find(id => id.system === 'nn')?.value;

@@ -9,7 +9,6 @@ import { Label } from '@/components/ui/label';
 import { Bell, Send, Clock, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { differenceInDays, format } from 'date-fns';
-import { fr } from 'date-fns/locale';
 
 export default function AutomaticReminders() {
   const queryClient = useQueryClient();

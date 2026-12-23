@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import React, { useState, useEffect, useMemo } from 'react';
+import { differenceInYears } from 'date-fns';
+import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -8,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
-import { sanitizeRichText } from '@/lib/sanitizeHtml';
+import { sanitizeRichText, escapeHtml } from '@/lib/sanitizeHtml';
 import {
   FileText,
   Eye,
@@ -24,10 +25,97 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
-import ReactQuill from 'react-quill';
-import 'react-quill/dist/quill.snow.css';
+
 import EHealthBoxSender from '../ehealth/EHealthBoxSender';
 import DocumentSignature from '../ehealth/DocumentSignature';
+
+const SSIN_SYSTEM = 'https://www.ehealth.fgov.be/standards/fhir/core/NamingSystem/ssin';
+
+// Catégorie de modèle -> type accepté par l'entité Document
+const DOCUMENT_TYPE_BY_CATEGORY = {
+  CERTIFICAT: 'CERTIFICATE',
+  CERTIFICAT_MEDICAL: 'CERTIFICATE',
+  ATTESTATION: 'ATTESTATION',
+  ORDONNANCE: 'PRESCRIPTION',
+  COURRIER: 'LETTER',
+  LETTRE_LIAISON: 'LETTER',
+  DEMANDE_EXAMEN: 'LAB_ORDER'
+};
+
+const PLACEHOLDER = /{{\s*([\w.]+)\s*}}/g;
+
+const isHtml = (text) => /<[a-z][\s\S]*>/i.test(text);
+
+// Contenu rédigé en texte simple puis enregistré (seuls des <br>) : le rendre
+// de nouveau modifiable. Renvoie null si la mise en forme est plus riche.
+const simpleHtmlToText = (html) => {
+  const text = html.replace(/<br\s*\/?>/gi, '\n');
+  if (isHtml(text)) return null;
+  return new DOMParser().parseFromString(`<pre>\n${text}</pre>`, 'text/html').body.textContent || '';
+};
+const textToHtml = (text) => escapeHtml(text).replace(/\r?\n/g, '<br/>');
+
+const formatBirthDate = (value) => {
+  const date = value ? new Date(value) : null;
+  return date && !isNaN(date.getTime()) ? date : null;
+};
+
+const extractCity = (address) => {
+  if (!address) return '';
+  const parts = address.split(',');
+  if (parts.length > 1) {
+    const cityPart = parts[parts.length - 1].trim();
+    return cityPart.split(' ').slice(1).join(' ');
+  }
+  return '';
+};
+
+// Valeurs des variables automatiques, dans les différentes notations des modèles
+const buildAutoValues = (patient, user) => {
+  const name = patient?.name?.find(n => n.use === 'official') || patient?.name?.[0] || {};
+  const prenom = (name.given || []).join(' ');
+  const nom = name.family || '';
+  const birthDate = formatBirthDate(patient?.birthDate);
+  const birth = birthDate ? birthDate.toLocaleDateString('fr-BE') : '';
+  const age = birthDate ? String(differenceInYears(new Date(), birthDate)) : '';
+  const address = patient?.address?.[0];
+  const adresse = address
+    ? [(address.line || []).join(' '), [address.postalCode, address.city].filter(Boolean).join(' ')].filter(Boolean).join(', ')
+    : '';
+  const civilite = patient?.gender === 'male' ? 'M.' : patient?.gender === 'female' ? 'Mme' : '';
+  const niss = patient?.identifier?.find(id => id.system === SSIN_SYSTEM)?.value || '';
+  const today = new Date().toLocaleDateString('fr-BE');
+  return {
+    current_date: today, today, date: today,
+    'patient.name': `${prenom} ${nom}`.trim(),
+    'patient.nom': nom, patient_nom: nom,
+    'patient.prenom': prenom, patient_prenom: prenom,
+    'patient.niss': niss, patient_niss: niss,
+    'patient.date_naissance': birth, patient_date_naissance: birth,
+    'patient.age': age, patient_age: age,
+    'patient.adresse': adresse,
+    'patient.telephone': patient?.telecom?.find(c => c.system === 'phone')?.value || '',
+    'patient.civilite': civilite, patient_civilite: civilite,
+    'doctor.name': user?.full_name || '',
+    'medecin.nom': user?.full_name || '', medecin_nom: user?.full_name || '',
+    'medecin.inami': user?.numero_inami || '', medecin_inami: user?.numero_inami || '',
+    'medecin.specialite': user?.specialite || '',
+    'medecin.adresse': user?.adresse_cabinet || '', medecin_adresse: user?.adresse_cabinet || '',
+    'medecin.telephone': user?.telephone_cabinet || '',
+    'medecin.email': user?.email || '',
+    'medecin.ville': extractCity(user?.adresse_cabinet)
+  };
+};
+
+// Texte brut d'un contenu HTML, sauts de ligne conservés (pour le PDF)
+const htmlToText = (html) => {
+  const withBreaks = sanitizeRichText(html)
+    .replace(/<li[^>]*>/gi, '- ')
+    .replace(/<br\s*\/?>|<\/(p|div|h[1-6]|li|tr)>|<hr[^>]*>/gi, '$&\n')
+    .replace(/<\/t[dh]>/gi, '$&  ');
+  const text = new DOMParser().parseFromString(withBreaks, 'text/html').body.textContent || '';
+  return text.replace(/\n[ \t]+/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+};
 
 export default function DocumentEditor({ 
   template, 
@@ -37,8 +125,10 @@ export default function DocumentEditor({
 }) {
   const [currentUser, setCurrentUser] = useState(null);
   const [formData, setFormData] = useState({});
-  const [htmlContent, setHtmlContent] = useState('');
-  const [previewHtml, setPreviewHtml] = useState('');
+  const [content, setContent] = useState('');
+  // Fixé à l'ouverture : du texte saisi contenant « <x> » reste du texte
+  const [isRichContent, setIsRichContent] = useState(false);
+  const [title, setTitle] = useState('');
   const [activeTab, setActiveTab] = useState('form');
   const [isSaving, setIsSaving] = useState(false);
   const [isSending, setSending] = useState(false);
@@ -46,18 +136,43 @@ export default function DocumentEditor({
   const [savedDocument, setSavedDocument] = useState(null);
   const [errors, setErrors] = useState({});
   const [recipientEmail, setRecipientEmail] = useState('');
-  const [recipientName, setRecipientName] = useState('');
+
   const [showEHealthBoxSender, setShowEHealthBoxSender] = useState(false);
   const [showSignature, setShowSignature] = useState(false);
 
-  useEffect(() => {
-    loadUser();
-    initializeContent();
-  }, [template, patient]);
+  const patientName = patient.name?.find(n => n.use === 'official') || patient.name?.[0] || {};
+  const patientFullName = [...(patientName.given || []), patientName.family].filter(Boolean).join(' ');
+  // Un document signé ou envoyé ne se modifie plus
+  const isLocked = !!savedDocument?.status && savedDocument.status !== 'DRAFT';
+
+  const autoValues = useMemo(() => buildAutoValues(patient, currentUser), [patient, currentUser]);
+
+  // Champs à saisir : ceux déclarés par le modèle, sinon les variables non automatiques
+  const variables = useMemo(() => {
+    if (template.variables) return template.variables;
+    const names = [...new Set([...content.matchAll(PLACEHOLDER)].map(m => m[1]))];
+    return names
+      .filter(name => !(name in autoValues))
+      .map(name => ({ name, label: name.replace(/[_.]/g, ' '), type: 'text' }));
+  }, [template, content, autoValues]);
+
+  // Les valeurs saisies sont échappées : elles sont injectées dans du HTML
+  const previewHtml = useMemo(() => {
+    const source = isRichContent ? content : textToHtml(content);
+    return source.replace(PLACEHOLDER, (match, key) => {
+      if (formData[key]) return textToHtml(String(formData[key]));
+      if (key in autoValues) return escapeHtml(autoValues[key]);
+      return key in formData ? '' : match;
+    });
+  }, [content, isRichContent, formData, autoValues]);
 
   useEffect(() => {
-    updatePreview();
-  }, [formData, htmlContent]);
+    loadUser();
+  }, []);
+
+  useEffect(() => {
+    initializeContent();
+  }, [template]);
 
   const loadUser = async () => {
     try {
@@ -69,7 +184,11 @@ export default function DocumentEditor({
   };
 
   const initializeContent = () => {
-    setHtmlContent(template.content_html || '');
+    const source = template.content_html || template.content_source || '';
+    const plainText = isHtml(source) ? simpleHtmlToText(source) : source;
+    setContent(plainText ?? source);
+    setIsRichContent(plainText === null);
+    setTitle(template.title || template.name || 'Document');
     
     const initialData = {};
     
@@ -85,70 +204,14 @@ export default function DocumentEditor({
     
     setFormData(initialData);
     
-    // Si c'est un document existant, le marquer comme sauvegardé
-    if (template.id) {
-      setSavedDocument(template);
-    }
-  };
-
-  const updatePreview = () => {
-    let html = htmlContent;
-
-    html = html.replace(/{{current_date}}/g, new Date().toLocaleDateString('fr-BE'));
-    
-    if (patient) {
-      const officialName = patient.name?.find(n => n.use === 'official') || {};
-      const prenom = (officialName.given || []).join(' ');
-      const nom = officialName.family || '';
-      const niss = patient.identifier?.find(id => 
-        id.system === 'https://www.ehealth.fgov.be/standards/fhir/core/NamingSystem/ssin'
-      )?.value || '';
-      const birthDate = patient.birthDate ? new Date(patient.birthDate).toLocaleDateString('fr-BE') : '';
-      const address = patient.address?.[0];
-      const addressLine = address ? `${(address.line || []).join(' ')}, ${address.postalCode} ${address.city}` : '';
-      const phone = patient.telecom?.find(t => t.system === 'phone')?.value || '';
-
-      html = html.replace(/{{patient\.nom}}/g, nom);
-      html = html.replace(/{{patient\.prenom}}/g, prenom);
-      html = html.replace(/{{patient\.niss}}/g, niss);
-      html = html.replace(/{{patient\.date_naissance}}/g, birthDate);
-      html = html.replace(/{{patient\.adresse}}/g, addressLine);
-      html = html.replace(/{{patient\.telephone}}/g, phone);
-      html = html.replace(/{{patient\.civilite}}/g, patient.gender === 'male' ? 'M.' : patient.gender === 'female' ? 'Mme' : '');
-    }
-
-    if (currentUser) {
-      html = html.replace(/{{medecin\.nom}}/g, currentUser.full_name || '');
-      html = html.replace(/{{medecin\.inami}}/g, currentUser.numero_inami || '');
-      html = html.replace(/{{medecin\.specialite}}/g, currentUser.specialite || '');
-      html = html.replace(/{{medecin\.adresse}}/g, currentUser.adresse_cabinet || '');
-      html = html.replace(/{{medecin\.telephone}}/g, currentUser.telephone_cabinet || '');
-      html = html.replace(/{{medecin\.email}}/g, currentUser.email || '');
-      html = html.replace(/{{medecin\.ville}}/g, extractCity(currentUser.adresse_cabinet));
-    }
-
-    Object.keys(formData).forEach(key => {
-      const regex = new RegExp(`{{${key}}}`, 'g');
-      html = html.replace(regex, formData[key] || '');
-    });
-
-    setPreviewHtml(html);
-  };
-
-  const extractCity = (address) => {
-    if (!address) return '';
-    const parts = address.split(',');
-    if (parts.length > 1) {
-      const cityPart = parts[parts.length - 1].trim();
-      return cityPart.split(' ').slice(1).join(' ');
-    }
-    return '';
+    // Un modèle a aussi un id : seul un Document porte un patient_id
+    setSavedDocument(template.id && template.patient_id ? template : null);
   };
 
   const validateForm = () => {
     const newErrors = {};
     
-    template.variables?.forEach(variable => {
+    variables.forEach(variable => {
       if (variable.required && !formData[variable.name]?.trim()) {
         newErrors[variable.name] = `${variable.label} est requis`;
       }
@@ -158,68 +221,88 @@ export default function DocumentEditor({
     return Object.keys(newErrors).length === 0;
   };
 
+  // Enregistre le document et le renvoie (null en cas d'échec)
   const handleSave = async () => {
+    if (isLocked) return savedDocument;
     if (!validateForm()) {
+      setActiveTab('form');
       toast.error('Veuillez remplir tous les champs requis');
-      return;
+      return null;
+    }
+    if (!title.trim() || !previewHtml.trim()) {
+      setActiveTab('form');
+      toast.error('Le titre et le contenu du document sont obligatoires');
+      return null;
     }
 
     setIsSaving(true);
 
     try {
+      const user = currentUser || await base44.auth.me();
       const documentData = {
-        patient_id: patient.id,
-        type: template.category,
-        subtype: template.subcategory || template.name,
-        title: template.name,
-        status: 'DRAFT',
-        content_html: previewHtml,
-        template_used: template.name,
-        variables_snapshot: formData,
-        created_by: currentUser.email
+        title: title.trim(),
+        content_html: sanitizeRichText(previewHtml),
+        variables_snapshot: formData
       };
 
-      const doc = await base44.entities.Document.create(documentData);
-      setSavedDocument(doc);
+      // Déjà enregistré : mettre à jour, ne pas créer un doublon
+      const doc = savedDocument
+        ? await base44.entities.Document.update(savedDocument.id, documentData)
+        : await base44.entities.Document.create({
+            ...documentData,
+            patient_id: patient.id,
+            type: template.document_type || DOCUMENT_TYPE_BY_CATEGORY[template.category] || 'REPORT',
+            subtype: template.subcategory || template.name || '',
+            status: 'DRAFT',
+            template_used: template.name || '',
+            created_by: user.email
+          });
+      const saved = { ...savedDocument, ...documentData, ...doc };
+      setSavedDocument(saved);
       toast.success('Document enregistré en brouillon');
       
       if (onSaved) {
-        onSaved(doc);
+        onSaved(saved);
       }
+      return saved;
     } catch (error) {
       console.error('Erreur sauvegarde document:', error);
       toast.error('Erreur lors de la sauvegarde');
+      return null;
     } finally {
       setIsSaving(false);
     }
   };
 
   const handleGeneratePDF = async () => {
-    if (!savedDocument) {
-      await handleSave();
-      return;
-    }
-
     setIsGeneratingPDF(true);
 
     try {
-      // Simulation génération PDF (en production, utiliser une vraie API)
-      await new Promise(resolve => setTimeout(resolve, 2000));
-      
-      const pdfUrl = `https://example.com/pdfs/${savedDocument.id}.pdf`;
-      
-      await base44.entities.Document.update(savedDocument.id, {
-        file_ref_pdf: pdfUrl
-      });
+      const { jsPDF } = await import('jspdf');
+      const pdf = new jsPDF({ unit: 'mm', format: 'a4' });
+      const margin = 20;
+      const bottom = pdf.internal.pageSize.getHeight() - margin;
+      const width = pdf.internal.pageSize.getWidth() - 2 * margin;
+      let y = margin;
 
-      toast.success('PDF généré avec succès');
-      
-      // Télécharger automatiquement
-      const link = document.createElement('a');
-      link.href = pdfUrl;
-      link.download = `${template.name}_${patient.name?.[0]?.family || 'patient'}.pdf`;
-      link.click();
-      
+      const write = (text, size, lineHeight) => {
+        pdf.setFontSize(size);
+        pdf.splitTextToSize(text, width).forEach(line => {
+          if (y > bottom) {
+            pdf.addPage();
+            y = margin;
+          }
+          pdf.text(line, margin, y);
+          y += lineHeight;
+        });
+      };
+
+      write(title, 16, 8);
+      y += 4;
+      write(htmlToText(previewHtml), 11, 6);
+
+      pdf.save(`${`${title}_${patientName.family || 'patient'}`.replace(/[^\p{L}\p{N}_-]+/gu, '_')}.pdf`);
+      toast.success('PDF téléchargé');
     } catch (error) {
       console.error('Erreur génération PDF:', error);
       toast.error('Erreur lors de la génération du PDF');
@@ -229,44 +312,47 @@ export default function DocumentEditor({
   };
 
   const handleSendEmail = async () => {
-    if (!savedDocument) {
-      await handleSave();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipientEmail.trim())) {
+      toast.error('Veuillez saisir un email destinataire valide');
       return;
     }
-
-    if (!recipientEmail) {
-      toast.error('Veuillez saisir un email destinataire');
-      return;
-    }
+    if (!confirm(`Envoyer ce document médical à ${recipientEmail.trim()} par email non chiffré ?`)) return;
 
     setSending(true);
 
+    // Enregistrer d'abord : ce qui part doit être ce qui est conservé au dossier
+    const doc = await handleSave();
+    if (!doc) {
+      setSending(false);
+      return;
+    }
+
     try {
       await base44.integrations.Core.SendEmail({
-        to: recipientEmail,
-        subject: `Document médical - ${template.name}`,
+        to: recipientEmail.trim(),
+        subject: `Document médical - ${title}`,
         body: `
-          <h2>${template.name}</h2>
-          <p>Bonjour${recipientName ? ' ' + recipientName : ''},</p>
-          <p>Veuillez trouver ci-joint le document médical pour le patient ${patient.name?.[0]?.family || ''}.</p>
+          <h2>${escapeHtml(title)}</h2>
+          <p>Bonjour,</p>
+          <p>Veuillez trouver ci-dessous le document médical concernant ${escapeHtml(patientFullName)}.</p>
           <hr/>
-          ${previewHtml}
+          ${sanitizeRichText(previewHtml)}
           <hr/>
           <p>Cordialement,<br/>
-          Dr. ${currentUser.full_name}<br/>
-          ${currentUser.numero_inami}</p>
+          Dr. ${escapeHtml(currentUser?.full_name || '')}<br/>
+          ${escapeHtml(currentUser?.numero_inami || '')}</p>
         `
       });
 
-      await base44.entities.Document.update(savedDocument.id, {
+      await base44.entities.Document.update(doc.id, {
         status: 'SENT',
         sent_via: 'EMAIL',
         sent_at: new Date().toISOString(),
         recipient: {
-          email: recipientEmail,
-          name: recipientName
+          email: recipientEmail.trim()
         }
       });
+      setSavedDocument({ ...doc, status: 'SENT', sent_via: 'EMAIL' });
 
       toast.success('Document envoyé par email');
       
@@ -283,11 +369,15 @@ export default function DocumentEditor({
 
   const handlePrint = () => {
     const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      toast.error('Impression bloquée : autorisez les fenêtres pop-up pour ce site');
+      return;
+    }
     printWindow.document.write(`
       <!DOCTYPE html>
       <html>
         <head>
-          <title>${template.name}</title>
+          <title>${escapeHtml(title)}</title>
           <style>
             body { font-family: Arial, sans-serif; margin: 40px; }
             @media print {
@@ -296,7 +386,7 @@ export default function DocumentEditor({
           </style>
         </head>
         <body>
-          ${previewHtml}
+          ${sanitizeRichText(previewHtml)}
         </body>
       </html>
     `);
@@ -310,12 +400,12 @@ export default function DocumentEditor({
         <CardHeader className="border-b">
           <div className="flex items-center justify-between">
             <div>
-              <CardTitle className="text-2xl">{template.name}</CardTitle>
+              <CardTitle className="text-2xl">{title}</CardTitle>
               <p className="text-sm text-slate-500 mt-1">
-                Patient: {patient.name?.[0]?.given?.join(' ')} {patient.name?.[0]?.family}
+                Patient: {patientFullName}
               </p>
             </div>
-            <Button variant="ghost" size="icon" onClick={onClose}>
+            <Button variant="ghost" size="icon" onClick={onClose} aria-label="Fermer">
               <X className="w-5 h-5" />
             </Button>
           </div>
@@ -337,8 +427,44 @@ export default function DocumentEditor({
 
           <div className="flex-1 overflow-y-auto">
             <TabsContent value="form" className="p-6 m-0">
-              <div className="max-w-4xl mx-auto space-y-6">
-                {template.variables?.map((variable, index) => (
+              <fieldset disabled={isLocked} className="max-w-4xl mx-auto space-y-6">
+                {isLocked && (
+                  <Alert>
+                    <AlertCircle className="w-4 h-4" />
+                    <AlertDescription>
+                      Ce document est signé ou envoyé : il ne peut plus être modifié.
+                    </AlertDescription>
+                  </Alert>
+                )}
+
+                <div>
+                  <Label className="text-base" htmlFor="doc-title">
+                    Titre<span className="text-red-500 ml-1">*</span>
+                  </Label>
+                  <Input
+                    id="doc-title"
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    className="mt-2"
+                  />
+                </div>
+
+                {!isRichContent && (
+                  <div>
+                    <Label className="text-base" htmlFor="doc-content">
+                      Contenu<span className="text-red-500 ml-1">*</span>
+                    </Label>
+                    <Textarea
+                      id="doc-content"
+                      value={content}
+                      onChange={(e) => setContent(e.target.value)}
+                      placeholder="Rédigez le document. Variables : {{patient.name}}, {{patient.age}}, {{today}}, {{doctor.name}}"
+                      className="mt-2 min-h-[240px]"
+                    />
+                  </div>
+                )}
+
+                {variables.map((variable, index) => (
                   <div key={index}>
                     <Label className="text-base">
                       {variable.label}
@@ -394,15 +520,15 @@ export default function DocumentEditor({
                   </div>
                 ))}
 
-                {template.variables?.length === 0 && (
+                {variables.length === 0 && isRichContent && !isLocked && (
                   <Alert>
                     <AlertCircle className="w-4 h-4" />
                     <AlertDescription>
-                      Ce template ne contient pas de variables personnalisables.
+                      Aucune variable à compléter. Le contenu est visible dans l'onglet Prévisualisation.
                     </AlertDescription>
                   </Alert>
                 )}
-              </div>
+              </fieldset>
             </TabsContent>
 
             <TabsContent value="preview" className="p-6 m-0">
@@ -431,7 +557,7 @@ export default function DocumentEditor({
               <Button
                 variant="outline"
                 onClick={handleSave}
-                disabled={isSaving}
+                disabled={isSaving || isSending || isLocked}
               >
                 {isSaving ? (
                   <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Enregistrement...</>
@@ -463,7 +589,8 @@ export default function DocumentEditor({
               <Button
                 variant="outline"
                 onClick={() => setShowSignature(true)}
-                disabled={!savedDocument}
+                disabled={!savedDocument || isLocked}
+                title={savedDocument ? undefined : 'Enregistrez le document avant de le signer'}
                 className="border-green-600 text-green-600 hover:bg-green-50"
               >
                 <FileText className="w-4 h-4 mr-2" />
@@ -473,6 +600,7 @@ export default function DocumentEditor({
               <Button
                 onClick={() => setShowEHealthBoxSender(true)}
                 disabled={!savedDocument}
+                title={savedDocument ? undefined : 'Enregistrez le document avant de l\'envoyer'}
                 className="bg-blue-600 hover:bg-blue-700"
               >
                 <Mail className="w-4 h-4 mr-2" />
@@ -512,6 +640,7 @@ export default function DocumentEditor({
                 patient={patient}
                 onSent={() => {
                   setShowEHealthBoxSender(false);
+                  setSavedDocument(prev => ({ ...prev, status: 'SENT', sent_via: 'EHEALTHBOX' }));
                   if (onSaved) onSaved();
                 }}
                 onClose={() => setShowEHealthBoxSender(false)}
@@ -528,6 +657,7 @@ export default function DocumentEditor({
           onClose={() => setShowSignature(false)}
           onSigned={() => {
             setShowSignature(false);
+            setSavedDocument(prev => ({ ...prev, status: 'SIGNED' }));
             if (onSaved) onSaved();
           }}
         />

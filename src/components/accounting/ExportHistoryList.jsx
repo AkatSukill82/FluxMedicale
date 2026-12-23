@@ -2,17 +2,17 @@ import React from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Download, History, CheckCircle2, AlertTriangle, Loader2 } from 'lucide-react';
+import { Download, History, CheckCircle2, AlertTriangle, Loader2, RotateCcw } from 'lucide-react';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 
 const statusConfig = {
-  completed: { color: 'bg-green-100 text-green-700', icon: CheckCircle2 },
-  generating: { color: 'bg-blue-100 text-blue-700', icon: Loader2 },
-  error: { color: 'bg-red-100 text-red-700', icon: AlertTriangle },
+  completed: { label: 'Terminé', color: 'bg-green-100 text-green-700', icon: CheckCircle2 },
+  generating: { label: 'En cours', color: 'bg-blue-100 text-blue-700', icon: Loader2 },
+  error: { label: 'Erreur', color: 'bg-red-100 text-red-700', icon: AlertTriangle },
 };
 
-export default function ExportHistoryList({ history }) {
+export default function ExportHistoryList({ history, onReuse }) {
   if (history.length === 0) {
     return (
       <Card><CardContent className="py-8 text-center text-muted-foreground">
@@ -40,7 +40,7 @@ export default function ExportHistoryList({ history }) {
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <Badge className={status.color}>{exp.status}</Badge>
+                <Badge className={status.color}>{status.label}</Badge>
                 {exp.created_date && (
                   <span className="text-xs text-muted-foreground hidden md:block">
                     {format(new Date(exp.created_date), 'dd/MM/yy HH:mm', { locale: fr })}
@@ -48,7 +48,20 @@ export default function ExportHistoryList({ history }) {
                 )}
                 {exp.file_url && exp.status === 'completed' && (
                   <Button variant="ghost" size="sm" asChild>
-                    <a href={exp.file_url} download><Download className="w-4 h-4" /></a>
+                    <a href={exp.file_url} target="_blank" rel="noopener noreferrer" aria-label="Télécharger l'export">
+                      <Download className="w-4 h-4" />
+                    </a>
+                  </Button>
+                )}
+                {onReuse && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => onReuse(exp)}
+                    title="Reprendre cette période et ce format"
+                    aria-label="Reprendre cette période et ce format"
+                  >
+                    <RotateCcw className="w-4 h-4" />
                   </Button>
                 )}
               </div>

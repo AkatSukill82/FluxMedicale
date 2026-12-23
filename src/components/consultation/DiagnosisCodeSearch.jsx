@@ -1,10 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Search, X, Tag } from 'lucide-react';
 
 // Codes CISP-2 courants (médecine générale)
@@ -109,11 +108,7 @@ const ICD10_CODES = [
 export default function DiagnosisCodeSearch({ value, onChange, codeSystem = 'both' }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [activeSystem, setActiveSystem] = useState(codeSystem === 'both' ? 'cisp2' : codeSystem);
-  const [selectedCodes, setSelectedCodes] = useState(value || []);
-
-  useEffect(() => {
-    onChange?.(selectedCodes);
-  }, [selectedCodes]);
+  const selectedCodes = value || [];
 
   const codes = activeSystem === 'cisp2' ? CISP2_CODES : ICD10_CODES;
 
@@ -127,12 +122,12 @@ export default function DiagnosisCodeSearch({ value, onChange, codeSystem = 'bot
 
   const addCode = (code) => {
     if (!selectedCodes.find(c => c.code === code.code && c.system === activeSystem)) {
-      setSelectedCodes([...selectedCodes, { ...code, system: activeSystem }]);
+      onChange?.([...selectedCodes, { ...code, system: activeSystem }]);
     }
   };
 
   const removeCode = (codeToRemove) => {
-    setSelectedCodes(selectedCodes.filter(c => !(c.code === codeToRemove.code && c.system === codeToRemove.system)));
+    onChange?.(selectedCodes.filter(c => !(c.code === codeToRemove.code && c.system === codeToRemove.system)));
   };
 
   return (

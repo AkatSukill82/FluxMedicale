@@ -3,13 +3,11 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { 
-  Shield, 
   ShieldCheck, 
   ShieldAlert, 
   ShieldX,
   FileCheck,
-  Clock,
-  AlertTriangle
+  Clock
 } from 'lucide-react';
 import { format, differenceInDays } from 'date-fns';
 import { fr } from 'date-fns/locale';

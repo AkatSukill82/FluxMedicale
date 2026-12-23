@@ -1,53 +1,49 @@
-import React, { useState } from 'react';
-import { AuditLog } from '@/entities/AuditLog';
+import { base44 } from '@/api/base44Client';
+import React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Lock, Shield, Download, CheckCircle2, XCircle } from 'lucide-react';
+import { Lock, Shield, Download, CheckCircle2, XCircle, HelpCircle } from 'lucide-react';
 import { format } from 'date-fns';
+import { toast } from 'sonner';
+import { downloadCsv } from '@/components/utils/csv';
+
+const RESULT = {
+  ok: { Icon: CheckCircle2, color: 'text-green-600', badge: 'bg-green-50 text-green-700', label: 'OK' },
+  failed: { Icon: XCircle, color: 'text-red-600', badge: 'bg-red-50 text-red-700', label: 'Échec' },
+  unknown: { Icon: HelpCircle, color: 'text-slate-400', badge: 'bg-slate-50 text-slate-700', label: 'À vérifier' }
+};
 
 export default function SecurityCheck({ auditCount24h }) {
-  const [securityChecks, setSecurityChecks] = useState({
-    https: { status: true, label: 'HTTPS/TLS actif' },
-    cookies: { status: true, label: 'Cookies sécurisés (HttpOnly, Secure, SameSite)' },
-    csrf: { status: true, label: 'Protection CSRF' },
-    csp: { status: true, label: 'Content Security Policy' },
-    hsts: { status: true, label: 'HSTS activé' },
-    rls: { status: true, label: 'Row Level Security (RLS)' },
-    audit: { status: auditCount24h > 0, label: `Journal d'audit actif (${auditCount24h} entrées 24h)` }
-  });
+  // Le navigateur ne peut contrôler que les deux premiers points. Les autres
+  // dépendent du serveur : les annoncer « OK » sans contrôle serait trompeur.
+  const securityChecks = {
+    https: { result: window.isSecureContext ? 'ok' : 'failed', label: 'Connexion chiffrée (HTTPS)' },
+    audit: { result: auditCount24h > 0 ? 'ok' : 'failed', label: `Journal d'audit alimenté (${auditCount24h} entrées en 24 h)` },
+    rls: { result: 'unknown', label: 'Règles d\'accès par rôle (RLS), appliquées par Base44' },
+    headers: { result: 'unknown', label: 'En-têtes CSP et HSTS de l\'hébergement' },
+    cookies: { result: 'unknown', label: 'Protection de session et CSRF de la plateforme' }
+  };
 
   const handleExportAudit = async () => {
     try {
-      const logs = await AuditLog.list('-timestamp', 1000);
       const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-      const recentLogs = logs.filter(log => log.timestamp > yesterday);
-
-      const csvRows = [
-        ['Timestamp', 'Utilisateur', 'Action', 'Entité', 'ID Entité', 'Détails'],
+      const recentLogs = await base44.entities.AuditLog.filter({ timestamp: { $gte: yesterday } }, '-timestamp');
+      if (recentLogs.length === 0) {
+        toast.info('Aucun événement dans les dernières 24 heures');
+        return;
+      }
+      downloadCsv(`audit-log-${format(new Date(), 'yyyy-MM-dd')}.csv`, [
+        ['Horodatage', 'Utilisateur', 'Action', 'Entité', 'ID entité', 'Détails'],
         ...recentLogs.map(log => [
-          log.timestamp,
-          log.user_email,
-          log.action,
-          log.target_entity || '',
-          log.target_id || '',
-          (log.details || '').replace(/,/g, ';')
+          log.timestamp, log.user_email, log.action, log.target_entity, log.target_id, log.details
         ])
-      ];
-
-      const csvContent = csvRows.map(row => row.join(',')).join('\n');
-      const blob = new Blob([csvContent], { type: 'text/csv' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `audit-log-${format(new Date(), 'yyyy-MM-dd')}.csv`;
-      link.click();
+      ]);
     } catch (error) {
       console.error('Erreur export audit:', error);
+      toast.error('Le journal d\'audit n\'a pas pu être exporté');
     }
   };
-
-  const allChecksPass = Object.values(securityChecks).every(check => check.status);
 
   return (
     <Card className="shadow-lg">
@@ -57,12 +53,7 @@ export default function SecurityCheck({ auditCount24h }) {
             <Shield className="w-5 h-5 text-blue-600" />
             Sécurité & Conformité
           </CardTitle>
-          {allChecksPass && (
-            <Badge className="bg-green-100 text-green-800">
-              <CheckCircle2 className="w-3 h-3 mr-1" />
-              Conforme
-            </Badge>
-          )}
+
         </div>
       </CardHeader>
       <CardContent className="space-y-6">
@@ -70,21 +61,18 @@ export default function SecurityCheck({ auditCount24h }) {
         <div>
           <h4 className="font-semibold text-slate-900 mb-3">Vérifications de Sécurité</h4>
           <div className="space-y-3">
-            {Object.entries(securityChecks).map(([key, check]) => (
-              <div key={key} className="flex items-center justify-between p-3 border border-slate-200 rounded-lg">
-                <div className="flex items-center gap-3">
-                  {check.status ? (
-                    <CheckCircle2 className="w-5 h-5 text-green-600" />
-                  ) : (
-                    <XCircle className="w-5 h-5 text-red-600" />
-                  )}
-                  <span className="text-slate-700">{check.label}</span>
+            {Object.entries(securityChecks).map(([key, check]) => {
+              const { Icon, color, badge, label } = RESULT[check.result];
+              return (
+                <div key={key} className="flex items-center justify-between p-3 border border-slate-200 rounded-lg">
+                  <div className="flex items-center gap-3">
+                    <Icon className={`w-5 h-5 ${color}`} />
+                    <span className="text-slate-700">{check.label}</span>
+                  </div>
+                  <Badge variant="outline" className={badge}>{label}</Badge>
                 </div>
-                <Badge variant="outline" className={check.status ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}>
-                  {check.status ? 'OK' : 'Échec'}
-                </Badge>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
 
@@ -105,21 +93,20 @@ export default function SecurityCheck({ auditCount24h }) {
               className="w-full flex items-center justify-center gap-2"
             >
               <Download className="w-4 h-4" />
-              Exporter le journal d'audit (CSV)
+              Exporter les dernières 24 h (CSV)
             </Button>
           </div>
         </div>
 
         {/* Conformité RGPD */}
         <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg">
-          <h4 className="font-semibold text-blue-900 mb-2">Conformité RGPD & Législation Belge</h4>
-          <ul className="text-sm text-blue-700 space-y-1">
-            <li>✓ Chiffrement des données au repos et en transit (TLS 1.3)</li>
-            <li>✓ Row Level Security (RLS) activé sur toutes les entités sensibles</li>
-            <li>✓ Traçabilité complète via journal d'audit horodaté</li>
-            <li>✓ Principe du moindre privilège (RBAC médecin/secrétaire)</li>
-            <li>✓ Consentement patient tracé pour accès HUB</li>
-            <li>✓ Conservation des logs : 10 ans minimum (obligations légales belges)</li>
+          <h4 className="font-semibold text-blue-900 mb-2">Points à garantir (RGPD et législation belge)</h4>
+          <ul className="text-sm text-blue-700 space-y-1 list-disc pl-5">
+            <li>Chiffrement des données en transit et au repos (à confirmer auprès de l'hébergeur)</li>
+            <li>Accès limité au rôle de chacun : relire les rôles dans « Utilisateurs »</li>
+            <li>Traçabilité par le journal d'audit</li>
+            <li>Consentement du patient consigné avant tout partage</li>
+            <li>Conservation du journal pendant la durée légale : l'exporter régulièrement</li>
           </ul>
         </div>
       </CardContent>

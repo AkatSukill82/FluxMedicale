@@ -3,9 +3,11 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, Legend
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell
 } from 'recharts';
 import { Syringe, TrendingUp } from 'lucide-react';
+import { format, startOfMonth, subMonths } from 'date-fns';
+import { fr } from 'date-fns/locale';
 
 const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#06b6d4', '#84cc16'];
 
@@ -37,7 +39,7 @@ export default function VaccinationsSection({ vaccinations, patients, showCovera
     return vaccChartData.map(vacc => {
       const patientsVaccinated = new Set(
         (vaccinations || [])
-          .filter(v => (VACC_TYPE_LABELS[v.vaccine_type] || v.vaccine_type) === vacc.name)
+          .filter(v => (v.vaccine_type || 'AUTRE') === vacc.rawType)
           .map(v => v.patient_id)
       ).size;
       const pct = totalPatients > 0 ? Math.round((patientsVaccinated / totalPatients) * 100) : 0;
@@ -45,23 +47,18 @@ export default function VaccinationsSection({ vaccinations, patients, showCovera
     });
   }, [vaccChartData, vaccinations, totalPatients]);
 
-  // Tendance par mois (derniers 12 mois)
+  // Tendance sur les 12 derniers mois calendaires, mois sans vaccination compris.
   const trendData = useMemo(() => {
     const months = {};
     (vaccinations || []).forEach(v => {
-      if (!v.vaccination_date) return;
-      const d = new Date(v.vaccination_date);
-      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      months[key] = (months[key] || 0) + 1;
+      const key = v.vaccination_date?.slice(0, 7); // yyyy-MM
+      if (key) months[key] = (months[key] || 0) + 1;
     });
-    return Object.entries(months)
-      .sort(([a], [b]) => a.localeCompare(b))
-      .slice(-12)
-      .map(([key, value]) => {
-        const [y, m] = key.split('-');
-        const monthNames = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Jun', 'Jul', 'Aoû', 'Sep', 'Oct', 'Nov', 'Déc'];
-        return { name: `${monthNames[parseInt(m) - 1]} ${y.slice(2)}`, value };
-      });
+    const debut = startOfMonth(new Date());
+    return Array.from({ length: 12 }, (_, i) => {
+      const mois = subMonths(debut, 11 - i);
+      return { name: format(mois, 'MMM yy', { locale: fr }), value: months[format(mois, 'yyyy-MM')] || 0 };
+    });
   }, [vaccinations]);
 
   return (
@@ -106,7 +103,7 @@ export default function VaccinationsSection({ vaccinations, patients, showCovera
             </CardTitle>
           </CardHeader>
           <CardContent>
-            {trendData.length > 0 ? (
+            {trendData.some(m => m.value > 0) ? (
               <ResponsiveContainer width="100%" height={260}>
                 <BarChart data={trendData}>
                   <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
@@ -117,7 +114,7 @@ export default function VaccinationsSection({ vaccinations, patients, showCovera
                 </BarChart>
               </ResponsiveContainer>
             ) : (
-              <EmptyState text="Aucune donnée de tendance" />
+              <EmptyState text="Aucune vaccination ces 12 derniers mois" />
             )}
           </CardContent>
         </Card>

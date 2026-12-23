@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -18,14 +18,22 @@ import {
   Download,
   TrendingUp,
   TrendingDown,
-  Minus,
-  FileText,
-  RefreshCw,
-  Filter
+  RefreshCw
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { toast } from 'sonner';
+import { usePermissions, PERMISSIONS } from '../auth/RBACGuard';
+
+const formatDate = (value, pattern) => {
+  const date = value ? new Date(value) : null;
+  return date && !isNaN(date.getTime()) ? format(date, pattern, { locale: fr }) : 'Date inconnue';
+};
+
+// Un résultat sans indicateur n'est pas un résultat anormal
+const isAbnormalResult = (res) => !!res.flag && res.flag !== 'normal';
+
+const openPdf = (url) => window.open(url, '_blank', 'noopener');
 
 const FLAG_STYLES = {
   normal: { color: 'bg-green-100 text-green-700', icon: CheckCircle },
@@ -43,11 +51,17 @@ export default function LabResultsManager({ patientId }) {
   const [searchTerm, setSearchTerm] = useState('');
 
   // Charger les résultats de labo
-  const { data: labResults = [], isLoading } = useQuery({
+  const { data: currentUser } = useQuery({
+    queryKey: ['currentUser'],
+    queryFn: () => base44.auth.me()
+  });
+  const canEdit = usePermissions(currentUser).hasPermission(PERMISSIONS.EDIT_MEDICAL_DATA);
+
+  const { data: labResults = [], isLoading, isError, isFetching, refetch } = useQuery({
     queryKey: ['labResults', patientId],
     queryFn: async () => {
       if (patientId) {
-        return base44.entities.LabResult.filter({ patient_id: patientId });
+        return base44.entities.LabResult.filter({ patient_id: patientId }, '-sample_date');
       }
       return base44.entities.LabResult.list('-result_date', 100);
     }
@@ -66,28 +80,31 @@ export default function LabResultsManager({ patientId }) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['labResults'] });
       toast.success('Résultat marqué comme lu');
-    }
+      setSelectedResult(null);
+    },
+    onError: (error) => toast.error(`Le résultat n'a pas été marqué comme lu : ${error.message}`)
   });
 
   const unreadResults = labResults.filter(r => !r.read_at);
   const criticalResults = labResults.filter(r => r.has_critical);
   const abnormalResults = labResults.filter(r => r.has_abnormal && !r.has_critical);
 
-  const filteredResults = labResults.filter(r => {
+  // La recherche s'applique à l'onglet affiché
+  const matchesSearch = (r) => {
     if (!searchTerm) return true;
     const term = searchTerm.toLowerCase();
     return (
       r.laboratory_name?.toLowerCase().includes(term) ||
       r.results?.some(res => res.name?.toLowerCase().includes(term))
     );
-  });
+  };
 
   const getDisplayResults = () => {
     switch (activeTab) {
-      case 'unread': return unreadResults;
-      case 'critical': return criticalResults;
-      case 'abnormal': return abnormalResults;
-      default: return filteredResults;
+      case 'unread': return unreadResults.filter(matchesSearch);
+      case 'critical': return criticalResults.filter(matchesSearch);
+      case 'abnormal': return abnormalResults.filter(matchesSearch);
+      default: return labResults.filter(matchesSearch);
     }
   };
 
@@ -113,8 +130,15 @@ export default function LabResultsManager({ patientId }) {
               onChange={(e) => setSearchTerm(e.target.value)}
             />
           </div>
-          <Button variant="outline" size="icon">
-            <RefreshCw className="w-4 h-4" />
+          <Button
+            variant="outline"
+            size="icon"
+            onClick={() => refetch()}
+            disabled={isFetching}
+            title="Actualiser"
+            aria-label="Actualiser"
+          >
+            <RefreshCw className={`w-4 h-4 ${isFetching ? 'animate-spin' : ''}`} />
           </Button>
         </div>
       </div>
@@ -174,6 +198,8 @@ export default function LabResultsManager({ patientId }) {
             <div className="flex items-center justify-center py-12">
               <RefreshCw className="w-8 h-8 animate-spin text-blue-600" />
             </div>
+          ) : isError ? (
+            <p className="text-sm text-red-600 text-center py-12">Impossible de charger les résultats.</p>
           ) : getDisplayResults().length === 0 ? (
             <Card>
               <CardContent className="py-12 text-center">
@@ -216,27 +242,39 @@ export default function LabResultsManager({ patientId }) {
                             )}
                           </div>
                           <p className="text-sm text-muted-foreground">
-                            {format(new Date(result.sample_date), 'd MMMM yyyy', { locale: fr })}
+                            {formatDate(result.sample_date, 'd MMMM yyyy')}
                             {' • '}{result.results?.length || 0} analyses
                           </p>
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
                         {result.pdf_url && (
-                          <Button size="icon" variant="ghost">
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            title="Ouvrir le PDF"
+                            aria-label="Ouvrir le PDF"
+                            onClick={(e) => { e.stopPropagation(); openPdf(result.pdf_url); }}
+                          >
                             <Download className="w-4 h-4" />
                           </Button>
                         )}
-                        <Button size="icon" variant="ghost">
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          title="Voir le détail"
+                          aria-label="Voir le détail"
+                          onClick={(e) => { e.stopPropagation(); setSelectedResult(result); }}
+                        >
                           <Eye className="w-4 h-4" />
                         </Button>
                       </div>
                     </div>
 
                     {/* Aperçu des résultats anormaux */}
-                    {result.results?.filter(r => r.flag !== 'normal').slice(0, 3).length > 0 && (
+                    {result.results?.some(isAbnormalResult) && (
                       <div className="mt-3 pt-3 border-t flex flex-wrap gap-2">
-                        {result.results.filter(r => r.flag !== 'normal').slice(0, 3).map((res, idx) => {
+                        {result.results.filter(isAbnormalResult).slice(0, 3).map((res, idx) => {
                           const flagStyle = FLAG_STYLES[res.flag] || FLAG_STYLES.abnormal;
                           const FlagIcon = flagStyle.icon;
                           return (
@@ -246,9 +284,9 @@ export default function LabResultsManager({ patientId }) {
                             </Badge>
                           );
                         })}
-                        {result.results.filter(r => r.flag !== 'normal').length > 3 && (
+                        {result.results.filter(isAbnormalResult).length > 3 && (
                           <Badge variant="outline">
-                            +{result.results.filter(r => r.flag !== 'normal').length - 3}
+                            +{result.results.filter(isAbnormalResult).length - 3}
                           </Badge>
                         )}
                       </div>
@@ -278,13 +316,13 @@ export default function LabResultsManager({ patientId }) {
                   <div>
                     <p className="text-sm text-muted-foreground">Date prélèvement</p>
                     <p className="font-medium">
-                      {format(new Date(selectedResult.sample_date), 'd MMMM yyyy HH:mm', { locale: fr })}
+                      {formatDate(selectedResult.sample_date, 'd MMMM yyyy HH:mm')}
                     </p>
                   </div>
                   <div>
                     <p className="text-sm text-muted-foreground">Date résultat</p>
                     <p className="font-medium">
-                      {selectedResult.result_date && format(new Date(selectedResult.result_date), 'd MMMM yyyy', { locale: fr })}
+                      {selectedResult.result_date ? formatDate(selectedResult.result_date, 'd MMMM yyyy') : '-'}
                     </p>
                   </div>
                   <div>
@@ -297,7 +335,7 @@ export default function LabResultsManager({ patientId }) {
                   {selectedResult.results?.map((res, idx) => {
                     const flagStyle = FLAG_STYLES[res.flag] || FLAG_STYLES.normal;
                     const FlagIcon = flagStyle.icon;
-                    const isAbnormal = res.flag !== 'normal';
+                    const isAbnormal = isAbnormalResult(res);
                     
                     return (
                       <div 
@@ -307,7 +345,7 @@ export default function LabResultsManager({ patientId }) {
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-3">
                             <FlagIcon className={`w-4 h-4 ${
-                              res.flag === 'normal' ? 'text-green-600' :
+                              !isAbnormal ? 'text-green-600' :
                               res.flag?.includes('critical') ? 'text-red-600' : 'text-orange-600'
                             }`} />
                             <div>
@@ -322,7 +360,7 @@ export default function LabResultsManager({ patientId }) {
                               {res.value} {res.unit}
                             </span>
                             <p className="text-xs text-muted-foreground">
-                              Réf: {res.reference_range || `${res.reference_low || '?'} - ${res.reference_high || '?'}`}
+                              Réf: {res.reference_range || `${res.reference_low ?? '?'} - ${res.reference_high ?? '?'}`}
                             </p>
                           </div>
                         </div>
@@ -349,12 +387,10 @@ export default function LabResultsManager({ patientId }) {
               )}
             </div>
             <div className="flex items-center gap-2">
-              {!selectedResult?.read_at && (
+              {canEdit && selectedResult && !selectedResult.read_at && (
                 <Button 
-                  onClick={() => {
-                    markAsReadMutation.mutate(selectedResult.id);
-                    setSelectedResult(null);
-                  }}
+                  onClick={() => markAsReadMutation.mutate(selectedResult.id)}
+                  disabled={markAsReadMutation.isPending}
                   className="bg-blue-600 hover:bg-blue-700"
                 >
                   <CheckCircle className="w-4 h-4 mr-2" />

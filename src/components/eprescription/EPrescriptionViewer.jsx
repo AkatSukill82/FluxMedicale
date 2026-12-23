@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Dialog,
   DialogContent,
@@ -31,19 +31,41 @@ import {
 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import * as RecipEService from "./RecipEService";
-import { format } from "date-fns";
-import { fr } from "date-fns/locale";
 import { toast } from "sonner";
-import { jsPDF } from "jspdf";
+import { formatDate } from "../prescriptions/drugSafety";
+import { useCanPrescribe } from "../prescriptions/useCanPrescribe";
+import { buildPrescriptionPdf } from "../prescriptions/prescriptionPdf";
+import { NOT_SENT_MESSAGE } from "../prescriptions/prescriptionService";
+import { invalidatePrescriptionQueries } from "../prescriptions/usePatientSafetyData";
 
-const STATUS_CONFIG = {
-  brouillon: { label: "Brouillon", color: "bg-gray-100 text-gray-700" },
-  signe: { label: "Signé", color: "bg-blue-100 text-blue-700" },
-  envoye: { label: "Envoyé", color: "bg-green-100 text-green-700" },
-  delivre: { label: "Délivré", color: "bg-purple-100 text-purple-700" },
-  annule: { label: "Annulé", color: "bg-red-100 text-red-700" },
-  expire: { label: "Expiré", color: "bg-orange-100 text-orange-700" },
-};
+const STATUS_CONFIG = RecipEService.EPRESCRIPTION_STATUS;
+
+/** Ordonnance au format attendu par le PDF commun aux écrans de prescription. */
+const toPrintable = (prescription) => ({
+  prescription: {
+    date_prescription: prescription.date_prescription,
+    recip_e_rid: prescription.rid,
+    medicaments: (prescription.medicaments || []).map((med) => ({
+      nom_produit: [med.nom, med.dosage, med.forme].filter(Boolean).join(" "),
+      cnk: med.cnk,
+      posologie: med.posologie,
+      duree_traitement: med.duree_jours ? `${med.duree_jours} jours` : "",
+      quantite: med.quantite,
+      instructions: [med.instructions, med.substitution_autorisee === false && "Non substituable"].filter(Boolean).join(" - "),
+    })),
+  },
+  patient: {
+    name: [{ use: "official", family: prescription.patient_name }],
+    identifier: [{ system: "ssin", value: prescription.patient_niss }],
+  },
+  notes: [
+    (prescription.date_validite_debut || prescription.date_validite_fin)
+      && `Validité : du ${formatDate(prescription.date_validite_debut, "dd/MM/yyyy", "-")} au ${formatDate(prescription.date_validite_fin, "dd/MM/yyyy", "-")}`,
+    prescription.renouvellement?.autorise
+      && `Renouvellement : ${prescription.renouvellement.nombre_max || 0} fois, tous les ${prescription.renouvellement.intervalle_jours || "-"} jours`,
+    prescription.notes_pharmacien && `Instructions pour le pharmacien : ${prescription.notes_pharmacien}`,
+  ].filter(Boolean),
+});
 
 export default function EPrescriptionViewer({
   isOpen,
@@ -53,12 +75,27 @@ export default function EPrescriptionViewer({
   onRefresh,
 }) {
   const queryClient = useQueryClient();
+  const canPrescribe = useCanPrescribe();
   const [isPrinting, setIsPrinting] = useState(false);
   const [isRefreshingStatus, setIsRefreshingStatus] = useState(false);
   const [statusError, setStatusError] = useState(null);
   const [recipEStatus, setRecipEStatus] = useState(null);
 
   const isSimulation = RecipEService.isSimulationMode();
+
+  // Mise en page du cabinet (logo, coordonnées), comme les autres ordonnances
+  const { data: template } = useQuery({
+    queryKey: ["prescriptionTemplate", prescription?.medecin_email],
+    queryFn: async () => (await base44.entities.PrescriptionTemplate.filter({
+      medecin_email: prescription.medecin_email,
+    }))[0] || null,
+    enabled: !!prescription?.medecin_email,
+  });
+
+  const refreshLists = () => {
+    invalidatePrescriptionQueries(queryClient);
+    onRefresh?.();
+  };
 
   // Rafraîchir le statut depuis Recip-e
   const handleRefreshStatus = async () => {
@@ -90,11 +127,10 @@ export default function EPrescriptionViewer({
           await base44.entities.EPrescription.update(prescription.id, {
             statut: newStatus
           });
-          queryClient.invalidateQueries({ queryKey: ["eprescriptions"] });
-          toast.success(`Statut mis à jour: ${STATUS_CONFIG[newStatus]?.label}`);
-          onRefresh?.();
+          refreshLists();
+          toast.success(`Statut mis à jour : ${STATUS_CONFIG[newStatus]?.label}`);
         } else {
-          toast.info(isSimulation ? "[Simulation] Statut vérifié" : "Statut à jour");
+          toast.info("Statut à jour");
         }
       } else {
         setStatusError(RecipEService.getErrorMessage(result.error?.code));
@@ -110,6 +146,14 @@ export default function EPrescriptionViewer({
 
   const signMutation = useMutation({
     mutationFn: async () => {
+      if ((prescription.medicaments || []).length === 0
+        || prescription.medicaments.some((m) => !m.nom?.trim() || !m.posologie?.trim())) {
+        throw new Error("Complétez d'abord le nom et la posologie de chaque médicament");
+      }
+      // Sans connecteur, aucune signature électronique : on fige seulement l'ordonnance
+      if (isSimulation) {
+        return base44.entities.EPrescription.update(prescription.id, { statut: "signe" });
+      }
       const result = await RecipEService.createPrescription(prescription, prescription.medecin_inami);
       
       if (!result.success) {
@@ -121,13 +165,12 @@ export default function EPrescriptionViewer({
         rid: result.data.rid,
         barcode: result.data.barcode,
         signature_date: new Date().toISOString(),
-        signature_hash: btoa(JSON.stringify(prescription)).substr(0, 32),
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["eprescriptions"] });
-      toast.success(isSimulation ? "Prescription signée (simulation)" : "Prescription signée");
-      onRefresh?.();
+      refreshLists();
+      if (isSimulation) toast.success("Ordonnance finalisée", { description: NOT_SENT_MESSAGE });
+      else toast.success("Prescription signée");
     },
     onError: (error) => {
       toast.error(error.message || "Erreur lors de la signature");
@@ -142,16 +185,19 @@ export default function EPrescriptionViewer({
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["eprescriptions"] });
+      refreshLists();
       toast.success("Prescription envoyée via Recip-e");
-      onRefresh?.();
+    },
+    onError: (error) => {
+      console.error(error);
+      toast.error("L'envoi n'a pas pu être enregistré");
     },
   });
 
   const cancelMutation = useMutation({
     mutationFn: async () => {
       // Annuler dans Recip-e si un RID existe
-      if (prescription.rid) {
+      if (prescription.rid && !isSimulation) {
         const result = await RecipEService.cancelPrescription(prescription.rid, "Annulation par le médecin");
         if (!result.success) {
           throw new Error(RecipEService.getErrorMessage(result.error?.code));
@@ -163,9 +209,10 @@ export default function EPrescriptionViewer({
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["eprescriptions"] });
-      toast.success(isSimulation ? "Prescription annulée (simulation)" : "Prescription annulée dans Recip-e");
-      onRefresh?.();
+      refreshLists();
+      toast.success(prescription.rid && !isSimulation
+        ? "Prescription annulée dans Recip-e"
+        : "Prescription annulée localement : récupérez l'exemplaire papier déjà remis");
     },
     onError: (error) => {
       toast.error(error.message || "Erreur lors de l'annulation");
@@ -173,116 +220,48 @@ export default function EPrescriptionViewer({
   });
 
   const handlePrint = async () => {
+    // Fenêtre ouverte pendant le clic, sinon le navigateur la bloque
+    const printWindow = window.open("", "_blank");
     setIsPrinting(true);
     try {
-      const doc = new jsPDF();
-      const pageWidth = doc.internal.pageSize.getWidth();
-      const margin = 20;
-      let y = 20;
-
-      // Header
-      doc.setFontSize(16);
-      doc.text("PRESCRIPTION ÉLECTRONIQUE", pageWidth / 2, y, { align: "center" });
-      y += 15;
-
-      // RID/Barcode
-      if (prescription.rid) {
-        doc.setFontSize(12);
-        doc.text(`RID: ${prescription.rid}`, pageWidth / 2, y, { align: "center" });
-        y += 10;
-      }
-
-      doc.setDrawColor(200);
-      doc.line(margin, y, pageWidth - margin, y);
-      y += 10;
-
-      // Patient info
-      doc.setFontSize(11);
-      doc.text("PATIENT", margin, y);
-      y += 7;
-      doc.setFontSize(10);
-      doc.text(`Nom: ${prescription.patient_name || "-"}`, margin, y);
-      y += 5;
-      doc.text(`NISS: ${prescription.patient_niss || "-"}`, margin, y);
-      y += 10;
-
-      // Médecin info
-      doc.setFontSize(11);
-      doc.text("PRESCRIPTEUR", margin, y);
-      y += 7;
-      doc.setFontSize(10);
-      doc.text(`Dr. ${prescription.medecin_nom || "-"}`, margin, y);
-      y += 5;
-      doc.text(`INAMI: ${prescription.medecin_inami || "-"}`, margin, y);
-      y += 5;
-      doc.text(
-        `Date: ${prescription.date_prescription ? format(new Date(prescription.date_prescription), "dd/MM/yyyy") : "-"}`,
-        margin,
-        y
-      );
-      y += 15;
-
-      // Médicaments
-      doc.setFontSize(11);
-      doc.text("MÉDICAMENTS PRESCRITS", margin, y);
-      y += 10;
-
-      prescription.medicaments?.forEach((med, idx) => {
-        if (y > 260) {
-          doc.addPage();
-          y = 20;
-        }
-        doc.setFontSize(10);
-        doc.setFont(undefined, "bold");
-        doc.text(`${idx + 1}. ${med.nom} ${med.dosage || ""}`, margin, y);
-        y += 5;
-        doc.setFont(undefined, "normal");
-        doc.text(`   Forme: ${med.forme} | Quantité: ${med.quantite}`, margin, y);
-        y += 5;
-        doc.text(`   Posologie: ${med.posologie || "-"}`, margin, y);
-        y += 5;
-        doc.text(`   Durée: ${med.duree_jours} jours`, margin, y);
-        y += 8;
+      const doc = await buildPrescriptionPdf({
+        ...toPrintable(prescription),
+        template,
+        doctor: {
+          name: prescription.medecin_nom ? `Dr ${prescription.medecin_nom}` : prescription.medecin_email,
+          inami: prescription.medecin_inami,
+        },
       });
-
-      // Notes
-      if (prescription.notes_pharmacien) {
-        y += 5;
-        doc.setFontSize(10);
-        doc.text("Instructions pharmacien:", margin, y);
-        y += 5;
-        doc.text(prescription.notes_pharmacien, margin, y);
-      }
-
-      // Validité
-      y += 15;
-      doc.setFontSize(9);
-      doc.text(
-        `Validité: ${prescription.date_validite_debut || "-"} au ${prescription.date_validite_fin || "-"}`,
-        margin,
-        y
-      );
-
-      const pdfBlob = doc.output("blob");
-      const url = URL.createObjectURL(pdfBlob);
-      const printWindow = window.open(url);
+      const url = URL.createObjectURL(doc.output("blob"));
       if (printWindow) {
-        printWindow.onload = () => printWindow.print();
+        printWindow.location.href = url;
+      } else {
+        doc.save(`ordonnance_${formatDate(prescription.date_prescription, "yyyy-MM-dd", "sans-date")}.pdf`);
+        toast.info("Fenêtre bloquée par le navigateur : l'ordonnance a été téléchargée");
       }
-      toast.success("Document prêt à imprimer");
+      setTimeout(() => URL.revokeObjectURL(url), 5 * 60 * 1000);
     } catch (error) {
-      toast.error("Erreur lors de la génération");
+      console.error("Erreur impression ordonnance:", error);
+      printWindow?.close();
+      toast.error("L'ordonnance n'a pas pu être préparée pour l'impression");
     } finally {
       setIsPrinting(false);
     }
   };
 
+  const handleCancel = () => {
+    if (window.confirm("Annuler définitivement cette ordonnance ?")) cancelMutation.mutate();
+  };
+
   if (!prescription) return null;
 
-  const canEdit = prescription.statut === "brouillon";
-  const canSign = prescription.statut === "brouillon";
-  const canSend = prescription.statut === "signe";
-  const canCancel = ["brouillon", "signe", "envoye"].includes(prescription.statut);
+  const canEdit = canPrescribe && prescription.statut === "brouillon";
+  const canSign = canPrescribe && prescription.statut === "brouillon";
+  // Rien à envoyer tant que Recip-e n'est pas connecté
+  const canSend = canPrescribe && prescription.statut === "signe" && !isSimulation;
+  // Un brouillon ou une ordonnance annulée n'est pas un document à remettre
+  const canPrint = !["brouillon", "annule"].includes(prescription.statut);
+  const canCancel = canPrescribe && ["brouillon", "signe", "envoye"].includes(prescription.statut);
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -298,7 +277,7 @@ export default function EPrescriptionViewer({
                 <Badge className={STATUS_CONFIG[prescription.statut]?.color}>
                   {STATUS_CONFIG[prescription.statut]?.label}
                 </Badge>
-                {prescription.rid && (
+                {prescription.rid && !isSimulation && (
                   <Badge variant="outline" className="font-mono">
                     <QrCode className="w-3 h-3 mr-1" />
                     {prescription.rid}
@@ -316,7 +295,7 @@ export default function EPrescriptionViewer({
               <Alert className="bg-amber-50 border-amber-200">
                 <Info className="w-4 h-4 text-amber-600" />
                 <AlertDescription className="text-amber-800 text-sm">
-                  Mode simulation - Les données Recip-e sont simulées
+                  {NOT_SENT_MESSAGE}
                 </AlertDescription>
               </Alert>
             )}
@@ -365,13 +344,7 @@ export default function EPrescriptionViewer({
                     <Calendar className="w-4 h-4 text-gray-500" />
                     <span className="text-gray-500">Date:</span>
                     <span className="font-medium">
-                      {prescription.date_prescription
-                        ? format(
-                            new Date(prescription.date_prescription),
-                            "dd MMMM yyyy",
-                            { locale: fr }
-                          )
-                        : "-"}
+                      {formatDate(prescription.date_prescription, "dd MMMM yyyy", "-")}
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
@@ -380,23 +353,25 @@ export default function EPrescriptionViewer({
                   </div>
                 </div>
 
-                {/* Timeline */}
+                {/* Dates de signature et d'envoi, réelles uniquement */}
+                {!isSimulation && (prescription.signature_date || prescription.envoi_date) && (
                 <div className="mt-4 pt-4 border-t flex items-center gap-6 text-xs">
                   {prescription.signature_date && (
                     <div className="flex items-center gap-1 text-blue-600">
                       <FileSignature className="w-3 h-3" />
                       Signé le{" "}
-                      {format(new Date(prescription.signature_date), "dd/MM/yyyy HH:mm")}
+                      {formatDate(prescription.signature_date, "dd/MM/yyyy HH:mm")}
                     </div>
                   )}
                   {prescription.envoi_date && (
                     <div className="flex items-center gap-1 text-green-600">
                       <Send className="w-3 h-3" />
                       Envoyé le{" "}
-                      {format(new Date(prescription.envoi_date), "dd/MM/yyyy HH:mm")}
+                      {formatDate(prescription.envoi_date, "dd/MM/yyyy HH:mm")}
                     </div>
                   )}
                 </div>
+                )}
               </CardContent>
             </Card>
 
@@ -418,8 +393,11 @@ export default function EPrescriptionViewer({
                             {med.nom} {med.dosage}
                           </h5>
                           <p className="text-sm text-gray-500">
-                            {med.forme} • Quantité: {med.quantite} • Durée:{" "}
-                            {med.duree_jours} jours
+                            {[
+                              med.forme,
+                              `Quantité : ${med.quantite || 1}`,
+                              med.duree_jours && `Durée : ${med.duree_jours} jours`,
+                            ].filter(Boolean).join(" • ")}
                           </p>
                           {med.posologie && (
                             <p className="text-sm mt-1">
@@ -434,9 +412,9 @@ export default function EPrescriptionViewer({
                           )}
                         </div>
                         <Badge variant="outline">
-                          {med.substitution_autorisee
-                            ? "Substitution OK"
-                            : "Non substituable"}
+                          {med.substitution_autorisee === false
+                            ? "Non substituable"
+                            : "Substitution autorisée"}
                         </Badge>
                       </div>
                     </CardContent>
@@ -456,11 +434,11 @@ export default function EPrescriptionViewer({
                   <p className="text-sm">
                     Du{" "}
                     <span className="font-medium">
-                      {prescription.date_validite_debut || "-"}
+                      {formatDate(prescription.date_validite_debut, "dd/MM/yyyy", "-")}
                     </span>{" "}
                     au{" "}
                     <span className="font-medium">
-                      {prescription.date_validite_fin || "-"}
+                      {formatDate(prescription.date_validite_fin, "dd/MM/yyyy", "-")}
                     </span>
                   </p>
                 </CardContent>
@@ -496,12 +474,12 @@ export default function EPrescriptionViewer({
         </ScrollArea>
 
         {/* Actions */}
-        <div className="flex items-center justify-between pt-4 border-t">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t">
           <div>
             {canCancel && (
               <Button
                 variant="ghost"
-                onClick={() => cancelMutation.mutate()}
+                onClick={handleCancel}
                 disabled={cancelMutation.isPending}
                 className="text-red-600 hover:text-red-700 hover:bg-red-50"
               >
@@ -510,15 +488,15 @@ export default function EPrescriptionViewer({
                 ) : (
                   <XCircle className="w-4 h-4 mr-2" />
                 )}
-                Annuler
+                Annuler l'ordonnance
               </Button>
             )}
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <Button variant="outline" onClick={onClose}>
               Fermer
             </Button>
-            {prescription.rid && (
+            {prescription.rid && !isSimulation && (
               <Button
                 variant="outline"
                 onClick={handleRefreshStatus}
@@ -535,7 +513,8 @@ export default function EPrescriptionViewer({
             <Button
               variant="outline"
               onClick={handlePrint}
-              disabled={isPrinting}
+              disabled={isPrinting || !canPrint}
+              title={canPrint ? undefined : prescription.statut === "annule" ? "Ordonnance annulée" : "Finalisez l'ordonnance avant de l'imprimer"}
             >
               {isPrinting ? (
                 <Loader2 className="w-4 h-4 mr-2 animate-spin" />
@@ -561,7 +540,7 @@ export default function EPrescriptionViewer({
                 ) : (
                   <FileSignature className="w-4 h-4 mr-2" />
                 )}
-                Signer
+                {isSimulation ? "Finaliser" : "Signer"}
               </Button>
             )}
             {canSend && (

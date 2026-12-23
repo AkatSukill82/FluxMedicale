@@ -1,10 +1,9 @@
 import React from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import {
   Syringe, Heart, AlertTriangle, Users, FileCheck, Shield,
-  Pill, Stethoscope, Baby, Activity, Search, Play, Award
+  Pill, Stethoscope, Baby, Activity, Search, Award
 } from 'lucide-react';
 
 const ICONS = {

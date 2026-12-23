@@ -1,3 +1,4 @@
+import { base44 } from '@/api/base44Client';
 import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -14,8 +15,6 @@ import {
   AlertTriangle,
   Shield
 } from 'lucide-react';
-import { Invoice } from '@/entities/Invoice';
-import { InvoiceLine } from '@/entities/InvoiceLine';
 import { useMyCareNet } from './useMyCareNet';
 import NomenclatureSearch from './NomenclatureSearch';
 import { format } from 'date-fns';
@@ -90,7 +89,7 @@ export default function InlineFacturation({ patient, consultation, currentUser, 
         prestations_count: prestations.length
       });
 
-      const invoice = await Invoice.create({
+      const invoice = await base44.entities.Invoice.create({
         patient_id: patient.id,
         provider_id: currentUser.numero_inami,
         type: transactionType,
@@ -107,7 +106,7 @@ export default function InlineFacturation({ patient, consultation, currentUser, 
       console.log('[Facturation] Facture créée:', invoice.id);
 
       for (const prestation of prestations) {
-        await InvoiceLine.create({
+        await base44.entities.InvoiceLine.create({
           invoice_id: invoice.id,
           nomenclature_code: prestation.nomenclature_code,
           nomenclature_label: prestation.nomenclature_label,
@@ -131,7 +130,7 @@ export default function InlineFacturation({ patient, consultation, currentUser, 
 
       console.log('[Facturation] Résultat MyCareNet:', mycareNetResult);
 
-      await Invoice.update(invoice.id, {
+      await base44.entities.Invoice.update(invoice.id, {
         status: mycareNetResult.status === 'ACCEPTED' ? 'ACCEPTED' : 'REJECTED',
         transaction_id: mycareNetResult.transaction_id,
         oa_response: mycareNetResult.message

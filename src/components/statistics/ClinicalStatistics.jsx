@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import {
-  BarChart, Bar, PieChart, Pie, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell
 } from 'recharts';
 import { Activity, Users, Pill } from 'lucide-react';
 import { differenceInYears, parseISO } from 'date-fns';
@@ -21,19 +21,24 @@ const AGE_BRACKETS = [
 
 export default function ClinicalStatistics({ consultations = [], prescriptions = [], patients = [] }) {
   // 1. Motifs de consultation
-  const motifData = useMemo(() => {
+  const { motifData, motifsDistincts } = useMemo(() => {
+    const distincts = new Set();
     const counts = {};
     consultations.forEach(c => {
       const motif = c.motif?.trim();
       if (motif) {
+        distincts.add(motif.toLowerCase());
         const key = motif.length > 40 ? motif.substring(0, 40) + '…' : motif;
         counts[key] = (counts[key] || 0) + 1;
       }
     });
-    return Object.entries(counts)
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 12)
-      .map(([name, value]) => ({ name, value }));
+    return {
+      motifsDistincts: distincts.size,
+      motifData: Object.entries(counts)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 12)
+        .map(([name, value]) => ({ name, value }))
+    };
   }, [consultations]);
 
   // 2. Répartition par âge des patients consultés
@@ -57,26 +62,30 @@ export default function ClinicalStatistics({ consultations = [], prescriptions =
   }, [consultations, patients]);
 
   // 3. Traitements les plus prescrits
-  const treatmentData = useMemo(() => {
+  const { treatmentData, totalTreatments } = useMemo(() => {
     const counts = {};
+    let total = 0;
     prescriptions.forEach(p => {
       p.medicaments?.forEach(m => {
         const name = m.nom_produit?.trim();
         if (name) {
+          total++;
           const key = name.length > 30 ? name.substring(0, 30) + '…' : name;
           counts[key] = (counts[key] || 0) + 1;
         }
       });
     });
-    return Object.entries(counts)
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 10)
-      .map(([name, value]) => ({ name, value }));
+    return {
+      totalTreatments: total,
+      treatmentData: Object.entries(counts)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 10)
+        .map(([name, value]) => ({ name, value }))
+    };
   }, [prescriptions]);
 
-  const totalMotifs = motifData.reduce((s, d) => s + d.value, 0);
-  const totalPatients = ageData.reduce((s, d) => s + d.value, 0);
-  const totalTreatments = treatmentData.reduce((s, d) => s + d.value, 0);
+  const patientsConsultes = new Set(consultations.map(c => c.patient_id).filter(Boolean)).size;
+  const patientsAvecAge = ageData.reduce((s, d) => s + d.value, 0);
 
   return (
     <div className="space-y-6">
@@ -89,7 +98,7 @@ export default function ClinicalStatistics({ consultations = [], prescriptions =
             </div>
             <div>
               <p className="text-sm text-muted-foreground">Motifs distincts</p>
-              <p className="text-xl font-bold">{motifData.length}</p>
+              <p className="text-xl font-bold">{motifsDistincts}</p>
             </div>
           </CardContent>
         </Card>
@@ -100,7 +109,7 @@ export default function ClinicalStatistics({ consultations = [], prescriptions =
             </div>
             <div>
               <p className="text-sm text-muted-foreground">Patients consultés</p>
-              <p className="text-xl font-bold">{totalPatients}</p>
+              <p className="text-xl font-bold">{patientsConsultes}</p>
             </div>
           </CardContent>
         </Card>
@@ -157,7 +166,7 @@ export default function ClinicalStatistics({ consultations = [], prescriptions =
             </CardTitle>
           </CardHeader>
           <CardContent>
-            {totalPatients > 0 ? (
+            {patientsAvecAge > 0 ? (
               <ResponsiveContainer width="100%" height={300}>
                 <BarChart data={ageData}>
                   <CartesianGrid strokeDasharray="3 3" />

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -8,7 +8,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Checkbox } from '@/components/ui/checkbox';
 import {
   Table,
   TableBody,
@@ -22,12 +21,14 @@ import {
   ShoppingCart, 
   Send, 
   Check,
-  Loader2,
-  FileText,
-  Printer
+  X,
+  Loader2
 } from 'lucide-react';
-import { format } from 'date-fns';
 import { toast } from 'sonner';
+import { formatDateSafe, generateInvoiceNumber } from '@/components/facturation/invoiceUtils';
+import {
+  applyMovement, getMinQuantity, getQuantity, getSuggestedOrder, invalidateStock, todayStr
+} from './stockUtils';
 
 const STATUS_CONFIG = {
   brouillon: { label: 'Brouillon', color: 'bg-slate-100 text-slate-800' },
@@ -37,7 +38,18 @@ const STATUS_CONFIG = {
   annulee: { label: 'Annulée', color: 'bg-red-100 text-red-800' }
 };
 
-export default function StockOrders({ stocks = [] }) {
+/** Total en euros, calculé en centimes pour éviter les écarts d'arrondi. */
+const getOrderTotal = (items) =>
+  items.reduce((sum, i) => sum + (Number(i.quantity_ordered) || 0) * Math.round((Number(i.unit_price) || 0) * 100), 0) / 100;
+
+const toOrderItem = (stock) => ({
+  stock_id: stock.id,
+  product_name: stock.product_name,
+  quantity_ordered: getSuggestedOrder(stock),
+  unit_price: stock.purchase_price || 0
+});
+
+export default function StockOrders({ stocks = [], productToOrder = null, onProductHandled }) {
   const queryClient = useQueryClient();
   const [showCreateOrder, setShowCreateOrder] = useState(false);
   const [selectedProducts, setSelectedProducts] = useState([]);
@@ -47,8 +59,88 @@ export default function StockOrders({ stocks = [] }) {
     queryFn: () => base44.entities.StockOrder.list('-created_date', 100)
   });
 
+  // Ouverture depuis « Commander » dans les alertes
+  useEffect(() => {
+    if (!productToOrder) return;
+    setSelectedProducts([toOrderItem(productToOrder)]);
+    setShowCreateOrder(true);
+    onProductHandled?.();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [productToOrder]);
+
+  const statusMutation = useMutation({
+    mutationFn: ({ id, status }) => base44.entities.StockOrder.update(id, { status }),
+    onSuccess: (_, { status }) => {
+      queryClient.invalidateQueries({ queryKey: ['stockOrders'] });
+      toast.success(
+        status === 'envoyee' ? 'Commande marquée comme envoyée'
+          : status === 'confirmee' ? 'Commande confirmée' : 'Commande annulée',
+        status === 'envoyee' ? { description: 'Aucun message n\'est envoyé au fournisseur depuis l\'application.' } : undefined
+      );
+    },
+    onError: (error) => toast.error('La commande n\'a pas pu être modifiée', { description: error.message })
+  });
+
+  const receiveMutation = useMutation({
+    mutationFn: async (orderId) => {
+      const currentUser = await base44.auth.me();
+      const [order] = await base44.entities.StockOrder.filter({ id: orderId });
+      if (!order || ['livree', 'annulee'].includes(order.status)) {
+        throw new Error('Cette commande est déjà clôturée.');
+      }
+
+      // quantity_received est enregistré article par article : une réception
+      // interrompue reprend où elle s'est arrêtée, sans entrée en double.
+      const items = (order.items || []).map(item => ({ ...item }));
+      const missing = [];
+      for (const item of items) {
+        const quantity = (item.quantity_ordered || 0) - (item.quantity_received || 0);
+        if (quantity <= 0) continue;
+        if (!stocks.some(s => s.id === item.stock_id)) {
+          missing.push(item.product_name);
+          continue;
+        }
+        await applyMovement({
+          stockId: item.stock_id,
+          type: 'entree',
+          quantity,
+          reason: `Réception commande ${order.order_number || ''}`.trim(),
+          userEmail: currentUser.email,
+          orderId: order.id
+        });
+        item.quantity_received = item.quantity_ordered;
+        await base44.entities.StockOrder.update(order.id, { items });
+      }
+      await base44.entities.StockOrder.update(order.id, { status: 'livree', delivery_date: todayStr() });
+      return missing;
+    },
+    onSuccess: (missing) => {
+      if (missing.length > 0) {
+        toast.warning(`Commande réceptionnée, sauf les produits supprimés du stock : ${missing.join(', ')}`);
+      } else {
+        toast.success('Commande réceptionnée, stock mis à jour');
+      }
+    },
+    onError: (error) => toast.error('La réception n\'est pas terminée', { description: error.message }),
+    onSettled: () => invalidateStock(queryClient)
+  });
+
+  const isBusy = statusMutation.isPending || receiveMutation.isPending;
+
+  const handleReceive = (order) => {
+    if (confirm(`Réceptionner la commande ${order.order_number || ''} ? Les quantités commandées seront ajoutées au stock.`)) {
+      receiveMutation.mutate(order.id);
+    }
+  };
+
+  const handleCancel = (order) => {
+    if (confirm(`Annuler la commande ${order.order_number || ''} ?`)) {
+      statusMutation.mutate({ id: order.id, status: 'annulee' });
+    }
+  };
+
   // Produits en stock bas pour suggestion
-  const lowStockProducts = stocks.filter(s => s.quantity <= s.min_quantity);
+  const lowStockProducts = stocks.filter(s => getQuantity(s) <= getMinQuantity(s));
 
   return (
     <div className="space-y-4">
@@ -78,7 +170,7 @@ export default function StockOrders({ stocks = [] }) {
             <div className="flex flex-wrap gap-2">
               {lowStockProducts.slice(0, 5).map(p => (
                 <Badge key={p.id} variant="outline" className="bg-white">
-                  {p.product_name} ({p.quantity}/{p.min_quantity})
+                  {p.product_name} ({getQuantity(p)}/{getMinQuantity(p)})
                 </Badge>
               ))}
               {lowStockProducts.length > 5 && (
@@ -89,12 +181,7 @@ export default function StockOrders({ stocks = [] }) {
               size="sm" 
               className="mt-3"
               onClick={() => {
-                setSelectedProducts(lowStockProducts.map(p => ({
-                  stock_id: p.id,
-                  product_name: p.product_name,
-                  quantity_ordered: p.min_quantity * 2 - p.quantity,
-                  unit_price: p.purchase_price || 0
-                })));
+                setSelectedProducts(lowStockProducts.map(toOrderItem));
                 setShowCreateOrder(true);
               }}
             >
@@ -122,7 +209,7 @@ export default function StockOrders({ stocks = [] }) {
             {orders.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
-                  Aucune commande
+                  {isLoading ? 'Chargement...' : 'Aucune commande'}
                 </TableCell>
               </TableRow>
             ) : (
@@ -130,26 +217,59 @@ export default function StockOrders({ stocks = [] }) {
                 <TableRow key={order.id}>
                   <TableCell className="font-mono">{order.order_number || order.id.slice(0, 8)}</TableCell>
                   <TableCell>{order.supplier}</TableCell>
-                  <TableCell>{order.order_date ? format(new Date(order.order_date), 'dd/MM/yyyy') : '-'}</TableCell>
+                  <TableCell>{formatDateSafe(order.order_date)}</TableCell>
                   <TableCell>{order.items?.length || 0} article(s)</TableCell>
                   <TableCell>{order.total_amount?.toFixed(2) || '0.00'}€</TableCell>
                   <TableCell>
                     <Badge className={STATUS_CONFIG[order.status]?.color}>
-                      {STATUS_CONFIG[order.status]?.label}
+                      {STATUS_CONFIG[order.status]?.label || order.status}
                     </Badge>
                   </TableCell>
                   <TableCell>
                     <div className="flex gap-1">
                       {order.status === 'brouillon' && (
-                        <Button size="sm" variant="outline">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={isBusy}
+                          title="Marquer comme envoyée au fournisseur"
+                          onClick={() => statusMutation.mutate({ id: order.id, status: 'envoyee' })}
+                        >
                           <Send className="w-3 h-3 mr-1" />
-                          Envoyer
+                          Marquer envoyée
                         </Button>
                       )}
-                      {order.status === 'confirmee' && (
-                        <Button size="sm" variant="outline">
+                      {order.status === 'envoyee' && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={isBusy}
+                          title="Le fournisseur a confirmé la commande"
+                          onClick={() => statusMutation.mutate({ id: order.id, status: 'confirmee' })}
+                        >
                           <Check className="w-3 h-3 mr-1" />
+                          Confirmer
+                        </Button>
+                      )}
+                      {['envoyee', 'confirmee'].includes(order.status) && (
+                        <Button size="sm" variant="outline" disabled={isBusy} onClick={() => handleReceive(order)}>
+                          {receiveMutation.isPending && receiveMutation.variables === order.id
+                            ? <Loader2 className="w-3 h-3 mr-1 animate-spin" />
+                            : <Check className="w-3 h-3 mr-1" />}
                           Réceptionner
+                        </Button>
+                      )}
+                      {['brouillon', 'envoyee', 'confirmee'].includes(order.status) && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-red-600"
+                          disabled={isBusy}
+                          onClick={() => handleCancel(order)}
+                          aria-label={`Annuler la commande ${order.order_number || ''}`}
+                          title="Annuler la commande"
+                        >
+                          <X className="w-3 h-3" />
                         </Button>
                       )}
                     </div>
@@ -185,48 +305,47 @@ function CreateOrderModal({ isOpen, onClose, stocks, initialItems = [] }) {
 
   const createMutation = useMutation({
     mutationFn: async () => {
-      const totalAmount = items.reduce((sum, i) => sum + (i.quantity_ordered * (i.unit_price || 0)), 0);
-      
       await base44.entities.StockOrder.create({
-        order_number: `CMD-${Date.now()}`,
-        supplier,
+        order_number: generateInvoiceNumber('CMD'),
+        supplier: supplier.trim(),
         status: 'brouillon',
-        items,
-        total_amount: totalAmount,
-        order_date: new Date().toISOString().split('T')[0]
+        items: items.map(i => ({
+          ...i,
+          quantity_ordered: Number(i.quantity_ordered),
+          quantity_received: 0,
+          unit_price: Number(i.unit_price) || 0
+        })),
+        total_amount: total,
+        order_date: todayStr()
       });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['stockOrders'] });
       toast.success('Commande créée');
       onClose();
-    }
+    },
+    onError: (error) => toast.error('La commande n\'a pas pu être créée', { description: error.message })
   });
 
   const addItem = () => {
     const stock = stocks.find(s => s.id === selectedStock);
     if (!stock || items.some(i => i.stock_id === selectedStock)) return;
 
-    setItems([...items, {
-      stock_id: stock.id,
-      product_name: stock.product_name,
-      quantity_ordered: stock.min_quantity * 2,
-      unit_price: stock.purchase_price || 0
-    }]);
+    setItems([...items, toOrderItem(stock)]);
     setSelectedStock('');
   };
 
   const updateItem = (index, field, value) => {
-    const updated = [...items];
-    updated[index][field] = value;
-    setItems(updated);
+    setItems(items.map((item, i) => (i === index ? { ...item, [field]: value } : item)));
   };
 
   const removeItem = (index) => {
     setItems(items.filter((_, i) => i !== index));
   };
 
-  const total = items.reduce((sum, i) => sum + (i.quantity_ordered * (i.unit_price || 0)), 0);
+  const total = getOrderTotal(items);
+  const itemsValid = items.length > 0
+    && items.every(i => Number(i.quantity_ordered) > 0 && Number(i.unit_price || 0) >= 0);
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -257,12 +376,12 @@ function CreateOrderModal({ isOpen, onClose, stocks, initialItems = [] }) {
               <SelectContent>
                 {stocks.map(s => (
                   <SelectItem key={s.id} value={s.id} disabled={items.some(i => i.stock_id === s.id)}>
-                    {s.product_name} (stock: {s.quantity})
+                    {s.product_name} (stock: {getQuantity(s)})
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
-            <Button onClick={addItem} disabled={!selectedStock}>
+            <Button onClick={addItem} disabled={!selectedStock} aria-label="Ajouter le produit">
               <Plus className="w-4 h-4" />
             </Button>
           </div>
@@ -289,7 +408,8 @@ function CreateOrderModal({ isOpen, onClose, stocks, initialItems = [] }) {
                           type="number"
                           min="1"
                           value={item.quantity_ordered}
-                          onChange={(e) => updateItem(idx, 'quantity_ordered', Number(e.target.value))}
+                          onChange={(e) => updateItem(idx, 'quantity_ordered', e.target.value)}
+                          aria-label={`Quantité de ${item.product_name}`}
                           className="h-8"
                         />
                       </TableCell>
@@ -299,12 +419,13 @@ function CreateOrderModal({ isOpen, onClose, stocks, initialItems = [] }) {
                           step="0.01"
                           min="0"
                           value={item.unit_price}
-                          onChange={(e) => updateItem(idx, 'unit_price', Number(e.target.value))}
+                          onChange={(e) => updateItem(idx, 'unit_price', e.target.value)}
+                          aria-label={`Prix unitaire de ${item.product_name}`}
                           className="h-8"
                         />
                       </TableCell>
                       <TableCell className="font-medium">
-                        {(item.quantity_ordered * item.unit_price).toFixed(2)}€
+                        {getOrderTotal([item]).toFixed(2)}€
                       </TableCell>
                       <TableCell>
                         <Button
@@ -312,6 +433,7 @@ function CreateOrderModal({ isOpen, onClose, stocks, initialItems = [] }) {
                           size="icon"
                           className="h-8 w-8 text-red-500"
                           onClick={() => removeItem(idx)}
+                          aria-label={`Retirer ${item.product_name}`}
                         >
                           ×
                         </Button>
@@ -332,7 +454,7 @@ function CreateOrderModal({ isOpen, onClose, stocks, initialItems = [] }) {
           <Button variant="outline" onClick={onClose}>Annuler</Button>
           <Button 
             onClick={() => createMutation.mutate()} 
-            disabled={!supplier || items.length === 0 || createMutation.isPending}
+            disabled={!supplier.trim() || !itemsValid || createMutation.isPending}
           >
             {createMutation.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
             Créer la commande

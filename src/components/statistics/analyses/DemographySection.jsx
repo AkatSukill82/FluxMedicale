@@ -6,32 +6,25 @@ import {
   Tooltip, ResponsiveContainer, Cell, Legend
 } from 'recharts';
 import { Users } from 'lucide-react';
+import { differenceInYears, parseISO } from 'date-fns';
+
+// Âge révolu, ou null si la date de naissance est absente ou invalide.
+const ageDe = (patient) => {
+  const age = patient.birthDate ? differenceInYears(new Date(), parseISO(patient.birthDate)) : NaN;
+  return Number.isNaN(age) || age < 0 ? null : age;
+};
 
 const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#06b6d4', '#84cc16'];
 
 export default function DemographySection({ patients }) {
-  const ageDistribution = useMemo(() => {
-    const buckets = { '0-17': 0, '18-30': 0, '31-45': 0, '46-60': 0, '61-75': 0, '76+': 0 };
-    (patients || []).forEach(p => {
-      if (!p.birthDate) return;
-      const age = Math.floor((Date.now() - new Date(p.birthDate).getTime()) / (365.25 * 24 * 60 * 60 * 1000));
-      if (age < 18) buckets['0-17']++;
-      else if (age <= 30) buckets['18-30']++;
-      else if (age <= 45) buckets['31-45']++;
-      else if (age <= 60) buckets['46-60']++;
-      else if (age <= 75) buckets['61-75']++;
-      else buckets['76+']++;
-    });
-    return Object.entries(buckets).map(([name, value]) => ({ name, value }));
-  }, [patients]);
 
   const pyramidData = useMemo(() => {
     const buckets = ['0-17', '18-30', '31-45', '46-60', '61-75', '76+'];
     const result = buckets.map(b => ({ name: b, hommes: 0, femmes: 0 }));
     (patients || []).forEach(p => {
-      if (!p.birthDate) return;
-      const age = Math.floor((Date.now() - new Date(p.birthDate).getTime()) / (365.25 * 24 * 60 * 60 * 1000));
-      let idx = age < 18 ? 0 : age <= 30 ? 1 : age <= 45 ? 2 : age <= 60 ? 3 : age <= 75 ? 4 : 5;
+      const age = ageDe(p);
+      if (age === null) return;
+      const idx = age < 18 ? 0 : age <= 30 ? 1 : age <= 45 ? 2 : age <= 60 ? 3 : age <= 75 ? 4 : 5;
       if (p.gender === 'male') result[idx].hommes++;
       else if (p.gender === 'female') result[idx].femmes++;
     });
@@ -53,10 +46,8 @@ export default function DemographySection({ patients }) {
   }, [patients]);
 
   const avgAge = useMemo(() => {
-    const ages = (patients || [])
-      .filter(p => p.birthDate)
-      .map(p => Math.floor((Date.now() - new Date(p.birthDate).getTime()) / (365.25 * 24 * 60 * 60 * 1000)));
-    if (ages.length === 0) return 0;
+    const ages = (patients || []).map(ageDe).filter(age => age !== null);
+    if (ages.length === 0) return null;
     return Math.round(ages.reduce((a, b) => a + b, 0) / ages.length);
   }, [patients]);
 
@@ -69,7 +60,7 @@ export default function DemographySection({ patients }) {
           {patients?.length || 0} patients
         </Badge>
         <Badge variant="outline" className="text-sm py-1 px-3">
-          Âge moyen : {avgAge} ans
+          Âge moyen : {avgAge === null ? 'inconnu' : `${avgAge} ans`}
         </Badge>
         <Badge variant="outline" className="text-sm py-1 px-3" style={{ color: '#3b82f6' }}>
           ♂ {genderDistribution.find(g => g.name === 'Hommes')?.value || 0}

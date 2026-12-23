@@ -13,6 +13,7 @@ import { Separator } from "@/components/ui/separator";
 import { Edit, Download, User, Calendar, FileText, Stethoscope } from "lucide-react";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
+import { parseLocalDate } from "../agenda/agendaUtils";
 
 const REPORT_TYPES = {
   consultation: { label: "Consultation", color: "bg-blue-100 text-blue-700" },
@@ -77,8 +78,8 @@ export default function MedicalReportViewer({ isOpen, onClose, report, onEdit, o
                     <Calendar className="w-4 h-4 text-gray-500" />
                     <span className="text-gray-500">Date:</span>
                     <span className="font-medium">
-                      {report.date_rapport
-                        ? format(new Date(report.date_rapport), "dd MMMM yyyy", { locale: fr })
+                      {parseLocalDate(report.date_rapport)
+                        ? format(parseLocalDate(report.date_rapport), "dd MMMM yyyy", { locale: fr })
                         : "-"}
                     </span>
                   </div>

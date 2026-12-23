@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -54,10 +54,14 @@ import { fr } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
 import DrugInteractionChecker, { useInteractionChecker } from '../clinical/DrugInteractionChecker';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { usePermissions, PERMISSIONS } from '../auth/RBACGuard';
+
+// Radix Select interdit une valeur vide : sentinelle pour « Aucune catégorie »
+const NO_CATEGORY = 'aucune';
 
 // Catégories d'interactions pour médicaments personnalisés
 const INTERACTION_CATEGORIES = [
-  { value: '', label: 'Aucune catégorie' },
+  { value: NO_CATEGORY, label: 'Aucune catégorie' },
   { value: 'ains', label: 'AINS (Anti-inflammatoires)' },
   { value: 'corticoide', label: 'Corticoïde' },
   { value: 'anticoagulant', label: 'Anticoagulant' },
@@ -157,7 +161,12 @@ export default function MedicationManager({ patient }) {
   const [showArchived, setShowArchived] = useState(false);
   const [editingMedication, setEditingMedication] = useState(null);
   const [comboboxOpen, setComboboxOpen] = useState(false);
-  
+  const { data: currentUser } = useQuery({
+    queryKey: ['currentUser'],
+    queryFn: () => base44.auth.me()
+  });
+  const canEdit = usePermissions(currentUser).hasPermission(PERMISSIONS.EDIT_MEDICAL_DATA);
+
   const [formData, setFormData] = useState({
     name: '',
     dosage: '',
@@ -178,10 +187,15 @@ export default function MedicationManager({ patient }) {
     try {
       // Essayer de parser comme JSON
       const parsed = JSON.parse(patient.medicaments_actuels);
-      return Array.isArray(parsed) ? parsed : [];
+      if (Array.isArray(parsed)) {
+        return parsed.filter(Boolean).map((m, idx) =>
+          typeof m === 'string' ? { id: `legacy-${idx}`, name: m } : { ...m, id: m.id || `legacy-${idx}`, name: m.name || '' }
+        );
+      }
+      throw new Error('format texte');
     } catch {
       // Fallback: format texte simple (ancien format)
-      return patient.medicaments_actuels.split(',').map((m, idx) => ({
+      return String(patient.medicaments_actuels).split(/[,\n]/).map((m, idx) => ({
         id: `legacy-${idx}`,
         name: m.trim(),
         dosage: '',
@@ -212,8 +226,9 @@ export default function MedicationManager({ patient }) {
         medicaments_actuels: JSON.stringify(newMedications)
       });
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['patient', patient.id] });
+    onSuccess: async () => {
+      // Attendre le dossier à jour : la prochaine modification repart de cette liste
+      await queryClient.invalidateQueries({ queryKey: ['patient', patient.id] });
       toast.success('Médicaments mis à jour');
     },
     onError: () => {
@@ -241,14 +256,19 @@ export default function MedicationManager({ patient }) {
       id: editingMedication?.id || `med-${Date.now()}`,
       name: formData.name.trim(),
       dosage: formData.dosage.trim(),
-      frequency: formData.frequency === 'autre' ? formData.customFrequency : formData.frequency,
+      frequency: formData.frequency === 'autre' ? (formData.customFrequency || '').trim() : formData.frequency,
       startDate: formData.startDate,
       endDate: formData.endDate,
       notes: formData.notes.trim(),
       archived: formData.archived,
       isCustom: formData.isCustom,
-      interactionCategory: formData.interactionCategory
+      interactionCategory: formData.isCustom ? formData.interactionCategory : ''
     };
+
+    if (newMedication.startDate && newMedication.endDate && newMedication.endDate < newMedication.startDate) {
+      toast.error('La date de fin précède la date de début');
+      return;
+    }
 
     let newMedications;
     if (editingMedication) {
@@ -259,8 +279,8 @@ export default function MedicationManager({ patient }) {
       newMedications = [...medications, newMedication];
     }
 
-    updatePatientMutation.mutate(newMedications);
-    resetForm();
+    // Ne fermer qu'en cas de succès, pour ne pas perdre la saisie
+    updatePatientMutation.mutate(newMedications, { onSuccess: resetForm });
   };
 
   const handleArchive = (medication) => {
@@ -289,8 +309,8 @@ export default function MedicationManager({ patient }) {
     setFormData({
       name: medication.name,
       dosage: medication.dosage || '',
-      frequency: freq ? medication.frequency : 'autre',
-      customFrequency: freq ? '' : medication.frequency,
+      frequency: freq ? medication.frequency : (medication.frequency ? 'autre' : ''),
+      customFrequency: freq ? '' : (medication.frequency || ''),
       startDate: medication.startDate || '',
       endDate: medication.endDate || '',
       notes: medication.notes || '',
@@ -344,10 +364,12 @@ export default function MedicationManager({ patient }) {
                 Archivés ({archivedMedications.length})
               </Button>
             )}
-            <Button size="sm" onClick={() => setShowAddModal(true)}>
-              <Plus className="w-4 h-4 mr-1" />
-              Ajouter
-            </Button>
+            {canEdit && (
+              <Button size="sm" onClick={() => setShowAddModal(true)}>
+                <Plus className="w-4 h-4 mr-1" />
+                Ajouter
+              </Button>
+            )}
           </div>
         </div>
       </CardHeader>
@@ -401,7 +423,7 @@ export default function MedicationManager({ patient }) {
                     {med.frequency && (
                       <div className="flex items-center gap-1 text-sm text-blue-700 mt-1">
                         <Clock className="w-3 h-3" />
-                        {med.frequency}
+                        {FREQUENCY_OPTIONS.find(f => f.value === med.frequency)?.label || med.frequency}
                       </div>
                     )}
                     {(med.startDate || med.endDate) && (
@@ -416,12 +438,15 @@ export default function MedicationManager({ patient }) {
                       <p className="text-xs text-slate-600 mt-1 italic">{med.notes}</p>
                     )}
                   </div>
-                  <div className="flex gap-1">
+                  {canEdit && <div className="flex gap-1">
                     <Button 
                       variant="ghost" 
                       size="icon" 
                       className="h-7 w-7"
                       onClick={() => handleEdit(med)}
+                      disabled={updatePatientMutation.isPending}
+                      title="Modifier"
+                      aria-label={`Modifier ${med.name}`}
                     >
                       <Edit className="w-3.5 h-3.5" />
                     </Button>
@@ -430,11 +455,13 @@ export default function MedicationManager({ patient }) {
                       size="icon" 
                       className="h-7 w-7 text-orange-600 hover:text-orange-700 hover:bg-orange-100"
                       onClick={() => handleArchive(med)}
+                      disabled={updatePatientMutation.isPending}
                       title="Archiver"
+                      aria-label={`Archiver ${med.name}`}
                     >
                       <Archive className="w-3.5 h-3.5" />
                     </Button>
-                  </div>
+                  </div>}
                 </div>
               </div>
             ))}
@@ -470,13 +497,15 @@ export default function MedicationManager({ patient }) {
                         </p>
                       )}
                     </div>
-                    <div className="flex gap-1">
+                    {canEdit && <div className="flex gap-1">
                       <Button 
                         variant="ghost" 
                         size="icon" 
                         className="h-7 w-7 text-green-600 hover:text-green-700 hover:bg-green-100"
                         onClick={() => handleRestore(med)}
+                        disabled={updatePatientMutation.isPending}
                         title="Restaurer"
+                        aria-label={`Restaurer ${med.name}`}
                       >
                         <ArchiveRestore className="w-3.5 h-3.5" />
                       </Button>
@@ -485,11 +514,13 @@ export default function MedicationManager({ patient }) {
                         size="icon" 
                         className="h-7 w-7 text-red-600 hover:text-red-700 hover:bg-red-100"
                         onClick={() => handleDelete(med)}
+                        disabled={updatePatientMutation.isPending}
                         title="Supprimer définitivement"
+                        aria-label={`Supprimer définitivement ${med.name}`}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </Button>
-                    </div>
+                    </div>}
                   </div>
                 </div>
               ))}
@@ -555,9 +586,13 @@ export default function MedicationManager({ patient }) {
                       />
                       <CommandList>
                         <CommandEmpty>
-                          <div className="p-2 text-sm">
-                            Appuyez sur Entrée pour ajouter "{formData.name}"
-                          </div>
+                          <button
+                            type="button"
+                            className="w-full p-2 text-sm hover:bg-muted rounded"
+                            onClick={() => setComboboxOpen(false)}
+                          >
+                            Utiliser « {formData.name} »
+                          </button>
                         </CommandEmpty>
                         {Object.entries(
                           COMMON_MEDICATIONS.reduce((acc, med) => {
@@ -602,8 +637,8 @@ export default function MedicationManager({ patient }) {
                   Catégorie d'interaction (pour alertes)
                 </Label>
                 <Select
-                  value={formData.interactionCategory}
-                  onValueChange={(val) => setFormData({ ...formData, interactionCategory: val })}
+                  value={formData.interactionCategory || NO_CATEGORY}
+                  onValueChange={(val) => setFormData({ ...formData, interactionCategory: val === NO_CATEGORY ? '' : val })}
                 >
                   <SelectTrigger>
                     <SelectValue placeholder="Associer à une classe médicamenteuse..." />

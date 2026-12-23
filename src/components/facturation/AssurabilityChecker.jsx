@@ -20,7 +20,7 @@ export default function AssurabilityChecker({
 
     const niss = patient?.identifier?.find((id) => id.system?.includes('ssin'))?.value;
     if (!niss) {
-      toast.error('NISS du patient requis pour la vérification d\'assurabilité MyCareNet.');
+      toast.error('NISS du patient requis pour la vérification d\'assurabilité.');
       setChecking(false);
       return;
     }
@@ -102,9 +102,10 @@ export default function AssurabilityChecker({
           isBIM,
           isMAF,
           tiersPayantObligatoire,
-          message: 'Tous les prix sont conformes aux tarifs INAMI',
+          message: 'Les honoraires correspondent à la nomenclature enregistrée dans l\'application. '
+            + 'Vérification locale : MyCareNet n\'a pas été interrogé.',
         });
-        toast.success('Vérification réussie — Prix conformes aux tarifs INAMI');
+        toast.success('Prix conformes à la nomenclature enregistrée (vérification locale)');
       }
     } catch (error) {
       toast.error('Erreur lors de la vérification');
@@ -147,7 +148,7 @@ export default function AssurabilityChecker({
         ) : (
           <>
             <Shield className="w-4 h-4 mr-2" />
-            Check d'assurabilité
+            Contrôler les prix (simulation)
           </>
         )}
       </Button>

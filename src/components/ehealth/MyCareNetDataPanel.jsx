@@ -15,7 +15,6 @@ import {
   AlertTriangle,
   Loader2,
   RefreshCw,
-  Calendar,
   Building2,
   Heart
 } from 'lucide-react';
@@ -23,6 +22,9 @@ import { toast } from 'sonner';
 import { format, subMonths } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { recordAudit } from '@/lib/auditLog';
+import { isSimulated } from '@/lib/integrationStatus';
+import IntegrationStatusBanner from '@/components/integrations/IntegrationStatusBanner';
+import { getPatientNiss } from './ehealthBoxUtils';
 
 // Simulation des données MyCareNet
 const simulateMyCareNetData = (patientNiss) => {
@@ -107,9 +109,8 @@ export default function MyCareNetDataPanel({ patient }) {
     queryFn: () => base44.auth.me()
   });
 
-  const patientNiss = patient?.identifier?.find(
-    id => id.system === 'https://www.ehealth.fgov.be/standards/fhir/core/NamingSystem/ssin'
-  )?.value;
+  const patientNiss = getPatientNiss(patient);
+  const simulation = isSimulated('myCareNet');
 
   const handleFetchData = async () => {
     if (!patientNiss) {
@@ -119,8 +120,6 @@ export default function MyCareNetDataPanel({ patient }) {
 
     setIsLoading(true);
 
-    // Simulation d'appel MyCareNet
-    await new Promise(resolve => setTimeout(resolve, 2000));
 
     const data = simulateMyCareNetData(patientNiss);
     setMcnData(data);
@@ -132,13 +131,14 @@ export default function MyCareNetDataPanel({ patient }) {
         action: 'MYCARENET_QUERY',
         target_entity: 'Patient',
         target_id: patient.id,
-        details: `Interrogation MyCareNet - Assurabilité, médicaments, soins`,
+        details: `Interrogation MyCareNet${simulation ? ' (simulée, aucun appel réel)' : ''} - Assurabilité, médicaments, soins`,
         timestamp: new Date().toISOString()
       }).catch(console.error);
     }
 
     setIsLoading(false);
-    toast.success('Données MyCareNet récupérées');
+    if (simulation) toast.info('Exemple de données MyCareNet affiché (aucun appel réel)');
+    else toast.success('Données MyCareNet récupérées');
   };
 
   return (
@@ -159,7 +159,7 @@ export default function MyCareNetDataPanel({ patient }) {
             ) : (
               <RefreshCw className="w-4 h-4 mr-2" />
             )}
-            {mcnData ? 'Actualiser' : 'Interroger'}
+            {mcnData ? 'Actualiser' : simulation ? 'Voir un exemple' : 'Interroger'}
           </Button>
         </div>
       </CardHeader>
@@ -174,17 +174,22 @@ export default function MyCareNetDataPanel({ patient }) {
         ) : !mcnData ? (
           <div className="text-center py-6 text-muted-foreground">
             <CreditCard className="w-12 h-12 mx-auto mb-3 opacity-50" />
-            <p>Cliquez sur "Interroger" pour récupérer les données MyCareNet</p>
-            <p className="text-xs mt-1">Assurabilité, médicaments prescrits, soins récents</p>
+            <p>{simulation ? 'La connexion MyCareNet n\'est pas active.' : 'Cliquez sur « Interroger » pour récupérer les données MyCareNet'}</p>
+            <p className="text-xs mt-1">
+              {simulation ? 'Seul un exemple fictif peut être affiché.' : 'Assurabilité, médicaments prescrits, soins récents'}
+            </p>
           </div>
         ) : (
           <div className="space-y-4">
-            <Alert className="bg-amber-50 border-amber-200">
-              <AlertTriangle className="w-4 h-4 text-amber-600" />
-              <AlertDescription className="text-amber-900 text-xs">
-                Mode simulation - En production, ces données proviendraient de MyCareNet.
-              </AlertDescription>
-            </Alert>
+            <IntegrationStatusBanner service="myCareNet" />
+            {simulation && (
+              <Alert className="bg-red-50 border-red-200">
+                <AlertTriangle className="w-4 h-4 text-red-600" />
+                <AlertDescription className="text-red-900 text-xs">
+                  Données d'exemple, identiques pour tous les patients : ni l'assurabilité, ni les médicaments, ni les soins ci-dessous ne concernent ce patient. À ne pas utiliser pour soigner ou facturer.
+                </AlertDescription>
+              </Alert>
+            )}
 
             <Tabs value={activeTab} onValueChange={setActiveTab}>
               <TabsList className="w-full">

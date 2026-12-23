@@ -1,13 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { WifiOff, RefreshCw, Home } from 'lucide-react';
+import { WifiOff, RefreshCw, Home, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useSyncManager } from './offline/useSyncManager';
 
 export default function OfflineIndicator() {
-  const { isOnline, pendingCount, isSyncing, syncAll } = useSyncManager();
+  const { isOnline, pendingCount, blockedCount, lastSyncDate, isSyncing, syncAll } = useSyncManager();
 
   // Ne pas afficher si en ligne et pas d'actions en attente
-  if (isOnline && pendingCount === 0) {
+  if (isOnline && pendingCount === 0 && blockedCount === 0) {
     return null;
   }
 
@@ -21,7 +21,9 @@ export default function OfflineIndicator() {
           <p className="text-xs text-red-700">
             {pendingCount > 0 
               ? `${pendingCount} modifications en attente`
-              : 'Données en cache disponibles'
+              : lastSyncDate
+                ? 'Données en cache disponibles'
+                : 'Aucune donnée téléchargée sur cet appareil'
             }
           </p>
         </div>
@@ -47,6 +49,8 @@ export default function OfflineIndicator() {
           variant="outline"
           onClick={syncAll}
           disabled={isSyncing}
+          aria-label="Synchroniser maintenant"
+          title="Synchroniser maintenant"
           className="bg-yellow-50"
         >
           {isSyncing ? (
@@ -59,7 +63,20 @@ export default function OfflineIndicator() {
     );
   }
 
-  return null;
+  // Modifications refusées ou en conflit : elles ne repartiront pas seules.
+  return (
+    <div role="alert" className="fixed bottom-4 left-4 z-50 flex items-center gap-3 px-4 py-3 rounded-lg shadow-lg bg-red-100 border border-red-300">
+      <AlertTriangle className="w-5 h-5 text-red-600" />
+      <div>
+        <p className="text-sm font-medium text-red-800">
+          {blockedCount} modification(s) non synchronisée(s)
+        </p>
+        <p className="text-xs text-red-700">
+          À traiter dans le panneau « Visite à domicile »
+        </p>
+      </div>
+    </div>
+  );
 }
 
 // Hook pour vérifier le statut en ligne

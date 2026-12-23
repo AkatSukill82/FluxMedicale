@@ -1,29 +1,23 @@
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
-import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Progress } from '@/components/ui/progress';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
   Brain,
   Sparkles,
   TrendingUp,
-  TrendingDown,
   AlertTriangle,
   Target,
   Loader2,
-  RefreshCw,
   Lightbulb,
   Activity,
   CheckCircle2,
-  XCircle,
-  ArrowRight,
   Plus
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { format, differenceInDays, subDays } from 'date-fns';
+import { differenceInDays, subDays } from 'date-fns';
 
 export default function AIFollowUpAssistant({ plan, progressEntries = [], onSuggestObjective }) {
   const [analysis, setAnalysis] = useState(null);
@@ -63,8 +57,10 @@ export default function AIFollowUpAssistant({ plan, progressEntries = [], onSugg
       const recentEntries = progressEntries.filter(e => 
         new Date(e.date) >= subDays(new Date(), 30)
       );
-      const avgAdherence = recentEntries.length > 0
-        ? Math.round(recentEntries.reduce((s, e) => s + (e.adherence_score || 0), 0) / recentEntries.length)
+      // Une mesure sans score n'est pas une adhérence de 0 %
+      const adherenceScores = recentEntries.map(e => e.adherence_score).filter(s => typeof s === 'number');
+      const avgAdherence = adherenceScores.length > 0
+        ? Math.round(adherenceScores.reduce((sum, s) => sum + s, 0) / adherenceScores.length)
         : null;
       
       const moodTrend = calculateMoodTrend(recentEntries);
@@ -91,7 +87,7 @@ DONNÉES RÉCENTES (30 jours):
 - Tendance humeur: ${moodTrend}
 
 HISTORIQUE MESURES:
-${progressData.slice(0, 10).map(p => `${p.date}: ${p.type} = ${p.value} ${p.unit || ''}`).join('\n')}
+${progressData.slice(0, 10).map(p => `${p.date}: ${p.type}${p.value !== null && p.value !== undefined ? ` = ${p.value} ${p.unit || ''}` : ''}`).join('\n')}
 
 Fournis une analyse JSON avec:
 1. prediction: objet avec predicted_outcome (success/partial/at_risk), confidence (0-100), reasoning
@@ -162,7 +158,10 @@ Fournis une analyse JSON avec:
   // Calculer tendance humeur
   const calculateMoodTrend = (entries) => {
     const moodValues = { excellent: 5, bien: 4, moyen: 3, difficile: 2, tres_difficile: 1 };
-    const moodsWithValue = entries.filter(e => e.mood).map(e => moodValues[e.mood] || 3);
+    // Du plus ancien au plus récent (les mesures arrivent dans l'ordre inverse)
+    const moodsWithValue = entries.filter(e => e.mood)
+      .sort((a, b) => new Date(a.date) - new Date(b.date))
+      .map(e => moodValues[e.mood] || 3);
     if (moodsWithValue.length < 2) return 'Insuffisant';
     
     const firstHalf = moodsWithValue.slice(0, Math.floor(moodsWithValue.length / 2));

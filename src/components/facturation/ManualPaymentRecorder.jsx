@@ -9,7 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Euro, Calendar, CheckCircle2, Loader2, Search } from 'lucide-react';
+import { Euro, CheckCircle2, Loader2, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 

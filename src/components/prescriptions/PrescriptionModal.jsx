@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -8,8 +9,6 @@ import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { 
-  Search, 
-  Plus, 
   Trash2, 
   FileSignature,
   Save,
@@ -20,58 +19,72 @@ import {
 } from 'lucide-react';
 import { useI18n } from '../i18n/i18nContext';
 import { toast } from 'sonner';
-import DrugSearch from '../drugs/DrugSearch';
 import MedicationSearch from '../medications/MedicationSearch';
+import IntegrationStatusBanner from '@/components/integrations/IntegrationStatusBanner';
 import RealTimeInteractionAlert from './RealTimeInteractionAlert';
+import { invalidatePrescriptionQueries, usePrescriptionSafety } from './usePatientSafetyData';
+import { confirmPrescriptionSafety } from './drugSafety';
+import { NOT_SENT_MESSAGE, savePrescription } from './prescriptionService';
+
+const FORMS = {
+  tablet: 'Comprimé',
+  capsule: 'Gélule',
+  syrup: 'Sirop',
+  injection: 'Injection',
+  cream: 'Crème'
+};
+
+const MEAL_LABELS = { before: 'avant repas', during: 'pendant repas', after: 'après repas' };
+
+// Une monographie peut contenir du texte, une liste ou un objet
+const toPlainText = (value) => {
+  if (value === null || value === undefined) return '';
+  if (Array.isArray(value)) return value.map(toPlainText).filter(Boolean).join(', ');
+  if (typeof value === 'object') return Object.values(value).map(toPlainText).filter(Boolean).join(' — ');
+  return String(value);
+};
+
+let nextMedicationId = 0;
 
 export default function PrescriptionModal({ patient, isOpen, onClose }) {
   const { t } = useI18n();
   
   const [medications, setMedications] = useState([]);
   const [comment, setComment] = useState('');
+  const queryClient = useQueryClient();
   const [isSending, setIsSending] = useState(false);
   const [activeTab, setActiveTab] = useState('prescription');
   const [selectedDrugForMonograph, setSelectedDrugForMonograph] = useState(null);
 
-  const handleSelectDrug = (drug) => {
-    const newMed = {
-      id: Math.random().toString(),
-      drug_id: drug.id,
-      name: drug.product_name,
-      substance_name: drug.substance_name,
-      atc_code: drug.atc_code,
-      cnk: drug.cnk,
-      timesPerDay: 1,
-      mealTiming: 'after',
-      dose: drug.strength ? `${drug.strength} ${drug.unit}` : '',
-      form: drug.form || 'tablet',
-      quantity: drug.package_size || '',
-      duration: '',
-      durationUnit: 'days',
-      monography: drug.monography_json
-    };
-    
-    setMedications([...medications, newMed]);
-  };
+  const prescribed = useMemo(
+    () => medications.map(m => ({ nom_produit: m.name, substance_name: m.substance_name, atc_code: m.atc_code })),
+    [medications]
+  );
+  const { safety, allergies, currentMeds, isError, isLoading, dataUnavailable } =
+    usePrescriptionSafety(patient, prescribed);
 
   const handleSelectMedication = (drug) => {
-    const newMed = {
-      id: Math.random().toString(),
-      drug_id: drug.id,
-      name: drug.product_name,
-      substance_name: drug.substance_name,
-      atc_code: drug.atc_code,
-      cnk: drug.cnk,
-      timesPerDay: 1,
-      mealTiming: 'after',
-      dose: drug.strength ? `${drug.strength}${drug.unit}` : '',
-      form: drug.form || 'tablet',
-      quantity: drug.package_size || '',
-      duration: '',
-      durationUnit: 'days',
-      monography: drug.monography_json
-    };
-    setMedications([...medications, newMed]);
+    if (medications.some(m => (m.cnk && m.cnk === drug.cnk) || m.name === drug.product_name)) {
+      toast.info(`${drug.product_name} est déjà dans la prescription`);
+      return;
+    }
+    setMedications(prev => [...prev, {
+        id: `med-${++nextMedicationId}`,
+        drug_id: drug.id,
+        name: drug.product_name,
+        substance_name: drug.substance_name,
+        atc_code: drug.atc_code,
+        cnk: drug.cnk,
+        // Fréquence et moment de prise sont laissés au médecin
+        timesPerDay: '',
+        mealTiming: 'any',
+        dose: [drug.strength, drug.unit].filter(Boolean).join(' '),
+        form: drug.form || 'tablet',
+        quantity: drug.package_size || '',
+        duration: '',
+        durationUnit: 'days',
+        monography: drug.monography_json
+      }]);
   };
 
   const handleRemoveMedication = (medId) => {
@@ -84,42 +97,70 @@ export default function PrescriptionModal({ patient, isOpen, onClose }) {
     ));
   };
 
-  const handleSignAndSend = async () => {
+  const savePrescriptionAs = async (trackingStatus) => {
+    if (isSending) return;
     if (medications.length === 0) {
       toast.error('Ajoutez au moins un médicament');
       return;
     }
+    const incomplete = medications.find(m => !m.timesPerDay || !m.duration);
+    if (incomplete) {
+      toast.error(`Indiquez la fréquence et la durée de ${incomplete.name}`);
+      setActiveTab('prescription');
+      return;
+    }
+    const isDraft = trackingStatus === 'PENDING';
+    if (!isDraft && !confirmPrescriptionSafety(safety, { dataUnavailable })) return;
 
     setIsSending(true);
     try {
       const currentUser = await base44.auth.me();
-      
-      const medicamentsData = medications.map(med => ({
+
+      const medicaments = medications.map((med, index) => ({
         nom_produit: med.name,
-        posologie: `${med.timesPerDay}x/jour ${med.mealTiming === 'before' ? 'avant' : med.mealTiming === 'during' ? 'pendant' : 'après'} repas`,
-        duree_traitement: `${med.duration} ${med.durationUnit === 'days' ? 'jours' : 'semaines'}`
+        cnk: med.cnk,
+        posologie: [
+          `${med.timesPerDay}x/jour${MEAL_LABELS[med.mealTiming] ? ` ${MEAL_LABELS[med.mealTiming]}` : ''}`,
+          med.dose && `dosage ${med.dose}`
+        ].filter(Boolean).join(', '),
+        duree_traitement: `${med.duration} ${med.durationUnit === 'days' ? 'jours' : 'semaines'}`,
+        quantite: 1,
+        instructions: [
+          `Forme : ${FORMS[med.form] || med.form}`,
+          med.quantity && `Conditionnement : ${med.quantity}`,
+          // Le schéma n'a pas de commentaire global : il suit la première ligne
+          index === 0 && comment.trim() && `Remarque générale : ${comment.trim()}`
+        ].filter(Boolean).join('. ')
       }));
 
-      await base44.entities.Prescription.create({
-        patient_id: patient.id,
-        medecin_email: currentUser.email,
-        date_prescription: new Date().toISOString(),
-        medicaments: medicamentsData,
-        statut_recip_e: 'Envoyé'
+      const prescription = await savePrescription({
+        patient,
+        currentUser,
+        medicaments,
+        tracking_status: trackingStatus
       });
 
-      toast.success('Prescription signée et envoyée via Recip-e');
+      invalidatePrescriptionQueries(queryClient);
+      if (isDraft) {
+        toast.success('Brouillon enregistré');
+      } else {
+        toast.success('Ordonnance enregistrée', {
+          description: prescription.recip_e_rid ? `RID : ${prescription.recip_e_rid}` : NOT_SENT_MESSAGE
+        });
+      }
       onClose();
     } catch (error) {
       console.error('Prescription error:', error);
-      toast.error('Erreur lors de l\'envoi de la prescription');
+      toast.error("L'ordonnance n'a pas été enregistrée", {
+        description: error?.response?.data?.error || error?.message
+      });
     } finally {
       setIsSending(false);
     }
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
+    <Dialog open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent className="max-w-5xl max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-2xl">
@@ -127,6 +168,8 @@ export default function PrescriptionModal({ patient, isOpen, onClose }) {
             {t('rx.title')}
           </DialogTitle>
         </DialogHeader>
+
+        <IntegrationStatusBanner service="recipE" />
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
           <TabsList className="grid w-full grid-cols-3">
@@ -151,16 +194,18 @@ export default function PrescriptionModal({ patient, isOpen, onClose }) {
               <Label>Rechercher dans la base de médicaments</Label>
               <MedicationSearch 
                 onSelect={handleSelectMedication}
-                selectedMedications={medications}
+                selectedMedications={medications.map(m => ({ id: m.drug_id, cnk: m.cnk, product_name: m.name }))}
               />
             </div>
 
             {/* Alertes interactions en temps réel */}
             {medications.length > 0 && (
               <RealTimeInteractionAlert
-                prescribedDrugs={medications}
-                patientCurrentMeds={patient?.medicaments_actuels || ''}
-                patientAllergies={patient?.allergies || ''}
+                prescribedDrugs={prescribed}
+                patientCurrentMeds={currentMeds}
+                patientAllergies={allergies}
+                isLoading={isLoading}
+                isError={isError}
               />
             )}
 
@@ -173,6 +218,7 @@ export default function PrescriptionModal({ patient, isOpen, onClose }) {
                     <Button
                       variant="ghost"
                       size="icon"
+                      aria-label={`Retirer ${med.name}`}
                       onClick={() => handleRemoveMedication(med.id)}
                     >
                       <Trash2 className="w-4 h-4 text-destructive" />
@@ -186,7 +232,8 @@ export default function PrescriptionModal({ patient, isOpen, onClose }) {
                         type="number"
                         min="1"
                         value={med.timesPerDay}
-                        onChange={(e) => handleUpdateMedication(med.id, 'timesPerDay', parseInt(e.target.value) || 1)}
+                        aria-invalid={!med.timesPerDay}
+                        onChange={(e) => handleUpdateMedication(med.id, 'timesPerDay', parseInt(e.target.value, 10) || '')}
                       />
                     </div>
 
@@ -200,6 +247,7 @@ export default function PrescriptionModal({ patient, isOpen, onClose }) {
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
+                          <SelectItem value="any">Indifférent</SelectItem>
                           <SelectItem value="before">{t('rx.posology.before')}</SelectItem>
                           <SelectItem value="during">{t('rx.posology.during')}</SelectItem>
                           <SelectItem value="after">{t('rx.posology.after')}</SelectItem>
@@ -226,11 +274,10 @@ export default function PrescriptionModal({ patient, isOpen, onClose }) {
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="tablet">Comprimé</SelectItem>
-                          <SelectItem value="capsule">Gélule</SelectItem>
-                          <SelectItem value="syrup">Sirop</SelectItem>
-                          <SelectItem value="injection">Injection</SelectItem>
-                          <SelectItem value="cream">Crème</SelectItem>
+                          {!FORMS[med.form] && <SelectItem value={med.form}>{med.form}</SelectItem>}
+                          {Object.entries(FORMS).map(([value, label]) => (
+                            <SelectItem key={value} value={value}>{label}</SelectItem>
+                          ))}
                         </SelectContent>
                       </Select>
                     </div>
@@ -310,25 +357,25 @@ export default function PrescriptionModal({ patient, isOpen, onClose }) {
                       {selectedDrugForMonograph.monography.indications && (
                         <div className="mb-4">
                           <h4 className="font-semibold">Indications</h4>
-                          <p>{selectedDrugForMonograph.monography.indications}</p>
+                          <p>{toPlainText(selectedDrugForMonograph.monography.indications)}</p>
                         </div>
                       )}
                       {selectedDrugForMonograph.monography.posology && (
                         <div className="mb-4">
                           <h4 className="font-semibold">Posologie</h4>
-                          <p>{selectedDrugForMonograph.monography.posology}</p>
+                          <p>{toPlainText(selectedDrugForMonograph.monography.posology)}</p>
                         </div>
                       )}
                       {selectedDrugForMonograph.monography.contraindications && (
                         <div className="mb-4">
                           <h4 className="font-semibold">Contre-indications</h4>
-                          <p>{selectedDrugForMonograph.monography.contraindications}</p>
+                          <p>{toPlainText(selectedDrugForMonograph.monography.contraindications)}</p>
                         </div>
                       )}
                       {selectedDrugForMonograph.monography.interactions && (
                         <div className="mb-4">
                           <h4 className="font-semibold">Interactions</h4>
-                          <p>{selectedDrugForMonograph.monography.interactions}</p>
+                          <p>{toPlainText(selectedDrugForMonograph.monography.interactions)}</p>
                         </div>
                       )}
                     </div>
@@ -362,17 +409,17 @@ export default function PrescriptionModal({ patient, isOpen, onClose }) {
           <Button variant="outline" onClick={onClose}>
             {t('actions.cancel')}
           </Button>
-          <Button variant="outline" onClick={() => toast.info('Brouillon sauvegardé')}>
+          <Button variant="outline" onClick={() => savePrescriptionAs('PENDING')} disabled={isSending || medications.length === 0}>
             <Save className="w-4 h-4 mr-2" />
             {t('billing.saveDraft')}
           </Button>
-          <Button onClick={handleSignAndSend} disabled={isSending || medications.length === 0}>
+          <Button onClick={() => savePrescriptionAs('ACTIVE')} disabled={isSending || medications.length === 0}>
             {isSending ? (
               <Loader2 className="w-4 h-4 mr-2 animate-spin" />
             ) : (
               <FileSignature className="w-4 h-4 mr-2" />
             )}
-            {t('rx.signAndSend')}
+            Enregistrer l'ordonnance
           </Button>
         </div>
       </DialogContent>

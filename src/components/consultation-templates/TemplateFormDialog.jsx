@@ -12,16 +12,17 @@ const CATEGORIES = [
   'Gastro-entérologie', 'Médecine générale', 'Administratif', 'Autre'
 ];
 
-export default function TemplateFormDialog({ template, onSave, onClose }) {
+export default function TemplateFormDialog({ template, onSave, onClose, isEditing = !!template?.id, isSaving = false }) {
   const [formData, setFormData] = useState({
     name: template?.name || '',
     category: template?.category || 'Médecine générale',
-    content: template?.content || {
+    content: {
       motif: '',
       anamnese: '',
       examen_clinique: '',
       diagnostic: '',
-      prescriptions: ''
+      prescriptions: '',
+      ...template?.content
     }
   });
 
@@ -37,7 +38,7 @@ export default function TemplateFormDialog({ template, onSave, onClose }) {
       <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
-            {template ? 'Modifier le modèle' : 'Nouveau modèle de consultation'}
+            {isEditing ? 'Modifier le modèle' : 'Nouveau modèle de consultation'}
           </DialogTitle>
         </DialogHeader>
 
@@ -119,8 +120,8 @@ export default function TemplateFormDialog({ template, onSave, onClose }) {
 
           <div className="flex justify-end gap-3 pt-2 border-t">
             <Button variant="outline" onClick={onClose}>Annuler</Button>
-            <Button onClick={() => onSave(formData)} disabled={!formData.name}>
-              Sauvegarder
+            <Button onClick={() => onSave(formData)} disabled={!formData.name.trim() || isSaving}>
+              {isSaving ? 'Enregistrement...' : 'Sauvegarder'}
             </Button>
           </div>
         </div>

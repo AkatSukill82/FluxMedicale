@@ -4,16 +4,14 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { base44 } from '@/api/base44Client';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { 
-  AlertTriangle, XCircle, Clock, RefreshCw, Edit2, 
+import { XCircle, Clock, RefreshCw, Edit2, 
   ChevronDown, ChevronUp, Loader2, Undo2, Info
 } from 'lucide-react';
-import { format } from 'date-fns';
-import { fr, enUS, nl } from 'date-fns/locale';
 import { toast } from 'sonner';
 import InvoiceDetailsModal from './InvoiceDetailsModal';
 import ErrorExplanationCard from './ErrorExplanationCard';
 import { useI18n } from '../i18n/i18nContext';
+import { formatDateSafe, invalidateBilling, isInsuranceError, useBillingAccess } from './invoiceUtils';
 
 const formatAmount = (cents) => {
   if (!cents) return '0,00 €';
@@ -23,12 +21,13 @@ const formatAmount = (cents) => {
 export default function ErrorInvoicesPanel({ invoices, patients, isLoading }) {
   const { t } = useI18n();
   const queryClient = useQueryClient();
+  const { canEdit, canSend } = useBillingAccess();
   const [selectedInvoice, setSelectedInvoice] = useState(null);
   const [expandedId, setExpandedId] = useState(null);
 
   const errorInvoices = useMemo(() => {
     return invoices
-      .filter(inv => ['ERROR', 'REJECTED', 'PARTIAL'].includes(inv.status))
+      .filter(isInsuranceError)
       .sort((a, b) => (b.invoice_date || '').localeCompare(a.invoice_date || ''));
   }, [invoices]);
 
@@ -43,9 +42,10 @@ export default function ErrorInvoicesPanel({ invoices, patients, isLoading }) {
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['facturation_data'] });
+      invalidateBilling(queryClient);
       toast.success(t('billing.requeuedSuccess'));
-    }
+    },
+    onError: (error) => toast.error('La facture n\'a pas pu être remise en attente', { description: error.message })
   });
 
   const selectedPatient = selectedInvoice 
@@ -78,13 +78,13 @@ export default function ErrorInvoicesPanel({ invoices, patients, isLoading }) {
 
   const errorCount = errorInvoices.filter(i => i.status === 'ERROR').length;
   const rejectedCount = errorInvoices.filter(i => i.status === 'REJECTED').length;
-  const partialCount = errorInvoices.filter(i => i.status === 'PARTIAL').length;
+
   const totalAmount = errorInvoices.reduce((s, i) => s + (i.insurance_contribution || 0), 0);
 
   return (
     <div className="space-y-4">
       {/* Résumé */}
-      <div className="grid grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Card className="bg-red-50 border-red-200">
           <CardContent className="p-4 text-center">
             <p className="text-2xl font-bold text-red-700">{errorInvoices.length}</p>
@@ -122,7 +122,7 @@ export default function ErrorInvoicesPanel({ invoices, patients, isLoading }) {
             <Card key={inv.id} className="border-red-100 hover:border-red-300 transition-colors">
               <CardContent className="p-0">
                 {/* Ligne principale */}
-                <div className="flex items-center gap-4 p-4">
+                <div className="flex flex-wrap items-center gap-4 p-4">
                   <div className="w-10 h-10 rounded-lg bg-red-100 flex items-center justify-center flex-shrink-0">
                     <StatusIcon className="w-5 h-5 text-red-500" />
                   </div>
@@ -136,7 +136,7 @@ export default function ErrorInvoicesPanel({ invoices, patients, isLoading }) {
                       )}
                     </div>
                     <div className="flex items-center gap-3 text-xs text-slate-500">
-                      <span>{inv.invoice_date ? format(new Date(inv.invoice_date), 'dd/MM/yyyy') : '-'}</span>
+                      <span>{formatDateSafe(inv.invoice_date)}</span>
                       <span>•</span>
                       <span>{inv.oa_name || '-'}</span>
                       <span>•</span>
@@ -171,15 +171,15 @@ export default function ErrorInvoicesPanel({ invoices, patients, isLoading }) {
                       onClick={() => setSelectedInvoice(inv)}
                     >
                       <Edit2 className="w-3.5 h-3.5 mr-1" />
-                      {t('billing.modify')}
+                      {canEdit ? t('billing.modify') : 'Ouvrir'}
                     </Button>
-                    <Button
+                    {canSend && <Button
                       size="sm"
                       className="h-8 text-xs bg-blue-600 hover:bg-blue-700"
                       onClick={() => requeueMutation.mutate(inv.id)}
                       disabled={requeueMutation.isPending}
                     >
-                      {requeueMutation.isPending ? (
+                      {requeueMutation.isPending && requeueMutation.variables === inv.id ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
                       ) : (
                         <>
@@ -187,7 +187,7 @@ export default function ErrorInvoicesPanel({ invoices, patients, isLoading }) {
                           {t('billing.requeueInvoice')}
                         </>
                       )}
-                    </Button>
+                    </Button>}
                   </div>
                 </div>
 

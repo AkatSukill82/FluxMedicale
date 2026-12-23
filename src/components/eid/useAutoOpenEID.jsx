@@ -12,9 +12,9 @@
  *  - Doublons              → ouverture du premier + avertissement
  */
 import { useState, useEffect, useCallback } from 'react';
+import { format } from 'date-fns';
 import { useNavigate } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
-import { Patient } from '@/entities/Patient';
 import { eidAgentService } from './eidAgentService';
 import { nissValidator } from './nissValidator';
 import { findPatientsByNiss } from '@/lib/patientLookup';
@@ -23,6 +23,22 @@ import { toast } from 'sonner';
 import { recordAudit } from '@/lib/auditLog';
 
 const SSIN_SYSTEM = 'https://www.ehealth.fgov.be/standards/fhir/core/NamingSystem/ssin';
+
+// Les agents eID renvoient des conventions variées : on ne retient que des
+// valeurs acceptées par l'entité Patient, sinon on les déduit du NISS.
+const normalizeBirthDate = (value, niss) => {
+  if (/^\d{4}-\d{2}-\d{2}/.test(value || '')) return value.slice(0, 10);
+  const fromNiss = nissValidator.extractBirthDate(niss);
+  return fromNiss ? format(fromNiss, 'yyyy-MM-dd') : null;
+};
+const normalizeGender = (value, niss) => {
+  const v = String(value || '').toLowerCase();
+  if (['male', 'm', 'h'].includes(v)) return 'male';
+  if (['female', 'f', 'v', 'w'].includes(v)) return 'female';
+  return nissValidator.extractGender(niss);
+};
+const normalizeAddress = (address) =>
+  address && typeof address === 'object' && Array.isArray(address.line) ? [address] : [];
 
 export const useAutoOpenEID = () => {
   const navigate = useNavigate();
@@ -42,10 +58,12 @@ export const useAutoOpenEID = () => {
   }, []);
 
   useEffect(() => {
+    // S'abonner avant de se connecter, pour ne manquer aucun événement
+    const unsubscribe = eidAgentService.addListener(handleCardEvent);
     if (isEnabled) {
+      eidAgentService.resetReconnectAttempts();
       eidAgentService.connect();
     }
-    const unsubscribe = eidAgentService.addListener(handleCardEvent);
     return () => unsubscribe();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isEnabled]);
@@ -109,8 +127,7 @@ export const useAutoOpenEID = () => {
 
       const firstName = cardData.firstName || cardData.first_name || cardData.prenom || '';
       const lastName  = cardData.lastName  || cardData.last_name  || cardData.nom    || '';
-      const birthDate = cardData.birthDate || cardData.birth_date || cardData.dateNaissance || null;
-      const gender    = cardData.gender    || cardData.sexe       || 'unknown';
+
       const address   = cardData.address   || null;
 
       if (!rawNiss) {
@@ -181,16 +198,22 @@ export const useAutoOpenEID = () => {
 
       // Cas 2 : patient inconnu → création automatique
       if (matches.length === 0) {
-        const newPatient = await Patient.create({
+        const birthDate = normalizeBirthDate(
+          cardData.birthDate || cardData.birth_date || cardData.dateNaissance, normalizedNiss);
+        if (!birthDate || !lastName) {
+          toast.error('Données de la carte incomplètes : créez le dossier via la saisie du NISS.');
+          return;
+        }
+        const newPatient = await base44.entities.Patient.create({
           identifier: [{ system: SSIN_SYSTEM, value: normalizedNiss }],
-          name: [{ use: 'official', family: lastName || 'Inconnu', given: [firstName || 'Inconnu'] }],
-          gender,
+          name: [{ use: 'official', family: lastName, given: firstName ? [firstName] : [] }],
+          gender: normalizeGender(cardData.gender || cardData.sexe, normalizedNiss),
           birthDate,
-          address: address ? [address] : [],
+          address: normalizeAddress(address),
           telecom: [],
           statut: 'Actif',
           // RGPD : consentement non encore recueilli — à compléter lors de la 1re consultation
-          gdpr_consent: { has_consented: false, consent_pending: true },
+          gdpr_consent: { has_consented: false },
         });
 
         await recordAudit({
@@ -228,10 +251,10 @@ export const useAutoOpenEID = () => {
     setIsEnabled(enabled);
     localStorage.setItem('eid_auto_open_enabled', String(enabled));
     if (enabled) {
-      eidAgentService.connect();
-      eidAgentService.resetReconnectAttempts();
+      // La connexion est établie par l'effet dépendant de isEnabled
       toast.success('Auto-ouverture eID activée');
     } else {
+      eidAgentService.disconnect();
       toast.info('Auto-ouverture eID désactivée');
     }
   }, []);

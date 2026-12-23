@@ -6,8 +6,7 @@ import {
   FileText, 
   Download, 
   Eye, 
-  Copy,
-  AlertCircle
+  Copy
 } from 'lucide-react';
 import OAErrorExplainer from './OAErrorExplainer';
 import { format } from 'date-fns';

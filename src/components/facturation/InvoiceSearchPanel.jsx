@@ -1,17 +1,19 @@
 import React, { useState, useMemo } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Search, Filter, AlertTriangle, XCircle, Clock, CheckCircle, Send, FileX2, Loader2 } from 'lucide-react';
+import { Search, AlertTriangle, XCircle, Clock, CheckCircle, Send, FileX2, Loader2 } from 'lucide-react';
 import { format, subDays } from 'date-fns';
-import { fr, enUS, nl } from 'date-fns/locale';
 import { useI18n } from '../i18n/i18nContext';
+import InvoiceDetailsModal from './InvoiceDetailsModal';
+import { formatDateSafe, isInsuranceError, isOverdue, isUnpaid } from './invoiceUtils';
 
-export default function InvoiceSearchPanel({ invoices, isLoading }) {
-  const { t, locale } = useI18n();
-  const dateLocale = locale === 'nl' ? nl : locale === 'en' ? enUS : fr;
+const MAX_ROWS = 100;
+
+export default function InvoiceSearchPanel({ invoices, patients = [], isLoading }) {
+  const { t } = useI18n();
 
 const STATUS_CONFIG = {
   DRAFT: { label: t('billing.draft'), color: 'bg-slate-100 text-slate-700', icon: FileX2 },
@@ -29,16 +31,11 @@ const STATUS_CONFIG = {
 };
 
 const QUICK_FILTERS = [
-  { id: 'unpaid', label: `💸 ${t('billing.unpaid')}`, filter: inv => ['SENT', 'ACCEPTED', 'NOT_SENT'].includes(inv.status) },
-  { id: 'errors', label: `❌ ${t('billing.errors')}`, filter: inv => ['ERROR', 'REJECTED'].includes(inv.status) },
+  { id: 'unpaid', label: `💸 ${t('billing.unpaid')}`, filter: isUnpaid },
+  { id: 'errors', label: `❌ ${t('billing.errors')}`, filter: isInsuranceError },
   { id: 'pending', label: `⏳ ${t('billing.pendingTab')}`, filter: inv => inv.status === 'PENDING' },
   { id: 'paid', label: `✅ ${t('billing.paid')}`, filter: inv => inv.status === 'PAID' },
-  { id: 'overdue', label: `⚠️ ${t('billing.overdue')}`, filter: inv => {
-    if (inv.status === 'PAID' || inv.status === 'CANCELLED') return false;
-    const due = new Date(inv.invoice_date);
-    due.setDate(due.getDate() + 30);
-    return new Date() > due;
-  }},
+  { id: 'overdue', label: `⚠️ ${t('billing.overdue')}`, filter: inv => isOverdue(inv) },
 ];
 
 const formatAmount = (cents) => {
@@ -50,16 +47,20 @@ const formatAmount = (cents) => {
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [periodFilter, setPeriodFilter] = useState('30');
   const [activeQuickFilter, setActiveQuickFilter] = useState(null);
+  const [selectedInvoice, setSelectedInvoice] = useState(null);
+
+  // La période s'applique aussi aux compteurs des filtres rapides : le nombre
+  // affiché sur un bouton est celui des lignes qu'il fait apparaître.
+  const periodInvoices = useMemo(() => {
+    if (periodFilter === 'all') return invoices;
+    const today = format(new Date(), 'yyyy-MM-dd');
+    if (periodFilter === 'today') return invoices.filter(inv => inv.invoice_date?.slice(0, 10) === today);
+    const start = format(subDays(new Date(), parseInt(periodFilter)), 'yyyy-MM-dd');
+    return invoices.filter(inv => inv.invoice_date >= start);
+  }, [invoices, periodFilter]);
 
   const filtered = useMemo(() => {
-    let result = [...invoices];
-
-    // Period
-    if (periodFilter !== 'all') {
-      const days = periodFilter === 'today' ? 0 : parseInt(periodFilter);
-      const start = format(subDays(new Date(), days), 'yyyy-MM-dd');
-      result = result.filter(inv => inv.invoice_date >= start);
-    }
+    let result = [...periodInvoices];
 
     // Status
     if (statusFilter !== 'ALL') {
@@ -84,7 +85,9 @@ const formatAmount = (cents) => {
     }
 
     return result.sort((a, b) => (b.invoice_date || '').localeCompare(a.invoice_date || ''));
-  }, [invoices, searchTerm, statusFilter, periodFilter, activeQuickFilter]);
+  // QUICK_FILTERS ne dépend que de la langue : ses prédicats sont constants.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [periodInvoices, searchTerm, statusFilter, activeQuickFilter]);
 
   const totalFiltered = filtered.reduce((s, i) => s + (i.total_amount || 0), 0);
 
@@ -106,7 +109,7 @@ const formatAmount = (cents) => {
           >
             {qf.label}
             <Badge variant="secondary" className="ml-1.5 text-[10px]">
-              {invoices.filter(qf.filter).length}
+              {periodInvoices.filter(qf.filter).length}
             </Badge>
           </Button>
         ))}
@@ -115,8 +118,8 @@ const formatAmount = (cents) => {
       {/* Search & filters */}
       <Card>
         <CardContent className="p-3">
-          <div className="flex items-center gap-3">
-            <div className="relative flex-1">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="relative min-w-[200px] flex-1">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-slate-400" />
               <Input
                 placeholder={t('billing.searchPlaceholder')}
@@ -129,14 +132,9 @@ const formatAmount = (cents) => {
               <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="ALL">{t('billing.allStatuses')}</SelectItem>
-                <SelectItem value="PENDING">{t('billing.pending')}</SelectItem>
-                <SelectItem value="SENT">{t('billing.sent')}</SelectItem>
-                <SelectItem value="ACCEPTED">{t('billing.accepted')}</SelectItem>
-                <SelectItem value="REJECTED">{t('billing.rejected')}</SelectItem>
-                <SelectItem value="ERROR">{t('billing.error')}</SelectItem>
-                <SelectItem value="PAID">{t('billing.paid')}</SelectItem>
-                <SelectItem value="CANCELLED">{t('billing.cancelled')}</SelectItem>
-                <SelectItem value="CREDIT_NOTE">{t('billing.creditNote')}</SelectItem>
+                {Object.entries(STATUS_CONFIG).map(([value, config]) => (
+                  <SelectItem key={value} value={value}>{config.label}</SelectItem>
+                ))}
               </SelectContent>
             </Select>
             <Select value={periodFilter} onValueChange={setPeriodFilter}>
@@ -155,7 +153,10 @@ const formatAmount = (cents) => {
 
       {/* Results summary */}
       <div className="flex items-center justify-between text-sm text-slate-600">
-        <span>{t('billing.resultsCount', { count: filtered.length })}</span>
+        <span>
+          {t('billing.resultsCount', { count: filtered.length })}
+          {filtered.length > MAX_ROWS && ` (les ${MAX_ROWS} premiers sont affichés)`}
+        </span>
         <span>Total: <strong>{formatAmount(totalFiltered)}</strong></span>
       </div>
 
@@ -169,7 +170,7 @@ const formatAmount = (cents) => {
         </Card>
       ) : (
         <Card>
-          <CardContent className="p-0">
+          <CardContent className="p-0 overflow-x-auto">
             <table className="w-full">
               <thead>
                 <tr className="border-b bg-slate-50">
@@ -183,12 +184,20 @@ const formatAmount = (cents) => {
                 </tr>
               </thead>
               <tbody>
-                {filtered.slice(0, 100).map(inv => {
+                {filtered.slice(0, MAX_ROWS).map(inv => {
                   const sc = STATUS_CONFIG[inv.status] || STATUS_CONFIG.DRAFT;
                   return (
-                    <tr key={inv.id} className="border-b border-slate-100 hover:bg-slate-50 transition-colors">
-                      <td className="py-2.5 px-4 text-sm">{inv.invoice_date ? format(new Date(inv.invoice_date), 'dd/MM/yy') : '-'}</td>
-                      <td className="py-2.5 px-4 text-sm font-medium">{inv.patient_name || 'N/A'}</td>
+                    <tr
+                      key={inv.id}
+                      onClick={() => setSelectedInvoice(inv)}
+                      className="cursor-pointer border-b border-slate-100 hover:bg-slate-50 transition-colors"
+                    >
+                      <td className="py-2.5 px-4 text-sm">{formatDateSafe(inv.invoice_date, 'dd/MM/yy')}</td>
+                      <td className="py-2.5 px-4 text-sm font-medium">
+                        <button type="button" className="text-left hover:underline" title="Voir la facture">
+                          {inv.patient_name || 'N/A'}
+                        </button>
+                      </td>
                       <td className="py-2.5 px-4 text-sm text-slate-600">{inv.oa_name || '-'}</td>
                       <td className="py-2.5 px-4"><Badge variant="outline" className="text-xs">{inv.type}</Badge></td>
                       <td className="py-2.5 px-4"><Badge className={`${sc.color} text-xs`}>{sc.label}</Badge></td>
@@ -201,6 +210,15 @@ const formatAmount = (cents) => {
             </table>
           </CardContent>
         </Card>
+      )}
+
+      {selectedInvoice && (
+        <InvoiceDetailsModal
+          invoice={selectedInvoice}
+          patient={patients.find(p => p.id === selectedInvoice.patient_id) || null}
+          isOpen={!!selectedInvoice}
+          onClose={() => setSelectedInvoice(null)}
+        />
       )}
     </div>
   );

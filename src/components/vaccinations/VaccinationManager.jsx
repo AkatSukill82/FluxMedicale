@@ -18,11 +18,10 @@ import {
   Clock,
   Bell,
   Loader2,
-  Download,
   ExternalLink
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { format, differenceInYears, differenceInMonths, addMonths, addYears, isPast } from 'date-fns';
+import { format, differenceInYears, differenceInMonths, isPast } from 'date-fns';
 import { fr } from 'date-fns/locale';
 
 // Calendrier vaccinal belge (simplifié)

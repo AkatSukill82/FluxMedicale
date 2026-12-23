@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import {
   Dialog,
   DialogContent,
@@ -13,7 +12,7 @@ import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { toast } from 'sonner';
 import jsPDF from 'jspdf';
-import 'jspdf-autotable';
+import autoTable from 'jspdf-autotable';
 
 export default function InvoicePDFGenerator({ invoice, patient, isOpen, onClose }) {
   const [isGenerating, setIsGenerating] = useState(false);
@@ -93,7 +92,7 @@ export default function InvoicePDFGenerator({ invoice, patient, isOpen, onClose 
         `${((line.amount || 0) / 100).toFixed(2)} €`
       ]);
       
-      doc.autoTable({
+      autoTable(doc, {
         startY: 80,
         head: [['Description', 'Qté', 'Prix unit.', 'Total']],
         body: tableData.length > 0 ? tableData : [['Prestation médicale', '1', `${((invoice.total_amount || 0) / 100).toFixed(2)} €`, `${((invoice.total_amount || 0) / 100).toFixed(2)} €`]],

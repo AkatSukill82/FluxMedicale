@@ -3,11 +3,8 @@ import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { ArrowLeft, Calendar, Pill, FlaskConical, MessageSquare, Loader2, Clock, CheckCircle2, AlertTriangle } from 'lucide-react';
-import { format } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { ArrowLeft, Calendar, Pill, FlaskConical, MessageSquare } from 'lucide-react';
 
 import PortalAppointments from './PortalAppointments';
 import PortalPrescriptions from './PortalPrescriptions';

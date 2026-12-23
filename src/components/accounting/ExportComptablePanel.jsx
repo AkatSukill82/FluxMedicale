@@ -1,20 +1,20 @@
 import React, { useState, useMemo } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import {
-  FileDown, Calculator, Loader2, CheckCircle2, AlertTriangle,
-  Calendar, Download, FileSpreadsheet, History, Building2
+import { Calculator, Loader2, Download, FileSpreadsheet, History
 } from 'lucide-react';
 import { format } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { toast } from 'sonner';
 
 import ExportHistoryList from '@/components/accounting/ExportHistoryList';
 import ExportPreview from '@/components/accounting/ExportPreview';
+import { getBalance, getCollected, isBillable } from '@/components/facturation/invoiceUtils';
+import { csvCell, downloadTextFile, inPeriod, plainField, selectExportable } from '@/components/facturation/exportUtils';
+import { logDataExport } from '@/components/security/AuditTrailService';
 
 const EXPORT_FORMATS = [
   { value: 'BOB', label: 'BOB Software', description: 'Format BOB 50/BOB Next', icon: '🅱️' },
@@ -31,50 +31,44 @@ export default function ExportComptable() {
   const [showPreview, setShowPreview] = useState(false);
   const queryClient = useQueryClient();
 
-  const { data: invoices = [], isLoading: loadingInvoices } = useQuery({
-    queryKey: ['invoices-export', periodStart, periodEnd],
-    queryFn: () => base44.entities.Invoice.filter({}, '-invoice_date', 5000),
-    select: (data) => data.filter(inv => {
-      if (!inv.invoice_date) return false;
-      return inv.invoice_date >= periodStart && inv.invoice_date <= periodEnd;
-    }),
+  const { data: allInvoices, isLoading: loadingInvoices, isError } = useQuery({
+    queryKey: ['invoices-export'],
+    queryFn: () => base44.entities.Invoice.list('-invoice_date', 5000),
   });
+
+  const invoices = useMemo(
+    () => selectExportable(allInvoices || [])
+      .filter(inv => inPeriod(inv, periodStart, periodEnd))
+      .sort((a, b) => a.invoice_date.localeCompare(b.invoice_date)),
+    [allInvoices, periodStart, periodEnd]
+  );
 
   const { data: exportHistory = [] } = useQuery({
     queryKey: ['export-history'],
     queryFn: () => base44.entities.AccountingExportLog.list('-created_date', 50),
   });
 
-  const { data: payments = [] } = useQuery({
-    queryKey: ['payments-export', periodStart, periodEnd],
-    queryFn: () => base44.entities.Payment.filter({}, '-created_date', 5000),
-    select: (data) => data.filter(p => {
-      if (!p.created_date) return false;
-      const d = p.created_date.split('T')[0];
-      return d >= periodStart && d <= periodEnd;
-    }),
-  });
-
   const summary = useMemo(() => {
-    const totalHT = invoices.reduce((acc, inv) => acc + (inv.subtotal || 0), 0);
     const totalTVA = invoices.reduce((acc, inv) => acc + (inv.vat_amount || 0), 0);
     const totalTTC = invoices.reduce((acc, inv) => acc + (inv.total_amount || 0), 0);
-    const totalPaid = invoices.reduce((acc, inv) => acc + (inv.amount_paid || 0), 0);
-    const totalDue = totalTTC - totalPaid;
-    const paidCount = invoices.filter(inv => inv.status === 'PAID').length;
-    const pendingCount = invoices.filter(inv => ['PENDING', 'SENT', 'ACCEPTED'].includes(inv.status)).length;
-    return { totalHT, totalTVA, totalTTC, totalPaid, totalDue, paidCount, pendingCount, count: invoices.length };
+    const receivable = invoices.filter(isBillable);
+    const totalPaid = receivable.reduce((acc, inv) => acc + getCollected(inv), 0);
+    const totalDue = receivable.reduce((acc, inv) => acc + getBalance(inv), 0);
+    return { totalHT: totalTTC - totalTVA, totalTVA, totalTTC, totalPaid, totalDue, count: invoices.length };
   }, [invoices]);
 
   const exportMutation = useMutation({
     mutationFn: async () => {
       const user = await base44.auth.me();
-      // Generate CSV content
+      // Le fichier contient des noms de patients : il est généré et téléchargé
+      // localement, jamais déposé sur une URL publique.
       const lines = generateExportData(invoices, exportType);
-      const csvContent = lines.join('\n');
-      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-      const file = new File([blob], `export_${exportType}_${periodStart}_${periodEnd}.csv`, { type: 'text/csv' });
-      const { file_url } = await base44.integrations.Core.UploadFile({ file });
+      downloadTextFile(
+        lines.join('\r\n'),
+        `export_${exportType}_${periodStart}_${periodEnd}.csv`,
+        'text/csv;charset=utf-8'
+      );
+      await logDataExport('GLOBAL', exportType, ['invoices']);
 
       await base44.entities.AccountingExportLog.create({
         export_type: exportType,
@@ -82,30 +76,34 @@ export default function ExportComptable() {
         period_end: periodEnd,
         invoice_count: invoices.length,
         total_amount: summary.totalTTC,
-        file_url,
         status: 'completed',
         exported_by: user.email,
       });
-
-      // Trigger download
-      const link = document.createElement('a');
-      link.href = file_url;
-      link.download = `export_${exportType}_${periodStart}_${periodEnd}.csv`;
-      link.click();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['export-history'] });
+      toast.success(`${summary.count} facture(s) exportée(s)`);
+    },
+    onError: (error) => {
+      toast.error('L\'export n\'a pas pu être terminé ou journalisé', { description: error.message });
     },
   });
+
+  const handleReuse = (exp) => {
+    setExportType(exp.export_type);
+    setPeriodStart(exp.period_start);
+    setPeriodEnd(exp.period_end);
+    toast.info('Période et format repris : cliquez sur « Exporter » pour régénérer le fichier.');
+  };
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold flex items-center gap-3">
-            <Calculator className="w-8 h-8 text-emerald-600" />
-            Export Comptable
-          </h1>
+          <h2 className="text-2xl font-bold flex items-center gap-3">
+            <Calculator className="w-7 h-7 text-emerald-600" />
+            Export comptable
+          </h2>
           <p className="text-muted-foreground">
             Exportez vos données vers BOB, Horus, Octopus, WinBooks ou CSV
           </p>
@@ -166,6 +164,13 @@ export default function ExportComptable() {
             </CardContent></Card>
           </div>
 
+          {isError && (
+            <p className="mb-4 text-sm text-red-600">Impossible de charger les factures à exporter.</p>
+          )}
+          {!isError && !loadingInvoices && invoices.length === 0 && (
+            <p className="mb-4 text-sm text-muted-foreground">Aucune facture à exporter sur cette période.</p>
+          )}
+
           <div className="flex gap-3">
             <Button
               variant="outline"
@@ -197,7 +202,7 @@ export default function ExportComptable() {
           <History className="w-5 h-5" />
           Historique des exports
         </h2>
-        <ExportHistoryList history={exportHistory} />
+        <ExportHistoryList history={exportHistory} onReuse={handleReuse} />
       </div>
     </div>
   );
@@ -214,32 +219,36 @@ function generateExportData(invoices, exportType) {
 
   const lines = [headers[exportType] || headers.CSV_GENERIC];
 
-  invoices.forEach((inv, i) => {
-    const date = inv.invoice_date || '';
-    const num = inv.invoice_number || `FAC-${i + 1}`;
-    const name = inv.patient_name || '';
-    const ht = ((inv.subtotal || 0) / 100).toFixed(2);
-    const tva = ((inv.vat_amount || 0) / 100).toFixed(2);
+  invoices.forEach((inv) => {
+    const date = inv.invoice_date?.slice(0, 10) || '';
+    const [year = '', period = ''] = date.split('-');
+    const num = plainField(inv.invoice_number || inv.id);
+    const name = plainField(inv.patient_name);
+    const vatCents = inv.vat_amount || 0;
+    const netCents = (inv.total_amount || 0) - vatCents;
     const ttc = ((inv.total_amount || 0) / 100).toFixed(2);
-    const paid = ((inv.amount_paid || 0) / 100).toFixed(2);
+    // Taux réel de la facture : 0 pour les actes médicaux, exonérés de TVA.
+    const vatRate = netCents ? Math.round((vatCents / netCents) * 100) : 0;
 
     switch (exportType) {
       case 'BOB':
-        lines.push(`VEN;${date};${num};700000;Honoraires ${name};${ttc};C;21`);
+        lines.push(`VEN;${date};${num};700000;Honoraires ${name};${ttc};C;${vatRate}`);
         break;
       case 'HORUS':
-        lines.push(`${date};VEN;${num};700000;Honoraires ${name};0;${ttc};21`);
+        lines.push(`${date};VEN;${num};700000;Honoraires ${name};0;${ttc};${vatRate}`);
         break;
       case 'OCTOPUS':
-        const year = date.split('-')[0] || '';
-        const period = date.split('-')[1] || '';
-        lines.push(`${year};${period};VEN;${num};${date};700000;Honoraires ${name};${ttc};21`);
+        lines.push(`${year};${period};VEN;${num};${date};700000;Honoraires ${name};${ttc};${vatRate}`);
         break;
       case 'WINBOOKS':
-        lines.push(`VEN;0;${date.split('-')[0] || ''};${date.split('-')[1] || ''};${num};${date};700000;Honoraires ${name};${ttc};21`);
+        lines.push(`VEN;0;${year};${period};${num};${date};700000;Honoraires ${name};${ttc};${vatRate}`);
         break;
       default:
-        lines.push(`${date};${num};${name};Consultation;${ht};${tva};${ttc};${paid};${inv.status || ''}`);
+        lines.push([
+          date, num, inv.patient_name, 'Prestations médicales',
+          (netCents / 100).toFixed(2), (vatCents / 100).toFixed(2), ttc,
+          (getCollected(inv) / 100).toFixed(2), inv.status
+        ].map(csvCell).join(';'));
     }
   });
 

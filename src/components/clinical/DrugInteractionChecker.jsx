@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -15,15 +15,14 @@ import {
   ChevronDown,
   ChevronUp,
   Shield,
-  Pill,
-  X
+  Pill
 } from 'lucide-react';
 
 // Base de données simplifiée d'interactions médicamenteuses
 const DRUG_INTERACTIONS = [
   // Anticoagulants
   { drug1: 'warfarine', drug2: 'aspirine', severity: 'high', description: 'Risque hémorragique majeur. Association déconseillée.', recommendation: 'Éviter l\'association ou surveillance étroite de l\'INR.' },
-  { drug1: 'warfarine', drug2: 'ibuprofène', severity: 'high', description: 'Risque hémorragique accru par les AINS.', recommendation: 'Préférer le paracétamol si possible.' },
+  { drug1: 'warfarine', drug2: 'ains', severity: 'high', description: 'Risque hémorragique accru par les AINS.', recommendation: 'Préférer le paracétamol si possible.' },
   { drug1: 'rivaroxaban', drug2: 'aspirine', severity: 'medium', description: 'Augmentation du risque de saignement.', recommendation: 'Évaluer le rapport bénéfice/risque.' },
   
   // Antidiabétiques
@@ -141,8 +140,32 @@ const DRUG_CATEGORIES = {
 };
 
 const getDrugCategory = (drugName) => {
-  const normalized = drugName.toLowerCase().trim();
-  return DRUG_CATEGORIES[normalized] || normalized;
+  const normalized = String(drugName || '').toLowerCase().trim();
+  if (DRUG_CATEGORIES[normalized]) return DRUG_CATEGORIES[normalized];
+  // « Ibuprofène EG 400 mg » : le nom de spécialité commence par le médicament
+  const firstWord = normalized.split(/[\s/,(]+/)[0];
+  return DRUG_CATEGORIES[firstWord] || normalized;
+};
+
+// medicaments_actuels est soit un texte « a, b, c », soit un tableau JSON que
+// certains écrans découpent quand même sur les virgules : on le recompose.
+const toMedicationNames = (list) => {
+  const items = (list || []).filter(Boolean);
+  const joined = items.join(',').trim();
+  if (joined.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(joined);
+      if (Array.isArray(parsed)) {
+        return parsed
+          .filter(m => !m?.archived)
+          .map(m => (typeof m === 'string' ? m : m?.interactionCategory || m?.name))
+          .filter(Boolean);
+      }
+    } catch {
+      // Texte libre : traité tel quel
+    }
+  }
+  return items;
 };
 
 const findInteractions = (medications) => {
@@ -205,16 +228,13 @@ const SEVERITY_CONFIG = {
 };
 
 export function useInteractionChecker(medications = []) {
-  const [interactions, setInteractions] = useState([]);
-
-  useEffect(() => {
-    if (medications.length > 1) {
-      const found = findInteractions(medications);
-      setInteractions(found);
-    } else {
-      setInteractions([]);
-    }
-  }, [medications]);
+  // Clé par contenu : les appelants passent un nouveau tableau à chaque rendu,
+  // ce qui bouclait à l'infini avec un effet + setState.
+  const key = JSON.stringify(medications);
+  const interactions = useMemo(() => {
+    const list = JSON.parse(key).filter(Boolean);
+    return list.length > 1 ? findInteractions(list) : [];
+  }, [key]);
 
   const hasInteractions = interactions.length > 0;
   const hasCritical = interactions.some(i => i.severity === 'critical');
@@ -228,7 +248,7 @@ export default function DrugInteractionChecker({ medications = [], patientMedica
   const [showModal, setShowModal] = useState(false);
 
   // Combiner médicaments actuels du patient avec nouvelles prescriptions
-  const allMedications = [...new Set([...patientMedications, ...medications])];
+  const allMedications = [...new Set([...toMedicationNames(patientMedications), ...toMedicationNames(medications)])];
   const { interactions, hasInteractions, hasCritical, hasHigh } = useInteractionChecker(allMedications);
 
   if (!hasInteractions) {
@@ -345,7 +365,7 @@ export default function DrugInteractionChecker({ medications = [], patientMedica
                       <p className="text-sm text-slate-800 mb-2">{interaction.description}</p>
                       <div className="bg-white/50 rounded p-2">
                         <p className="text-sm">
-                          <strong>💡 Recommandation:</strong> {interaction.recommendation}
+                          <strong>Recommandation:</strong> {interaction.recommendation}
                         </p>
                       </div>
                     </div>

@@ -7,9 +7,19 @@ import { FileCheck } from 'lucide-react';
 
 export default function DMGSection({ dmgs, totalPatients }) {
   const stats = useMemo(() => {
-    const actifs = (dmgs || []).filter(d => d.statut === 'ACTIF').length;
-    const expires = (dmgs || []).filter(d => d.statut === 'EXPIRE').length;
-    const suspendus = (dmgs || []).filter(d => d.statut === 'SUSPENDU').length;
+    // Un patient peut avoir plusieurs enregistrements DMG : il n'est compté qu'une
+    // fois, un DMG actif primant sur un DMG suspendu ou expiré.
+    const priorite = { ACTIF: 3, SUSPENDU: 2, EXPIRE: 1 };
+    const parPatient = new Map();
+    (dmgs || []).forEach(d => {
+      if ((priorite[d.statut] || 0) > (priorite[parPatient.get(d.patient_id)] || 0)) {
+        parPatient.set(d.patient_id, d.statut);
+      }
+    });
+    const statuts = [...parPatient.values()];
+    const actifs = statuts.filter(s => s === 'ACTIF').length;
+    const expires = statuts.filter(s => s === 'EXPIRE').length;
+    const suspendus = statuts.filter(s => s === 'SUSPENDU').length;
     const aucun = Math.max(0, totalPatients - actifs - expires - suspendus);
     return { actifs, expires, suspendus, aucun };
   }, [dmgs, totalPatients]);

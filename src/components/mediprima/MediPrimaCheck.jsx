@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useMediPrima } from './useMediPrima';
 import { format } from 'date-fns';
+import IntegrationStatusBanner from '@/components/integrations/IntegrationStatusBanner';
 
 export default function MediPrimaCheck({ patient, currentUser }) {
   const [mediPrimaData, setMediPrimaData] = useState(null);
@@ -47,6 +48,7 @@ export default function MediPrimaCheck({ patient, currentUser }) {
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
+        <IntegrationStatusBanner service="mediPrima" />
         <Button 
           onClick={handleCheck}
           disabled={isLoading}
@@ -150,9 +152,6 @@ export default function MediPrimaCheck({ patient, currentUser }) {
           </div>
         )}
 
-        <div className="text-xs text-slate-500 text-center pt-4 border-t border-purple-200">
-          Source: MediPrima-Consult (API eHealth ACPT/PROD)
-        </div>
       </CardContent>
     </Card>
   );

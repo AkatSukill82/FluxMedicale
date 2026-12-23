@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
-  Users, Save, Download, Info, Loader2, Filter, Printer, GitCompare, Activity, ChevronDown, ChevronUp
+  Users, Save, Info, Loader2, Filter, GitCompare, Activity, ChevronDown, ChevronUp
 } from 'lucide-react';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter

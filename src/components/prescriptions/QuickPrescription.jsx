@@ -1,14 +1,13 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { Pill, Thermometer, Droplets, Wind, Loader2, X, Search, Settings } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Pill, Thermometer, Droplets, Wind, Loader2, Plus, X, Search, FileText, Mail, Archive, Settings } from 'lucide-react';
-import { handleError, handleSuccess } from '@/components/utils/ErrorHandler';
-import MedicationSearch from '../medications/MedicationSearch';
+import IntegrationStatusBanner from '@/components/integrations/IntegrationStatusBanner';
 import SAMv2Search from '../medications/SAMv2Search';
 import AdvancedMedicationSearch from '../medications/AdvancedMedicationSearch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -18,12 +17,13 @@ import InteractionChecker from '../medications/InteractionChecker';
 import PrescriptionHistory from './PrescriptionHistory';
 import PrescriptionPDFGenerator from './PrescriptionPDFGenerator';
 import PrescriptionTemplateSettings from './PrescriptionTemplateSettings';
-import DrugInteractionChecker from '../clinical/DrugInteractionChecker';
 import RecurringPrescriptionForm from './RecurringPrescriptionForm';
+import RealTimeInteractionAlert from './RealTimeInteractionAlert';
+import { invalidatePrescriptionQueries, usePrescriptionSafety } from './usePatientSafetyData';
+import { confirmPrescriptionSafety, normalizeText } from './drugSafety';
+import { NOT_SENT_MESSAGE, savePrescription } from './prescriptionService';
 import { Badge } from '@/components/ui/badge';
-import { Sparkles, Database, History, RefreshCw, AlertTriangle, Shield } from 'lucide-react';
-import { recipE } from '@/functions/recipE';
-import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Sparkles, Database, History } from 'lucide-react';
 import { toast } from 'sonner';
 import ChapterIVToggle from '../chapterIV/ChapterIVToggle';
 import ChapterIVRequestForm from '../chapterIV/ChapterIVRequestForm';
@@ -61,6 +61,12 @@ const PRESCRIPTION_TEMPLATES = [
   }
 ];
 
+// Identifiant stable d'une ligne : l'index change quand on retire un médicament
+let nextLineId = 0;
+const withLineId = (med) => ({ ...med, lineId: `ligne-${++nextLineId}` });
+
+const NO_MEDICATIONS = [];
+
 export default function QuickPrescription({ patient, isOpen, onClose, initialMedications = null }) {
   const queryClient = useQueryClient();
   const [selectedTemplate, setSelectedTemplate] = useState(null);
@@ -69,14 +75,14 @@ export default function QuickPrescription({ patient, isOpen, onClose, initialMed
   const [createdPrescription, setCreatedPrescription] = useState(null);
   const [showSettings, setShowSettings] = useState(false);
   const [recurringOptions, setRecurringOptions] = useState({});
-  const [interactionWarnings, setInteractionWarnings] = useState([]);
+
   const [chapterIVFlags, setChapterIVFlags] = useState({});
   const [showChapterIVForm, setShowChapterIVForm] = useState(null);
 
   // Pré-remplir avec les médicaments initiaux (duplication)
   React.useEffect(() => {
     if (initialMedications && initialMedications.length > 0) {
-      setCustomMedications(initialMedications.map(med => ({
+      setCustomMedications(initialMedications.map(med => withLineId({
         product_name: med.nom_produit || med.product_name,
         cnk: med.cnk,
         substance_name: med.substance_name,
@@ -89,126 +95,207 @@ export default function QuickPrescription({ patient, isOpen, onClose, initialMed
     }
   }, [initialMedications]);
 
-  // Récupérer NISS du patient
-  const getNISS = (patient) => {
-    return patient?.identifier?.find(id => id.system?.includes('ssin'))?.value || '';
-  };
+  // Médicaments sur le point d'être prescrits, selon l'onglet affiché
+  const pendingMedications = useMemo(() => {
+    if (activeTab === 'templates') return selectedTemplate?.medications || NO_MEDICATIONS;
+    return customMedications;
+  }, [activeTab, selectedTemplate, customMedications]);
+  const { safety, allergies, currentMeds, isError, isLoading, dataUnavailable } =
+    usePrescriptionSafety(patient, pendingMedications);
 
   const prescribeMutation = useMutation({
-    mutationFn: async (data) => {
+    mutationFn: async (medicaments) => {
       const currentUser = await base44.auth.me();
-      
-      let medicamentsData;
-      if (data.isCustom) {
-        medicamentsData = data.medications.map(med => ({
-          nom_produit: med.product_name || med.name,
-          cnk: med.cnk,
-          posologie: med.posology,
-          duree_traitement: med.duration,
-          quantite: med.quantity || 1,
-          instructions: med.instructions
-        }));
-      } else {
-        medicamentsData = data.medications.map(med => ({
-          nom_produit: med.name,
-          posologie: med.posology,
-          duree_traitement: med.duration,
-          quantite: 1
-        }));
-      }
-
-      // Créer la prescription dans la base de données
-      const prescription = await base44.entities.Prescription.create({
-        patient_id: patient.id,
-        medecin_email: currentUser.email,
-        date_prescription: new Date().toISOString(),
-        medicaments: medicamentsData,
-        statut_recip_e: 'Brouillon',
-        tracking_status: 'PENDING',
-        // Options récurrentes
-        is_recurring: recurringOptions.is_recurring || false,
+      // Les options récurrentes ne sont affichées qu'avec les médicaments choisis
+      const recurring = recurringOptions.is_recurring && activeTab !== 'templates' ? {
+        is_recurring: true,
         recurring_frequency: recurringOptions.recurring_frequency,
         max_renewals: recurringOptions.max_renewals,
         chronic_condition: recurringOptions.chronic_condition,
         next_renewal_date: recurringOptions.next_renewal_date,
         recurring_end_date: recurringOptions.recurring_end_date,
         renewal_count: 0
-      });
-
-      // Envoyer via Recip-e
-      try {
-        const response = await recipE({
-          action: 'create_prescription',
-          patient_id: patient.id,
-          patient_niss: getNISS(patient),
-          medications: medicamentsData,
-          prescriber_nihii: currentUser.numero_inami,
-          validity_days: 3
-        });
-
-        // Mettre à jour avec les infos Recip-e
-        await base44.entities.Prescription.update(prescription.id, {
-          recip_e_rid: response.data?.rid,
-          recip_e_barcode: response.data?.barcode,
-          statut_recip_e: 'Envoyé',
-          tracking_status: 'ACTIVE'
-        });
-
-        return { ...prescription, ...response.data };
-      } catch (error) {
-        // Même en cas d'erreur Recip-e, la prescription est sauvegardée
-        console.warn('Erreur Recip-e, prescription sauvegardée localement:', error);
-        return prescription;
-      }
+      } : {};
+      return savePrescription({ patient, currentUser, medicaments, ...recurring });
     },
-    onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ['prescriptions'] });
-      queryClient.invalidateQueries({ queryKey: ['prescription-history'] });
+    onSuccess: (prescription) => {
+      invalidatePrescriptionQueries(queryClient);
       queryClient.invalidateQueries({ queryKey: ['patientDocuments', patient?.id] });
-      setCreatedPrescription(data);
-      handleSuccess(`Prescription créée${data.rid ? ` (RID: ${data.rid})` : ''}`);
+      setCreatedPrescription(prescription);
+      toast.success('Ordonnance enregistrée', {
+        description: prescription.recip_e_rid ? `RID : ${prescription.recip_e_rid}` : NOT_SENT_MESSAGE
+      });
       setCustomMedications([]);
+      setSelectedTemplate(null);
+      setRecurringOptions({});
+      setChapterIVFlags({});
     },
     onError: (error) => {
-      handleError(error, 'Prescription');
+      toast.error("L'ordonnance n'a pas été enregistrée", {
+        description: error?.response?.data?.error || error?.message
+      });
     }
   });
 
   const handleAddMedication = (drug) => {
-    setCustomMedications([...customMedications, {
-      ...drug,
-      posology: '',
-      duration: ''
-    }]);
-  };
-
-  const handleRemoveMedication = (index) => {
-    setCustomMedications(customMedications.filter((_, i) => i !== index));
-  };
-
-  const handleUpdateMedication = (index, field, value) => {
-    const updated = [...customMedications];
-    updated[index][field] = value;
-    setCustomMedications(updated);
-  };
-
-  const handlePrescribeCustom = () => {
-    if (customMedications.length === 0) return;
-    if (customMedications.some(m => !m.posology || !m.duration)) {
-      handleError(new Error('Veuillez remplir tous les champs'), 'Prescription');
+    const name = normalizeText(drug.product_name || drug.name);
+    const exists = customMedications.some(m =>
+      (m.cnk && drug.cnk && m.cnk === drug.cnk) || (name && normalizeText(m.product_name) === name));
+    if (exists) {
+      toast.info(`${drug.product_name || drug.name} est déjà dans la prescription`);
       return;
     }
-    prescribeMutation.mutate({ medications: customMedications, isCustom: true });
+    setCustomMedications(prev => [...prev, withLineId({
+      ...drug,
+      product_name: drug.product_name || drug.name || drug.substance_name,
+      posology: drug.posology || '',
+      duration: drug.duration || '',
+      quantity: drug.quantity || 1
+    })]);
   };
+
+  const handleRemoveMedication = (lineId) => {
+    setCustomMedications(prev => prev.filter(m => m.lineId !== lineId));
+  };
+
+  const handleUpdateMedication = (lineId, changes) => {
+    setCustomMedications(prev => prev.map(m => (m.lineId === lineId ? { ...m, ...changes } : m)));
+  };
+
+  const isIncomplete = customMedications.some(m => !m.posology?.trim() || !m.duration);
+
+  const handlePrescribe = () => {
+    if (prescribeMutation.isPending || pendingMedications.length === 0) return;
+    if (activeTab !== 'templates' && isIncomplete) {
+      toast.error('Indiquez la posologie et la durée de chaque médicament');
+      return;
+    }
+    if (!confirmPrescriptionSafety(safety, { dataUnavailable })) return;
+    prescribeMutation.mutate(pendingMedications);
+  };
+
+  const prescribeButton = (
+    <Button
+      className="w-full"
+      size="lg"
+      onClick={handlePrescribe}
+      disabled={prescribeMutation.isPending || pendingMedications.length === 0 || (activeTab !== 'templates' && isIncomplete)}
+    >
+      {prescribeMutation.isPending ? (
+        <>
+          <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+          Enregistrement...
+        </>
+      ) : (
+        <>
+          <Pill className="w-4 h-4 mr-2" />
+          Enregistrer l'ordonnance ({pendingMedications.length} médicament{pendingMedications.length > 1 ? 's' : ''})
+        </>
+      )}
+    </Button>
+  );
+
+  // Bloc commun aux onglets « SAM v2 » et « Recherche »
+  const selectedMedicationsBlock = customMedications.length > 0 && (
+    <div className="space-y-4 pt-4 border-t">
+      {/* Alertes interactions, allergies et doublons */}
+      <InteractionChecker
+        selectedMedications={customMedications}
+        patientId={patient?.id}
+        patient={patient}
+      />
+
+      {/* Options prescription récurrente */}
+      <RecurringPrescriptionForm
+        value={recurringOptions}
+        onChange={setRecurringOptions}
+      />
+
+      <h3 className="font-semibold text-sm">Médicaments sélectionnés ({customMedications.length})</h3>
+      {customMedications.map((med) => (
+        <div key={med.lineId} className="space-y-3">
+          <Card>
+            <CardContent className="p-4">
+              <div className="flex items-start justify-between mb-3">
+                <div>
+                  <p className="font-semibold">{med.product_name}</p>
+                  <p className="text-xs text-slate-600">
+                    {[med.substance_name, med.strength ? `${med.strength}${med.unit || ''}` : ''].filter(Boolean).join(' • ')}
+                  </p>
+                  {med.cnk && <Badge variant="outline" className="text-xs mt-1">CNK: {med.cnk}</Badge>}
+                </div>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Retirer ${med.product_name}`}
+                  onClick={() => handleRemoveMedication(med.lineId)}
+                  className="text-red-500 hover:text-red-700"
+                >
+                  <X className="w-4 h-4" />
+                </Button>
+              </div>
+
+              <DosageScheduler
+                medication={med}
+                onChange={(data) => handleUpdateMedication(med.lineId, {
+                  posology: data.frequency,
+                  duration: data.duration,
+                  instructions: data.notes
+                })}
+              />
+
+              <div className="flex items-center gap-2 mt-3">
+                <Label htmlFor={`${med.lineId}-quantite`} className="text-xs">Nombre de conditionnements</Label>
+                <Input
+                  id={`${med.lineId}-quantite`}
+                  type="number"
+                  min="1"
+                  value={med.quantity ?? ''}
+                  onChange={(e) => handleUpdateMedication(med.lineId, { quantity: e.target.value })}
+                  onBlur={() => handleUpdateMedication(med.lineId, { quantity: Math.max(1, parseInt(med.quantity, 10) || 1) })}
+                  className="h-8 w-20"
+                />
+              </div>
+
+              <ChapterIVToggle
+                medication={med}
+                isChapterIV={!!chapterIVFlags[med.lineId]}
+                onToggle={(val) => setChapterIVFlags(prev => ({ ...prev, [med.lineId]: val }))}
+                onOpenForm={() => setShowChapterIVForm(med)}
+              />
+            </CardContent>
+          </Card>
+
+          <GenericAlternatives
+            medication={med}
+            onSelectAlternative={(alt) => handleUpdateMedication(med.lineId, {
+              // Rien de l'ancien produit ne doit subsister, sauf ce que le médecin a saisi
+              cnk: undefined, strength: undefined, unit: undefined, interactions: undefined, atc_code: undefined,
+              ...alt,
+              posology: med.posology,
+              duration: med.duration,
+              instructions: med.instructions,
+              quantity: med.quantity
+            })}
+          />
+        </div>
+      ))}
+
+      {isIncomplete && (
+        <p className="text-sm text-amber-700">Indiquez la posologie et la durée de chaque médicament pour pouvoir enregistrer.</p>
+      )}
+      {prescribeButton}
+    </div>
+  );
 
   // Si une prescription a été créée, afficher les options PDF/email
   if (createdPrescription) {
     return (
-      <Dialog open={isOpen} onOpenChange={() => { setCreatedPrescription(null); onClose(); }}>
+      <Dialog open={isOpen} onOpenChange={(open) => { if (!open) { setCreatedPrescription(null); onClose(); } }}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-green-600">
-              ✓ Prescription créée
+              ✓ Ordonnance enregistrée
             </DialogTitle>
           </DialogHeader>
           
@@ -221,13 +308,13 @@ export default function QuickPrescription({ patient, isOpen, onClose, initialMed
                 </p>
               )}
             </div>
+            <IntegrationStatusBanner service="recipE" />
 
             <div className="space-y-2">
               <p className="text-sm font-medium">Actions disponibles:</p>
               <PrescriptionPDFGenerator 
                 prescription={createdPrescription}
                 patient={patient}
-                onGenerated={(url) => console.log('PDF généré:', url)}
               />
             </div>
 
@@ -247,8 +334,11 @@ export default function QuickPrescription({ patient, isOpen, onClose, initialMed
   // Afficher les paramètres de template
   if (showSettings) {
     return (
-      <Dialog open={isOpen} onOpenChange={onClose}>
+      <Dialog open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader className="sr-only">
+            <DialogTitle>Modèle PDF des ordonnances</DialogTitle>
+          </DialogHeader>
           <PrescriptionTemplateSettings onClose={() => setShowSettings(false)} />
         </DialogContent>
       </Dialog>
@@ -256,7 +346,7 @@ export default function QuickPrescription({ patient, isOpen, onClose, initialMed
   }
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
+    <Dialog open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <div className="flex items-center justify-between">
@@ -266,17 +356,19 @@ export default function QuickPrescription({ patient, isOpen, onClose, initialMed
             </DialogTitle>
             <Button variant="ghost" size="sm" onClick={() => setShowSettings(true)}>
               <Settings className="w-4 h-4 mr-1" />
-              Template PDF
+              Modèle PDF
             </Button>
           </div>
           <p className="text-sm text-muted-foreground">
-            Choisissez un template ou cherchez dans la base de médicaments
+            Choisissez un modèle ou cherchez dans la base de médicaments
           </p>
         </DialogHeader>
 
+        <IntegrationStatusBanner service="recipE" />
+
         <Tabs value={activeTab} onValueChange={setActiveTab}>
           <TabsList className="grid w-full grid-cols-4">
-            <TabsTrigger value="templates">Templates</TabsTrigger>
+            <TabsTrigger value="templates">Modèles</TabsTrigger>
             <TabsTrigger value="sam" className="gap-1">
               <Database className="w-4 h-4" />
               SAM v2
@@ -326,25 +418,15 @@ export default function QuickPrescription({ patient, isOpen, onClose, initialMed
             </div>
 
             {selectedTemplate && (
-              <div className="pt-4 border-t">
-                <Button
-                  className="w-full"
-                  size="lg"
-                  onClick={() => prescribeMutation.mutate({ ...selectedTemplate, isCustom: false })}
-                  disabled={prescribeMutation.isPending}
-                >
-                  {prescribeMutation.isPending ? (
-                    <>
-                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                      Envoi en cours...
-                    </>
-                  ) : (
-                    <>
-                      <Pill className="w-4 h-4 mr-2" />
-                      Prescrire via Recip-e
-                    </>
-                  )}
-                </Button>
+              <div className="pt-4 border-t space-y-3">
+                <RealTimeInteractionAlert
+                  prescribedDrugs={pendingMedications}
+                  patientCurrentMeds={currentMeds}
+                  patientAllergies={allergies}
+                  isLoading={isLoading}
+                  isError={isError}
+                />
+                {prescribeButton}
               </div>
             )}
           </TabsContent>
@@ -355,7 +437,7 @@ export default function QuickPrescription({ patient, isOpen, onClose, initialMed
                 <Sparkles className="w-3 h-3" />
                 Source Authentique des Médicaments
               </Badge>
-              <span className="text-xs text-slate-500">Données officielles AFMPS, CBIP, INAMI</span>
+              <IntegrationStatusBanner service="sam" compact />
             </div>
             
             <SAMv2Search
@@ -366,95 +448,13 @@ export default function QuickPrescription({ patient, isOpen, onClose, initialMed
                             patient?.assurabilite?.special_rights?.includes('OMNIO') ? 'omnio' : 'normal'}
             />
 
-            {customMedications.length > 0 && (
-              <div className="space-y-4 pt-4 border-t">
-                {/* Alertes interactions médicamenteuses */}
-                <DrugInteractionChecker 
-                  medications={customMedications.map(m => m.product_name || m.substance_name)}
-                  patientMedications={patient.medicaments_actuels?.split(',').map(m => m.trim()) || []}
-                  showInline={true}
-                />
-
-                <InteractionChecker
-                  selectedMedications={customMedications}
-                  patientId={patient.id}
-                />
-
-                {/* Options prescription récurrente */}
-                <RecurringPrescriptionForm 
-                  value={recurringOptions}
-                  onChange={setRecurringOptions}
-                />
-
-                <h3 className="font-semibold text-sm">Médicaments sélectionnés ({customMedications.length})</h3>
-                {customMedications.map((med, index) => (
-                  <div key={index} className="space-y-3">
-                    <Card>
-                      <CardContent className="p-4">
-                        <div className="flex items-start justify-between mb-3">
-                          <div>
-                            <p className="font-semibold">{med.product_name}</p>
-                            <p className="text-xs text-slate-600">
-                              {med.substance_name} {med.strength && `• ${med.strength}${med.unit}`}
-                            </p>
-                            {med.cnk && <Badge variant="outline" className="text-xs mt-1">CNK: {med.cnk}</Badge>}
-                          </div>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleRemoveMedication(index)}
-                            className="text-red-500 hover:text-red-700"
-                          >
-                            <X className="w-4 h-4" />
-                          </Button>
-                        </div>
-
-                        <DosageScheduler
-                          medication={med}
-                          onChange={(data) => {
-                            handleUpdateMedication(index, 'posology', data.frequency);
-                            handleUpdateMedication(index, 'duration', data.duration);
-                            handleUpdateMedication(index, 'instructions', data.instructions);
-                          }}
-                        />
-
-                        <ChapterIVToggle
-                          medication={med}
-                          isChapterIV={!!chapterIVFlags[index]}
-                          onToggle={(val) => setChapterIVFlags(prev => ({ ...prev, [index]: val }))}
-                          onOpenForm={() => setShowChapterIVForm(med)}
-                        />
-                      </CardContent>
-                    </Card>
-                  </div>
-                ))}
-
-                <Button
-                  className="w-full"
-                  size="lg"
-                  onClick={handlePrescribeCustom}
-                  disabled={prescribeMutation.isPending || customMedications.some(m => !m.posology || !m.duration)}
-                >
-                  {prescribeMutation.isPending ? (
-                    <>
-                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                      Envoi en cours...
-                    </>
-                  ) : (
-                    <>
-                      <Pill className="w-4 h-4 mr-2" />
-                      Prescrire {customMedications.length} médicament(s) via Recip-e
-                    </>
-                  )}
-                </Button>
-              </div>
-            )}
+            {selectedMedicationsBlock}
           </TabsContent>
 
           <TabsContent value="custom" className="space-y-4">
             <div className="mb-4">
               <p className="text-sm text-slate-600 mb-2">
-                💊 <strong>{customMedications.length === 0 ? 'Aucun médicament sélectionné' : `${customMedications.length} médicament(s) sélectionné(s)`}</strong>
+                <strong>{customMedications.length === 0 ? 'Aucun médicament sélectionné' : `${customMedications.length} médicament(s) sélectionné(s)`}</strong>
               </p>
             </div>
             <AdvancedMedicationSearch 
@@ -464,102 +464,7 @@ export default function QuickPrescription({ patient, isOpen, onClose, initialMed
               showHistory={true}
             />
 
-            {customMedications.length > 0 && (
-              <div className="space-y-4">
-                {/* Alertes interactions médicamenteuses */}
-                <DrugInteractionChecker 
-                  medications={customMedications.map(m => m.product_name || m.substance_name)}
-                  patientMedications={patient.medicaments_actuels?.split(',').map(m => m.trim()) || []}
-                  showInline={true}
-                />
-
-                <InteractionChecker
-                  selectedMedications={customMedications}
-                  patientId={patient.id}
-                />
-
-                {/* Options prescription récurrente */}
-                <RecurringPrescriptionForm 
-                  value={recurringOptions}
-                  onChange={setRecurringOptions}
-                />
-
-                <h3 className="font-semibold text-sm">Médicaments sélectionnés ({customMedications.length})</h3>
-                {customMedications.map((med, index) => (
-                  <div key={index} className="space-y-3">
-                    <Card>
-                      <CardContent className="p-4">
-                        <div className="flex items-start justify-between mb-3">
-                          <div>
-                            <p className="font-semibold">{med.product_name}</p>
-                            <p className="text-xs text-slate-600">
-                              {med.substance_name} {med.strength && `• ${med.strength}${med.unit}`}
-                            </p>
-                          </div>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleRemoveMedication(index)}
-                            className="text-red-500 hover:text-red-700"
-                          >
-                            <X className="w-4 h-4" />
-                          </Button>
-                        </div>
-
-                        <DosageScheduler
-                          medication={med}
-                          onChange={(data) => {
-                            handleUpdateMedication(index, 'posology', data.frequency);
-                            handleUpdateMedication(index, 'duration', data.duration);
-                            handleUpdateMedication(index, 'instructions', data.instructions);
-                          }}
-                        />
-
-                        <ChapterIVToggle
-                          medication={med}
-                          isChapterIV={!!chapterIVFlags[index]}
-                          onToggle={(val) => setChapterIVFlags(prev => ({ ...prev, [index]: val }))}
-                          onOpenForm={() => setShowChapterIVForm(med)}
-                        />
-                      </CardContent>
-                    </Card>
-
-                    <GenericAlternatives
-                      medication={med}
-                      onSelectAlternative={(alt) => {
-                        const updated = [...customMedications];
-                        updated[index] = {
-                          ...alt,
-                          posology: med.posology,
-                          duration: med.duration,
-                          instructions: med.instructions
-                        };
-                        setCustomMedications(updated);
-                      }}
-                    />
-                  </div>
-                ))}
-
-                <Button
-                  className="w-full"
-                  size="lg"
-                  onClick={handlePrescribeCustom}
-                  disabled={prescribeMutation.isPending || customMedications.some(m => !m.posology || !m.duration)}
-                >
-                  {prescribeMutation.isPending ? (
-                    <>
-                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                      Envoi en cours...
-                    </>
-                  ) : (
-                    <>
-                      <Pill className="w-4 h-4 mr-2" />
-                      Prescrire {customMedications.length} médicament(s) via Recip-e
-                    </>
-                  )}
-                </Button>
-              </div>
-            )}
+            {selectedMedicationsBlock}
 
             {customMedications.length === 0 && (
               <div className="text-center py-12 text-slate-500">
@@ -585,10 +490,7 @@ export default function QuickPrescription({ patient, isOpen, onClose, initialMed
               cnk: showChapterIVForm.cnk,
               chapter_iv: { paragraph: '' }
             }}
-            onSuccess={() => {
-              toast.success('Demande Chapitre IV créée');
-              setShowChapterIVForm(null);
-            }}
+            onSuccess={() => setShowChapterIVForm(null)}
           />
         )}
       </DialogContent>

@@ -1,10 +1,9 @@
-import React, { useState, useCallback } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Search,
   Loader2,
@@ -13,151 +12,83 @@ import {
   X,
   Info,
   AlertTriangle,
-  Plus,
   Euro,
   Package,
   FileText
 } from 'lucide-react';
-import { debounce } from 'lodash';
 import { base44 } from '@/api/base44Client';
 import { toast } from 'sonner';
+import { describeDrug, formatDrugPrice, isSameDrug, readFavorites, saveFavorites } from './favoriteDrugs';
 
-// Base locale de médicaments courants (fallback)
-const LOCAL_DRUGS = [
-  { cnk: '2047605', product_name: 'PARACETAMOL TEVA 1G', substance: 'Paracétamol', form: 'Comprimé', strength: '1000mg', price: 285, reimbursed: true },
-  { cnk: '2569912', product_name: 'DAFALGAN 1G', substance: 'Paracétamol', form: 'Comprimé effervescent', strength: '1000mg', price: 495, reimbursed: true },
-  { cnk: '0000123', product_name: 'IBUPROFEN TEVA 400MG', substance: 'Ibuprofène', form: 'Comprimé', strength: '400mg', price: 320, reimbursed: true },
-  { cnk: '0000124', product_name: 'NUROFEN 400MG', substance: 'Ibuprofène', form: 'Comprimé enrobé', strength: '400mg', price: 650, reimbursed: false },
-  { cnk: '0000125', product_name: 'AMOXICILLINE SANDOZ 500MG', substance: 'Amoxicilline', form: 'Gélule', strength: '500mg', price: 480, reimbursed: true },
-  { cnk: '0000126', product_name: 'CLAMOXYL 500MG', substance: 'Amoxicilline', form: 'Gélule', strength: '500mg', price: 720, reimbursed: true },
-  { cnk: '0000127', product_name: 'AUGMENTIN 875/125MG', substance: 'Amoxicilline + Ac. clavulanique', form: 'Comprimé', strength: '875/125mg', price: 1250, reimbursed: true },
-  { cnk: '0000128', product_name: 'OMEPRAZOLE TEVA 20MG', substance: 'Oméprazole', form: 'Gélule', strength: '20mg', price: 580, reimbursed: true },
-  { cnk: '0000129', product_name: 'LOSEC 20MG', substance: 'Oméprazole', form: 'Gélule', strength: '20mg', price: 1450, reimbursed: true },
-  { cnk: '0000130', product_name: 'PANTOPRAZOLE TEVA 40MG', substance: 'Pantoprazole', form: 'Comprimé', strength: '40mg', price: 620, reimbursed: true },
-  { cnk: '0000131', product_name: 'METFORMINE TEVA 850MG', substance: 'Metformine', form: 'Comprimé', strength: '850mg', price: 380, reimbursed: true },
-  { cnk: '0000132', product_name: 'GLUCOPHAGE 850MG', substance: 'Metformine', form: 'Comprimé', strength: '850mg', price: 520, reimbursed: true },
-  { cnk: '0000133', product_name: 'AMLODIPINE TEVA 5MG', substance: 'Amlodipine', form: 'Comprimé', strength: '5mg', price: 290, reimbursed: true },
-  { cnk: '0000134', product_name: 'NORVASC 5MG', substance: 'Amlodipine', form: 'Comprimé', strength: '5mg', price: 890, reimbursed: true },
-  { cnk: '0000135', product_name: 'LISINOPRIL TEVA 10MG', substance: 'Lisinopril', form: 'Comprimé', strength: '10mg', price: 340, reimbursed: true },
-  { cnk: '0000136', product_name: 'ZESTRIL 10MG', substance: 'Lisinopril', form: 'Comprimé', strength: '10mg', price: 780, reimbursed: true },
-  { cnk: '0000137', product_name: 'SIMVASTATINE TEVA 20MG', substance: 'Simvastatine', form: 'Comprimé', strength: '20mg', price: 420, reimbursed: true },
-  { cnk: '0000138', product_name: 'ZOCOR 20MG', substance: 'Simvastatine', form: 'Comprimé', strength: '20mg', price: 1280, reimbursed: true },
-  { cnk: '0000139', product_name: 'ATORVASTATINE TEVA 20MG', substance: 'Atorvastatine', form: 'Comprimé', strength: '20mg', price: 560, reimbursed: true },
-  { cnk: '0000140', product_name: 'LIPITOR 20MG', substance: 'Atorvastatine', form: 'Comprimé', strength: '20mg', price: 1890, reimbursed: true },
-  { cnk: '0000141', product_name: 'BISOPROLOL TEVA 5MG', substance: 'Bisoprolol', form: 'Comprimé', strength: '5mg', price: 310, reimbursed: true },
-  { cnk: '0000142', product_name: 'CONCOR 5MG', substance: 'Bisoprolol', form: 'Comprimé', strength: '5mg', price: 720, reimbursed: true },
-  { cnk: '0000143', product_name: 'ALPRAZOLAM TEVA 0.5MG', substance: 'Alprazolam', form: 'Comprimé', strength: '0.5mg', price: 280, reimbursed: true },
-  { cnk: '0000144', product_name: 'XANAX 0.5MG', substance: 'Alprazolam', form: 'Comprimé', strength: '0.5mg', price: 580, reimbursed: true },
-  { cnk: '0000145', product_name: 'SERTRALINE TEVA 50MG', substance: 'Sertraline', form: 'Comprimé', strength: '50mg', price: 520, reimbursed: true },
-  { cnk: '0000146', product_name: 'ZOLOFT 50MG', substance: 'Sertraline', form: 'Comprimé', strength: '50mg', price: 1350, reimbursed: true },
-  { cnk: '0000147', product_name: 'ESCITALOPRAM TEVA 10MG', substance: 'Escitalopram', form: 'Comprimé', strength: '10mg', price: 480, reimbursed: true },
-  { cnk: '0000148', product_name: 'LEXAPRO 10MG', substance: 'Escitalopram', form: 'Comprimé', strength: '10mg', price: 1420, reimbursed: true },
-  { cnk: '0000149', product_name: 'TRAMADOL TEVA 50MG', substance: 'Tramadol', form: 'Gélule', strength: '50mg', price: 380, reimbursed: true },
-  { cnk: '0000150', product_name: 'CONTRAMAL 50MG', substance: 'Tramadol', form: 'Gélule', strength: '50mg', price: 690, reimbursed: true },
-];
+// Résultat samV2Search → fiche affichée par ce panneau
+const toPanelDrug = (med) => ({
+  cnk: med.cnk ? String(med.cnk) : undefined,
+  product_name: med.product_name,
+  substance: med.substance_name,
+  atc_code: med.atc_code,
+  form: med.form,
+  strength: [med.strength, med.unit].filter(Boolean).join(' '),
+  price: med.reimbursement?.public_price,
+  reimbursed: !!med.reimbursement?.category
+});
 
 export default function DrugSearchPanel({ onViewInfo, onAddToInteractions }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchType, setSearchType] = useState('name');
   const [isSearching, setIsSearching] = useState(false);
   const [results, setResults] = useState([]);
-  const [favorites, setFavorites] = useState(() => {
-    const saved = localStorage.getItem('drug_favorites');
-    return saved ? JSON.parse(saved) : [];
-  });
+  // '' : résultats SAM ; 'fallback' : liste interne du serveur ; 'error' : recherche en échec
+  const [resultIssue, setResultIssue] = useState('');
+  const [favorites, setFavorites] = useState(readFavorites);
 
-  const performSearch = useCallback(
-    debounce(async (query, type) => {
-      if (!query || query.length < 2) {
-        setResults([]);
-        return;
-      }
-
-      setIsSearching(true);
+  // Recherche différée dans le référentiel SAM. Une réponse arrivée après une
+  // nouvelle saisie est ignorée.
+  useEffect(() => {
+    const query = searchQuery.trim();
+    if (query.length < 2) {
+      setResults([]);
+      setResultIssue('');
+      setIsSearching(false);
+      return;
+    }
+    let isCurrent = true;
+    setIsSearching(true);
+    const timer = setTimeout(async () => {
+      let drugs = [];
+      let issue = '';
       try {
-        // Essayer SAM v2 API d'abord
-        let apiResults = [];
-        try {
-          const response = await base44.integrations.Core.InvokeLLM({
-            prompt: `Recherche médicament belge SAM v2: "${query}" (type: ${type}). 
-            Retourne les 20 premiers résultats avec: cnk, product_name, substance, form, strength, price (centimes), reimbursed (boolean).
-            Base-toi sur les médicaments commercialisés en Belgique.`,
-            response_json_schema: {
-              type: "object",
-              properties: {
-                results: {
-                  type: "array",
-                  items: {
-                    type: "object",
-                    properties: {
-                      cnk: { type: "string" },
-                      product_name: { type: "string" },
-                      substance: { type: "string" },
-                      form: { type: "string" },
-                      strength: { type: "string" },
-                      price: { type: "number" },
-                      reimbursed: { type: "boolean" }
-                    }
-                  }
-                }
-              }
-            }
-          });
-          apiResults = response.results || [];
-        } catch (e) {
-          console.warn('SAM API error, using local fallback:', e);
-        }
-
-        // Fallback local
-        if (apiResults.length === 0) {
-          const queryLower = query.toLowerCase();
-          apiResults = LOCAL_DRUGS.filter(drug => {
-            if (type === 'name') {
-              return drug.product_name.toLowerCase().includes(queryLower);
-            } else if (type === 'substance') {
-              return drug.substance.toLowerCase().includes(queryLower);
-            } else if (type === 'cnk') {
-              return drug.cnk.includes(query);
-            }
-            return false;
-          });
-        }
-
-        setResults(apiResults);
+        const { data } = await base44.functions.invoke('samV2Search', {
+          action: 'search', query, search_type: searchType, limit: 30
+        });
+        if (!Array.isArray(data?.results)) throw new Error(data?.error || 'Réponse invalide');
+        drugs = data.results.map(toPanelDrug);
+        if (data.source === 'fallback') issue = 'fallback';
       } catch (error) {
         console.error('Search error:', error);
-        toast.error('Erreur de recherche');
-      } finally {
-        setIsSearching(false);
+        issue = 'error';
       }
-    }, 400),
-    []
-  );
+      if (!isCurrent) return;
+      setResults(drugs);
+      setResultIssue(issue);
+      setIsSearching(false);
+    }, 400);
+    return () => {
+      isCurrent = false;
+      clearTimeout(timer);
+    };
+  }, [searchQuery, searchType]);
 
-  const handleSearch = (e) => {
-    const query = e.target.value;
-    setSearchQuery(query);
-    performSearch(query, searchType);
-  };
+  const isFavorite = (drug) => favorites.some(f => isSameDrug(f, drug));
 
   const toggleFavorite = (drug) => {
-    const isFav = favorites.some(f => f.cnk === drug.cnk);
-    let newFavorites;
-    if (isFav) {
-      newFavorites = favorites.filter(f => f.cnk !== drug.cnk);
-    } else {
-      newFavorites = [...favorites, drug];
+    const isFav = isFavorite(drug);
+    const newFavorites = isFav ? favorites.filter(f => !isSameDrug(f, drug)) : [...favorites, drug];
+    if (!saveFavorites(newFavorites)) {
+      toast.error("Les favoris n'ont pas pu être enregistrés sur ce poste");
+      return;
     }
     setFavorites(newFavorites);
-    localStorage.setItem('drug_favorites', JSON.stringify(newFavorites));
     toast.success(isFav ? 'Retiré des favoris' : 'Ajouté aux favoris');
-  };
-
-  const isFavorite = (drug) => favorites.some(f => f.cnk === drug.cnk);
-
-  const formatPrice = (cents) => {
-    if (!cents) return '-';
-    return `€${(cents / 100).toFixed(2)}`;
   };
 
   return (
@@ -170,7 +101,8 @@ export default function DrugSearchPanel({ onViewInfo, onAddToInteractions }) {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 w-5 h-5" />
               <Input
                 value={searchQuery}
-                onChange={handleSearch}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                aria-label="Rechercher un médicament"
                 placeholder={
                   searchType === 'name' ? 'Rechercher par nom de médicament...' :
                   searchType === 'substance' ? 'Rechercher par substance (DCI)...' :
@@ -183,10 +115,8 @@ export default function DrugSearchPanel({ onViewInfo, onAddToInteractions }) {
                   variant="ghost"
                   size="icon"
                   className="absolute right-2 top-1/2 -translate-y-1/2"
-                  onClick={() => {
-                    setSearchQuery('');
-                    setResults([]);
-                  }}
+                  aria-label="Effacer la recherche"
+                  onClick={() => setSearchQuery('')}
                 >
                   <X className="w-4 h-4" />
                 </Button>
@@ -229,10 +159,19 @@ export default function DrugSearchPanel({ onViewInfo, onAddToInteractions }) {
           <CardTitle className="text-sm text-slate-600">
             {isSearching ? 'Recherche en cours...' :
              results.length > 0 ? `${results.length} résultat(s)` :
-             searchQuery.length >= 2 ? 'Aucun résultat' : 'Tapez au moins 2 caractères'}
+             searchQuery.trim().length < 2 ? 'Tapez au moins 2 caractères' :
+             resultIssue === 'error' ? 'Recherche en échec' : 'Aucun résultat'}
           </CardTitle>
         </CardHeader>
         <CardContent>
+          {resultIssue && !isSearching && (
+            <p role="status" className="flex items-start gap-2 mb-3 text-sm text-orange-800 bg-orange-50 border border-orange-200 rounded p-3">
+              <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+              {resultIssue === 'error'
+                ? "La recherche dans le référentiel a échoué : ce n'est pas une absence de résultat. Réessayez dans un instant."
+                : 'Référentiel SAM indisponible ou sans résultat : liste interne réduite. Codes CNK, prix et remboursement à vérifier.'}
+            </p>
+          )}
           <ScrollArea className="h-[500px]">
             {isSearching ? (
               <div className="flex items-center justify-center py-12">
@@ -256,17 +195,19 @@ export default function DrugSearchPanel({ onViewInfo, onAddToInteractions }) {
                           )}
                         </div>
                         <p className="text-sm text-slate-600 mt-1">
-                          {drug.substance} • {drug.form} • {drug.strength}
+                          {describeDrug(drug)}
                         </p>
                         <div className="flex items-center gap-4 mt-2 text-sm">
-                          <span className="flex items-center gap-1 text-slate-500">
-                            <Package className="w-3 h-3" />
-                            CNK: {drug.cnk}
-                          </span>
-                          {drug.price && (
+                          {drug.cnk && (
+                            <span className="flex items-center gap-1 text-slate-500">
+                              <Package className="w-3 h-3" />
+                              CNK: {drug.cnk}
+                            </span>
+                          )}
+                          {Number.isFinite(drug.price) && (
                             <span className="flex items-center gap-1 text-slate-500">
                               <Euro className="w-3 h-3" />
-                              {formatPrice(drug.price)}
+                              {formatDrugPrice(drug.price)}
                             </span>
                           )}
                         </div>
@@ -276,6 +217,7 @@ export default function DrugSearchPanel({ onViewInfo, onAddToInteractions }) {
                         <Button
                           variant="ghost"
                           size="icon"
+                          aria-label={isFavorite(drug) ? 'Retirer des favoris' : 'Ajouter aux favoris'}
                           onClick={() => toggleFavorite(drug)}
                           className={isFavorite(drug) ? 'text-yellow-500' : 'text-slate-400'}
                         >
@@ -284,6 +226,7 @@ export default function DrugSearchPanel({ onViewInfo, onAddToInteractions }) {
                         <Button
                           variant="ghost"
                           size="icon"
+                          aria-label={`Informations sur ${drug.product_name}`}
                           onClick={() => onViewInfo(drug)}
                         >
                           <Info className="w-4 h-4" />
@@ -293,6 +236,7 @@ export default function DrugSearchPanel({ onViewInfo, onAddToInteractions }) {
                           size="icon"
                           onClick={() => onAddToInteractions(drug)}
                           title="Vérifier les interactions"
+                          aria-label={`Vérifier les interactions de ${drug.product_name}`}
                         >
                           <AlertTriangle className="w-4 h-4" />
                         </Button>

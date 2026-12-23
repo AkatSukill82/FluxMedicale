@@ -1,11 +1,8 @@
-import React, { useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import React from 'react';
+import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { User, FileText, Heart, Phone, Mail, MapPin, Calendar, AlertCircle } from 'lucide-react';
-import { differenceInYears, format } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { FileText, Heart, Phone, AlertCircle } from 'lucide-react';
+import { differenceInYears } from 'date-fns';
 
 export default function PatientRecordView({ patient, allergies = [] }) {
   const officialName = patient?.name?.find(n => n.use === 'official') || {};

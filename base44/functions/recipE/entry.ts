@@ -1,18 +1,25 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.6';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { sessionUser } from '../../shared/auth.ts';
+import { addDays, brusselsDate } from '../../shared/brussels.ts';
 
 // Recip-e v4 - Prescription Électronique Belgique
+//
+// SIMULÉ : aucun échange avec le serveur Recip-e n'est câblé (voir
+// src/lib/integrationStatus.js). La prescription est enregistrée dans FluxMed
+// comme brouillon, sans RID ni code-barres : un numéro inventé imprimé sur une
+// ordonnance serait refusé en pharmacie. Seul le papier fait foi.
 // Documentation: https://recip-e.be
 
-Deno.serve(async (req) => {
+export default async function (req: Request): Promise<Response> {
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
+    const user = await sessionUser(base44);
     
     if (!user) {
       return Response.json({ error: 'Non autorisé' }, { status: 401 });
     }
 
-    const body = await req.json();
+    const body = await req.json().catch(() => ({}));
     const { action } = body;
 
     switch (action) {
@@ -22,47 +29,19 @@ Deno.serve(async (req) => {
           patient_id,
           patient_niss,
           medications,
-          prescriber_nihii,
           validity_days = 3
         } = body;
 
-        if (!patient_niss || !medications?.length) {
+        if (!patient_id || !patient_niss || !medications?.length) {
           return Response.json({ 
-            error: 'NISS patient et médicaments requis' 
+            error: 'Patient, NISS et médicaments requis' 
           }, { status: 400 });
         }
 
-        // Générer le RID unique (format Recip-e)
-        const rid = generateRID();
-        const barcode = generateBarcode(rid);
-
-        // Préparer les données prescription KMEHR
-        const prescriptionData = {
-          rid,
-          barcode,
-          patient_niss,
-          prescriber: {
-            nihii: prescriber_nihii || user.numero_inami,
-            name: user.full_name,
-            email: user.email
-          },
-          medications: medications.map((med, idx) => ({
-            sequence: idx + 1,
-            cnk: med.cnk,
-            product_name: med.product_name,
-            substance_name: med.substance_name,
-            posology: med.posology,
-            duration: med.duration,
-            quantity: med.quantity || 1,
-            instructions: med.instructions || '',
-            substitution_allowed: med.substitution_allowed !== false
-          })),
-          validity: {
-            start_date: new Date().toISOString().split('T')[0],
-            end_date: calculateEndDate(validity_days),
-            days: validity_days
-          },
-          created_at: new Date().toISOString()
+        const validity = {
+          start_date: brusselsDate(),
+          end_date: addDays(brusselsDate(), Number(validity_days) || 3),
+          days: Number(validity_days) || 3,
         };
 
         // Enregistrer dans notre base
@@ -70,38 +49,37 @@ Deno.serve(async (req) => {
           patient_id,
           medecin_email: user.email,
           date_prescription: new Date().toISOString(),
-          medicaments: medications.map(med => ({
-            nom_produit: med.product_name,
-            cnk: med.cnk,
-            posologie: med.posology,
-            duree_traitement: med.duration,
-            quantite: med.quantity || 1,
-            instructions: med.instructions
+          medicaments: medications.map((med: Record<string, any>) => ({
+            nom_produit: med.product_name || med.nom_produit,
+            ...(med.cnk ? { cnk: String(med.cnk) } : {}),
+            posologie: med.posology || med.posologie || 'Selon prescription',
+            duree_traitement: med.duration || med.duree_traitement || '',
+            quantite: Number(med.quantity || med.quantite) || 1,
+            instructions: med.instructions || ''
           })),
-          statut_recip_e: 'Envoyé',
-          recip_e_rid: rid,
-          recip_e_barcode: barcode,
-          recip_e_validity_start: prescriptionData.validity.start_date,
-          recip_e_validity_end: prescriptionData.validity.end_date,
+          statut_recip_e: 'Brouillon',
+          recip_e_validity_start: validity.start_date,
+          recip_e_validity_end: validity.end_date,
           recip_e_response: JSON.stringify({
-            status: 'SENT',
-            sent_at: new Date().toISOString(),
-            rid,
-            barcode
+            status: 'NOT_SENT',
+            simulated: true,
+            created_at: new Date().toISOString(),
           })
         });
 
         // En production: envoi SOAP vers Recip-e
-        // const recipEResponse = await sendToRecipE(prescriptionData);
+        // (y renseigner alors le RID et le statut 'Envoyé' renvoyés par le service).
 
         return Response.json({
           success: true,
           prescription_id: prescription.id,
-          rid,
-          barcode,
-          validity: prescriptionData.validity,
-          status: 'SENT',
-          message: 'Prescription envoyée à Recip-e avec succès'
+          simulated: true,
+          prescription,
+          rid: null,
+          barcode: null,
+          validity,
+          status: 'NOT_SENT',
+          message: 'Prescription enregistrée. Recip-e n\'est pas connecté : remettez l\'ordonnance papier au patient.'
         });
       }
 
@@ -166,7 +144,7 @@ Deno.serve(async (req) => {
         await base44.entities.Prescription.update(prescription.id, {
           statut_recip_e: 'Annulé',
           recip_e_response: JSON.stringify({
-            ...JSON.parse(prescription.recip_e_response || '{}'),
+            ...parseResponse(prescription),
             cancelled_at: new Date().toISOString(),
             cancellation_reason: reason,
             cancelled_by: user.email
@@ -239,7 +217,11 @@ Deno.serve(async (req) => {
       case 'extend_validity': {
         // Prolonger la validité d'une prescription
         const { prescription_id, additional_days = 3 } = body;
-        
+        const days = Number(additional_days);
+        if (!Number.isInteger(days) || days < 1 || days > 365) {
+          return Response.json({ error: 'Nombre de jours invalide' }, { status: 400 });
+        }
+
         const prescriptions = await base44.entities.Prescription.filter({ 
           id: prescription_id 
         });
@@ -251,17 +233,18 @@ Deno.serve(async (req) => {
         }
 
         const prescription = prescriptions[0];
-        const currentEnd = new Date(prescription.recip_e_validity_end);
-        const newEnd = new Date(currentEnd);
-        newEnd.setDate(newEnd.getDate() + additional_days);
+        // Une prescription expirée repart d'aujourd'hui, pas de l'ancienne échéance.
+        const today = brusselsDate();
+        const currentEnd = String(prescription.recip_e_validity_end || '').slice(0, 10);
+        const newEnd = addDays(currentEnd > today ? currentEnd : today, days);
 
         await base44.entities.Prescription.update(prescription.id, {
-          recip_e_validity_end: newEnd.toISOString().split('T')[0]
+          recip_e_validity_end: newEnd
         });
 
         return Response.json({
           success: true,
-          new_validity_end: newEnd.toISOString().split('T')[0]
+          new_validity_end: newEnd
         });
       }
 
@@ -272,44 +255,21 @@ Deno.serve(async (req) => {
     console.error('Recip-e Error:', error);
     return Response.json({ error: error.message }, { status: 500 });
   }
-});
-
-// Générer un RID unique (format Recip-e)
-function generateRID() {
-  const timestamp = Date.now().toString(36).toUpperCase();
-  const random = Math.random().toString(36).substring(2, 8).toUpperCase();
-  const checksum = calculateChecksum(timestamp + random);
-  return `BE${timestamp}${random}${checksum}`;
 }
 
-// Générer un code-barres pour le RID
-function generateBarcode(rid) {
-  // Format EAN-128/GS1-128 utilisé par Recip-e
-  return `(01)${rid}`;
-}
-
-// Calculer checksum simple
-function calculateChecksum(str) {
-  let sum = 0;
-  for (let i = 0; i < str.length; i++) {
-    sum += str.charCodeAt(i);
+/** Lit recip_e_response sans échouer sur un contenu illisible. */
+function parseResponse(prescription: Record<string, any>): Record<string, any> {
+  try {
+    return JSON.parse(prescription.recip_e_response || '{}') || {};
+  } catch {
+    return {};
   }
-  return (sum % 97).toString().padStart(2, '0');
-}
-
-// Calculer date de fin
-function calculateEndDate(days) {
-  const date = new Date();
-  date.setDate(date.getDate() + days);
-  return date.toISOString().split('T')[0];
 }
 
 // Parser le statut Recip-e
-function parseRecipEStatus(prescription) {
+function parseRecipEStatus(prescription: Record<string, any>) {
   const status = prescription.statut_recip_e;
-  const response = prescription.recip_e_response 
-    ? JSON.parse(prescription.recip_e_response) 
-    : {};
+  const response = parseResponse(prescription);
   
   return {
     status,
@@ -320,13 +280,13 @@ function parseRecipEStatus(prescription) {
 }
 
 // Vérifier si annulable
-function canCancel(prescription) {
-  return prescription.statut_recip_e === 'Envoyé' && isStillValid(prescription);
+function canCancel(prescription: Record<string, any>) {
+  return ['Brouillon', 'Envoyé'].includes(prescription.statut_recip_e) && isStillValid(prescription);
 }
 
 // Vérifier si encore valide
-function isStillValid(prescription) {
+function isStillValid(prescription: Record<string, any>) {
   if (!prescription.recip_e_validity_end) return false;
-  const endDate = new Date(prescription.recip_e_validity_end);
-  return endDate >= new Date();
+  // Valable jusqu'à la fin du dernier jour inclus, heure belge.
+  return String(prescription.recip_e_validity_end).slice(0, 10) >= brusselsDate();
 }

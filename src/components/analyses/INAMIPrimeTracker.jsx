@@ -5,7 +5,7 @@ import { Progress } from '@/components/ui/progress';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
   CheckCircle2, XCircle, AlertTriangle, Award, Euro,
-  FileCheck, Monitor, Send, FileText, Pill, BookOpen, Accessibility, Stethoscope
+  FileCheck, Send, FileText, Pill, BookOpen, Accessibility, Stethoscope
 } from 'lucide-react';
 import INAMIComparison from './INAMIComparison';
 

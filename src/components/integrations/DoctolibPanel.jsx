@@ -9,8 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { RefreshCw, Link2, Unlink, Settings, CheckCircle2, XCircle, Clock, AlertTriangle, Loader2, Calendar, ArrowLeftRight } from 'lucide-react';
+import { RefreshCw, Link2, Unlink, CheckCircle2, XCircle, Clock, AlertTriangle, Loader2, ArrowLeftRight } from 'lucide-react';
 import { format } from 'date-fns';
 
 const providerInfo = {

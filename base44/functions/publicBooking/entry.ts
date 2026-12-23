@@ -1,4 +1,6 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.6';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { secrets } from 'base44:runtime';
+import { addDays, brusselsDate, brusselsMidnight, brusselsMinutes, localDateTime, TIME_ZONE } from '../../shared/brussels.ts';
 
 /**
  * Prise de rendez-vous depuis la page publique.
@@ -26,15 +28,17 @@ const MAX_BOOKINGS_PER_IP_PER_HOUR = 5;
 const MAX_BOOKINGS_PER_CONTACT_PER_DAY = 3;
 
 const TYPES_CONSULTATION = [
+  // Doit rester inclus dans l'énumération RendezVous.type_consultation, sans
+  // quoi la réservation est refusée à l'enregistrement.
   'Consultation',
-  'Visite à domicile',
+  'Contrôle',
   'Téléconsultation',
   'Vaccination',
-  'Certificat',
+  'Bilan',
 ];
 
 function allowedOrigins(): string[] {
-  return (Deno.env.get('PUBLIC_BOOKING_ALLOWED_ORIGINS') || '')
+  return (secrets.get('PUBLIC_BOOKING_ALLOWED_ORIGINS') || '')
     .split(',')
     .map((o) => o.trim())
     .filter(Boolean);
@@ -65,7 +69,7 @@ function clientIp(req: Request): string {
 }
 
 async function hashIp(ip: string): Promise<string> {
-  const salt = Deno.env.get('BOOKING_IP_SALT') || '';
+  const salt = secrets.get('BOOKING_IP_SALT') || '';
   const data = new TextEncoder().encode(`${salt}:${ip}`);
   const digest = await crypto.subtle.digest('SHA-256', data);
   return Array.from(new Uint8Array(digest))
@@ -75,7 +79,7 @@ async function hashIp(ip: string): Promise<string> {
 }
 
 async function verifyCaptcha(token: string, ip: string): Promise<boolean> {
-  const secret = Deno.env.get('TURNSTILE_SECRET_KEY');
+  const secret = secrets.get('TURNSTILE_SECRET_KEY');
   if (!secret || !token) return false;
 
   try {
@@ -135,14 +139,13 @@ function validateBooking(data: Record<string, string>): string | null {
   if (!isValidSlotStart(heure_debut)) return 'Créneau hors plage horaire';
 
   const day = new Date(`${date}T00:00:00Z`);
-  if (Number.isNaN(day.getTime())) return 'Date invalide';
+  // Rejette aussi les dates inexistantes que Date reporterait (31 février).
+  if (Number.isNaN(day.getTime()) || day.toISOString().slice(0, 10) !== date) return 'Date invalide';
 
-  const today = new Date();
-  today.setUTCHours(0, 0, 0, 0);
-  const maxDay = new Date(today);
-  maxDay.setUTCDate(maxDay.getUTCDate() + MAX_DAYS_AHEAD);
-  if (day < today) return 'Date dans le passé';
-  if (day > maxDay) return `Réservation limitée à ${MAX_DAYS_AHEAD} jours`;
+  const today = brusselsDate();
+  if (date < today) return 'Date dans le passé';
+  if (date === today && toMinutes(heure_debut) <= brusselsMinutes()) return 'Créneau déjà passé';
+  if (date > addDays(today, MAX_DAYS_AHEAD)) return `Réservation limitée à ${MAX_DAYS_AHEAD} jours`;
 
   if (!RE_NAME.test(patient_nom || '')) return 'Nom invalide';
   if (!RE_NAME.test(patient_prenom || '')) return 'Prénom invalide';
@@ -173,9 +176,25 @@ function bookedIntervals(appointments: Array<Record<string, string>>) {
     });
 }
 
+/** Indisponibilités encodées par le médecin dans son agenda, en minutes du jour. */
+async function blockedIntervals(base44: any, medecin: string, date: string) {
+  const blocks = await base44.asServiceRole.entities.CalendarSlot.filter({
+    medecin_email: medecin, type: 'Bloque',
+  }, '-start_time', 1000);
+  const midnight = brusselsMidnight(date).getTime();
+  const nextMidnight = brusselsMidnight(addDays(date, 1)).getTime();
+  // Heure affichée, et non durée depuis minuit : elles diffèrent aux changements d'heure.
+  const minuteOf = (time: number) => time <= midnight
+    ? 0 : time >= nextMidnight ? 1440 : brusselsMinutes(new Date(time));
+  return blocks
+    .map((b: any) => ({ from: Date.parse(b.start_time), to: Date.parse(b.end_time) }))
+    .filter((b: any) => b.from < nextMidnight && b.to > midnight)
+    .map((b: any) => ({ start: minuteOf(b.from), end: minuteOf(b.to) }));
+}
+
 // --- Handler ----------------------------------------------------------------
 
-Deno.serve(async (req) => {
+export default async function (req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders(req) });
   }
@@ -186,7 +205,7 @@ Deno.serve(async (req) => {
 
   try {
     const base44 = createClientFromRequest(req);
-    const body = await req.json();
+    const body = await req.json().catch(() => ({}));
     const { action, data } = body || {};
 
     const ip = clientIp(req);
@@ -217,13 +236,20 @@ Deno.serve(async (req) => {
           statut: { $nin: ['Annulé'] },
         });
 
-        const busy = bookedIntervals(existing);
+        const busy = [
+          ...bookedIntervals(existing),
+          ...await blockedIntervals(base44, medecin_email, date),
+        ];
+        const today = brusselsDate();
+        if (date < today) return json({ slots: [] }, req);
+        const earliest = date === today ? brusselsMinutes() + 1 : 0;
         const slots = [];
         for (
           let mins = DAY_START_HOUR * 60;
           mins < DAY_END_HOUR * 60;
           mins += SLOT_MINUTES
         ) {
+          if (mins < earliest) continue;
           const free = !busy.some((b) => overlaps(mins, mins + SLOT_MINUTES, b.start, b.end));
           if (free) slots.push({ time: toTime(mins), available: true });
         }
@@ -236,7 +262,7 @@ Deno.serve(async (req) => {
 
         // 1. Anti-automatisation. Refus si le captcha n'est pas configuré :
         //    un endpoint public sans captcha permet de saturer l'agenda.
-        if (!Deno.env.get('TURNSTILE_SECRET_KEY')) {
+        if (!secrets.get('TURNSTILE_SECRET_KEY')) {
           return json({
             error: 'La réservation en ligne n\'est pas configurée. '
               + 'Contactez le cabinet par téléphone.',
@@ -296,7 +322,11 @@ Deno.serve(async (req) => {
           medecin_assigne,
           statut: { $nin: ['Annulé'] },
         });
-        if (bookedIntervals(sameDay).some((b) => overlaps(start, end, b.start, b.end))) {
+        const unavailable = [
+          ...bookedIntervals(sameDay),
+          ...await blockedIntervals(base44, medecin_assigne, date),
+        ];
+        if (unavailable.some((b) => overlaps(start, end, b.start, b.end))) {
           return json({ error: 'Ce créneau n\'est plus disponible' }, req, 409);
         }
 
@@ -351,12 +381,12 @@ Deno.serve(async (req) => {
               description: `Type : ${type_consultation || 'Consultation'}\n`
                 + 'Détails dans FluxMed.',
               start: {
-                dateTime: new Date(`${date}T${heure_debut}:00`).toISOString(),
-                timeZone: 'Europe/Brussels',
+                dateTime: localDateTime(date, start),
+                timeZone: TIME_ZONE,
               },
               end: {
-                dateTime: new Date(`${date}T${heure_fin}:00`).toISOString(),
-                timeZone: 'Europe/Brussels',
+                dateTime: localDateTime(date, end),
+                timeZone: TIME_ZONE,
               },
             };
 
@@ -369,6 +399,7 @@ Deno.serve(async (req) => {
                   'Content-Type': 'application/json',
                 },
                 body: JSON.stringify(event),
+                signal: AbortSignal.timeout(5000),
               },
             );
             const createdEvent = await response.json();
@@ -379,7 +410,7 @@ Deno.serve(async (req) => {
             }
           }
         } catch (e) {
-          console.log('Google Calendar sync skipped:', e.message);
+          console.log('Google Calendar sync skipped:', (e as Error).message);
         }
 
         // 7. Confirmation minimale : le dossier interne n'est pas renvoyé.
@@ -398,4 +429,4 @@ Deno.serve(async (req) => {
     console.error('Erreur booking:', error);
     return json({ error: 'Une erreur est survenue' }, req, 500);
   }
-});
+}

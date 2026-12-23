@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label';
 import { AlertTriangle, Ban, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
+import { formatCents, generateInvoiceNumber, invalidateBilling } from './invoiceUtils';
 
 /**
  * EAttestCancelButton
@@ -36,8 +37,11 @@ export default function EAttestCancelButton({ invoice, onCancelled }) {
 
   const cancelMutation = useMutation({
     mutationFn: async () => {
-      // 1. Create a credit note linked to the original invoice
-      const creditNote = await base44.entities.Invoice.create({
+      // 1. Create a credit note linked to the original invoice.
+      // Reprise après un échec partiel : ne jamais créer une seconde note de crédit.
+      const [existing] = await base44.entities.Invoice.filter({ credit_note_for: invoice.id });
+      const creditNote = existing || await base44.entities.Invoice.create({
+        invoice_number: generateInvoiceNumber('NC'),
         patient_id: invoice.patient_id,
         patient_name: invoice.patient_name,
         provider_id: invoice.provider_id,
@@ -49,6 +53,9 @@ export default function EAttestCancelButton({ invoice, onCancelled }) {
         total_amount: -(invoice.total_amount || 0),
         patient_contribution: -(invoice.patient_contribution || 0),
         insurance_contribution: -(invoice.insurance_contribution || 0),
+        subtotal: -(invoice.total_amount || 0),
+        amount_paid: 0,
+        amount_due: 0,
         invoice_date: today,
         credit_note_for: invoice.id,
         notes: `Annulation eAttest du ${invoiceDate}. Motif: ${reason || 'Erreur de facturation'}`,
@@ -57,40 +64,46 @@ export default function EAttestCancelButton({ invoice, onCancelled }) {
       // 2. Update original invoice status to CANCELLED
       await base44.entities.Invoice.update(invoice.id, {
         status: 'CANCELLED',
+        amount_due: 0,
         notes: `${invoice.notes || ''}\n[ANNULÉ ${format(new Date(), 'dd/MM/yyyy HH:mm')}] ${reason || 'Erreur de facturation'}`.trim(),
       });
 
-      // 3. Log the MyCareNet cancellation transaction
-      const user = await base44.auth.me();
-      await base44.entities.MyCareNetTransaction.create({
-        patient_id: invoice.patient_id,
-        transaction_type: 'EATTEST',
-        status: 'SENT',
-        consultation_id: invoice.transaction_id || '',
-        mutuelle_code: invoice.oa_code || '',
-        created_by: user.email,
-        sent_at: new Date().toISOString(),
-        prestations: [{
-          code_nomenclature: 'ANNULATION',
-          libelle: `Annulation eAttest ${invoice.id.slice(0, 8)}`,
-          quantite: 1,
-          montant: -(invoice.total_amount || 0),
-          date_prestation: invoiceDate,
-        }],
-      });
+      // 3. Trace locale de l'annulation : rien n'est transmis à MyCareNet, le
+      // statut reste donc PENDING. L'annulation est déjà acquise à ce stade.
+      try {
+        const user = await base44.auth.me();
+        await base44.entities.MyCareNetTransaction.create({
+          patient_id: invoice.patient_id,
+          transaction_type: 'EATTEST',
+          status: 'PENDING',
+          consultation_id: invoice.invoice_lines?.[0]?.consultation_id || '',
+          mutuelle_code: invoice.oa_code || '',
+          created_by: user.email,
+          prestations: [{
+            code_nomenclature: 'ANNULATION',
+            libelle: `Annulation eAttest ${invoice.invoice_number || invoice.id.slice(0, 8)}`,
+            quantite: 1,
+            montant: -(invoice.total_amount || 0),
+            date_prestation: invoiceDate,
+          }],
+        });
+      } catch (error) {
+        console.error('Trace d\'annulation non enregistrée:', error);
+      }
 
       return creditNote;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['invoices'] });
-      queryClient.invalidateQueries({ queryKey: ['facturation_initial_data'] });
-      toast.success('eAttest annulée — note de crédit créée');
+      invalidateBilling(queryClient);
+      toast.success('eAttest annulée localement, note de crédit créée', {
+        description: 'Simulation : l\'annulation n\'est pas transmise à MyCareNet.',
+      });
       setShowDialog(false);
       setReason('');
       onCancelled?.();
     },
     onError: (err) => {
-      toast.error('Erreur lors de l\'annulation');
+      toast.error('Erreur lors de l\'annulation', { description: err.message });
       console.error(err);
     },
   });
@@ -117,15 +130,16 @@ export default function EAttestCancelButton({ invoice, onCancelled }) {
               Annuler l'eAttest
             </DialogTitle>
             <DialogDescription>
-              Cette action va annuler l'attestation envoyée et créer une note de crédit.
-              L'annulation est possible car l'eAttest a été envoyée aujourd'hui.
+              Cette action annule l'attestation dans l'application et crée une note de crédit.
+              L'annulation est possible car l'eAttest date d'aujourd'hui. Elle n'est pas transmise à
+              MyCareNet (envoi simulé).
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 py-2">
             <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm space-y-1">
               <p><strong>Patient:</strong> {invoice.patient_name}</p>
-              <p><strong>Montant:</strong> {((invoice.total_amount || 0) / 100).toFixed(2).replace('.', ',')} €</p>
+              <p><strong>Montant:</strong> {formatCents(invoice.total_amount)}</p>
               <p><strong>Mutuelle:</strong> {invoice.oa_name || 'N/A'}</p>
               <p><strong>Date:</strong> {invoiceDate}</p>
               <Badge variant="outline" className="mt-1 bg-red-100 text-red-800 border-red-300">

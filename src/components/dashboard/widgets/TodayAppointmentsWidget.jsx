@@ -1,12 +1,12 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
-import { format, startOfDay, endOfDay } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { format } from 'date-fns';
 import { Calendar, Clock, User, Loader2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useNavigate } from 'react-router-dom';
 import { createPageUrl } from '@/utils';
+import { getRdvPatientName } from '../../agenda/agendaUtils';
 
 export default function TodayAppointmentsWidget() {
   const navigate = useNavigate();
@@ -18,7 +18,7 @@ export default function TodayAppointmentsWidget() {
       const rdvs = await base44.entities.RendezVous.filter({
         date: format(today, 'yyyy-MM-dd')
       }, 'heure_debut');
-      return rdvs.slice(0, 5);
+      return rdvs.filter(rdv => !['Annulé', 'Report'].includes(rdv.statut));
     }
   });
 
@@ -44,19 +44,23 @@ export default function TodayAppointmentsWidget() {
     );
   }
 
+  // Les rendez-vous déjà terminés cèdent la place aux suivants ; à défaut, on les montre.
+  const aVenir = appointments.filter(rdv => rdv.statut !== 'Terminé');
+  const affiches = (aVenir.length > 0 ? aVenir : appointments).slice(0, 5);
+  const lienAgenda = `Agenda?date=${format(today, 'yyyy-MM-dd')}`;
+
   return (
     <div className="space-y-3">
-      {appointments.map(rdv => {
-        const patient = patients.find(p => p.id === rdv.patient_id);
-        const patientName = patient?.name?.[0]
-          ? `${patient.name[0].given?.join(' ')} ${patient.name[0].family}`
-          : 'Patient inconnu';
+      {affiches.map(rdv => {
+        const patientName = getRdvPatientName(rdv, patients);
 
         return (
-          <div
+          <button
+            type="button"
             key={rdv.id}
-            onClick={() => navigate(createPageUrl(`Patients?patient=${rdv.patient_id}`))}
-            className="flex items-center gap-3 p-3 bg-slate-50 rounded-lg hover:bg-slate-100 cursor-pointer transition-colors"
+            // Une réservation en ligne n'a pas forcément de dossier patient.
+            onClick={() => navigate(createPageUrl(rdv.patient_id ? `Patients?patient=${rdv.patient_id}` : lienAgenda))}
+            className="w-full text-left flex items-center gap-3 p-3 bg-slate-50 rounded-lg hover:bg-slate-100 cursor-pointer transition-colors"
           >
             <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center flex-shrink-0">
               <User className="w-6 h-6 text-blue-600" />
@@ -74,11 +78,20 @@ export default function TodayAppointmentsWidget() {
               rdv.statut === 'En cours' ? 'secondary' :
               'outline'
             }>
-              {rdv.statut}
+              {rdv.statut || 'Planifié'}
             </Badge>
-          </div>
+          </button>
         );
       })}
+      {appointments.length > affiches.length && (
+        <button
+          type="button"
+          onClick={() => navigate(createPageUrl(lienAgenda))}
+          className="w-full text-xs text-center text-blue-600 hover:underline"
+        >
+          Voir les {appointments.length} rendez-vous du jour
+        </button>
+      )}
     </div>
   );
 }

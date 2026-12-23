@@ -15,7 +15,6 @@ import {
   Loader2,
   ZoomIn,
   Trash2,
-  FileText,
   Wand2
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -28,8 +27,11 @@ export default function ImageAttachments({ images = [], onChange, patientId }) {
   const fileInputRef = useRef(null);
   const cameraInputRef = useRef(null);
 
-  const handleFileUpload = async (files) => {
-    if (!files || files.length === 0) return;
+  const handleFileUpload = async (input) => {
+    const files = Array.from(input.files || []);
+    // Vidé tout de suite : sans cela, choisir deux fois le même fichier ne fait rien.
+    input.value = '';
+    if (files.length === 0) return;
     
     setIsUploading(true);
     const newImages = [];
@@ -142,7 +144,7 @@ export default function ImageAttachments({ images = [], onChange, patientId }) {
               accept="image/*"
               multiple
               className="hidden"
-              onChange={(e) => handleFileUpload(e.target.files)}
+              onChange={(e) => handleFileUpload(e.target)}
             />
             <Button
               variant="outline"
@@ -161,7 +163,7 @@ export default function ImageAttachments({ images = [], onChange, patientId }) {
               accept="image/*"
               capture="environment"
               className="hidden"
-              onChange={(e) => handleFileUpload(e.target.files)}
+              onChange={(e) => handleFileUpload(e.target)}
             />
             <Button
               variant="outline"
@@ -181,7 +183,7 @@ export default function ImageAttachments({ images = [], onChange, patientId }) {
             )}
           </div>
           <p className="text-xs text-center text-muted-foreground mt-2">
-            Glissez des images ou utilisez les boutons (dermatologie, plaies, etc.)
+            Importez des images ou prenez une photo (dermatologie, plaies, etc.)
           </p>
         </CardContent>
       </Card>

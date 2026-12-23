@@ -1,12 +1,12 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Plus, ChevronLeft, ChevronRight, Clock, Loader2, Video, Calendar } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
+import { Plus, ChevronLeft, ChevronRight, Clock, Loader2, Video, Calendar, Bell, Ban, CalendarCheck } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Label } from "@/components/ui/label";
-import { format, addWeeks, subWeeks, startOfWeek } from "date-fns";
+import { format, addWeeks, subWeeks, startOfWeek, endOfWeek, isSameMonth, isSameYear } from "date-fns";
 import { fr } from "date-fns/locale";
 import { motion, AnimatePresence } from "framer-motion";
 import { DragDropContext } from "@hello-pangea/dnd";
@@ -27,12 +27,25 @@ import TeleconsultationScheduler from "../components/teleconsultation/Teleconsul
 import GoogleCalendarSync from "../components/agenda/GoogleCalendarSync";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import PatientRemindersSystem from '@/components/reminders/PatientRemindersSystem';
+import {
+  decrireConflits, dureeRdv, genererCreneaux, heureEnMinutes, minutesEnHeure, parseLocalDate, trouverConflits
+} from '../components/agenda/agendaUtils';
+
+const TAILLE_LOT = 100;
+
+// Libellé de la semaine, y compris à cheval sur deux mois ou deux années.
+const libelleSemaine = (debut, fin) => {
+  if (isSameMonth(debut, fin)) return format(debut, 'MMMM yyyy', { locale: fr });
+  const formatDebut = isSameYear(debut, fin) ? 'MMMM' : 'MMMM yyyy';
+  return `${format(debut, formatDebut, { locale: fr })} - ${format(fin, 'MMMM yyyy', { locale: fr })}`;
+};
 
 export default function Agenda() {
   const queryClient = useQueryClient();
   const isOnline = useOnlineStatus();
-  const [currentDate, setCurrentDate] = useState(new Date());
-  const [viewType, setViewType] = useState("week");
+  const [searchParams] = useSearchParams();
+  const dateDemandee = searchParams.get('date');
+  const [currentDate, setCurrentDate] = useState(() => parseLocalDate(dateDemandee) || new Date());
   const [showForm, setShowForm] = useState(false);
   const [selectedSlot, setSelectedSlot] = useState(null); // { date, time }
   const [editingAppointment, setEditingAppointment] = useState(null);
@@ -45,17 +58,29 @@ export default function Agenda() {
   const [filterPraticien, setFilterPraticien] = useState('all');
   const [filterStatus, setFilterStatus] = useState('all');
 
-  const { data: agendaData, isLoading } = useQuery({
+  // Les notifications ouvrent `Agenda?date=yyyy-MM-dd`, y compris depuis l'agenda lui-même.
+  useEffect(() => {
+    const date = parseLocalDate(dateDemandee);
+    if (date) setCurrentDate(date);
+  }, [dateDemandee]);
+
+  const { data: currentUser } = useQuery({
+    queryKey: ['currentUser'],
+    queryFn: () => base44.auth.me()
+  });
+
+  const { data: agendaData, isLoading, isError, refetch } = useQuery({
+    networkMode: 'always', // sans quoi la lecture du cache local reste en pause hors ligne
     queryKey: ['agendaData', isOnline ? 'online' : 'offline'],
     queryFn: async () => {
       if (isOnline) {
         const [rendezVous, patients, users, slots] = await Promise.all([
           base44.entities.RendezVous.list("-date"),
           base44.entities.Patient.list(),
-          base44.auth.me().then(() => base44.entities.User?.list?.() || []).catch(() => []),
-          base44.entities.CalendarSlot.list().catch(() => [])
+          base44.entities.User.list().catch(() => []),
+          base44.entities.CalendarSlot.list('-start_time').catch(() => [])
         ]);
-        return { rendezVous, patients, users: users.filter(u => u.role === 'admin'), slots };
+        return { rendezVous, patients, users: users.filter(u => ['admin', 'editor'].includes(u.role)), slots };
       }
       // Offline: load from cache
       const [rendezVous, patients] = await Promise.all([
@@ -70,6 +95,7 @@ export default function Agenda() {
     mutationFn: ({ id, data }) => base44.entities.RendezVous.update(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['agendaData'] });
+      queryClient.invalidateQueries({ queryKey: ['doctor-availability'] });
       handleSuccess("Rendez-vous mis à jour");
     },
     onError: (error) => handleError(error, "Rendez-vous")
@@ -79,6 +105,7 @@ export default function Agenda() {
     mutationFn: (data) => base44.entities.RendezVous.create(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['agendaData'] });
+      queryClient.invalidateQueries({ queryKey: ['doctor-availability'] });
       handleSuccess("Rendez-vous créé");
       setShowForm(false);
     },
@@ -89,18 +116,24 @@ export default function Agenda() {
     mutationFn: (id) => base44.entities.RendezVous.delete(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['agendaData'] });
-      handleSuccess("Rendez-vous annulé");
+      queryClient.invalidateQueries({ queryKey: ['doctor-availability'] });
+      handleSuccess("Rendez-vous supprimé");
     },
-    onError: (error) => handleError(error, "Annulation rendez-vous")
+    onError: (error) => handleError(error, "Suppression rendez-vous")
   });
 
+  // Le formulaire reste ouvert en cas d'échec, pour ne pas perdre la saisie.
   const handleSaveAppointment = async (appointmentData) => {
-    if (editingAppointment) {
-      updateAppointmentMutation.mutate({ id: editingAppointment.id, data: appointmentData });
-      setShowForm(false);
-      setEditingAppointment(null);
-    } else {
-      createAppointmentMutation.mutate(appointmentData);
+    try {
+      if (editingAppointment) {
+        await updateAppointmentMutation.mutateAsync({ id: editingAppointment.id, data: appointmentData });
+        setShowForm(false);
+        setEditingAppointment(null);
+      } else {
+        await createAppointmentMutation.mutateAsync(appointmentData);
+      }
+    } catch {
+      // Erreur déjà signalée par onError.
     }
   };
 
@@ -117,10 +150,10 @@ export default function Agenda() {
   };
 
   const handleOnDragEnd = (result) => {
-    if (!result.destination) return;
+    if (!result.destination || result.destination.droppableId === result.source.droppableId) return;
 
     const { draggableId } = result;
-    const rdv = agendaData.rendezVous.find(r => r.id === draggableId);
+    const rdv = agendaData?.rendezVous.find(r => r.id === draggableId);
 
     if (!rdv) return;
 
@@ -130,45 +163,92 @@ export default function Agenda() {
     const time = parts[2]; // HH
     
     const newDate = `${dateStr.slice(0,4)}-${dateStr.slice(4,6)}-${dateStr.slice(6,8)}`;
-    const newTime = `${time}:00`;
-    
-    updateAppointmentMutation.mutate({
-      id: rdv.id,
-      data: {
-        ...rdv,
-        date: newDate,
-        heure_debut: newTime
-      }
-    });
+    // Conserve les minutes et la durée : 10h20-10h50 déposé sur 14h devient 14h20-14h50.
+    const debut = Number(time) * 60 + ((heureEnMinutes(rdv.heure_debut) ?? 0) % 60);
+    const duree = dureeRdv(rdv);
+    if (debut + duree >= 24 * 60) {
+      toast.error('Le rendez-vous doit se terminer avant minuit.');
+      return;
+    }
+    const data = { date: newDate, heure_debut: minutesEnHeure(debut), heure_fin: minutesEnHeure(debut + duree) };
+
+    const conflits = decrireConflits(
+      trouverConflits({ ...rdv, ...data }, agendaData.rendezVous, agendaData.slots),
+      agendaData.patients
+    );
+    if (conflits && !confirm(`Ce rendez-vous chevauche : ${conflits}.\nLe déplacer quand même ?`)) return;
+
+    updateAppointmentMutation.mutate({ id: rdv.id, data });
   };
 
-  const handleSaveRecurringSlots = async (slots) => {
-    // Logique pour sauvegarder les créneaux récurrents
-    toast.success(`${slots.length} créneaux récurrents configurés`);
+  // Praticien dont on gère les créneaux : celui du filtre, sinon l'utilisateur connecté.
+  const praticienCreneaux = filterPraticien !== 'all' ? filterPraticien : currentUser?.email;
+
+  // Lève une erreur en cas d'échec : le gestionnaire reste alors ouvert.
+  const handleSaveRecurringSlots = async (modeles, semaines) => {
+    if (!praticienCreneaux) throw new Error('Utilisateur non identifié');
+    const creneaux = genererCreneaux(modeles, {
+      semaines,
+      medecinEmail: praticienCreneaux,
+      existants: agendaData?.slots || []
+    });
+    try {
+      for (let i = 0; i < creneaux.length; i += TAILLE_LOT) {
+        await base44.entities.CalendarSlot.bulkCreate(creneaux.slice(i, i + TAILLE_LOT));
+      }
+    } finally {
+      queryClient.invalidateQueries({ queryKey: ['agendaData'] });
+      queryClient.invalidateQueries({ queryKey: ['doctor-availability'] });
+    }
+    return creneaux.length;
   };
 
   const handleSaveReminderSettings = async (settings) => {
-    // Logique pour sauvegarder les paramètres de rappel
     localStorage.setItem('reminder_settings', JSON.stringify(settings));
   };
 
   const weekStart = startOfWeek(currentDate, { weekStartsOn: 1 });
+  const weekEnd = endOfWeek(currentDate, { weekStartsOn: 1 });
+
+  // La liste des utilisateurs n'est lisible que par un administrateur : on complète
+  // avec les praticiens déjà présents dans les rendez-vous et l'utilisateur connecté.
+  const praticiens = [...(agendaData?.users || [])];
+  const ajouterPraticien = (email, nom) => {
+    if (email && !praticiens.some(p => p.email === email)) praticiens.push({ email, full_name: nom || email });
+  };
+  if (['admin', 'editor'].includes(currentUser?.role)) ajouterPraticien(currentUser.email, currentUser.full_name);
+  agendaData?.rendezVous.forEach(rdv => ajouterPraticien(rdv.medecin_assigne));
+
+  const praticienParDefaut = filterPraticien !== 'all'
+    ? filterPraticien
+    : (['admin', 'editor'].includes(currentUser?.role) ? currentUser.email : '');
 
   const filteredRendezVous = agendaData?.rendezVous.filter(rdv => {
     const practicienMatch = filterPraticien === 'all' || rdv.medecin_assigne === filterPraticien;
-    const statusMatch = filterStatus === 'all' || rdv.statut === filterStatus;
+    const statusMatch = filterStatus === 'all' || (rdv.statut || 'Planifié') === filterStatus;
     return practicienMatch && statusMatch;
   }) || [];
 
+  const filteredSlots = (agendaData?.slots || []).filter(slot =>
+    filterPraticien === 'all' || slot.medecin_email === filterPraticien
+  );
+
+  // Annuler conserve le rendez-vous (historique, filtre « Annulé ») et libère la plage.
   const handleCancelAppointment = (appointmentId) => {
     if (confirm('Êtes-vous sûr de vouloir annuler ce rendez-vous ?')) {
+      updateAppointmentMutation.mutate({ id: appointmentId, data: { statut: 'Annulé' } });
+    }
+  };
+
+  const handleDeleteAppointment = (appointmentId) => {
+    if (confirm('Supprimer définitivement ce rendez-vous annulé ?')) {
       deleteAppointmentMutation.mutate(appointmentId);
     }
   };
 
   return (
     <DragDropContext onDragEnd={handleOnDragEnd}>
-      <div className="h-full flex flex-col overflow-hidden">
+      <div className="h-full flex flex-col overflow-hidden p-4">
         <OfflineBanner />
         <AppointmentNotifications />
         
@@ -177,7 +257,7 @@ export default function Agenda() {
           <div className="flex items-center gap-4">
             <h1 className="text-xl md:text-2xl font-bold text-foreground">Agenda</h1>
             <span className="text-sm text-muted-foreground">
-              {format(weekStart, 'MMMM yyyy', { locale: fr })}
+              {libelleSemaine(weekStart, weekEnd)}
             </span>
           </div>
           
@@ -187,60 +267,92 @@ export default function Agenda() {
                 variant="outline"
                 size="sm"
                 onClick={() => setCurrentDate(subWeeks(currentDate, 1))}
+                aria-label="Semaine précédente"
               >
                 <ChevronLeft className="w-4 h-4" />
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => setCurrentDate(new Date())}>
+                Aujourd'hui
               </Button>
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => setCurrentDate(addWeeks(currentDate, 1))}
+                aria-label="Semaine suivante"
               >
                 <ChevronRight className="w-4 h-4" />
               </Button>
             </div>
             
             <Select value={filterPraticien} onValueChange={setFilterPraticien}>
-              <SelectTrigger className="w-[140px] h-8 text-xs">
+              <SelectTrigger className="w-[140px] h-8 text-xs" aria-label="Filtrer par praticien">
                 <SelectValue placeholder="Praticien" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Tous</SelectItem>
-                {agendaData?.users?.map(user => (
+                {praticiens.map(user => (
                   <SelectItem key={user.email} value={user.email}>
-                    {user.full_name}
+                    {user.full_name || user.email}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
 
             <Select value={filterStatus} onValueChange={setFilterStatus}>
-              <SelectTrigger className="w-[120px] h-8 text-xs">
+              <SelectTrigger className="w-[120px] h-8 text-xs" aria-label="Filtrer par statut">
                 <SelectValue placeholder="Statut" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Tous</SelectItem>
                 <SelectItem value="Planifié">Planifié</SelectItem>
                 <SelectItem value="Confirmé">Confirmé</SelectItem>
+                <SelectItem value="En cours">En cours</SelectItem>
+                <SelectItem value="Terminé">Terminé</SelectItem>
                 <SelectItem value="Annulé">Annulé</SelectItem>
+                <SelectItem value="Report">Reporté</SelectItem>
               </SelectContent>
             </Select>
 
-            <div className="hidden lg:flex items-center gap-1">
-              <Button variant="outline" size="sm" onClick={() => setShowRecurringSlots(true)}>
-                <Clock className="w-3 h-3 mr-1" />
-                Créneaux
+            <div className="flex items-center gap-1 flex-wrap">
+              <Button variant="outline" size="sm" onClick={() => setShowRecurringSlots(true)} title="Créneaux récurrents" aria-label="Créneaux récurrents">
+                <Clock className="w-3 h-3 xl:mr-1" />
+                <span className="hidden xl:inline">Créneaux</span>
               </Button>
-              <Button variant="outline" size="sm" onClick={() => setShowGoogleSync(true)}>
-                <Calendar className="w-3 h-3 mr-1" />
-                Sync
+              <Button
+                variant={showAvailability ? 'secondary' : 'outline'}
+                size="sm"
+                onClick={() => setShowAvailability(!showAvailability)}
+                title="Disponibilités"
+                aria-label="Disponibilités"
+                aria-pressed={showAvailability}
+              >
+                <CalendarCheck className="w-3 h-3" />
               </Button>
-              <Button variant="outline" size="sm" onClick={() => setShowTeleconsultation(true)}>
+              <Button
+                variant={showUnavailability ? 'secondary' : 'outline'}
+                size="sm"
+                onClick={() => setShowUnavailability(!showUnavailability)}
+                title="Indisponibilités"
+                aria-label="Indisponibilités"
+                aria-pressed={showUnavailability}
+              >
+                <Ban className="w-3 h-3" />
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => setShowReminders(true)} title="Rappels patients" aria-label="Rappels patients">
+                <Bell className="w-3 h-3" />
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => setShowGoogleSync(true)} title="Google Calendar" aria-label="Google Calendar">
+                <Calendar className="w-3 h-3 xl:mr-1" />
+                <span className="hidden xl:inline">Sync</span>
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => setShowTeleconsultation(true)} title="Planifier une téléconsultation" aria-label="Planifier une téléconsultation">
                 <Video className="w-3 h-3" />
               </Button>
             </div>
             
             <Button 
               onClick={() => handleNewAppointment()}
+              aria-label="Nouveau rendez-vous"
               size="sm"
               className="bg-blue-600 hover:bg-blue-700 text-white"
             >
@@ -251,7 +363,7 @@ export default function Agenda() {
         </div>
 
         {showUnavailability && (
-          <Card className="flex-shrink-0 mb-2">
+          <Card className="flex-shrink-0 mb-2 max-h-[40vh] overflow-y-auto">
             <CardContent className="p-3">
               <UnavailabilityManager />
             </CardContent>
@@ -259,7 +371,7 @@ export default function Agenda() {
         )}
 
         {showAvailability && (
-          <div className="flex-shrink-0 mb-2">
+          <div className="flex-shrink-0 mb-2 max-h-[40vh] overflow-y-auto">
             <DoctorAvailabilityView currentDate={currentDate} />
           </div>
         )}
@@ -279,15 +391,21 @@ export default function Agenda() {
                 <div className="flex items-center justify-center h-full w-full">
                   <Loader2 className="w-12 h-12 animate-spin text-primary" />
                 </div>
+              ) : isError ? (
+                <div role="alert" className="flex flex-col items-center justify-center gap-3 h-full w-full text-muted-foreground">
+                  <p>Impossible de charger l'agenda.</p>
+                  <Button variant="outline" size="sm" onClick={() => refetch()}>Réessayer</Button>
+                </div>
               ) : (
                 <WeeklyCalendar
                   currentDate={currentDate}
                   rendezVous={filteredRendezVous}
                   patients={agendaData?.patients || []}
-                  slots={agendaData?.slots || []}
+                  slots={filteredSlots}
                   onNewAppointment={handleNewAppointment}
                   onEditAppointment={handleEditAppointment}
                   onCancelAppointment={handleCancelAppointment}
+                  onDeleteAppointment={handleDeleteAppointment}
                 />
               )}
             </motion.div>
@@ -300,11 +418,14 @@ export default function Agenda() {
               initial={{ opacity: 0, y: 50 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 50 }}
-              className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center"
+              className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4"
               onClick={() => setShowForm(false)}
             >
               <motion.div 
-                className="bg-card rounded-xl shadow-2xl w-full max-w-lg"
+                role="dialog"
+                aria-modal="true"
+                aria-label={editingAppointment ? 'Modifier le rendez-vous' : 'Nouveau rendez-vous'}
+                className="bg-card rounded-xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto"
                 onClick={(e) => e.stopPropagation()}
                 initial={{ scale: 0.95 }}
                 animate={{ scale: 1 }}
@@ -314,6 +435,10 @@ export default function Agenda() {
                     appointment={editingAppointment}
                     patients={agendaData?.patients || []}
                     selectedSlot={selectedSlot}
+                    praticiens={praticiens}
+                    praticienParDefaut={praticienParDefaut}
+                    rendezVous={agendaData?.rendezVous || []}
+                    slots={agendaData?.slots || []}
                     onSave={handleSaveAppointment}
                     onCancel={() => {
                       setShowForm(false);
@@ -334,12 +459,14 @@ export default function Agenda() {
               onClick={() => setShowRecurringSlots(false)}
             >
               <motion.div 
+                className="w-full max-w-2xl max-h-[90vh] overflow-y-auto"
                 onClick={(e) => e.stopPropagation()}
                 initial={{ scale: 0.95 }}
                 animate={{ scale: 1 }}
                 exit={{ scale: 0.95 }}
               >
                 <RecurringSlotManager 
+                  praticien={praticiens.find(p => p.email === praticienCreneaux)?.full_name || praticienCreneaux}
                   onSave={handleSaveRecurringSlots}
                   onClose={() => setShowRecurringSlots(false)}
                 />

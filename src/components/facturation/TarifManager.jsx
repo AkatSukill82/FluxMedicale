@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -33,7 +33,6 @@ import {
   Edit,
   Trash2,
   Search,
-  Euro,
   Tag,
   Loader2,
   CheckCircle,
@@ -61,13 +60,17 @@ export default function TarifManager() {
     queryFn: () => base44.entities.Tarif.list('code', 200)
   });
 
+  const handleError = (error) =>
+    toast.error('Le tarif n\'a pas pu être modifié', { description: error.message });
+
   const createMutation = useMutation({
     mutationFn: (data) => base44.entities.Tarif.create(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tarifs'] });
       toast.success('Tarif créé');
       setShowForm(false);
-    }
+    },
+    onError: handleError
   });
 
   const updateMutation = useMutation({
@@ -77,7 +80,8 @@ export default function TarifManager() {
       toast.success('Tarif mis à jour');
       setShowForm(false);
       setEditingTarif(null);
-    }
+    },
+    onError: handleError
   });
 
   const deleteMutation = useMutation({
@@ -85,7 +89,8 @@ export default function TarifManager() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tarifs'] });
       toast.success('Tarif supprimé');
-    }
+    },
+    onError: handleError
   });
 
   const filteredTarifs = tarifs.filter(t => {
@@ -178,7 +183,7 @@ export default function TarifManager() {
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right font-medium">
-                      {(tarif.base_price / 100).toFixed(2)}€
+                      {((tarif.base_price || 0) / 100).toFixed(2)}€
                     </TableCell>
                     <TableCell className="text-right">
                       {tarif.patient_share ? `${(tarif.patient_share / 100).toFixed(2)}€` : '-'}
@@ -197,13 +202,15 @@ export default function TarifManager() {
                     </TableCell>
                     <TableCell>
                       <div className="flex gap-1">
-                        <Button variant="ghost" size="icon" onClick={() => handleEdit(tarif)}>
+                        <Button variant="ghost" size="icon" onClick={() => handleEdit(tarif)} aria-label={`Modifier ${tarif.label}`}>
                           <Edit className="w-4 h-4" />
                         </Button>
                         <Button 
                           variant="ghost" 
                           size="icon" 
                           onClick={() => handleDelete(tarif)}
+                          disabled={deleteMutation.isPending}
+                          aria-label={`Supprimer ${tarif.label}`}
                           className="text-red-600 hover:bg-red-50"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -284,11 +291,20 @@ function TarifFormModal({ isOpen, onClose, tarif, onSave, isLoading }) {
         notes: ''
       });
     }
-  }, [tarif]);
+  // isOpen : le formulaire repart vide à chaque nouvelle création.
+  }, [tarif, isOpen]);
 
   const handleSubmit = () => {
     if (!formData.code || !formData.label) {
       toast.error('Code et libellé requis');
+      return;
+    }
+    if (formData.base_price < 0 || formData.patient_share < 0 || formData.insurance_price < 0) {
+      toast.error('Les montants ne peuvent pas être négatifs');
+      return;
+    }
+    if (formData.patient_share > formData.base_price) {
+      toast.error('La part patient ne peut pas dépasser le prix de base');
       return;
     }
     onSave(formData);

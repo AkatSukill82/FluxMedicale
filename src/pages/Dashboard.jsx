@@ -3,10 +3,7 @@ import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { createPageUrl } from '@/utils';
-import { Card, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
 import {
   Search,
   Plus,
@@ -26,9 +23,10 @@ import { useEIDReader } from '../components/eid/useEIDReader';
 import { format } from 'date-fns';
 import { fr, enUS, nl } from 'date-fns/locale';
 import DashboardWidgetManager, { useDashboardWidgets } from '../components/dashboard/DashboardWidgetManager';
-import { AVAILABLE_WIDGETS } from '../components/dashboard/widgetConfig';
-import { useOfflinePatients, useOfflineRendezVous } from '../components/offline/useOfflineData';
+import { useOfflinePatients } from '../components/offline/useOfflineData';
 import OfflineBanner from '../components/offline/OfflineBanner';
+import { getPatientDisplayName } from '../components/agenda/agendaUtils';
+import { toast } from 'sonner';
 
 export default function Dashboard() {
   const { t, locale } = useI18n();
@@ -46,21 +44,27 @@ export default function Dashboard() {
         localStorage.setItem('fluxmed_cached_user', JSON.stringify(u));
         return u;
       } catch {
-        const cached = JSON.parse(localStorage.getItem('fluxmed_cached_user') || 'null');
-        return cached;
+        try {
+          return JSON.parse(localStorage.getItem('fluxmed_cached_user') || 'null');
+        } catch {
+          return null;
+        }
       }
     },
   });
 
-  const { data: patients = [] } = useOfflinePatients('-created_date', 50);
-
-  const today = format(new Date(), 'yyyy-MM-dd');
-  const { data: todayAppointments = [], isLoading: loadingRdv } = useOfflineRendezVous(today);
+  // Toute la patientèle : la recherche doit aussi trouver les anciens dossiers.
+  const { data: patients = [], isLoading: loadingPatients } = useOfflinePatients('-created_date', 5000);
 
   const handleSearch = (e) => {
     e.preventDefault();
-    if (searchQuery.trim()) {
-      navigate(createPageUrl(`Patients?search=${encodeURIComponent(searchQuery)}`));
+    if (!searchQuery.trim() || loadingPatients) return;
+    if (filteredPatients.length === 1) {
+      navigate(createPageUrl(`Patients?patient=${filteredPatients[0].id}`));
+    } else if (filteredPatients.length > 1) {
+      toast.info(`${filteredPatients.length} patients correspondent : choisissez dans la liste.`);
+    } else {
+      toast.info('Aucun patient ne correspond à cette recherche.');
     }
   };
 
@@ -72,36 +76,23 @@ export default function Dashboard() {
   };
 
   const filteredPatients = patients.filter(p => {
-    if (!searchQuery || searchQuery.length < 2) return false;
-    const name = p.name?.find(n => n.use === 'official');
-    const fullName = `${(name?.given || []).join(' ')} ${name?.family || ''}`.toLowerCase();
+    const terme = searchQuery.trim().toLowerCase();
+    if (terme.length < 2) return false;
+    // Recherche dans les deux sens : « Marie Dupont » comme « Dupont Marie ».
+    const nom = getPatientDisplayName(p).toLowerCase();
+    if (terme.split(/\s+/).every(mot => nom.includes(mot))) return true;
+    // NISS saisi avec ou sans séparateurs.
+    const chiffres = terme.replace(/[\s.-]/g, '');
+    if (!/^\d{2,}$/.test(chiffres)) return false;
     const niss = p.identifier?.find(id => id.system?.includes('ssin'))?.value || '';
-    return fullName.includes(searchQuery.toLowerCase()) || niss.includes(searchQuery);
+    return niss.replace(/\D/g, '').includes(chiffres);
   });
-
-  const getPatientName = (patientId) => {
-    const patient = patients.find(p => p.id === patientId);
-    if (!patient) return 'Patient';
-    const name = patient.name?.find(n => n.use === 'official');
-    return `${(name?.given || []).join(' ')} ${name?.family || ''}`.trim() || 'Patient';
-  };
 
   // Greeting based on time
   const hour = new Date().getHours();
   const greeting = hour < 12 ? t('dashboard.greeting.morning') : hour < 18 ? t('dashboard.greeting.afternoon') : t('dashboard.greeting.evening');
   const GreetingIcon = hour < 12 ? Sunrise : hour < 18 ? Sun : Moon;
 
-  // Filter today's appointments (cache may return all dates)
-  const filteredTodayAppointments = todayAppointments.filter(rdv => rdv.date === today && rdv.statut !== 'Annulé');
-
-  // Next appointment
-  const now = new Date();
-  const nextAppointment = filteredTodayAppointments.find(rdv => {
-    const [h, m] = (rdv.heure_debut || '00:00').split(':');
-    const rdvTime = new Date();
-    rdvTime.setHours(parseInt(h), parseInt(m), 0);
-    return rdvTime >= now;
-  });
 
   return (
     <div className="max-w-4xl mx-auto p-6 space-y-6">
@@ -124,6 +115,7 @@ export default function Dashboard() {
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <Input
             placeholder={t('dashboard.searchPlaceholder')}
+            aria-label={t('dashboard.searchPlaceholder')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="pl-10 h-11 bg-card border"
@@ -133,8 +125,8 @@ export default function Dashboard() {
           <div className="absolute z-10 w-full mt-1 bg-card border rounded-lg shadow-lg overflow-hidden">
             <div className="max-h-72 overflow-y-auto divide-y">
               {filteredPatients.slice(0, 6).map(p => {
-                const name = p.name?.find(n => n.use === 'official');
-                const fullName = `${(name?.given || []).join(' ')} ${name?.family || ''}`.trim();
+                const name = p.name?.find(n => n.use === 'official') || p.name?.[0];
+                const fullName = getPatientDisplayName(p) || 'Patient sans nom';
                 return (
                   <button
                     key={p.id}
@@ -150,7 +142,7 @@ export default function Dashboard() {
                       </div>
                       <div>
                         <p className="text-sm font-medium">{fullName}</p>
-                        <p className="text-xs text-muted-foreground">{p.birthDate}</p>
+                        <p className="text-xs text-muted-foreground">{p.birthDate?.split('-').reverse().join('/')}</p>
                       </div>
                     </div>
                     <ChevronRight className="w-4 h-4 text-muted-foreground" />

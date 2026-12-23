@@ -14,10 +14,12 @@ import {
 import { useIdSupport } from './useIdSupport';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
+import IntegrationStatusBanner from '@/components/integrations/IntegrationStatusBanner';
 
 export default function IdSupportButton({ patient }) {
   const { isVerifying, verificationResult, verifyCard } = useIdSupport();
   const [showResult, setShowResult] = useState(false);
+  const [missingNiss, setMissingNiss] = useState(false);
 
   const handleVerify = async () => {
     setShowResult(false);
@@ -26,17 +28,10 @@ export default function IdSupportButton({ patient }) {
       id => id.system === 'https://www.ehealth.fgov.be/standards/fhir/core/NamingSystem/ssin'
     )?.value;
 
-    if (!niss) {
-      setShowResult(true);
-      return;
-    }
+    setMissingNiss(!niss);
+    if (!niss) return;
 
-    await verifyCard({
-      patientId: patient.id,
-      niss: niss,
-      name: patient.name?.[0],
-      birthDate: patient.birthDate
-    });
+    await verifyCard({ patientId: patient.id, niss });
 
     setShowResult(true);
   };
@@ -91,6 +86,11 @@ export default function IdSupportButton({ patient }) {
           </>
         )}
       </Button>
+      <IntegrationStatusBanner service="idSupport" compact />
+
+      {missingNiss && (
+        <p className="text-sm text-red-600">NISS du patient requis pour cette vérification.</p>
+      )}
 
       {showResult && verificationResult && (
         <Card className={`${getStatusColor(verificationResult.status)} border`}>
@@ -102,9 +102,11 @@ export default function IdSupportButton({ patient }) {
                   <h4 className="font-semibold text-slate-900">
                     {verificationResult.message}
                   </h4>
-                  <Badge variant="outline" className="text-xs">
-                    {verificationResult.cardType}
-                  </Badge>
+                  {verificationResult.cardType && (
+                    <Badge variant="outline" className="text-xs">
+                      {verificationResult.cardType}
+                    </Badge>
+                  )}
                 </div>
 
                 {verificationResult.status === 'VALID' && (
@@ -138,8 +140,7 @@ export default function IdSupportButton({ patient }) {
                 )}
 
                 <div className="text-xs text-slate-500 mt-2">
-                  ID requête: {verificationResult.requestId}
-                  <br />
+                  {verificationResult.requestId && <>ID requête: {verificationResult.requestId}<br /></>}
                   {format(new Date(verificationResult.timestamp), 'dd/MM/yyyy HH:mm:ss', { locale: fr })}
                 </div>
               </div>

@@ -20,30 +20,61 @@ import {
   Edit
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { format, parseISO, differenceInDays } from 'date-fns';
+import { format, parseISO, isValid, differenceInDays } from 'date-fns';
 import { fr } from 'date-fns/locale';
+import { usePermissions, PERMISSIONS } from '../auth/RBACGuard';
+
+const EMPTY_FORM = { title: '', description: '', category: 'CLINICAL', target_value: '', target_date: '', priority: 'MEDIUM' };
+
+const CATEGORY_LABELS = {
+  CLINICAL: 'Clinique', LIFESTYLE: 'Style de vie', MEDICATION: 'Médication', MONITORING: 'Surveillance', PREVENTION: 'Prévention'
+};
+const PRIORITY_LABELS = { LOW: 'Basse', MEDIUM: 'Moyenne', HIGH: 'Haute', URGENT: 'Urgente' };
+
+const formatDate = (value) => {
+  const date = value ? parseISO(value) : null;
+  return date && isValid(date) ? format(date, 'dd MMM yyyy', { locale: fr }) : 'date inconnue';
+};
 
 export default function CareGoalsPanel({ patientId }) {
   const queryClient = useQueryClient();
   const [showDialog, setShowDialog] = useState(false);
   const [editingGoal, setEditingGoal] = useState(null);
-  const [formData, setFormData] = useState({
-    title: '',
-    description: '',
-    category: 'CLINICAL',
-    target_value: '',
-    target_date: '',
-    priority: 'MEDIUM'
-  });
+  const [formData, setFormData] = useState(EMPTY_FORM);
 
-  const { data: goals = [], isLoading } = useQuery({
+  const { data: currentUser } = useQuery({
+    queryKey: ['currentUser'],
+    queryFn: () => base44.auth.me()
+  });
+  const canEdit = usePermissions(currentUser).hasPermission(PERMISSIONS.EDIT_MEDICAL_DATA);
+
+  // goal absent = création. Ne reprendre que les champs du formulaire.
+  const openDialog = (goal = null) => {
+    setEditingGoal(goal);
+    setFormData(goal
+      ? Object.fromEntries(Object.keys(EMPTY_FORM).map(key => [key, goal[key] ?? EMPTY_FORM[key]]))
+      : EMPTY_FORM);
+    setShowDialog(true);
+  };
+
+  const closeDialog = () => {
+    setShowDialog(false);
+    setEditingGoal(null);
+    setFormData(EMPTY_FORM);
+  };
+
+  const { data: goals = [], isLoading, isError } = useQuery({
     queryKey: ['care-goals', patientId],
     queryFn: () => base44.entities.CareGoal.filter({ patient_id: patientId }, '-created_date'),
     enabled: !!patientId
   });
 
   const saveMutation = useMutation({
-    mutationFn: async (data) => {
+    mutationFn: async ({ target_date, ...fields }) => {
+      const data = { ...fields, title: fields.title.trim() };
+      // Date vide : l'omettre à la création, l'effacer si elle existait
+      if (target_date) data.target_date = target_date;
+      else if (editingGoal?.target_date) data.target_date = null;
       if (editingGoal) {
         return base44.entities.CareGoal.update(editingGoal.id, data);
       }
@@ -52,10 +83,9 @@ export default function CareGoalsPanel({ patientId }) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['care-goals', patientId] });
       toast.success('Objectif sauvegardé');
-      setShowDialog(false);
-      setEditingGoal(null);
-      setFormData({ title: '', description: '', category: 'CLINICAL', target_value: '', target_date: '', priority: 'MEDIUM' });
-    }
+      closeDialog();
+    },
+    onError: (error) => toast.error(`Objectif non sauvegardé : ${error.message}`)
   });
 
   const updateStatusMutation = useMutation({
@@ -69,7 +99,8 @@ export default function CareGoalsPanel({ patientId }) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['care-goals', patientId] });
       toast.success('Statut mis à jour');
-    }
+    },
+    onError: (error) => toast.error(`Statut non mis à jour : ${error.message}`)
   });
 
   const activeGoals = goals.filter(g => g.status !== 'ACHIEVED' && g.status !== 'ABANDONED');
@@ -97,12 +128,14 @@ export default function CareGoalsPanel({ patientId }) {
   };
 
   const calculateProgress = (goal) => {
-    if (!goal.target_date) return 0;
+    if (!goal.target_date || !goal.created_date) return 0;
     const start = parseISO(goal.created_date);
     const target = parseISO(goal.target_date);
     const now = new Date();
     const total = differenceInDays(target, start);
     const elapsed = differenceInDays(now, start);
+    if (isNaN(total)) return 0;
+    if (total <= 0) return 100; // échéance le jour même ou déjà passée
     return Math.min(Math.max((elapsed / total) * 100, 0), 100);
   };
 
@@ -125,14 +158,18 @@ export default function CareGoalsPanel({ patientId }) {
               <Target className="w-5 h-5" />
               Objectifs de Soins
             </CardTitle>
-            <Button size="sm" onClick={() => setShowDialog(true)}>
-              <Plus className="w-4 h-4 mr-2" />
-              Nouvel objectif
-            </Button>
+            {canEdit && (
+              <Button size="sm" onClick={() => openDialog()}>
+                <Plus className="w-4 h-4 mr-2" />
+                Nouvel objectif
+              </Button>
+            )}
           </div>
         </CardHeader>
         <CardContent>
-          {goals.length === 0 ? (
+          {isError ? (
+            <p className="text-sm text-red-600 text-center py-8">Impossible de charger les objectifs.</p>
+          ) : goals.length === 0 ? (
             <div className="text-center py-8">
               <Target className="w-12 h-12 mx-auto text-muted-foreground mb-3" />
               <p className="text-muted-foreground">Aucun objectif défini</p>
@@ -157,41 +194,44 @@ export default function CareGoalsPanel({ patientId }) {
                             )}
                             <div className="flex items-center gap-2 mt-2 flex-wrap">
                               <Badge className={getCategoryColor(goal.category)}>
-                                {goal.category}
+                                {CATEGORY_LABELS[goal.category] || CATEGORY_LABELS.CLINICAL}
                               </Badge>
                               <Badge className={getPriorityColor(goal.priority)}>
-                                {goal.priority}
+                                Priorité {(PRIORITY_LABELS[goal.priority] || PRIORITY_LABELS.MEDIUM).toLowerCase()}
                               </Badge>
                               {goal.target_value && (
                                 <Badge variant="outline">Cible: {goal.target_value}</Badge>
                               )}
                             </div>
                           </div>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => { setEditingGoal(goal); setFormData(goal); setShowDialog(true); }}
-                          >
-                            <Edit className="w-4 h-4" />
-                          </Button>
+                          {canEdit && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => openDialog(goal)}
+                              aria-label="Modifier l'objectif"
+                            >
+                              <Edit className="w-4 h-4" />
+                            </Button>
+                          )}
                         </div>
 
                         {goal.target_date && (
                           <div>
                             <div className="flex items-center justify-between text-xs mb-1">
-                              <span>Échéance: {format(parseISO(goal.target_date), 'dd MMM yyyy', { locale: fr })}</span>
-                              <span>{Math.round(calculateProgress(goal))}%</span>
+                              <span>Échéance: {formatDate(goal.target_date)}</span>
+                              <span title="Part du délai écoulée">{Math.round(calculateProgress(goal))}% du délai</span>
                             </div>
                             <Progress value={calculateProgress(goal)} />
                           </div>
                         )}
 
-                        <div className="flex gap-2">
+                        {canEdit && <div className="flex gap-2">
                           <Button
                             size="sm"
                             variant="outline"
                             onClick={() => updateStatusMutation.mutate({ id: goal.id, status: 'IN_PROGRESS' })}
-                            disabled={goal.status === 'IN_PROGRESS'}
+                            disabled={goal.status === 'IN_PROGRESS' || updateStatusMutation.isPending}
                           >
                             <TrendingUp className="w-3 h-3 mr-1" />
                             En cours
@@ -201,11 +241,12 @@ export default function CareGoalsPanel({ patientId }) {
                             variant="outline"
                             onClick={() => updateStatusMutation.mutate({ id: goal.id, status: 'ACHIEVED' })}
                             className="text-green-600"
+                            disabled={updateStatusMutation.isPending}
                           >
                             <CheckCircle className="w-3 h-3 mr-1" />
                             Atteint
                           </Button>
-                        </div>
+                        </div>}
                       </div>
                     ))}
                   </div>
@@ -227,7 +268,7 @@ export default function CareGoalsPanel({ patientId }) {
                             <p className="font-medium text-green-900">{goal.title}</p>
                             {goal.achieved_at && (
                               <p className="text-xs text-green-700">
-                                Atteint le {format(parseISO(goal.achieved_at), 'dd MMM yyyy', { locale: fr })}
+                                Atteint le {formatDate(goal.achieved_at)}
                               </p>
                             )}
                           </div>
@@ -244,7 +285,7 @@ export default function CareGoalsPanel({ patientId }) {
       </Card>
 
       {/* Dialog */}
-      <Dialog open={showDialog} onOpenChange={setShowDialog}>
+      <Dialog open={showDialog} onOpenChange={(open) => !open && closeDialog()}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{editingGoal ? 'Modifier' : 'Nouvel'} objectif</DialogTitle>
@@ -313,10 +354,10 @@ export default function CareGoalsPanel({ patientId }) {
             </div>
           </div>
           <div className="flex justify-end gap-3">
-            <Button variant="outline" onClick={() => { setShowDialog(false); setEditingGoal(null); }}>
+            <Button variant="outline" onClick={closeDialog}>
               Annuler
             </Button>
-            <Button onClick={() => saveMutation.mutate(formData)} disabled={!formData.title || saveMutation.isPending}>
+            <Button onClick={() => saveMutation.mutate(formData)} disabled={!formData.title.trim() || saveMutation.isPending}>
               {saveMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Sauvegarder'}
             </Button>
           </div>

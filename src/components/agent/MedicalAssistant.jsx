@@ -32,6 +32,9 @@ export default function MedicalAssistant() {
   const [inputValue, setInputValue] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [isTyping, setIsTyping] = useState(false);
+  const [initError, setInitError] = useState(false);
+  const isInitializingRef = useRef(false);
+  const unsubscribeRef = useRef(null);
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
 
@@ -40,6 +43,16 @@ export default function MedicalAssistant() {
       initializeConversation();
     }
   }, [isOpen]);
+
+  // Désabonnement au démontage (l'abonnement survivait à la déconnexion).
+  useEffect(() => () => unsubscribeRef.current?.(), []);
+
+  // Une réponse qui n'arrive jamais ne doit pas bloquer la saisie indéfiniment.
+  useEffect(() => {
+    if (!isTyping) return undefined;
+    const timer = setTimeout(() => setIsTyping(false), 60000);
+    return () => clearTimeout(timer);
+  }, [isTyping, messages]);
 
   useEffect(() => {
     scrollToBottom();
@@ -56,6 +69,9 @@ export default function MedicalAssistant() {
   };
 
   const initializeConversation = async () => {
+    if (isInitializingRef.current) return;
+    isInitializingRef.current = true;
+    setInitError(false);
     try {
       const conv = await base44.agents.createConversation({
         agent_name: 'assistant_medical',
@@ -70,21 +86,25 @@ export default function MedicalAssistant() {
       // Message de bienvenue
       setMessages([{
         role: 'assistant',
-        content: "👋 Bonjour Docteur ! Je suis votre assistant médical AI.\n\nJe peux vous aider avec :\n- 📋 Gestion des patients (création, recherche, mise à jour)\n- 🩺 Consultations et notes médicales\n- 📅 Agenda et rendez-vous\n- 📄 Génération de documents (certificats, demandes d'examens, lettres)\n- 💊 Prescriptions\n- 💳 Facturation et codes INAMI\n- 📊 Statistiques du cabinet\n- 📥 Import de dossiers médicaux\n\n**Comment puis-je vous aider aujourd'hui ?**",
+        content: "👋 Bonjour Docteur ! Je suis votre assistant médical AI.\n\nJe peux vous aider avec :\n- 📋 Gestion des patients (création, recherche, mise à jour)\n- 🩺 Consultations et notes médicales\n- 📅 Agenda et rendez-vous\n- 📄 Génération de documents (certificats, demandes d'examens, lettres)\n- 💊 Consultation des prescriptions (la rédaction se fait depuis l'écran de prescription)\n- 💳 Facturation et codes INAMI\n- 📊 Statistiques du cabinet\n- 📥 Import de dossiers médicaux\n\n**Comment puis-je vous aider aujourd'hui ?**",
         timestamp: new Date().toISOString()
       }]);
 
       // S'abonner aux mises à jour
-      const unsubscribe = base44.agents.subscribeToConversation(conv.id, (data) => {
-        setMessages(data.messages || []);
-        setIsTyping(data.messages?.some(m => m.role === 'assistant' && !m.content));
+      unsubscribeRef.current?.();
+      unsubscribeRef.current = base44.agents.subscribeToConversation(conv.id, (data) => {
+        const received = data.messages || [];
+        const last = received[received.length - 1];
+        setMessages(received);
+        // En attente tant que la dernière réponse de l'assistant n'a pas de texte.
+        setIsTyping(Boolean(last) && (last.role === 'user' || !last.content));
       });
-
-      return () => unsubscribe();
-
     } catch (error) {
       console.error('Erreur initialisation conversation:', error);
+      setInitError(true);
       toast.error('Impossible d\'initialiser l\'assistant');
+    } finally {
+      isInitializingRef.current = false;
     }
   };
 
@@ -105,6 +125,8 @@ export default function MedicalAssistant() {
     } catch (error) {
       console.error('Erreur envoi message:', error);
       toast.error('Erreur lors de l\'envoi du message');
+      // Le texte n'est pas parti : on le rend à l'utilisateur.
+      setInputValue(current => current || userMessage);
       setIsTyping(false);
     } finally {
       setIsSending(false);
@@ -162,7 +184,8 @@ export default function MedicalAssistant() {
                   strong: ({ children }) => <strong className="font-semibold text-slate-900">{children}</strong>,
                   ul: ({ children }) => <ul className="my-2 ml-4 space-y-1">{children}</ul>,
                   li: ({ children }) => <li className="text-slate-700">{children}</li>,
-                  code: ({ inline, children }) => inline ? (
+                  // react-markdown 9 ne transmet plus `inline`
+                  code: ({ className, children }) => !className && !String(children).includes('\n') ? (
                     <code className="bg-slate-100 text-slate-800 px-1 py-0.5 rounded text-xs font-mono">
                       {children}
                     </code>
@@ -173,7 +196,7 @@ export default function MedicalAssistant() {
                   )
                 }}
               >
-                {message.content}
+                {message.content || ''}
               </ReactMarkdown>
             ) : (
               <p className="text-sm leading-relaxed">{message.content}</p>
@@ -234,6 +257,8 @@ export default function MedicalAssistant() {
     return (
       <Button
         onClick={() => setIsOpen(true)}
+        aria-label="Ouvrir l'assistant médical"
+        title="Assistant médical"
         className="fixed bottom-6 right-6 w-14 h-14 rounded-full shadow-2xl bg-gradient-to-br from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700 z-50"
         size="icon"
       >
@@ -248,7 +273,7 @@ export default function MedicalAssistant() {
   // Chat window
   return (
     <Card className={`fixed bottom-6 right-6 z-50 shadow-2xl transition-all duration-300 ${
-      isMinimized ? 'w-80 h-16' : 'w-[450px] h-[600px]'
+      isMinimized ? 'w-80 h-16' : 'w-[450px] max-w-[calc(100vw-3rem)] h-[600px] max-h-[calc(100vh-3rem)]'
     } flex flex-col`}>
       {/* Header */}
       <CardHeader className="border-b bg-gradient-to-r from-purple-600 to-blue-600 text-white flex-shrink-0">
@@ -261,7 +286,7 @@ export default function MedicalAssistant() {
               <CardTitle className="text-lg">Assistant Médical AI</CardTitle>
               {!isMinimized && (
                 <p className="text-xs text-purple-100 mt-0.5">
-                  {isTyping ? 'En train d\'écrire...' : 'En ligne • Prêt à vous aider'}
+                  {initError ? 'Indisponible' : isTyping ? 'En train d\'écrire...' : conversation ? 'Prêt à vous aider' : 'Connexion...'}
                 </p>
               )}
             </div>
@@ -271,6 +296,7 @@ export default function MedicalAssistant() {
               variant="ghost"
               size="icon"
               onClick={() => setIsMinimized(!isMinimized)}
+              aria-label={isMinimized ? 'Agrandir l\'assistant' : 'Réduire l\'assistant'}
               className="text-white hover:bg-white/20"
             >
               {isMinimized ? <Maximize2 className="w-4 h-4" /> : <Minimize2 className="w-4 h-4" />}
@@ -279,6 +305,7 @@ export default function MedicalAssistant() {
               variant="ghost"
               size="icon"
               onClick={() => setIsOpen(false)}
+              aria-label="Fermer l'assistant"
               className="text-white hover:bg-white/20"
             >
               <X className="w-4 h-4" />
@@ -291,7 +318,15 @@ export default function MedicalAssistant() {
         <>
           {/* Messages */}
           <CardContent className="flex-1 overflow-y-auto p-4 bg-slate-50">
-            {messages.length === 0 && (
+            {messages.length === 0 && initError && (
+              <div className="flex flex-col items-center justify-center gap-3 h-full text-center text-sm text-slate-600">
+                <AlertCircle className="w-8 h-8 text-red-500" />
+                L&apos;assistant n&apos;a pas pu démarrer.
+                <Button size="sm" variant="outline" onClick={initializeConversation}>Réessayer</Button>
+              </div>
+            )}
+
+            {messages.length === 0 && !initError && (
               <div className="flex items-center justify-center h-full">
                 <Loader2 className="w-8 h-8 text-slate-400 animate-spin" />
               </div>
@@ -326,12 +361,14 @@ export default function MedicalAssistant() {
                 onChange={(e) => setInputValue(e.target.value)}
                 onKeyDown={handleKeyDown}
                 placeholder="Demandez-moi quelque chose..."
-                disabled={isSending || isTyping}
+                aria-label="Message à l'assistant"
+                disabled={!conversation || isSending || isTyping}
                 className="flex-1"
               />
               <Button
                 onClick={handleSendMessage}
-                disabled={!inputValue.trim() || isSending || isTyping}
+                aria-label="Envoyer"
+                disabled={!conversation || !inputValue.trim() || isSending || isTyping}
                 className="bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700"
               >
                 {isSending ? (

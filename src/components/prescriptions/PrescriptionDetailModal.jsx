@@ -13,13 +13,13 @@ import {
   Calendar,
   Clock,
   CheckCircle,
-  XCircle,
-  Printer,
-  Download,
-  Sparkles
+  XCircle
 } from 'lucide-react';
-import { format, addDays } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { addDays } from 'date-fns';
+import { isSimulated } from '@/lib/integrationStatus';
+import PrescriptionPDFGenerator from './PrescriptionPDFGenerator';
+import { formatDate, formatDuration, parseDurationDays, toDate } from './drugSafety';
+import { getPatientFullName, NOT_SENT_MESSAGE } from './prescriptionService';
 
 const STATUS_CONFIG = {
   ACTIVE: { label: 'Active', color: 'bg-green-100 text-green-800', icon: CheckCircle },
@@ -34,15 +34,13 @@ export default function PrescriptionDetailModal({ prescription, patient, isOpen,
   const statusConfig = STATUS_CONFIG[status] || STATUS_CONFIG.ACTIVE;
   const StatusIcon = statusConfig.icon;
 
-  const patientName = patient ? 
-    `${patient.name?.[0]?.given?.[0] || ''} ${patient.name?.[0]?.family || ''}`.trim() : 
-    'Patient inconnu';
+  const patientName = patient ? getPatientFullName(patient) : 'Patient inconnu';
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-lg">
+    <Dialog open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="flex items-center justify-between">
+          <DialogTitle className="flex items-center justify-between pr-6">
             <span className="flex items-center gap-2">
               <Pill className="w-5 h-5 text-blue-600" />
               Détail de la prescription
@@ -63,8 +61,7 @@ export default function PrescriptionDetailModal({ prescription, patient, isOpen,
             </div>
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <Calendar className="w-4 h-4" />
-              Prescription du {prescription.date_prescription && 
-                format(new Date(prescription.date_prescription), 'dd MMMM yyyy', { locale: fr })}
+              Prescription du {formatDate(prescription.date_prescription, 'dd MMMM yyyy', '(date inconnue)')}
             </div>
             {prescription.medecin_email && (
               <p className="text-sm text-muted-foreground mt-1">
@@ -81,9 +78,9 @@ export default function PrescriptionDetailModal({ prescription, patient, isOpen,
             </h4>
             <div className="space-y-3">
               {prescription.medicaments?.map((med, idx) => {
-                const startDate = new Date(prescription.date_prescription);
-                const days = parseInt(med.duree_traitement) || 0;
-                const endDate = days > 0 ? addDays(startDate, days) : null;
+                const startDate = toDate(prescription.date_prescription);
+                const days = parseDurationDays(med.duree_traitement);
+                const endDate = startDate && days ? addDays(startDate, days) : null;
 
                 return (
                   <div key={idx} className="p-3 border rounded-lg">
@@ -91,12 +88,6 @@ export default function PrescriptionDetailModal({ prescription, patient, isOpen,
                       <div>
                         <p className="font-medium flex items-center gap-2">
                           {med.nom_produit}
-                          {med.isCustom && (
-                            <Badge variant="outline" className="text-purple-600 text-xs">
-                              <Sparkles className="w-3 h-3 mr-1" />
-                              Personnalisé
-                            </Badge>
-                          )}
                         </p>
                         {med.posologie && (
                           <p className="text-sm text-muted-foreground">{med.posologie}</p>
@@ -111,10 +102,10 @@ export default function PrescriptionDetailModal({ prescription, patient, isOpen,
                         {med.duree_traitement && (
                           <p className="flex items-center gap-1">
                             <Clock className="w-3 h-3" />
-                            Durée: {med.duree_traitement} jours
+                            Durée: {formatDuration(med.duree_traitement)}
                             {endDate && (
                               <span className="text-muted-foreground">
-                                (jusqu'au {format(endDate, 'dd/MM/yyyy', { locale: fr })})
+                                (jusqu'au {formatDate(endDate)})
                               </span>
                             )}
                           </p>
@@ -135,8 +126,12 @@ export default function PrescriptionDetailModal({ prescription, patient, isOpen,
             <div className="p-3 bg-blue-50 rounded-lg border border-blue-200">
               <p className="text-sm">
                 <strong>Statut Recip-e:</strong> {prescription.statut_recip_e}
+                {isSimulated('recipE') && ' (non transmis)'}
               </p>
-              {prescription.recip_e_rid && (
+              {isSimulated('recipE') && (
+                <p className="text-xs text-blue-900 mt-1">{NOT_SENT_MESSAGE}</p>
+              )}
+              {prescription.recip_e_rid && !isSimulated('recipE') && (
                 <p className="text-xs text-muted-foreground mt-1">
                   RID: {prescription.recip_e_rid}
                 </p>
@@ -145,12 +140,9 @@ export default function PrescriptionDetailModal({ prescription, patient, isOpen,
           )}
 
           {/* Actions */}
-          <div className="flex justify-end gap-2 pt-4 border-t">
-            <Button variant="outline">
-              <Printer className="w-4 h-4 mr-2" />
-              Imprimer
-            </Button>
-            <Button variant="outline" onClick={onClose}>
+          <div className="flex flex-wrap items-start justify-between gap-2 pt-4 border-t">
+            <PrescriptionPDFGenerator prescription={prescription} patient={patient} />
+            <Button size="sm" variant="outline" onClick={onClose}>
               Fermer
             </Button>
           </div>

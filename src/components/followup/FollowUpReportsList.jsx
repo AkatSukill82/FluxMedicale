@@ -1,7 +1,7 @@
 import React from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -12,9 +12,13 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { FileText, Download, Send, Eye, CheckCircle2 } from 'lucide-react';
+import { FileText, Download, Eye, CheckCircle2 } from 'lucide-react';
 import { format } from 'date-fns';
-import { fr } from 'date-fns/locale';
+
+const formatDate = (value, pattern = 'dd/MM/yyyy') => {
+  const date = value ? new Date(value) : null;
+  return date && !isNaN(date.getTime()) ? format(date, pattern) : '-';
+};
 
 const REPORT_TYPES = {
   weekly: 'Hebdomadaire',
@@ -24,7 +28,7 @@ const REPORT_TYPES = {
 };
 
 export default function FollowUpReportsList({ patientId }) {
-  const { data: reports = [], isLoading } = useQuery({
+  const { data: reports = [], isLoading, isError } = useQuery({
     queryKey: ['followUpReports', patientId],
     queryFn: async () => {
       if (patientId) {
@@ -36,6 +40,10 @@ export default function FollowUpReportsList({ patientId }) {
 
   if (isLoading) {
     return <div className="text-center py-8 text-muted-foreground">Chargement...</div>;
+  }
+
+  if (isError) {
+    return <div className="text-center py-8 text-red-600">Impossible de charger les rapports.</div>;
   }
 
   if (reports.length === 0) {
@@ -65,24 +73,26 @@ export default function FollowUpReportsList({ patientId }) {
           {reports.map(report => (
             <TableRow key={report.id}>
               <TableCell className="font-medium">
-                {format(new Date(report.created_date), 'dd/MM/yyyy')}
+                {formatDate(report.created_date)}
               </TableCell>
               {!patientId && (
                 <TableCell>{report.patient_name}</TableCell>
               )}
               <TableCell>
-                <Badge variant="outline">{REPORT_TYPES[report.report_type]}</Badge>
+                <Badge variant="outline">{REPORT_TYPES[report.report_type] || REPORT_TYPES.custom}</Badge>
               </TableCell>
               <TableCell className="text-sm text-muted-foreground">
-                {format(new Date(report.period_start), 'dd/MM')} - {format(new Date(report.period_end), 'dd/MM/yyyy')}
+                {formatDate(report.period_start, 'dd/MM')} - {formatDate(report.period_end)}
               </TableCell>
               <TableCell>
-                <span className={`font-medium ${
+                {report.adherence_average === null || report.adherence_average === undefined ? (
+                  <span className="text-muted-foreground">Non mesurée</span>
+                ) : <span className={`font-medium ${
                   report.adherence_average >= 80 ? 'text-green-600' :
                   report.adherence_average >= 50 ? 'text-yellow-600' : 'text-red-600'
                 }`}>
-                  {report.adherence_average || '-'}%
-                </span>
+                  {report.adherence_average}%
+                </span>}
               </TableCell>
               <TableCell>
                 {report.sent_to_patient ? (
@@ -95,17 +105,18 @@ export default function FollowUpReportsList({ patientId }) {
                 )}
               </TableCell>
               <TableCell>
+                {!report.pdf_url && <span className="text-sm text-muted-foreground">Pas de PDF</span>}
                 <div className="flex gap-1">
                   {report.pdf_url && (
                     <Button size="sm" variant="ghost" asChild>
-                      <a href={report.pdf_url} target="_blank" rel="noopener noreferrer">
+                      <a href={report.pdf_url} target="_blank" rel="noopener noreferrer" title="Ouvrir le rapport" aria-label="Ouvrir le rapport">
                         <Eye className="w-4 h-4" />
                       </a>
                     </Button>
                   )}
                   {report.pdf_url && (
                     <Button size="sm" variant="ghost" asChild>
-                      <a href={report.pdf_url} download>
+                      <a href={report.pdf_url} download target="_blank" rel="noopener noreferrer" title="Télécharger le rapport" aria-label="Télécharger le rapport">
                         <Download className="w-4 h-4" />
                       </a>
                     </Button>

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQueryClient } from '@tanstack/react-query';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -21,8 +21,9 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Search, MoreVertical, Edit, Trash2, Plus, Minus, Package, Pill } from 'lucide-react';
-import { format, differenceInDays } from 'date-fns';
 import { toast } from 'sonner';
+import { formatDateSafe } from '@/components/facturation/invoiceUtils';
+import { getMinQuantity, getQuantity, getStockStatus, invalidateStock, isExpired, isExpiringSoon } from './stockUtils';
 import StockForm from './StockForm';
 import StockAdjustment from './StockAdjustment';
 
@@ -51,35 +52,26 @@ export default function StockList({ stocks = [], isLoading }) {
 
   // Filtrer les stocks
   const filteredStocks = stocks.filter(stock => {
-    const matchSearch = stock.product_name?.toLowerCase().includes(search.toLowerCase()) ||
-                       stock.cnk?.includes(search) ||
-                       stock.reference?.toLowerCase().includes(search.toLowerCase());
+    const term = search.trim().toLowerCase();
+    const matchSearch = !term ||
+                       stock.product_name?.toLowerCase().includes(term) ||
+                       stock.cnk?.toLowerCase().includes(term) ||
+                       stock.reference?.toLowerCase().includes(term);
     const matchType = typeFilter === 'all' || stock.product_type === typeFilter;
     const matchStatus = statusFilter === 'all' || getStockStatus(stock) === statusFilter;
     return matchSearch && matchType && matchStatus;
   });
 
-  // Calculer le statut d'un stock
-  function getStockStatus(stock) {
-    if (stock.quantity === 0) return 'rupture';
-    if (stock.expiry_date) {
-      const daysUntilExpiry = differenceInDays(new Date(stock.expiry_date), new Date());
-      if (daysUntilExpiry <= 0) return 'expire';
-      if (daysUntilExpiry <= 30) return 'bientot_expire';
-    }
-    if (stock.quantity <= stock.min_quantity) return 'stock_bas';
-    return 'disponible';
-  }
 
   const handleDelete = async (stock) => {
     if (!confirm(`Supprimer ${stock.product_name} ?`)) return;
     
     try {
       await base44.entities.Stock.delete(stock.id);
-      queryClient.invalidateQueries({ queryKey: ['stocks'] });
+      invalidateStock(queryClient);
       toast.success('Produit supprimé');
     } catch (error) {
-      toast.error('Erreur lors de la suppression');
+      toast.error('Erreur lors de la suppression', { description: error.message });
     }
   };
 
@@ -170,7 +162,7 @@ export default function StockList({ stocks = [], isLoading }) {
                     <TableCell>
                       <Badge variant="outline" className="gap-1">
                         <TypeIcon className="w-3 h-3" />
-                        {TYPE_CONFIG[stock.product_type]?.label}
+                        {TYPE_CONFIG[stock.product_type]?.label || stock.product_type}
                       </Badge>
                     </TableCell>
                     <TableCell className="text-center">
@@ -180,18 +172,21 @@ export default function StockList({ stocks = [], isLoading }) {
                           size="icon"
                           className="h-6 w-6"
                           onClick={() => setAdjustingStock({ stock, type: 'sortie' })}
+                          disabled={getQuantity(stock) <= 0}
+                          aria-label={`Sortie de stock : ${stock.product_name}`}
                         >
                           <Minus className="w-3 h-3" />
                         </Button>
-                        <span className={`font-bold ${stock.quantity <= stock.min_quantity ? 'text-red-600' : ''}`}>
-                          {stock.quantity}
+                        <span className={`font-bold ${getQuantity(stock) <= getMinQuantity(stock) ? 'text-red-600' : ''}`}>
+                          {getQuantity(stock)}
                         </span>
-                        <span className="text-xs text-muted-foreground">/{stock.min_quantity}</span>
+                        <span className="text-xs text-muted-foreground" title="Seuil d'alerte">/{getMinQuantity(stock)}</span>
                         <Button
                           variant="ghost"
                           size="icon"
                           className="h-6 w-6"
                           onClick={() => setAdjustingStock({ stock, type: 'entree' })}
+                          aria-label={`Entrée de stock : ${stock.product_name}`}
                         >
                           <Plus className="w-3 h-3" />
                         </Button>
@@ -199,8 +194,8 @@ export default function StockList({ stocks = [], isLoading }) {
                     </TableCell>
                     <TableCell>
                       {stock.expiry_date ? (
-                        <span className={differenceInDays(new Date(stock.expiry_date), new Date()) <= 30 ? 'text-red-600 font-medium' : ''}>
-                          {format(new Date(stock.expiry_date), 'dd/MM/yyyy')}
+                        <span className={isExpired(stock) || isExpiringSoon(stock) ? 'text-red-600 font-medium' : ''}>
+                          {formatDateSafe(stock.expiry_date)}
                         </span>
                       ) : '-'}
                     </TableCell>
@@ -213,7 +208,7 @@ export default function StockList({ stocks = [], isLoading }) {
                     <TableCell>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon">
+                          <Button variant="ghost" size="icon" aria-label={`Actions sur ${stock.product_name}`}>
                             <MoreVertical className="w-4 h-4" />
                           </Button>
                         </DropdownMenuTrigger>

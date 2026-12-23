@@ -9,53 +9,55 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Loader2, Plus, Minus, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
+import { applyMovement, getQuantity, invalidateStock } from './stockUtils';
 
 export default function StockAdjustment({ isOpen, onClose, stock, defaultType = 'entree' }) {
   const queryClient = useQueryClient();
   
   const [movementType, setMovementType] = useState(defaultType);
-  const [quantity, setQuantity] = useState(1);
+  const isInventory = defaultType === 'ajustement';
+  const currentQuantity = getQuantity(stock);
+  const [quantity, setQuantity] = useState(String(isInventory ? currentQuantity : 1));
   const [reason, setReason] = useState('');
+  const unit = stock.unit || 'unité';
+
+  // Un ajustement d'inventaire porte sur la quantité comptée, pas sur un écart.
+  const handleTypeChange = (type) => {
+    if (type === 'ajustement') setQuantity(String(currentQuantity));
+    else if (movementType === 'ajustement') setQuantity('1');
+    setMovementType(type);
+  };
+
+  const value = quantity === '' ? NaN : Number(quantity);
+  const newQuantity = movementType === 'ajustement' ? value
+    : movementType === 'entree' ? currentQuantity + value
+    : currentQuantity - value;
+  const error = !Number.isFinite(value) || value < 0 || (movementType !== 'ajustement' && value === 0)
+    ? 'Indiquez une quantité valide'
+    : newQuantity < 0
+      ? `Quantité supérieure au stock disponible (${currentQuantity})`
+      : null;
 
   const adjustMutation = useMutation({
     mutationFn: async () => {
       const currentUser = await base44.auth.me();
-      const quantityChange = movementType === 'entree' ? quantity : -quantity;
-      const newQuantity = Math.max(0, stock.quantity + quantityChange);
-
-      // Créer le mouvement de stock
-      await base44.entities.StockMovement.create({
-        stock_id: stock.id,
-        product_name: stock.product_name,
-        movement_type: movementType,
-        quantity: Math.abs(quantityChange),
-        quantity_before: stock.quantity,
-        quantity_after: newQuantity,
-        reason,
-        user_email: currentUser.email
-      });
-
-      // Mettre à jour le stock
-      await base44.entities.Stock.update(stock.id, {
-        quantity: newQuantity,
-        last_inventory_date: movementType === 'ajustement' ? new Date().toISOString().split('T')[0] : undefined
+      return applyMovement({
+        stockId: stock.id,
+        type: movementType,
+        quantity: value,
+        reason: reason.trim(),
+        userEmail: currentUser.email
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['stocks'] });
-      queryClient.invalidateQueries({ queryKey: ['stockMovements'] });
       toast.success('Stock mis à jour');
       onClose();
     },
-    onError: () => {
-      toast.error('Erreur lors de la mise à jour');
-    }
+    onError: (err) => {
+      toast.error('Erreur lors de la mise à jour', { description: err.message });
+    },
+    onSettled: () => invalidateStock(queryClient)
   });
-
-  const getPreviewQuantity = () => {
-    const change = movementType === 'entree' ? quantity : -quantity;
-    return Math.max(0, stock.quantity + change);
-  };
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -69,14 +71,14 @@ export default function StockAdjustment({ isOpen, onClose, stock, defaultType = 
           <div className="p-3 bg-slate-50 rounded-lg">
             <p className="font-medium">{stock.product_name}</p>
             <p className="text-sm text-muted-foreground">
-              Stock actuel: <strong>{stock.quantity} {stock.unit}(s)</strong>
+              Stock actuel: <strong>{currentQuantity} {unit}(s)</strong>
             </p>
           </div>
 
           {/* Type de mouvement */}
           <div className="space-y-2">
             <Label>Type de mouvement</Label>
-            <Select value={movementType} onValueChange={setMovementType}>
+            <Select value={movementType} onValueChange={handleTypeChange}>
               <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>
@@ -117,19 +119,23 @@ export default function StockAdjustment({ isOpen, onClose, stock, defaultType = 
 
           {/* Quantité */}
           <div className="space-y-2">
-            <Label>Quantité</Label>
+            <Label htmlFor="stock-quantity">
+              {movementType === 'ajustement' ? 'Quantité comptée' : 'Quantité'}
+            </Label>
             <Input
+              id="stock-quantity"
               type="number"
-              min="1"
+              min={movementType === 'ajustement' ? '0' : '1'}
               value={quantity}
-              onChange={(e) => setQuantity(Number(e.target.value) || 1)}
+              onChange={(e) => setQuantity(e.target.value)}
             />
+            {error && <p className="text-sm text-red-600">{error}</p>}
           </div>
 
           {/* Aperçu */}
           <div className="p-3 bg-blue-50 rounded-lg border border-blue-200">
             <p className="text-sm text-blue-800">
-              Nouveau stock après ajustement: <strong>{getPreviewQuantity()} {stock.unit}(s)</strong>
+              Nouveau stock après ajustement: <strong>{error ? '-' : `${newQuantity} ${unit}(s)`}</strong>
             </p>
           </div>
 
@@ -147,7 +153,7 @@ export default function StockAdjustment({ isOpen, onClose, stock, defaultType = 
 
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Annuler</Button>
-          <Button onClick={() => adjustMutation.mutate()} disabled={adjustMutation.isPending}>
+          <Button onClick={() => adjustMutation.mutate()} disabled={adjustMutation.isPending || !!error}>
             {adjustMutation.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
             Confirmer
           </Button>

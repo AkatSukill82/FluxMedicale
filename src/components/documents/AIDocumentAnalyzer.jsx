@@ -12,6 +12,53 @@ import {
   Download
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { useQueryClient } from '@tanstack/react-query';
+
+// Retire du texte les éléments d'identité avant tout envoi à l'IA
+const anonymize = (text, patient) => {
+  let result = text
+    .replace(/\b\d{2}[.\s-]?\d{2}[.\s-]?\d{2}[.\s-]?\d{3}[.\s-]?\d{2}\b/g, '[NISS]')
+    .replace(/[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}/gi, '[EMAIL]');
+  const birth = patient.birthDate ? patient.birthDate.slice(0, 10).split('-') : [];
+  const address = patient.address?.[0];
+  const sensitive = [
+    ...(patient.name || []).flatMap(n => [n.family, ...(n.given || [])]),
+    ...(patient.telecom || []).map(c => c.value),
+    ...(address?.line || []),
+    ...(birth.length === 3 ? [birth.join('-'), `${birth[2]}/${birth[1]}/${birth[0]}`, `${Number(birth[2])}/${Number(birth[1])}/${birth[0]}`] : [])
+  ].filter(value => value && value.trim().length > 1);
+  sensitive
+    .sort((a, b) => b.length - a.length)
+    .forEach(value => {
+      const escaped = value.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      result = result.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, 'giu'), '[PATIENT]');
+    });
+  return result;
+};
+
+// medicaments_actuels est un tableau JSON (MedicationManager) ou un ancien texte
+// libre : concaténer du texte à du JSON rendrait la liste illisible.
+const appendMedications = (current, names) => {
+  let list = [];
+  if (current) {
+    try {
+      const parsed = JSON.parse(current);
+      if (Array.isArray(parsed)) list = parsed;
+      else throw new Error('format texte');
+    } catch {
+      return `${current}, ${names.join(', ')}`;
+    }
+  }
+  return JSON.stringify([
+    ...list,
+    ...names.map((name, idx) => ({
+      id: `med-ia-${Date.now()}-${idx}`,
+      name, dosage: '', frequency: '', startDate: '', endDate: '',
+      notes: 'Ajouté depuis une analyse IA — à vérifier',
+      archived: false, isCustom: false, interactionCategory: ''
+    }))
+  ]);
+};
 
 /**
  * AI Document Analyzer
@@ -19,7 +66,10 @@ import { toast } from 'sonner';
  * Extracts: diagnoses, medications, test results
  * Creates structured summaries & populates patient fields
  */
-export default function AIDocumentAnalyzer({ document, patient, onAnalysisComplete }) {
+export default function AIDocumentAnalyzer({ document, patient, onAnalysisComplete, onClose }) {
+  const queryClient = useQueryClient();
+  const [isApplying, setIsApplying] = useState(false);
+  const [isApplied, setIsApplied] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [analysisResult, setAnalysisResult] = useState(null);
 
@@ -32,23 +82,26 @@ export default function AIDocumentAnalyzer({ document, patient, onAnalysisComple
       if (document.content_html) {
         // Remove HTML tags
         documentText = document.content_html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
-      } else if (document.file_ref_pdf) {
-        // For PDF, we'd need to extract text - for now use placeholder
-        documentText = 'Contenu PDF à extraire';
-        toast.info('Extraction PDF en cours...');
       }
+
+      // Sans texte, l'IA inventerait un contenu : on refuse l'analyse
+      if (!documentText) {
+        toast.error('Ce document ne contient pas de texte analysable');
+        return;
+      }
+      documentText = anonymize(documentText, patient);
 
       // Step 2: AI Analysis
       const analysisPrompt = `Analyse ce document médical et extrais toutes les informations structurées importantes:
 
-DOCUMENT: ${document.title}
+DOCUMENT: ${anonymize(document.title || '', patient)}
 TYPE: ${document.type}
 
 CONTENU:
 ${documentText}
 
 CONTEXTE PATIENT:
-- Nom: ${patient.name?.[0]?.given?.[0]} ${patient.name?.[0]?.family}
+
 - Âge: ${patient.birthDate ? Math.floor((new Date() - new Date(patient.birthDate)) / 31557600000) : 'N/A'} ans
 - Antécédents: ${patient.antecedents_medicaux || 'Aucun'}
 - Allergies: ${patient.allergies || 'Aucune'}
@@ -146,8 +199,7 @@ Format JSON structuré:`;
       });
 
       if (onAnalysisComplete) onAnalysisComplete(analysis);
-    } catch (error) {
-      console.error('AI analysis error:', error);
+    } catch {
       toast.error('Erreur lors de l\'analyse IA du document');
     } finally {
       setIsAnalyzing(false);
@@ -155,6 +207,16 @@ Format JSON structuré:`;
   };
 
   const applyToPatientRecord = async () => {
+    const suggested = analysisResult.suggested_patient_updates || {};
+    const summary = [
+      suggested.add_to_medical_history?.length > 0 && `Antécédents : ${suggested.add_to_medical_history.join(', ')}`,
+      suggested.add_to_current_medications?.length > 0 && `Médicaments : ${suggested.add_to_current_medications.join(', ')}`,
+      suggested.update_allergies?.length > 0 && `Allergies : ${suggested.update_allergies.join(', ')}`
+    ].filter(Boolean);
+    if (summary.length > 0
+      && !confirm(`Ajouter au dossier ces éléments proposés par l'IA ?\n\n${summary.join('\n')}`)) return;
+
+    setIsApplying(true);
     try {
       const updates = {};
 
@@ -169,11 +231,10 @@ Format JSON structuré:`;
 
       // Add medications
       if (analysisResult.suggested_patient_updates?.add_to_current_medications?.length > 0) {
-        const newMeds = analysisResult.suggested_patient_updates.add_to_current_medications.join(', ');
-        const existingMeds = patient.medicaments_actuels || '';
-        updates.medicaments_actuels = existingMeds 
-          ? `${existingMeds}, ${newMeds}` 
-          : newMeds;
+        updates.medicaments_actuels = appendMedications(
+          patient.medicaments_actuels,
+          analysisResult.suggested_patient_updates.add_to_current_medications
+        );
       }
 
       // Update allergies
@@ -187,13 +248,17 @@ Format JSON structuré:`;
 
       if (Object.keys(updates).length > 0) {
         await base44.entities.Patient.update(patient.id, updates);
-        toast.success('Dossier patient mis à jour automatiquement');
+        queryClient.invalidateQueries({ queryKey: ['patient', patient.id] });
+        setIsApplied(true);
+        toast.success('Dossier patient mis à jour');
       } else {
         toast.info('Aucune mise à jour du dossier patient nécessaire');
       }
     } catch (error) {
       console.error('Error updating patient:', error);
       toast.error('Erreur lors de la mise à jour du dossier');
+    } finally {
+      setIsApplying(false);
     }
   };
 
@@ -203,9 +268,18 @@ Format JSON structuré:`;
         <CardTitle className="flex items-center gap-2 text-base">
           <Brain className="w-5 h-5 text-purple-600" />
           Analyse IA du Document
+          {onClose && (
+            <Button variant="ghost" size="sm" className="ml-auto" onClick={onClose}>Fermer</Button>
+          )}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
+        {!analysisResult && (
+          <p className="text-xs text-muted-foreground">
+            Le texte est transmis à un service d'IA après retrait des nom, NISS et coordonnées du patient.
+            Les résultats doivent être vérifiés par le médecin.
+          </p>
+        )}
         {!analysisResult && (
           <Button 
             onClick={analyzeDocument} 
@@ -290,9 +364,10 @@ Format JSON structuré:`;
                 onClick={applyToPatientRecord}
                 variant="outline"
                 className="flex-1"
+                disabled={isApplying || isApplied}
               >
                 <Download className="w-4 h-4 mr-2" />
-                Intégrer au dossier patient
+                {isApplied ? 'Intégré au dossier' : 'Intégrer au dossier patient'}
               </Button>
             </div>
           </div>

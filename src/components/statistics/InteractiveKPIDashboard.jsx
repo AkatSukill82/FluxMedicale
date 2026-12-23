@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import {
@@ -12,9 +11,7 @@ import {
   Calendar,
   Activity,
   BarChart3,
-  PieChart as PieChartIcon,
-  LineChart as LineChartIcon,
-  Maximize2
+  LineChart as LineChartIcon
 } from 'lucide-react';
 import {
   AreaChart,
@@ -38,7 +35,7 @@ import {
   PolarRadiusAxis,
   Radar
 } from 'recharts';
-import { format, subDays, startOfWeek, endOfWeek, eachDayOfInterval } from 'date-fns';
+import { format, subDays, eachDayOfInterval } from 'date-fns';
 import { fr } from 'date-fns/locale';
 
 export default function InteractiveKPIDashboard() {

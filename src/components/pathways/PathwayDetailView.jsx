@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
-  ArrowLeft, Repeat, Clock, User, Calendar
+  ArrowLeft, Repeat, Clock, User
 } from 'lucide-react';
 import { STEP_TYPE_CONFIG, CATEGORY_LABELS } from './PathwayTemplates';
 

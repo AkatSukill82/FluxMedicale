@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -9,7 +9,6 @@ import {
   CreditCard,
   FileText,
   Send,
-  CheckCircle,
   XCircle,
   Clock,
   AlertTriangle,
@@ -17,12 +16,9 @@ import {
   TrendingUp,
   Building2,
   Plus,
-  Settings,
   Loader2,
   RefreshCw
 } from 'lucide-react';
-import { format } from 'date-fns';
-import { fr } from 'date-fns/locale';
 import TiersPayantFacturesList from './TiersPayantFacturesList';
 import TiersPayantLotsList from './TiersPayantLotsList';
 import MutuelleConventionsManager from './MutuelleConventionsManager';
@@ -31,61 +27,49 @@ import CreateTiersPayantModal from './CreateTiersPayantModal';
 import OverdueInvoicesAlert from './OverdueInvoicesAlert';
 import BankReconciliation from './BankReconciliation';
 import MyCareNetPaymentTracker from './MyCareNetPaymentTracker';
-
-const STATUT_CONFIG = {
-  brouillon: { label: 'Brouillon', color: 'bg-slate-100 text-slate-800', icon: FileText },
-  envoyee: { label: 'Envoyée', color: 'bg-blue-100 text-blue-800', icon: Send },
-  acceptee: { label: 'Acceptée', color: 'bg-green-100 text-green-800', icon: CheckCircle },
-  payee: { label: 'Payée', color: 'bg-emerald-100 text-emerald-800', icon: Euro },
-  partielle: { label: 'Paiement partiel', color: 'bg-orange-100 text-orange-800', icon: AlertTriangle },
-  refusee: { label: 'Refusée', color: 'bg-red-100 text-red-800', icon: XCircle },
-  contestee: { label: 'Contestée', color: 'bg-purple-100 text-purple-800', icon: AlertTriangle }
-};
+import TiersPayantDetailModal from './TiersPayantDetailModal';
+import { useBillingAccess } from '@/components/facturation/invoiceUtils';
+import { formatEuros, getReceived, getRemaining, isAwaitingPayment, isLate, todayStr } from './tiersPayantUtils';
 
 export default function TiersPayantDashboard() {
   const [activeTab, setActiveTab] = useState('factures');
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [detailFacture, setDetailFacture] = useState(null);
+  const { canCreate, canEdit } = useBillingAccess();
 
   // Charger les factures TP
-  const { data: factures = [], isLoading: loadingFactures, refetch: refetchFactures } = useQuery({
+  const {
+    data: factures = [], isLoading: loadingFactures, isError: facturesError, refetch: refetchFactures
+  } = useQuery({
     queryKey: ['tiersPayantFactures'],
-    queryFn: () => base44.entities.TiersPayantFacture.list('-date_facturation', 100)
+    queryFn: () => base44.entities.TiersPayantFacture.list('-date_facturation', 1000)
   });
 
   // Charger les lots
-  const { data: lots = [], isLoading: loadingLots } = useQuery({
+  const { data: lots = [] } = useQuery({
     queryKey: ['tiersPayantLots'],
-    queryFn: () => base44.entities.TiersPayantLot.list('-date_creation', 50)
+    queryFn: () => base44.entities.TiersPayantLot.list('-date_creation', 200)
   });
 
-  // Charger les conventions
+  // Charger les conventions actives (clé distincte de la liste complète de l'onglet Conventions)
   const { data: conventions = [] } = useQuery({
-    queryKey: ['mutuelleConventions'],
+    queryKey: ['mutuelleConventions', 'actives'],
     queryFn: () => base44.entities.MutuelleConvention.filter({ actif: true })
   });
 
-  // Alertes impayées >60j
-  const overdueCount = factures.filter(f => {
-    if (!['envoyee', 'acceptee', 'partielle'].includes(f.statut)) return false;
-    if (!f.date_envoi && !f.date_facturation) return false;
-    const refDate = new Date(f.date_envoi || f.date_facturation);
-    const days = Math.floor((new Date() - refDate) / (1000 * 60 * 60 * 24));
-    return days >= 60;
-  }).length;
-
-  // Calculer les statistiques
+  // Calculer les statistiques. « En attente » couvre tout ce que la mutuelle
+  // doit encore : envoyé, accepté, et le solde des paiements partiels.
+  const enAttente = factures.filter(isAwaitingPayment);
+  const moisCourant = todayStr().slice(0, 7);
   const stats = {
-    enAttente: factures.filter(f => f.statut === 'envoyee').length,
-    montantEnAttente: factures.filter(f => f.statut === 'envoyee').reduce((sum, f) => sum + (f.montant_a_recevoir_mutuelle || 0), 0),
+    enAttente: enAttente.length,
+    montantEnAttente: enAttente.reduce((sum, f) => sum + getRemaining(f), 0),
     aEnvoyer: factures.filter(f => f.statut === 'brouillon').length,
     refusees: factures.filter(f => f.statut === 'refusee' || f.statut === 'contestee').length,
-    overdue: overdueCount,
-    payesCeMois: factures.filter(f => {
-      if (f.statut !== 'payee' || !f.date_paiement) return false;
-      const paiementDate = new Date(f.date_paiement);
-      const now = new Date();
-      return paiementDate.getMonth() === now.getMonth() && paiementDate.getFullYear() === now.getFullYear();
-    }).reduce((sum, f) => sum + (f.montant_paye || 0), 0)
+    overdue: factures.filter(isLate).length,
+    payesCeMois: factures
+      .filter(f => ['payee', 'partielle'].includes(f.statut) && f.date_paiement?.startsWith(moisCourant))
+      .reduce((sum, f) => sum + getReceived(f), 0)
   };
 
   if (loadingFactures) {
@@ -96,15 +80,24 @@ export default function TiersPayantDashboard() {
     );
   }
 
+  if (facturesError) {
+    return (
+      <div className="py-12 text-center space-y-3">
+        <p className="text-red-600">Impossible de charger les factures tiers payant.</p>
+        <Button variant="outline" onClick={() => refetchFactures()}>Réessayer</Button>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       {/* En-tête */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2">
+          <h2 className="text-2xl font-bold flex items-center gap-2">
             <CreditCard className="w-7 h-7 text-blue-600" />
             Gestion Tiers Payant
-          </h1>
+          </h2>
           <p className="text-muted-foreground">
             Facturation mutuelles, suivi des paiements et conventions
           </p>
@@ -114,10 +107,12 @@ export default function TiersPayantDashboard() {
             <RefreshCw className="w-4 h-4 mr-2" />
             Actualiser
           </Button>
-          <Button onClick={() => setShowCreateModal(true)}>
-            <Plus className="w-4 h-4 mr-2" />
-            Nouvelle facture TP
-          </Button>
+          {canCreate && (
+            <Button onClick={() => setShowCreateModal(true)}>
+              <Plus className="w-4 h-4 mr-2" />
+              Nouvelle facture TP
+            </Button>
+          )}
         </div>
       </div>
 
@@ -129,7 +124,7 @@ export default function TiersPayantDashboard() {
               <div>
                 <p className="text-sm text-blue-600 font-medium">En attente</p>
                 <p className="text-2xl font-bold text-blue-900">{stats.enAttente}</p>
-                <p className="text-xs text-blue-700">{stats.montantEnAttente.toFixed(2)} €</p>
+                <p className="text-xs text-blue-700">{formatEuros(stats.montantEnAttente)}</p>
               </div>
               <Clock className="w-8 h-8 text-blue-400" />
             </div>
@@ -180,7 +175,7 @@ export default function TiersPayantDashboard() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-emerald-600 font-medium">Reçu ce mois</p>
-                <p className="text-2xl font-bold text-emerald-900">{stats.payesCeMois.toFixed(2)} €</p>
+                <p className="text-2xl font-bold text-emerald-900">{formatEuros(stats.payesCeMois)}</p>
                 <p className="text-xs text-emerald-700">paiements mutuelles</p>
               </div>
               <TrendingUp className="w-8 h-8 text-emerald-400" />
@@ -190,11 +185,11 @@ export default function TiersPayantDashboard() {
       </div>
 
       {/* Overdue alert banner — always visible if there are overdue invoices */}
-      <OverdueInvoicesAlert factures={factures} onSelectFacture={(f) => { setActiveTab('factures'); }} />
+      <OverdueInvoicesAlert factures={factures} onSelectFacture={setDetailFacture} canEdit={canEdit} />
 
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="flex-wrap">
+        <TabsList className="h-auto flex-wrap justify-start">
           <TabsTrigger value="factures" className="gap-2">
             <FileText className="w-4 h-4" />
             Factures TP
@@ -206,10 +201,12 @@ export default function TiersPayantDashboard() {
             <Send className="w-4 h-4" />
             Suivi MyCareNet
           </TabsTrigger>
-          <TabsTrigger value="reconciliation" className="gap-2 relative">
-            <Euro className="w-4 h-4" />
-            Réconciliation
-          </TabsTrigger>
+          {canEdit && (
+            <TabsTrigger value="reconciliation" className="gap-2 relative">
+              <Euro className="w-4 h-4" />
+              Réconciliation
+            </TabsTrigger>
+          )}
           <TabsTrigger value="lots" className="gap-2">
             <FileText className="w-4 h-4" />
             Lots d'envoi
@@ -227,7 +224,6 @@ export default function TiersPayantDashboard() {
         <TabsContent value="factures" className="mt-6">
           <TiersPayantFacturesList 
             factures={factures} 
-            conventions={conventions}
             onRefresh={refetchFactures}
           />
         </TabsContent>
@@ -241,17 +237,26 @@ export default function TiersPayantDashboard() {
         </TabsContent>
 
         <TabsContent value="lots" className="mt-6">
-          <TiersPayantLotsList lots={lots} />
+          <TiersPayantLotsList lots={lots} factures={factures} />
         </TabsContent>
 
         <TabsContent value="conventions" className="mt-6">
-          <MutuelleConventionsManager conventions={conventions} />
+          <MutuelleConventionsManager />
         </TabsContent>
 
         <TabsContent value="stats" className="mt-6">
           <TiersPayantStats factures={factures} />
         </TabsContent>
       </Tabs>
+
+      {/* Détail ouvert depuis les alertes de retard */}
+      {detailFacture && (
+        <TiersPayantDetailModal
+          facture={detailFacture}
+          isOpen={!!detailFacture}
+          onClose={() => setDetailFacture(null)}
+        />
+      )}
 
       {/* Modal création */}
       <CreateTiersPayantModal

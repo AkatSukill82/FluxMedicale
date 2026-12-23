@@ -4,17 +4,16 @@ const ThemeContext = createContext();
 
 const ACCESSIBILITY_KEY = 'app-accessibility';
 
+const DEFAULT_ACCESSIBILITY = { fontSize: 'normal', reducedMotion: false, highContrast: false };
+
 export function ThemeProvider({ children }) {
   const [accessibility, setAccessibilityState] = useState(() => {
-    if (typeof window !== 'undefined') {
-      const stored = localStorage.getItem(ACCESSIBILITY_KEY);
-      return stored ? JSON.parse(stored) : {
-        fontSize: 'normal',
-        reducedMotion: false,
-        highContrast: false
-      };
+    // Une valeur illisible bloquait toute l'application au démarrage.
+    try {
+      return { ...DEFAULT_ACCESSIBILITY, ...JSON.parse(localStorage.getItem(ACCESSIBILITY_KEY) || '{}') };
+    } catch {
+      return DEFAULT_ACCESSIBILITY;
     }
-    return { fontSize: 'normal', reducedMotion: false, highContrast: false };
   });
 
   const setAccessibility = (newSettings) => {

@@ -16,13 +16,7 @@ import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+
 import {
   User,
   Users,
@@ -34,6 +28,11 @@ import {
   Building2
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { handleError } from '../utils/ErrorHandler';
+import { getPatientDisplayName } from '../agenda/agendaUtils';
+import PatientPicker from '../communication/PatientPicker';
+
+const ROLES = { admin: 'Administrateur', editor: 'Médecin', user: 'Équipe' };
 
 function UserRow({ user, selected, onToggle, getInitials, isCabinetMember = false }) {
   return (
@@ -45,14 +44,14 @@ function UserRow({ user, selected, onToggle, getInitials, isCabinetMember = fals
           : 'hover:bg-slate-50'
       }`}
     >
-      <Checkbox checked={selected} />
+      <Checkbox checked={selected} aria-label={`Sélectionner ${user.full_name || user.email}`} />
       <Avatar className="w-8 h-8">
         <AvatarFallback className={`text-xs ${isCabinetMember ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200'}`}>
-          {getInitials(user.full_name)}
+          {getInitials(user.full_name || user.email)}
         </AvatarFallback>
       </Avatar>
       <div className="flex-1 min-w-0">
-        <p className="font-medium text-sm truncate">{user.full_name}</p>
+        <p className="font-medium text-sm truncate">{user.full_name || user.email}</p>
         <p className="text-xs text-slate-500 truncate">{user.email}</p>
       </div>
       <div className="flex items-center gap-1">
@@ -62,7 +61,7 @@ function UserRow({ user, selected, onToggle, getInitials, isCabinetMember = fals
           </Badge>
         )}
         <Badge variant="outline" className="text-xs">
-          {user.role === 'admin' ? 'Médecin' : 'Staff'}
+          {ROLES[user.role] || ROLES.user}
         </Badge>
       </div>
     </div>
@@ -84,11 +83,13 @@ export default function NewThreadDialog({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedPatient, setSelectedPatient] = useState(patientContext || null);
 
-  const { data: patients = [] } = useQuery({
+
+  const { data: patients = [], isLoading: patientsLoading } = useQuery({
     queryKey: ['patientsForMessaging'],
-    queryFn: () => base44.entities.Patient.list('-created_date', 100),
-    enabled: threadType === 'patient' && !patientContext
+    queryFn: () => base44.entities.Patient.list('-created_date'),
+    enabled: open && threadType === 'patient' && !patientContext
   });
+
 
   const { data: cabinets = [] } = useQuery({
     queryKey: ['cabinetsForMessaging'],
@@ -99,19 +100,17 @@ export default function NewThreadDialog({
     mutationFn: async () => {
       const participants = [currentUser.email, ...selectedUsers];
       
-      let patientName = null;
-      if (threadType === 'patient' && selectedPatient) {
-        const officialName = selectedPatient.name?.find(n => n.use === 'official') || {};
-        patientName = `${(officialName.given || []).join(' ')} ${officialName.family || ''}`.trim();
-      }
+      // Un patient choisi puis abandonné (changement de type) ne doit pas rester lié.
+      const patientLie = threadType === 'patient' ? selectedPatient : null;
 
       const thread = await base44.entities.MessageThread.create({
-        title: title || null,
+        title: (threadType !== 'direct' && title.trim()) || undefined,
         type: threadType,
         participants,
-        patient_id: selectedPatient?.id || null,
-        patient_name: patientName,
+        patient_id: patientLie?.id,
+        patient_name: getPatientDisplayName(patientLie) || undefined,
         is_urgent: isUrgent,
+        is_archived: false, // la liste des conversations filtre sur cette valeur
         last_message_at: new Date().toISOString()
       });
 
@@ -123,13 +122,18 @@ export default function NewThreadDialog({
       resetForm();
       onOpenChange(false);
     },
-    onError: () => {
-      toast.error('Erreur lors de la création');
-    }
+    onError: (error) => handleError(error, 'Création de la conversation')
   });
 
+  const choisirType = (type) => {
+    setThreadType(type);
+    // Une conversation directe n'a qu'un interlocuteur.
+    if (type === 'direct') setSelectedUsers(prev => prev.slice(0, 1));
+  };
+
   const resetForm = () => {
-    setThreadType('direct');
+    setThreadType(patientContext ? 'patient' : 'direct');
+
     setSelectedUsers([]);
     setTitle('');
     setIsUrgent(false);
@@ -141,7 +145,7 @@ export default function NewThreadDialog({
     setSelectedUsers(prev => 
       prev.includes(email) 
         ? prev.filter(e => e !== email)
-        : [...prev, email]
+        : threadType === 'direct' ? [email] : [...prev, email]
     );
   };
 
@@ -153,7 +157,7 @@ export default function NewThreadDialog({
     if (!searchQuery) return true;
     return (
       u.full_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      u.email.toLowerCase().includes(searchQuery.toLowerCase())
+      u.email?.toLowerCase().includes(searchQuery.toLowerCase())
     );
   });
 
@@ -178,7 +182,7 @@ export default function NewThreadDialog({
     return name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
   };
 
-  const canCreate = selectedUsers.length > 0;
+  const canCreate = !!currentUser && selectedUsers.length > 0 && (threadType !== 'patient' || !!selectedPatient);
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) resetForm(); onOpenChange(v); }}>
@@ -194,7 +198,7 @@ export default function NewThreadDialog({
               type="button"
               variant={threadType === 'direct' ? 'default' : 'outline'}
               size="sm"
-              onClick={() => setThreadType('direct')}
+              onClick={() => choisirType('direct')}
               className="flex-1"
             >
               <User className="w-4 h-4 mr-2" /> Direct
@@ -203,7 +207,7 @@ export default function NewThreadDialog({
               type="button"
               variant={threadType === 'group' ? 'default' : 'outline'}
               size="sm"
-              onClick={() => setThreadType('group')}
+              onClick={() => choisirType('group')}
               className="flex-1"
             >
               <Users className="w-4 h-4 mr-2" /> Groupe
@@ -212,7 +216,7 @@ export default function NewThreadDialog({
               type="button"
               variant={threadType === 'patient' ? 'default' : 'outline'}
               size="sm"
-              onClick={() => setThreadType('patient')}
+              onClick={() => choisirType('patient')}
               className="flex-1"
             >
               <UserCircle className="w-4 h-4 mr-2" /> Patient
@@ -222,8 +226,9 @@ export default function NewThreadDialog({
           {/* Titre (pour groupe ou patient) */}
           {(threadType === 'group' || threadType === 'patient') && (
             <div>
-              <Label>Titre de la conversation</Label>
+              <Label htmlFor="thread-title">Titre de la conversation</Label>
               <Input
+                id="thread-title"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Ex: Discussion cas complexe"
@@ -234,26 +239,14 @@ export default function NewThreadDialog({
           {/* Sélection patient */}
           {threadType === 'patient' && !patientContext && (
             <div>
-              <Label>Patient concerné</Label>
-              <Select 
-                value={selectedPatient?.id || ''} 
-                onValueChange={(id) => setSelectedPatient(patients.find(p => p.id === id))}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Sélectionner un patient" />
-                </SelectTrigger>
-                <SelectContent>
-                  {patients.map(patient => {
-                    const name = patient.name?.find(n => n.use === 'official') || {};
-                    const fullName = `${(name.given || []).join(' ')} ${name.family || ''}`.trim();
-                    return (
-                      <SelectItem key={patient.id} value={patient.id}>
-                        {fullName}
-                      </SelectItem>
-                    );
-                  })}
-                </SelectContent>
-              </Select>
+              <Label htmlFor="thread-patient">Patient concerné *</Label>
+              <PatientPicker
+                id="thread-patient"
+                patients={patients}
+                isLoading={patientsLoading}
+                value={selectedPatient?.id}
+                onSelect={setSelectedPatient}
+              />
             </div>
           )}
 
@@ -273,6 +266,7 @@ export default function NewThreadDialog({
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
               <Input
                 placeholder="Rechercher un collègue..."
+                aria-label="Rechercher un collègue"
                 className="pl-9"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -288,7 +282,7 @@ export default function NewThreadDialog({
                 return (
                   <Badge key={email} variant="secondary" className="gap-1">
                     {user?.full_name || email}
-                    <button onClick={() => toggleUser(email)}>
+                    <button type="button" aria-label={`Retirer ${user?.full_name || email}`} onClick={() => toggleUser(email)}>
                       <X className="w-3 h-3 ml-1" />
                     </button>
                   </Badge>
@@ -315,13 +309,15 @@ export default function NewThreadDialog({
                             <Building2 className="w-3.5 h-3.5" />
                             {cabinet.nom}
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => selectAllCabinetMembers(cabinet)}
-                            className="text-xs text-blue-600 hover:text-blue-800 font-medium"
-                          >
-                            Tout sélectionner
-                          </button>
+                          {threadType !== 'direct' && (
+                            <button
+                              type="button"
+                              onClick={() => selectAllCabinetMembers(cabinet)}
+                              className="text-xs text-blue-600 hover:text-blue-800 font-medium"
+                            >
+                              Tout sélectionner
+                            </button>
+                          )}
                         </div>
                         {membersInList.map(user => (
                           <UserRow 
@@ -367,12 +363,12 @@ export default function NewThreadDialog({
               <AlertCircle className="w-4 h-4 text-red-500" />
               <span className="text-sm font-medium">Marquer comme urgent</span>
             </div>
-            <Switch checked={isUrgent} onCheckedChange={setIsUrgent} />
+            <Switch aria-label="Marquer comme urgent" checked={isUrgent} onCheckedChange={setIsUrgent} />
           </div>
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" onClick={() => { resetForm(); onOpenChange(false); }}>
             Annuler
           </Button>
           <Button 

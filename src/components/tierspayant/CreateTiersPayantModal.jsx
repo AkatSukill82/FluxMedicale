@@ -45,28 +45,32 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { generateInvoiceNumber, getPatientName as formatPatientName } from '@/components/facturation/invoiceUtils';
+import { formatEuros, round2, toCents, todayStr } from './tiersPayantUtils';
+
+// Taux par défaut du schéma MutuelleConvention, si la convention n'en précise pas.
+const TAUX = {
+  standard: { champ: 'taux_remboursement_base', defaut: 75 },
+  bim: { champ: 'taux_remboursement_bim', defaut: 90 },
+  omnio: { champ: 'taux_remboursement_omnio', defaut: 85 }
+};
+
+const getPatientName = (patient) => formatPatientName(patient, 'Patient sans nom');
 
 export default function CreateTiersPayantModal({ isOpen, onClose, conventions, onSuccess }) {
   const queryClient = useQueryClient();
-  const [patientSearch, setPatientSearch] = useState('');
+
   const [patientComboOpen, setPatientComboOpen] = useState(false);
   const [selectedPatient, setSelectedPatient] = useState(null);
   const [selectedConvention, setSelectedConvention] = useState(null);
   const [statutAssurabilite, setStatutAssurabilite] = useState('standard');
-  const [dateSoins, setDateSoins] = useState(new Date().toISOString().split('T')[0]);
+  const [dateSoins, setDateSoins] = useState(todayStr);
   const [prestations, setPrestations] = useState([]);
 
   // Charger les patients
   const { data: patients = [] } = useQuery({
-    queryKey: ['patients'],
-    queryFn: () => base44.entities.Patient.list('-created_date', 100)
-  });
-
-  // Charger les factures existantes pour lier
-  const { data: invoices = [] } = useQuery({
-    queryKey: ['invoices', selectedPatient?.id],
-    queryFn: () => base44.entities.Invoice.filter({ patient_id: selectedPatient.id }),
-    enabled: !!selectedPatient?.id
+    queryKey: ['patients', 'facturation'],
+    queryFn: () => base44.entities.Patient.list('-created_date', 1000)
   });
 
   // Charger le médecin connecté
@@ -75,43 +79,52 @@ export default function CreateTiersPayantModal({ isOpen, onClose, conventions, o
     queryFn: () => base44.auth.me()
   });
 
-  // Reset quand le patient change
+  // Formulaire vierge à chaque ouverture
   useEffect(() => {
-    if (selectedPatient) {
-      // Chercher la convention correspondant à la mutuelle du patient
-      const patientMutuelle = selectedPatient.mutuelle;
-      const matchingConvention = conventions.find(c => 
-        c.nom_mutuelle?.toLowerCase().includes(patientMutuelle?.toLowerCase() || '') ||
-        patientMutuelle?.toLowerCase().includes(c.nom_mutuelle?.toLowerCase() || '')
-      );
-      if (matchingConvention) {
-        setSelectedConvention(matchingConvention);
-      }
-    }
-  }, [selectedPatient, conventions]);
+    if (!isOpen) return;
+    setSelectedPatient(null);
+    setSelectedConvention(null);
+    setStatutAssurabilite('standard');
+    setDateSoins(todayStr());
+    setPrestations([]);
+  }, [isOpen]);
 
-  // Calcul des montants
-  const calculerMontants = () => {
-    if (!selectedConvention || prestations.length === 0) {
-      return { total: 0, remboursement: 0, ticketModerateur: 0, supplement: 0 };
-    }
-
-    let taux = selectedConvention.taux_remboursement_base / 100;
-    if (statutAssurabilite === 'bim') {
-      taux = selectedConvention.taux_remboursement_bim / 100;
-    } else if (statutAssurabilite === 'omnio') {
-      taux = selectedConvention.taux_remboursement_omnio / 100;
-    }
-
-    const total = prestations.reduce((sum, p) => sum + (p.honoraire || 0), 0);
-    const remboursement = prestations.reduce((sum, p) => sum + ((p.honoraire || 0) * taux), 0);
-    const ticketModerateur = total - remboursement;
-    const supplement = prestations.reduce((sum, p) => sum + (p.supplement || 0), 0);
-
-    return { total, remboursement, ticketModerateur, supplement };
+  // Proposer la convention de la mutuelle du patient. Sans mutuelle au dossier,
+  // ne rien proposer : la première convention de la liste ne serait pas la bonne.
+  const selectPatient = (patient) => {
+    setSelectedPatient(patient);
+    const mutuelle = patient.mutuelle?.trim().toLowerCase();
+    setSelectedConvention(mutuelle
+      ? conventions.find(c => {
+          const nom = c.nom_mutuelle?.trim().toLowerCase();
+          return nom && (nom.includes(mutuelle) || mutuelle.includes(nom));
+        }) || null
+      : null);
   };
 
-  const montants = calculerMontants();
+  // Calcul des montants : chaque prestation est arrondie au centime, puis
+  // additionnée. Le total est ainsi toujours la somme des lignes affichées.
+  const { champ, defaut } = TAUX[statutAssurabilite];
+  const taux = selectedConvention ? (selectedConvention[champ] ?? defaut) : 0;
+  const prestationsCalculees = prestations.map(p => {
+    const honoraire = toCents(p.honoraire);
+    const remboursement = Math.round((honoraire * taux) / 100);
+    return {
+      code_nomenclature: p.code_nomenclature.trim(),
+      libelle: p.libelle.trim(),
+      honoraire: honoraire / 100,
+      remboursement_inami: remboursement / 100,
+      ticket_moderateur: (honoraire - remboursement) / 100,
+      supplement: round2(p.supplement)
+    };
+  });
+  const somme = (cle) => round2(prestationsCalculees.reduce((sum, p) => sum + p[cle], 0));
+  const montants = {
+    total: somme('honoraire'),
+    remboursement: somme('remboursement_inami'),
+    ticketModerateur: somme('ticket_moderateur'),
+    supplement: somme('supplement')
+  };
 
   // Ajouter une prestation
   const ajouterPrestation = () => {
@@ -121,15 +134,15 @@ export default function CreateTiersPayantModal({ isOpen, onClose, conventions, o
         id: Date.now(),
         code_nomenclature: '',
         libelle: '',
-        honoraire: 0,
-        supplement: 0
+        honoraire: '',
+        supplement: ''
       }
     ]);
   };
 
   const modifierPrestation = (id, field, value) => {
     setPrestations(prestations.map(p => 
-      p.id === id ? { ...p, [field]: field === 'honoraire' || field === 'supplement' ? Number(value) : value } : p
+      p.id === id ? { ...p, [field]: value } : p
     ));
   };
 
@@ -140,36 +153,26 @@ export default function CreateTiersPayantModal({ isOpen, onClose, conventions, o
   // Mutation de création
   const createMutation = useMutation({
     mutationFn: async () => {
-      const patientName = `${selectedPatient.name?.[0]?.given?.[0] || ''} ${selectedPatient.name?.[0]?.family || ''}`.trim();
-      const patientNiss = selectedPatient.identifier?.find(i => 
-        i.system === 'https://www.ehealth.fgov.be/standards/fhir/core/NamingSystem/ssin'
-      )?.value;
+      const patientNiss = selectedPatient.identifier?.find(i => i.system?.includes('ssin'))?.value;
 
       const facture = await base44.entities.TiersPayantFacture.create({
-        numero_facture: `TP-${Date.now()}`,
+        numero_facture: generateInvoiceNumber('TP'),
         patient_id: selectedPatient.id,
-        patient_name: patientName,
-        patient_niss: patientNiss,
+        patient_name: getPatientName(selectedPatient),
+        patient_niss: patientNiss || '',
         mutuelle_code: selectedConvention.code_mutuelle,
         mutuelle_nom: selectedConvention.nom_mutuelle,
-        numero_affiliation: selectedPatient.numero_mutuelle,
+        numero_affiliation: selectedPatient.numero_mutuelle || '',
         statut_assurabilite: statutAssurabilite,
         date_soins: dateSoins,
-        date_facturation: new Date().toISOString().split('T')[0],
-        prestations: prestations.map(p => ({
-          code_nomenclature: p.code_nomenclature,
-          libelle: p.libelle,
-          honoraire: p.honoraire,
-          remboursement_inami: p.honoraire * (selectedConvention[`taux_remboursement_${statutAssurabilite === 'standard' ? 'base' : statutAssurabilite}`] / 100),
-          ticket_moderateur: p.honoraire * (1 - selectedConvention[`taux_remboursement_${statutAssurabilite === 'standard' ? 'base' : statutAssurabilite}`] / 100),
-          supplement: p.supplement || 0
-        })),
+        date_facturation: todayStr(),
+        prestations: prestationsCalculees,
         montant_total_honoraires: montants.total,
         montant_remboursement_inami: montants.remboursement,
         montant_ticket_moderateur: montants.ticketModerateur,
         montant_supplement: montants.supplement,
         montant_a_recevoir_mutuelle: montants.remboursement,
-        montant_patient: montants.ticketModerateur + montants.supplement,
+        montant_patient: round2(montants.ticketModerateur + montants.supplement),
         statut: 'brouillon',
         medecin_email: currentUser?.email
       });
@@ -199,12 +202,17 @@ export default function CreateTiersPayantModal({ isOpen, onClose, conventions, o
       toast.error('Ajoutez au moins une prestation');
       return;
     }
+    if (prestationsCalculees.some(p => !p.code_nomenclature || p.honoraire <= 0 || p.supplement < 0)) {
+      toast.error('Chaque prestation doit avoir un code et un honoraire supérieur à 0');
+      return;
+    }
+    if (!dateSoins) {
+      toast.error('Indiquez la date des soins');
+      return;
+    }
     createMutation.mutate();
   };
 
-  const getPatientName = (patient) => {
-    return `${patient.name?.[0]?.given?.[0] || ''} ${patient.name?.[0]?.family || ''}`.trim() || 'Patient sans nom';
-  };
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -243,9 +251,9 @@ export default function CreateTiersPayantModal({ isOpen, onClose, conventions, o
                       {patients.map((patient) => (
                         <CommandItem
                           key={patient.id}
-                          value={getPatientName(patient)}
+                          value={`${getPatientName(patient)} ${patient.birthDate || ''} ${patient.id}`}
                           onSelect={() => {
-                            setSelectedPatient(patient);
+                            selectPatient(patient);
                             setPatientComboOpen(false);
                           }}
                         >
@@ -256,6 +264,9 @@ export default function CreateTiersPayantModal({ isOpen, onClose, conventions, o
                             )}
                           />
                           {getPatientName(patient)}
+                          {patient.birthDate && (
+                            <span className="ml-2 text-xs text-muted-foreground">{patient.birthDate}</span>
+                          )}
                           {patient.mutuelle && (
                             <Badge variant="outline" className="ml-auto text-xs">
                               {patient.mutuelle}
@@ -293,6 +304,11 @@ export default function CreateTiersPayantModal({ isOpen, onClose, conventions, o
                   <SelectValue placeholder="Sélectionner..." />
                 </SelectTrigger>
                 <SelectContent>
+                  {conventions.length === 0 && (
+                    <p className="p-3 text-sm text-muted-foreground">
+                      Aucune convention active. Ajoutez-en une dans l'onglet Conventions.
+                    </p>
+                  )}
                   {conventions.map((conv) => (
                     <SelectItem key={conv.id} value={conv.id}>
                       {conv.code_mutuelle} - {conv.nom_mutuelle}
@@ -348,7 +364,7 @@ export default function CreateTiersPayantModal({ isOpen, onClose, conventions, o
               <div className="space-y-2">
                 {prestations.map((prestation) => (
                   <div key={prestation.id} className="flex gap-2 items-start p-2 bg-slate-50 rounded">
-                    <div className="flex-1 grid grid-cols-4 gap-2">
+                    <div className="flex-1 grid grid-cols-2 md:grid-cols-5 gap-2">
                       <Input
                         placeholder="Code"
                         value={prestation.code_nomenclature}
@@ -363,10 +379,22 @@ export default function CreateTiersPayantModal({ isOpen, onClose, conventions, o
                       />
                       <Input
                         type="number"
-                        placeholder="Honoraire"
-                        value={prestation.honoraire || ''}
+                        placeholder="Honoraire (€)"
+                        aria-label="Honoraire (€)"
+                        value={prestation.honoraire}
                         onChange={(e) => modifierPrestation(prestation.id, 'honoraire', e.target.value)}
                         className="text-sm"
+                        min="0"
+                        step="0.01"
+                      />
+                      <Input
+                        type="number"
+                        placeholder="Supplément (€)"
+                        aria-label="Supplément (€), à charge du patient"
+                        value={prestation.supplement}
+                        onChange={(e) => modifierPrestation(prestation.id, 'supplement', e.target.value)}
+                        className="text-sm"
+                        min="0"
                         step="0.01"
                       />
                     </div>
@@ -374,6 +402,7 @@ export default function CreateTiersPayantModal({ isOpen, onClose, conventions, o
                       variant="ghost"
                       size="icon"
                       className="text-red-600"
+                      aria-label="Retirer la prestation"
                       onClick={() => supprimerPrestation(prestation.id)}
                     >
                       <Trash2 className="w-4 h-4" />
@@ -390,15 +419,15 @@ export default function CreateTiersPayantModal({ isOpen, onClose, conventions, o
               <h4 className="font-semibold text-blue-900 mb-3">Récapitulatif</h4>
               <div className="grid grid-cols-2 gap-2 text-sm">
                 <div>Total honoraires:</div>
-                <div className="text-right font-medium">{montants.total.toFixed(2)} €</div>
-                <div>Remboursement INAMI ({statutAssurabilite}):</div>
-                <div className="text-right font-medium text-green-700">{montants.remboursement.toFixed(2)} €</div>
+                <div className="text-right font-medium">{formatEuros(montants.total)}</div>
+                <div>Remboursement INAMI ({taux}%):</div>
+                <div className="text-right font-medium text-green-700">{formatEuros(montants.remboursement)}</div>
                 <div>Ticket modérateur:</div>
-                <div className="text-right">{montants.ticketModerateur.toFixed(2)} €</div>
+                <div className="text-right">{formatEuros(montants.ticketModerateur)}</div>
                 <div className="border-t pt-2 font-semibold">À recevoir de la mutuelle:</div>
-                <div className="border-t pt-2 text-right font-bold text-blue-700">{montants.remboursement.toFixed(2)} €</div>
+                <div className="border-t pt-2 text-right font-bold text-blue-700">{formatEuros(montants.remboursement)}</div>
                 <div className="font-semibold">Part patient:</div>
-                <div className="text-right font-bold">{(montants.ticketModerateur + montants.supplement).toFixed(2)} €</div>
+                <div className="text-right font-bold">{formatEuros(montants.ticketModerateur + montants.supplement)}</div>
               </div>
             </div>
           )}

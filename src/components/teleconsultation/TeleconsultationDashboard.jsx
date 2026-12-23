@@ -15,11 +15,9 @@ import {
   CheckCircle2,
   XCircle,
   Search,
-  ExternalLink,
   Loader2
 } from 'lucide-react';
-import { format, isToday, isFuture, isPast, differenceInMinutes } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { format, isToday, isFuture, differenceInMinutes } from 'date-fns';
 import { Link } from 'react-router-dom';
 import { createPageUrl } from '@/utils';
 import TeleconsultationScheduler from './TeleconsultationScheduler';

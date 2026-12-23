@@ -1,10 +1,9 @@
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Mail,
   MessageSquare,
@@ -14,7 +13,6 @@ import {
   XCircle,
   AlertCircle,
   History,
-  Plus,
   Calendar,
   FileText,
   Pill,
@@ -23,8 +21,8 @@ import {
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
-import { toast } from 'sonner';
 import SendMessageModal from './SendMessageModal';
+import { getPatientDisplayName } from '../agenda/agendaUtils';
 
 const CATEGORY_CONFIG = {
   rappel_rdv: { label: 'Rappel RDV', icon: Calendar, color: 'bg-blue-100 text-blue-800' },
@@ -49,7 +47,7 @@ export default function PatientCommunicationPanel({ patient }) {
   const [presetCategory, setPresetCategory] = useState(null);
 
   // Récupérer l'historique des communications
-  const { data: communications = [], isLoading } = useQuery({
+  const { data: communications = [], isLoading, isError } = useQuery({
     queryKey: ['communications', patient.id],
     queryFn: () => base44.entities.PatientCommunication.filter(
       { patient_id: patient.id },
@@ -61,7 +59,7 @@ export default function PatientCommunicationPanel({ patient }) {
   // Extraire les coordonnées du patient
   const patientEmail = patient.telecom?.find(t => t.system === 'email')?.value;
   const patientPhone = patient.telecom?.find(t => t.system === 'phone')?.value;
-  const patientName = patient.name?.[0]?.given?.[0] + ' ' + (patient.name?.[0]?.family || '');
+  const patientName = getPatientDisplayName(patient) || 'Patient';
 
   const emailCount = communications.filter(c => c.type === 'email').length;
   const smsCount = communications.filter(c => c.type === 'sms').length;
@@ -176,9 +174,13 @@ export default function PatientCommunicationPanel({ patient }) {
             </div>
           </div>
 
-          {communications.length === 0 ? (
+          {isError ? (
+            <p role="alert" className="text-sm text-red-600 text-center py-4">
+              L'historique n'a pas pu être chargé.
+            </p>
+          ) : communications.length === 0 ? (
             <p className="text-sm text-muted-foreground italic text-center py-4">
-              Aucune communication envoyée
+              Aucune communication enregistrée
             </p>
           ) : (
             <div className="space-y-2 max-h-64 overflow-y-auto">
@@ -214,12 +216,14 @@ export default function PatientCommunicationPanel({ patient }) {
                           </Badge>
                           <Badge className={`text-xs ${statusConfig.color}`}>
                             <StatusIcon className="w-3 h-3 mr-1" />
-                            {statusConfig.label}
+                            {comm.type === 'sms' && statusConfig === STATUS_CONFIG.pending ? 'Non envoyé' : statusConfig.label}
                           </Badge>
                         </div>
                       </div>
                       <div className="text-xs text-muted-foreground whitespace-nowrap">
-                        {comm.sent_at ? format(new Date(comm.sent_at), 'dd/MM HH:mm', { locale: fr }) : '-'}
+                        {comm.sent_at || comm.created_date
+                          ? format(new Date(comm.sent_at || comm.created_date), 'dd/MM HH:mm', { locale: fr })
+                          : '-'}
                       </div>
                     </div>
                     {comm.status === 'failed' && comm.error_message && (

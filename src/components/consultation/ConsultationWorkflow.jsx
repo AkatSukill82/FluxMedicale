@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { format } from 'date-fns';
 import { base44 } from '@/api/base44Client';
 import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -8,18 +9,15 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Checkbox } from '@/components/ui/checkbox';
 import { 
   Stethoscope, 
   FileText, 
-  Pill, 
   Euro, 
   CheckCircle, 
   ArrowRight, 
   ArrowLeft,
   Clock,
-  AlertCircle,
   Save,
   X,
   Pencil,
@@ -27,9 +25,6 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import NomenSearch from '../nomenclature/NomenSearch';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { recipE } from '@/functions/recipE';
-import InvoiceReceipt from '../facturation/InvoiceReceipt';
 import ETarification from '../facturation/ETarification';
 import PayconiqQR from '../facturation/PayconiqQR';
 import MemoCodeSelector from '../facturation/MemoCodeSelector';
@@ -44,11 +39,23 @@ import AIConsultationAssistant from './AIConsultationAssistant';
 import ProtocolSelector from '../protocols/ProtocolSelector';
 import ProtocolViewer from '../protocols/ProtocolViewer';
 import CarePlanStep from './CarePlanStep';
-import { useRef } from 'react';
-import ReactDOM from 'react-dom';
 import useConsultationDraft from './useConsultationDraft';
 import DraftRecoveryBanner from './DraftRecoveryBanner';
 import { searchICPC2, ICPC2_CHAPTERS } from '@/lib/icpc2Data';
+import { isSimulated } from '@/lib/integrationStatus';
+import { printHtml } from '@/lib/printHtml';
+import { confirmPrescriptionSafety } from '../prescriptions/drugSafety';
+import { usePrescriptionSafety } from '../prescriptions/usePatientSafetyData';
+import { generateInvoiceNumber } from '../facturation/invoiceUtils';
+import { buildCertificatePdf, CERTIFICATE_LABELS } from './certificatePdf';
+import { receiptHtml } from './receiptHtml';
+import {
+  consultationPayload,
+  invoiceTotals,
+  lineAmount,
+  prescriptionMedications,
+  vitalSignsPayload,
+} from './consultationPayload';
 
 // Étapes du workflow
 const STEPS = [
@@ -59,7 +66,17 @@ const STEPS = [
   { id: 'resume', label: 'Résumé', icon: CheckCircle }
 ];
 
-export default function ConsultationWorkflow({ patient, isOpen, onClose }) {
+/**
+ * L'assistant est démonté à la fermeture : la consultation suivante repart d'une
+ * saisie vide. Il restait auparavant monté avec les données de la précédente,
+ * qu'un second « Enregistrer » dupliquait.
+ */
+export default function ConsultationWorkflow({ isOpen, ...props }) {
+  if (!isOpen) return null;
+  return <ConsultationDialog key={props.patient?.id} isOpen {...props} />;
+}
+
+function ConsultationDialog({ patient, isOpen, onClose }) {
   const queryClient = useQueryClient();
   const [currentStep, setCurrentStep] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
@@ -111,7 +128,6 @@ export default function ConsultationWorkflow({ patient, isOpen, onClose }) {
   const [diagnosisCodes, setDiagnosisCodes] = useState([]);
   const [attachedImages, setAttachedImages] = useState([]);
   const [showTemplates, setShowTemplates] = useState(false);
-  const [showVoiceDictation, setShowVoiceDictation] = useState(false);
   const [activeVoiceField, setActiveVoiceField] = useState(null);
   const [showReportGenerator, setShowReportGenerator] = useState(false);
   const [showAIAssistant, setShowAIAssistant] = useState(false);
@@ -139,10 +155,16 @@ export default function ConsultationWorkflow({ patient, isOpen, onClose }) {
   const [paymentMethod, setPaymentMethod] = useState('CARD');
   const [showPayconiq, setShowPayconiq] = useState(false);
   const [invoiceType, setInvoiceType] = useState('EFACT');
-  const receiptRef = useRef(null);
+  const [paymentReference] = useState(() => Date.now().toString().slice(-10));
+
+  const prescriptionSafety = usePrescriptionSafety(patient, selectedMedications);
+
+  // Enregistrements déjà créés. Si une étape échoue, le nouvel essai reprend où
+  // il s'est arrêté au lieu de créer une seconde consultation.
+  const saved = useRef({ lines: new Set() });
 
   // Auto-save draft
-  const { hasDraft, draftData, saveDraft, clearDraft, dismissDraft } = useConsultationDraft(patient?.id);
+  const { hasDraft, draftData, saveDraft, flushDraft, clearDraft, dismissDraft } = useConsultationDraft(patient?.id);
 
   const restoreDraft = () => {
     if (!draftData) return;
@@ -152,6 +174,7 @@ export default function ConsultationWorkflow({ patient, isOpen, onClose }) {
     if (draftData.selectedMedications) setSelectedMedications(draftData.selectedMedications);
     if (draftData.carePlanData) setCarePlanData(draftData.carePlanData);
     if (draftData.selectedCodes) setSelectedCodes(draftData.selectedCodes);
+    if (draftData.attachedImages) setAttachedImages(draftData.attachedImages);
     if (typeof draftData.currentStep === 'number') setCurrentStep(draftData.currentStep);
     dismissDraft();
     toast.success('Brouillon restauré');
@@ -169,9 +192,15 @@ export default function ConsultationWorkflow({ patient, isOpen, onClose }) {
       selectedMedications,
       carePlanData,
       selectedCodes,
+      attachedImages,
       currentStep
     });
-  }, [consultationData, vitalSigns, diagnosisCodes, selectedMedications, carePlanData, selectedCodes, currentStep, isOpen, patient?.id]);
+  }, [consultationData, vitalSigns, diagnosisCodes, selectedMedications, carePlanData, selectedCodes, attachedImages, currentStep, isOpen, patient?.id, saveDraft]);
+
+  const handleClose = () => {
+    flushDraft();
+    onClose();
+  };
 
   // Charger les infos du médecin pour savoir s'il est conventionné
   const { data: currentUser } = useQuery({
@@ -191,225 +220,221 @@ export default function ConsultationWorkflow({ patient, isOpen, onClose }) {
     return patient?.identifier?.find(id => id.system?.includes('ssin'))?.value || '';
   };
 
+  const officialName = patient?.name?.find(n => n.use === 'official') || patient?.name?.[0];
+  const patientName = [...(officialName?.given || []), officialName?.family].filter(Boolean).join(' ') || 'Patient';
+
+  /** Renvoie l'étape à corriger et le message, ou null si tout est complet. */
+  const findProblem = () => {
+    if (!consultationData.motif.trim()) return { step: 0, message: 'Le motif de consultation est requis' };
+    const incomplete = selectedMedications.find(m => !m.frequency?.trim());
+    if (incomplete) return { step: 2, message: `Indiquez la posologie de ${incomplete.product_name}` };
+    if (carePlanData.certificate_type === 'arret_travail') {
+      const start = carePlanData.cert_start_date || format(new Date(), 'yyyy-MM-dd');
+      if (!carePlanData.cert_end_date) return { step: 2, message: 'Indiquez la date de fin de l\'arrêt de travail' };
+      if (carePlanData.cert_end_date < start) return { step: 2, message: 'L\'arrêt de travail se termine avant de commencer' };
+    }
+    if (carePlanData.certificate_type === 'personnalise' && !carePlanData.certificate_notes?.trim()) {
+      return { step: 2, message: 'Rédigez le contenu du certificat personnalisé' };
+    }
+    return null;
+  };
+
+  const handleSave = () => {
+    const problem = findProblem();
+    if (problem) {
+      toast.error(problem.message);
+      setCurrentStep(problem.step);
+      return;
+    }
+    if (selectedMedications.length > 0 && !saved.current.prescription
+      && !confirmPrescriptionSafety(prescriptionSafety.safety, prescriptionSafety)) return;
+    saveMutation.mutate();
+  };
+
   const saveMutation = useMutation({
     mutationFn: async () => {
       setIsSaving(true);
-      const currentUser = await base44.auth.me();
-      let invoice = null;
-      
-      // Construire les notes de traitement complètes
-      const treatmentParts = [];
-      if (selectedMedications.length > 0) {
-        treatmentParts.push('PRESCRIPTIONS:\n' + selectedMedications.map(m => `• ${m.product_name} - ${m.dosage_prescribed} - ${m.frequency} - ${m.duration}`).join('\n'));
-      }
-      if (carePlanData.non_drug_treatment) {
-        treatmentParts.push('TRAITEMENT NON-MÉDICAMENTEUX:\n' + carePlanData.non_drug_treatment);
-      }
-      if (carePlanData.lab_orders) {
-        treatmentParts.push('EXAMENS COMPLÉMENTAIRES:\n' + carePlanData.lab_orders);
-      }
-      if (carePlanData.certificate_type) {
-        treatmentParts.push(`CERTIFICAT: ${carePlanData.certificate_type}${carePlanData.certificate_notes ? '\n' + carePlanData.certificate_notes : ''}`);
-      }
-      if (carePlanData.followup_delay || carePlanData.followup_notes) {
-        treatmentParts.push(`SUIVI: ${carePlanData.followup_delay || ''}${carePlanData.followup_notes ? '\n' + carePlanData.followup_notes : ''}`);
-      }
-      if (carePlanData.referral_specialty || carePlanData.referral_notes) {
-        treatmentParts.push(`RÉFÉRÉ: ${carePlanData.referral_specialty || 'Spécialiste'}${carePlanData.referral_notes ? '\n' + carePlanData.referral_notes : ''}`);
-      }
+      const doctor = await base44.auth.me();
+      const done = saved.current;
+      const now = new Date();
+      done.at ??= now.toISOString();
+      const today = format(now, 'yyyy-MM-dd');
 
-      // 1. Créer la consultation
-      const consultation = await base44.entities.Consultation.create({
-        patient_id: patient.id,
-        medecin_email: currentUser.email,
-        date_consultation: new Date().toISOString(),
-        motif: consultationData.motif,
-        anamnese: consultationData.anamnese,
-        examen_clinique: consultationData.examen_clinique,
-        diagnostic: consultationData.diagnostic,
-        prescriptions: treatmentParts.join('\n\n') || consultationData.traitement,
-        statut: 'Completee'
+      // 1. Consultation. Un nouvel essai met à jour celle déjà créée, pour ne pas
+      //    perdre une correction faite entre-temps.
+      const consultation = consultationPayload({
+        data: consultationData,
+        diagnosisCodes,
+        images: attachedImages,
+        medications: selectedMedications,
+        carePlan: carePlanData,
+        patientId: patient.id,
+        doctorEmail: doctor.email,
+        at: done.at,
       });
-
-      // Sauvegarder les constantes vitales si renseignées
-      if (Object.values(vitalSigns).some(v => v !== '' && v !== 0)) {
-        await base44.entities.VitalSigns.create({
-          patient_id: patient.id,
-          consultation_id: consultation.id,
-          date_mesure: new Date().toISOString(),
-          tension_systolique: vitalSigns.systolic ? parseInt(vitalSigns.systolic) : null,
-          tension_diastolique: vitalSigns.diastolic ? parseInt(vitalSigns.diastolic) : null,
-          frequence_cardiaque: vitalSigns.heart_rate ? parseInt(vitalSigns.heart_rate) : null,
-          temperature: vitalSigns.temperature ? parseFloat(vitalSigns.temperature) : null,
-          saturation_o2: vitalSigns.spo2 ? parseInt(vitalSigns.spo2) : null,
-          frequence_respiratoire: vitalSigns.respiratory_rate ? parseInt(vitalSigns.respiratory_rate) : null,
-          poids: vitalSigns.weight ? parseFloat(vitalSigns.weight) : null,
-          taille: vitalSigns.height ? parseInt(vitalSigns.height) : null,
-          score_douleur: vitalSigns.pain_score || null,
-          glycemie: vitalSigns.glycemia ? parseInt(vitalSigns.glycemia) : null,
-          notes: vitalSigns.notes || null
-        });
+      if (done.consultationId) {
+        await base44.entities.Consultation.update(done.consultationId, consultation);
+      } else {
+        done.consultationId = (await base44.entities.Consultation.create(consultation)).id;
       }
 
-      // 2. Créer le certificat si demandé
-      if (carePlanData.certificate_type) {
+      // 2. Constantes vitales
+      const vitals = vitalSignsPayload(vitalSigns, {
+        patientId: patient.id,
+        consultationId: done.consultationId,
+        measuredBy: doctor.email,
+        at: done.at,
+      });
+      if (vitals && !done.vitals) {
+        await base44.entities.VitalSigns.create(vitals);
+        done.vitals = true;
+      }
+
+      // 3. Certificat : un vrai PDF à imprimer et signer, classé dans le dossier
+      if (carePlanData.certificate_type && !done.certificate) {
+        const type = carePlanData.certificate_type;
+        const file = buildCertificatePdf({
+          type,
+          startDate: carePlanData.cert_start_date || today,
+          endDate: carePlanData.cert_end_date,
+          notes: carePlanData.certificate_notes,
+          patientName,
+          birthDate: patient.birthDate,
+          doctor,
+        });
+        const { file_url } = await base44.integrations.Core.UploadFile({ file });
         await base44.entities.PatientDocument.create({
           patient_id: patient.id,
-          file_url: '',
-          file_name: `Certificat - ${carePlanData.certificate_type}`,
+          consultation_id: done.consultationId,
+          file_url,
+          file_name: file.name,
+          file_type: file.type,
+          file_size: file.size,
           document_type: 'certificat',
-          title: `Certificat: ${carePlanData.certificate_type}`,
+          title: CERTIFICATE_LABELS[type] || 'Certificat médical',
           description: carePlanData.certificate_notes || '',
-          document_date: new Date().toISOString().split('T')[0],
-          medecin_email: currentUser.email
+          document_date: today,
+          medecin_email: doctor.email,
         });
+        done.certificate = true;
       }
 
-      // 3. Créer la prescription si médicaments
-      if (selectedMedications.length > 0) {
-        const patientNiss = getNISS(patient);
-        const medicamentsData = selectedMedications.map(m => ({
-          nom_produit: m.product_name,
-          cnk: m.cnk,
-          posologie: `${m.dosage_prescribed} - ${m.frequency}`,
-          duree_traitement: m.duration,
-          quantite: 1,
-          instructions: m.instructions || ''
-        }));
-
-        // Créer la prescription localement (Recip-e sera appelé si NISS disponible)
-        await base44.entities.Prescription.create({
-          patient_id: patient.id,
-          medecin_email: currentUser.email,
-          date_prescription: new Date().toISOString(),
-          medicaments: medicamentsData,
-          statut_recip_e: patientNiss ? 'Envoyé' : 'Brouillon',
-          recip_e_rid: patientNiss ? `BE${Date.now().toString(36).toUpperCase()}` : null
-        });
-
-        // Si NISS disponible, tenter l'envoi Recip-e (en mode silencieux si erreur)
-        if (patientNiss) {
-          try {
-            await recipE({
-              action: 'create_prescription',
-              patient_id: patient.id,
-              patient_niss: patientNiss,
-              medications: selectedMedications.map(m => ({
-                product_name: m.product_name,
-                cnk: m.cnk,
-                substance_name: m.substance_name,
-                posology: `${m.dosage_prescribed} - ${m.frequency}`,
-                duration: m.duration,
-                quantity: 1,
-                instructions: m.instructions || ''
-              })),
-              prescriber_nihii: currentUser.numero_inami,
-              validity_days: 3
-            });
-          } catch (recipEError) {
-            console.warn('Recip-e non disponible, prescription sauvegardée localement:', recipEError);
-          }
-        }
-      }
-
-      // 4. Créer la facture si codes INAMI
-      if (selectedCodes.length > 0) {
-        const totalHonorarium = selectedCodes.reduce((sum, code) => {
-          const amount = isConventionne 
-            ? (code.original_honorarium || code.honorarium || 0) 
-            : (code.is_custom_price ? (code.custom_honorarium || 0) : (code.honorarium || 0));
-          return sum + amount;
-        }, 0);
-        const totalReimbursed = selectedCodes.reduce((sum, code) => sum + (code.reimbursed || 0), 0);
-        
-        // Calcul part patient selon le type de facturation
-        let totalPatientShare, totalInsuranceShare;
-        if (invoiceType === 'EFACT') {
-          totalInsuranceShare = totalReimbursed;
-          totalPatientShare = totalHonorarium - totalReimbursed;
+      // 4. Prescription, créée une seule fois. Quand Recip-e sera connecté, la
+      //    fonction serveur enverra ET enregistrera l'ordonnance.
+      if (selectedMedications.length > 0 && !done.prescription) {
+        const medicaments = prescriptionMedications(selectedMedications);
+        const niss = getNISS(patient);
+        if (niss && !isSimulated('recipE')) {
+          await base44.functions.invoke('recipE', {
+            action: 'create_prescription',
+            patient_id: patient.id,
+            patient_niss: niss,
+            medications: medicaments.map((m) => ({
+              product_name: m.nom_produit,
+              cnk: m.cnk,
+              posology: m.posologie,
+              duration: m.duree_traitement,
+              quantity: m.quantite,
+              instructions: m.instructions,
+            })),
+          });
         } else {
-          totalInsuranceShare = 0;
-          totalPatientShare = totalHonorarium;
+          await base44.entities.Prescription.create({
+            patient_id: patient.id,
+            medecin_email: doctor.email,
+            date_prescription: done.at,
+            medicaments,
+            statut_recip_e: 'Brouillon',
+          });
         }
+        done.prescription = true;
+      }
 
-        const patientName = patient?.name?.[0] 
-          ? `${(patient.name[0].given || []).join(' ')} ${patient.name[0].family}`
-          : 'Patient';
-
-        // Générer numéro de facture
-        const now = new Date();
-        const dateStr = now.toISOString().slice(0, 10).replace(/-/g, '');
-        const seq = now.getTime().toString().slice(-4);
-        const invoiceNumber = `FA-${dateStr}-${seq}`;
-
-        // Construire les lignes embarquées
-        const invoiceLines = selectedCodes.map((code, i) => {
-          const lineAmount = isConventionne 
-            ? (code.original_honorarium || code.honorarium || 0) 
-            : (code.is_custom_price ? (code.custom_honorarium || 0) : (code.honorarium || 0));
-          return {
+      // 5. Facture et lignes
+      if (selectedCodes.length > 0) {
+        const totals = invoiceTotals(selectedCodes, { conventioned: isConventionne, type: invoiceType });
+        const [insurance] = await base44.entities.Assurabilite
+          .filter({ patient_id: patient.id }, '-last_checked_at', 1)
+          .catch(() => []);
+        const invoice = {
+          patient_id: patient.id,
+          patient_name: patientName,
+          provider_id: doctor.email,
+          type: invoiceType,
+          payment_method: paymentMethod,
+          status: invoiceType === 'EFACT' ? 'PENDING' : 'NOT_SENT',
+          // numero_mutuelle est le numéro d'affiliation, pas le code de l'organisme.
+          oa_code: insurance?.oa_code || '',
+          oa_name: insurance?.oa_name || patient?.mutuelle || '',
+          total_amount: totals.total,
+          patient_contribution: totals.patient,
+          insurance_contribution: totals.insurance,
+          invoice_date: today,
+          ...(paymentMethod === 'PAYCONIQ' ? { payconiq_reference: paymentReference } : {}),
+          invoice_lines: selectedCodes.map((code, i) => ({
             id: `line-${i}`,
             description: code.title_fr,
             nomenclature_code: code.code,
             quantity: 1,
-            unit_price: lineAmount,
-            amount: lineAmount,
+            unit_price: lineAmount(code, isConventionne),
+            amount: lineAmount(code, isConventionne),
             vat_rate: code.is_memo ? (code.vat_rate || 0) : 0,
-            consultation_id: ''
-          };
-        });
+            consultation_id: done.consultationId,
+          })),
+        };
+        if (done.invoice) {
+          await base44.entities.Invoice.update(done.invoice.id, invoice);
+          done.invoice = { ...done.invoice, ...invoice };
+        } else {
+          done.invoice = await base44.entities.Invoice.create({
+            invoice_number: generateInvoiceNumber('FA'),
+            ...invoice,
+          });
+        }
 
-        invoice = await base44.entities.Invoice.create({
-          invoice_number: invoiceNumber,
-          patient_id: patient.id,
-          patient_name: patientName,
-          provider_id: currentUser.email,
-          type: invoiceType,
-          payment_method: paymentMethod,
-          status: invoiceType === 'PAPER' ? 'NOT_SENT' : invoiceType === 'EFACT' ? 'PENDING' : 'NOT_SENT',
-          oa_code: patient?.numero_mutuelle || '',
-          oa_name: patient?.mutuelle || '',
-          total_amount: totalHonorarium,
-          patient_contribution: totalPatientShare,
-          insurance_contribution: totalInsuranceShare,
-          invoice_date: now.toISOString().split('T')[0],
-          invoice_lines: invoiceLines,
-          created_by: currentUser.email
-        });
-
-        // Créer aussi les lignes séparées pour tracking détaillé
         for (const code of selectedCodes) {
-          const lineAmount = isConventionne 
-            ? (code.original_honorarium || code.honorarium || 0) 
-            : (code.is_custom_price ? (code.custom_honorarium || 0) : (code.honorarium || 0));
+          if (done.lines.has(code.id)) continue;
           await base44.entities.InvoiceLine.create({
-            invoice_id: invoice.id,
+            invoice_id: done.invoice.id,
             nomenclature_code: code.code,
             nomenclature_label: code.title_fr,
             quantity: 1,
-            unit_price: lineAmount,
-            amount: lineAmount,
-            date_prestation: now.toISOString().split('T')[0],
-            is_convention_price: isConventionne
+            unit_price: lineAmount(code, isConventionne),
+            amount: lineAmount(code, isConventionne),
+            date_prestation: today,
           });
+          done.lines.add(code.id);
         }
       }
 
-      return { consultation, invoice, invoiceLines: selectedCodes };
+      return { invoice: done.invoice, doctor };
     },
     onSuccess: (result) => {
       clearDraft(); // Remove draft on successful save
-      queryClient.invalidateQueries({ queryKey: ['consultations'] });
-      queryClient.invalidateQueries({ queryKey: ['prescriptions'] });
-      queryClient.invalidateQueries({ queryKey: ['invoices'] });
-      toast.success('Consultation enregistrée avec succès');
-      if (printInvoice && selectedCodes.length > 0 && result?.invoice) {
-        printReceipt(result.invoice, result.invoiceLines);
+      // La consultation touche presque toutes les listes du dossier et de la
+      // facturation : tout est rafraîchi.
+      queryClient.invalidateQueries();
+      toast.success('Consultation enregistrée', selectedMedications.length > 0 && isSimulated('recipE')
+        ? { description: 'Recip-e n\'est pas connecté : remettez l\'ordonnance papier au patient.' }
+        : undefined);
+      if (printInvoice && result.invoice) {
+        printHtml(receiptHtml({
+          invoice: result.invoice,
+          codes: selectedCodes,
+          conventioned: isConventionne,
+          doctor: result.doctor,
+          patientName,
+          niss: getNISS(patient),
+        }));
       }
       onClose();
     },
     onError: (error) => {
-      toast.error('Erreur lors de l\'enregistrement');
+      toast.error('L\'enregistrement n\'est pas complet', {
+        description: saved.current.consultationId
+          ? 'La consultation est enregistrée, mais pas toute la suite. Cliquez à nouveau sur Enregistrer : rien ne sera créé en double.'
+          : 'Rien n\'a été enregistré. Votre saisie est conservée, réessayez.',
+      });
       console.error(error);
     },
     onSettled: () => {
@@ -436,166 +461,17 @@ export default function ConsultationWorkflow({ patient, isOpen, onClose }) {
     }
   };
 
-  // Fonction pour imprimer uniquement le reçu
-  const printReceipt = (invoice, lines) => {
-    const printWindow = window.open('', '_blank', 'width=600,height=800');
-    if (!printWindow) {
-      toast.error('Impossible d\'ouvrir la fenêtre d\'impression');
-      return;
-    }
-
-    const patientName = patient?.name?.[0] 
-      ? `${patient.name[0].given?.join(' ')} ${patient.name[0].family}` 
-      : 'Patient';
-    const patientNiss = patient?.identifier?.find(id => id.system?.includes('ssin'))?.value || '';
-    const maskedNiss = patientNiss ? `***.**.***.${patientNiss.slice(-2)}` : 'N/A';
-
-    const formatAmount = (cents) => {
-      if (!cents && cents !== 0) return '0,00 €';
-      return `${(cents / 100).toFixed(2).replace('.', ',')} €`;
-    };
-
-    const invoiceDate = invoice?.invoice_date 
-      ? new Date(invoice.invoice_date).toLocaleDateString('fr-BE')
-      : new Date().toLocaleDateString('fr-BE');
-
-    const linesHtml = lines.map(line => `
-      <tr>
-        <td style="padding: 8px; border-bottom: 1px solid #ddd; font-family: monospace;">${line.code || ''}</td>
-        <td style="padding: 8px; border-bottom: 1px solid #ddd;">${line.title_fr || ''}</td>
-        <td style="padding: 8px; border-bottom: 1px solid #ddd; text-align: right;">${formatAmount(line.is_custom_price ? line.custom_honorarium : line.honorarium)}</td>
-      </tr>
-    `).join('');
-
-    const totalAmount = lines.reduce((sum, code) => {
-      const amount = isConventionne 
-        ? (code.original_honorarium || code.honorarium || 0) 
-        : (code.is_custom_price ? (code.custom_honorarium || 0) : (code.honorarium || 0));
-      return sum + amount;
-    }, 0);
-    const totalReimbursed = lines.reduce((sum, code) => sum + (code.reimbursed || 0), 0);
-    const patientShare = totalAmount - totalReimbursed;
-
-    printWindow.document.write(`
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <meta charset="UTF-8">
-        <title>Reçu</title>
-        <style>
-          * { margin: 0; padding: 0; box-sizing: border-box; }
-          body { 
-            font-family: Arial, sans-serif; 
-            padding: 20mm;
-            font-size: 11pt;
-            color: #000;
-          }
-          .header { text-align: center; border-bottom: 2px solid #000; padding-bottom: 15px; margin-bottom: 20px; }
-          .header h1 { font-size: 16pt; text-transform: uppercase; margin-bottom: 5px; }
-          .header p { font-size: 10pt; margin: 2px 0; }
-          .title { text-align: center; margin-bottom: 20px; }
-          .title h2 { font-size: 14pt; text-transform: uppercase; letter-spacing: 2px; }
-          .info-box { border: 1px solid #000; padding: 10px; margin-bottom: 15px; }
-          .info-box p { margin: 3px 0; }
-          table { width: 100%; border-collapse: collapse; margin: 15px 0; }
-          th { text-align: left; padding: 8px; border-bottom: 2px solid #000; font-size: 10pt; }
-          th:last-child { text-align: right; }
-          .totals { border-top: 2px solid #000; padding-top: 15px; margin-top: 15px; }
-          .totals .row { display: flex; justify-content: space-between; margin: 5px 0; }
-          .totals .total { font-size: 14pt; font-weight: bold; border-top: 1px solid #000; padding-top: 10px; margin-top: 10px; }
-          .footer { margin-top: 30px; padding-top: 15px; border-top: 1px solid #999; text-align: center; font-size: 9pt; color: #666; }
-          @media print {
-            body { padding: 10mm; }
-          }
-        </style>
-      </head>
-      <body>
-        <div class="header">
-          <h1>${currentUser?.full_name || 'Dr.'}</h1>
-          <p>Médecin généraliste</p>
-          ${currentUser?.numero_inami ? `<p style="font-family: monospace;">N° INAMI: ${currentUser.numero_inami}</p>` : ''}
-        </div>
-
-        <div class="title">
-          <h2>Reçu de paiement</h2>
-          <p>Date: ${invoiceDate}</p>
-          <p style="font-family: monospace;">N° ${invoice?.id?.slice(0, 8).toUpperCase() || '---'}</p>
-        </div>
-
-        <div class="info-box">
-          <p><strong>Patient:</strong> ${patientName}</p>
-          <p><strong>NISS:</strong> ${maskedNiss}</p>
-        </div>
-
-        <div style="margin-bottom: 15px;">
-          <p><strong>Type:</strong> ${invoice?.type === 'EATTEST' ? 'eAttest' : invoice?.type === 'EFACT' ? 'eFact' : 'Papier'}</p>
-          <p><strong>Paiement:</strong> ${
-            invoice?.payment_method === 'CARD' ? 'Carte bancaire' :
-            invoice?.payment_method === 'CASH' ? 'Espèces' :
-            invoice?.payment_method === 'BANK' ? 'Virement' :
-            invoice?.payment_method === 'PAYCONIQ' ? 'Payconiq / QR' : 'N/A'
-          }</p>
-        </div>
-
-        <table>
-          <thead>
-            <tr>
-              <th>Code INAMI</th>
-              <th>Description</th>
-              <th style="text-align: right;">Montant</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${linesHtml}
-          </tbody>
-        </table>
-
-        <div class="totals">
-          <div class="row">
-            <span>Honoraires totaux:</span>
-            <span>${formatAmount(totalAmount)}</span>
-          </div>
-          <div class="row">
-            <span>Part mutuelle:</span>
-            <span>${formatAmount(totalReimbursed)}</span>
-          </div>
-          <div class="row total">
-            <span>Montant payé par le patient:</span>
-            <span>${formatAmount(patientShare)}</span>
-          </div>
-        </div>
-
-        <div class="footer">
-          <p>Merci de votre confiance</p>
-          <p>Conservez ce reçu pour vos remboursements</p>
-        </div>
-      </body>
-      </html>
-    `);
-
-    printWindow.document.close();
-    printWindow.focus();
-    setTimeout(() => {
-      printWindow.print();
-      printWindow.close();
-    }, 250);
-  };
-
   const formatAmount = (cents) => {
     if (!cents) return '0,00 €';
     return `${(cents / 100).toFixed(2).replace('.', ',')} €`;
   };
 
-  const totalFacturation = selectedCodes.reduce((sum, code) => {
-    const amount = isConventionne 
-      ? (code.original_honorarium || code.honorarium || 0) 
-      : (code.is_custom_price ? (code.custom_honorarium || 0) : (code.honorarium || 0));
-    return sum + amount;
-  }, 0);
+  const totals = invoiceTotals(selectedCodes, { conventioned: isConventionne, type: invoiceType });
+  const totalFacturation = totals.total;
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-6xl max-h-[95vh] p-0 gap-0">
+    <Dialog open={isOpen} onOpenChange={(open) => { if (!open && !isSaving) handleClose(); }}>
+      <DialogContent className="max-w-6xl max-h-[95vh] p-0 gap-0" onInteractOutside={(e) => e.preventDefault()}>
         <DialogHeader className="px-6 pt-6 pb-4 border-b bg-gradient-to-r from-blue-50 to-indigo-50">
           <div className="flex items-center justify-between">
             <div>
@@ -603,12 +479,9 @@ export default function ConsultationWorkflow({ patient, isOpen, onClose }) {
                 Nouvelle Consultation
               </DialogTitle>
               <p className="text-sm text-blue-700 mt-1">
-                {patient?.name?.[0] ? `${patient.name[0].given?.join(' ')} ${patient.name[0].family}` : 'Patient'}
+                {patientName}
               </p>
             </div>
-            <Button variant="ghost" size="icon" onClick={onClose}>
-              <X className="w-5 h-5" />
-            </Button>
           </div>
         </DialogHeader>
 
@@ -660,7 +533,7 @@ export default function ConsultationWorkflow({ patient, isOpen, onClose }) {
         </div>
 
         {/* Contenu */}
-        <ScrollArea className="flex-1 px-6 py-6" style={{ maxHeight: 'calc(95vh - 280px)' }}>
+        <div className="overflow-y-auto px-6 py-6" style={{ maxHeight: 'calc(95vh - 280px)' }}>
           {/* Étape 1: Motif */}
           {currentStep === 0 && (
             <div className="space-y-6 max-w-3xl mx-auto">
@@ -762,13 +635,15 @@ export default function ConsultationWorkflow({ patient, isOpen, onClose }) {
 
               {/* Dictée vocale */}
               <VoiceDictation
-                targetField={activeVoiceField || 'Anamnèse'}
+                targetField={activeVoiceField === 'examen' ? 'Examen clinique' : 'Anamnèse'}
                 onTranscript={(text) => {
-                  if (activeVoiceField === 'examen') {
-                    setConsultationData({...consultationData, examen_clinique: consultationData.examen_clinique + '\n' + text});
-                  } else {
-                    setConsultationData({...consultationData, anamnese: consultationData.anamnese + '\n' + text});
-                  }
+                  // La transcription arrive après coup : on complète le texte actuel,
+                  // pas celui du début de l'enregistrement.
+                  const field = activeVoiceField === 'examen' ? 'examen_clinique' : 'anamnese';
+                  setConsultationData(prev => ({
+                    ...prev,
+                    [field]: [prev[field], text].filter(Boolean).join('\n'),
+                  }));
                 }}
               />
 
@@ -843,6 +718,19 @@ export default function ConsultationWorkflow({ patient, isOpen, onClose }) {
 
           {/* Étape 3: Plan de soins */}
           {currentStep === 2 && (
+            <div className="space-y-6">
+            <div className="max-w-4xl mx-auto">
+              <Label htmlFor="consultation-traitement" className="text-sm font-semibold mb-2 block">
+                Traitement et conseils (texte libre)
+              </Label>
+              <Textarea
+                id="consultation-traitement"
+                value={consultationData.traitement}
+                onChange={(e) => setConsultationData(prev => ({ ...prev, traitement: e.target.value }))}
+                placeholder="Conduite à tenir, conseils remis au patient…"
+                className="h-24"
+              />
+            </div>
             <CarePlanStep
               patient={patient}
               consultationData={consultationData}
@@ -850,7 +738,9 @@ export default function ConsultationWorkflow({ patient, isOpen, onClose }) {
               setSelectedMedications={setSelectedMedications}
               carePlanData={carePlanData}
               setCarePlanData={setCarePlanData}
+              prescriptionSafety={prescriptionSafety}
             />
+            </div>
           )}
 
           {/* Étape 4: Facturation */}
@@ -944,15 +834,22 @@ export default function ConsultationWorkflow({ patient, isOpen, onClose }) {
               {selectedCodes.filter(c => !c.is_memo).length > 0 && (
                 <ETarification
                   patient={patient}
-                  codes={selectedCodes.filter(c => !c.is_memo)}
+                  // Toujours calculé depuis le tarif de départ : relancer le calcul
+                  // cumulait les suppléments.
+                  codes={selectedCodes.filter(c => !c.is_memo).map(c => ({ ...c, ...c.etar_base }))}
                   isConventionne={isConventionne}
                   onTariffResult={(results) => {
                     setSelectedCodes(prev => prev.map(code => {
                       if (code.is_memo) return code;
                       const tariff = results.find(r => r.code_id === code.id);
-                      if (tariff && tariff.changed) {
+                      if (tariff && (tariff.changed || code.etar_base)) {
                         return {
                           ...code,
+                          etar_base: code.etar_base || {
+                            honorarium: code.honorarium,
+                            original_honorarium: code.original_honorarium,
+                            reimbursed: code.reimbursed,
+                          },
                           honorarium: tariff.tarif_honoraire,
                           original_honorarium: tariff.tarif_honoraire,
                           reimbursed: tariff.tarif_remboursement,
@@ -1094,6 +991,10 @@ export default function ConsultationWorkflow({ patient, isOpen, onClose }) {
                       </div>
                       <span className="text-2xl font-bold text-blue-900">{formatAmount(totalFacturation)}</span>
                     </div>
+                    <p className="text-sm text-blue-800 mt-2">
+                      À charge du patient : <strong>{formatAmount(totals.patient)}</strong>
+                      {totals.insurance > 0 && <> · mutuelle : <strong>{formatAmount(totals.insurance)}</strong></>}
+                    </p>
                   </Card>
                 </div>
               )}
@@ -1127,9 +1028,9 @@ export default function ConsultationWorkflow({ patient, isOpen, onClose }) {
                   {/* Payconiq QR display */}
                   {showPayconiq && (
                     <PayconiqQR
-                      amount={totalFacturation}
-                      patientName={patient?.name?.[0] ? `${patient.name[0].given?.join(' ')} ${patient.name[0].family}` : ''}
-                      invoiceRef={Date.now().toString().slice(-10)}
+                      amount={totals.patient}
+                      patientName={patientName}
+                      invoiceRef={paymentReference}
                       doctorIBAN={currentUser?.iban || ''}
                       doctorName={currentUser?.full_name || 'Dr.'}
                       onPaymentConfirmed={() => {
@@ -1163,8 +1064,8 @@ export default function ConsultationWorkflow({ patient, isOpen, onClose }) {
                     <CheckCircle className="w-10 h-10 text-white" />
                   </div>
                   <div>
-                    <h2 className="text-2xl font-bold text-green-900">Consultation complète</h2>
-                    <p className="text-green-700">Vérifiez les informations avant de sauvegarder</p>
+                    <h2 className="text-2xl font-bold text-green-900">Résumé de la consultation</h2>
+                    <p className="text-green-700">Vérifiez les informations avant d'enregistrer</p>
                   </div>
                 </div>
               </Card>
@@ -1193,7 +1094,7 @@ export default function ConsultationWorkflow({ patient, isOpen, onClose }) {
               </Card>
 
               {/* Plan de soins */}
-              {(selectedMedications.length > 0 || carePlanData.non_drug_treatment || carePlanData.lab_orders || carePlanData.certificate_type || carePlanData.followup_notes || carePlanData.followup_delay || carePlanData.referral_notes) && (
+              {(selectedMedications.length > 0 || consultationData.traitement || carePlanData.non_drug_treatment || carePlanData.lab_orders || carePlanData.certificate_type || carePlanData.followup_notes || carePlanData.followup_delay || carePlanData.referral_notes) && (
                 <Card className="p-6">
                   <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
                     <FileText className="w-5 h-5" />
@@ -1211,6 +1112,12 @@ export default function ConsultationWorkflow({ patient, isOpen, onClose }) {
                             </p>
                           </div>
                         ))}
+                      </div>
+                    )}
+                    {consultationData.traitement && (
+                      <div>
+                        <p className="font-semibold text-sm text-slate-600 mb-1">Traitement et conseils</p>
+                        <p className="text-sm whitespace-pre-wrap bg-slate-50 p-3 rounded-lg">{consultationData.traitement}</p>
                       </div>
                     )}
                     {carePlanData.non_drug_treatment && (
@@ -1260,7 +1167,7 @@ export default function ConsultationWorkflow({ patient, isOpen, onClose }) {
                           <Badge variant="outline" className="mr-2">{code.code}</Badge>
                           <span className="font-medium">{code.title_fr}</span>
                         </div>
-                        <span className="font-bold">{formatAmount(code.honorarium)}</span>
+                        <span className="font-bold">{formatAmount(lineAmount(code, isConventionne))}</span>
                       </div>
                     ))}
                     <div className="flex justify-between items-center p-4 bg-blue-100 rounded-lg border-2 border-blue-300">
@@ -1272,7 +1179,7 @@ export default function ConsultationWorkflow({ patient, isOpen, onClose }) {
               )}
             </div>
           )}
-        </ScrollArea>
+        </div>
 
         {/* Footer avec navigation */}
         <div className="px-6 py-4 border-t bg-slate-50 flex items-center justify-between">
@@ -1319,7 +1226,7 @@ export default function ConsultationWorkflow({ patient, isOpen, onClose }) {
           ) : (
             <Button
               size="lg"
-              onClick={() => saveMutation.mutate()}
+              onClick={handleSave}
               disabled={isSaving}
               className="text-base h-12 min-w-32 bg-green-600 hover:bg-green-700"
             >
@@ -1372,7 +1279,7 @@ export default function ConsultationWorkflow({ patient, isOpen, onClose }) {
           patient={patient}
           currentData={consultationData}
           onApply={(field, value) => {
-            setConsultationData({...consultationData, [field]: value});
+            setConsultationData(prev => ({ ...prev, [field]: value }));
           }}
         />
       )}
@@ -1412,14 +1319,15 @@ export default function ConsultationWorkflow({ patient, isOpen, onClose }) {
           isOpen={showTemplates}
           onClose={() => setShowTemplates(false)}
           onSelectTemplate={(template) => {
-            setConsultationData({
-              ...consultationData,
-              motif: template.content.motif || consultationData.motif,
-              anamnese: template.content.anamnese || consultationData.anamnese,
-              examen_clinique: template.content.examen_clinique || consultationData.examen_clinique,
-              diagnostic: template.content.diagnostic || consultationData.diagnostic,
-              traitement: template.content.prescriptions || consultationData.traitement
-            });
+            const content = template.content || {};
+            setConsultationData(prev => ({
+              ...prev,
+              motif: content.motif || prev.motif,
+              anamnese: content.anamnese || prev.anamnese,
+              examen_clinique: content.examen_clinique || prev.examen_clinique,
+              diagnostic: content.diagnostic || prev.diagnostic,
+              traitement: content.prescriptions || prev.traitement
+            }));
           }}
         />
       )}

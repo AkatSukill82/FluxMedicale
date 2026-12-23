@@ -15,11 +15,19 @@ import {
 } from '@/components/ui/popover';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { format, formatDistanceToNow } from 'date-fns';
+import { formatDistanceToNow, isValid } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { useNavigate } from 'react-router-dom';
 import { createPageUrl } from '@/utils';
 import { cn } from '@/lib/utils';
+import { toast } from 'sonner';
+
+const depuis = (valeur) => {
+  const date = new Date(valeur || NaN);
+  return isValid(date) ? formatDistanceToNow(date, { addSuffix: true, locale: fr }) : '';
+};
+
+const signalerErreur = () => toast.error("La notification n'a pas pu être mise à jour.");
 
 const NOTIFICATION_CONFIG = {
   liaison_request: { icon: Users, color: 'blue', label: 'Liaison' },
@@ -88,7 +96,7 @@ export default function NotificationBell() {
     if (!user?.email) return;
     
     const unsubscribe = base44.entities.Notification.subscribe((event) => {
-      if (event.type === 'create' && event.data.recipient_email === user.email) {
+      if (event.type === 'create' && event.data?.recipient_email === user.email) {
         queryClient.invalidateQueries({ queryKey: ['notifications'] });
         // Jouer un son pour les notifications urgentes
         if (event.data.priority === 'urgent' || event.data.priority === 'high') {
@@ -116,12 +124,14 @@ export default function NotificationBell() {
       const unread = notifications.filter(n => !n.read);
       await Promise.all(unread.map(n => base44.entities.Notification.update(n.id, { read: true })));
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] })
+    onError: signalerErreur,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['notifications'] })
   });
 
   const archiveMutation = useMutation({
     mutationFn: (notificationId) => base44.entities.Notification.update(notificationId, { archived: true }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] })
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+    onError: signalerErreur
   });
 
   const markActionCompletedMutation = useMutation({
@@ -129,15 +139,17 @@ export default function NotificationBell() {
       action_completed: true, 
       action_required: false 
     }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] })
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+    onError: signalerErreur
   });
 
   const handleNotificationClick = (notification) => {
     if (!notification.read) {
       markAsReadMutation.mutate(notification.id);
     }
-    if (notification.link) {
-      navigate(createPageUrl(notification.link));
+    // Lien interne uniquement, avec ou sans barre initiale.
+    if (notification.link && !/^([a-z]+:|\/\/)/i.test(notification.link)) {
+      navigate(createPageUrl(notification.link.replace(/^\//, '')));
     }
     setIsOpen(false);
   };
@@ -156,7 +168,12 @@ export default function NotificationBell() {
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" className="relative">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="relative"
+          aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} non lue(s)` : 'Notifications'}
+        >
           <Bell className={cn("w-5 h-5", urgentCount > 0 && "text-red-500")} />
           {unreadCount > 0 && (
             <Badge 
@@ -185,6 +202,7 @@ export default function NotificationBell() {
                 size="sm" 
                 className="text-xs h-7"
                 onClick={() => markAllAsReadMutation.mutate()}
+                disabled={markAllAsReadMutation.isPending}
               >
                 <Check className="w-3 h-3 mr-1" />
                 Tout lu
@@ -226,7 +244,18 @@ export default function NotificationBell() {
                         PRIORITY_STYLES[notification.priority]
                       )}
                     >
-                      <div className="flex gap-3" onClick={() => handleNotificationClick(notification)}>
+                      <div
+                        className="flex gap-3"
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => handleNotificationClick(notification)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            handleNotificationClick(notification);
+                          }
+                        }}
+                      >
                         <div className={cn("w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0", colorClass.bg)}>
                           <Icon className={cn("w-4 h-4", colorClass.text)} />
                         </div>
@@ -244,7 +273,7 @@ export default function NotificationBell() {
                           </p>
                           <div className="flex items-center justify-between mt-1">
                             <p className="text-[10px] text-gray-400">
-                              {formatDistanceToNow(new Date(notification.created_date), { addSuffix: true, locale: fr })}
+                              {depuis(notification.created_date)}
                             </p>
                             {notification.action_required && !notification.action_completed && (
                               <Badge variant="outline" className="text-[10px] border-orange-300 text-orange-600">
@@ -259,7 +288,7 @@ export default function NotificationBell() {
                       </div>
                       
                       {/* Actions rapides */}
-                      <div className="flex gap-1 mt-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                      <div className="flex gap-1 mt-2 md:opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
                         {notification.action_required && !notification.action_completed && (
                           <Button
                             variant="ghost"
@@ -295,9 +324,7 @@ export default function NotificationBell() {
           </TabsContent>
         </Tabs>
 
-        <div className="p-2 border-t bg-slate-50">
-          
-        </div>
+
       </PopoverContent>
     </Popover>
   );

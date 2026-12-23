@@ -11,142 +11,11 @@ import {
   Info,
   X,
   Plus,
-  Search,
   Shield,
   Pill,
-  Trash2,
-  CheckCircle
+  Trash2
 } from 'lucide-react';
-
-// Base d'interactions médicamenteuses étendue
-const INTERACTIONS_DB = [
-  // Anticoagulants
-  { drugs: ['warfarine', 'aspirine'], severity: 'high', desc: 'Risque hémorragique majeur', action: 'Éviter ou surveillance INR étroite' },
-  { drugs: ['warfarine', 'ibuprofène'], severity: 'high', desc: 'Risque hémorragique par les AINS', action: 'Préférer paracétamol' },
-  { drugs: ['warfarine', 'paracétamol'], severity: 'low', desc: 'Légère augmentation INR possible', action: 'Surveillance si usage prolongé' },
-  { drugs: ['rivaroxaban', 'aspirine'], severity: 'medium', desc: 'Augmentation risque saignement', action: 'Évaluer bénéfice/risque' },
-  { drugs: ['apixaban', 'aspirine'], severity: 'medium', desc: 'Augmentation risque saignement', action: 'Évaluer bénéfice/risque' },
-  
-  // Cardiovasculaire
-  { drugs: ['digoxine', 'amiodarone'], severity: 'high', desc: 'Toxicité digoxine augmentée', action: 'Réduire dose digoxine 50%' },
-  { drugs: ['bêtabloquant', 'vérapamil'], severity: 'critical', desc: 'Bradycardie sévère, BAV', action: 'Association contre-indiquée' },
-  { drugs: ['bisoprolol', 'vérapamil'], severity: 'critical', desc: 'Bradycardie sévère, BAV', action: 'Association contre-indiquée' },
-  { drugs: ['iec', 'potassium'], severity: 'medium', desc: 'Risque hyperkaliémie', action: 'Surveillance kaliémie' },
-  { drugs: ['lisinopril', 'potassium'], severity: 'medium', desc: 'Risque hyperkaliémie', action: 'Surveillance kaliémie' },
-  { drugs: ['iec', 'ibuprofène'], severity: 'medium', desc: 'Diminution effet antihypertenseur, risque IRA', action: 'Surveillance TA et fonction rénale' },
-  { drugs: ['statine', 'fibrate'], severity: 'medium', desc: 'Risque rhabdomyolyse', action: 'Surveillance CPK' },
-  { drugs: ['simvastatine', 'amiodarone'], severity: 'high', desc: 'Risque myopathie', action: 'Limiter simva à 20mg/j' },
-  
-  // Psychotropes
-  { drugs: ['isrs', 'imao'], severity: 'critical', desc: 'Syndrome sérotoninergique fatal', action: 'CI absolue, délai 14j' },
-  { drugs: ['sertraline', 'imao'], severity: 'critical', desc: 'Syndrome sérotoninergique fatal', action: 'CI absolue, délai 14j' },
-  { drugs: ['isrs', 'tramadol'], severity: 'medium', desc: 'Risque syndrome sérotoninergique', action: 'Surveillance clinique' },
-  { drugs: ['sertraline', 'tramadol'], severity: 'medium', desc: 'Risque syndrome sérotoninergique', action: 'Surveillance clinique' },
-  { drugs: ['benzodiazépine', 'opioïde'], severity: 'high', desc: 'Dépression respiratoire', action: 'Éviter ou réduire doses' },
-  { drugs: ['alprazolam', 'tramadol'], severity: 'high', desc: 'Dépression respiratoire', action: 'Éviter ou réduire doses' },
-  { drugs: ['lithium', 'ibuprofène'], severity: 'high', desc: 'Toxicité lithium', action: 'Éviter AINS' },
-  { drugs: ['lithium', 'diurétique'], severity: 'high', desc: 'Toxicité lithium', action: 'Surveillance lithiémie' },
-  
-  // Antibiotiques
-  { drugs: ['fluoroquinolone', 'corticoïde'], severity: 'medium', desc: 'Risque tendinopathie', action: 'Info patient' },
-  { drugs: ['ciprofloxacine', 'prednisone'], severity: 'medium', desc: 'Risque tendinopathie', action: 'Info patient' },
-  { drugs: ['macrolide', 'statine'], severity: 'medium', desc: 'Risque rhabdomyolyse', action: 'Préférer azithromycine' },
-  { drugs: ['clarithromycine', 'simvastatine'], severity: 'high', desc: 'Risque myopathie sévère', action: 'Suspendre statine' },
-  { drugs: ['métronidazole', 'alcool'], severity: 'high', desc: 'Effet antabuse', action: 'Éviter alcool' },
-  
-  // Antidiabétiques
-  { drugs: ['metformine', 'iode'], severity: 'high', desc: 'Acidose lactique', action: 'Arrêt 48h avant/après contraste' },
-  { drugs: ['sulfamide', 'fluconazole'], severity: 'medium', desc: 'Hypoglycémie', action: 'Surveillance glycémie' },
-  
-  // Autres
-  { drugs: ['allopurinol', 'azathioprine'], severity: 'critical', desc: 'Toxicité hémato majeure', action: 'Réduire azathio 75%' },
-  { drugs: ['méthotrexate', 'ibuprofène'], severity: 'high', desc: 'Toxicité MTX', action: 'Éviter AINS' },
-];
-
-// Mapping substances
-const SUBSTANCE_MAP = {
-  'paracétamol': ['paracetamol', 'dafalgan', 'doliprane', 'efferalgan'],
-  'ibuprofène': ['ibuprofen', 'advil', 'nurofen', 'brufen'],
-  'aspirine': ['aspégic', 'aspirin', 'cardioaspirine'],
-  'warfarine': ['coumadine', 'marevan'],
-  'rivaroxaban': ['xarelto'],
-  'apixaban': ['eliquis'],
-  'digoxine': ['lanoxin'],
-  'amiodarone': ['cordarone'],
-  'bêtabloquant': ['bisoprolol', 'métoprolol', 'aténolol', 'propranolol'],
-  'bisoprolol': ['concor', 'emcor'],
-  'vérapamil': ['isoptine', 'verapamil'],
-  'iec': ['lisinopril', 'ramipril', 'énalapril', 'périndopril', 'captopril'],
-  'lisinopril': ['zestril', 'lisinopril'],
-  'statine': ['simvastatine', 'atorvastatine', 'rosuvastatine', 'pravastatine'],
-  'simvastatine': ['zocor'],
-  'fibrate': ['fénofibrate', 'gemfibrozil'],
-  'isrs': ['sertraline', 'fluoxétine', 'paroxétine', 'escitalopram', 'citalopram'],
-  'sertraline': ['zoloft'],
-  'benzodiazépine': ['alprazolam', 'diazépam', 'lorazépam', 'bromazépam'],
-  'alprazolam': ['xanax'],
-  'opioïde': ['morphine', 'oxycodone', 'fentanyl', 'codéine'],
-  'tramadol': ['contramal', 'topalgic'],
-  'lithium': ['téralithe'],
-  'diurétique': ['furosémide', 'hydrochlorothiazide', 'spironolactone'],
-  'fluoroquinolone': ['ciprofloxacine', 'lévofloxacine', 'ofloxacine'],
-  'ciprofloxacine': ['ciflox'],
-  'macrolide': ['clarithromycine', 'érythromycine', 'azithromycine'],
-  'clarithromycine': ['zeclar'],
-  'corticoïde': ['prednisone', 'prednisolone', 'méthylprednisolone', 'dexaméthasone'],
-  'prednisone': ['cortancyl'],
-  'metformine': ['glucophage', 'stagid'],
-  'sulfamide': ['glibenclamide', 'gliclazide', 'glimépiride'],
-  'fluconazole': ['triflucan'],
-  'allopurinol': ['zyloric'],
-  'azathioprine': ['imurel'],
-  'méthotrexate': ['novatrex', 'metoject'],
-  'métronidazole': ['flagyl'],
-  'potassium': ['diffu-k', 'kaleorid'],
-};
-
-const normalizeSubstance = (name) => {
-  const lower = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  
-  for (const [key, aliases] of Object.entries(SUBSTANCE_MAP)) {
-    if (key.toLowerCase() === lower || aliases.some(a => lower.includes(a.toLowerCase()))) {
-      return key;
-    }
-  }
-  return lower;
-};
-
-const findInteractions = (drugs) => {
-  const normalized = drugs.map(d => ({
-    original: d,
-    normalized: normalizeSubstance(d.substance || d.product_name)
-  }));
-
-  const found = [];
-  
-  for (let i = 0; i < normalized.length; i++) {
-    for (let j = i + 1; j < normalized.length; j++) {
-      const drug1 = normalized[i].normalized;
-      const drug2 = normalized[j].normalized;
-      
-      for (const interaction of INTERACTIONS_DB) {
-        const [d1, d2] = interaction.drugs;
-        if ((drug1.includes(d1) || d1.includes(drug1) || drug1 === d1) &&
-            (drug2.includes(d2) || d2.includes(drug2) || drug2 === d2) ||
-            (drug1.includes(d2) || d2.includes(drug1) || drug1 === d2) &&
-            (drug2.includes(d1) || d1.includes(drug2) || drug2 === d1)) {
-          found.push({
-            ...interaction,
-            drug1Name: normalized[i].original.product_name || normalized[i].original,
-            drug2Name: normalized[j].original.product_name || normalized[j].original
-          });
-        }
-      }
-    }
-  }
-  
-  return found;
-};
+import { checkPrescriptionSafety } from '../prescriptions/drugSafety';
 
 const SEVERITY_CONFIG = {
   critical: { label: 'Contre-indication', color: 'bg-red-600', icon: AlertCircle, bgColor: 'bg-red-50', borderColor: 'border-red-500' },
@@ -156,20 +25,32 @@ const SEVERITY_CONFIG = {
 };
 
 export default function DrugInteractionPanel({ drugs, onRemoveDrug, onClear, onAddDrug }) {
-  const [searchQuery, setSearchQuery] = useState('');
+  const [customName, setCustomName] = useState('');
 
-  const interactions = useMemo(() => findInteractions(drugs), [drugs]);
-  
+  // Mêmes règles que les écrans de prescription
+  const { interactions, duplicates, unknownDrugs } = useMemo(
+    () => checkPrescriptionSafety({ prescribed: drugs }),
+    [drugs]
+  );
+
+  const addCustomDrug = (e) => {
+    e.preventDefault();
+    const name = customName.trim();
+    if (!name) return;
+    onAddDrug({ product_name: name });
+    setCustomName('');
+  };
+
   const hasCritical = interactions.some(i => i.severity === 'critical');
   const hasHigh = interactions.some(i => i.severity === 'high');
 
   const quickAddDrugs = [
-    { product_name: 'Paracétamol', substance: 'Paracétamol', cnk: 'quick1' },
-    { product_name: 'Ibuprofène', substance: 'Ibuprofène', cnk: 'quick2' },
-    { product_name: 'Aspirine', substance: 'Aspirine', cnk: 'quick3' },
-    { product_name: 'Warfarine', substance: 'Warfarine', cnk: 'quick4' },
-    { product_name: 'Metformine', substance: 'Metformine', cnk: 'quick5' },
-  ];
+    { product_name: 'Paracétamol', substance: 'Paracétamol' },
+    { product_name: 'Ibuprofène', substance: 'Ibuprofène' },
+    { product_name: 'Aspirine', substance: 'Aspirine' },
+    { product_name: 'Warfarine', substance: 'Warfarine' },
+    { product_name: 'Metformine', substance: 'Metformine' },
+  ].filter(quick => !drugs.some(d => d.product_name === quick.product_name));
 
   return (
     <div className="space-y-4">
@@ -200,6 +81,8 @@ export default function DrugInteractionPanel({ drugs, onRemoveDrug, onClear, onA
                 >
                   {drug.product_name}
                   <button
+                    type="button"
+                    aria-label={`Retirer ${drug.product_name}`}
                     className="ml-2 hover:text-red-600"
                     onClick={() => onRemoveDrug(drug)}
                   >
@@ -209,23 +92,33 @@ export default function DrugInteractionPanel({ drugs, onRemoveDrug, onClear, onA
               ))}
             </div>
           ) : (
-            <div className="text-center py-6 text-slate-500">
-              <p className="mb-4">Ajoutez des médicaments pour vérifier les interactions</p>
-              <div className="flex flex-wrap justify-center gap-2">
-                {quickAddDrugs.map((drug) => (
-                  <Button
-                    key={drug.cnk}
-                    variant="outline"
-                    size="sm"
-                    onClick={() => onAddDrug(drug)}
-                  >
-                    <Plus className="w-3 h-3 mr-1" />
-                    {drug.product_name}
-                  </Button>
-                ))}
-              </div>
-            </div>
+            <p className="text-center py-4 text-slate-500">Ajoutez des médicaments pour vérifier les interactions</p>
           )}
+          <form onSubmit={addCustomDrug} className="flex gap-2 mt-4">
+            <Input
+              aria-label="Nom du médicament à vérifier"
+              placeholder="Nom ou substance…"
+              value={customName}
+              onChange={(e) => setCustomName(e.target.value)}
+            />
+            <Button type="submit" variant="outline" disabled={!customName.trim()}>
+              <Plus className="w-4 h-4 mr-1" />
+              Ajouter
+            </Button>
+          </form>
+          <div className="flex flex-wrap gap-2 mt-3">
+            {quickAddDrugs.map((drug) => (
+              <Button
+                key={drug.product_name}
+                variant="outline"
+                size="sm"
+                onClick={() => onAddDrug(drug)}
+              >
+                <Plus className="w-3 h-3 mr-1" />
+                {drug.product_name}
+              </Button>
+            ))}
+          </div>
         </CardContent>
       </Card>
 
@@ -238,17 +131,33 @@ export default function DrugInteractionPanel({ drugs, onRemoveDrug, onClear, onA
           </CardTitle>
         </CardHeader>
         <CardContent>
+          {drugs.length >= 2 && unknownDrugs.length > 0 && (
+            <Alert className="mb-3 border-orange-400 bg-orange-50">
+              <AlertTriangle className="w-5 h-5 text-orange-600" />
+              <AlertTitle className="text-orange-900">Vérification incomplète</AlertTitle>
+              <AlertDescription className="text-orange-800">
+                Non reconnu{unknownDrugs.length > 1 ? 's' : ''}, donc non vérifié{unknownDrugs.length > 1 ? 's' : ''} : {unknownDrugs.join(', ')}.
+              </AlertDescription>
+            </Alert>
+          )}
+          {duplicates.map((dup, idx) => (
+            <Alert key={idx} className="mb-3 border-orange-400 bg-orange-50">
+              <AlertTriangle className="w-5 h-5 text-orange-600" />
+              <AlertTitle className="text-orange-900">{dup.drug1Name} + {dup.drug2Name}</AlertTitle>
+              <AlertDescription className="text-orange-800">{dup.desc}. {dup.action}.</AlertDescription>
+            </Alert>
+          ))}
           {drugs.length < 2 ? (
             <div className="text-center py-8 text-slate-500">
               <Shield className="w-12 h-12 mx-auto mb-4 opacity-30" />
               <p>Ajoutez au moins 2 médicaments pour analyser les interactions</p>
             </div>
           ) : interactions.length === 0 ? (
-            <Alert className="border-green-500 bg-green-50">
-              <CheckCircle className="w-5 h-5 text-green-600" />
-              <AlertTitle className="text-green-800">Aucune interaction détectée</AlertTitle>
-              <AlertDescription className="text-green-700">
-                Les {drugs.length} médicaments analysés ne présentent pas d'interaction connue.
+            <Alert className="border-slate-300 bg-slate-50">
+              <Info className="w-5 h-5 text-slate-600" />
+              <AlertTitle className="text-slate-800">Aucune interaction trouvée dans la liste interne</AlertTitle>
+              <AlertDescription className="text-slate-700">
+                Cette liste n'est pas exhaustive : consultez le CBIP en cas de doute.
               </AlertDescription>
             </Alert>
           ) : (
@@ -262,10 +171,7 @@ export default function DrugInteractionPanel({ drugs, onRemoveDrug, onClear, onA
 
               <ScrollArea className="h-[400px]">
                 <div className="space-y-3">
-                  {interactions.sort((a, b) => {
-                    const order = { critical: 0, high: 1, medium: 2, low: 3 };
-                    return order[a.severity] - order[b.severity];
-                  }).map((interaction, idx) => {
+                  {interactions.map((interaction, idx) => {
                     const config = SEVERITY_CONFIG[interaction.severity];
                     const Icon = config.icon;
                     return (
@@ -273,7 +179,7 @@ export default function DrugInteractionPanel({ drugs, onRemoveDrug, onClear, onA
                         <div className="flex items-start gap-3">
                           <Icon className="w-5 h-5 mt-0.5 flex-shrink-0" />
                           <div className="flex-1">
-                            <div className="flex items-center gap-2 mb-2">
+                            <div className="flex flex-wrap items-center gap-2 mb-2">
                               <Badge variant="outline">{interaction.drug1Name}</Badge>
                               <span className="text-slate-400">+</span>
                               <Badge variant="outline">{interaction.drug2Name}</Badge>

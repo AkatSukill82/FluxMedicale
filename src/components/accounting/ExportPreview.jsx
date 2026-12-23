@@ -12,9 +12,9 @@ export default function ExportPreview({ invoices, exportType, onClose }) {
       <CardHeader className="flex flex-row items-center justify-between pb-3">
         <CardTitle className="text-base flex items-center gap-2">
           <FileSpreadsheet className="w-4 h-4" />
-          Aperçu de l'export {exportType} ({invoices.length} lignes)
+          Aperçu de l'export {exportType} ({invoices.length} facture(s))
         </CardTitle>
-        <Button variant="ghost" size="icon" onClick={onClose}><X className="w-4 h-4" /></Button>
+        <Button variant="ghost" size="icon" onClick={onClose} aria-label="Fermer l'aperçu"><X className="w-4 h-4" /></Button>
       </CardHeader>
       <CardContent className="overflow-x-auto">
         <Table>
@@ -35,7 +35,7 @@ export default function ExportPreview({ invoices, exportType, onClose }) {
                 <TableCell className="text-xs">{inv.invoice_date || '-'}</TableCell>
                 <TableCell className="text-xs font-mono">{inv.invoice_number || '-'}</TableCell>
                 <TableCell className="text-xs">{inv.patient_name || '-'}</TableCell>
-                <TableCell className="text-xs text-right">{((inv.subtotal || 0) / 100).toFixed(2)}€</TableCell>
+                <TableCell className="text-xs text-right">{(((inv.total_amount || 0) - (inv.vat_amount || 0)) / 100).toFixed(2)}€</TableCell>
                 <TableCell className="text-xs text-right">{((inv.vat_amount || 0) / 100).toFixed(2)}€</TableCell>
                 <TableCell className="text-xs text-right font-medium">{((inv.total_amount || 0) / 100).toFixed(2)}€</TableCell>
                 <TableCell className="text-xs">{inv.status}</TableCell>
@@ -45,7 +45,7 @@ export default function ExportPreview({ invoices, exportType, onClose }) {
         </Table>
         {invoices.length > 20 && (
           <p className="text-xs text-muted-foreground text-center mt-3">
-            ... et {invoices.length - 20} lignes supplémentaires
+            ... et {invoices.length - 20} facture(s) supplémentaire(s)
           </p>
         )}
       </CardContent>

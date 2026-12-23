@@ -15,29 +15,35 @@ export default function BatchSendDialog({ groups, open, onOpenChange, onConfirm,
   const { t } = useI18n();
   const [batchNumbers, setBatchNumbers] = useState({});
 
+  // Numéros proposés à l'ouverture. L'heure évite de réutiliser le même numéro
+  // lors d'un second envoi le même jour ; les numéros déjà saisis sont conservés.
   useEffect(() => {
-    if (!groups || groups.length === 0) return;
-    const dateStr = format(new Date(), 'yyyyMMdd');
-    const initial = {};
-    groups.forEach((g, i) => {
-      const code = (g.oa_code || 'XX').replace(/[^a-zA-Z0-9]/g, '').slice(0, 6);
-      initial[g.oa_code] = `LOT-${dateStr}-${code}-${String(i + 1).padStart(3, '0')}`;
-    });
-    setBatchNumbers(initial);
-  }, [groups]);
+    if (!open) {
+      setBatchNumbers({});
+      return;
+    }
+    const stamp = format(new Date(), 'yyyyMMdd-HHmmss');
+    setBatchNumbers(prev => Object.fromEntries((groups || []).map((g, i) => {
+      const code = (g.oa_code || 'XX').replace(/[^a-zA-Z0-9]/g, '').slice(0, 6) || 'XX';
+      return [g.key, prev[g.key] ?? `LOT-${stamp}-${code}-${String(i + 1).padStart(2, '0')}`];
+    })));
+  }, [groups, open]);
 
   if (!groups || groups.length === 0) return null;
 
   const totalInvoices = groups.reduce((s, g) => s + g.invoices.length, 0);
   const grandTotal = groups.reduce((s, g) => s + g.total, 0);
 
+  const numbers = groups.map(g => (batchNumbers[g.key] || '').trim());
+  const numbersValid = numbers.every(Boolean) && new Set(numbers).size === numbers.length;
+
   const handleConfirm = () => {
-    onConfirm(groups.map(g => ({ ...g, batchNumber: batchNumbers[g.oa_code] || '' })));
+    onConfirm(groups.map((g, i) => ({ ...g, batchNumber: numbers[i] })));
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-xl">
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-3 text-xl">
             <Send className="w-5 h-5 text-blue-600" />
@@ -62,17 +68,18 @@ export default function BatchSendDialog({ groups, open, onOpenChange, onConfirm,
               </thead>
               <tbody>
                 {groups.map((group) => (
-                  <tr key={group.oa_code} className="border-b last:border-0">
+                  <tr key={group.key} className="border-b last:border-0">
                     <td className="px-4 py-2.5">
                       <Input
-                        value={batchNumbers[group.oa_code] || ''}
-                        onChange={(e) => setBatchNumbers(prev => ({ ...prev, [group.oa_code]: e.target.value }))}
-                        className="h-8 text-xs font-mono w-52"
+                        value={batchNumbers[group.key] || ''}
+                        onChange={(e) => setBatchNumbers(prev => ({ ...prev, [group.key]: e.target.value }))}
+                        className="h-8 text-xs font-mono w-64"
+                        aria-label={`Numéro du lot ${group.oa_name}`}
                       />
                     </td>
                     <td className="px-4 py-2.5">
                       <div className="font-medium">{group.oa_name}</div>
-                      {group.oa_code !== 'INCONNU' && (
+                      {group.oa_code !== 'INCONNU' && group.oa_code !== group.oa_name && (
                         <div className="text-xs text-slate-400 font-mono">{group.oa_code}</div>
                       )}
                     </td>
@@ -93,6 +100,16 @@ export default function BatchSendDialog({ groups, open, onOpenChange, onConfirm,
             </div>
           </div>
 
+          {!numbersValid && (
+            <p className="mt-3 text-xs text-red-600">
+              Chaque lot doit avoir un numéro, différent des autres.
+            </p>
+          )}
+
+          <p className="mt-3 text-xs text-orange-800">
+            Envoi simulé : les lots sont enregistrés dans l'application mais ne partent pas vers les mutuelles.
+          </p>
+
           {groups.some(g => g.oa_code === 'INCONNU') && (
             <div className="flex items-start gap-2 bg-amber-50 border border-amber-200 rounded-lg p-3 mt-3">
               <AlertTriangle className="w-4 h-4 text-amber-600 mt-0.5 shrink-0" />
@@ -109,7 +126,7 @@ export default function BatchSendDialog({ groups, open, onOpenChange, onConfirm,
           </Button>
           <Button
             onClick={handleConfirm}
-            disabled={isSending}
+            disabled={isSending || !numbersValid}
             className="bg-blue-600 hover:bg-blue-700 gap-2 h-11 px-6"
           >
             {isSending ? (

@@ -1,20 +1,15 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
-import { Card, CardContent } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { 
   FileText, 
   Pill, 
   CreditCard, 
   File, 
   Loader2,
-  Calendar,
-  User,
-  ExternalLink
+  Calendar
 } from 'lucide-react';
-import { format, formatDistanceToNow } from 'date-fns';
+import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 
 export default function PatientTimeline({ patient }) {

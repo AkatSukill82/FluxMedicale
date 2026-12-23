@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -9,11 +9,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
-import { Upload, Download, Eye, FileText, Trash2, Lock, File, Filter, Search } from 'lucide-react';
+import { Upload, Download, FileText, Trash2, Lock, File, Search } from 'lucide-react';
 import { format } from 'date-fns';
 import { fr, enUS, nl } from 'date-fns/locale';
 import { toast } from 'sonner';
 import { useI18n } from '../i18n/i18nContext';
+import { usePermissions, PERMISSIONS } from '../auth/RBACGuard';
 
 export default function SecureDocuments({ patient }) {
   const { t, locale } = useI18n();
@@ -31,7 +32,13 @@ export default function SecureDocuments({ patient }) {
     tags: []
   });
 
-  const { data: documents = [], isLoading } = useQuery({
+  const { data: currentUser } = useQuery({
+    queryKey: ['currentUser'],
+    queryFn: () => base44.auth.me()
+  });
+  const canEdit = usePermissions(currentUser).hasPermission(PERMISSIONS.EDIT_MEDICAL_DATA);
+
+  const { data: documents = [], isLoading, isError } = useQuery({
     queryKey: ['secure_documents', patient.id],
     queryFn: () => base44.entities.SecureDocument.filter({ patient_id: patient.id }, '-created_date', 200)
   });
@@ -51,7 +58,7 @@ export default function SecureDocuments({ patient }) {
         file_size: selectedFile.size,
         mime_type: selectedFile.type,
         document_type: uploadData.document_type,
-        document_date: uploadData.document_date,
+        ...(uploadData.document_date && { document_date: uploadData.document_date }),
         notes: uploadData.notes,
         tags: uploadData.tags.filter(t => t.trim()),
         uploaded_by: user.email,
@@ -61,7 +68,7 @@ export default function SecureDocuments({ patient }) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['secure_documents'] });
-      toast.success('Document téléchargé avec succès');
+      toast.success('Document ajouté au coffre du patient');
       setSelectedFile(null);
       setShowUploadDialog(false);
       setUploadData({
@@ -72,7 +79,7 @@ export default function SecureDocuments({ patient }) {
       });
     },
     onError: (error) => {
-      toast.error('Erreur lors du téléchargement: ' + error.message);
+      toast.error('Erreur lors de l\'envoi du fichier : ' + error.message);
     },
     onSettled: () => {
       setUploading(false);
@@ -84,8 +91,15 @@ export default function SecureDocuments({ patient }) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['secure_documents'] });
       toast.success('Document supprimé');
-    }
+    },
+    onError: (error) => toast.error(`Suppression impossible : ${error.message}`)
   });
+
+  const handleDelete = (doc) => {
+    if (confirm(`Supprimer définitivement « ${doc.file_name || 'ce document'} » ?`)) {
+      deleteMutation.mutate(doc.id);
+    }
+  };
 
   const downloadMutation = useMutation({
     mutationFn: async (doc) => {
@@ -95,22 +109,33 @@ export default function SecureDocuments({ patient }) {
         expires_in: 300 // 5 minutes
       });
 
-      // Update access stats
-      await base44.entities.SecureDocument.update(doc.id, {
+      // Compteur d'accès : non bloquant (un lecteur n'a pas le droit d'écriture)
+      base44.entities.SecureDocument.update(doc.id, {
         last_accessed_at: new Date().toISOString(),
         access_count: (doc.access_count || 0) + 1
-      });
+      })
+        .then(() => queryClient.invalidateQueries({ queryKey: ['secure_documents'] }))
+        .catch(() => {});
 
       return signed_url;
-    },
-    onSuccess: (url) => {
-      window.open(url, '_blank');
-      queryClient.invalidateQueries({ queryKey: ['secure_documents'] });
     },
     onError: () => {
       toast.error('Erreur lors du téléchargement du fichier');
     }
   });
+
+  const handleDownload = (doc) => {
+    // Ouvrir l'onglet pendant le clic, sinon le navigateur le bloque après l'attente
+    const tab = window.open('about:blank', '_blank');
+    if (tab) tab.opener = null;
+    downloadMutation.mutate(doc, {
+      onSuccess: (url) => {
+        if (tab) tab.location.href = url;
+        else window.location.assign(url);
+      },
+      onError: () => tab?.close()
+    });
+  };
 
   const handleFileSelect = (e) => {
     const file = e.target.files[0];
@@ -143,7 +168,7 @@ export default function SecureDocuments({ patient }) {
   const filteredDocuments = documents.filter(doc => {
     const matchesType = filterType === 'ALL' || doc.document_type === filterType;
     const matchesSearch = !searchTerm || 
-      doc.file_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      doc.file_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       doc.notes?.toLowerCase().includes(searchTerm.toLowerCase());
     return matchesType && matchesSearch;
   });
@@ -162,10 +187,12 @@ export default function SecureDocuments({ patient }) {
           <Lock className="w-5 h-5" />
           {t('secure.title')} ({documents.length})
         </h3>
-        <Button onClick={() => setShowUploadDialog(true)} size="sm">
-          <Upload className="w-4 h-4 mr-2" />
-          {t('secure.upload')}
-        </Button>
+        {canEdit && (
+          <Button onClick={() => setShowUploadDialog(true)} size="sm">
+            <Upload className="w-4 h-4 mr-2" />
+            {t('secure.upload')}
+          </Button>
+        )}
       </div>
 
       {/* Filtres */}
@@ -216,7 +243,7 @@ export default function SecureDocuments({ patient }) {
               <div className="space-y-2">
                 {docs.map(doc => {
                   const docDate = doc.document_date ? new Date(doc.document_date) : null;
-                  const uploadDate = new Date(doc.created_date);
+                  const uploadDate = doc.created_date ? new Date(doc.created_date) : null;
                   
                   return (
                     <Card key={doc.id} className="hover:border-blue-300 transition-colors">
@@ -236,20 +263,22 @@ export default function SecureDocuments({ patient }) {
                               </Badge>
                               {docDate && !isNaN(docDate.getTime()) && (
                                 <span className="text-xs text-slate-600">
-                                  📅 {format(docDate, 'dd/MM/yyyy')}
+                                  {format(docDate, 'dd/MM/yyyy')}
                                 </span>
                               )}
-                              <span className="text-xs text-slate-500">
-                                {t('secure.uploaded')}: {format(uploadDate, 'dd MMM yyyy', { locale: dateLocale })}
-                              </span>
-                              {doc.file_size && (
+                              {uploadDate && !isNaN(uploadDate.getTime()) && (
+                                <span className="text-xs text-slate-500">
+                                  {t('secure.uploaded')}: {format(uploadDate, 'dd MMM yyyy', { locale: dateLocale })}
+                                </span>
+                              )}
+                              {doc.file_size > 0 && (
                                 <span className="text-xs text-slate-500">
                                   {(doc.file_size / 1024).toFixed(0)} Ko
                                 </span>
                               )}
                               {doc.access_count > 0 && (
                                 <span className="text-xs text-slate-500">
-                                  👁️ {doc.access_count}
+                                  {doc.access_count} accès
                                 </span>
                               )}
                             </div>
@@ -267,20 +296,26 @@ export default function SecureDocuments({ patient }) {
                             <Button
                               variant="ghost"
                               size="icon"
-                              onClick={() => downloadMutation.mutate(doc)}
+                              onClick={() => handleDownload(doc)}
                               disabled={downloadMutation.isPending}
                               title="Télécharger"
+                              aria-label={`Télécharger ${doc.file_name || 'le document'}`}
                             >
                               <Download className="w-4 h-4" />
                             </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => deleteMutation.mutate(doc.id)}
-                              className="text-red-500 hover:text-red-700"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </Button>
+                            {canEdit && (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => handleDelete(doc)}
+                                disabled={deleteMutation.isPending}
+                                title="Supprimer"
+                                aria-label={`Supprimer ${doc.file_name || 'le document'}`}
+                                className="text-red-500 hover:text-red-700"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </Button>
+                            )}
                           </div>
                         </div>
                       </CardContent>
@@ -300,7 +335,15 @@ export default function SecureDocuments({ patient }) {
         </div>
       )}
 
-      {documents.length === 0 && (
+      {isLoading && (
+        <p className="text-center py-8 text-slate-500">Chargement des documents…</p>
+      )}
+
+      {isError && (
+        <p className="text-center py-8 text-red-600">Impossible de charger les documents.</p>
+      )}
+
+      {!isLoading && !isError && documents.length === 0 && (
         <div className="text-center py-8 text-slate-500">
           <FileText className="w-12 h-12 mx-auto mb-3 opacity-30" />
           <p>{t('secure.noDocuments')}</p>

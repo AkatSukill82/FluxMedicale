@@ -20,6 +20,8 @@ import { fr, enUS, nl } from 'date-fns/locale';
 import { toast } from 'sonner';
 import { logDataExport } from '../security/AuditTrailService';
 import { useI18n } from '../i18n/i18nContext';
+import { formatDateSafe, getInvoiceLabel, getPatientName, resolveInvoiceLines } from './invoiceUtils';
+import { csvCell, downloadTextFile, inPeriod, plainField, prorate, selectExportable } from './exportUtils';
 
 export default function AccountingExport({ isOpen, onClose }) {
   const { t, locale } = useI18n();
@@ -27,9 +29,9 @@ export default function AccountingExport({ isOpen, onClose }) {
 
 const EXPORT_FORMATS = [
   { id: 'csv', label: 'CSV (Excel)', icon: FileSpreadsheet, description: 'Compatible Excel, Numbers, Google Sheets' },
-  { id: 'bob50', label: 'BOB 50', icon: FileText, description: 'Format BOB Software' },
-  { id: 'winbooks', label: 'Winbooks', icon: FileText, description: 'Format Winbooks' },
-  { id: 'xml', label: 'XML CODA', icon: FileText, description: 'Format CODA' }
+  { id: 'bob50', label: 'BOB 50', icon: FileText, description: 'Fichier texte simplifié pour BOB' },
+  { id: 'winbooks', label: 'Winbooks', icon: FileText, description: 'CSV à associer dans l\'import Winbooks' },
+  { id: 'json', label: 'JSON', icon: FileText, description: 'Données complètes, pour un traitement informatique' }
 ];
 
 const PERIOD_PRESETS = [
@@ -74,42 +76,43 @@ const PERIOD_PRESETS = [
       'Mode Paiement', 'Statut'
     ];
 
+    // Virgule décimale : c'est ce qu'Excel attend avec le séparateur « ; »
+    const euros = (cents) => ((cents || 0) / 100).toFixed(2).replace('.', ',');
+
     const rows = invoices.flatMap(inv => {
-      const invLines = lines.filter(l => l.invoice_id === inv.id);
-      if (invLines.length === 0) {
+      const common = [inv.invoice_date, getInvoiceLabel(inv), inv.patient_name, inv.patient_niss];
+      const total = inv.total_amount || 0;
+      const insurance = inv.insurance_contribution || 0;
+      const invLines = resolveInvoiceLines(lines.get(inv.id), inv);
+      const detailed = invLines.reduce((sum, l) => sum + l.amount, 0);
+
+      // Sans détail, ou si le détail ne correspond pas au total, exporter la
+      // facture en une ligne : le total exporté doit rester celui de la facture.
+      if (invLines.length === 0 || detailed !== total) {
         return [[
-          inv.invoice_date,
-          inv.id,
-          inv.patient_name || '',
-          inv.patient_niss || '',
-          '',
-          'Consultation',
-          (inv.total_amount / 100).toFixed(2),
-          (inv.insurance_contribution / 100).toFixed(2),
-          (inv.patient_contribution / 100).toFixed(2),
-          inv.payment_method,
-          inv.status
+          ...common,
+          [...new Set(invLines.map(l => l.nomenclature_code).filter(Boolean))].join(' + '),
+          invLines.map(l => l.nomenclature_label).filter(Boolean).join(' + ') || 'Prestations médicales',
+          euros(total), euros(insurance), euros(total - insurance),
+          inv.payment_method, inv.status
         ]];
       }
-      return invLines.map(line => [
-        inv.invoice_date,
-        inv.id,
-        inv.patient_name || '',
-        inv.patient_niss || '',
+
+      // Parts réelles de la facture, réparties au prorata des lignes
+      const insuranceShares = prorate(insurance, invLines.map(l => l.amount));
+      return invLines.map((line, i) => [
+        ...common,
         line.nomenclature_code,
         line.nomenclature_label,
-        (line.amount / 100).toFixed(2),
-        ((line.amount * 0.75) / 100).toFixed(2),
-        ((line.amount * 0.25) / 100).toFixed(2),
-        inv.payment_method,
-        inv.status
+        euros(line.amount), euros(insuranceShares[i]), euros(line.amount - insuranceShares[i]),
+        inv.payment_method, inv.status
       ]);
     });
 
     const csvContent = [
-      headers.join(';'),
-      ...rows.map(row => row.map(cell => `"${cell}"`).join(';'))
-    ].join('\n');
+      headers.map(csvCell).join(';'),
+      ...rows.map(row => row.map(csvCell).join(';'))
+    ].join('\r\n');
 
     return csvContent;
   };
@@ -117,19 +120,19 @@ const PERIOD_PRESETS = [
   const generateBOB50 = (invoices) => {
     // Format BOB 50 simplifié
     const lines = invoices.map((inv, idx) => {
-      const docNum = `VE${format(new Date(inv.invoice_date), 'yyyyMM')}${String(idx + 1).padStart(4, '0')}`;
+      const docNum = `VE${formatDateSafe(inv.invoice_date, 'yyyyMM')}${String(idx + 1).padStart(4, '0')}`;
       return [
         docNum,
-        format(new Date(inv.invoice_date), 'dd/MM/yyyy'),
+        formatDateSafe(inv.invoice_date),
         '70000000', // Compte ventes
         '', // Contrepartie
-        (inv.total_amount / 100).toFixed(2),
+        ((inv.total_amount || 0) / 100).toFixed(2),
         'D',
-        inv.id
+        plainField(getInvoiceLabel(inv))
       ].join('\t');
     });
 
-    return lines.join('\n');
+    return lines.join('\r\n');
   };
 
   const handleExport = async () => {
@@ -137,26 +140,37 @@ const PERIOD_PRESETS = [
     setExportResult(null);
 
     try {
-      // Récupérer les factures de la période
-      const allInvoices = await base44.entities.Invoice.list('-invoice_date', 1000);
-      const invoices = allInvoices.filter(inv => {
-        const invDate = new Date(inv.invoice_date);
-        return invDate >= startDate && invDate <= endDate;
-      });
+      const startDay = format(startDate, 'yyyy-MM-dd');
+      const endDay = format(endDate, 'yyyy-MM-dd');
+      if (startDay > endDay) throw new Error('La date de début est postérieure à la date de fin.');
 
-      // Récupérer les lignes de facture
-      const allLines = await base44.entities.InvoiceLine.list();
-      const invoiceIds = invoices.map(i => i.id);
-      const lines = allLines.filter(l => invoiceIds.includes(l.invoice_id));
+      // Limites explicites : sans elles, l'API tronque la liste et l'export est incomplet.
+      const [allInvoices, allLines, patients] = await Promise.all([
+        base44.entities.Invoice.list('-invoice_date', 5000),
+        base44.entities.InvoiceLine.list('-created_date', 5000),
+        base44.entities.Patient.list('-created_date', 5000)
+      ]);
+
+      // Récupérer les factures de la période, dans l'ordre chronologique
+      const invoices = selectExportable(allInvoices)
+        .filter(inv => inPeriod(inv, startDay, endDay))
+        .sort((a, b) => a.invoice_date.localeCompare(b.invoice_date));
+
+      if (invoices.length === 0) throw new Error('Aucune facture à exporter sur cette période.');
+
+      const lines = new Map();
+      for (const line of allLines) {
+        if (!lines.has(line.invoice_id)) lines.set(line.invoice_id, []);
+        lines.get(line.invoice_id).push(line);
+      }
 
       // Enrichir avec les données patient
-      const patients = await base44.entities.Patient.list();
+      const patientsById = new Map(patients.map(p => [p.id, p]));
       const enrichedInvoices = invoices.map(inv => {
-        const patient = patients.find(p => p.id === inv.patient_id);
-        const officialName = patient?.name?.find(n => n.use === 'official') || {};
+        const patient = patientsById.get(inv.patient_id);
         return {
           ...inv,
-          patient_name: patient ? `${(officialName.given || []).join(' ')} ${officialName.family || ''}`.trim() : '',
+          patient_name: getPatientName(patient, inv.patient_name || ''),
           patient_niss: patient?.identifier?.find(id => id.system?.includes('ssin'))?.value || ''
         };
       });
@@ -190,13 +204,7 @@ const PERIOD_PRESETS = [
       await logDataExport('GLOBAL', exportFormat, ['invoices', 'invoice_lines']);
 
       // Télécharger
-      const blob = new Blob(['\ufeff' + content], { type: mimeType });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      a.click();
-      URL.revokeObjectURL(url);
+      downloadTextFile(content, filename, mimeType);
 
       setExportResult({
         success: true,
@@ -207,7 +215,7 @@ const PERIOD_PRESETS = [
       toast.success(t('billing.exportSuccessCount', { count: invoices.length }));
     } catch (error) {
       console.error('Export error:', error);
-      toast.error(t('billing.exportError'));
+      toast.error(t('billing.exportError'), { description: error.message });
       setExportResult({ success: false, error: error.message });
     } finally {
       setIsExporting(false);
@@ -275,7 +283,7 @@ const PERIOD_PRESETS = [
                       </Button>
                     </PopoverTrigger>
                     <PopoverContent className="w-auto p-0">
-                      <Calendar mode="single" selected={startDate} onSelect={setStartDate} />
+                      <Calendar mode="single" selected={startDate} onSelect={(d) => d && setStartDate(d)} />
                     </PopoverContent>
                   </Popover>
                 </div>
@@ -289,7 +297,7 @@ const PERIOD_PRESETS = [
                       </Button>
                     </PopoverTrigger>
                     <PopoverContent className="w-auto p-0">
-                      <Calendar mode="single" selected={endDate} onSelect={setEndDate} />
+                      <Calendar mode="single" selected={endDate} onSelect={(d) => d && setEndDate(d)} />
                     </PopoverContent>
                   </Popover>
                 </div>

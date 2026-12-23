@@ -1,6 +1,5 @@
-import React, { useState } from 'react';
-import { base44 } from '@/api/base44Client';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import React from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -10,19 +9,14 @@ import {
   RefreshCw,
   Clock,
   AlertTriangle,
-  CheckCircle,
   Pill,
   Calendar,
-  Bell,
   PackageX,
   TrendingUp,
-  Copy,
-  Send,
-  Loader2
+  Copy
 } from 'lucide-react';
-import { format, differenceInDays, addDays, isPast } from 'date-fns';
+import { format, differenceInDays, addDays } from 'date-fns';
 import { fr } from 'date-fns/locale';
-import { toast } from 'sonner';
 
 // Médicaments avec ruptures connues (simulation - en production: API AFMPS)
 const STOCK_ALERTS = {

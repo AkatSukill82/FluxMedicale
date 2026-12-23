@@ -1,3 +1,4 @@
+import { base44 } from '@/api/base44Client';
 import React, { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -19,10 +20,9 @@ import {
   ArrowRight,
   Loader2
 } from 'lucide-react';
-import { format, addDays, isBefore, startOfDay } from 'date-fns';
+import { format, isBefore, startOfDay } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { motion, AnimatePresence } from 'framer-motion';
-import { publicBooking } from '@/functions/publicBooking';
 import TurnstileWidget from '@/components/booking/TurnstileWidget';
 
 /**
@@ -85,7 +85,7 @@ export default function BookingPublic() {
   const loadAvailableSlots = async () => {
     setLoading(true);
     try {
-      const response = await publicBooking({
+      const response = await base44.functions.invoke('publicBooking', {
         action: 'get_available_slots',
         data: {
           date: format(selectedDate, 'yyyy-MM-dd'),
@@ -110,7 +110,7 @@ export default function BookingPublic() {
     setError('');
 
     try {
-      const response = await publicBooking({
+      const response = await base44.functions.invoke('publicBooking', {
         action: 'book_appointment',
         data: {
           date: format(selectedDate, 'yyyy-MM-dd'),

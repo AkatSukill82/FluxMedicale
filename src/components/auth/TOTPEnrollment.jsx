@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import QRCode from 'qrcode';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -7,6 +7,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Shield, Copy, CheckCircle, Download, QrCode, Loader2, AlertTriangle } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { recordAudit } from '@/lib/auditLog';
+import { toast } from 'sonner';
 
 /**
  * Enrôlement TOTP (RFC 6238).
@@ -18,52 +19,67 @@ import { recordAudit } from '@/lib/auditLog';
  *
  * La validation du premier code est faite côté serveur ; le composant ne
  * décide de rien.
+ *
+ * `requiresCurrentCode` : un facteur est déjà actif, le serveur exige un de ses
+ * codes avant d'en délivrer un nouveau.
  */
-export default function TOTPEnrollment({ user, onComplete }) {
+export default function TOTPEnrollment({ user, onComplete, requiresCurrentCode = false }) {
   const [secret, setSecret] = useState('');
   const [qrDataUrl, setQrDataUrl] = useState('');
   const [verificationCode, setVerificationCode] = useState('');
   const [backupCodes, setBackupCodes] = useState([]);
-  const [step, setStep] = useState(1); // 1: QR, 2: vérification, 3: codes de secours
-  const [isLoading, setIsLoading] = useState(true);
+  const [currentCode, setCurrentCode] = useState('');
+  // 0: preuve du facteur actuel, 1: QR, 2: vérification, 3: codes de secours
+  const [step, setStep] = useState(requiresCurrentCode ? 0 : 1);
+  const [isLoading, setIsLoading] = useState(!requiresCurrentCode);
   const [isVerifying, setIsVerifying] = useState(false);
   const [error, setError] = useState(null);
 
-  useEffect(() => {
-    let cancelled = false;
+  // Seule la dernière demande compte : chaque enrôlement annule le précédent.
+  const requestRef = useRef(0);
 
-    const start = async () => {
-      setIsLoading(true);
-      setError(null);
-      try {
-        const res = await base44.functions.invoke('mfa', {
-          action: 'enroll_start',
-          device_name: 'Application d\'authentification',
-        });
-        const data = res?.data ?? res;
-        if (data?.error) throw new Error(data.error);
-        if (cancelled) return;
+  const startEnrollment = async (provenCode) => {
+    const request = ++requestRef.current;
+    const isStale = () => requestRef.current !== request;
+    setIsLoading(true);
+    setError(null);
+    try {
+      const res = await base44.functions.invoke('mfa', {
+        action: 'enroll_start',
+        device_name: 'Application d\'authentification',
+        ...(provenCode && { current_code: provenCode }),
+      });
+      const data = res?.data ?? res;
+      if (data?.error) throw new Error(data.error);
+      // Rendu local du QR code, sans appel réseau.
+      const qr = await QRCode.toDataURL(data.otpauth_url, {
+        width: 300, margin: 1, errorCorrectionLevel: 'M',
+      });
+      if (isStale()) return;
 
-        setSecret(data.secret);
-        // Rendu local du QR code, sans appel réseau.
-        setQrDataUrl(await QRCode.toDataURL(data.otpauth_url, {
-          width: 300, margin: 1, errorCorrectionLevel: 'M',
-        }));
-      } catch (err) {
-        if (!cancelled) {
-          setError(
-            err?.response?.data?.error
-            || err.message
-            || "Impossible de démarrer l'enrôlement MFA.",
-          );
-        }
-      } finally {
-        if (!cancelled) setIsLoading(false);
+      setSecret(data.secret);
+      setQrDataUrl(qr);
+      setStep(1);
+    } catch (err) {
+      if (isStale()) return;
+      const message = err?.response?.data?.error || err.message;
+      setCurrentCode('');
+      if (!provenCode && message === 'Code de vérification requis') {
+        // Un facteur a été activé entre-temps (autre onglet) : on demande son code.
+        setStep(0);
+      } else {
+        setError(message || "Impossible de démarrer l'enrôlement MFA.");
       }
-    };
+    } finally {
+      if (!isStale()) setIsLoading(false);
+    }
+  };
 
-    start();
-    return () => { cancelled = true; };
+  useEffect(() => {
+    if (!requiresCurrentCode) startEnrollment();
+    return () => { requestRef.current++; };
+    // Une seule fois, à l'ouverture.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleVerify = async () => {
@@ -108,10 +124,17 @@ export default function TOTPEnrollment({ user, onComplete }) {
     a.href = url;
     a.download = `fluxmed-codes-secours-${Date.now()}.txt`;
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
   };
 
-  const handleCopySecret = () => navigator.clipboard.writeText(secret);
+  const handleCopySecret = async () => {
+    try {
+      await navigator.clipboard.writeText(secret);
+      toast.success('Secret copié');
+    } catch {
+      toast.error('Copie impossible : sélectionnez le secret et copiez-le manuellement');
+    }
+  };
 
   return (
     <Card className="max-w-2xl mx-auto">
@@ -130,6 +153,37 @@ export default function TOTPEnrollment({ user, onComplete }) {
             <AlertTriangle className="w-4 h-4 text-red-600" />
             <AlertDescription className="text-red-800">{error}</AlertDescription>
           </Alert>
+        )}
+
+        {step === 0 && (
+          <form
+            className="space-y-6"
+            onSubmit={(e) => { e.preventDefault(); startEnrollment(currentCode.trim().toUpperCase()); }}
+          >
+            <Alert className="bg-blue-50 border-blue-200">
+              <AlertDescription className="text-blue-900">
+                <strong>Confirmez votre identité :</strong> entrez un code de votre application actuelle,
+                ou un code de secours. L&apos;appareil actuel reste actif jusqu&apos;à la fin de l&apos;opération.
+              </AlertDescription>
+            </Alert>
+            <Input
+              value={currentCode}
+              onChange={(e) => setCurrentCode(e.target.value)}
+              placeholder="000000"
+              aria-label="Code actuel ou code de secours"
+              autoComplete="one-time-code"
+              className="text-center text-xl font-mono max-w-xs mx-auto"
+              autoFocus
+            />
+            <Button
+              type="submit"
+              className="w-full bg-green-600 hover:bg-green-700"
+              disabled={!currentCode.trim() || isLoading}
+            >
+              {isLoading && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              Continuer
+            </Button>
+          </form>
         )}
 
         {step === 1 && (
@@ -165,7 +219,7 @@ export default function TOTPEnrollment({ user, onComplete }) {
                 </p>
                 <div className="flex gap-2">
                   <Input value={secret} readOnly className="font-mono text-sm" />
-                  <Button variant="outline" onClick={handleCopySecret}>
+                  <Button variant="outline" onClick={handleCopySecret} aria-label="Copier le secret" title="Copier le secret">
                     <Copy className="w-4 h-4" />
                   </Button>
                 </div>
@@ -173,6 +227,12 @@ export default function TOTPEnrollment({ user, onComplete }) {
                   Base32 • Période 30 s • SHA-1 • 6 chiffres
                 </p>
               </div>
+            )}
+
+            {!isLoading && !secret && !requiresCurrentCode && (
+              <Button variant="outline" onClick={() => startEnrollment()} className="w-full">
+                Réessayer
+              </Button>
             )}
 
             <Button
@@ -202,7 +262,12 @@ export default function TOTPEnrollment({ user, onComplete }) {
                 maxLength={6}
                 value={verificationCode}
                 onChange={(e) => setVerificationCode(e.target.value.replace(/[^0-9]/g, ''))}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && verificationCode.length === 6 && !isVerifying) handleVerify();
+                }}
                 placeholder="000000"
+                aria-label="Code à 6 chiffres"
+                autoComplete="one-time-code"
                 className="text-center text-3xl font-mono tracking-widest max-w-xs mx-auto"
                 autoFocus
               />

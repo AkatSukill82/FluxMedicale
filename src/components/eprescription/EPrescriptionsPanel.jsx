@@ -5,7 +5,6 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Select,
   SelectContent,
@@ -19,7 +18,6 @@ import {
   Search,
   Filter,
   Calendar,
-  User,
   Send,
   Eye,
   Edit,
@@ -28,20 +26,21 @@ import {
   QrCode,
   AlertCircle,
 } from "lucide-react";
-import { format } from "date-fns";
-import { fr } from "date-fns/locale";
-
+import IntegrationStatusBanner from "@/components/integrations/IntegrationStatusBanner";
+import { formatDate, normalizeText } from "@/components/prescriptions/drugSafety";
+import { EPRESCRIPTION_STATUS as STATUS_CONFIG, isSimulationMode } from "@/components/eprescription/RecipEService";
+import { useCanPrescribe } from "@/components/prescriptions/useCanPrescribe";
 import EPrescriptionForm from "@/components/eprescription/EPrescriptionForm";
 import EPrescriptionViewer from "@/components/eprescription/EPrescriptionViewer";
 import EPrescriptionHistory from "@/components/eprescription/EPrescriptionHistory";
 
-const STATUS_CONFIG = {
-  brouillon: { label: "Brouillon", color: "bg-gray-100 text-gray-700", icon: Edit },
-  signe: { label: "Signé", color: "bg-blue-100 text-blue-700", icon: FileSignature },
-  envoye: { label: "Envoyé", color: "bg-green-100 text-green-700", icon: Send },
-  delivre: { label: "Délivré", color: "bg-purple-100 text-purple-700", icon: Pill },
-  annule: { label: "Annulé", color: "bg-red-100 text-red-700", icon: AlertCircle },
-  expire: { label: "Expiré", color: "bg-orange-100 text-orange-700", icon: Calendar },
+const STATUS_ICONS = {
+  brouillon: Edit,
+  signe: FileSignature,
+  envoye: Send,
+  delivre: Pill,
+  annule: AlertCircle,
+  expire: Calendar,
 };
 
 const TYPE_CONFIG = {
@@ -52,12 +51,13 @@ const TYPE_CONFIG = {
 };
 
 export default function EPrescriptions() {
+  const canPrescribe = useCanPrescribe();
   const [searchTerm, setSearchTerm] = useState("");
   const [filterStatus, setFilterStatus] = useState("all");
   const [filterType, setFilterType] = useState("all");
   const [showForm, setShowForm] = useState(false);
   const [selectedPrescription, setSelectedPrescription] = useState(null);
-  const [viewingPrescription, setViewingPrescription] = useState(null);
+  const [viewingId, setViewingId] = useState(null);
   const [showHistory, setShowHistory] = useState(false);
   const [historyPatientId, setHistoryPatientId] = useState(null);
 
@@ -66,19 +66,21 @@ export default function EPrescriptions() {
     queryFn: () => base44.auth.me(),
   });
 
-  const { data: prescriptions = [], isLoading, refetch } = useQuery({
+  const { data: prescriptions = [], isLoading, isError, refetch } = useQuery({
     queryKey: ["eprescriptions"],
     queryFn: () => base44.entities.EPrescription.list("-created_date", 200),
   });
 
+  // Lue dans la liste : le statut affiché suit les actions faites dans la fiche
+  const viewingPrescription = prescriptions.find((p) => p.id === viewingId);
+  const search = normalizeText(searchTerm);
+
   const filteredPrescriptions = prescriptions.filter((p) => {
     const matchesSearch =
-      searchTerm === "" ||
-      p.patient_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      p.rid?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      p.medicaments?.some((m) =>
-        m.nom?.toLowerCase().includes(searchTerm.toLowerCase())
-      );
+      !search ||
+      normalizeText(p.patient_name).includes(search) ||
+      normalizeText(p.rid).includes(search) ||
+      p.medicaments?.some((m) => normalizeText(m.nom).includes(search));
 
     const matchesStatus = filterStatus === "all" || p.statut === filterStatus;
     const matchesType = filterType === "all" || p.type_prescription === filterType;
@@ -97,7 +99,6 @@ export default function EPrescriptions() {
   const handleFormClose = () => {
     setShowForm(false);
     setSelectedPrescription(null);
-    refetch();
   };
 
   const handleViewHistory = (patientId) => {
@@ -112,20 +113,24 @@ export default function EPrescriptions() {
         <div>
           <h1 className="text-2xl font-bold text-gray-900">e-Prescriptions</h1>
           <p className="text-gray-500">
-            Gérez vos prescriptions électroniques Recip-e
+            Préparez, finalisez et imprimez vos ordonnances
           </p>
         </div>
-        <Button
-          onClick={() => {
-            setSelectedPrescription(null);
-            setShowForm(true);
-          }}
-          className="bg-blue-600 hover:bg-blue-700"
-        >
-          <Plus className="w-4 h-4 mr-2" />
-          Nouvelle prescription
-        </Button>
+        {canPrescribe && (
+          <Button
+            onClick={() => {
+              setSelectedPrescription(null);
+              setShowForm(true);
+            }}
+            className="bg-blue-600 hover:bg-blue-700"
+          >
+            <Plus className="w-4 h-4 mr-2" />
+            Nouvelle prescription
+          </Button>
+        )}
       </div>
+
+      <IntegrationStatusBanner service="recipE" />
 
       {/* Stats Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -144,13 +149,13 @@ export default function EPrescriptions() {
         <Card>
           <CardContent className="p-4 text-center">
             <p className="text-2xl font-bold text-blue-600">{stats.signe}</p>
-            <p className="text-sm text-gray-500">Signées</p>
+            <p className="text-sm text-gray-500">{STATUS_CONFIG.signe.label}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-4 text-center">
             <p className="text-2xl font-bold text-green-600">{stats.envoye}</p>
-            <p className="text-sm text-gray-500">Envoyées</p>
+            <p className="text-sm text-gray-500">{STATUS_CONFIG.envoye.label}</p>
           </CardContent>
         </Card>
       </div>
@@ -162,6 +167,7 @@ export default function EPrescriptions() {
             <div className="flex-1 relative">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
               <Input
+                aria-label="Rechercher une e-prescription"
                 placeholder="Rechercher par patient, RID, médicament..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
@@ -204,25 +210,34 @@ export default function EPrescriptions() {
         <div className="flex items-center justify-center h-64">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
         </div>
+      ) : isError ? (
+        <Card>
+          <CardContent className="py-12 text-center space-y-3">
+            <p>Les e-prescriptions n'ont pas pu être chargées.</p>
+            <Button variant="outline" onClick={() => refetch()}>Réessayer</Button>
+          </CardContent>
+        </Card>
       ) : filteredPrescriptions.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center">
             <Pill className="w-12 h-12 mx-auto text-gray-300 mb-4" />
             <p className="text-gray-500">Aucune prescription trouvée</p>
-            <Button
-              variant="outline"
-              className="mt-4"
-              onClick={() => setShowForm(true)}
-            >
-              <Plus className="w-4 h-4 mr-2" />
-              Créer une prescription
-            </Button>
+            {canPrescribe && (
+              <Button
+                variant="outline"
+                className="mt-4"
+                onClick={() => setShowForm(true)}
+              >
+                <Plus className="w-4 h-4 mr-2" />
+                Créer une prescription
+              </Button>
+            )}
           </CardContent>
         </Card>
       ) : (
         <div className="grid gap-4">
           {filteredPrescriptions.map((prescription) => {
-            const StatusIcon = STATUS_CONFIG[prescription.statut]?.icon || Edit;
+            const StatusIcon = STATUS_ICONS[prescription.statut] || Edit;
             return (
               <Card
                 key={prescription.id}
@@ -248,21 +263,16 @@ export default function EPrescriptions() {
                       <div className="flex items-center gap-4 text-sm text-gray-500 mb-2">
                         <span className="flex items-center gap-1">
                           <Calendar className="w-4 h-4" />
-                          {prescription.date_prescription
-                            ? format(
-                                new Date(prescription.date_prescription),
-                                "dd/MM/yyyy",
-                                { locale: fr }
-                              )
-                            : "-"}
+                          {formatDate(prescription.date_prescription, "dd/MM/yyyy", "-")}
                         </span>
-                        {prescription.rid && (
+                        {/* Un RID simulé n'existe pas chez Recip-e : ne pas l'afficher */}
+                        {prescription.rid && !isSimulationMode() && (
                           <span className="flex items-center gap-1">
                             <QrCode className="w-4 h-4" />
                             RID: {prescription.rid}
                           </span>
                         )}
-                        <span>Par {prescription.medecin_nom}</span>
+                        <span>Par {prescription.medecin_nom || prescription.medecin_email}</span>
                       </div>
 
                       {/* Médicaments */}
@@ -290,18 +300,20 @@ export default function EPrescriptions() {
                         size="icon"
                         onClick={() => handleViewHistory(prescription.patient_id)}
                         title="Historique patient"
+                        aria-label="Historique patient"
                       >
                         <History className="w-4 h-4" />
                       </Button>
                       <Button
                         variant="ghost"
                         size="icon"
-                        onClick={() => setViewingPrescription(prescription)}
+                        onClick={() => setViewingId(prescription.id)}
                         title="Voir"
+                        aria-label="Voir la prescription"
                       >
                         <Eye className="w-4 h-4" />
                       </Button>
-                      {prescription.statut === "brouillon" && (
+                      {canPrescribe && prescription.statut === "brouillon" && (
                         <Button
                           variant="ghost"
                           size="icon"
@@ -310,6 +322,7 @@ export default function EPrescriptions() {
                             setShowForm(true);
                           }}
                           title="Modifier"
+                          aria-label="Modifier la prescription"
                         >
                           <Edit className="w-4 h-4" />
                         </Button>
@@ -337,11 +350,11 @@ export default function EPrescriptions() {
       {viewingPrescription && (
         <EPrescriptionViewer
           isOpen={!!viewingPrescription}
-          onClose={() => setViewingPrescription(null)}
+          onClose={() => setViewingId(null)}
           prescription={viewingPrescription}
           onEdit={() => {
             setSelectedPrescription(viewingPrescription);
-            setViewingPrescription(null);
+            setViewingId(null);
             setShowForm(true);
           }}
           onRefresh={refetch}

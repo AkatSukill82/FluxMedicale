@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { format } from 'date-fns';
 import { base44 } from '@/api/base44Client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -29,6 +30,39 @@ import PatientCommunicationPanel from '../../communication/PatientCommunicationP
 import GDPRConsentManager from '../../gdpr/GDPRConsentManager';
 import MedicalHistoryPanel from '../MedicalHistoryPanel';
 import { recordAudit } from '@/lib/auditLog';
+import { findPatientsByNiss } from '@/lib/patientLookup';
+import { usePermissions, PERMISSIONS } from '../../auth/RBACGuard';
+
+const SSIN_SYSTEM = 'https://www.ehealth.fgov.be/standards/fhir/core/NamingSystem/ssin';
+
+// Entrées du dossier affichées et modifiées par ce formulaire
+const getOfficialName = (patient) => patient.name?.find(n => n.use === 'official') || patient.name?.[0];
+const getTelecom = (patient, system) => patient.telecom?.find(c => c.system === system);
+const getNiss = (patient) => patient.identifier?.find(id => id.system === SSIN_SYSTEM)?.value || '';
+
+const buildFormData = (patient) => {
+  const name = getOfficialName(patient);
+  const address = patient.address?.[0];
+  return {
+    given: name?.given?.[0] || '',
+    family: name?.family || '',
+    birthDate: patient.birthDate || '',
+    gender: patient.gender || 'unknown',
+    niss: getNiss(patient),
+    address_line: address?.line?.[0] || '',
+    city: address?.city || '',
+    postalCode: address?.postalCode || '',
+    phone: getTelecom(patient, 'phone')?.value || '',
+    email: getTelecom(patient, 'email')?.value || '',
+    mutuelle: patient.mutuelle || '',
+    numero_mutuelle: patient.numero_mutuelle || ''
+  };
+};
+
+const buildNissValidation = (niss) => ({
+  isValid: niss ? nissValidator.validate(niss).isValid : null,
+  error: null
+});
 
 export default function FicheAdministrativeTab({ patient }) {
   const { t } = useI18n();
@@ -40,37 +74,25 @@ export default function FicheAdministrativeTab({ patient }) {
     queryFn: () => base44.auth.me()
   });
 
-  // Extraire données actuelles
-  const officialName = patient.name?.find(n => n.use === 'official') || { use: 'official', family: '', given: [''] };
-  const address = patient.address?.[0] || { line: [''], city: '', postalCode: '', country: 'BE' };
-  const phone = patient.telecom?.find(t => t.system === 'phone') || { system: 'phone', value: '', use: 'mobile' };
-  const email = patient.telecom?.find(t => t.system === 'email') || { system: 'email', value: '', use: 'home' };
-  const niss = patient.identifier?.find(id => id.system === 'https://www.ehealth.fgov.be/standards/fhir/core/NamingSystem/ssin')?.value || '';
+  const canEdit = usePermissions(currentUser).hasPermission(PERMISSIONS.EDIT_PATIENTS);
+  const [isSaving, setIsSaving] = useState(false);
 
-  const [formData, setFormData] = useState({
-    given: (officialName.given || [''])[0],
-    family: officialName.family || '',
-    birthDate: patient.birthDate || '',
-    gender: patient.gender || 'unknown',
-    niss: niss,
-    address_line: (address.line || [''])[0],
-    city: address.city || '',
-    postalCode: address.postalCode || '',
-    phone: phone.value || '',
-    email: email.value || '',
-    mutuelle: patient.mutuelle || '',
-    numero_mutuelle: patient.numero_mutuelle || ''
-  });
+  const [formData, setFormData] = useState(() => buildFormData(patient));
+  const [nissValidation, setNissValidation] = useState(() => buildNissValidation(getNiss(patient)));
 
-  const [nissValidation, setNissValidation] = useState({
-    isValid: niss ? nissValidator.validate(niss).isValid : null,
-    error: null
-  });
+  // Hors édition (chargement, annulation, dossier rafraîchi) : refléter le dossier
+  useEffect(() => {
+    if (isEditing) return;
+    setFormData(buildFormData(patient));
+    setNissValidation(buildNissValidation(getNiss(patient)));
+  }, [patient, isEditing]);
 
   const updatePatientMutation = useMutation({
     mutationFn: (data) => base44.entities.Patient.update(patient.id, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['patient', patient.id] });
+    onSuccess: async () => {
+      // Attendre le dossier à jour avant de quitter l'édition
+      await queryClient.invalidateQueries({ queryKey: ['patient', patient.id] });
+      queryClient.invalidateQueries({ queryKey: ['allPatients'] });
       toast.success(t('admin.updateSuccess'));
       setIsEditing(false);
     },
@@ -114,8 +136,18 @@ export default function FicheAdministrativeTab({ patient }) {
   };
 
   const handleSave = async () => {
-    // Vérifier NISS avant sauvegarde
-    if (formData.niss) {
+    if (isSaving) return;
+    if (!formData.family.trim()) {
+      toast.error('Le nom du patient est obligatoire');
+      return;
+    }
+    if (!formData.birthDate || formData.birthDate > format(new Date(), 'yyyy-MM-dd')) {
+      toast.error('Veuillez indiquer une date de naissance valide');
+      return;
+    }
+    // Vérifier le NISS s'il a été modifié : un ancien NISS erroné ne doit pas
+    // empêcher de corriger l'adresse ou le téléphone.
+    if (formData.niss && formData.niss !== getNiss(patient)) {
       const validation = nissValidator.validate(formData.niss);
       if (!validation.isValid) {
         toast.error(validation.error || t('admin.nissInvalid'));
@@ -123,67 +155,77 @@ export default function FicheAdministrativeTab({ patient }) {
       }
     }
 
+    setIsSaving(true);
     try {
       const normalizedNiss = nissValidator.normalize(formData.niss);
 
-      // Vérifier doublons NISS
-      if (normalizedNiss) {
-        const allPatients = await base44.entities.Patient.list();
-        const duplicates = allPatients.filter(p =>
-          p.id !== patient.id &&
-          p.identifier?.some(id =>
-            id.system === 'https://www.ehealth.fgov.be/standards/fhir/core/NamingSystem/ssin' &&
-            nissValidator.normalize(id.value) === normalizedNiss
-          )
-        );
+      // Vérifier les doublons côté serveur, si le NISS a changé
+      if (normalizedNiss && normalizedNiss !== nissValidator.normalize(getNiss(patient))) {
+        let lookup;
+        try {
+          lookup = await findPatientsByNiss(normalizedNiss);
+        } catch (lookupError) {
+          toast.error(`${lookupError.message} : le nouveau NISS n'a pas pu être vérifié.`);
+          return;
+        }
+        const duplicates = lookup.matches.filter(p => p.id !== patient.id);
 
         if (duplicates.length > 0) {
           toast.error(t('admin.nissDuplicate', { count: duplicates.length }));
           return;
         }
+        if (lookup.truncated) {
+          toast.error('Recherche de doublon incomplète : le nouveau NISS n\'a pas été enregistré.');
+          return;
+        }
       }
 
+      // Ne remplacer que l'entrée éditée : les autres noms, numéros,
+      // identifiants et adresses du dossier sont conservés.
+      const currentName = getOfficialName(patient);
+      const given = [formData.given.trim(), ...(currentName?.given || []).slice(1)].filter(Boolean);
+      const newName = { ...currentName, use: 'official', family: formData.family.trim(), given };
+
+      const mergeTelecom = (list, system, use, value) => {
+        const current = getTelecom(patient, system);
+        const others = list.filter(c => c !== current);
+        return value.trim() ? [{ use, ...current, system, value: value.trim() }, ...others] : others;
+      };
+      let telecom = patient.telecom || [];
+      telecom = mergeTelecom(telecom, 'email', 'home', formData.email);
+      telecom = mergeTelecom(telecom, 'phone', 'mobile', formData.phone);
+
+      const [currentAddress, ...otherAddresses] = patient.address || [];
+      const hasAddress = [formData.address_line, formData.city, formData.postalCode].some(v => v.trim());
+      const newAddress = {
+        country: 'BE',
+        ...currentAddress,
+        line: [formData.address_line.trim(), ...(currentAddress?.line || []).slice(1)].filter(Boolean),
+        city: formData.city.trim(),
+        postalCode: formData.postalCode.trim()
+      };
+
       const updatedPatient = {
-        name: [
-          {
-            use: 'official',
-            family: formData.family,
-            given: [formData.given]
-          }
-        ],
+        name: patient.name?.length
+          ? patient.name.map(n => (n === currentName ? newName : n))
+          : [newName],
         birthDate: formData.birthDate,
         gender: formData.gender,
-        identifier: normalizedNiss ? [
-          {
-            system: 'https://www.ehealth.fgov.be/standards/fhir/core/NamingSystem/ssin',
-            value: normalizedNiss
-          }
-        ] : [],
-        address: [
-          {
-            line: [formData.address_line],
-            city: formData.city,
-            postalCode: formData.postalCode,
-            country: 'BE'
-          }
+        identifier: [
+          ...(normalizedNiss ? [{ system: SSIN_SYSTEM, value: normalizedNiss }] : []),
+          ...(patient.identifier || []).filter(id => id.system !== SSIN_SYSTEM)
         ],
-        telecom: [
-          {
-            system: 'phone',
-            value: formData.phone,
-            use: 'mobile'
-          },
-          {
-            system: 'email',
-            value: formData.email,
-            use: 'home'
-          }
-        ],
+        address: hasAddress ? [newAddress, ...otherAddresses] : otherAddresses,
+        telecom,
         mutuelle: formData.mutuelle,
         numero_mutuelle: formData.numero_mutuelle
       };
 
-      updatePatientMutation.mutate(updatedPatient);
+      try {
+        await updatePatientMutation.mutateAsync(updatedPatient);
+      } catch {
+        return; // message affiché par onError, saisie conservée
+      }
 
       // Audit log
       if (currentUser) {
@@ -199,6 +241,8 @@ export default function FicheAdministrativeTab({ patient }) {
     } catch (error) {
       console.error('Save error:', error);
       toast.error(t('errors.savingData'));
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -228,17 +272,19 @@ export default function FicheAdministrativeTab({ patient }) {
       <div className="flex justify-between items-center">
         <h3 className="text-lg font-semibold text-slate-900">{t('admin.title')}</h3>
         {!isEditing ? (
-          <Button onClick={() => setIsEditing(true)}>
-            {t('common.modify')}
-          </Button>
+          canEdit && (
+            <Button onClick={() => setIsEditing(true)}>
+              {t('common.modify')}
+            </Button>
+          )
         ) : (
           <div className="flex gap-2">
-            <Button variant="outline" onClick={() => setIsEditing(false)}>
+            <Button variant="outline" onClick={() => setIsEditing(false)} disabled={isSaving}>
               {t('actions.cancel')}
             </Button>
-            <Button onClick={handleSave} disabled={updatePatientMutation.isLoading}>
+            <Button onClick={handleSave} disabled={isSaving}>
               <Save className="w-4 h-4 mr-2" />
-              {updatePatientMutation.isLoading ? t('admin.saving') : t('admin.save')}
+              {isSaving ? t('admin.saving') : t('admin.save')}
             </Button>
           </div>
         )}
@@ -320,7 +366,7 @@ export default function FicheAdministrativeTab({ patient }) {
                     disabled={!isEditing}
                     placeholder={t('admin.nissPlaceholder')}
                     className="font-mono"
-                    maxLength={13}
+                    maxLength={15}
                   />
                   {isEditing && formData.niss && (
                     <Button
@@ -357,9 +403,7 @@ export default function FicheAdministrativeTab({ patient }) {
               </div>
 
               {/* Bouton IdSupport */}
-              {!isEditing && patient.identifier?.some(id =>
-                id.system === 'https://www.ehealth.fgov.be/standards/fhir/core/NamingSystem/ssin'
-              ) && (
+              {!isEditing && getNiss(patient) && (
                 <IdSupportButton patient={patient} />
               )}
             </div>

@@ -1,6 +1,7 @@
+import { base44 } from '@/api/base44Client';
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -14,22 +15,21 @@ import {
   RefreshCw,
   XCircle,
   CheckCircle,
-  Clock,
   AlertTriangle,
   FileText,
   Copy,
   QrCode,
   Calendar,
-  User,
   Loader2,
   ChevronDown,
-  ChevronUp,
-  Printer
+  ChevronUp
 } from 'lucide-react';
-import { format, differenceInDays, isPast } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { differenceInCalendarDays } from 'date-fns';
 import { toast } from 'sonner';
-import { recipE } from '@/functions/recipE';
+import { isSimulated } from '@/lib/integrationStatus';
+import PrescriptionPDFGenerator from './PrescriptionPDFGenerator';
+import { formatDate, formatDuration, toDate } from './drugSafety';
+import { invalidatePrescriptionQueries } from './usePatientSafetyData';
 
 const STATUS_CONFIG = {
   'Brouillon': { label: 'Brouillon', color: 'bg-slate-100 text-slate-800', icon: FileText },
@@ -50,14 +50,17 @@ export default function PrescriptionHistory({ patient }) {
   const [cancelReason, setCancelReason] = useState('');
 
   // Charger l'historique
-  const { data, isLoading, refetch } = useQuery({
+  const { data, isLoading, isError, isFetching, refetch } = useQuery({
     queryKey: ['prescription-history', patient?.id],
     queryFn: async () => {
-      const response = await recipE({
+      const response = await base44.functions.invoke('recipE', {
         action: 'get_history',
         patient_id: patient.id,
         limit: 100
       });
+      if (!Array.isArray(response.data?.prescriptions)) {
+        throw new Error(response.data?.error || 'Historique indisponible');
+      }
       return response.data;
     },
     enabled: !!patient?.id
@@ -66,21 +69,24 @@ export default function PrescriptionHistory({ patient }) {
   // Annuler une prescription
   const cancelMutation = useMutation({
     mutationFn: async ({ prescription_id, reason }) => {
-      const response = await recipE({
+      const response = await base44.functions.invoke('recipE', {
         action: 'cancel_prescription',
         prescription_id,
         reason
       });
+      if (response.data?.error) throw new Error(response.data.error);
       return response.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['prescription-history'] });
+      invalidatePrescriptionQueries(queryClient);
       toast.success('Prescription annulée avec succès');
       setCancelDialog(null);
       setCancelReason('');
     },
     onError: (error) => {
-      toast.error(`Erreur: ${error.message}`);
+      toast.error("La prescription n'a pas été annulée", {
+        description: error?.response?.data?.error || error.message
+      });
     }
   });
 
@@ -99,9 +105,13 @@ export default function PrescriptionHistory({ patient }) {
     return matchesSearch && matchesStatus;
   });
 
-  const copyRID = (rid) => {
-    navigator.clipboard.writeText(rid);
-    toast.success('RID copié dans le presse-papiers');
+  const copyRID = async (rid) => {
+    try {
+      await navigator.clipboard.writeText(rid);
+      toast.success('RID copié dans le presse-papiers');
+    } catch {
+      toast.error("Le RID n'a pas pu être copié");
+    }
   };
 
   if (isLoading) {
@@ -109,6 +119,18 @@ export default function PrescriptionHistory({ patient }) {
       <div className="space-y-3">
         {[...Array(3)].map((_, i) => <Skeleton key={i} className="h-32 w-full" />)}
       </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <Alert variant="destructive">
+        <AlertTriangle className="w-4 h-4" />
+        <AlertDescription className="flex items-center justify-between gap-3">
+          L'historique des ordonnances n'a pas pu être chargé.
+          <Button variant="outline" size="sm" onClick={() => refetch()}>Réessayer</Button>
+        </AlertDescription>
+      </Alert>
     );
   }
 
@@ -132,6 +154,7 @@ export default function PrescriptionHistory({ patient }) {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Tous les statuts</SelectItem>
+            <SelectItem value="Brouillon">{isSimulated('recipE') ? 'Non transmis' : 'Brouillon'}</SelectItem>
             <SelectItem value="Envoyé">Envoyé</SelectItem>
             <SelectItem value="Validé">Validé</SelectItem>
             <SelectItem value="Délivré">Délivré</SelectItem>
@@ -139,8 +162,8 @@ export default function PrescriptionHistory({ patient }) {
           </SelectContent>
         </Select>
 
-        <Button variant="outline" size="icon" onClick={() => refetch()}>
-          <RefreshCw className="w-4 h-4" />
+        <Button variant="outline" size="icon" aria-label="Actualiser l'historique" onClick={() => refetch()} disabled={isFetching}>
+          <RefreshCw className={`w-4 h-4 ${isFetching ? 'animate-spin' : ''}`} />
         </Button>
       </div>
 
@@ -148,9 +171,9 @@ export default function PrescriptionHistory({ patient }) {
       <div className="grid grid-cols-4 gap-2">
         <div className="p-3 bg-blue-50 rounded-lg text-center">
           <p className="text-2xl font-bold text-blue-700">
-            {prescriptions.filter(p => p.statut_recip_e === 'Envoyé').length}
+            {prescriptions.filter(p => ['Brouillon', 'Envoyé', 'Validé'].includes(p.statut_recip_e || 'Brouillon')).length}
           </p>
-          <p className="text-xs text-blue-600">En attente</p>
+          <p className="text-xs text-blue-600">Non délivrées</p>
         </div>
         <div className="p-3 bg-purple-50 rounded-lg text-center">
           <p className="text-2xl font-bold text-purple-700">
@@ -184,6 +207,7 @@ export default function PrescriptionHistory({ patient }) {
             <PrescriptionCard
               key={prescription.id}
               prescription={prescription}
+              patient={patient}
               isExpanded={expandedId === prescription.id}
               onToggle={() => setExpandedId(expandedId === prescription.id ? null : prescription.id)}
               onCopy={copyRID}
@@ -194,7 +218,7 @@ export default function PrescriptionHistory({ patient }) {
       )}
 
       {/* Dialog annulation */}
-      <Dialog open={!!cancelDialog} onOpenChange={() => setCancelDialog(null)}>
+      <Dialog open={!!cancelDialog} onOpenChange={(open) => { if (!open) setCancelDialog(null); }}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-red-600">
@@ -206,23 +230,27 @@ export default function PrescriptionHistory({ patient }) {
           <Alert className="bg-orange-50 border-orange-200">
             <AlertTriangle className="w-4 h-4 text-orange-600" />
             <AlertDescription className="text-orange-900">
-              Cette action est irréversible. La prescription sera invalidée sur Recip-e 
-              et ne pourra plus être délivrée.
+              {isSimulated('recipE')
+                ? "Cette action est irréversible. L'ordonnance sera annulée dans FluxMed uniquement : si une version papier a été remise, demandez au patient de la détruire."
+                : 'Cette action est irréversible. La prescription sera invalidée sur Recip-e et ne pourra plus être délivrée.'}
             </AlertDescription>
           </Alert>
 
           {cancelDialog && (
             <div className="space-y-3">
               <div className="p-3 bg-slate-50 rounded-lg">
-                <p className="text-sm font-medium">RID: {cancelDialog.recip_e_rid}</p>
+                <p className="text-sm font-medium">
+                  Ordonnance du {formatDate(cancelDialog.date_prescription, 'dd/MM/yyyy', '(date inconnue)')}
+                </p>
                 <p className="text-xs text-slate-500">
-                  {cancelDialog.medicaments?.length} médicament(s)
+                  {(cancelDialog.medicaments || []).map(m => m.nom_produit).join(', ')}
                 </p>
               </div>
 
               <div>
-                <label className="text-sm font-medium">Motif d'annulation</label>
+                <label htmlFor="motif-annulation" className="text-sm font-medium">Motif d'annulation</label>
                 <Input
+                  id="motif-annulation"
                   placeholder="Raison de l'annulation..."
                   value={cancelReason}
                   onChange={(e) => setCancelReason(e.target.value)}
@@ -258,27 +286,21 @@ export default function PrescriptionHistory({ patient }) {
   );
 }
 
-function PrescriptionCard({ prescription, isExpanded, onToggle, onCopy, onCancel }) {
-  const statusConfig = STATUS_CONFIG[prescription.statut_recip_e] || STATUS_CONFIG['Brouillon'];
+function PrescriptionCard({ prescription, patient, isExpanded, onToggle, onCopy, onCancel }) {
+  const status = prescription.statut_recip_e || 'Brouillon';
+  const statusConfig = STATUS_CONFIG[status] || STATUS_CONFIG['Brouillon'];
   const StatusIcon = statusConfig.icon;
-  
-  const prescriptionDate = prescription.date_prescription 
-    ? new Date(prescription.date_prescription) 
-    : null;
-  
-  const validityEnd = prescription.recip_e_validity_end 
-    ? new Date(prescription.recip_e_validity_end) 
-    : null;
-  
-  const isExpired = validityEnd && isPast(validityEnd);
-  const daysRemaining = validityEnd && !isExpired 
-    ? differenceInDays(validityEnd, new Date()) 
-    : 0;
+  const isPending = status === 'Brouillon' || status === 'Envoyé';
 
-  const canCancel = prescription.statut_recip_e === 'Envoyé' && !isExpired;
+  // La date de fin est comprise : valable jusqu'à la fin de ce jour-là
+  const validityEnd = toDate(prescription.recip_e_validity_end);
+  const daysRemaining = validityEnd ? differenceInCalendarDays(validityEnd, new Date()) : null;
+  const isExpired = daysRemaining !== null && daysRemaining < 0;
+
+  const canCancel = isPending && !isExpired;
 
   return (
-    <Card className={`transition-shadow hover:shadow-md ${isExpired && prescription.statut_recip_e === 'Envoyé' ? 'border-orange-300 bg-orange-50/30' : ''}`}>
+    <Card className={`transition-shadow hover:shadow-md ${isExpired && isPending ? 'border-orange-300 bg-orange-50/30' : ''}`}>
       <CardContent className="p-4">
         {/* Header */}
         <div className="flex items-start justify-between mb-3">
@@ -290,34 +312,32 @@ function PrescriptionCard({ prescription, isExpanded, onToggle, onCopy, onCancel
               <div className="flex items-center gap-2">
                 <Badge className={statusConfig.color}>
                   <StatusIcon className="w-3 h-3 mr-1" />
-                  {statusConfig.label}
+                  {status === 'Brouillon' && isSimulated('recipE') ? 'Non transmis' : statusConfig.label}
                 </Badge>
-                {isExpired && prescription.statut_recip_e === 'Envoyé' && (
+                {isExpired && isPending && (
                   <Badge className="bg-orange-500">Expiré</Badge>
                 )}
-                {!isExpired && daysRemaining <= 1 && daysRemaining > 0 && (
+                {isPending && (daysRemaining === 0 || daysRemaining === 1) && (
                   <Badge className="bg-yellow-500">Expire bientôt</Badge>
                 )}
               </div>
-              {prescriptionDate && (
-                <p className="text-xs text-slate-500 mt-1">
-                  {format(prescriptionDate, 'dd MMMM yyyy à HH:mm', { locale: fr })}
-                </p>
-              )}
+              <p className="text-xs text-slate-500 mt-1">
+                {formatDate(prescription.date_prescription, "dd MMMM yyyy 'à' HH:mm", 'Date inconnue')}
+              </p>
             </div>
           </div>
 
-          <Button variant="ghost" size="sm" onClick={onToggle}>
+          <Button variant="ghost" size="sm" onClick={onToggle} aria-expanded={isExpanded} aria-label={isExpanded ? 'Masquer le détail' : 'Voir le détail'}>
             {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
           </Button>
         </div>
 
         {/* RID */}
-        {prescription.recip_e_rid && (
+        {prescription.recip_e_rid && !isSimulated('recipE') && (
           <div className="flex items-center gap-2 p-2 bg-slate-100 rounded mb-3">
             <QrCode className="w-4 h-4 text-slate-500" />
             <code className="text-sm font-mono flex-1">{prescription.recip_e_rid}</code>
-            <Button variant="ghost" size="sm" onClick={() => onCopy(prescription.recip_e_rid)}>
+            <Button variant="ghost" size="sm" aria-label="Copier le RID" onClick={() => onCopy(prescription.recip_e_rid)}>
               <Copy className="w-4 h-4" />
             </Button>
           </div>
@@ -350,7 +370,7 @@ function PrescriptionCard({ prescription, isExpanded, onToggle, onCopy, onCancel
                   <p className="font-medium">{med.nom_produit}</p>
                   <p className="text-slate-600">{med.posologie}</p>
                   {med.duree_traitement && (
-                    <p className="text-slate-500 text-xs">Durée: {med.duree_traitement}</p>
+                    <p className="text-slate-500 text-xs">Durée: {formatDuration(med.duree_traitement)}</p>
                   )}
                   {med.instructions && (
                     <p className="text-slate-500 text-xs italic">{med.instructions}</p>
@@ -367,11 +387,11 @@ function PrescriptionCard({ prescription, isExpanded, onToggle, onCopy, onCancel
                   <span>Validité:</span>
                 </div>
                 <span>
-                  {format(new Date(prescription.recip_e_validity_start), 'dd/MM/yyyy')}
+                  {formatDate(prescription.recip_e_validity_start)}
                   {' → '}
-                  {format(new Date(prescription.recip_e_validity_end), 'dd/MM/yyyy')}
+                  {formatDate(prescription.recip_e_validity_end)}
                 </span>
-                {!isExpired && (
+                {daysRemaining !== null && !isExpired && (
                   <Badge variant="outline" className="text-xs">
                     {daysRemaining} jour(s) restant(s)
                   </Badge>
@@ -380,11 +400,8 @@ function PrescriptionCard({ prescription, isExpanded, onToggle, onCopy, onCancel
             )}
 
             {/* Actions */}
-            <div className="flex gap-2 pt-2">
-              <Button variant="outline" size="sm" className="gap-1">
-                <Printer className="w-4 h-4" />
-                Imprimer
-              </Button>
+            <div className="flex flex-wrap gap-2 pt-2">
+              {status !== 'Annulé' && <PrescriptionPDFGenerator prescription={prescription} patient={patient} />}
               {canCancel && (
                 <Button 
                   variant="outline" 

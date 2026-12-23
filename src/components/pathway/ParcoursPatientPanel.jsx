@@ -9,6 +9,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Search, Route, Users, BookOpen, Loader2, AlertTriangle, CheckCircle2
 } from 'lucide-react';
+import { format } from 'date-fns';
+import { toast } from 'sonner';
 
 import PathwayCard from '@/components/pathways/PathwayCard';
 import PathwayDetailView from '@/components/pathways/PathwayDetailView';
@@ -24,12 +26,12 @@ export default function ParcoursPatient() {
   const [enrollPathway, setEnrollPathway] = useState(null);
   const queryClient = useQueryClient();
 
-  const { data: pathways = [], isLoading: loadingPathways } = useQuery({
+  const { data: pathways = [], isLoading: loadingPathways, isError: pathwaysError } = useQuery({
     queryKey: ['pathways'],
     queryFn: () => base44.entities.CarePathway.list('-created_date', 200),
   });
 
-  const { data: enrollments = [], isLoading: loadingEnrollments } = useQuery({
+  const { data: enrollments = [], isLoading: loadingEnrollments, isError: enrollmentsError } = useQuery({
     queryKey: ['enrollments'],
     queryFn: () => base44.entities.PatientPathwayEnrollment.list('-created_date', 500),
   });
@@ -46,7 +48,11 @@ export default function ParcoursPatient() {
         await base44.entities.CarePathway.bulkCreate(toCreate);
       }
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['pathways'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['pathways'] });
+      toast.success('Modèles de parcours chargés');
+    },
+    onError: (error) => toast.error("Les modèles n'ont pas pu être chargés", { description: error?.message }),
   });
 
   const enrollmentCounts = useMemo(() => {
@@ -58,11 +64,11 @@ export default function ParcoursPatient() {
   const filteredPathways = useMemo(() => {
     if (!search) return pathways;
     const term = search.toLowerCase();
-    return pathways.filter(p => p.name.toLowerCase().includes(term) || (p.description || '').toLowerCase().includes(term));
+    return pathways.filter(p => (p.name || '').toLowerCase().includes(term) || (p.description || '').toLowerCase().includes(term));
   }, [pathways, search]);
 
   const activeEnrollments = enrollments.filter(e => e.status === 'active');
-  const today = new Date().toISOString().split('T')[0];
+  const today = format(new Date(), 'yyyy-MM-dd');
   const overdueCount = activeEnrollments.reduce((acc, e) => {
     return acc + (e.step_statuses || []).filter(s => s.status === 'pending' && s.due_date && s.due_date < today).length;
   }, 0);
@@ -88,7 +94,7 @@ export default function ParcoursPatient() {
           </p>
         </div>
         <div className="flex gap-2">
-          {pathways.length === 0 && (
+          {!loadingPathways && !pathwaysError && pathways.length === 0 && (
             <Button onClick={() => seedMutation.mutate()} disabled={seedMutation.isPending}>
               {seedMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <BookOpen className="w-4 h-4 mr-1" />}
               Charger les modèles
@@ -121,13 +127,17 @@ export default function ParcoursPatient() {
           </TabsList>
           <div className="relative w-56">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
-            <Input className="pl-8 h-8 text-xs" placeholder="Rechercher..." value={search} onChange={e => setSearch(e.target.value)} />
+            <Input className="pl-8 h-8 text-xs" aria-label="Rechercher un parcours" placeholder="Rechercher un parcours..." value={search} onChange={e => setSearch(e.target.value)} />
           </div>
         </div>
 
         <TabsContent value="pathways" className="mt-4">
           {loadingPathways ? (
             <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin" /></div>
+          ) : pathwaysError ? (
+            <Card><CardContent className="py-12 text-center">Les parcours n'ont pas pu être chargés.</CardContent></Card>
+          ) : pathways.length > 0 && filteredPathways.length === 0 ? (
+            <Card><CardContent className="py-12 text-center text-muted-foreground">Aucun parcours ne correspond à la recherche</CardContent></Card>
           ) : filteredPathways.length === 0 ? (
             <Card><CardContent className="py-12 text-center text-muted-foreground">
               <Route className="w-10 h-10 mx-auto mb-3 opacity-30" />
@@ -146,8 +156,10 @@ export default function ParcoursPatient() {
         <TabsContent value="enrollments" className="mt-4">
           {loadingEnrollments ? (
             <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin" /></div>
+          ) : enrollmentsError ? (
+            <Card><CardContent className="py-12 text-center">Les inscriptions n'ont pas pu être chargées.</CardContent></Card>
           ) : (
-            <EnrollmentsList enrollments={activeEnrollments} patients={patients} />
+            <EnrollmentsList enrollments={activeEnrollments} patients={patients} pathways={pathways} />
           )}
         </TabsContent>
       </Tabs>

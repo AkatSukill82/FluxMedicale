@@ -9,21 +9,14 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import {
   FileText,
   Calendar,
-  User,
   Building,
-  Send,
   Save,
-  AlertTriangle,
-  CheckCircle,
-  Pen,
-  Download
+  Pen
 } from 'lucide-react';
 import { format, addDays, differenceInDays } from 'date-fns';
-import { fr } from 'date-fns/locale';
 import { toast } from 'sonner';
 import IntegrationStatusBanner from '@/components/integrations/IntegrationStatusBanner';
 

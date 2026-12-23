@@ -25,12 +25,8 @@ import {
   MessageSquare,
   Send,
   Plus,
-  Paperclip,
-  Clock,
-  CheckCircle,
   User,
   Stethoscope,
-  AlertCircle,
   Loader2,
   Search
 } from 'lucide-react';

@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react';
 import { base44 } from '@/api/base44Client';
+import { isSimulated } from '@/lib/integrationStatus';
 import { recordAudit } from '@/lib/auditLog';
 
 // Hook pour vérification IdSupport (carte d'identité)
@@ -12,16 +13,18 @@ export const useIdSupport = () => {
     setIsVerifying(true);
     setVerificationResult(null);
 
-    console.log('[IdSupport] Vérification carte...', cardData);
-
     try {
       const currentUser = await base44.auth.me();
 
-      // Appel au WebService IdSupport (via backend)
-      // En production : appel réel au service IdSupport eHealth
-      // En développement : simulation
-
-      const response = await simulateIdSupportVerification(cardData);
+      // Aucun connecteur IdSupport : ne jamais fabriquer un verdict (« carte
+      // valide », « carte révoquée ») sur une pièce d'identité réelle.
+      const response = {
+        status: 'UNAVAILABLE',
+        message: isSimulated('idSupport')
+          ? 'Vérification non disponible : le service IdSupport n\'est pas encore connecté'
+          : 'Vérification IdSupport indisponible',
+        timestamp: new Date().toISOString()
+      };
 
       setVerificationResult(response);
 
@@ -60,58 +63,3 @@ export const useIdSupport = () => {
     verifyCard
   };
 };
-
-// Simulation IdSupport (pour démo)
-async function simulateIdSupportVerification(cardData) {
-  console.log('[IdSupport] Simulation vérification...');
-
-  return new Promise((resolve) => {
-    setTimeout(() => {
-      const random = Math.random();
-
-      if (random > 0.8) {
-        // 20% chance de carte expirée
-        resolve({
-          status: 'EXPIRED',
-          message: 'Carte expirée',
-          validFrom: '2015-01-15',
-          validUntil: '2020-01-14',
-          cardType: 'eID',
-          timestamp: new Date().toISOString(),
-          requestId: `IDSupport-${Date.now()}`
-        });
-      } else if (random > 0.7) {
-        // 10% chance de révocation
-        resolve({
-          status: 'REVOKED',
-          message: 'Carte révoquée',
-          revocationDate: '2023-08-20',
-          cardType: 'eID',
-          timestamp: new Date().toISOString(),
-          requestId: `IDSupport-${Date.now()}`
-        });
-      } else if (random > 0.6) {
-        // 10% chance de données incohérentes
-        resolve({
-          status: 'INCONSISTENT',
-          message: 'Données incohérentes avec les sources authentiques',
-          issues: ['Nom de famille ne correspond pas', 'Date de naissance différente'],
-          cardType: 'eID',
-          timestamp: new Date().toISOString(),
-          requestId: `IDSupport-${Date.now()}`
-        });
-      } else {
-        // 60% chance de carte valide
-        resolve({
-          status: 'VALID',
-          message: 'Carte valide',
-          validFrom: '2020-01-15',
-          validUntil: '2030-01-14',
-          cardType: 'eID',
-          timestamp: new Date().toISOString(),
-          requestId: `IDSupport-${Date.now()}`
-        });
-      }
-    }, 2000);
-  });
-}

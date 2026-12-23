@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { CreditCard, Loader2, Keyboard, Stethoscope } from 'lucide-react';
 import { useEIDReader } from '../eid/useEIDReader';
 import DuplicateResolutionDialog from '../eid/DuplicateResolutionDialog';
@@ -60,6 +60,7 @@ export default function EIDReaderButton({
           variant="ghost"
           size={size}
           title="Diagnostic lecteur eID"
+          aria-label="Diagnostic lecteur eID"
           className="text-slate-400 hover:text-slate-700"
         >
           <Stethoscope className="w-4 h-4" />
@@ -69,6 +70,10 @@ export default function EIDReaderButton({
       {/* Diagnostic eID */}
       <Dialog open={showDiagnostic} onOpenChange={setShowDiagnostic}>
         <DialogContent className="max-w-lg p-0">
+          <DialogTitle className="sr-only">Diagnostic lecteur eID</DialogTitle>
+          <DialogDescription className="sr-only">
+            État du lecteur de carte, de l'extension et des logiciels eID.
+          </DialogDescription>
           <EIDDiagnostic onClose={() => setShowDiagnostic(false)} />
         </DialogContent>
       </Dialog>
@@ -85,11 +90,11 @@ export default function EIDReaderButton({
       {duplicateData && (
         <DuplicateResolutionDialog
           isOpen={!!duplicateData}
-          onClose={() => setDuplicateData(null)}
-          patients={duplicateData.patients}
+          onCancel={() => setDuplicateData(null)}
+          duplicates={duplicateData.patients}
           eidData={duplicateData.eidData}
           niss={duplicateData.niss}
-          onResolved={(patient) => { setDuplicateData(null); if (onPatientFound) onPatientFound(patient); }}
+          onSelectPatient={(patient) => { setDuplicateData(null); if (onPatientFound) onPatientFound(patient); }}
         />
       )}
     </>

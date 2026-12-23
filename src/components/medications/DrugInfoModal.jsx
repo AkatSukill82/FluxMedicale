@@ -24,16 +24,17 @@ import {
 import { base44 } from '@/api/base44Client';
 import { toast } from 'sonner';
 import { useQuery } from '@tanstack/react-query';
+import { formatDrugPrice } from './favoriteDrugs';
 
 export default function DrugInfoModal({ drug, open, onClose }) {
   const [activeTab, setActiveTab] = useState('info');
 
   // Charger les informations détaillées via IA
-  const { data: detailedInfo, isLoading } = useQuery({
-    queryKey: ['drugInfo', drug?.cnk],
+  const { data: detailedInfo, isLoading, isError, refetch } = useQuery({
+    queryKey: ['drugInfo', drug?.cnk, drug?.product_name],
     queryFn: async () => {
       const response = await base44.integrations.Core.InvokeLLM({
-        prompt: `Donne des informations détaillées sur le médicament belge "${drug.product_name}" (${drug.substance}):
+        prompt: `Donne des informations détaillées sur le médicament belge "${drug.product_name}"${drug.substance ? ` (${drug.substance})` : ''}:
         - Indications principales
         - Posologie habituelle adulte
         - Contre-indications importantes
@@ -56,24 +57,24 @@ export default function DrugInfoModal({ drug, open, onClose }) {
       });
       return response;
     },
-    enabled: open && !!drug
+    enabled: open && !!drug,
+    staleTime: Infinity
   });
 
-  const formatPrice = (cents) => {
-    if (!cents) return '-';
-    return `€${(cents / 100).toFixed(2)}`;
-  };
-
-  const copyToClipboard = (text) => {
-    navigator.clipboard.writeText(text);
-    toast.success('Copié dans le presse-papier');
+  const copyToClipboard = async (text) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success('Copié dans le presse-papiers');
+    } catch {
+      toast.error("La copie n'a pas abouti");
+    }
   };
 
   if (!drug) return null;
 
   return (
-    <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="max-w-2xl max-h-[85vh]">
+    <Dialog open={open} onOpenChange={(isOpen) => { if (!isOpen) onClose(); }}>
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Pill className="w-5 h-5 text-blue-600" />
@@ -84,27 +85,31 @@ export default function DrugInfoModal({ drug, open, onClose }) {
         <div className="space-y-4">
           {/* Info de base */}
           <div className="flex flex-wrap gap-2">
-            <Badge variant="outline" className="gap-1">
-              <Package className="w-3 h-3" />
-              CNK: {drug.cnk}
-            </Badge>
-            {drug.price && (
+            {drug.cnk && (
+              <Badge variant="outline" className="gap-1">
+                <Package className="w-3 h-3" />
+                CNK: {drug.cnk}
+              </Badge>
+            )}
+            {Number.isFinite(drug.price) && (
               <Badge variant="outline" className="gap-1">
                 <Euro className="w-3 h-3" />
-                {formatPrice(drug.price)}
+                {formatDrugPrice(drug.price)}
               </Badge>
             )}
             {drug.reimbursed && (
               <Badge className="bg-green-600">Remboursé</Badge>
             )}
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => copyToClipboard(drug.cnk)}
-            >
-              <Copy className="w-3 h-3 mr-1" />
-              Copier CNK
-            </Button>
+            {drug.cnk && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => copyToClipboard(drug.cnk)}
+              >
+                <Copy className="w-3 h-3 mr-1" />
+                Copier CNK
+              </Button>
+            )}
           </div>
 
           <Card>
@@ -112,19 +117,24 @@ export default function DrugInfoModal({ drug, open, onClose }) {
               <div className="grid grid-cols-2 gap-4 text-sm">
                 <div>
                   <span className="text-slate-500">Substance:</span>
-                  <p className="font-medium">{drug.substance}</p>
+                  <p className="font-medium">{drug.substance || '-'}</p>
                 </div>
                 <div>
                   <span className="text-slate-500">Forme:</span>
-                  <p className="font-medium">{drug.form}</p>
+                  <p className="font-medium">{drug.form || '-'}</p>
                 </div>
                 <div>
                   <span className="text-slate-500">Dosage:</span>
-                  <p className="font-medium">{drug.strength}</p>
+                  <p className="font-medium">{drug.strength || '-'}</p>
                 </div>
               </div>
             </CardContent>
           </Card>
+
+          <p className="flex items-start gap-2 text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded p-2">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            Textes générés par IA, non vérifiés : posologies et contre-indications sont à contrôler dans le RCP ou le CBIP.
+          </p>
 
           <Tabs value={activeTab} onValueChange={setActiveTab}>
             <TabsList className="grid w-full grid-cols-3">
@@ -138,6 +148,11 @@ export default function DrugInfoModal({ drug, open, onClose }) {
                 <div className="flex items-center justify-center py-12">
                   <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
                   <span className="ml-2 text-slate-600">Chargement des informations...</span>
+                </div>
+              ) : isError ? (
+                <div className="text-center py-12 space-y-3">
+                  <p>Les informations n'ont pas pu être chargées.</p>
+                  <Button variant="outline" size="sm" onClick={() => refetch()}>Réessayer</Button>
                 </div>
               ) : (
                 <>
@@ -218,7 +233,7 @@ export default function DrugInfoModal({ drug, open, onClose }) {
           <div className="flex justify-end gap-2 pt-4 border-t">
             <Button variant="outline" asChild>
               <a 
-                href={`https://www.cbip.be/fr/search?q=${encodeURIComponent(drug.substance)}`}
+                href={`https://www.cbip.be/fr/search?q=${encodeURIComponent(drug.substance || drug.product_name)}`}
                 target="_blank"
                 rel="noopener noreferrer"
               >

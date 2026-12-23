@@ -15,21 +15,26 @@ import {
   Line,
   Legend
 } from 'recharts';
-import { TrendingUp, PieChart as PieChartIcon, BarChart3, Calendar } from 'lucide-react';
-import { format, subMonths, startOfMonth, endOfMonth, isWithinInterval } from 'date-fns';
+import { TrendingUp, PieChart as PieChartIcon, BarChart3 } from 'lucide-react';
+import { format, startOfMonth, subMonths } from 'date-fns';
 import { fr } from 'date-fns/locale';
+import { STATUT_LABELS, formatEuros, getExpected, getReceived, getRemaining, isAwaitingPayment } from './tiersPayantUtils';
 
 const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899'];
+
+/** Un paiement partiel est aussi un montant reçu. */
+const hasReceipt = (f) => ['payee', 'partielle'].includes(f.statut);
 
 export default function TiersPayantStats({ factures }) {
   // Stats par statut
   const statsByStatus = factures.reduce((acc, f) => {
-    acc[f.statut] = (acc[f.statut] || 0) + 1;
+    const statut = f.statut || 'brouillon';
+    acc[statut] = (acc[statut] || 0) + 1;
     return acc;
   }, {});
 
-  const statusData = Object.entries(statsByStatus).map(([name, value]) => ({
-    name: name.charAt(0).toUpperCase() + name.slice(1),
+  const statusData = Object.entries(statsByStatus).map(([statut, value]) => ({
+    name: STATUT_LABELS[statut] || statut,
     value
   }));
 
@@ -40,10 +45,8 @@ export default function TiersPayantStats({ factures }) {
       acc[key] = { count: 0, total: 0, paye: 0 };
     }
     acc[key].count++;
-    acc[key].total += f.montant_a_recevoir_mutuelle || 0;
-    if (f.statut === 'payee') {
-      acc[key].paye += f.montant_paye || 0;
-    }
+    acc[key].total += getExpected(f);
+    if (hasReceipt(f)) acc[key].paye += getReceived(f);
     return acc;
   }, {});
 
@@ -60,29 +63,27 @@ export default function TiersPayantStats({ factures }) {
   // Evolution mensuelle (6 derniers mois)
   const monthlyData = [];
   for (let i = 5; i >= 0; i--) {
-    const monthDate = subMonths(new Date(), i);
-    const start = startOfMonth(monthDate);
-    const end = endOfMonth(monthDate);
-    
-    const monthFactures = factures.filter(f => {
-      if (!f.date_facturation) return false;
-      const factDate = new Date(f.date_facturation);
-      return isWithinInterval(factDate, { start, end });
-    });
+    const monthDate = subMonths(startOfMonth(new Date()), i);
+    const monthKey = format(monthDate, 'yyyy-MM');
+    const monthFactures = factures.filter(f => f.date_facturation?.startsWith(monthKey));
 
     monthlyData.push({
       month: format(monthDate, 'MMM yy', { locale: fr }),
-      envoye: monthFactures.filter(f => f.statut !== 'brouillon').reduce((s, f) => s + (f.montant_a_recevoir_mutuelle || 0), 0),
-      recu: monthFactures.filter(f => f.statut === 'payee').reduce((s, f) => s + (f.montant_paye || 0), 0),
+      envoye: monthFactures.filter(f => f.statut !== 'brouillon').reduce((s, f) => s + getExpected(f), 0),
+      recu: monthFactures.filter(hasReceipt).reduce((s, f) => s + getReceived(f), 0),
       count: monthFactures.length
     });
   }
 
   // Calculs globaux
-  const totalEnvoye = factures.filter(f => f.statut !== 'brouillon').reduce((s, f) => s + (f.montant_a_recevoir_mutuelle || 0), 0);
-  const totalRecu = factures.filter(f => f.statut === 'payee').reduce((s, f) => s + (f.montant_paye || 0), 0);
-  const totalEnAttente = factures.filter(f => f.statut === 'envoyee').reduce((s, f) => s + (f.montant_a_recevoir_mutuelle || 0), 0);
+  const totalEnvoye = factures.filter(f => f.statut !== 'brouillon').reduce((s, f) => s + getExpected(f), 0);
+  const totalRecu = factures.filter(hasReceipt).reduce((s, f) => s + getReceived(f), 0);
+  const totalEnAttente = factures.filter(isAwaitingPayment).reduce((s, f) => s + getRemaining(f), 0);
   const tauxRecouvrement = totalEnvoye > 0 ? (totalRecu / totalEnvoye * 100) : 0;
+
+  if (factures.length === 0) {
+    return <p className="py-12 text-center text-muted-foreground">Aucune facture tiers payant à analyser</p>;
+  }
 
   return (
     <div className="space-y-6">
@@ -91,19 +92,19 @@ export default function TiersPayantStats({ factures }) {
         <Card>
           <CardContent className="p-4">
             <p className="text-sm text-muted-foreground">Total envoyé</p>
-            <p className="text-2xl font-bold text-blue-600">{totalEnvoye.toFixed(2)} €</p>
+            <p className="text-2xl font-bold text-blue-600">{formatEuros(totalEnvoye)}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-4">
             <p className="text-sm text-muted-foreground">Total reçu</p>
-            <p className="text-2xl font-bold text-emerald-600">{totalRecu.toFixed(2)} €</p>
+            <p className="text-2xl font-bold text-emerald-600">{formatEuros(totalRecu)}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-4">
             <p className="text-sm text-muted-foreground">En attente</p>
-            <p className="text-2xl font-bold text-orange-600">{totalEnAttente.toFixed(2)} €</p>
+            <p className="text-2xl font-bold text-orange-600">{formatEuros(totalEnAttente)}</p>
           </CardContent>
         </Card>
         <Card>

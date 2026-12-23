@@ -17,15 +17,15 @@
  * FAIL-SECURE : en cas d'erreur, la prescription est rejetée (pas acceptée par défaut)
  */
 
-const SIMULATION_MODE = true;
+import { base44 } from '@/api/base44Client';
+import { isSimulated } from '@/lib/integrationStatus';
+
+// Une seule source de vérité pour l'état du connecteur : src/lib/integrationStatus.js
+const SIMULATION_MODE = isSimulated('recipE');
 const SIMULATED_DELAY = 800;
 
-const generateSimulatedRID = () => {
-  const timestamp = Date.now().toString(36).toUpperCase();
-  // Utiliser crypto.randomUUID() plutôt que Math.random() pour les identifiants
-  const randomPart = crypto.randomUUID().replace(/-/g, '').substring(0, 8).toUpperCase();
-  return `BEP${timestamp}${randomPart}`;
-};
+// Connecteur annoncé actif mais appel réel non câblé : on refuse, jamais de succès par défaut
+const NOT_CONNECTED = { success: false, error: { code: 'SERVICE_UNAVAILABLE', message: "Recip-e n'est pas connecté" } };
 
 const simulateNetworkDelay = () =>
   new Promise((resolve) => setTimeout(resolve, SIMULATED_DELAY));
@@ -37,18 +37,6 @@ export async function createPrescription(prescriptionData, nihii) {
   if (SIMULATION_MODE) {
     await simulateNetworkDelay();
     
-    // Validation basique
-    if (!prescriptionData.patient_niss) {
-      return {
-        success: false,
-        error: {
-          code: "INVALID_PATIENT",
-          message: "Le NISS du patient est requis pour l'envoi à Recip-e",
-          details: "Veuillez vérifier les données du patient"
-        }
-      };
-    }
-
     if (!prescriptionData.medicaments?.length) {
       return {
         success: false,
@@ -60,20 +48,19 @@ export async function createPrescription(prescriptionData, nihii) {
       };
     }
 
-    // Simulation succès
-    const rid = generateSimulatedRID();
+    // Aucun RID inventé : il serait imprimé ou recopié sans exister chez Recip-e
     return {
       success: true,
       data: {
-        rid,
-        barcode: `01${rid}`,
-        status: "CREATED",
-        creationDate: new Date().toISOString(),
-        expirationDate: prescriptionData.date_validite_fin,
-        message: "[SIMULATION] Prescription créée avec succès"
+        rid: null,
+        barcode: null,
+        status: "NOT_SENT",
+        message: "[SIMULATION] Prescription non transmise à Recip-e"
       }
     };
   }
+
+  return NOT_CONNECTED;
 
   // Code pour l'intégration réelle (à activer quand les secrets sont configurés)
   // try {
@@ -125,6 +112,8 @@ export async function getPrescriptionStatus(rid) {
     };
   }
 
+  return NOT_CONNECTED;
+
   // Code pour l'intégration réelle
   // try {
   //   const response = await base44.functions.invoke('recipEGetStatus', { rid });
@@ -163,75 +152,29 @@ export async function cancelPrescription(rid, reason = "Annulation médecin") {
       }
     };
   }
+
+  return NOT_CONNECTED;
 }
 
 /**
- * Recherche de médicaments via la base SAM-V2 / Recip-e
+ * Recherche de médicaments dans le référentiel SAM (fonction backend samV2Search).
+ * `isFallback` : liste interne réduite, codes CNK non garantis.
  */
 export async function searchMedications(query, options = {}) {
-  if (SIMULATION_MODE) {
-    await simulateNetworkDelay();
-
-    if (!query || query.length < 2) {
-      return {
-        success: true,
-        data: {
-          medications: [],
-          total: 0
-        }
-      };
-    }
-
-    // Base de données simulée de médicaments courants
-    const mockMedications = [
-      { cnk: "0001-123", name: "Dafalgan", dci: "Paracétamol", dosage: "500mg", forme: "Comprimé", fabricant: "UPSA" },
-      { cnk: "0001-124", name: "Dafalgan", dci: "Paracétamol", dosage: "1g", forme: "Comprimé", fabricant: "UPSA" },
-      { cnk: "0001-125", name: "Dafalgan Forte", dci: "Paracétamol", dosage: "1g", forme: "Comprimé effervescent", fabricant: "UPSA" },
-      { cnk: "0002-001", name: "Ibuprofen Teva", dci: "Ibuprofène", dosage: "400mg", forme: "Comprimé", fabricant: "Teva" },
-      { cnk: "0002-002", name: "Ibuprofen Teva", dci: "Ibuprofène", dosage: "600mg", forme: "Comprimé", fabricant: "Teva" },
-      { cnk: "0003-001", name: "Amoxicilline Sandoz", dci: "Amoxicilline", dosage: "500mg", forme: "Gélule", fabricant: "Sandoz" },
-      { cnk: "0003-002", name: "Amoxicilline Sandoz", dci: "Amoxicilline", dosage: "1g", forme: "Comprimé dispersible", fabricant: "Sandoz" },
-      { cnk: "0004-001", name: "Augmentin", dci: "Amoxicilline/Acide clavulanique", dosage: "875mg/125mg", forme: "Comprimé", fabricant: "GSK" },
-      { cnk: "0005-001", name: "Omeprazole Mylan", dci: "Oméprazole", dosage: "20mg", forme: "Gélule gastro-résistante", fabricant: "Mylan" },
-      { cnk: "0005-002", name: "Omeprazole Mylan", dci: "Oméprazole", dosage: "40mg", forme: "Gélule gastro-résistante", fabricant: "Mylan" },
-      { cnk: "0006-001", name: "Pantoprazole EG", dci: "Pantoprazole", dosage: "20mg", forme: "Comprimé gastro-résistant", fabricant: "EG" },
-      { cnk: "0006-002", name: "Pantoprazole EG", dci: "Pantoprazole", dosage: "40mg", forme: "Comprimé gastro-résistant", fabricant: "EG" },
-      { cnk: "0007-001", name: "Amlodipine Sandoz", dci: "Amlodipine", dosage: "5mg", forme: "Comprimé", fabricant: "Sandoz" },
-      { cnk: "0007-002", name: "Amlodipine Sandoz", dci: "Amlodipine", dosage: "10mg", forme: "Comprimé", fabricant: "Sandoz" },
-      { cnk: "0008-001", name: "Metformine Teva", dci: "Metformine", dosage: "500mg", forme: "Comprimé", fabricant: "Teva" },
-      { cnk: "0008-002", name: "Metformine Teva", dci: "Metformine", dosage: "850mg", forme: "Comprimé", fabricant: "Teva" },
-      { cnk: "0008-003", name: "Metformine Teva", dci: "Metformine", dosage: "1000mg", forme: "Comprimé", fabricant: "Teva" },
-      { cnk: "0009-001", name: "Atorvastatine EG", dci: "Atorvastatine", dosage: "10mg", forme: "Comprimé", fabricant: "EG" },
-      { cnk: "0009-002", name: "Atorvastatine EG", dci: "Atorvastatine", dosage: "20mg", forme: "Comprimé", fabricant: "EG" },
-      { cnk: "0009-003", name: "Atorvastatine EG", dci: "Atorvastatine", dosage: "40mg", forme: "Comprimé", fabricant: "EG" },
-      { cnk: "0010-001", name: "Bisoprolol Sandoz", dci: "Bisoprolol", dosage: "2.5mg", forme: "Comprimé", fabricant: "Sandoz" },
-      { cnk: "0010-002", name: "Bisoprolol Sandoz", dci: "Bisoprolol", dosage: "5mg", forme: "Comprimé", fabricant: "Sandoz" },
-      { cnk: "0010-003", name: "Bisoprolol Sandoz", dci: "Bisoprolol", dosage: "10mg", forme: "Comprimé", fabricant: "Sandoz" },
-      { cnk: "0011-001", name: "Losartan Mylan", dci: "Losartan", dosage: "50mg", forme: "Comprimé", fabricant: "Mylan" },
-      { cnk: "0011-002", name: "Losartan Mylan", dci: "Losartan", dosage: "100mg", forme: "Comprimé", fabricant: "Mylan" },
-      { cnk: "0012-001", name: "Ventolin", dci: "Salbutamol", dosage: "100µg/dose", forme: "Aérosol", fabricant: "GSK" },
-      { cnk: "0013-001", name: "Seretide Diskus", dci: "Salmétérol/Fluticasone", dosage: "50/250µg", forme: "Poudre inhalation", fabricant: "GSK" },
-      { cnk: "0014-001", name: "Zolpidem Teva", dci: "Zolpidem", dosage: "10mg", forme: "Comprimé", fabricant: "Teva" },
-      { cnk: "0015-001", name: "Alprazolam Mylan", dci: "Alprazolam", dosage: "0.25mg", forme: "Comprimé", fabricant: "Mylan" },
-      { cnk: "0015-002", name: "Alprazolam Mylan", dci: "Alprazolam", dosage: "0.5mg", forme: "Comprimé", fabricant: "Mylan" },
-    ];
-
-    const searchLower = query.toLowerCase();
-    const filtered = mockMedications.filter(med => 
-      med.name.toLowerCase().includes(searchLower) ||
-      med.dci.toLowerCase().includes(searchLower) ||
-      med.cnk.includes(query)
-    );
-
-    return {
-      success: true,
-      data: {
-        medications: filtered.slice(0, options.limit || 20),
-        total: filtered.length,
-        source: "SIMULATION"
-      }
-    };
-  }
+  const { data } = await base44.functions.invoke('samV2Search', {
+    action: 'search', query, limit: options.limit || 20
+  });
+  if (!Array.isArray(data?.results)) throw new Error(data?.error || 'Réponse invalide');
+  return {
+    isFallback: data.source === 'fallback',
+    medications: data.results.map(med => ({
+      name: med.product_name,
+      cnk: med.cnk ? String(med.cnk) : '',
+      dci: med.substance_name || '',
+      dosage: [med.strength, med.unit].filter(Boolean).join(' '),
+      forme: med.form || ''
+    }))
+  };
 }
 
 /**
@@ -329,3 +272,18 @@ export function getErrorMessage(errorCode) {
 export function isSimulationMode() {
   return SIMULATION_MODE;
 }
+
+const STATUS_CONFIG = {
+  brouillon: { label: "Brouillon", color: "bg-gray-100 text-gray-700" },
+  // Sans connecteur, ni signature électronique ni envoi n'ont eu lieu
+  signe: { label: SIMULATION_MODE ? "Finalisée, non transmise" : "Signée", color: "bg-blue-100 text-blue-700" },
+  envoye: SIMULATION_MODE
+    ? { label: "Envoi simulé", color: "bg-amber-100 text-amber-800" }
+    : { label: "Envoyée", color: "bg-green-100 text-green-700" },
+  delivre: { label: "Délivrée", color: "bg-purple-100 text-purple-700" },
+  annule: { label: "Annulée", color: "bg-red-100 text-red-700" },
+  expire: { label: "Expirée", color: "bg-orange-100 text-orange-700" },
+};
+
+/** Libellés et couleurs des statuts d'une e-prescription, communs aux écrans. */
+export const EPRESCRIPTION_STATUS = STATUS_CONFIG;

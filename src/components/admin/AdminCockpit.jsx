@@ -3,7 +3,7 @@ import { base44 } from '@/api/base44Client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { 
   UserPlus, Users, Shield, Stethoscope, 
-  Clipboard, Mail, Check, X, Edit2, Trash2,
+  Clipboard, Mail, Edit2,
   Search, Filter
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';

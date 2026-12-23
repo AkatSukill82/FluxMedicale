@@ -6,14 +6,12 @@ import { Badge } from '@/components/ui/badge';
 import { format, formatDistanceToNow } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { 
-  FileText, 
   CreditCard, 
   Pill, 
   Calendar,
   Activity,
   TrendingUp,
   AlertCircle,
-  CheckCircle2,
   Clock
 } from 'lucide-react';
 

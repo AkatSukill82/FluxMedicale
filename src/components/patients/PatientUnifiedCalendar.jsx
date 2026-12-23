@@ -4,7 +4,6 @@ import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Calendar as CalendarUI } from '@/components/ui/calendar';
 import {
   Calendar,
   ChevronLeft,
@@ -20,8 +19,7 @@ import {
   startOfMonth, 
   endOfMonth, 
   eachDayOfInterval, 
-  isSameDay, 
-  isSameMonth,
+  isSameDay,
   addMonths,
   subMonths,
   isToday,

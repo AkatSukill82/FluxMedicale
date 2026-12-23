@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { googleCalendarSync } from '@/functions/googleCalendarSync';
 import { base44 } from '@/api/base44Client';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -11,30 +10,58 @@ import {
   Calendar,
   RefreshCw,
   Check,
-  X,
   Upload,
   Download,
   AlertCircle,
   Loader2,
   ExternalLink,
-  ChevronRight,
   Clock,
-  User,
   Zap
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { toast } from 'sonner';
+import { getPatientDisplayName, getRdvPatientName, intervalleRdv, parseLocalDate } from './agendaUtils';
+
+/**
+ * Crée l'événement Google d'un rendez-vous puis mémorise son identifiant.
+ *
+ * L'événement est construit ici plutôt que par l'action `sync_appointment` :
+ * celle-ci interprète l'heure locale en UTC (décalage d'une à deux heures) et
+ * transmet le motif de consultation, une donnée de santé, à Google.
+ */
+async function envoyerVersGoogle(rdv, patients) {
+  const plage = intervalleRdv(rdv);
+  if (!plage) throw new Error('date ou heure du rendez-vous invalide');
+  const patient = patients.find(p => p.id === rdv.patient_id);
+  const nom = getPatientDisplayName(patient) || getRdvPatientName(rdv);
+
+  const response = await base44.functions.invoke('googleCalendarSync', {
+    action: 'create_event',
+    data: {
+      event: {
+        summary: `RDV : ${nom}`,
+        start: { dateTime: plage.debut.toISOString(), timeZone: 'Europe/Brussels' },
+        end: { dateTime: plage.fin.toISOString(), timeZone: 'Europe/Brussels' },
+        reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 30 }] }
+      }
+    }
+  });
+  const event = (response?.data ?? response)?.event;
+  // La fonction répond 200 même si Google a refusé : seul l'identifiant fait foi.
+  if (!event?.id) throw new Error(event?.error?.message || "Google n'a pas créé l'événement");
+  await base44.entities.RendezVous.update(rdv.id, { google_calendar_event_id: event.id });
+}
 
 export default function GoogleCalendarSync({ isOpen, onClose }) {
   const queryClient = useQueryClient();
-  const [selectedCalendar, setSelectedCalendar] = useState('primary');
+  const [selectedCalendar] = useState('primary');
 
   // Récupérer les calendriers Google
   const { data: calendarsData, isLoading: loadingCalendars, error: calendarsError } = useQuery({
     queryKey: ['googleCalendars'],
     queryFn: async () => {
-      const response = await googleCalendarSync({ action: 'list_calendars' });
+      const response = await base44.functions.invoke('googleCalendarSync', { action: 'list_calendars' });
       return response.data || response;
     },
     enabled: isOpen,
@@ -42,10 +69,10 @@ export default function GoogleCalendarSync({ isOpen, onClose }) {
   });
 
   // Récupérer les événements Google
-  const { data: googleEventsData, isLoading: loadingEvents, refetch: refetchEvents } = useQuery({
+  const { data: googleEventsData, isFetching: loadingEvents, refetch: refetchEvents } = useQuery({
     queryKey: ['googleEvents', selectedCalendar],
     queryFn: async () => {
-      const response = await googleCalendarSync({ 
+      const response = await base44.functions.invoke('googleCalendarSync', { 
         action: 'list_events',
         data: { calendarId: selectedCalendar }
       });
@@ -55,10 +82,16 @@ export default function GoogleCalendarSync({ isOpen, onClose }) {
     retry: 1
   });
 
-  // Récupérer les RDV locaux
+  // Rendez-vous à venir uniquement : le passé n'a pas d'intérêt à être exporté.
   const { data: localAppointments = [] } = useQuery({
-    queryKey: ['rendezVous'],
-    queryFn: () => base44.entities.RendezVous.list('-date', 100),
+    queryKey: ['rendezVous', 'google-sync'],
+    queryFn: async () => {
+      const aujourdhui = format(new Date(), 'yyyy-MM-dd');
+      const rdvs = await base44.entities.RendezVous.list('-date');
+      return rdvs
+        .filter(rdv => rdv.date >= aujourdhui && rdv.statut !== 'Annulé')
+        .sort((a, b) => `${a.date}${a.heure_debut}`.localeCompare(`${b.date}${b.heure_debut}`));
+    },
     enabled: isOpen
   });
 
@@ -69,19 +102,17 @@ export default function GoogleCalendarSync({ isOpen, onClose }) {
     enabled: isOpen
   });
 
+  const rafraichir = () => {
+    queryClient.invalidateQueries({ queryKey: ['googleEvents'] });
+    queryClient.invalidateQueries({ queryKey: ['rendezVous'] });
+    queryClient.invalidateQueries({ queryKey: ['agendaData'] });
+  };
+
   // Synchroniser un RDV vers Google
   const syncToGoogleMutation = useMutation({
-    mutationFn: async (appointment) => {
-      const patient = patients.find(p => p.id === appointment.patient_id);
-      const response = await googleCalendarSync({
-        action: 'sync_appointment',
-        data: { appointment, patient }
-      });
-      return response.data || response;
-    },
+    mutationFn: (appointment) => envoyerVersGoogle(appointment, patients),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['googleEvents'] });
-      queryClient.invalidateQueries({ queryKey: ['rendezVous'] });
+      rafraichir();
       toast.success('RDV synchronisé avec Google Calendar');
     },
     onError: (error) => {
@@ -91,40 +122,31 @@ export default function GoogleCalendarSync({ isOpen, onClose }) {
 
   // Synchroniser tous les RDV non synchronisés
   const syncAllMutation = useMutation({
-    mutationFn: async () => {
-      const unsyncedAppointments = localAppointments.filter(
-        apt => !apt.google_calendar_event_id && apt.statut !== 'Annulé'
-      );
-      
-      for (const apt of unsyncedAppointments) {
-        const patient = patients.find(p => p.id === apt.patient_id);
-        await googleCalendarSync({
-          action: 'sync_appointment',
-          data: { appointment: apt, patient }
-        });
+    mutationFn: async (rdvs) => {
+      let reussis = 0;
+      const erreurs = [];
+      for (const rdv of rdvs) {
+        try {
+          await envoyerVersGoogle(rdv, patients);
+          reussis++;
+        } catch (error) {
+          erreurs.push(error.message);
+        }
       }
-      return unsyncedAppointments.length;
+      return { reussis, erreurs };
     },
-    onSuccess: (count) => {
-      queryClient.invalidateQueries({ queryKey: ['googleEvents'] });
-      queryClient.invalidateQueries({ queryKey: ['rendezVous'] });
-      toast.success(`${count} rendez-vous synchronisés`);
-    },
-    onError: (error) => {
-      toast.error('Erreur: ' + error.message);
+    onSuccess: ({ reussis, erreurs }) => {
+      rafraichir();
+      if (reussis > 0) toast.success(`${reussis} rendez-vous synchronisé(s)`);
+      if (erreurs.length > 0) toast.error(`${erreurs.length} rendez-vous non synchronisé(s) : ${erreurs[0]}`);
     }
   });
 
-  const getPatientName = (patientId) => {
-    const patient = patients.find(p => p.id === patientId);
-    if (!patient) return 'Patient';
-    const name = patient.name?.[0] || {};
-    return `${(name.given || []).join(' ')} ${name.family || ''}`.trim() || 'Patient';
+  const unsyncedAppointments = localAppointments.filter(apt => !apt.google_calendar_event_id);
+  const syncEnCours = syncAllMutation.isPending || syncToGoogleMutation.isPending;
+  const lancerSyncTotale = () => {
+    if (unsyncedAppointments.length > 0 && !syncEnCours) syncAllMutation.mutate(unsyncedAppointments);
   };
-
-  const unsyncedAppointments = localAppointments.filter(
-    apt => !apt.google_calendar_event_id && apt.statut !== 'Annulé'
-  );
   const syncedAppointments = localAppointments.filter(apt => apt.google_calendar_event_id);
 
   const isConnected = !calendarsError && calendarsData?.calendars?.length > 0;
@@ -159,7 +181,7 @@ export default function GoogleCalendarSync({ isOpen, onClose }) {
                   <p className="text-sm text-muted-foreground">Veuillez patienter</p>
                 </CardContent>
               </Card>
-            ) : calendarsError ? (
+            ) : !isConnected ? (
               <Card className="border-red-200 bg-red-50">
                 <CardContent className="py-6">
                   <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
@@ -201,9 +223,11 @@ export default function GoogleCalendarSync({ isOpen, onClose }) {
                       variant="ghost" 
                       size="sm" 
                       onClick={() => refetchEvents()}
+                      disabled={loadingEvents}
                       className="flex-shrink-0"
+                      aria-label="Actualiser les événements Google"
                     >
-                      <RefreshCw className="w-4 h-4" />
+                      <RefreshCw className={`w-4 h-4 ${loadingEvents ? 'animate-spin' : ''}`} />
                     </Button>
                   </div>
                 </CardContent>
@@ -214,10 +238,19 @@ export default function GoogleCalendarSync({ isOpen, onClose }) {
             {isConnected && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <Card 
+                  role="button"
+                  tabIndex={0}
+                  aria-disabled={unsyncedAppointments.length === 0 || syncEnCours}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      lancerSyncTotale();
+                    }
+                  }}
                   className={`cursor-pointer transition-all hover:shadow-md ${
                     unsyncedAppointments.length > 0 ? 'border-blue-200 bg-blue-50/50' : ''
                   }`}
-                  onClick={() => unsyncedAppointments.length > 0 && syncAllMutation.mutate()}
+                  onClick={lancerSyncTotale}
                 >
                   <CardContent className="p-4">
                     <div className="flex items-center gap-3">
@@ -265,7 +298,7 @@ export default function GoogleCalendarSync({ isOpen, onClose }) {
             {isConnected && localAppointments.length > 0 && (
               <div>
                 <div className="flex items-center justify-between mb-3">
-                  <h3 className="font-semibold text-sm text-slate-700">Vos rendez-vous</h3>
+                  <h3 className="font-semibold text-sm text-slate-700">Vos rendez-vous à venir</h3>
                   <Badge variant="outline" className="text-xs">
                     {syncedAppointments.length}/{localAppointments.length} synchronisés
                   </Badge>
@@ -293,11 +326,11 @@ export default function GoogleCalendarSync({ isOpen, onClose }) {
                         {/* Info RDV */}
                         <div className="flex-1 min-w-0">
                           <p className="font-medium text-sm truncate">
-                            {getPatientName(apt.patient_id)}
+                            {getRdvPatientName(apt, patients)}
                           </p>
                           <div className="flex items-center gap-2 text-xs text-muted-foreground">
                             <Clock className="w-3 h-3" />
-                            <span>{format(new Date(apt.date), 'dd MMM', { locale: fr })}</span>
+                            <span>{parseLocalDate(apt.date) ? format(parseLocalDate(apt.date), 'dd MMM', { locale: fr }) : 'Date invalide'}</span>
                             <span>•</span>
                             <span>{apt.heure_debut}</span>
                             <span className="hidden sm:inline">• {apt.type_consultation}</span>
@@ -316,7 +349,8 @@ export default function GoogleCalendarSync({ isOpen, onClose }) {
                             variant="ghost"
                             className="h-8 px-2 sm:px-3 flex-shrink-0 hover:bg-blue-100 hover:text-blue-700"
                             onClick={() => syncToGoogleMutation.mutate(apt)}
-                            disabled={isSyncing}
+                            disabled={syncEnCours}
+                            aria-label="Synchroniser ce rendez-vous"
                           >
                             {isSyncing ? (
                               <Loader2 className="w-4 h-4 animate-spin" />
@@ -364,7 +398,7 @@ export default function GoogleCalendarSync({ isOpen, onClose }) {
                         <p className="font-medium text-sm truncate">{event.summary}</p>
                         <p className="text-xs text-muted-foreground">
                           {event.start?.dateTime 
-                            ? format(new Date(event.start.dateTime), 'dd MMM à HH:mm', { locale: fr })
+                            ? format(new Date(event.start.dateTime), "dd MMM 'à' HH:mm", { locale: fr })
                             : event.start?.date}
                         </p>
                       </div>
@@ -380,7 +414,7 @@ export default function GoogleCalendarSync({ isOpen, onClose }) {
               <Card className="border-2 border-dashed">
                 <CardContent className="py-8 text-center">
                   <Calendar className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-                  <p className="font-medium text-slate-600">Aucun rendez-vous</p>
+                  <p className="font-medium text-slate-600">Aucun rendez-vous à venir</p>
                   <p className="text-sm text-muted-foreground">
                     Créez des rendez-vous pour les synchroniser
                   </p>

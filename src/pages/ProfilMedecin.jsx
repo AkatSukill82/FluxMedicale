@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { User } from '@/entities/User';
 import { base44 } from '@/api/base44Client';
 import { inamiValidator } from '@/lib/inamiValidator';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -35,12 +34,35 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 
-import { validateIBAN, validateEmail, validatePhone } from '../components/utils/validators';
+import { validateIBAN, validateBIC, validateEmail, validatePhone } from '../components/utils/validators';
 import AutoBackupService from '../components/backup/AutoBackupService';
 import CabinetManager from '../components/cabinet/CabinetManager';
 import LiaisonMedecinSecretaireTab from '../components/profile/LiaisonMedecinSecretaireTab';
 import AccessibilitySettings from '../components/settings/AccessibilitySettings';
 import { recordAudit } from '@/lib/auditLog';
+import { getIntegration, STATUS } from '@/lib/integrationStatus';
+import { createPageUrl } from '@/utils';
+import { Link } from 'react-router-dom';
+
+const FIELD_LABELS = {
+  adresse_cabinet: 'adresse du cabinet',
+  telephone_cabinet: 'téléphone',
+  email: 'email',
+  iban: 'IBAN',
+  bic: 'BIC'
+};
+
+const MAX_LOGO_SIZE = 500 * 1024;
+
+/** État réel du connecteur : la présence d'un certificat ne l'active pas. */
+function IntegrationBadge({ service }) {
+  const isLive = getIntegration(service)?.status === STATUS.LIVE;
+  return (
+    <Badge className={isLive ? 'bg-green-600' : 'bg-slate-500'}>
+      {isLive ? 'Raccordé' : 'Simulé, non raccordé'}
+    </Badge>
+  );
+}
 
 export default function ProfilMedecinPage() {
   const [currentUser, setCurrentUser] = useState(null);
@@ -51,9 +73,15 @@ export default function ProfilMedecinPage() {
 
   const [hasChanges, setHasChanges] = useState(false);
   const [errors, setErrors] = useState({});
+  const [isUploadingLogo, setIsUploadingLogo] = useState(false);
+  // undefined : en cours de lecture ; null : état indisponible
+  const [mfaStatus, setMfaStatus] = useState(undefined);
 
   useEffect(() => {
     loadProfile();
+    base44.functions.invoke('mfa', { action: 'status' })
+      .then(res => setMfaStatus(res?.data ?? null))
+      .catch(() => setMfaStatus(null));
   }, []);
 
   useEffect(() => {
@@ -66,7 +94,7 @@ export default function ProfilMedecinPage() {
   const loadProfile = async () => {
     setIsLoading(true);
     try {
-      const user = await User.me();
+      const user = await base44.auth.me();
       setCurrentUser(user);
 
       const profileData = {
@@ -117,9 +145,11 @@ export default function ProfilMedecinPage() {
 
       setFormData(profileData);
       setOriginalData(JSON.parse(JSON.stringify(profileData)));
+      return user;
     } catch (error) {
       console.error('Erreur chargement profil:', error);
       toast.error('Erreur lors du chargement du profil');
+      return null;
     } finally {
       setIsLoading(false);
     }
@@ -128,6 +158,11 @@ export default function ProfilMedecinPage() {
   const handleChange = (field, value) => {
     setFormData(prev => ({ ...prev, [field]: value }));
     
+    // Un champ vidé ne doit pas garder l'erreur de son ancienne valeur
+    if (!value) {
+      setErrors(prev => ({ ...prev, [field]: null }));
+    }
+
     // Validation en temps réel
     if (field === 'iban' && value) {
       const valid = validateIBAN(value);
@@ -179,13 +214,47 @@ export default function ProfilMedecinPage() {
       newErrors.iban = 'IBAN invalide';
     }
 
+    if (formData.bic && !validateBIC(formData.bic)) {
+      newErrors.bic = 'BIC invalide';
+    }
+
     setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
+    return Object.keys(newErrors);
+  };
+
+  const handleLogoUpload = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!['image/png', 'image/jpeg'].includes(file.type)) {
+      toast.error('Le logo doit être une image PNG ou JPG');
+      return;
+    }
+    if (file.size > MAX_LOGO_SIZE) {
+      toast.error('Le logo dépasse 500 Ko');
+      return;
+    }
+
+    setIsUploadingLogo(true);
+    try {
+      const { file_url } = await base44.integrations.Core.UploadFile({ file });
+      setFormData(prev => ({ ...prev, logo_url: file_url }));
+      toast.success('Logo chargé : enregistrez le profil pour le conserver');
+    } catch (error) {
+      console.error('Envoi du logo impossible:', error);
+      toast.error('Le logo n\'a pas pu être envoyé');
+    } finally {
+      setIsUploadingLogo(false);
+    }
   };
 
   const handleSave = async () => {
-    if (!validateForm()) {
-      toast.error('Veuillez corriger les erreurs');
+    const invalidFields = validateForm();
+    if (invalidFields.length > 0) {
+      // Les champs fautifs peuvent se trouver dans un autre onglet : on les nomme.
+      toast.error('Veuillez corriger les erreurs', {
+        description: `À vérifier : ${invalidFields.map(field => FIELD_LABELS[field] || field).join(', ')}`
+      });
       return;
     }
 
@@ -252,10 +321,20 @@ export default function ProfilMedecinPage() {
         timestamp: new Date().toISOString()
       });
 
-      toast.success('Profil mis à jour avec succès');
-      
-      // Recharger
-      await loadProfile();
+      // Recharger, et contrôler que le serveur a bien conservé chaque champ modifié
+      const saved = await loadProfile();
+      const lost = saved
+        ? Object.keys(dataToSave).filter(key =>
+          dataToSave[key] !== originalData[key] && (saved[key] ?? '') !== (dataToSave[key] ?? ''))
+        : [];
+      if (lost.length > 0) {
+        toast.warning('Profil enregistré en partie', {
+          description: `Non conservé par le serveur : ${lost.join(', ')}`,
+          duration: 10000
+        });
+      } else {
+        toast.success('Profil mis à jour avec succès');
+      }
       setHasChanges(false);
 
     } catch (error) {
@@ -295,6 +374,8 @@ export default function ProfilMedecinPage() {
   };
 
   const handleReset = () => {
+    if (hasChanges && !confirm('Vos modifications non enregistrées seront perdues. Continuer ?')) return;
+    setErrors({});
     loadProfile();
     toast.info('Données rechargées depuis le serveur');
   };
@@ -323,7 +404,7 @@ export default function ProfilMedecinPage() {
         <div className="flex items-center gap-2">
           {isAdmin && (
             <Badge className="bg-purple-100 text-purple-800">
-              Super Admin
+              Administrateur
             </Badge>
           )}
           <Badge variant="outline">
@@ -337,8 +418,7 @@ export default function ProfilMedecinPage() {
         <Alert className="bg-blue-50 border-blue-200">
           <Lock className="w-4 h-4 text-blue-600" />
           <AlertDescription className="text-blue-900">
-            <strong>Sécurité:</strong> Les modifications nécessitent une re-authentification.
-            Les champs marqués 🔒 sont modifiables uniquement par un Super Admin.
+            Les champs marqués 🔒 sont modifiables uniquement par un administrateur.
           </AlertDescription>
         </Alert>
       )}
@@ -417,9 +497,12 @@ export default function ProfilMedecinPage() {
                   <Label>Nom complet</Label>
                   <Input
                     value={formData.full_name}
-                    onChange={(e) => handleChange('full_name', e.target.value)}
-                    disabled={!canEditIdentity}
+                    disabled
+                    className="bg-muted"
                   />
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Le nom est lié à votre compte de connexion
+                  </p>
                 </div>
                 <div>
                   <Label>Numéro INAMI/NIHII 🔒</Label>
@@ -438,7 +521,7 @@ export default function ProfilMedecinPage() {
                   })()}
                   {!canEditIdentity && (
                     <p className="text-xs text-muted-foreground mt-1">
-                      Modifiable uniquement par Super Admin
+                      Modifiable uniquement par un administrateur
                     </p>
                   )}
                 </div>
@@ -606,7 +689,7 @@ export default function ProfilMedecinPage() {
                             Expire le: <strong>{formData.ehealth_certificate_expiry}</strong>
                           </p>
                         )}
-                        <Button variant="outline" size="sm">
+                        <Button variant="outline" size="sm" disabled title="Bientôt disponible">
                           <RefreshCw className="w-4 h-4 mr-2" />
                           Remplacer le certificat
                         </Button>
@@ -616,17 +699,14 @@ export default function ProfilMedecinPage() {
                         <Upload className="w-12 h-12 mx-auto text-slate-400" />
                         <div>
                           <p className="font-medium text-slate-700">Importer votre certificat eHealth</p>
-                          <p className="text-sm text-muted-foreground">Format .p12 ou .pfx</p>
+                          <p className="text-sm text-muted-foreground">
+                            Bientôt disponible : les services eHealth ne sont pas encore raccordés
+                          </p>
                         </div>
-                        <Input
-                          type="file"
-                          accept=".p12,.pfx"
-                          className="max-w-xs mx-auto"
-                          onChange={(e) => {
-                            // TODO: Upload certificat
-                            toast.info('Upload certificat - À configurer avec eHealth');
-                          }}
-                        />
+                        <Button variant="outline" size="sm" disabled title="Bientôt disponible">
+                          <Upload className="w-4 h-4 mr-2" />
+                          Choisir un fichier .p12 ou .pfx
+                        </Button>
                       </div>
                     )}
                   </div>
@@ -651,16 +731,14 @@ export default function ProfilMedecinPage() {
 
             <Card>
               <CardHeader>
-                <CardTitle>Services eHealth activés</CardTitle>
+                <CardTitle>Services eHealth</CardTitle>
               </CardHeader>
               <CardContent>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="p-4 bg-muted rounded-lg">
                     <div className="flex items-center justify-between mb-2">
                       <span className="font-medium">MyCareNet</span>
-                      <Badge className={formData.ehealth_certificate_url ? 'bg-green-600' : 'bg-slate-400'}>
-                        {formData.ehealth_certificate_url ? 'Actif' : 'Inactif'}
-                      </Badge>
+                      <IntegrationBadge service="myCareNet" />
                     </div>
                     <p className="text-xs text-muted-foreground">
                       eAttest, eFact, assurabilité
@@ -669,9 +747,7 @@ export default function ProfilMedecinPage() {
                   <div className="p-4 bg-muted rounded-lg">
                     <div className="flex items-center justify-between mb-2">
                       <span className="font-medium">Recip-e</span>
-                      <Badge className={formData.ehealth_certificate_url ? 'bg-green-600' : 'bg-slate-400'}>
-                        {formData.ehealth_certificate_url ? 'Actif' : 'Inactif'}
-                      </Badge>
+                      <IntegrationBadge service="recipE" />
                     </div>
                     <p className="text-xs text-muted-foreground">
                       Prescriptions électroniques
@@ -680,9 +756,7 @@ export default function ProfilMedecinPage() {
                   <div className="p-4 bg-muted rounded-lg">
                     <div className="flex items-center justify-between mb-2">
                       <span className="font-medium">eHealthBox</span>
-                      <Badge className={formData.ehealth_certificate_url ? 'bg-green-600' : 'bg-slate-400'}>
-                        {formData.ehealth_certificate_url ? 'Actif' : 'Inactif'}
-                      </Badge>
+                      <IntegrationBadge service="ehealthBox" />
                     </div>
                     <p className="text-xs text-muted-foreground">
                       Messagerie sécurisée
@@ -691,9 +765,7 @@ export default function ProfilMedecinPage() {
                   <div className="p-4 bg-muted rounded-lg">
                     <div className="flex items-center justify-between mb-2">
                       <span className="font-medium">Hub RSW/Vitalink</span>
-                      <Badge className={formData.ehealth_certificate_url ? 'bg-green-600' : 'bg-slate-400'}>
-                        {formData.ehealth_certificate_url ? 'Actif' : 'Inactif'}
-                      </Badge>
+                      <IntegrationBadge service="hub" />
                     </div>
                     <p className="text-xs text-muted-foreground">
                       Accès dossiers patients
@@ -734,6 +806,7 @@ export default function ProfilMedecinPage() {
                     </div>
                     <input
                       type="checkbox"
+                      aria-label="Vérification automatique DMG"
                       checked={formData.dmg_auto_check}
                       onChange={(e) => handleChange('dmg_auto_check', e.target.checked)}
                       className="w-5 h-5"
@@ -749,6 +822,7 @@ export default function ProfilMedecinPage() {
                     </div>
                     <input
                       type="checkbox"
+                      aria-label="Rappels de renouvellement"
                       checked={formData.dmg_auto_renewal_reminder}
                       onChange={(e) => handleChange('dmg_auto_renewal_reminder', e.target.checked)}
                       className="w-5 h-5"
@@ -764,6 +838,7 @@ export default function ProfilMedecinPage() {
                     </div>
                     <input
                       type="checkbox"
+                      aria-label="Proposer l'ouverture DMG par défaut"
                       checked={formData.dmg_default_open}
                       onChange={(e) => handleChange('dmg_default_open', e.target.checked)}
                       className="w-5 h-5"
@@ -847,7 +922,11 @@ export default function ProfilMedecinPage() {
                     value={formData.bic}
                     onChange={(e) => handleChange('bic', e.target.value.toUpperCase())}
                     placeholder="GEBABEBB"
+                    className={errors.bic ? 'border-red-500' : ''}
                   />
+                  {errors.bic && (
+                    <p className="text-xs text-red-600 mt-1">{errors.bic}</p>
+                  )}
                 </div>
               </div>
 
@@ -879,14 +958,21 @@ export default function ProfilMedecinPage() {
               </div>
 
               <div>
-                <Label>Logo cabinet</Label>
+                <Label htmlFor="logo-cabinet">Logo cabinet</Label>
+                {formData.logo_url && (
+                  <div className="flex items-center gap-3 my-2">
+                    <img src={formData.logo_url} alt="Logo du cabinet" className="h-16 max-w-[160px] object-contain border rounded" />
+                    <Button type="button" variant="ghost" size="sm" onClick={() => handleChange('logo_url', '')}>
+                      Retirer
+                    </Button>
+                  </div>
+                )}
                 <Input
+                  id="logo-cabinet"
                   type="file"
                   accept="image/png,image/jpeg"
-                  onChange={(e) => {
-                    // TODO: Upload logo
-                    toast.info('Upload logo - À implémenter');
-                  }}
+                  onChange={handleLogoUpload}
+                  disabled={isUploadingLogo}
                 />
                 <p className="text-xs text-muted-foreground mt-1">
                   PNG ou JPG, max 500 Ko
@@ -907,13 +993,7 @@ export default function ProfilMedecinPage() {
                 <Shield className="w-4 h-4 text-blue-600" />
                 <AlertDescription className="text-blue-900">
                   Gérez vos paramètres d'authentification à deux facteurs (2FA) dans la page{' '}
-                  <Button
-                    variant="link"
-                    className="p-0 h-auto text-blue-600 underline"
-                    onClick={() => window.location.href = '/securite'}
-                  >
-                    Sécurité
-                  </Button>
+                  <Link to={createPageUrl('Securite')} className="text-blue-600 underline">Sécurité</Link>
                 </AlertDescription>
               </Alert>
 
@@ -921,8 +1001,10 @@ export default function ProfilMedecinPage() {
                 <div className="p-4 bg-muted rounded-lg">
                   <div className="flex items-center justify-between mb-2">
                     <span className="font-medium">Authentification 2FA</span>
-                    <Badge className={currentUser.mfa_enabled ? 'bg-green-600' : 'bg-orange-600'}>
-                      {currentUser.mfa_enabled ? 'Activée' : 'Désactivée'}
+                    <Badge className={mfaStatus?.enrolled ? 'bg-green-600' : mfaStatus ? 'bg-orange-600' : 'bg-slate-500'}>
+                      {mfaStatus?.enrolled
+                        ? 'Activée'
+                        : mfaStatus ? 'Désactivée' : mfaStatus === undefined ? 'Vérification...' : 'État inconnu'}
                     </Badge>
                   </div>
                   <p className="text-xs text-muted-foreground">
@@ -934,7 +1016,7 @@ export default function ProfilMedecinPage() {
                   <div className="flex items-center justify-between mb-2">
                     <span className="font-medium">Codes de secours</span>
                     <Badge variant="outline">
-                      10 codes
+                      {mfaStatus?.enrolled ? `${mfaStatus.remaining_backup_codes ?? 0} restant(s)` : 'Aucun'}
                     </Badge>
                   </div>
                   <p className="text-xs text-muted-foreground">
@@ -963,6 +1045,7 @@ export default function ProfilMedecinPage() {
                   </div>
                   <input
                     type="checkbox"
+                    aria-label="Copies envois MyCareNet"
                     checked={formData.notif_mycarenet}
                     onChange={(e) => handleChange('notif_mycarenet', e.target.checked)}
                     className="w-5 h-5"
@@ -978,6 +1061,7 @@ export default function ProfilMedecinPage() {
                   </div>
                   <input
                     type="checkbox"
+                    aria-label="Alertes retours OA"
                     checked={formData.notif_oa_alerts}
                     onChange={(e) => handleChange('notif_oa_alerts', e.target.checked)}
                     className="w-5 h-5"
@@ -993,6 +1077,7 @@ export default function ProfilMedecinPage() {
                   </div>
                   <input
                     type="checkbox"
+                    aria-label="Rappels rendez-vous"
                     checked={formData.notif_appointments}
                     onChange={(e) => handleChange('notif_appointments', e.target.checked)}
                     className="w-5 h-5"
@@ -1005,7 +1090,7 @@ export default function ProfilMedecinPage() {
 
         {/* Tab Backup */}
         <TabsContent value="backup" className="mt-6">
-          <AutoBackupService />
+          <AutoBackupService user={currentUser} />
         </TabsContent>
 
         {/* Tab Accessibilité */}
@@ -1027,21 +1112,23 @@ export default function ProfilMedecinPage() {
                 <Alert className="bg-blue-50 border-blue-200">
                   <AlertCircle className="w-4 h-4 text-blue-600" />
                   <AlertDescription className="text-blue-900">
-                    Connectez votre agenda externe (Doctolib, Google Calendar, Outlook, etc.) pour synchroniser vos rendez-vous.
+                    Google Calendar se connecte depuis la page{' '}
+                    <Link to={createPageUrl('Agenda')} className="underline">Agenda</Link>.
+                    Les réglages ci-dessous préparent les autres agendas, dont la synchronisation n'est pas encore disponible.
                   </AlertDescription>
                 </Alert>
 
                 <div>
                   <Label>Type d'agenda externe</Label>
                   <Select
-                    value={formData.external_calendar_type}
-                    onValueChange={(value) => handleChange('external_calendar_type', value)}
+                    value={formData.external_calendar_type || 'none'}
+                    onValueChange={(value) => handleChange('external_calendar_type', value === 'none' ? '' : value)}
                   >
                     <SelectTrigger>
                       <SelectValue placeholder="Sélectionnez votre agenda" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value={null}>Aucun</SelectItem>
+                      <SelectItem value="none">Aucun</SelectItem>
                       <SelectItem value="google">Google Calendar</SelectItem>
                       <SelectItem value="outlook">Microsoft Outlook</SelectItem>
                       <SelectItem value="doctolib">Doctolib</SelectItem>
@@ -1094,6 +1181,7 @@ export default function ProfilMedecinPage() {
                       </div>
                       <input
                         type="checkbox"
+                        aria-label="Synchronisation automatique"
                         checked={formData.sync_to_external}
                         onChange={(e) => handleChange('sync_to_external', e.target.checked)}
                         className="w-5 h-5"
@@ -1117,11 +1205,11 @@ export default function ProfilMedecinPage() {
                       </div>
                       <div>
                         <span className="font-medium">Google Calendar</span>
-                        <Badge className="ml-2 bg-green-600">Connecté</Badge>
+                        <Badge className="ml-2 bg-green-600">Disponible</Badge>
                       </div>
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      Synchronisation bidirectionnelle avec Google Calendar
+                      À connecter depuis la page Agenda
                     </p>
                   </div>
 
@@ -1155,14 +1243,14 @@ export default function ProfilMedecinPage() {
                     </p>
                   </div>
 
-                  <div className="p-4 bg-muted rounded-lg">
+                  <div className="p-4 bg-muted rounded-lg opacity-60">
                     <div className="flex items-center gap-3 mb-2">
-                      <div className="w-10 h-10 bg-orange-500 rounded-lg flex items-center justify-center">
+                      <div className="w-10 h-10 bg-slate-400 rounded-lg flex items-center justify-center">
                         <Calendar className="w-5 h-5 text-white" />
                       </div>
                       <div>
                         <span className="font-medium">Flux iCal</span>
-                        <Badge className="ml-2 bg-green-600">Disponible</Badge>
+                        <Badge variant="outline" className="ml-2">Bientôt</Badge>
                       </div>
                     </div>
                     <p className="text-xs text-muted-foreground">
@@ -1177,7 +1265,7 @@ export default function ProfilMedecinPage() {
       </Tabs>
 
       {/* Boutons action */}
-      <div className="flex items-center justify-between p-4 bg-muted rounded-xl border border-slate-200">
+      <div className="flex flex-wrap items-center justify-between gap-3 p-4 bg-muted rounded-xl border border-slate-200">
         <div className="flex items-center gap-2">
           {hasChanges && (
             <Badge className="bg-orange-100 text-orange-800">

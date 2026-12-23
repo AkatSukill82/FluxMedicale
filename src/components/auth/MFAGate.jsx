@@ -51,7 +51,9 @@ export default function MFAGate({ children }) {
         return;
       }
       try {
-        const res = await base44.functions.invoke('mfa', { action: 'status' });
+        // Une coupure passagère ne doit pas suffire à sauter le second facteur.
+        const askStatus = () => base44.functions.invoke('mfa', { action: 'status' });
+        const res = await askStatus().catch(askStatus);
         const data = res?.data ?? res;
         if (cancelled) return;
         setState(data?.enrolled ? 'required' : 'not_enrolled');
@@ -75,7 +77,19 @@ export default function MFAGate({ children }) {
     setState('verified');
   }, []);
 
-  if (!isAuthenticated || state === 'checking') return children;
+  // Non authentifié : AuthenticatedApp gère le chargement et la connexion.
+  if (!isAuthenticated) return children;
+
+  // Rien n'est affiché avant la réponse : monter l'application ici laisserait
+  // voir des données patient avant le second facteur.
+  if (state === 'checking') {
+    return (
+      <div role="status" className="fixed inset-0 flex items-center justify-center">
+        <div className="w-8 h-8 border-4 border-slate-200 border-t-slate-800 rounded-full animate-spin" />
+        <span className="sr-only">Vérification de la session…</span>
+      </div>
+    );
+  }
   if (state === 'required') {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">

@@ -1,57 +1,56 @@
 import React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { 
   TrendingUp, 
-  TrendingDown, 
-  DollarSign, 
   AlertTriangle,
   Clock,
-  CheckCircle,
-  XCircle
+  CheckCircle
 } from 'lucide-react';
-import { format, differenceInDays, addDays } from 'date-fns';
+import { differenceInDays } from 'date-fns';
 import { fr, enUS, nl } from 'date-fns/locale';
 import { useI18n } from '../i18n/i18nContext';
+import {
+  formatDateSafe,
+  getBalance,
+  getCollected,
+  getDueDate,
+  getInvoiceLabel,
+  isBillable,
+  isOverdue,
+  isUnpaid,
+} from './invoiceUtils';
 
 export default function PaymentTracker() {
   const { t, locale } = useI18n();
   const dateLocale = locale === 'nl' ? nl : locale === 'en' ? enUS : fr;
-  const { data: paymentData, isLoading } = useQuery({
+  const { data: paymentData, isLoading, isError } = useQuery({
     queryKey: ['paymentTracking'],
     queryFn: async () => {
-      const invoices = await base44.entities.Invoice.list('-invoice_date', 500);
-      
+      const allInvoices = await base44.entities.Invoice.list('-invoice_date', 1000);
+      // Brouillons, annulations et notes de crédit ne sont pas du chiffre à encaisser.
+      const invoices = allInvoices.filter(isBillable);
+
       const now = new Date();
-      const thisMonth = invoices.filter(inv => {
-        const invDate = new Date(inv.invoice_date);
-        return invDate.getMonth() === now.getMonth() && invDate.getFullYear() === now.getFullYear();
-      });
+      const paid = invoices.filter(inv => getBalance(inv) === 0);
+      const overdue = invoices.filter(inv => isOverdue(inv, now));
+      const pending = invoices.filter(inv => isUnpaid(inv) && !isOverdue(inv, now));
 
-      const paid = invoices.filter(inv => inv.status === 'PAID');
-      const pending = invoices.filter(inv => inv.status === 'SENT' || inv.status === 'PENDING');
-      const overdue = invoices.filter(inv => {
-        if (inv.status === 'PAID') return false;
-        const dueDate = addDays(new Date(inv.invoice_date), 30);
-        return now > dueDate;
-      });
-
-      const totalPaid = paid.reduce((sum, inv) => sum + (inv.total_amount || 0), 0) / 100;
-      const totalPending = pending.reduce((sum, inv) => sum + (inv.total_amount || 0), 0) / 100;
-      const totalOverdue = overdue.reduce((sum, inv) => sum + (inv.total_amount || 0), 0) / 100;
-      const totalRevenue = invoices.reduce((sum, inv) => sum + (inv.total_amount || 0), 0) / 100;
+      const sumOf = (list, amount) => list.reduce((sum, inv) => sum + amount(inv), 0) / 100;
+      const totalPaid = sumOf(invoices, getCollected); // acomptes compris
+      const totalPending = sumOf(pending, getBalance);
+      const totalOverdue = sumOf(overdue, getBalance);
+      const totalRevenue = sumOf(invoices, inv => inv.total_amount || 0);
 
       const paymentRate = totalRevenue > 0 ? (totalPaid / totalRevenue * 100).toFixed(1) : 0;
-      const averagePaymentDelay = paid.length > 0 
-        ? paid.reduce((sum, inv) => {
-            const invoiceDate = new Date(inv.invoice_date);
-            const paidDate = inv.paid_at ? new Date(inv.paid_at) : new Date();
-            return sum + differenceInDays(paidDate, invoiceDate);
-          }, 0) / paid.length
+      // Délai calculé sur les seules factures dont la date de paiement est connue
+      const dated = paid.filter(inv => inv.paid_at && inv.invoice_date);
+      const averagePaymentDelay = dated.length > 0
+        ? dated.reduce((sum, inv) =>
+            sum + Math.max(0, differenceInDays(new Date(inv.paid_at), new Date(inv.invoice_date))), 0) / dated.length
         : 0;
 
       return {
@@ -64,14 +63,17 @@ export default function PaymentTracker() {
         paidCount: paid.length,
         pendingCount: pending.length,
         overdueCount: overdue.length,
-        thisMonthTotal: thisMonth.reduce((sum, inv) => sum + (inv.total_amount || 0), 0) / 100,
-        recentPayments: paid.slice(0, 5),
-        urgentOverdue: overdue.filter(inv => 
-          differenceInDays(now, addDays(new Date(inv.invoice_date), 30)) > 60
-        )
+        recentPayments: [...paid]
+          .sort((a, b) => (b.paid_at || b.invoice_date || '').localeCompare(a.paid_at || a.invoice_date || ''))
+          .slice(0, 5),
+        urgentOverdue: overdue.filter(inv => differenceInDays(now, getDueDate(inv)) > 60)
       };
     }
   });
+
+  if (isError) {
+    return <p className="text-center py-12 text-red-600">Impossible de charger le suivi des paiements.</p>;
+  }
 
   if (isLoading || !paymentData) {
     return (
@@ -183,19 +185,20 @@ export default function PaymentTracker() {
           <CardContent>
             <div className="space-y-2">
               {paymentData.urgentOverdue.map(inv => {
-                const daysOverdue = differenceInDays(new Date(), addDays(new Date(inv.invoice_date), 30));
+                const daysOverdue = differenceInDays(new Date(), getDueDate(inv));
                 return (
                   <div key={inv.id} className="flex items-center justify-between p-3 bg-white rounded-lg">
                     <div>
-                      <p className="font-semibold">{t('billing.invoice')} {inv.id}</p>
+                      <p className="font-semibold">{t('billing.invoice')} {getInvoiceLabel(inv)}</p>
                       <p className="text-sm text-slate-600">
-                        {format(new Date(inv.invoice_date), 'dd MMM yyyy', { locale: dateLocale })}
+                        {inv.patient_name && `${inv.patient_name} • `}
+                        {formatDateSafe(inv.invoice_date, 'dd MMM yyyy', { locale: dateLocale })}
                       </p>
                     </div>
                     <div className="text-right">
                       <Badge variant="destructive">{daysOverdue} {t('billing.daysLabel')}</Badge>
                       <p className="text-sm font-semibold mt-1">
-                        {((inv.total_amount || 0) / 100).toFixed(2)}€
+                        {(getBalance(inv) / 100).toFixed(2)}€
                       </p>
                     </div>
                   </div>
@@ -213,14 +216,17 @@ export default function PaymentTracker() {
         </CardHeader>
         <CardContent>
           <div className="space-y-2">
+            {paymentData.recentPayments.length === 0 && (
+              <p className="text-center text-muted-foreground py-4">{t('billing.noPayments')}</p>
+            )}
             {paymentData.recentPayments.map(inv => (
               <div key={inv.id} className="flex items-center justify-between p-3 bg-slate-50 rounded-lg">
                 <div className="flex items-center gap-3">
                   <CheckCircle className="w-5 h-5 text-green-600" />
                   <div>
-                    <p className="font-semibold">{t('billing.invoice')} {inv.id}</p>
+                    <p className="font-semibold">{t('billing.invoice')} {getInvoiceLabel(inv)}</p>
                     <p className="text-sm text-slate-600">
-                      {inv.paid_at && format(new Date(inv.paid_at), 'dd MMM yyyy', { locale: dateLocale })}
+                      {inv.paid_at && formatDateSafe(inv.paid_at, 'dd MMM yyyy', { locale: dateLocale })}
                     </p>
                   </div>
                 </div>

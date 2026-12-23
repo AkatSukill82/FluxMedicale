@@ -3,10 +3,21 @@ import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { format } from 'date-fns';
 import { fr, enUS, nl } from 'date-fns/locale';
 import { Euro, Calendar, CreditCard, Banknote, FileText } from 'lucide-react';
 import { useI18n } from '../i18n/i18nContext';
+import { formatDateSafe } from './invoiceUtils';
+
+const CREDIT_NOTE_STATUS = {
+  PENDING: 'En attente',
+  APPROVED: 'Approuvé',
+  APPLIED: 'Appliqué',
+  REFUNDED: 'Remboursé',
+};
+
+// Un remboursement au patient se déduit des encaissements, quel que soit son signe en base.
+const signedAmount = (payment) =>
+  payment.payment_type === 'REFUND' ? -Math.abs(payment.amount || 0) : (payment.amount || 0);
 
 export default function PaymentHistory({ patient }) {
   const { t, locale } = useI18n();
@@ -38,12 +49,14 @@ export default function PaymentHistory({ patient }) {
       CASH: t('billing.payMethod.cash'),
       BANK_TRANSFER: t('billing.payMethod.transfer'),
       INSURANCE: t('billing.payMethod.insurance'),
-      CREDIT_NOTE: t('billing.payMethod.creditNote')
+      CREDIT_NOTE: t('billing.payMethod.creditNote'),
+      DOMICILIATION: t('billing.domiciliation'),
+      CHECK: t('billing.check')
     };
     return labels[method] || method;
   };
 
-  const totalPaid = payments.reduce((sum, p) => sum + (p.amount || 0), 0);
+  const totalPaid = payments.reduce((sum, p) => sum + signedAmount(p), 0);
   const totalCredits = creditNotes
     .filter(cn => cn.status === 'APPLIED')
     .reduce((sum, cn) => sum + (cn.amount || 0), 0);
@@ -110,11 +123,11 @@ export default function PaymentHistory({ patient }) {
                     </div>
                     <div>
                       <p className="font-semibold">
-                        {(payment.amount / 100).toFixed(2)}€
+                        {(signedAmount(payment) / 100).toFixed(2)}€
                       </p>
                       <div className="flex items-center gap-2 text-sm text-muted-foreground">
                         <Calendar className="w-3 h-3" />
-                        {format(new Date(payment.payment_date), 'dd MMMM yyyy', { locale: dateLocale })}
+                        {formatDateSafe(payment.payment_date, 'dd MMMM yyyy', { locale: dateLocale })}
                       </div>
                       {payment.reference && (
                         <p className="text-xs text-muted-foreground font-mono">
@@ -159,13 +172,13 @@ export default function PaymentHistory({ patient }) {
                     </div>
                     <div>
                       <p className="font-semibold">
-                        {(cn.amount / 100).toFixed(2)}€
+                        {((cn.amount || 0) / 100).toFixed(2)}€
                       </p>
                       <p className="text-sm text-muted-foreground">
                         {cn.reason_details || 'Avoir'}
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        {format(new Date(cn.issue_date), 'dd/MM/yyyy')}
+                        {formatDateSafe(cn.issue_date)}
                       </p>
                     </div>
                   </div>
@@ -176,7 +189,7 @@ export default function PaymentHistory({ patient }) {
                       'bg-yellow-100 text-yellow-800'
                     }
                   >
-                    {cn.status}
+                    {CREDIT_NOTE_STATUS[cn.status] || cn.status}
                   </Badge>
                 </div>
               ))}

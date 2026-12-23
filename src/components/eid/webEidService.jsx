@@ -13,6 +13,7 @@
  *  2. Application native Web-eID installée
  *  3. Middleware Belgium eID installé
  */
+import { format } from 'date-fns';
 import { nissValidator } from './nissValidator';
 
 const MSG_TIMEOUT = 8000;
@@ -131,10 +132,11 @@ export const webEidService = {
       const cert = asn1.parse(certB64);
       if (!cert) throw new Error('Impossible de lire le certificat.');
 
-      const normalizedNiss = nissValidator.normalize(cert.serialNumber || '');
-      const birthDate = normalizedNiss
-        ? nissValidator.extractBirthDate(normalizedNiss)?.toISOString().split('T')[0] ?? null
-        : null;
+      // Le numéro de série peut être préfixé (ex. « PNOBE-… ») : ne garder que les chiffres
+      const normalizedNiss = (cert.serialNumber || '').replace(/\D/g, '');
+      const nissDate = normalizedNiss ? nissValidator.extractBirthDate(normalizedNiss) : null;
+      // Date locale : toISOString() reculerait la date d'un jour en Belgique
+      const birthDate = nissDate ? format(nissDate, 'yyyy-MM-dd') : null;
       const gender = normalizedNiss ? nissValidator.extractGender(normalizedNiss) : 'unknown';
 
       return {

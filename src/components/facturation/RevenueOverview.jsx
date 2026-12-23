@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
   Select,
@@ -12,13 +11,10 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import {
-  TrendingUp,
-  TrendingDown,
   Euro,
   Clock,
   AlertTriangle,
   CheckCircle,
-  Calendar,
   ArrowUpRight,
   ArrowDownRight,
   Loader2,
@@ -40,70 +36,69 @@ import {
   Bar,
   Legend
 } from 'recharts';
-import { format, subMonths, startOfMonth, endOfMonth, eachMonthOfInterval, isSameMonth } from 'date-fns';
+import { format, subMonths, eachMonthOfInterval } from 'date-fns';
 import { fr, enUS, nl } from 'date-fns/locale';
 import { useI18n } from '../i18n/i18nContext';
-
-const COLORS = ['#3b82f6', '#22c55e', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4'];
+import { getBalance, getCollected, isBillable, isOverdue, isUnpaid } from './invoiceUtils';
 
 export default function RevenueOverview() {
   const { t, locale } = useI18n();
   const dateLocale = locale === 'nl' ? nl : locale === 'en' ? enUS : fr;
   const [period, setPeriod] = useState('6');
 
-  const { data, isLoading } = useQuery({
-    queryKey: ['revenueOverview', period],
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ['revenueOverview', period, locale],
     queryFn: async () => {
-      const [invoices, payments] = await Promise.all([
-        base44.entities.Invoice.list('-invoice_date', 1000),
-        base44.entities.Payment.list('-payment_date', 500)
+      const [allInvoices, payments] = await Promise.all([
+        base44.entities.Invoice.list('-invoice_date', 2000),
+        base44.entities.Payment.list('-payment_date', 2000)
       ]);
 
       const now = new Date();
       const startDate = subMonths(now, parseInt(period));
+      const startDay = format(startDate, 'yyyy-MM-dd');
       
-      // Filtrer par période
-      const periodInvoices = invoices.filter(inv => new Date(inv.invoice_date) >= startDate);
-      const periodPayments = payments.filter(p => new Date(p.payment_date) >= startDate);
+      // Brouillons, annulations et notes de crédit exclus : une facture annulée
+      // et sa note de crédit se neutralisent.
+      const invoices = allInvoices.filter(inv => isBillable(inv) && inv.invoice_date);
+
+      // Filtrer par période (dates « yyyy-MM-dd », comparables en texte)
+      const periodInvoices = invoices.filter(inv => inv.invoice_date >= startDay);
+      const periodPayments = payments.filter(p => p.payment_date >= startDay);
 
       // Calculs de base
       const totalBilled = periodInvoices.reduce((sum, inv) => sum + (inv.total_amount || 0), 0);
-      const totalPaid = periodInvoices.filter(inv => inv.status === 'PAID').reduce((sum, inv) => sum + (inv.total_amount || 0), 0);
-      const totalPartial = periodInvoices.filter(inv => inv.status === 'PARTIAL').reduce((sum, inv) => sum + (inv.amount_paid || 0), 0);
-      const totalCollected = totalPaid + totalPartial;
-      
-      const totalPending = periodInvoices
-        .filter(inv => !['PAID', 'DRAFT', 'CANCELLED'].includes(inv.status))
-        .reduce((sum, inv) => sum + ((inv.amount_due || inv.total_amount) || 0), 0);
-      
-      const overdueInvoices = periodInvoices.filter(inv => {
-        if (['PAID', 'DRAFT', 'CANCELLED'].includes(inv.status)) return false;
-        const dueDate = inv.due_date ? new Date(inv.due_date) : new Date(inv.invoice_date);
-        dueDate.setDate(dueDate.getDate() + 30);
-        return now > dueDate;
-      });
-      const totalOverdue = overdueInvoices.reduce((sum, inv) => sum + ((inv.amount_due || inv.total_amount) || 0), 0);
+      const totalCollected = periodInvoices.reduce((sum, inv) => sum + getCollected(inv), 0);
+
+      // « En attente » (non échu) et « en retard » sont disjoints : leur somme
+      // est le total des créances.
+      const overdueInvoices = periodInvoices.filter(inv => isOverdue(inv, now));
+      const pendingInvoices = periodInvoices.filter(inv => isUnpaid(inv) && !isOverdue(inv, now));
+      const totalPending = pendingInvoices.reduce((sum, inv) => sum + getBalance(inv), 0);
+      const totalOverdue = overdueInvoices.reduce((sum, inv) => sum + getBalance(inv), 0);
 
       // Données mensuelles pour le graphique
       const months = eachMonthOfInterval({ start: startDate, end: now });
       const monthlyData = months.map(month => {
-        const monthInvoices = periodInvoices.filter(inv => isSameMonth(new Date(inv.invoice_date), month));
-        const monthPayments = periodPayments.filter(p => isSameMonth(new Date(p.payment_date), month));
-        
+        const monthKey = format(month, 'yyyy-MM');
+        const monthInvoices = periodInvoices.filter(inv => inv.invoice_date.startsWith(monthKey));
+        const monthPayments = periodPayments.filter(p => p.payment_date.startsWith(monthKey));
+
         return {
           month: format(month, 'MMM yy', { locale: dateLocale }),
           fullMonth: format(month, 'MMMM yyyy', { locale: dateLocale }),
           billed: monthInvoices.reduce((sum, inv) => sum + (inv.total_amount || 0), 0) / 100,
-          collected: monthPayments.reduce((sum, p) => sum + (p.amount || 0), 0) / 100,
+          collected: monthPayments.reduce((sum, p) =>
+            sum + (p.payment_type === 'REFUND' ? -Math.abs(p.amount || 0) : (p.amount || 0)), 0) / 100,
           invoiceCount: monthInvoices.length
         };
       });
 
-      // Répartition par statut
+      // Répartition par statut de paiement : chaque facture n'est comptée qu'une fois
       const statusData = [
-        { name: t('billing.paidLabel'), value: periodInvoices.filter(inv => inv.status === 'PAID').length, color: '#22c55e' },
-        { name: t('billing.partialLabel'), value: periodInvoices.filter(inv => inv.status === 'PARTIAL').length, color: '#f59e0b' },
-        { name: t('billing.pending'), value: periodInvoices.filter(inv => ['SENT', 'ACCEPTED'].includes(inv.status)).length, color: '#3b82f6' },
+        { name: t('billing.paidLabel'), value: periodInvoices.filter(inv => !isUnpaid(inv)).length, color: '#22c55e' },
+        { name: t('billing.partialLabel'), value: pendingInvoices.filter(inv => getCollected(inv) > 0).length, color: '#f59e0b' },
+        { name: t('billing.pending'), value: pendingInvoices.filter(inv => getCollected(inv) === 0).length, color: '#3b82f6' },
         { name: t('billing.overdueLabel'), value: overdueInvoices.length, color: '#ef4444' },
       ].filter(s => s.value > 0);
 
@@ -116,13 +111,11 @@ export default function RevenueOverview() {
       ].filter(t => t.value > 0);
 
       // Comparaison avec période précédente
-      const prevStartDate = subMonths(startDate, parseInt(period));
-      const prevInvoices = invoices.filter(inv => {
-        const date = new Date(inv.invoice_date);
-        return date >= prevStartDate && date < startDate;
-      });
+      const prevStartDay = format(subMonths(startDate, parseInt(period)), 'yyyy-MM-dd');
+      const prevInvoices = invoices.filter(inv => inv.invoice_date >= prevStartDay && inv.invoice_date < startDay);
       const prevTotal = prevInvoices.reduce((sum, inv) => sum + (inv.total_amount || 0), 0);
-      const growth = prevTotal > 0 ? ((totalBilled - prevTotal) / prevTotal) * 100 : 0;
+      // null : pas de période précédente à laquelle se comparer
+      const growth = prevTotal > 0 ? ((totalBilled - prevTotal) / prevTotal) * 100 : null;
 
       return {
         totalBilled: totalBilled / 100,
@@ -130,6 +123,7 @@ export default function RevenueOverview() {
         totalPending: totalPending / 100,
         totalOverdue: totalOverdue / 100,
         overdueCount: overdueInvoices.length,
+        pendingCount: pendingInvoices.length,
         invoiceCount: periodInvoices.length,
         collectionRate: totalBilled > 0 ? (totalCollected / totalBilled) * 100 : 0,
         growth,
@@ -147,6 +141,10 @@ export default function RevenueOverview() {
         <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
       </div>
     );
+  }
+
+  if (isError) {
+    return <p className="text-center py-12 text-red-600">Impossible de charger les revenus.</p>;
   }
 
   if (!data) return null;
@@ -176,7 +174,7 @@ export default function RevenueOverview() {
               <div>
                 <p className="text-sm text-muted-foreground">{t('billing.billed')}</p>
                 <p className="text-3xl font-bold mt-1">{data.totalBilled.toFixed(2)}€</p>
-                <div className="flex items-center gap-1 mt-2">
+                {data.growth !== null && <div className="flex items-center gap-1 mt-2">
                   {data.growth >= 0 ? (
                     <ArrowUpRight className="w-4 h-4 text-green-600" />
                   ) : (
@@ -186,7 +184,7 @@ export default function RevenueOverview() {
                     {Math.abs(data.growth).toFixed(1)}%
                   </span>
                   <span className="text-xs text-muted-foreground">{t('billing.vsPrevPeriod')}</span>
-                </div>
+                </div>}
               </div>
               <div className="w-12 h-12 rounded-xl bg-blue-100 flex items-center justify-center">
                 <Euro className="w-6 h-6 text-blue-600" />
@@ -219,7 +217,7 @@ export default function RevenueOverview() {
                 <p className="text-sm text-muted-foreground">{t('billing.pending')}</p>
                 <p className="text-3xl font-bold mt-1 text-amber-600">{data.totalPending.toFixed(2)}€</p>
                 <p className="text-sm text-muted-foreground mt-2">
-                  {data.invoiceCount - data.overdueCount} {t('billing.invoicesWord')}
+                  {data.pendingCount} {t('billing.invoicesWord')}
                 </p>
               </div>
               <div className="w-12 h-12 rounded-xl bg-amber-100 flex items-center justify-center">

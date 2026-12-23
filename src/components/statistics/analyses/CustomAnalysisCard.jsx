@@ -1,8 +1,8 @@
 import React, { useMemo } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
+import { Card, CardContent } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { Search, Syringe, Heart, AlertTriangle, Pill, Users } from 'lucide-react';
+import { differenceInYears, parseISO } from 'date-fns';
 
 const ICONS = {
   vaccination_coverage: Syringe,
@@ -21,9 +21,12 @@ const COLORS_MAP = {
 };
 
 function filterPatientsByAge(patients, ageMin, ageMax) {
+  // Sans critère d'âge, garder aussi les patients dont la date de naissance manque.
+  if (!ageMin && !ageMax) return patients;
   return patients.filter(p => {
     if (!p.birthDate) return false;
-    const age = Math.floor((Date.now() - new Date(p.birthDate).getTime()) / (365.25 * 24 * 60 * 60 * 1000));
+    const age = differenceInYears(new Date(), parseISO(p.birthDate));
+    if (Number.isNaN(age)) return false;
     if (ageMin && age < parseInt(ageMin)) return false;
     if (ageMax && age > parseInt(ageMax)) return false;
     return true;
@@ -62,7 +65,7 @@ export default function CustomAnalysisCard({ analysis, patients, vaccinations, a
     if (analysis.type === 'diagnosis_prevalence') {
       const matched = new Set(
         (medicalHistories || [])
-          .filter(h => targetIds.has(h.patient_id) && h.is_active && (
+          .filter(h => targetIds.has(h.patient_id) && h.is_active !== false && (
             (h.title || '').toLowerCase().includes(term) ||
             (h.icd10_code || '').toLowerCase().includes(term)
           ))
@@ -74,7 +77,7 @@ export default function CustomAnalysisCard({ analysis, patients, vaccinations, a
     if (analysis.type === 'allergy_tracking') {
       const matched = new Set(
         (allergies || [])
-          .filter(a => targetIds.has(a.patient_id) && a.status === 'ACTIVE' &&
+          .filter(a => targetIds.has(a.patient_id) && (a.status || 'ACTIVE') === 'ACTIVE' &&
             (a.allergen || '').toLowerCase().includes(term)
           )
           .map(a => a.patient_id)
@@ -98,7 +101,7 @@ export default function CustomAnalysisCard({ analysis, patients, vaccinations, a
     }
 
     return { value: 0, total, label: '' };
-  }, [analysis, patients, vaccinations, allergies, medicalHistories, prescriptions]);
+  }, [analysis, term, patients, vaccinations, allergies, medicalHistories, prescriptions]);
 
   const pct = result.total > 0 ? Math.round((result.value / result.total) * 100) : 0;
 
@@ -112,7 +115,7 @@ export default function CustomAnalysisCard({ analysis, patients, vaccinations, a
           <div className="flex-1">
             <p className="text-sm font-semibold">{analysis.name}</p>
             <p className="text-xs text-muted-foreground">
-              Recherche : "{analysis.searchTerm}"
+              {analysis.searchTerm ? `Recherche : "${analysis.searchTerm}"` : 'Tous les patients'}
               {analysis.ageMin || analysis.ageMax ? ` · ${analysis.ageMin || 0}-${analysis.ageMax || '∞'} ans` : ''}
               {analysis.gender && analysis.gender !== 'all' ? ` · ${analysis.gender === 'male' ? 'H' : 'F'}` : ''}
             </p>

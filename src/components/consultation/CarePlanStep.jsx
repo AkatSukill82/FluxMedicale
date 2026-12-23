@@ -1,20 +1,22 @@
 import React, { useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { base44 } from '@/api/base44Client';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { 
   Pill, FileText, TestTubes, CalendarPlus, 
-  Stethoscope, X, ChevronDown, ChevronUp,
-  Shield, Syringe, BookOpen
+  Stethoscope, X, ChevronDown, ChevronUp, BookOpen
 } from 'lucide-react';
 import SAMv2Search from '../medications/SAMv2Search';
 import TemplateSelector from '../medications/TemplateSelector';
 import InteractionChecker from '../medications/InteractionChecker';
 import DosageScheduler from '../medications/DosageScheduler';
 import GenericAlternatives from '../medications/GenericAlternatives';
-import { base44 } from '@/api/base44Client';
+import { format } from 'date-fns';
 import { toast } from 'sonner';
 import AllergyInteractionBanner from './AllergyInteractionBanner';
 
@@ -33,7 +35,8 @@ export default function CarePlanStep({
   selectedMedications, 
   setSelectedMedications,
   carePlanData,
-  setCarePlanData
+  setCarePlanData,
+  prescriptionSafety
 }) {
   const [openSections, setOpenSections] = useState([]);
   const [showMedTemplates, setShowMedTemplates] = useState(false);
@@ -64,23 +67,24 @@ export default function CarePlanStep({
       m.product_name === drug.product_name
     );
     if (!alreadyExists) {
-      setSelectedMedications([...selectedMedications, {
+      // Posologie et durée laissées vides : c'est au médecin de les fixer.
+      setSelectedMedications(prev => [...prev, {
         ...drug,
-        id: drug.cnk || `temp-${Date.now()}`,
+        id: crypto.randomUUID(),
         dosage_prescribed: drug.strength ? `${drug.strength}${drug.unit || ''}` : '',
-        frequency: '1x/jour',
-        duration: '7 jours'
+        frequency: '',
+        duration: ''
       }]);
     }
   };
 
   const handleRemoveMedication = (index) => {
-    setSelectedMedications(selectedMedications.filter((_, i) => i !== index));
+    setSelectedMedications(prev => prev.filter((_, i) => i !== index));
   };
 
-  const handleMedicationChange = (index, field, value) => {
-    setSelectedMedications(selectedMedications.map((m, i) => 
-      i === index ? { ...m, [field]: value } : m
+  const handleMedicationChange = (index, changes) => {
+    setSelectedMedications(prev => prev.map((m, i) =>
+      i === index ? { ...m, ...changes } : m
     ));
   };
 
@@ -89,7 +93,7 @@ export default function CarePlanStep({
   return (
     <div className="space-y-4 max-w-4xl mx-auto">
       {/* Allergy/Interaction Banner */}
-      <AllergyInteractionBanner patientId={patient?.id} selectedMedications={selectedMedications} />
+      <AllergyInteractionBanner {...prescriptionSafety} />
 
       {/* En-tête */}
       <div className="text-center mb-6">
@@ -184,6 +188,34 @@ export default function CarePlanStep({
 // --- Sub-sections ---
 
 function MedicationsSection({ patient, selectedMedications, onAdd, onRemove, onChange, showTemplates, setShowTemplates, setSelectedMedications, consultationData }) {
+  const queryClient = useQueryClient();
+  const [newTemplate, setNewTemplate] = useState(null);
+
+  const saveTemplate = useMutation({
+    mutationFn: async () => {
+      const user = await base44.auth.me();
+      return base44.entities.TherapeuticScheme.create({
+        name: newTemplate.name.trim(),
+        condition: newTemplate.condition.trim(),
+        medications: selectedMedications.map(m => ({
+          drug_id: String(m.cnk || ''),
+          drug_name: m.product_name,
+          dosage: m.dosage_prescribed || '',
+          frequency: m.frequency || '',
+          duration: m.duration || '',
+          instructions: m.instructions || ''
+        })),
+        created_by: user.email
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['therapeutic-schemes'] });
+      setNewTemplate(null);
+      toast.success('Modèle enregistré');
+    },
+    onError: () => toast.error('Le modèle n\'a pas pu être enregistré')
+  });
+
   return (
     <div className="space-y-4">
       <div className="flex gap-2">
@@ -198,37 +230,50 @@ function MedicationsSection({ patient, selectedMedications, onAdd, onRemove, onC
       {!showTemplates ? (
         <SAMv2Search onSelect={onAdd} selectedMedications={selectedMedications} patient={patient} />
       ) : (
+        <div className="space-y-4">
+        {newTemplate && (
+          <Card className="p-4 space-y-3 border-blue-200">
+            <div className="grid sm:grid-cols-2 gap-3">
+              <div>
+                <Label htmlFor="template-name">Nom du modèle *</Label>
+                <Input id="template-name" autoFocus value={newTemplate.name}
+                  onChange={(e) => setNewTemplate({ ...newTemplate, name: e.target.value })} />
+              </div>
+              <div>
+                <Label htmlFor="template-condition">Indication *</Label>
+                <Input id="template-condition" value={newTemplate.condition}
+                  onChange={(e) => setNewTemplate({ ...newTemplate, condition: e.target.value })} />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" size="sm" onClick={() => setNewTemplate(null)}>Annuler</Button>
+              <Button size="sm" onClick={() => saveTemplate.mutate()}
+                disabled={saveTemplate.isPending || !newTemplate.name.trim() || !newTemplate.condition.trim()}>
+                Enregistrer le modèle
+              </Button>
+            </div>
+          </Card>
+        )}
         <TemplateSelector
+          onCreateTemplate={() => setNewTemplate({ name: '', condition: consultationData?.diagnostic?.split('\n')[0].slice(0, 120) || '' })}
           onSelectTemplate={(selected) => {
-            const meds = selected.data.medications.map(m => ({
-              id: m.drug_id,
+            const known = new Set(selectedMedications.map(m => m.product_name));
+            const meds = (selected.data.medications || []).filter(m => !known.has(m.drug_name)).map(m => ({
+              id: crypto.randomUUID(),
+              cnk: /^\d{7}$/.test(m.drug_id || '') ? m.drug_id : undefined,
               product_name: m.drug_name,
-              dosage_prescribed: m.dosage,
-              frequency: m.frequency,
-              duration: m.duration
+              dosage_prescribed: m.dosage || '',
+              frequency: m.frequency || '',
+              duration: m.duration || '',
+              instructions: m.instructions || ''
             }));
-            setSelectedMedications([...selectedMedications, ...meds]);
+            setSelectedMedications(prev => [...prev, ...meds]);
             setShowTemplates(false);
             toast.success('Modèle appliqué');
           }}
-          onCreateTemplate={async () => {
-            if (selectedMedications.length === 0) { toast.error('Aucun médicament'); return; }
-            const name = prompt('Nom du modèle:');
-            if (name) {
-              await base44.entities.PrescriptionTemplate.create({
-                name,
-                use_case: consultationData.diagnostic || consultationData.motif,
-                medications: selectedMedications.map(m => ({
-                  drug_id: m.id, drug_name: m.product_name,
-                  dosage: m.dosage_prescribed, frequency: m.frequency, duration: m.duration
-                })),
-                category: 'OTHER'
-              });
-              toast.success('Modèle créé');
-            }
-          }}
           currentMedications={selectedMedications}
         />
+        </div>
       )}
 
       <InteractionChecker selectedMedications={selectedMedications} patientId={patient.id} />
@@ -237,7 +282,7 @@ function MedicationsSection({ patient, selectedMedications, onAdd, onRemove, onC
         <div className="space-y-3">
           <Label className="font-semibold block">Médicaments prescrits ({selectedMedications.length})</Label>
           {selectedMedications.map((med, index) => (
-            <div key={med.cnk || index} className="space-y-2">
+            <div key={med.id || med.cnk || index} className="space-y-2">
               <Card className="p-3">
                 <div className="flex items-start gap-3">
                   <div className="flex-1 space-y-2">
@@ -253,11 +298,11 @@ function MedicationsSection({ patient, selectedMedications, onAdd, onRemove, onC
                     </div>
                     <DosageScheduler
                       medication={med}
-                      onChange={(data) => {
-                        onChange(index, 'frequency', data.frequency);
-                        onChange(index, 'duration', data.duration);
-                        onChange(index, 'instructions', data.instructions);
-                      }}
+                      onChange={(data) => onChange(index, {
+                        frequency: data.frequency,
+                        duration: data.duration,
+                        instructions: data.notes
+                      })}
                     />
                   </div>
                 </div>
@@ -266,7 +311,7 @@ function MedicationsSection({ patient, selectedMedications, onAdd, onRemove, onC
                 medication={med}
                 onSelectAlternative={(alt) => {
                   const updated = selectedMedications.map((m, i) => 
-                    i === index ? { ...alt, id: alt.cnk || `temp-${Date.now()}`, dosage_prescribed: med.dosage_prescribed, frequency: med.frequency, duration: med.duration, instructions: med.instructions } : m
+                    i === index ? { ...alt, id: med.id, dosage_prescribed: med.dosage_prescribed, frequency: med.frequency, duration: med.duration, instructions: med.instructions } : m
                   );
                   setSelectedMedications(updated);
                 }}
@@ -385,7 +430,7 @@ function CertificatesSection({ data, onChange }) {
           <div>
             <Label className="text-xs">Date début</Label>
             <input type="date" className="w-full mt-1 rounded-md border border-input px-3 py-1.5 text-sm"
-              value={data.cert_start_date || new Date().toISOString().split('T')[0]}
+              value={data.cert_start_date || format(new Date(), 'yyyy-MM-dd')}
               onChange={(e) => onChange({ ...data, cert_start_date: e.target.value })}
             />
           </div>
@@ -393,6 +438,7 @@ function CertificatesSection({ data, onChange }) {
             <Label className="text-xs">Date fin</Label>
             <input type="date" className="w-full mt-1 rounded-md border border-input px-3 py-1.5 text-sm"
               value={data.cert_end_date || ''}
+              min={data.cert_start_date || format(new Date(), 'yyyy-MM-dd')}
               onChange={(e) => onChange({ ...data, cert_end_date: e.target.value })}
             />
           </div>
@@ -402,7 +448,7 @@ function CertificatesSection({ data, onChange }) {
       <Textarea
         value={data.certificate_notes || ''}
         onChange={(e) => onChange({ ...data, certificate_notes: e.target.value })}
-        placeholder="Notes pour le certificat (observations, restrictions...)"
+        placeholder="Texte imprimé sur le certificat (restrictions, sorties autorisées…). N'y mettez pas de diagnostic."
         className="h-20 resize-none"
       />
     </div>

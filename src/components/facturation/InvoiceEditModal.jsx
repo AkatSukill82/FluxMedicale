@@ -17,23 +17,38 @@ import {
 import { CreditCard, Save, Loader2, Trash2, Plus, Euro } from 'lucide-react';
 import { toast } from 'sonner';
 import { format, isValid } from 'date-fns';
-import { fr } from 'date-fns/locale';
 import NomenSearch from '../nomenclature/NomenSearch';
+import {
+  centsToInput,
+  eurosToCents,
+  formatCents,
+  invalidateBilling,
+  resolveInvoiceLines,
+  saveInvoiceWithLines,
+} from './invoiceUtils';
 
 const STATUS_OPTIONS = [
   { value: 'DRAFT', label: 'Brouillon', color: 'bg-slate-100 text-slate-800' },
+  { value: 'PENDING', label: 'En attente d\'envoi', color: 'bg-blue-100 text-blue-800' },
   { value: 'NOT_SENT', label: 'Non envoyée', color: 'bg-yellow-100 text-yellow-800' },
   { value: 'SENT', label: 'Envoyée', color: 'bg-blue-100 text-blue-800' },
   { value: 'ACCEPTED', label: 'Acceptée', color: 'bg-green-100 text-green-800' },
   { value: 'REJECTED', label: 'Refusée', color: 'bg-red-100 text-red-800' },
+  { value: 'ERROR', label: 'En erreur', color: 'bg-red-100 text-red-800' },
+  { value: 'ERROR_CORRECTED', label: 'Erreur corrigée', color: 'bg-orange-100 text-orange-800' },
+  { value: 'PARTIAL', label: 'Partielle', color: 'bg-yellow-100 text-yellow-800' },
   { value: 'PAID', label: 'Payée', color: 'bg-purple-100 text-purple-800' },
+  { value: 'CANCELLED', label: 'Annulée', color: 'bg-slate-100 text-slate-600' },
+  { value: 'CREDIT_NOTE', label: 'Note de crédit', color: 'bg-orange-100 text-orange-800' },
 ];
 
 const PAYMENT_METHODS = [
   { value: 'CASH', label: 'Espèces' },
   { value: 'CARD', label: 'Carte bancaire' },
-  { value: 'TRANSFER', label: 'Virement' },
-  { value: 'THIRD_PARTY', label: 'Tiers-payant' },
+  { value: 'BANK', label: 'Virement' },
+  { value: 'PAYCONIQ', label: 'Payconiq' },
+  { value: 'DOMICILIATION', label: 'Domiciliation' },
+  { value: 'PAPER', label: 'Papier' },
 ];
 
 export default function InvoiceEditModal({ invoice, isOpen, onClose, onSave }) {
@@ -43,8 +58,7 @@ export default function InvoiceEditModal({ invoice, isOpen, onClose, onSave }) {
     invoice_date: '',
     status: 'DRAFT',
     payment_method: '',
-    amount_paid: 0,
-    total_amount: 0,
+    amount_paid: '0.00',
     type: 'STANDARD'
   });
 
@@ -52,10 +66,10 @@ export default function InvoiceEditModal({ invoice, isOpen, onClose, onSave }) {
   const [showNomenclature, setShowNomenclature] = useState(false);
 
   // Charger les lignes de facture
-  const { data: existingLines = [] } = useQuery({
+  const { data: existingLines, isLoading: loadingLines, isError: linesError } = useQuery({
     queryKey: ['invoiceLines', invoice?.id],
     queryFn: () => base44.entities.InvoiceLine.filter({ invoice_id: invoice?.id }),
-    enabled: !!invoice?.id
+    enabled: !!invoice?.id && isOpen
   });
 
   useEffect(() => {
@@ -66,61 +80,62 @@ export default function InvoiceEditModal({ invoice, isOpen, onClose, onSave }) {
         invoice_date: isValid(invDate) ? format(invDate, 'yyyy-MM-dd') : format(new Date(), 'yyyy-MM-dd'),
         status: invoice.status || 'DRAFT',
         payment_method: invoice.payment_method || '',
-        amount_paid: (invoice.amount_paid || 0) / 100,
-        total_amount: (invoice.total_amount || 0) / 100,
+        amount_paid: centsToInput(invoice.amount_paid),
         type: invoice.type || 'STANDARD'
       });
     }
   }, [invoice]);
 
+  // Montants des lignes en centimes ; unit_price_eur est le texte saisi.
+  // Réinitialisé aussi quand la facture n'a pas de ligne : sinon celles de la
+  // facture précédente resteraient affichées (et seraient enregistrées).
   useEffect(() => {
-    if (existingLines.length > 0) {
-      setInvoiceLines(existingLines.map(line => ({
-        id: line.id,
-        code: line.nomenclature_code,
-        description: line.description,
-        quantity: line.quantity || 1,
-        unit_price: (line.unit_price || 0) / 100,
-        total: (line.total_amount || 0) / 100
-      })));
-    }
-  }, [existingLines]);
+    setInvoiceLines(resolveInvoiceLines(existingLines, invoice).map(line => ({
+      ...line,
+      unit_price_eur: centsToInput(line.unit_price)
+    })));
+  }, [existingLines, invoice]);
+
+  const linesTotal = invoiceLines.reduce((sum, line) => sum + (line.amount || 0), 0);
+  // Une facture sans détail garde son total : aucune ligne ne permet de le recalculer.
+  const hadLines = resolveInvoiceLines(existingLines, invoice).length > 0;
+  const keepTotal = invoiceLines.length === 0 && !hadLines;
+  const totalCents = keepTotal ? (invoice?.total_amount || 0) : linesTotal;
+  const paidCents = eurosToCents(formData.amount_paid);
 
   const updateInvoiceMutation = useMutation({
     mutationFn: async (data) => {
-      // Mettre à jour la facture
-      await base44.entities.Invoice.update(invoice.id, {
+      const changes = {
         invoice_date: data.invoice_date,
         status: data.status,
-        payment_method: data.payment_method,
-        amount_paid: Math.round(data.amount_paid * 100),
-        total_amount: Math.round(data.total_amount * 100),
+        ...(data.payment_method ? { payment_method: data.payment_method } : {}),
+        amount_paid: paidCents,
+        ...(data.status === 'PAID' && !invoice.paid_at ? { paid_at: new Date().toISOString() } : {}),
         type: data.type
-      });
+      };
 
-      // Mettre à jour les lignes
-      for (const line of invoiceLines) {
-        if (line.id) {
-          await base44.entities.InvoiceLine.update(line.id, {
-            nomenclature_code: line.code,
-            description: line.description,
-            quantity: line.quantity,
-            unit_price: Math.round(line.unit_price * 100),
-            total_amount: Math.round(line.total * 100)
-          });
-        }
+      if (keepTotal) {
+        return base44.entities.Invoice.update(invoice.id, {
+          ...changes,
+          amount_due: Math.max(0, totalCents - paidCents)
+        });
       }
+      return saveInvoiceWithLines({
+        invoice,
+        lines: invoiceLines,
+        previousLines: existingLines || [],
+        changes
+      });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['patientInvoices'] });
-      queryClient.invalidateQueries({ queryKey: ['invoices'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard_invoices'] });
+      invalidateBilling(queryClient);
       toast.success('Facture mise à jour');
       onSave?.();
       onClose();
     },
     onError: (error) => {
-      toast.error('Erreur lors de la mise à jour');
+      // Des lignes ont pu être enregistrées avant l'échec : recharger l'état réel.
+      toast.error('Erreur lors de la mise à jour', { description: error.message });
       console.error(error);
     }
   });
@@ -128,41 +143,45 @@ export default function InvoiceEditModal({ invoice, isOpen, onClose, onSave }) {
   const handleAddLine = (nomenclature) => {
     const newLine = {
       id: null,
-      code: nomenclature.code,
-      description: nomenclature.description || nomenclature.libelle_fr,
+      nomenclature_code: nomenclature.code,
+      nomenclature_label: nomenclature.title_fr || nomenclature.title_nl || '',
       quantity: 1,
-      unit_price: (nomenclature.honoraire || 0) / 100,
-      total: (nomenclature.honoraire || 0) / 100
+      unit_price: nomenclature.honorarium || 0,
+      unit_price_eur: centsToInput(nomenclature.honorarium),
+      amount: nomenclature.honorarium || 0,
+      date_prestation: formData.invoice_date
     };
-    setInvoiceLines([...invoiceLines, newLine]);
+    setInvoiceLines(prev => [...prev, newLine]);
     setShowNomenclature(false);
-    recalculateTotal([...invoiceLines, newLine]);
   };
 
   const handleUpdateLine = (index, field, value) => {
-    const updated = [...invoiceLines];
-    updated[index][field] = value;
-    
-    if (field === 'quantity' || field === 'unit_price') {
-      updated[index].total = updated[index].quantity * updated[index].unit_price;
-    }
-    
-    setInvoiceLines(updated);
-    recalculateTotal(updated);
+    setInvoiceLines(prev => prev.map((line, i) => {
+      if (i !== index) return line;
+      const updated = { ...line, [field]: value };
+      updated.unit_price = eurosToCents(updated.unit_price_eur);
+      updated.amount = updated.quantity * updated.unit_price;
+      return updated;
+    }));
   };
 
   const handleRemoveLine = (index) => {
-    const updated = invoiceLines.filter((_, i) => i !== index);
-    setInvoiceLines(updated);
-    recalculateTotal(updated);
-  };
-
-  const recalculateTotal = (lines) => {
-    const total = lines.reduce((sum, line) => sum + (line.total || 0), 0);
-    setFormData(prev => ({ ...prev, total_amount: total }));
+    setInvoiceLines(prev => prev.filter((_, i) => i !== index));
   };
 
   const handleSave = () => {
+    if (!formData.invoice_date) {
+      toast.error('Indiquez la date de facturation');
+      return;
+    }
+    if (hadLines && invoiceLines.length === 0) {
+      toast.error('Conservez au moins une ligne, ou passez la facture au statut « Annulée »');
+      return;
+    }
+    if (paidCents > Math.max(totalCents, 0) && totalCents >= 0) {
+      toast.error('Le montant payé dépasse le total de la facture');
+      return;
+    }
     updateInvoiceMutation.mutate(formData);
   };
 
@@ -176,7 +195,7 @@ export default function InvoiceEditModal({ invoice, isOpen, onClose, onSave }) {
             <CreditCard className="w-5 h-5 text-green-600" />
             Modifier la facture
             <Badge variant="outline" className="ml-2 font-mono text-xs">
-              {invoice.id?.substring(0, 8)}
+              {invoice.invoice_number || invoice.id?.substring(0, 8)}
             </Badge>
           </DialogTitle>
         </DialogHeader>
@@ -223,8 +242,9 @@ export default function InvoiceEditModal({ invoice, isOpen, onClose, onSave }) {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="STANDARD">Standard</SelectItem>
-                  <SelectItem value="ATTESTATION">Attestation</SelectItem>
+                  <SelectItem value="EATTEST">eAttest</SelectItem>
                   <SelectItem value="EFACT">eFact</SelectItem>
+                  <SelectItem value="PAPER">Papier</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -244,7 +264,15 @@ export default function InvoiceEditModal({ invoice, isOpen, onClose, onSave }) {
               </Button>
             </div>
 
-            {invoiceLines.length === 0 ? (
+            {linesError ? (
+              <p className="text-sm text-red-600 text-center py-4">
+                Impossible de charger les lignes de cette facture. Fermez puis réessayez.
+              </p>
+            ) : loadingLines ? (
+              <div className="flex justify-center py-4">
+                <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
+              </div>
+            ) : invoiceLines.length === 0 ? (
               <p className="text-sm text-muted-foreground italic text-center py-4">
                 Aucune ligne de facturation
               </p>
@@ -257,9 +285,9 @@ export default function InvoiceEditModal({ invoice, isOpen, onClose, onSave }) {
                         <div className="flex-1">
                           <div className="flex items-center gap-2">
                             <Badge variant="outline" className="font-mono">
-                              {line.code}
+                              {line.nomenclature_code || '-'}
                             </Badge>
-                            <span className="text-sm font-medium">{line.description}</span>
+                            <span className="text-sm font-medium">{line.nomenclature_label}</span>
                           </div>
                         </div>
                         <div className="flex items-center gap-2">
@@ -267,25 +295,28 @@ export default function InvoiceEditModal({ invoice, isOpen, onClose, onSave }) {
                             type="number"
                             min="1"
                             value={line.quantity}
-                            onChange={(e) => handleUpdateLine(idx, 'quantity', parseInt(e.target.value) || 1)}
+                            onChange={(e) => handleUpdateLine(idx, 'quantity', Math.max(1, parseInt(e.target.value) || 1))}
                             className="w-16 h-8"
+                            aria-label="Quantité"
                           />
                           <span className="text-sm text-muted-foreground">×</span>
                           <Input
                             type="number"
                             step="0.01"
-                            value={line.unit_price}
-                            onChange={(e) => handleUpdateLine(idx, 'unit_price', parseFloat(e.target.value) || 0)}
+                            value={line.unit_price_eur}
+                            onChange={(e) => handleUpdateLine(idx, 'unit_price_eur', e.target.value)}
                             className="w-24 h-8"
+                            aria-label="Prix unitaire (€)"
                           />
                           <span className="text-sm font-medium w-20 text-right">
-                            {line.total.toFixed(2)}€
+                            {formatCents(line.amount)}
                           </span>
                           <Button
                             size="icon"
                             variant="ghost"
                             className="h-8 w-8 text-red-600 hover:bg-red-100"
                             onClick={() => handleRemoveLine(idx)}
+                            aria-label="Supprimer la ligne"
                           >
                             <Trash2 className="w-4 h-4" />
                           </Button>
@@ -319,13 +350,14 @@ export default function InvoiceEditModal({ invoice, isOpen, onClose, onSave }) {
               </Select>
             </div>
             <div className="space-y-2">
-              <Label>Montant payé</Label>
+              <Label>Montant payé (€)</Label>
               <div className="relative">
                 <Input
                   type="number"
                   step="0.01"
+                  min="0"
                   value={formData.amount_paid}
-                  onChange={(e) => setFormData({ ...formData, amount_paid: parseFloat(e.target.value) || 0 })}
+                  onChange={(e) => setFormData({ ...formData, amount_paid: e.target.value })}
                 />
                 <Euro className="absolute right-3 top-2.5 w-4 h-4 text-muted-foreground" />
               </div>
@@ -333,22 +365,22 @@ export default function InvoiceEditModal({ invoice, isOpen, onClose, onSave }) {
             <div className="space-y-2">
               <Label>Total facture</Label>
               <div className="p-2 bg-white rounded border text-lg font-bold text-center">
-                {formData.total_amount.toFixed(2)} €
+                {formatCents(totalCents)}
               </div>
             </div>
           </div>
 
           {/* Solde */}
-          {formData.total_amount > 0 && (
+          {totalCents > 0 && (
             <div className="flex justify-end">
               <div className={`px-4 py-2 rounded-lg ${
-                formData.amount_paid >= formData.total_amount 
+                paidCents >= totalCents
                   ? 'bg-green-100 text-green-800' 
                   : 'bg-orange-100 text-orange-800'
               }`}>
                 <span className="text-sm">Solde restant: </span>
                 <span className="font-bold">
-                  {Math.max(0, formData.total_amount - formData.amount_paid).toFixed(2)} €
+                  {formatCents(Math.max(0, totalCents - paidCents))}
                 </span>
               </div>
             </div>
@@ -361,7 +393,7 @@ export default function InvoiceEditModal({ invoice, isOpen, onClose, onSave }) {
           </Button>
           <Button 
             onClick={handleSave} 
-            disabled={updateInvoiceMutation.isPending}
+            disabled={updateInvoiceMutation.isPending || loadingLines || linesError}
             className="gap-2"
           >
             {updateInvoiceMutation.isPending ? (
@@ -380,7 +412,7 @@ export default function InvoiceEditModal({ invoice, isOpen, onClose, onSave }) {
               <DialogHeader>
                 <DialogTitle>Ajouter un acte</DialogTitle>
               </DialogHeader>
-              <NomenSearch onSelect={handleAddLine} />
+              <NomenSearch onSelect={handleAddLine} selectedCodes={invoiceLines} />
             </DialogContent>
           </Dialog>
         )}

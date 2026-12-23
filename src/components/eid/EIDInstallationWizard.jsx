@@ -3,16 +3,13 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Progress } from '@/components/ui/progress';
 import {
   CheckCircle2,
   Circle,
-  ExternalLink,
   RefreshCw,
   Monitor,
   Apple,
   Chrome,
-  Smartphone,
   Download,
   Settings,
   CreditCard,
@@ -25,7 +22,6 @@ import {
   Shield
 } from 'lucide-react';
 import { eidDetectionService } from './eidDetectionService';
-import { webEidService } from './webEidService';
 
 const STEPS = [
   { id: 'detect', label: 'Détection', icon: Settings },

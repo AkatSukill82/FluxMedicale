@@ -24,7 +24,7 @@ import { toast } from 'sonner';
  */
 
 // Generate EPC QR code data string
-function generateEPCQRData({ iban, beneficiary, amount, reference, description }) {
+function generateEPCQRData({ iban, beneficiary, amount, reference }) {
   // EPC069-12 standard for SEPA Credit Transfer QR
   const amountEur = (amount / 100).toFixed(2);
   const lines = [
@@ -33,19 +33,22 @@ function generateEPCQRData({ iban, beneficiary, amount, reference, description }
     '1',                      // Character set (UTF-8)
     'SCT',                    // Identification (SEPA Credit Transfer)
     '',                       // BIC (optional)
-    beneficiary || '',        // Beneficiary name (max 70 chars)
-    iban || '',               // IBAN
+    (beneficiary || '').slice(0, 70), // Beneficiary name (max 70 chars)
+    (iban || '').replace(/\s/g, ''),  // IBAN, sans espaces
     `EUR${amountEur}`,        // Amount
     '',                       // Purpose code
-    reference || '',          // Structured reference (+++xxx/xxxx/xxxxx+++)
-    description || '',        // Unstructured text
+    // La zone structurée n'accepte que des références ISO 11649 (« RF… »). La
+    // communication belge va dans la zone libre, et l'une exclut l'autre. Le nom
+    // du patient n'y figure pas : il apparaîtrait sur les extraits de compte.
+    '',                       // Structured reference (ISO 11649)
+    (reference || '').slice(0, 140), // Unstructured text (+++xxx/xxxx/xxxxx+++)
     '',                       // Information
   ];
   return lines.join('\n');
 }
 
 // Generate structured Belgian communication (+++xxx/xxxx/xxxxx+++)
-function generateStructuredComm(invoiceRef) {
+export function generateStructuredComm(invoiceRef) {
   // Use invoice ref to create a modulo-97 check
   const numStr = (invoiceRef || '').replace(/\D/g, '').slice(0, 10).padStart(10, '0');
   const num = parseInt(numStr, 10);
@@ -106,14 +109,15 @@ export default function PayconiqQR({
   const [iban, setIban] = useState(doctorIBAN || '');
   const [showIbanInput, setShowIbanInput] = useState(!doctorIBAN);
 
-  const structuredComm = generateStructuredComm(invoiceRef || Date.now().toString());
-  
+  // Référence figée : recalculée à chaque rendu, elle changerait le QR affiché.
+  const [fallbackRef] = useState(() => Date.now().toString().slice(-10));
+  const structuredComm = generateStructuredComm(invoiceRef || fallbackRef);
+
   const epcData = generateEPCQRData({
     iban: iban,
     beneficiary: doctorName || 'Dr.',
     amount: amount,
-    reference: structuredComm,
-    description: `Consultation ${patientName || ''}`.trim()
+    reference: structuredComm
   });
 
   const formatAmount = (cents) => {
@@ -121,9 +125,13 @@ export default function PayconiqQR({
     return `${(cents / 100).toFixed(2).replace('.', ',')} €`;
   };
 
-  const copyComm = () => {
-    navigator.clipboard.writeText(structuredComm);
-    toast.success('Communication copiée');
+  const copyComm = async () => {
+    try {
+      await navigator.clipboard.writeText(structuredComm);
+      toast.success('Communication copiée');
+    } catch {
+      toast.error('Copie impossible : sélectionnez le texte manuellement');
+    }
   };
 
   const handleConfirm = () => {
@@ -164,7 +172,7 @@ export default function PayconiqQR({
               placeholder="BE00 0000 0000 0000"
               className="font-mono text-center"
             />
-            {iban && iban.length >= 16 && (
+            {iban && iban.replace(/\s/g, '').length >= 15 && (
               <Button size="sm" variant="outline" onClick={() => setShowIbanInput(false)} className="w-full">
                 Confirmer IBAN
               </Button>
@@ -196,7 +204,7 @@ export default function PayconiqQR({
             {/* Structured communication */}
             <div className="flex items-center justify-center gap-2">
               <span className="font-mono text-sm bg-slate-100 px-3 py-1 rounded">{structuredComm}</span>
-              <Button variant="ghost" size="icon" onClick={copyComm} className="h-8 w-8">
+              <Button variant="ghost" size="icon" onClick={copyComm} className="h-8 w-8" aria-label="Copier la communication">
                 <Copy className="w-3.5 h-3.5" />
               </Button>
             </div>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -10,47 +10,56 @@ import {
   Shield, 
   Eye, 
   Search, 
-  Calendar, 
   User, 
   FileText,
   AlertTriangle,
   TrendingUp,
   Download
 } from 'lucide-react';
-import { format } from 'date-fns';
+import { format, isValid } from 'date-fns';
 import { fr } from 'date-fns/locale';
+import { downloadCsv } from '@/components/utils/csv';
+
+/** Date locale formatée, ou chaîne vide si l'horodatage est absent ou invalide. */
+const formatDate = (value, pattern) => {
+  const date = value ? new Date(value) : null;
+  return date && isValid(date) ? format(date, pattern, { locale: fr }) : '';
+};
 
 export default function AuditSecurity() {
   const [searchTerm, setSearchTerm] = useState('');
   const [dateFilter, setDateFilter] = useState('');
 
-  const { data: accessLogs = [], isLoading } = useQuery({
+  const { data: accessLogs = [], isLoading, isError, refetch } = useQuery({
     queryKey: ['access-logs'],
     queryFn: () => base44.entities.DataAccessLog.list('-timestamp', 500)
   });
 
   const { data: patients = [] } = useQuery({
-    queryKey: ['patients'],
+    // Clé propre à cet écran : ['patients'] contient ailleurs une liste limitée.
+    queryKey: ['patients', 'audit-names'],
     queryFn: () => base44.entities.Patient.list()
   });
+
+  const patientNames = useMemo(() => new Map(patients.map(patient => {
+    const name = patient.name?.find(n => n.use === 'official') || patient.name?.[0];
+    return [patient.id, [...(name?.given || []), name?.family].filter(Boolean).join(' ') || 'Sans nom'];
+  })), [patients]);
+
+  const getPatientName = (patientId) => patientNames.get(patientId) || 'Patient inconnu';
 
   const filteredLogs = accessLogs.filter(log => {
     const matchSearch = !searchTerm || 
       log.user_email?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      log.patient_id?.includes(searchTerm);
+      log.patient_id?.includes(searchTerm) ||
+      getPatientName(log.patient_id).toLowerCase().includes(searchTerm.toLowerCase());
     
     const matchDate = !dateFilter || 
-      log.timestamp?.startsWith(dateFilter);
+      formatDate(log.timestamp, 'yyyy-MM-dd') === dateFilter;
     
     return matchSearch && matchDate;
   });
 
-  const getPatientName = (patientId) => {
-    const patient = patients.find(p => p.id === patientId);
-    if (!patient) return 'Patient inconnu';
-    const name = patient.name?.[0];
-    return name ? `${name.given?.join(' ')} ${name.family}` : 'N/A';
-  };
 
   const getActionColor = (action) => {
     const colors = {
@@ -65,24 +74,17 @@ export default function AuditSecurity() {
   };
 
   const exportLogs = () => {
-    const csv = [
-      ['Date/Heure', 'Utilisateur', 'Patient', 'Action', 'Type', 'Justification'].join(';'),
+    downloadCsv(`audit-logs-${format(new Date(), 'yyyy-MM-dd_HH-mm')}.csv`, [
+      ['Date/Heure', 'Utilisateur', 'Patient', 'Action', 'Type', 'Justification'],
       ...filteredLogs.map(log => [
-        log.timestamp,
+        formatDate(log.timestamp, 'yyyy-MM-dd HH:mm:ss'),
         log.user_email,
         getPatientName(log.patient_id),
         log.action,
         log.resource_type,
-        log.justification || ''
-      ].join(';'))
-    ].join('\n');
-
-    const blob = new Blob([csv], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `audit-logs-${new Date().toISOString()}.csv`;
-    a.click();
+        log.justification
+      ])
+    ]);
   };
 
   // Statistiques
@@ -111,7 +113,7 @@ export default function AuditSecurity() {
             Traçabilité complète des accès aux données patients
           </p>
         </div>
-        <Button onClick={exportLogs} className="gap-2">
+        <Button onClick={exportLogs} className="gap-2" disabled={filteredLogs.length === 0}>
           <Download className="w-4 h-4" />
           Exporter CSV
         </Button>
@@ -180,7 +182,8 @@ export default function AuditSecurity() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <Input
-                placeholder="Rechercher par email ou ID patient..."
+                placeholder="Rechercher par email, patient ou ID patient..."
+                aria-label="Rechercher un accès"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
@@ -188,6 +191,7 @@ export default function AuditSecurity() {
             <div>
               <Input
                 type="date"
+                aria-label="Date"
                 value={dateFilter}
                 onChange={(e) => setDateFilter(e.target.value)}
               />
@@ -210,23 +214,30 @@ export default function AuditSecurity() {
           <ScrollArea className="h-[600px]">
             {isLoading ? (
               <p className="text-center py-12 text-slate-500">Chargement...</p>
+            ) : isError ? (
+              <div className="text-center py-12 text-red-700" role="alert">
+                Le journal d'accès n'a pas pu être chargé.
+                <Button variant="outline" size="sm" className="ml-3" onClick={() => refetch()}>Réessayer</Button>
+              </div>
             ) : filteredLogs.length === 0 ? (
               <p className="text-center py-12 text-slate-500">Aucun log trouvé</p>
             ) : (
               <div className="space-y-2">
                 {filteredLogs.map((log, idx) => (
-                  <Card key={idx} className="p-4 hover:bg-slate-50 transition-colors">
+                  <Card key={log.id || idx} className="p-4 hover:bg-slate-50 transition-colors">
                     <div className="flex items-start justify-between">
                       <div className="flex-1 space-y-2">
                         <div className="flex items-center gap-2 flex-wrap">
                           <Badge className={getActionColor(log.action)}>
                             {log.action}
                           </Badge>
-                          <Badge variant="outline">
-                            {log.resource_type}
-                          </Badge>
+                          {log.resource_type && (
+                            <Badge variant="outline">
+                              {log.resource_type}
+                            </Badge>
+                          )}
                           <span className="text-sm text-slate-600">
-                            {format(new Date(log.timestamp), 'dd/MM/yyyy HH:mm:ss', { locale: fr })}
+                            {formatDate(log.timestamp, 'dd/MM/yyyy HH:mm:ss') || 'Date inconnue'}
                           </span>
                         </div>
                         <div className="grid grid-cols-2 gap-2 text-sm">

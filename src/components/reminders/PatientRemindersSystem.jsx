@@ -1,29 +1,23 @@
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Bell,
   Calendar,
-  Pill,
-  FileText,
   Settings,
   Plus,
-  Send,
   Clock,
   CheckCircle,
   XCircle,
-  AlertTriangle,
   RefreshCw,
   Loader2,
   Zap
 } from 'lucide-react';
-import { format, addDays, isBefore, isAfter, startOfDay } from 'date-fns';
-import { fr } from 'date-fns/locale';
-import { toast } from 'sonner';
+import { startOfDay } from 'date-fns';
 import RemindersList from './RemindersList';
 import ReminderTemplatesManager from './ReminderTemplatesManager';
 import CreateReminderModal from './CreateReminderModal';
@@ -36,9 +30,9 @@ export default function PatientRemindersSystem() {
   const [showScanner, setShowScanner] = useState(false);
 
   // Charger les rappels
-  const { data: reminders = [], isLoading, refetch } = useQuery({
+  const { data: reminders = [], isLoading, isError, refetch } = useQuery({
     queryKey: ['patientReminders'],
-    queryFn: () => base44.entities.PatientReminder.list('-date_rappel', 200)
+    queryFn: () => base44.entities.PatientReminder.list('-date_rappel')
   });
 
   // Stats
@@ -67,6 +61,17 @@ export default function PatientRemindersSystem() {
     );
   }
 
+  if (isError) {
+    return (
+      <Card>
+        <CardContent role="alert" className="py-8 text-center space-y-3">
+          <p>Impossible de charger les rappels.</p>
+          <Button variant="outline" onClick={() => refetch()}>Réessayer</Button>
+        </CardContent>
+      </Card>
+    );
+  }
+
   return (
     <div className="space-y-6">
       {/* En-tête */}
@@ -74,10 +79,11 @@ export default function PatientRemindersSystem() {
         <div>
           <h1 className="text-2xl font-bold flex items-center gap-2">
             <Bell className="w-7 h-7 text-blue-600" />
-            Rappels Automatisés
+            Rappels patients
           </h1>
           <p className="text-muted-foreground">
-            Gérez les rappels SMS et Email pour vos patients
+            Préparez vos rappels puis envoyez-les par email d'un clic : l'envoi n'est pas automatique
+            et aucun service SMS n'est configuré.
           </p>
         </div>
         <div className="flex gap-2">

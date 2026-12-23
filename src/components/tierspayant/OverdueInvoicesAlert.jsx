@@ -1,13 +1,13 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { AlertTriangle, Clock, Send, Phone, Mail, ExternalLink } from 'lucide-react';
-import { format, differenceInDays } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { AlertTriangle, Clock, Send, ExternalLink } from 'lucide-react';
 import { toast } from 'sonner';
-import { base44 } from '@/api/base44Client';
+import { formatDateSafe } from '@/components/facturation/invoiceUtils';
+import { OVERDUE_DAYS, addNote, formatEuros, getRemaining, getWaitingDays, isLate } from './tiersPayantUtils';
 
 function getOverdueLevel(days) {
   if (days >= 120) return { label: 'Critique', color: 'bg-red-600 text-white', textColor: 'text-red-700', bgRow: 'bg-red-50' };
@@ -15,34 +15,34 @@ function getOverdueLevel(days) {
   return { label: 'En retard', color: 'bg-orange-100 text-orange-800', textColor: 'text-orange-600', bgRow: 'bg-yellow-50/50' };
 }
 
-export default function OverdueInvoicesAlert({ factures, onSelectFacture }) {
-  const today = new Date();
+export default function OverdueInvoicesAlert({ factures, onSelectFacture, canEdit = false }) {
+  const queryClient = useQueryClient();
+  const [savingId, setSavingId] = useState(null);
 
   const overdueFactures = factures
-    .filter(f => {
-      if (!['envoyee', 'acceptee', 'partielle'].includes(f.statut)) return false;
-      if (!f.date_envoi && !f.date_facturation) return false;
-      const refDate = new Date(f.date_envoi || f.date_facturation);
-      return differenceInDays(today, refDate) >= 60;
-    })
+    .filter(isLate)
     .map(f => {
-      const refDate = new Date(f.date_envoi || f.date_facturation);
-      const daysOverdue = differenceInDays(today, refDate);
+      const daysOverdue = getWaitingDays(f);
       return { ...f, daysOverdue, level: getOverdueLevel(daysOverdue) };
     })
     .sort((a, b) => b.daysOverdue - a.daysOverdue);
 
-  const totalOverdue = overdueFactures.reduce((s, f) => s + (f.montant_a_recevoir_mutuelle || 0), 0);
+  const totalOverdue = overdueFactures.reduce((s, f) => s + getRemaining(f), 0);
   const criticalCount = overdueFactures.filter(f => f.daysOverdue >= 120).length;
 
+  // Trace d'une relance faite par le cabinet : rien n'est envoyé à la mutuelle d'ici.
   const handleSendReminder = async (facture) => {
+    setSavingId(facture.id);
     try {
-      await base44.entities.TiersPayantFacture.update(facture.id, {
-        notes: `${facture.notes || ''}\n[${format(today, 'dd/MM/yyyy')}] Relance envoyée (${facture.daysOverdue}j de retard)`.trim()
+      await addNote(facture.id, `Relance de la mutuelle notée (${facture.daysOverdue} jours d'attente)`);
+      queryClient.invalidateQueries({ queryKey: ['tiersPayantFactures'] });
+      toast.success(`Relance notée sur la facture de ${facture.patient_name || 'ce patient'}`, {
+        description: 'Aucun message n\'est envoyé à la mutuelle.'
       });
-      toast.success(`Relance enregistrée pour ${facture.patient_name}`);
     } catch (err) {
-      toast.error('Erreur lors de l\'enregistrement');
+      toast.error('Erreur lors de l\'enregistrement', { description: err.message });
+    } finally {
+      setSavingId(null);
     }
   };
 
@@ -54,13 +54,13 @@ export default function OverdueInvoicesAlert({ factures, onSelectFacture }) {
       <Alert variant="destructive" className="border-red-300 bg-red-50">
         <AlertTriangle className="w-5 h-5" />
         <AlertTitle className="text-base font-bold">
-          {overdueFactures.length} facture(s) impayée(s) depuis plus de 60 jours
+          {overdueFactures.length} facture(s) impayée(s) depuis {OVERDUE_DAYS} jours ou plus
         </AlertTitle>
         <AlertDescription className="mt-1">
-          <span className="font-semibold">{totalOverdue.toFixed(2)} €</span> en attente de paiement mutuelle.
+          <span className="font-semibold">{formatEuros(totalOverdue)}</span> en attente de paiement mutuelle.
           {criticalCount > 0 && (
             <span className="ml-2 text-red-800 font-bold">
-              ⚠️ {criticalCount} facture(s) dépasse(nt) 120 jours — action immédiate requise.
+              ⚠️ {criticalCount} facture(s) à 120 jours ou plus, à traiter en priorité.
             </span>
           )}
         </AlertDescription>
@@ -100,20 +100,30 @@ export default function OverdueInvoicesAlert({ factures, onSelectFacture }) {
                     </td>
                     <td className="py-2.5 px-4 text-sm">{f.mutuelle_nom || f.mutuelle_code}</td>
                     <td className="py-2.5 px-4 text-sm text-slate-600">
-                      {f.date_envoi ? format(new Date(f.date_envoi), 'dd/MM/yyyy') : '-'}
+                      {formatDateSafe(f.date_envoi)}
                     </td>
                     <td className="py-2.5 px-4 text-right">
-                      <span className="font-bold text-sm">{(f.montant_a_recevoir_mutuelle || 0).toFixed(2)} €</span>
+                      <span className="font-bold text-sm">{formatEuros(getRemaining(f))}</span>
                     </td>
                     <td className="py-2.5 px-4">
                       <Badge className={f.level.color}>{f.level.label}</Badge>
                     </td>
                     <td className="py-2.5 px-4">
                       <div className="flex justify-end gap-1">
-                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleSendReminder(f)} title="Enregistrer relance">
-                          <Send className="w-3.5 h-3.5" />
-                        </Button>
-                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => onSelectFacture?.(f)} title="Voir détails">
+                        {canEdit && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7"
+                            onClick={() => handleSendReminder(f)}
+                            disabled={savingId === f.id}
+                            title="Noter une relance"
+                            aria-label="Noter une relance"
+                          >
+                            <Send className="w-3.5 h-3.5" />
+                          </Button>
+                        )}
+                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => onSelectFacture?.(f)} title="Voir détails" aria-label="Voir détails">
                           <ExternalLink className="w-3.5 h-3.5" />
                         </Button>
                       </div>

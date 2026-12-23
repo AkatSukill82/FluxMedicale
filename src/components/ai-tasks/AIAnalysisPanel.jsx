@@ -14,7 +14,7 @@ import {
   Users
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { format, subMonths, differenceInYears } from 'date-fns';
+import { subMonths, differenceInYears } from 'date-fns';
 
 export default function AIAnalysisPanel({ patients = [], consultations = [] }) {
   const [analysis, setAnalysis] = useState(null);

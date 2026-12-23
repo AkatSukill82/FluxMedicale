@@ -1,5 +1,8 @@
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
+import { isSimulated } from '@/lib/integrationStatus';
+import IntegrationStatusBanner from '@/components/integrations/IntegrationStatusBanner';
+import { formatDate, toDate } from '@/components/prescriptions/drugSafety';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -7,8 +10,6 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Separator } from '@/components/ui/separator';
 import {
   Shield,
   Pill,
@@ -20,18 +21,12 @@ import {
   Clock,
   AlertTriangle,
   RefreshCw,
-  Send,
   RotateCcw,
-  Trash2,
-  Download,
   Loader2,
-  ExternalLink,
-  Building
+  ExternalLink
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { format, differenceInDays, addMonths } from 'date-fns';
-import { fr } from 'date-fns/locale';
-import { myCareNetChapter4 } from '@/functions/myCareNetChapter4';
+import { differenceInCalendarDays } from 'date-fns';
 
 const STATUS_CONFIG = {
   DRAFT: { label: 'Brouillon', color: 'bg-slate-100 text-slate-700', icon: FileText },
@@ -51,32 +46,40 @@ export default function ChapterIVRequestDetail({ isOpen, onClose, request, patie
   const statusConfig = STATUS_CONFIG[request.status] || STATUS_CONFIG.PENDING;
   const StatusIcon = statusConfig.icon;
 
-  const daysRemaining = request.approval_end_date 
-    ? differenceInDays(new Date(request.approval_end_date), new Date())
-    : null;
+  const endDate = toDate(request.approval_end_date);
+  const daysRemaining = endDate ? differenceInCalendarDays(endDate, new Date()) : null;
+
+  const refreshLists = () => {
+    queryClient.invalidateQueries({
+      predicate: ({ queryKey }) => /chapter|chapitre/i.test(String(queryKey?.[0]))
+    });
+    onRefresh?.();
+  };
+  const showError = (title) => (error) => toast.error(title, {
+    description: error?.response?.data?.error || error?.message
+  });
 
   // Rafraîchir le statut depuis MyCareNet
   const refreshMutation = useMutation({
     mutationFn: async () => {
-      const response = await myCareNetChapter4({
-        action: 'check_status',
+      const response = await base44.functions.invoke('myCareNetChapter4', {
+        action: 'get_status',
         request_id: request.id,
         mycarenet_reference: request.mycarenet_reference
       });
-      return response.data;
+      if (!response.data?.request) throw new Error(response.data?.error || 'Réponse invalide');
+      return response.data.request;
     },
-    onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ['allChapter4Requests'] });
-      onRefresh?.();
-      if (data.status_changed) {
-        toast.success('Statut mis à jour', { description: `Nouveau statut: ${STATUS_CONFIG[data.new_status]?.label}` });
+    onSuccess: (latest) => {
+      refreshLists();
+      if (latest.status !== request.status) {
+        toast.success('Statut mis à jour', { description: `Nouveau statut : ${STATUS_CONFIG[latest.status]?.label || latest.status}` });
+        onClose();
       } else {
         toast.info('Aucun changement de statut');
       }
     },
-    onError: (error) => {
-      toast.error('Erreur lors du rafraîchissement: ' + error.message);
-    }
+    onError: showError("Le statut n'a pas pu être actualisé")
   });
 
   // Annuler la demande
@@ -84,22 +87,27 @@ export default function ChapterIVRequestDetail({ isOpen, onClose, request, patie
     mutationFn: async () => {
       await base44.entities.ChapterIVRequest.update(request.id, {
         status: 'CANCELLED',
-        cancellation_reason: cancelReason,
-        cancelled_at: new Date().toISOString()
+        cancellation_reason: cancelReason.trim(),
+        cancelled_at: new Date().toISOString(),
+        cancelled_by: (await base44.auth.me()).email
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['allChapter4Requests'] });
-      onRefresh?.();
+      refreshLists();
       toast.success('Demande annulée');
       onClose();
-    }
+    },
+    onError: showError("La demande n'a pas été annulée")
   });
 
   // Créer une demande de renouvellement
   const renewMutation = useMutation({
     mutationFn: async () => {
       const currentUser = await base44.auth.me();
+      const existing = await base44.entities.ChapterIVRequest.filter({ renewal_of: request.id });
+      if (existing.some(r => !['CANCELLED', 'REJECTED'].includes(r.status))) {
+        throw new Error('Une demande de renouvellement existe déjà pour cet accord');
+      }
       const newRequest = await base44.entities.ChapterIVRequest.create({
         patient_id: request.patient_id,
         patient_niss: request.patient_niss,
@@ -108,7 +116,10 @@ export default function ChapterIVRequestDetail({ isOpen, onClose, request, patie
         paragraph: request.paragraph,
         diagnosis_code: request.diagnosis_code,
         diagnosis_description: request.diagnosis_description,
-        justification: `Renouvellement de l'accord précédent (Réf: ${request.mycarenet_reference}).\n\n${request.justification}`,
+        justification: [
+          `Renouvellement de l'accord précédent${request.mycarenet_reference ? ` (Réf : ${request.mycarenet_reference})` : ''}.`,
+          request.justification
+        ].filter(Boolean).join('\n\n'),
         prescriber_email: currentUser.email,
         prescriber_nihii: request.prescriber_nihii,
         duration_requested: request.duration_requested || 12,
@@ -118,15 +129,15 @@ export default function ChapterIVRequestDetail({ isOpen, onClose, request, patie
       return newRequest;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['allChapter4Requests'] });
-      onRefresh?.();
+      refreshLists();
       toast.success('Demande de renouvellement créée (brouillon)');
       onClose();
-    }
+    },
+    onError: showError("La demande de renouvellement n'a pas été créée")
   });
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
+    <Dialog open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -136,6 +147,8 @@ export default function ChapterIVRequestDetail({ isOpen, onClose, request, patie
         </DialogHeader>
 
         <div className="space-y-6">
+          <IntegrationStatusBanner service="chapterIV" />
+
           {/* Statut principal */}
           <Card className={`${request.status === 'APPROVED' ? 'bg-green-50 border-green-200' : request.status === 'REJECTED' ? 'bg-red-50 border-red-200' : 'bg-slate-50'}`}>
             <CardContent className="p-4">
@@ -153,7 +166,7 @@ export default function ChapterIVRequestDetail({ isOpen, onClose, request, patie
                     )}
                   </div>
                 </div>
-                {request.status === 'SUBMITTED' && (
+                {request.status === 'SUBMITTED' && !isSimulated('chapterIV') && (
                   <Button 
                     variant="outline" 
                     size="sm"
@@ -175,11 +188,11 @@ export default function ChapterIVRequestDetail({ isOpen, onClose, request, patie
                 <div className="mt-4 p-3 bg-white rounded-lg">
                   <p className="text-sm font-medium text-green-800 mb-1">Période de validité</p>
                   <p className="text-lg font-semibold">
-                    {format(new Date(request.approval_start_date), 'dd/MM/yyyy')} → {format(new Date(request.approval_end_date), 'dd/MM/yyyy')}
+                    {formatDate(request.approval_start_date, 'dd/MM/yyyy', '?')} → {formatDate(request.approval_end_date, 'dd/MM/yyyy', '?')}
                   </p>
-                  {daysRemaining !== null && daysRemaining > 0 && (
-                    <Badge className={daysRemaining <= 30 ? 'bg-orange-100 text-orange-700' : 'bg-green-100 text-green-700'}>
-                      {daysRemaining} jour(s) restant(s)
+                  {daysRemaining !== null && (
+                    <Badge className={daysRemaining < 0 ? 'bg-red-100 text-red-700' : daysRemaining <= 30 ? 'bg-orange-100 text-orange-700' : 'bg-green-100 text-green-700'}>
+                      {daysRemaining < 0 ? 'Accord expiré' : daysRemaining === 0 ? "Expire aujourd'hui" : `${daysRemaining} jour(s) restant(s)`}
                     </Badge>
                   )}
                 </div>
@@ -216,9 +229,9 @@ export default function ChapterIVRequestDetail({ isOpen, onClose, request, patie
                   <Pill className="w-4 h-4" />
                   <span className="text-sm font-medium">Médicament</span>
                 </div>
-                <p className="font-semibold">{request.medication_name}</p>
+                <p className="font-semibold">{request.medication_name || 'Médicament non précisé'}</p>
                 <div className="flex gap-1 mt-1">
-                  <Badge variant="outline" className="text-xs">CNK: {request.medication_cnk}</Badge>
+                  {request.medication_cnk && <Badge variant="outline" className="text-xs">CNK: {request.medication_cnk}</Badge>}
                   <Badge className="bg-purple-100 text-purple-700 text-xs">§ {request.paragraph}</Badge>
                 </div>
               </CardContent>
@@ -230,9 +243,11 @@ export default function ChapterIVRequestDetail({ isOpen, onClose, request, patie
             <CardContent className="p-4">
               <p className="text-sm font-medium text-slate-500 mb-2">Diagnostic</p>
               <p>
-                <span className="font-mono text-sm bg-slate-100 px-2 py-0.5 rounded mr-2">
-                  {request.diagnosis_code}
-                </span>
+                {request.diagnosis_code && (
+                  <span className="font-mono text-sm bg-slate-100 px-2 py-0.5 rounded mr-2">
+                    {request.diagnosis_code}
+                  </span>
+                )}
                 {request.diagnosis_description}
               </p>
             </CardContent>
@@ -257,24 +272,24 @@ export default function ChapterIVRequestDetail({ isOpen, onClose, request, patie
             <CardContent className="space-y-2">
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Créée le</span>
-                <span>{format(new Date(request.created_date), 'dd/MM/yyyy HH:mm', { locale: fr })}</span>
+                <span>{formatDate(request.created_date, 'dd/MM/yyyy HH:mm', 'Date inconnue')}</span>
               </div>
               {request.submitted_at && (
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Soumise le</span>
-                  <span>{format(new Date(request.submitted_at), 'dd/MM/yyyy HH:mm', { locale: fr })}</span>
+                  <span>{formatDate(request.submitted_at, 'dd/MM/yyyy HH:mm')}</span>
                 </div>
               )}
               {request.response_date && (
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Réponse le</span>
-                  <span>{format(new Date(request.response_date), 'dd/MM/yyyy HH:mm', { locale: fr })}</span>
+                  <span>{formatDate(request.response_date, 'dd/MM/yyyy HH:mm')}</span>
                 </div>
               )}
               {request.cancelled_at && (
                 <div className="flex justify-between text-sm text-red-600">
                   <span>Annulée le</span>
-                  <span>{format(new Date(request.cancelled_at), 'dd/MM/yyyy HH:mm', { locale: fr })}</span>
+                  <span>{formatDate(request.cancelled_at, 'dd/MM/yyyy HH:mm')}</span>
                 </div>
               )}
             </CardContent>
@@ -293,6 +308,7 @@ export default function ChapterIVRequestDetail({ isOpen, onClose, request, patie
                       key={i} 
                       href={att.url} 
                       target="_blank"
+                      rel="noopener noreferrer"
                       className="flex items-center gap-2 p-2 bg-slate-50 rounded hover:bg-slate-100"
                     >
                       <FileText className="w-4 h-4" />
@@ -309,8 +325,9 @@ export default function ChapterIVRequestDetail({ isOpen, onClose, request, patie
           {showCancelReason && (
             <Card className="border-red-200 bg-red-50">
               <CardContent className="p-4 space-y-3">
-                <Label>Motif d'annulation</Label>
+                <Label htmlFor="ch4-motif">Motif d'annulation *</Label>
                 <Textarea
+                  id="ch4-motif"
                   value={cancelReason}
                   onChange={(e) => setCancelReason(e.target.value)}
                   placeholder="Indiquez le motif d'annulation..."
@@ -323,7 +340,7 @@ export default function ChapterIVRequestDetail({ isOpen, onClose, request, patie
                   <Button 
                     variant="destructive" 
                     onClick={() => cancelMutation.mutate()}
-                    disabled={cancelMutation.isPending}
+                    disabled={cancelMutation.isPending || !cancelReason.trim()}
                   >
                     {cancelMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
                     Confirmer l'annulation

@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import { base44 } from '@/api/base44Client';
+import React, { useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { thinDataCollector } from '@/functions/thinDataCollector';
 import { Loader2, Shield, Check } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -24,7 +24,7 @@ export default function ThinLogoutCollector({ isOpen, onClose, onLogout }) {
 
     setCollecting(true);
     try {
-      const response = await thinDataCollector({ action: 'collect_daily_data' });
+      const response = await base44.functions.invoke('thinDataCollector', { action: 'collect_daily_data' });
       setResult(response.data);
       setCollected(true);
       
@@ -41,7 +41,7 @@ export default function ThinLogoutCollector({ isOpen, onClose, onLogout }) {
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && !collecting && onClose()}>
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -62,12 +62,13 @@ export default function ThinLogoutCollector({ isOpen, onClose, onLogout }) {
 
               <div className="p-4 bg-slate-50 rounded-lg">
                 <p className="text-xs font-medium text-slate-700 mb-2">
-                  Données collectées (100% anonymes) :
+                  Données collectées, uniquement pour les patients ayant consenti au partage :
                 </p>
                 <ul className="text-xs text-slate-600 space-y-1">
-                  <li>• Âge du patient</li>
-                  <li>• Sexe (M/F)</li>
-                  <li>• Symptômes observés</li>
+                  <li>• Tranche d&apos;âge du patient</li>
+                  <li>• Sexe</li>
+                  <li>• Symptômes issus d&apos;une liste fermée</li>
+                  <li>• Semaine de consultation</li>
                 </ul>
                 <p className="text-xs text-slate-500 mt-2 italic">
                   Aucun nom, NISS, adresse ou donnée identifiante n'est collecté.
@@ -78,7 +79,8 @@ export default function ThinLogoutCollector({ isOpen, onClose, onLogout }) {
                 <Checkbox
                   id="skip"
                   checked={skipCollection}
-                  onCheckedChange={setSkipCollection}
+                  onCheckedChange={(checked) => setSkipCollection(checked === true)}
+                  disabled={collecting}
                 />
                 <label htmlFor="skip" className="text-sm text-slate-600 cursor-pointer">
                   Ne pas collecter aujourd'hui
@@ -86,7 +88,7 @@ export default function ThinLogoutCollector({ isOpen, onClose, onLogout }) {
               </div>
 
               <div className="flex gap-2">
-                <Button variant="outline" onClick={onClose} className="flex-1">
+                <Button variant="outline" onClick={onClose} className="flex-1" disabled={collecting}>
                   Annuler
                 </Button>
                 <Button 
@@ -116,6 +118,11 @@ export default function ThinLogoutCollector({ isOpen, onClose, onLogout }) {
               <p className="text-sm text-slate-600 mt-1">
                 {result?.count || 0} entrées anonymes collectées
               </p>
+              {result?.skipped_no_consent > 0 && (
+                <p className="text-xs text-slate-500 mt-1">
+                  {result.skipped_no_consent} patient(s) sans consentement au partage exclu(s)
+                </p>
+              )}
               <p className="text-xs text-slate-500 mt-2">
                 Déconnexion en cours...
               </p>

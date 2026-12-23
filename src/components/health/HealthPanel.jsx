@@ -1,6 +1,5 @@
+import { base44 } from '@/api/base44Client';
 import React, { useState, useEffect } from 'react';
-import { User } from '@/entities/User';
-import { AuditLog } from '@/entities/AuditLog';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -39,13 +38,12 @@ export default function HealthPage() {
 
   const loadData = async () => {
     try {
-      const user = await User.me();
+      const user = await base44.auth.me();
       setCurrentUser(user);
       
       // Compter les logs d'audit des dernières 24h
       const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-      const logs = await AuditLog.list('-timestamp');
-      const recentLogs = logs.filter(log => log.timestamp > yesterday);
+      const recentLogs = await base44.entities.AuditLog.filter({ timestamp: { $gte: yesterday } }, '-timestamp');
       setAuditCount24h(recentLogs.length);
     } catch (error) {
       console.error('Erreur chargement:', error);
@@ -67,26 +65,25 @@ export default function HealthPage() {
     );
   }
 
-  const getOverallStatus = () => {
-    const statuses = Object.values(moduleStatuses);
-    const okCount = statuses.filter(s => s.status === 'OK').length;
-    const totalCount = statuses.length;
-    
-    if (okCount === totalCount) return { label: 'Excellent', color: 'text-green-600', bg: 'bg-green-100' };
-    if (okCount >= totalCount * 0.7) return { label: 'Bon', color: 'text-blue-600', bg: 'bg-blue-100' };
-    if (okCount >= totalCount * 0.5) return { label: 'Moyen', color: 'text-yellow-600', bg: 'bg-yellow-100' };
-    return { label: 'Critique', color: 'text-red-600', bg: 'bg-red-100' };
-  };
+  const modules = Object.values(moduleStatuses);
+  const operationalCount = modules.filter(m => m.status === 'OK').length;
+  const results = Object.values(testResults);
+  const passedCount = results.filter(r => r.success).length;
 
-  const overallStatus = getOverallStatus();
+  // L'état global repose sur les tests exécutés, jamais sur une supposition.
+  const overallStatus = results.length === 0
+    ? { label: 'Non testé', color: 'text-slate-600', bg: 'bg-slate-100' }
+    : passedCount === results.length
+      ? { label: 'Bon', color: 'text-green-600', bg: 'bg-green-100' }
+      : { label: 'À corriger', color: 'text-red-600', bg: 'bg-red-100' };
 
   return (
     <div className="space-y-6">
       {/* En-tête */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-slate-900 mb-2">Configuration & Health Check</h1>
-          <p className="text-slate-600">Diagnostic et tests d'intégration eHealth</p>
+          <h1 className="text-3xl font-bold text-slate-900 mb-2">Santé du système</h1>
+          <p className="text-slate-600">Fonctionnement de l'application et état des connecteurs</p>
         </div>
         <div className="flex gap-3">
           <Button 
@@ -139,9 +136,9 @@ export default function HealthPage() {
           <CardContent className="p-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-slate-600">Modules Actifs</p>
+                <p className="text-sm font-medium text-slate-600">Modules opérationnels</p>
                 <p className="text-2xl font-bold text-slate-900">
-                  {Object.values(moduleStatuses).filter(s => s.status === 'OK').length} / {Object.keys(moduleStatuses).length}
+                  {operationalCount} / {modules.length}
                 </p>
               </div>
               <CheckCircle2 className="w-8 h-8 text-green-600" />
@@ -155,7 +152,7 @@ export default function HealthPage() {
               <div>
                 <p className="text-sm font-medium text-slate-600">Tests Réussis</p>
                 <p className="text-2xl font-bold text-slate-900">
-                  {Object.values(testResults).filter(t => t?.success).length} / {Object.keys(testResults).length}
+                  {results.length === 0 ? '–' : `${passedCount} / ${results.length}`}
                 </p>
               </div>
               <Activity className="w-8 h-8 text-blue-600" />
@@ -168,7 +165,7 @@ export default function HealthPage() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-medium text-slate-600">Audit 24h</p>
-                <p className="text-2xl font-bold text-slate-900">{auditCount24h}</p>
+                <p className="text-2xl font-bold text-slate-900">{isLoading ? '…' : auditCount24h}</p>
               </div>
               <Lock className="w-8 h-8 text-purple-600" />
             </div>
@@ -178,10 +175,10 @@ export default function HealthPage() {
 
       {/* Onglets */}
       <Tabs defaultValue="inventory" className="w-full">
-        <TabsList className="grid w-full grid-cols-4">
+        <TabsList className="grid w-full h-auto grid-cols-2 md:grid-cols-4">
           <TabsTrigger value="inventory">Inventaire Modules</TabsTrigger>
           <TabsTrigger value="integrations">Intégrations</TabsTrigger>
-          <TabsTrigger value="tests">Tests d'Intégration</TabsTrigger>
+          <TabsTrigger value="tests">Tests</TabsTrigger>
           <TabsTrigger value="security">Sécurité & Conformité</TabsTrigger>
         </TabsList>
 
@@ -212,10 +209,10 @@ export default function HealthPage() {
           <div className="flex items-start gap-3">
             <Shield className="w-5 h-5 text-blue-600 mt-0.5" />
             <div>
-              <h4 className="font-semibold text-blue-900 mb-1">Conformité eHealth Belgique</h4>
+              <h4 className="font-semibold text-blue-900 mb-1">Services eHealth</h4>
               <p className="text-sm text-blue-700">
-                Cette page vérifie la conformité avec les standards eHealth belges : MyCareNet, Recip-e, eHealthBox, HUB/Metahub, KMEHR 1.28.
-                Tous les tests utilisent les environnements d'acceptance/sandbox. Les résultats sont automatiquement audités.
+                Les connecteurs marqués « simulé » n'échangent aucune donnée avec les services belges : rien n'est
+                transmis à Recip-e, MyCareNet, eHealthBox ou aux hubs. L'onglet « Intégrations » précise ce que cela implique.
               </p>
             </div>
           </div>

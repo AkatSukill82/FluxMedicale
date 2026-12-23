@@ -1,7 +1,7 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -56,6 +56,15 @@ import {
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { toast } from 'sonner';
+import { usePermissions, PERMISSIONS } from '../auth/RBACGuard';
+
+const MAX_FILE_SIZE = 10 * 1024 * 1024;
+
+// Première date exploitable parmi celles fournies
+const formatFirstDate = (values, pattern) => {
+  const value = values.find(v => v && !isNaN(new Date(v).getTime()));
+  return value ? format(new Date(value), pattern, { locale: fr }) : 'Date inconnue';
+};
 
 const DOCUMENT_TYPES = {
   resultat_labo: { label: 'Résultat de laboratoire', icon: Stethoscope, color: 'bg-green-100 text-green-800' },
@@ -73,9 +82,9 @@ const DOCUMENT_TYPES = {
 };
 
 const formatFileSize = (bytes) => {
-  if (bytes === 0) return '0 B';
+  if (!bytes) return '';
   const k = 1024;
-  const sizes = ['B', 'KB', 'MB', 'GB'];
+  const sizes = ['o', 'Ko', 'Mo', 'Go'];
   const i = Math.floor(Math.log(bytes) / Math.log(k));
   return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
 };
@@ -93,7 +102,13 @@ export default function PatientDocumentsManager({ patient, consultationId = null
   const [previewDoc, setPreviewDoc] = useState(null);
   const [linkingDoc, setLinkingDoc] = useState(null);
 
-  const { data: documents = [], isLoading } = useQuery({
+  const { data: currentUser } = useQuery({
+    queryKey: ['currentUser'],
+    queryFn: () => base44.auth.me()
+  });
+  const canEdit = usePermissions(currentUser).hasPermission(PERMISSIONS.EDIT_MEDICAL_DATA);
+
+  const { data: documents = [], isLoading, isError } = useQuery({
     queryKey: ['patientDocuments', patient.id, consultationId],
     queryFn: async () => {
       const filter = { patient_id: patient.id };
@@ -110,11 +125,12 @@ export default function PatientDocumentsManager({ patient, consultationId = null
 
   const linkMutation = useMutation({
     mutationFn: ({ docId, consultId }) => base44.entities.PatientDocument.update(docId, { consultation_id: consultId }),
-    onSuccess: () => {
+    onSuccess: (_, { consultId }) => {
       queryClient.invalidateQueries({ queryKey: ['patientDocuments'] });
-      toast.success('Document lié à la consultation');
+      toast.success(consultId ? 'Document lié à la consultation' : 'Liaison retirée');
       setLinkingDoc(null);
-    }
+    },
+    onError: (error) => toast.error(`Liaison impossible : ${error.message}`)
   });
 
   const deleteMutation = useMutation({
@@ -122,8 +138,13 @@ export default function PatientDocumentsManager({ patient, consultationId = null
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['patientDocuments'] });
       toast.success('Document supprimé');
-    }
+    },
+    onError: (error) => toast.error(`Suppression impossible : ${error.message}`)
   });
+
+  const handleDelete = (doc) => {
+    if (confirm(`Supprimer définitivement « ${doc.title || doc.file_name} » ?`)) deleteMutation.mutate(doc.id);
+  };
 
   // Filtrage des documents
   const filteredDocuments = documents.filter(doc => {
@@ -153,11 +174,11 @@ export default function PatientDocumentsManager({ patient, consultationId = null
   const getConsultationLabel = (consultId) => {
     const consult = consultations.find(c => c.id === consultId);
     if (!consult) return null;
-    return format(new Date(consult.date_consultation), 'dd/MM/yyyy') + ' - ' + (consult.motif || 'Consultation');
+    return formatFirstDate([consult.date_consultation], 'dd/MM/yyyy') + ' - ' + (consult.motif || 'Consultation');
   };
 
   const handleDownload = (doc) => {
-    window.open(doc.file_url, '_blank');
+    window.open(doc.file_url, '_blank', 'noopener');
   };
 
   return (
@@ -169,10 +190,12 @@ export default function PatientDocumentsManager({ patient, consultationId = null
           <h3 className="text-lg font-semibold">Documents</h3>
           <Badge variant="outline">{documents.length}</Badge>
         </div>
-        <Button onClick={() => setShowUploadModal(true)}>
-          <Upload className="w-4 h-4 mr-2" />
-          Ajouter un document
-        </Button>
+        {canEdit && (
+          <Button onClick={() => setShowUploadModal(true)}>
+            <Upload className="w-4 h-4 mr-2" />
+            Ajouter un document
+          </Button>
+        )}
       </div>
 
       {/* Barre de recherche et filtres */}
@@ -217,6 +240,8 @@ export default function PatientDocumentsManager({ patient, consultationId = null
               variant={viewMode === 'grid' ? 'secondary' : 'ghost'}
               size="icon"
               onClick={() => setViewMode('grid')}
+              aria-label="Affichage en grille"
+              title="Grille"
               className="rounded-r-none"
             >
               <Grid3X3 className="w-4 h-4" />
@@ -225,6 +250,8 @@ export default function PatientDocumentsManager({ patient, consultationId = null
               variant={viewMode === 'list' ? 'secondary' : 'ghost'}
               size="icon"
               onClick={() => setViewMode('list')}
+              aria-label="Affichage en liste"
+              title="Liste"
               className="rounded-l-none"
             >
               <List className="w-4 h-4" />
@@ -238,18 +265,22 @@ export default function PatientDocumentsManager({ patient, consultationId = null
         <div className="flex items-center justify-center py-12">
           <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
         </div>
+      ) : isError ? (
+        <p className="text-sm text-red-600 text-center py-12">Impossible de charger les documents.</p>
       ) : filteredDocuments.length === 0 ? (
         <div className="text-center py-12 border-2 border-dashed rounded-lg">
           <FolderOpen className="w-12 h-12 mx-auto mb-3 text-muted-foreground opacity-50" />
           <p className="text-muted-foreground">
-            {searchQuery || filterType !== 'all' 
+            {documents.length > 0
               ? 'Aucun document ne correspond aux critères' 
               : 'Aucun document pour ce patient'}
           </p>
-          <Button variant="outline" className="mt-4" onClick={() => setShowUploadModal(true)}>
-            <Upload className="w-4 h-4 mr-2" />
-            Ajouter le premier document
-          </Button>
+          {canEdit && documents.length === 0 && (
+            <Button variant="outline" className="mt-4" onClick={() => setShowUploadModal(true)}>
+              <Upload className="w-4 h-4 mr-2" />
+              Ajouter le premier document
+            </Button>
+          )}
         </div>
       ) : viewMode === 'grid' ? (
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
@@ -260,8 +291,8 @@ export default function PatientDocumentsManager({ patient, consultationId = null
               consultationLabel={getConsultationLabel(doc.consultation_id)}
               onPreview={() => setPreviewDoc(doc)}
               onDownload={() => handleDownload(doc)}
-              onDelete={() => deleteMutation.mutate(doc.id)}
-              onLink={showLinkToConsultation ? () => setLinkingDoc(doc) : null}
+              onDelete={canEdit ? () => handleDelete(doc) : null}
+              onLink={canEdit && showLinkToConsultation ? () => setLinkingDoc(doc) : null}
             />
           ))}
         </div>
@@ -274,8 +305,8 @@ export default function PatientDocumentsManager({ patient, consultationId = null
               consultationLabel={getConsultationLabel(doc.consultation_id)}
               onPreview={() => setPreviewDoc(doc)}
               onDownload={() => handleDownload(doc)}
-              onDelete={() => deleteMutation.mutate(doc.id)}
-              onLink={showLinkToConsultation ? () => setLinkingDoc(doc) : null}
+              onDelete={canEdit ? () => handleDelete(doc) : null}
+              onLink={canEdit && showLinkToConsultation ? () => setLinkingDoc(doc) : null}
             />
           ))}
         </div>
@@ -327,6 +358,7 @@ export default function PatientDocumentsManager({ patient, consultationId = null
                     <button
                       key={consult.id}
                       onClick={() => linkMutation.mutate({ docId: linkingDoc.id, consultId: consult.id })}
+                      disabled={linkMutation.isPending}
                       className={`w-full p-3 text-left rounded-lg border transition-colors ${
                         linkingDoc.consultation_id === consult.id 
                           ? 'border-blue-500 bg-blue-50' 
@@ -334,7 +366,7 @@ export default function PatientDocumentsManager({ patient, consultationId = null
                       }`}
                     >
                       <p className="font-medium">
-                        {format(new Date(consult.date_consultation), 'dd MMMM yyyy', { locale: fr })}
+                        {formatFirstDate([consult.date_consultation], 'dd MMMM yyyy')}
                       </p>
                       <p className="text-sm text-muted-foreground">
                         {consult.motif || 'Consultation'}
@@ -387,10 +419,10 @@ function DocumentGridCard({ document, consultationLabel, onPreview, onDownload, 
             </Badge>
           </div>
         )}
-        <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity">
+        <div className="absolute top-2 right-2 md:opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
           <DropdownMenu>
             <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-              <Button size="icon" variant="secondary" className="h-8 w-8">
+              <Button size="icon" variant="secondary" className="h-8 w-8" aria-label="Actions du document">
                 <MoreVertical className="w-4 h-4" />
               </Button>
             </DropdownMenuTrigger>
@@ -406,12 +438,14 @@ function DocumentGridCard({ document, consultationLabel, onPreview, onDownload, 
                   <Link2 className="w-4 h-4 mr-2" /> Lier à consultation
                 </DropdownMenuItem>
               )}
-              <DropdownMenuItem 
-                className="text-red-600" 
-                onClick={(e) => { e.stopPropagation(); onDelete(); }}
-              >
-                <Trash2 className="w-4 h-4 mr-2" /> Supprimer
-              </DropdownMenuItem>
+              {onDelete && (
+                <DropdownMenuItem 
+                  className="text-red-600" 
+                  onClick={(e) => { e.stopPropagation(); onDelete(); }}
+                >
+                  <Trash2 className="w-4 h-4 mr-2" /> Supprimer
+                </DropdownMenuItem>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
@@ -432,10 +466,7 @@ function DocumentGridCard({ document, consultationLabel, onPreview, onDownload, 
           {document.title || document.file_name}
         </p>
         <p className="text-xs text-muted-foreground mt-1">
-          {document.document_date 
-            ? format(new Date(document.document_date), 'dd MMM yyyy', { locale: fr })
-            : format(new Date(document.created_date), 'dd MMM yyyy', { locale: fr })
-          }
+          {formatFirstDate([document.document_date, document.created_date], 'dd MMM yyyy')}
         </p>
         {document.tags?.length > 0 && (
           <div className="flex gap-1 mt-2 flex-wrap">
@@ -474,12 +505,9 @@ function DocumentListItem({ document, consultationLabel, onPreview, onDownload, 
           <Badge variant="outline" className="text-xs">{typeConfig.label}</Badge>
           <span className="flex items-center gap-1">
             <Calendar className="w-3 h-3" />
-            {document.document_date 
-              ? format(new Date(document.document_date), 'dd/MM/yyyy')
-              : format(new Date(document.created_date), 'dd/MM/yyyy')
-            }
+            {formatFirstDate([document.document_date, document.created_date], 'dd/MM/yyyy')}
           </span>
-          <span>{formatFileSize(document.file_size || 0)}</span>
+          {document.file_size > 0 && <span>{formatFileSize(document.file_size)}</span>}
           {consultationLabel && (
             <span className="flex items-center gap-1 text-blue-600">
               <Link2 className="w-3 h-3" />
@@ -503,16 +531,18 @@ function DocumentListItem({ document, consultationLabel, onPreview, onDownload, 
       </div>
       <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
         {onLink && (
-          <Button size="icon" variant="ghost" onClick={onLink} title="Lier à une consultation">
+          <Button size="icon" variant="ghost" onClick={onLink} title="Lier à une consultation" aria-label="Lier à une consultation">
             <Link2 className="w-4 h-4" />
           </Button>
         )}
-        <Button size="icon" variant="ghost" onClick={onDownload}>
+        <Button size="icon" variant="ghost" onClick={onDownload} title="Télécharger" aria-label="Télécharger">
           <Download className="w-4 h-4" />
         </Button>
-        <Button size="icon" variant="ghost" className="text-red-600 hover:bg-red-100" onClick={onDelete}>
-          <Trash2 className="w-4 h-4" />
-        </Button>
+        {onDelete && (
+          <Button size="icon" variant="ghost" className="text-red-600 hover:bg-red-100" onClick={onDelete} title="Supprimer" aria-label="Supprimer">
+            <Trash2 className="w-4 h-4" />
+          </Button>
+        )}
       </div>
     </div>
   );
@@ -533,6 +563,11 @@ function UploadDocumentModal({ isOpen, onClose, patientId, consultationId, onSuc
   const handleFileChange = (e) => {
     const file = e.target.files[0];
     if (file) {
+      if (file.size > MAX_FILE_SIZE) {
+        toast.error('Le fichier ne doit pas dépasser 10 Mo');
+        e.target.value = '';
+        return;
+      }
       setSelectedFile(file);
       if (!formData.title) {
         setFormData(prev => ({ ...prev, title: file.name.replace(/\.[^/.]+$/, '') }));
@@ -567,7 +602,7 @@ function UploadDocumentModal({ isOpen, onClose, patientId, consultationId, onSuc
         document_type: formData.document_type,
         title: formData.title || selectedFile.name,
         description: formData.description,
-        document_date: formData.document_date,
+        ...(formData.document_date && { document_date: formData.document_date }),
         tags: tags.length > 0 ? tags : undefined,
         is_confidential: formData.is_confidential,
         medecin_email: user?.email,
@@ -594,8 +629,8 @@ function UploadDocumentModal({ isOpen, onClose, patientId, consultationId, onSuc
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-lg">
+    <Dialog open={isOpen} onOpenChange={(open) => !open && !isUploading && onClose()}>
+      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Upload className="w-5 h-5 text-blue-600" />
@@ -619,7 +654,7 @@ function UploadDocumentModal({ isOpen, onClose, patientId, consultationId, onSuc
                     <p className="text-xs text-muted-foreground">{formatFileSize(selectedFile.size)}</p>
                   </div>
                 </div>
-                <Button size="icon" variant="ghost" onClick={() => setSelectedFile(null)}>
+                <Button size="icon" variant="ghost" onClick={() => setSelectedFile(null)} aria-label="Retirer le fichier">
                   <X className="w-4 h-4" />
                 </Button>
               </div>
@@ -630,7 +665,7 @@ function UploadDocumentModal({ isOpen, onClose, patientId, consultationId, onSuc
                   Cliquez pour sélectionner un fichier
                 </p>
                 <p className="text-xs text-muted-foreground mt-1">
-                  PDF, images (max 10MB)
+                  PDF, images (max 10 Mo)
                 </p>
                 <input
                   type="file"
@@ -763,7 +798,7 @@ function DocumentPreviewModal({ document, isOpen, onClose, consultationLabel }) 
             <div className="text-center py-12">
               <FileIcon className="w-16 h-16 mx-auto mb-4 text-muted-foreground" />
               <p className="text-muted-foreground mb-4">Aperçu non disponible pour ce type de fichier</p>
-              <Button onClick={() => window.open(document.file_url, '_blank')}>
+              <Button onClick={() => window.open(document.file_url, '_blank', 'noopener')}>
                 <Download className="w-4 h-4 mr-2" />
                 Télécharger le fichier
               </Button>
@@ -799,7 +834,7 @@ function DocumentPreviewModal({ document, isOpen, onClose, consultationLabel }) 
           <Button variant="outline" onClick={onClose}>
             Fermer
           </Button>
-          <Button onClick={() => window.open(document.file_url, '_blank')}>
+          <Button onClick={() => window.open(document.file_url, '_blank', 'noopener')}>
             <Download className="w-4 h-4 mr-2" />
             Télécharger
           </Button>

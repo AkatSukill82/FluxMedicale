@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -7,29 +7,46 @@ import { Badge } from '@/components/ui/badge';
 import {
   Bell,
   CheckCircle,
-  Clock,
   Trash2,
   Calendar,
   Pill,
-  AlertTriangle,
   Loader2
 } from 'lucide-react';
-import { format, isPast, isToday, isTomorrow, addDays, isBefore } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { differenceInCalendarDays } from 'date-fns';
 import { toast } from 'sonner';
+import { formatDate, toDate } from './drugSafety';
+import { getPatientFullName } from './prescriptionService';
+
+const daysUntil = (value) => {
+  const date = toDate(value);
+  return date ? differenceInCalendarDays(date, new Date()) : null;
+};
 
 export default function PrescriptionRemindersDashboard() {
   const queryClient = useQueryClient();
 
-  const { data: reminders = [], isLoading } = useQuery({
+  const { data: reminders = [], isLoading, isError, refetch } = useQuery({
     queryKey: ['allPrescriptionReminders'],
-    queryFn: () => base44.entities.PrescriptionReminder.list('-reminder_date', 100)
+    // Actifs et traités chargés à part : au-delà de la limite, un tri commun
+    // par date décroissante ferait disparaître les rappels en retard.
+    queryFn: async () => {
+      const [active, completed] = await Promise.all([
+        base44.entities.PrescriptionReminder.filter({ status: 'active' }, 'reminder_date', 200),
+        base44.entities.PrescriptionReminder.filter({ status: 'completed' }, '-reminder_date', 20)
+      ]);
+      return [...active, ...completed];
+    }
   });
 
   const { data: patients = [] } = useQuery({
-    queryKey: ['patients'],
-    queryFn: () => base44.entities.Patient.list()
+    queryKey: ['patients', 'prescriptions'],
+    queryFn: () => base44.entities.Patient.list('-created_date', 1000)
   });
+
+  const refreshReminders = () => {
+    queryClient.invalidateQueries({ queryKey: ['allPrescriptionReminders'] });
+    queryClient.invalidateQueries({ queryKey: ['prescriptionReminders'] });
+  };
 
   const patientsMap = patients.reduce((acc, p) => {
     acc[p.id] = p;
@@ -39,41 +56,33 @@ export default function PrescriptionRemindersDashboard() {
   const completeMutation = useMutation({
     mutationFn: (id) => base44.entities.PrescriptionReminder.update(id, { status: 'completed' }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['allPrescriptionReminders'] });
+      refreshReminders();
       toast.success('Rappel marqué comme traité');
-    }
+    },
+    onError: (error) => toast.error("Le rappel n'a pas été mis à jour", { description: error?.message })
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id) => base44.entities.PrescriptionReminder.delete(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['allPrescriptionReminders'] });
+      refreshReminders();
       toast.success('Rappel supprimé');
-    }
+    },
+    onError: (error) => toast.error("Le rappel n'a pas été supprimé", { description: error?.message })
   });
 
   const getPatientName = (patientId) => {
     const patient = patientsMap[patientId];
-    if (!patient) return 'Patient inconnu';
-    return `${patient.name?.[0]?.given?.[0] || ''} ${patient.name?.[0]?.family || ''}`.trim();
+    return patient ? getPatientFullName(patient) : 'Patient inconnu';
   };
 
   const getUrgencyBadge = (dateStr) => {
-    if (!dateStr) return null;
-    const date = new Date(dateStr);
-    
-    if (isPast(date) && !isToday(date)) {
-      return <Badge className="bg-red-500">En retard</Badge>;
-    }
-    if (isToday(date)) {
-      return <Badge className="bg-orange-500">Aujourd'hui</Badge>;
-    }
-    if (isTomorrow(date)) {
-      return <Badge className="bg-yellow-500">Demain</Badge>;
-    }
-    if (isBefore(date, addDays(new Date(), 7))) {
-      return <Badge variant="outline">Cette semaine</Badge>;
-    }
+    const days = daysUntil(dateStr);
+    if (days === null) return null;
+    if (days < 0) return <Badge className="bg-red-500">En retard</Badge>;
+    if (days === 0) return <Badge className="bg-orange-500">Aujourd'hui</Badge>;
+    if (days === 1) return <Badge className="bg-yellow-500">Demain</Badge>;
+    if (days <= 7) return <Badge variant="outline">Dans les 7 jours</Badge>;
     return null;
   };
 
@@ -82,16 +91,22 @@ export default function PrescriptionRemindersDashboard() {
   const completedReminders = reminders.filter(r => r.status === 'completed');
 
   // Trier par urgence
-  const sortedActive = [...activeReminders].sort((a, b) => {
-    const dateA = new Date(a.reminder_date);
-    const dateB = new Date(b.reminder_date);
-    return dateA - dateB;
-  });
+  const sortedActive = [...activeReminders].sort((a, b) =>
+    String(a.reminder_date || '').localeCompare(String(b.reminder_date || '')));
 
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-12">
         <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
+      </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <div className="text-center py-12 space-y-3">
+        <p>Les rappels n'ont pas pu être chargés.</p>
+        <Button variant="outline" onClick={() => refetch()}>Réessayer</Button>
       </div>
     );
   }
@@ -118,9 +133,9 @@ export default function PrescriptionRemindersDashboard() {
                 <div
                   key={reminder.id}
                   className={`p-4 border rounded-lg ${
-                    isPast(new Date(reminder.reminder_date)) && !isToday(new Date(reminder.reminder_date))
+                    (daysUntil(reminder.reminder_date) ?? 1) < 0
                       ? 'bg-red-50 border-red-200'
-                      : isToday(new Date(reminder.reminder_date))
+                      : daysUntil(reminder.reminder_date) === 0
                       ? 'bg-orange-50 border-orange-200'
                       : 'bg-white'
                   }`}
@@ -140,7 +155,7 @@ export default function PrescriptionRemindersDashboard() {
                       </div>
                       <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1">
                         <Calendar className="w-4 h-4" />
-                        {reminder.reminder_date && format(new Date(reminder.reminder_date), 'EEEE d MMMM yyyy', { locale: fr })}
+                        {formatDate(reminder.reminder_date, 'EEEE d MMMM yyyy', 'Date inconnue')}
                         {reminder.reminder_time && ` à ${reminder.reminder_time}`}
                       </div>
                       {reminder.notes && (
@@ -152,6 +167,9 @@ export default function PrescriptionRemindersDashboard() {
                         variant="ghost"
                         size="icon"
                         className="text-green-600"
+                        aria-label="Marquer comme traité"
+                        title="Marquer comme traité"
+                        disabled={completeMutation.isPending}
                         onClick={() => completeMutation.mutate(reminder.id)}
                       >
                         <CheckCircle className="w-4 h-4" />
@@ -160,7 +178,12 @@ export default function PrescriptionRemindersDashboard() {
                         variant="ghost"
                         size="icon"
                         className="text-red-600"
-                        onClick={() => deleteMutation.mutate(reminder.id)}
+                        aria-label="Supprimer le rappel"
+                        title="Supprimer le rappel"
+                        disabled={deleteMutation.isPending}
+                        onClick={() => {
+                          if (window.confirm(`Supprimer le rappel « ${reminder.medication_name} » ?`)) deleteMutation.mutate(reminder.id);
+                        }}
                       >
                         <Trash2 className="w-4 h-4" />
                       </Button>
@@ -193,7 +216,7 @@ export default function PrescriptionRemindersDashboard() {
                   <div>
                     <p className="font-medium">{getPatientName(reminder.patient_id)}</p>
                     <p className="text-sm text-muted-foreground">
-                      {reminder.medication_name} • {reminder.reminder_date && format(new Date(reminder.reminder_date), 'dd/MM/yyyy', { locale: fr })}
+                      {reminder.medication_name} • {formatDate(reminder.reminder_date, 'dd/MM/yyyy', 'date inconnue')}
                     </p>
                   </div>
                   <Badge variant="outline" className="text-green-600">

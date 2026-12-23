@@ -8,99 +8,103 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Badge } from '@/components/ui/badge';
 import {
+  AlertTriangle,
   Video,
-  Calendar,
-  User,
   Mail,
-  Clock,
-  Send,
-  Loader2,
-  Link as LinkIcon,
-  Copy
+  Loader2
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { format, addMinutes, addHours } from 'date-fns';
+import { format, addMinutes, addHours, isValid } from 'date-fns';
 import { fr } from 'date-fns/locale';
+import { handleError } from '../utils/ErrorHandler';
+import { decrireConflits, getPatientDisplayName, trouverConflits } from '../agenda/agendaUtils';
+
+// Prochaine heure pleine ; la date suit quand on passe minuit.
+const prochaineHeure = () => {
+  const date = addHours(new Date(), 1);
+  date.setMinutes(0, 0, 0);
+  return date;
+};
 
 export default function TeleconsultationScheduler({ isOpen, onClose, preSelectedPatient = null, preSelectedDate = null }) {
   const queryClient = useQueryClient();
   const [formData, setFormData] = useState({
     patient_id: preSelectedPatient?.id || '',
-    date: preSelectedDate || format(new Date(), 'yyyy-MM-dd'),
-    time: format(addHours(new Date(), 1), 'HH:00'),
+    date: preSelectedDate || format(prochaineHeure(), 'yyyy-MM-dd'),
+    time: format(prochaineHeure(), 'HH:mm'),
     duration: 30,
     motif: '',
-    send_email: true,
-    send_sms: false
+    send_email: true
   });
   const [createdSession, setCreatedSession] = useState(null);
 
   const { data: patients = [] } = useQuery({
     queryKey: ['patientsForTeleconsult'],
-    queryFn: () => base44.entities.Patient.list('-created_date', 300)
+    queryFn: () => base44.entities.Patient.list('-created_date')
   });
 
   const createSessionMutation = useMutation({
     mutationFn: async (data) => {
       const currentUser = await base44.auth.me();
       
-      // Générer un ID de salle unique
-      const roomId = `tc-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-      const patientToken = `pt-${Math.random().toString(36).substr(2, 16)}`;
-      const medecinToken = `md-${Math.random().toString(36).substr(2, 16)}`;
+      // Identifiants de salle et jetons d'accès : aléa cryptographique.
+      const roomId = `tc-${crypto.randomUUID()}`;
+      const patientToken = `pt-${crypto.randomUUID()}`;
+      const medecinToken = `md-${crypto.randomUUID()}`;
 
       const scheduledStart = new Date(`${data.date}T${data.time}`);
       const scheduledEnd = addMinutes(scheduledStart, data.duration);
 
-      // Créer la session
-      const session = await base44.entities.TeleconsultationSession.create({
-        patient_id: data.patient_id,
-        medecin_email: currentUser.email,
-        status: 'SCHEDULED',
-        scheduled_start: scheduledStart.toISOString(),
-        scheduled_end: scheduledEnd.toISOString(),
-        video_room_id: roomId,
-        patient_join_token: patientToken,
-        medecin_join_token: medecinToken,
-        consultation_notes: '',
-        hipaa_compliant: true,
-        encryption_enabled: true
-      });
-
-      // Créer le rendez-vous associé
-      await base44.entities.RendezVous.create({
+      const rendezVous = await base44.entities.RendezVous.create({
         patient_id: data.patient_id,
         date: data.date,
         heure_debut: data.time,
         heure_fin: format(scheduledEnd, 'HH:mm'),
+        duree_estimee: data.duration,
         type_consultation: 'Téléconsultation',
         motif: data.motif || 'Téléconsultation',
         statut: 'Planifié',
-        medecin_assigne: currentUser.email,
-        notes_rdv: `Session ID: ${session.id}`
+        medecin_assigne: currentUser.email
       });
 
-      // Envoyer les invitations
+      let session;
+      try {
+        session = await base44.entities.TeleconsultationSession.create({
+          patient_id: data.patient_id,
+          medecin_email: currentUser.email,
+          rendez_vous_id: rendezVous.id,
+          status: 'SCHEDULED',
+          scheduled_start: scheduledStart.toISOString(),
+          scheduled_end: scheduledEnd.toISOString(),
+          video_room_id: roomId,
+          patient_join_token: patientToken,
+          medecin_join_token: medecinToken
+        });
+      } catch (error) {
+        // Pas de rendez-vous orphelin, ni de doublon au nouvel essai.
+        await base44.entities.RendezVous.delete(rendezVous.id).catch(() => {});
+        throw error;
+      }
+
+      // Confirmer au patient. Un échec d'envoi n'annule pas la planification.
+      let emailStatut = 'non_demande';
       if (data.send_email) {
         const patient = patients.find(p => p.id === data.patient_id);
         const patientEmail = patient?.telecom?.find(t => t.system === 'email')?.value;
         
+        emailStatut = 'sans_adresse';
         if (patientEmail) {
-          const patientLink = `${window.location.origin}/TeleconsultationRoom?token=${patientToken}&room=${roomId}`;
-          
-          await base44.integrations.Core.SendEmail({
+          emailStatut = await base44.integrations.Core.SendEmail({
             to: patientEmail,
-            subject: `Votre téléconsultation du ${format(scheduledStart, 'dd/MM/yyyy à HH:mm')}`,
+            subject: `Votre téléconsultation du ${format(scheduledStart, "dd/MM/yyyy 'à' HH:mm")}`,
             body: `Bonjour,
 
-Votre téléconsultation avec Dr. ${currentUser.full_name} est prévue le ${format(scheduledStart, 'EEEE dd MMMM yyyy à HH:mm', { locale: fr })}.
+Votre téléconsultation avec Dr. ${currentUser.full_name} est prévue le ${format(scheduledStart, "EEEE dd MMMM yyyy 'à' HH:mm", { locale: fr })}.
 
-Pour rejoindre la consultation, cliquez sur le lien suivant à l'heure prévue:
-${patientLink}
+Le cabinet vous communiquera la marche à suivre pour rejoindre la consultation.
 
-Assurez-vous d'avoir:
+Assurez-vous d'avoir :
 - Une connexion internet stable
 - Une caméra et un microphone fonctionnels
 - Un endroit calme et confidentiel
@@ -109,29 +113,55 @@ Si vous devez annuler ou reporter, veuillez nous contacter au plus vite.
 
 Cordialement,
 Cabinet médical`
-          });
+          }).then(() => 'envoye', () => 'echec');
         }
       }
 
-      return session;
+      return { session, emailStatut };
     },
-    onSuccess: (session) => {
+    onSuccess: ({ session, emailStatut }) => {
       queryClient.invalidateQueries({ queryKey: ['agendaData'] });
       queryClient.invalidateQueries({ queryKey: ['teleconsultations'] });
       setCreatedSession(session);
-      toast.success('Téléconsultation planifiée');
-    }
+      toast.success(emailStatut === 'envoye'
+        ? 'Téléconsultation planifiée, confirmation envoyée au patient'
+        : 'Téléconsultation planifiée');
+      if (emailStatut === 'sans_adresse') toast.warning("Aucun email au dossier : le patient n'a pas été prévenu.");
+      if (emailStatut === 'echec') toast.warning("L'email de confirmation n'a pas pu être envoyé : prévenez le patient.");
+    },
+    onError: (error) => handleError(error, 'Téléconsultation')
   });
 
   const selectedPatient = patients.find(p => p.id === formData.patient_id);
-  const patientName = selectedPatient?.name?.[0] 
-    ? `${selectedPatient.name[0].given?.[0] || ''} ${selectedPatient.name[0].family || ''}`.trim()
-    : '';
+  const patientName = getPatientDisplayName(selectedPatient);
 
-  const copyLink = (token, room) => {
-    const link = `${window.location.origin}/TeleconsultationRoom?token=${token}&room=${room}`;
-    navigator.clipboard.writeText(link);
-    toast.success('Lien copié');
+  const handlePlanifier = async () => {
+    const debut = new Date(`${formData.date}T${formData.time}`);
+    if (!isValid(debut)) {
+      toast.error('Indiquez une date et une heure valides.');
+      return;
+    }
+    if (debut < new Date()) {
+      toast.error('La date et l\'heure choisies sont déjà passées.');
+      return;
+    }
+    if (format(addMinutes(debut, formData.duration), 'yyyy-MM-dd') !== formData.date) {
+      toast.error('La téléconsultation doit se terminer avant minuit.');
+      return;
+    }
+    const agenda = queryClient.getQueryData(['agendaData', 'online']);
+    const utilisateur = queryClient.getQueryData(['currentUser']);
+    const conflits = decrireConflits(
+      trouverConflits({
+        date: formData.date,
+        heure_debut: formData.time,
+        duree_estimee: formData.duration,
+        medecin_assigne: utilisateur?.email
+      }, agenda?.rendezVous, agenda?.slots),
+      patients
+    );
+    if (conflits && !confirm(`Cette téléconsultation chevauche : ${conflits}.\nLa planifier quand même ?`)) return;
+    createSessionMutation.mutate(formData);
   };
 
   return (
@@ -158,8 +188,7 @@ Cabinet médical`
                 </SelectTrigger>
                 <SelectContent>
                   {patients.map(p => {
-                    const name = p.name?.[0];
-                    const fullName = name ? `${name.given?.[0] || ''} ${name.family || ''}`.trim() : 'Patient';
+                    const fullName = getPatientDisplayName(p) || 'Patient sans nom';
                     return (
                       <SelectItem key={p.id} value={p.id}>{fullName}</SelectItem>
                     );
@@ -231,14 +260,18 @@ Cabinet médical`
                     className="rounded"
                   />
                   <Mail className="w-4 h-4 text-slate-500" />
-                  <span className="text-sm">Envoyer invitation par email</span>
+                  <span className="text-sm">Envoyer une confirmation par email</span>
                 </label>
+                <p className="text-xs text-muted-foreground">
+                  La salle vidéo intégrée n'est pas encore disponible : communiquez vous-même au patient
+                  le moyen de connexion choisi.
+                </p>
               </CardContent>
             </Card>
 
             <Button 
               className="w-full" 
-              onClick={() => createSessionMutation.mutate(formData)}
+              onClick={handlePlanifier}
               disabled={!formData.patient_id || createSessionMutation.isPending}
             >
               {createSessionMutation.isPending ? (
@@ -257,7 +290,7 @@ Cabinet médical`
               </div>
               <h3 className="font-semibold text-lg">Téléconsultation planifiée</h3>
               <p className="text-muted-foreground">
-                {format(new Date(createdSession.scheduled_start), 'EEEE dd MMMM yyyy à HH:mm', { locale: fr })}
+                {format(new Date(createdSession.scheduled_start), "EEEE dd MMMM yyyy 'à' HH:mm", { locale: fr })}
               </p>
             </div>
 
@@ -274,32 +307,12 @@ Cabinet médical`
               </CardContent>
             </Card>
 
-            <div className="space-y-2">
-              <p className="text-sm font-medium">Liens d'accès</p>
-              
-              <div className="flex items-center gap-2 p-2 bg-blue-50 rounded">
-                <LinkIcon className="w-4 h-4 text-blue-600" />
-                <span className="text-sm flex-1">Lien médecin</span>
-                <Button 
-                  size="sm" 
-                  variant="ghost"
-                  onClick={() => copyLink(createdSession.medecin_join_token, createdSession.video_room_id)}
-                >
-                  <Copy className="w-4 h-4" />
-                </Button>
-              </div>
-
-              <div className="flex items-center gap-2 p-2 bg-green-50 rounded">
-                <LinkIcon className="w-4 h-4 text-green-600" />
-                <span className="text-sm flex-1">Lien patient</span>
-                <Button 
-                  size="sm" 
-                  variant="ghost"
-                  onClick={() => copyLink(createdSession.patient_join_token, createdSession.video_room_id)}
-                >
-                  <Copy className="w-4 h-4" />
-                </Button>
-              </div>
+            <div className="flex items-start gap-2 p-3 bg-orange-50 rounded text-sm text-orange-900">
+              <AlertTriangle className="w-4 h-4 mt-0.5 flex-shrink-0" />
+              <p>
+                La salle vidéo intégrée n'est pas encore disponible : aucun lien de connexion n'a été
+                transmis. Communiquez au patient le moyen de connexion choisi.
+              </p>
             </div>
 
             <Button className="w-full" onClick={onClose}>

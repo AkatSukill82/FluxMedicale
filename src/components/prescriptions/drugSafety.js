@@ -1,0 +1,561 @@
+/**
+ * Socle commun des contrôles de sécurité d'une prescription : interactions,
+ * allergies et doublons. Fonctions pures, sans React.
+ *
+ * Les écrans de prescription avaient chacun leur propre copie de ces règles,
+ * avec des défauts différents (accents, marques belges, une seule classe par
+ * médicament). Une règle ajoutée ici vaut pour tous.
+ *
+ * La base est volontairement limitée : elle ne remplace ni le RCP ni un
+ * logiciel certifié. Les écrans doivent donc toujours afficher `unknownDrugs`
+ * et ne jamais conclure à l'absence de risque.
+ */
+
+import { addDays, differenceInCalendarDays, format, isValid, parseISO } from 'date-fns';
+import { fr } from 'date-fns/locale';
+
+// ─── Texte ───
+export const normalizeText = (value) =>
+  String(value ?? '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+
+/** Vrai si un mot de `text` commence par `term` (les deux normalisés). */
+const hasTerm = (text, term) => ` ${text}`.includes(` ${term}`);
+
+// ─── Substances : [identifiant, classes, débuts de noms (DCI et marques)] ───
+const SUBSTANCES = [
+  ['paracetamol', ['paracetamol'], ['paracetamol', 'dafalgan', 'doliprane', 'efferalgan', 'perdolan', 'panadol', 'algostase', 'zaldiar', 'algotra']],
+  ['ibuprofene', ['ains'], ['ibuprofen', 'advil', 'nurofen', 'brufen', 'spidifen', 'malafene', 'perviam']],
+  ['diclofenac', ['ains'], ['diclofenac', 'voltaren', 'cataflam', 'motifene']],
+  ['naproxene', ['ains'], ['naproxen', 'aleve', 'apranax', 'naprosyne']],
+  ['ketoprofene', ['ains'], ['ketoprofen', 'profenid', 'rofenid', 'fastum']],
+  ['piroxicam', ['ains'], ['piroxicam', 'feldene', 'brexine']],
+  ['meloxicam', ['ains'], ['meloxicam', 'mobic']],
+  ['indometacine', ['ains'], ['indometacin', 'indocid', 'dolcidium']],
+  ['ketorolac', ['ains'], ['ketorolac', 'taradyl']],
+  ['celecoxib', ['ains'], ['celecoxib', 'celebrex']],
+  ['etoricoxib', ['ains'], ['etoricoxib', 'arcoxia']],
+  ['aspirine', ['aspirine'], ['aspirin', 'aspegic', 'cardioaspirin', 'asaflow', 'acide acetylsalicylique', 'acetylsalicyl', 'cardiphar', 'sedergine']],
+  ['warfarine', ['warfarine'], ['warfarin', 'coumadine', 'marevan']],
+  ['acenocoumarol', ['warfarine'], ['acenocoumarol', 'sintrom']],
+  ['phenprocoumone', ['warfarine'], ['phenprocoumon', 'marcoumar']],
+  ['rivaroxaban', ['rivaroxaban', 'anticoagulant_direct'], ['rivaroxaban', 'xarelto']],
+  ['apixaban', ['apixaban', 'anticoagulant_direct'], ['apixaban', 'eliquis']],
+  ['dabigatran', ['anticoagulant_direct'], ['dabigatran', 'pradaxa']],
+  ['edoxaban', ['anticoagulant_direct'], ['edoxaban', 'lixiana']],
+  ['lisinopril', ['iec'], ['lisinopril', 'zestril', 'zestoretic', 'novatec']],
+  ['ramipril', ['iec'], ['ramipril', 'triatec', 'tritace']],
+  ['enalapril', ['iec'], ['enalapril', 'renitec']],
+  ['perindopril', ['iec'], ['perindopril', 'coversyl', 'coveram']],
+  ['captopril', ['iec'], ['captopril', 'capoten']],
+  ['losartan', ['iec'], ['losartan', 'cozaar', 'loortan']],
+  ['valsartan', ['iec'], ['valsartan', 'tareg', 'diovane', 'exforge', 'entresto']],
+  ['candesartan', ['iec'], ['candesartan', 'atacand']],
+  ['irbesartan', ['iec'], ['irbesartan', 'aprovel']],
+  ['olmesartan', ['iec'], ['olmesartan', 'olmetec', 'belsar']],
+  ['telmisartan', ['iec'], ['telmisartan', 'micardis']],
+  ['bisoprolol', ['betabloquant'], ['bisoprolol', 'emconcor', 'concor', 'isoten', 'emcor', 'cardensiel']],
+  ['metoprolol', ['betabloquant'], ['metoprolol', 'seloken', 'selozok', 'slow lopresor']],
+  ['atenolol', ['betabloquant'], ['atenolol', 'tenormin']],
+  ['propranolol', ['betabloquant'], ['propranolol', 'inderal']],
+  ['nebivolol', ['betabloquant'], ['nebivolol', 'nobiten', 'hypoloc']],
+  ['carvedilol', ['betabloquant'], ['carvedilol', 'kredex', 'dimitone']],
+  ['sotalol', ['betabloquant'], ['sotalol', 'sotalex']],
+  ['celiprolol', ['betabloquant'], ['celiprolol', 'selectol']],
+  ['verapamil', ['verapamil'], ['verapamil', 'isoptine', 'lodixal']],
+  ['diltiazem', ['diltiazem'], ['diltiazem', 'tildiem']],
+  ['amlodipine', ['amlodipine'], ['amlodipin', 'amlor', 'exforge', 'coveram']],
+  ['digoxine', ['digoxine'], ['digoxin', 'lanoxin']],
+  ['amiodarone', ['amiodarone'], ['amiodaron', 'cordarone']],
+  ['atorvastatine', ['statine'], ['atorvastatin', 'lipitor', 'tahor', 'totalip']],
+  ['simvastatine', ['statine', 'simvastatine'], ['simvastatin', 'zocor', 'inegy']],
+  ['rosuvastatine', ['statine'], ['rosuvastatin', 'crestor']],
+  ['pravastatine', ['statine'], ['pravastatin', 'pravasine', 'elisor']],
+  ['fluvastatine', ['statine'], ['fluvastatin', 'lescol']],
+  ['fenofibrate', ['fibrate'], ['fenofibrat', 'lipanthyl']],
+  ['gemfibrozil', ['fibrate'], ['gemfibrozil', 'lipur']],
+  ['ciprofibrate', ['fibrate'], ['ciprofibrat', 'hyperlipen']],
+  ['bezafibrate', ['fibrate'], ['bezafibrat', 'cedur']],
+  ['metformine', ['metformine'], ['metformin', 'glucophage', 'stagid', 'metformax', 'janumet', 'eucreas']],
+  ['glibenclamide', ['sulfamide'], ['glibenclamid', 'daonil', 'euglucon']],
+  ['gliclazide', ['sulfamide'], ['gliclazid', 'diamicron', 'uni diamicron']],
+  ['glimepiride', ['sulfamide'], ['glimepirid', 'amarylle']],
+  ['glipizide', ['sulfamide'], ['glipizid', 'glibenese', 'minidiab']],
+  ['gliquidone', ['sulfamide'], ['gliquidon', 'glurenorm']],
+  ['fluoxetine', ['isrs'], ['fluoxetin', 'prozac']],
+  ['sertraline', ['isrs'], ['sertralin', 'zoloft', 'serlain']],
+  ['paroxetine', ['isrs'], ['paroxetin', 'deroxat', 'seroxat']],
+  ['escitalopram', ['isrs'], ['escitalopram', 'seroplex', 'sipralexa']],
+  ['citalopram', ['isrs'], ['citalopram', 'seropram', 'cipramil']],
+  ['fluvoxamine', ['isrs'], ['fluvoxamin', 'floxyfral']],
+  ['venlafaxine', ['isrs'], ['venlafaxin', 'effexor', 'efexor']],
+  ['duloxetine', ['isrs'], ['duloxetin', 'cymbalta']],
+  ['moclobemide', ['imao'], ['moclobemid', 'aurorix']],
+  ['phenelzine', ['imao'], ['phenelzin', 'nardelzine']],
+  ['tranylcypromine', ['imao'], ['tranylcypromin', 'parnate']],
+  ['selegiline', ['imao'], ['selegilin', 'eldepryl']],
+  ['rasagiline', ['imao'], ['rasagilin', 'azilect']],
+  ['imao', ['imao'], ['imao']],
+  ['diazepam', ['benzodiazepine'], ['diazepam', 'valium']],
+  ['alprazolam', ['benzodiazepine'], ['alprazolam', 'xanax']],
+  ['lorazepam', ['benzodiazepine'], ['lorazepam', 'temesta', 'serenase']],
+  ['bromazepam', ['benzodiazepine'], ['bromazepam', 'lexomil', 'lexotan']],
+  ['clonazepam', ['benzodiazepine'], ['clonazepam', 'rivotril']],
+  ['oxazepam', ['benzodiazepine'], ['oxazepam', 'seresta']],
+  ['lormetazepam', ['benzodiazepine'], ['lormetazepam', 'loramet', 'noctamid', 'stilaze']],
+  ['prazepam', ['benzodiazepine'], ['prazepam', 'lysanxia']],
+  ['clorazepate', ['benzodiazepine'], ['clorazepat', 'tranxene']],
+  ['midazolam', ['benzodiazepine'], ['midazolam', 'dormicum', 'buccolam']],
+  ['nitrazepam', ['benzodiazepine'], ['nitrazepam', 'mogadon']],
+  ['clobazam', ['benzodiazepine'], ['clobazam', 'frisium']],
+  ['tramadol', ['tramadol', 'opioide'], ['tramadol', 'contramal', 'topalgic', 'tradonal', 'dolzam', 'zaldiar', 'algotra']],
+  ['morphine', ['opioide'], ['morphin', 'ms contin', 'ms direct', 'oramorph']],
+  ['codeine', ['opioide'], ['codein', 'bronchodine']],
+  ['oxycodone', ['opioide'], ['oxycodon', 'oxycontin', 'oxynorm', 'targinact']],
+  ['fentanyl', ['opioide'], ['fentanyl', 'durogesic', 'matrifen']],
+  ['hydromorphone', ['opioide'], ['hydromorphon', 'palladone']],
+  ['buprenorphine', ['opioide'], ['buprenorphin', 'temgesic', 'transtec', 'subutex', 'suboxone']],
+  ['methadone', ['opioide'], ['methadon', 'mephenon']],
+  ['tilidine', ['opioide'], ['tilidin', 'valtran', 'tinalox']],
+  ['tapentadol', ['opioide'], ['tapentadol', 'palexia']],
+  ['ciprofloxacine', ['fluoroquinolone'], ['ciprofloxacin', 'ciflox', 'ciproxin']],
+  ['levofloxacine', ['fluoroquinolone'], ['levofloxacin', 'tavanic']],
+  ['moxifloxacine', ['fluoroquinolone'], ['moxifloxacin', 'avelox']],
+  ['ofloxacine', ['fluoroquinolone'], ['ofloxacin', 'tarivid']],
+  ['norfloxacine', ['fluoroquinolone'], ['norfloxacin', 'zoroxin']],
+  ['clarithromycine', ['macrolide', 'clarithromycine'], ['clarithromycin', 'zeclar', 'biclar', 'heliclar']],
+  ['erythromycine', ['macrolide'], ['erythromycin', 'erythroforte']],
+  ['azithromycine', ['macrolide'], ['azithromycin', 'zithromax', 'zitromax']],
+  ['roxithromycine', ['macrolide'], ['roxithromycin', 'rulid']],
+  ['amoxicilline', ['penicilline'], ['amoxicillin', 'amoxiclav', 'augmentin', 'clamoxyl', 'amoxypen']],
+  ['ampicilline', ['penicilline'], ['ampicillin', 'penbritin']],
+  ['flucloxacilline', ['penicilline'], ['flucloxacillin', 'floxapen', 'staphycid']],
+  ['penicilline', ['penicilline'], ['penicillin', 'benzylpenicillin', 'phenoxymethylpenicillin', 'penadur', 'peni oral']],
+  ['piperacilline', ['penicilline'], ['piperacillin', 'tazocin']],
+  ['temocilline', ['penicilline'], ['temocillin', 'negaban']],
+  ['cefuroxime', ['cephalosporine'], ['cefuroxim', 'zinnat', 'zinacef']],
+  ['cefadroxil', ['cephalosporine'], ['cefadroxil', 'duracef']],
+  ['cefazoline', ['cephalosporine'], ['cefazolin', 'cefacidal']],
+  ['cefalexine', ['cephalosporine'], ['cefalexin', 'keforal']],
+  ['ceftriaxone', ['cephalosporine'], ['ceftriaxon', 'rocephin']],
+  ['ceftazidime', ['cephalosporine'], ['ceftazidim', 'glazidim']],
+  ['sulfamethoxazole', ['sulfamide_antibio'], ['sulfamethoxazol', 'cotrimoxazol', 'co trimoxazol', 'bactrim', 'eusaprim']],
+  ['sulfasalazine', ['sulfamide_antibio'], ['sulfasalazin', 'salazopyrin']],
+  ['sulfadiazine', ['sulfamide_antibio'], ['sulfadiazin', 'flammazine']],
+  ['metronidazole', ['metronidazole'], ['metronidazol', 'flagyl']],
+  ['prednisone', ['corticoide'], ['prednison', 'cortancyl']],
+  ['prednisolone', ['corticoide'], ['prednisolon', 'solupred']],
+  ['methylprednisolone', ['corticoide'], ['methylprednisolon', 'medrol', 'solu medrol']],
+  ['dexamethasone', ['corticoide'], ['dexamethason', 'aacidexam']],
+  ['betamethasone', ['corticoide'], ['betamethason', 'celestone']],
+  ['lithium', ['lithium'], ['lithium', 'teralithe', 'maniprex', 'camcolit']],
+  ['allopurinol', ['allopurinol'], ['allopurinol', 'zyloric']],
+  ['azathioprine', ['azathioprine'], ['azathioprin', 'imurel', 'imuran']],
+  ['methotrexate', ['methotrexate'], ['methotrexat', 'novatrex', 'metoject', 'ledertrexate']],
+  ['fluconazole', ['fluconazole'], ['fluconazol', 'triflucan', 'diflucan']],
+  ['omeprazole', ['ipp'], ['omeprazol', 'losec', 'acidozol']],
+  ['pantoprazole', ['ipp'], ['pantoprazol', 'pantomed']],
+  ['esomeprazole', ['ipp'], ['esomeprazol', 'nexiam', 'inexium']],
+  ['lansoprazole', ['ipp'], ['lansoprazol', 'dakar']],
+  ['rabeprazole', ['ipp'], ['rabeprazol', 'pariet']],
+  ['furosemide', ['diuretique'], ['furosemid', 'lasix']],
+  ['bumetanide', ['diuretique'], ['bumetanid', 'burinex']],
+  ['torasemide', ['diuretique'], ['torasemid', 'torrem']],
+  ['hydrochlorothiazide', ['diuretique'], ['hydrochlorothiazid', 'zestoretic']],
+  ['chlortalidone', ['diuretique'], ['chlortalidon', 'chlorthalidon', 'hygroton']],
+  ['indapamide', ['diuretique'], ['indapamid', 'fludex', 'coversyl plus']],
+  ['spironolactone', ['diuretique'], ['spironolacton', 'aldactone']],
+  ['potassium', ['potassium'], ['potassium', 'diffu k', 'kaleorid', 'ultra k']],
+  ['levothyroxine', ['levothyroxine'], ['levothyroxin', 'euthyrox', 'l thyroxine', 'thyrax', 'elthyrone']],
+  ['alcool', ['alcool'], ['alcool', 'ethanol']],
+  ['iode', ['iode'], ['iode', 'iohexol', 'omnipaque', 'visipaque', 'iodixanol', 'ultravist', 'iomeron']],
+];
+
+// Codes ATC → classes : utiles quand le nom commercial n'est pas répertorié.
+const ATC_CLASSES = [
+  ['M01A', 'ains'], ['B01AA', 'warfarine'], ['B01AF', 'anticoagulant_direct'], ['B01AE07', 'anticoagulant_direct'],
+  ['C09A', 'iec'], ['C09B', 'iec'], ['C09C', 'iec'], ['C09D', 'iec'], ['C07', 'betabloquant'], ['C08DA01', 'verapamil'],
+  ['C10AA', 'statine'], ['C10AB', 'fibrate'], ['C03', 'diuretique'], ['A10BB', 'sulfamide'], ['A12BA', 'potassium'],
+  ['N06AB', 'isrs'], ['N06AF', 'imao'], ['N06AG', 'imao'], ['N05BA', 'benzodiazepine'], ['N05CD', 'benzodiazepine'],
+  ['N02A', 'opioide'], ['J01MA', 'fluoroquinolone'], ['J01FA', 'macrolide'], ['J01C', 'penicilline'],
+  ['J01DB', 'cephalosporine'], ['J01DC', 'cephalosporine'], ['J01DD', 'cephalosporine'], ['J01DE', 'cephalosporine'],
+  ['J01E', 'sulfamide_antibio'], ['H02AB', 'corticoide'], ['A02BC', 'ipp'],
+];
+
+const CLASS_LABELS = {
+  ains: 'AINS',
+  aspirine: 'aspirine',
+  warfarine: 'antivitamine K',
+  anticoagulant_direct: 'anticoagulant oral direct',
+  iec: 'IEC / sartan',
+  betabloquant: 'bêtabloquant',
+  statine: 'statine',
+  fibrate: 'fibrate',
+  sulfamide: 'sulfamide hypoglycémiant',
+  isrs: 'ISRS / IRSN',
+  benzodiazepine: 'benzodiazépine',
+  opioide: 'opioïde',
+  fluoroquinolone: 'fluoroquinolone',
+  macrolide: 'macrolide',
+  penicilline: 'pénicilline',
+  cephalosporine: 'céphalosporine',
+  sulfamide_antibio: 'sulfamide anti-infectieux',
+  corticoide: 'corticoïde',
+  ipp: 'IPP',
+};
+
+// ─── Interactions entre classes ou substances ───
+const DRUG_INTERACTIONS = [
+  { drug1: 'warfarine', drug2: 'aspirine', severity: 'high', desc: 'Risque hémorragique majeur', action: 'Éviter ou surveillance INR étroite' },
+  { drug1: 'warfarine', drug2: 'ains', severity: 'high', desc: 'Risque hémorragique par les AINS', action: 'Préférer paracétamol' },
+  { drug1: 'warfarine', drug2: 'paracetamol', severity: 'low', desc: 'Légère augmentation INR si usage prolongé', action: 'Surveillance INR' },
+  { drug1: 'rivaroxaban', drug2: 'aspirine', severity: 'medium', desc: 'Risque saignement augmenté', action: 'Évaluer bénéfice/risque' },
+  { drug1: 'apixaban', drug2: 'aspirine', severity: 'medium', desc: 'Risque saignement augmenté', action: 'Évaluer bénéfice/risque' },
+  { drug1: 'digoxine', drug2: 'amiodarone', severity: 'high', desc: 'Toxicité digoxine augmentée', action: 'Réduire dose digoxine 50%' },
+  { drug1: 'betabloquant', drug2: 'verapamil', severity: 'critical', desc: 'Bradycardie sévère, BAV', action: 'Association contre-indiquée' },
+  { drug1: 'iec', drug2: 'potassium', severity: 'medium', desc: 'Risque hyperkaliémie', action: 'Surveillance kaliémie' },
+  { drug1: 'iec', drug2: 'ains', severity: 'medium', desc: 'Diminution effet antihypertenseur, risque IRA', action: 'Surveillance TA et fonction rénale' },
+  { drug1: 'statine', drug2: 'fibrate', severity: 'medium', desc: 'Risque rhabdomyolyse', action: 'Surveillance CPK' },
+  { drug1: 'simvastatine', drug2: 'amiodarone', severity: 'high', desc: 'Risque myopathie sévère', action: 'Max 20mg simvastatine/j' },
+  { drug1: 'macrolide', drug2: 'statine', severity: 'medium', desc: 'Risque rhabdomyolyse par CYP3A4', action: 'Préférer azithromycine ou suspendre statine' },
+  { drug1: 'clarithromycine', drug2: 'simvastatine', severity: 'high', desc: 'Myopathie sévère', action: 'Suspendre statine' },
+  { drug1: 'isrs', drug2: 'imao', severity: 'critical', desc: 'Syndrome sérotoninergique fatal', action: 'CI absolue, délai 14 jours' },
+  { drug1: 'isrs', drug2: 'tramadol', severity: 'medium', desc: 'Risque syndrome sérotoninergique', action: 'Surveillance clinique' },
+  { drug1: 'benzodiazepine', drug2: 'opioide', severity: 'high', desc: 'Dépression respiratoire', action: 'Éviter ou réduire doses' },
+  { drug1: 'lithium', drug2: 'ains', severity: 'high', desc: 'Toxicité lithium', action: 'Éviter AINS ou surveillance lithiémie' },
+  { drug1: 'lithium', drug2: 'diuretique', severity: 'high', desc: 'Toxicité lithium par déshydratation', action: 'Surveillance lithiémie' },
+  { drug1: 'fluoroquinolone', drug2: 'corticoide', severity: 'medium', desc: 'Risque tendinopathie/rupture', action: 'Information patient' },
+  { drug1: 'metronidazole', drug2: 'alcool', severity: 'high', desc: 'Effet antabuse', action: 'Éviter alcool pendant traitement' },
+  { drug1: 'metformine', drug2: 'iode', severity: 'high', desc: 'Acidose lactique', action: 'Arrêt 48h avant/après contraste iodé' },
+  { drug1: 'sulfamide', drug2: 'fluconazole', severity: 'medium', desc: 'Hypoglycémie', action: 'Surveillance glycémie' },
+  { drug1: 'allopurinol', drug2: 'azathioprine', severity: 'critical', desc: 'Toxicité hématologique majeure', action: 'Réduire azathioprine 75%' },
+  { drug1: 'methotrexate', drug2: 'ains', severity: 'high', desc: 'Toxicité méthotrexate', action: 'Éviter AINS' },
+  { drug1: 'isrs', drug2: 'ains', severity: 'medium', desc: 'Risque hémorragique GI augmenté', action: 'Associer IPP si nécessaire' },
+];
+
+// Classes dont l'association de deux représentants signale un doublon.
+const DUPLICATE_CLASSES = ['ains', 'warfarine', 'anticoagulant_direct', 'iec', 'betabloquant', 'statine', 'fibrate', 'sulfamide', 'isrs', 'benzodiazepine', 'opioide', 'fluoroquinolone', 'macrolide', 'penicilline', 'cephalosporine', 'corticoide', 'ipp'];
+
+// Classes pour lesquelles une allergie à un représentant vaut alerte pour la classe.
+const ALLERGY_CLASSES = ['penicilline', 'cephalosporine', 'ains', 'aspirine', 'macrolide', 'fluoroquinolone', 'sulfamide_antibio', 'opioide'];
+
+// Termes de classe saisis par les médecins dans le champ « allergène ».
+const ALLERGEN_CLASS_TERMS = [
+  ['penicillin', ['penicilline']],
+  ['betalactam', ['penicilline', 'cephalosporine']],
+  ['beta lactam', ['penicilline', 'cephalosporine']],
+  ['cephalosporin', ['cephalosporine']],
+  ['ains', ['ains', 'aspirine']],
+  ['nsaid', ['ains', 'aspirine']],
+  ['anti inflammatoire', ['ains', 'aspirine']],
+  ['macrolide', ['macrolide']],
+  ['quinolone', ['fluoroquinolone']],
+  ['fluoroquinolone', ['fluoroquinolone']],
+  ['sulfa', ['sulfamide_antibio']],
+  ['opiace', ['opioide']],
+  ['opioid', ['opioide']],
+  ['morphinique', ['opioide']],
+];
+
+const NO_ALLERGY = /^(aucun|pas d|neant|nihil|geen|ras\b|non connu|inconnu|nkda|non$|\d+$)/;
+
+const SEVERITY_ORDER = { critical: 0, high: 1, medium: 2, low: 3 };
+export const bySeverity = (a, b) => (SEVERITY_ORDER[a.severity] ?? 4) - (SEVERITY_ORDER[b.severity] ?? 4);
+
+/** Nom affichable d'un médicament, quelle que soit la forme reçue. */
+export function getDrugName(drug) {
+  if (typeof drug === 'string') return drug.trim();
+  if (!drug || typeof drug !== 'object') return '';
+  const name = drug.nom_produit || drug.product_name || drug.nom || drug.name || drug.drug_name
+    || drug.substance_name || drug.substance || drug.dci || '';
+  return typeof name === 'string' ? name.trim() : '';
+}
+
+/** Substances et classes reconnues dans un médicament (nom, DCI et code ATC). */
+export function identifyDrug(drug) {
+  const name = getDrugName(drug);
+  const extra = drug && typeof drug === 'object'
+    ? [drug.substance_name, drug.substance, drug.dci, drug.generic_name].filter(v => typeof v === 'string')
+    : [];
+  const text = normalizeText([name, ...extra].join(' '));
+  const substances = new Set();
+  const classes = new Set();
+
+  if (text) {
+    for (const [id, cats, terms] of SUBSTANCES) {
+      if (terms.some(term => hasTerm(text, term))) {
+        substances.add(id);
+        cats.forEach(c => classes.add(c));
+      }
+    }
+  }
+
+  const atc = (drug && typeof drug === 'object' && typeof drug.atc_code === 'string') ? drug.atc_code.toUpperCase() : '';
+  if (atc) {
+    for (const [prefix, cat] of ATC_CLASSES) if (atc.startsWith(prefix)) classes.add(cat);
+  }
+
+  // « Losartan potassium », « amoxicilline / clavulanate de potassium » : le
+  // potassium n'y est qu'un sel, pas un apport potassique.
+  if (substances.has('potassium') && substances.size > 1) {
+    substances.delete('potassium');
+    classes.delete('potassium');
+  }
+  // Les associations « Co-… » d'un IEC, sartan ou bêtabloquant contiennent un thiazidique.
+  if (text.startsWith('co ') && (classes.has('iec') || classes.has('betabloquant'))) classes.add('diuretique');
+
+  return { name, text, substances, classes, known: substances.size > 0 || classes.size > 0 };
+}
+
+const toList = (value) => {
+  if (Array.isArray(value)) return value;
+  if (typeof value === 'string') return value.split(/[,;\n]+/);
+  return value ? [value] : [];
+};
+
+/** Médicaments (texte libre, tableau de noms ou d'objets) → éléments nommés. */
+export const toDrugList = (value) => toList(value).filter(item => getDrugName(item));
+
+/** Allergies (texte libre, Allergy ou MedicalHistory) → { label, reaction, severity }. */
+export function toAllergyList(value) {
+  return toList(value).map(item => {
+    if (typeof item === 'string') return { label: item.trim() };
+    if (!item || typeof item !== 'object') return { label: '' };
+    const label = item.label || item.allergen || item.title || item.name || item.substance || '';
+    return { label: String(label).trim(), reaction: item.reaction || '', severity: item.severity || '' };
+  }).filter(a => {
+    const text = normalizeText(a.label);
+    return text.length > 1 && !NO_ALLERGY.test(text);
+  });
+}
+
+/** Interactions connues entre les médicaments prescrits et le traitement en cours. */
+export function findInteractions(prescribed, current = []) {
+  const items = [
+    ...toDrugList(prescribed).map(d => ({ ...identifyDrug(d), isNew: true })),
+    ...toDrugList(current).map(d => ({ ...identifyDrug(d), isNew: false })),
+  ];
+  const found = new Map();
+  for (let i = 0; i < items.length; i++) {
+    for (let j = i + 1; j < items.length; j++) {
+      const a = items[i];
+      const b = items[j];
+      for (const rule of DRUG_INTERACTIONS) {
+        const match = (a.classes.has(rule.drug1) && b.classes.has(rule.drug2))
+          || (a.classes.has(rule.drug2) && b.classes.has(rule.drug1));
+        if (!match) continue;
+        // Une seule alerte par couple : la plus grave.
+        const key = [a.text, b.text].sort().join('|');
+        const previous = found.get(key);
+        if (!previous || bySeverity(rule, previous) < 0) {
+          found.set(key, {
+            ...rule,
+            drug1Name: a.name,
+            drug2Name: b.name,
+            isNewVsCurrent: a.isNew !== b.isNew,
+            isCurrentOnly: !a.isNew && !b.isNew,
+          });
+        }
+      }
+    }
+  }
+  return [...found.values()].sort(bySeverity);
+}
+
+/** Allergies touchées par les médicaments prescrits. */
+export function findAllergyAlerts(prescribed, allergies) {
+  const drugs = toDrugList(prescribed).map(identifyDrug);
+  const list = toAllergyList(allergies);
+  const alerts = [];
+  for (const drug of drugs) {
+    for (const allergy of list) {
+      const label = allergy.label.replace(/\([^)]*\)/g, ' ');
+      const text = normalizeText(label) || normalizeText(allergy.label);
+      const allergen = identifyDrug(label);
+      const firstWord = drug.text.split(' ')[0] || '';
+      const direct = [...drug.substances].some(s => allergen.substances.has(s))
+        || (text.length >= 4 && hasTerm(drug.text, text))
+        || (firstWord.length >= 4 && hasTerm(text, firstWord));
+
+      const allergenClasses = new Set([...allergen.classes].filter(c => ALLERGY_CLASSES.includes(c)));
+      for (const [term, classes] of ALLERGEN_CLASS_TERMS) {
+        if (hasTerm(text, term)) classes.forEach(c => allergenClasses.add(c));
+      }
+      // Sensibilité croisée aspirine ↔ AINS.
+      if (allergenClasses.has('aspirine')) allergenClasses.add('ains');
+      if (allergenClasses.has('ains')) allergenClasses.add('aspirine');
+      const shared = [...drug.classes].find(c => allergenClasses.has(c));
+
+      if (!direct && !shared) continue;
+      const reaction = allergy.reaction ? ` (réaction : ${allergy.reaction})` : '';
+      alerts.push({
+        drug: drug.name,
+        allergy: allergy.label,
+        reaction: allergy.reaction || '',
+        allergySeverity: allergy.severity || '',
+        type: direct ? 'direct' : 'cross',
+        message: direct
+          ? `${drug.name} : allergie connue à ${allergy.label}${reaction}`
+          : `${drug.name} : allergie possible de classe (${CLASS_LABELS[shared] || shared}), patient allergique à ${allergy.label}${reaction}`,
+      });
+    }
+  }
+  // Une même allergie peut venir de plusieurs sources (fiche patient, module allergies).
+  return alerts.filter((a, i) => alerts.findIndex(b =>
+    b.drug === a.drug && normalizeText(b.allergy) === normalizeText(a.allergy)) === i);
+}
+
+/** Doublons de substance ou de classe thérapeutique. */
+export function findDuplicates(prescribed, current = []) {
+  const news = toDrugList(prescribed).map(identifyDrug);
+  const olds = toDrugList(current).map(identifyDrug);
+  const found = [];
+  const compare = (a, b, isNewVsCurrent) => {
+    const sameName = a.text && a.text === b.text;
+    const substance = [...a.substances].find(s => b.substances.has(s));
+    const cls = DUPLICATE_CLASSES.find(c => a.classes.has(c) && b.classes.has(c));
+    if (!sameName && !substance && !cls) return;
+    const same = sameName || !!substance;
+    found.push({
+      drug1Name: a.name,
+      drug2Name: b.name,
+      isNewVsCurrent,
+      severity: same && !isNewVsCurrent ? 'high' : 'medium',
+      desc: same
+        ? (isNewVsCurrent ? 'Substance déjà présente dans le traitement en cours' : 'Même substance prescrite deux fois')
+        : `Deux médicaments de la même classe (${CLASS_LABELS[cls] || cls})`,
+      action: same && isNewVsCurrent
+        ? "Renouvellement ou doublon ? Vérifier la dose totale"
+        : 'Vérifier le cumul des doses',
+    });
+  };
+  for (let i = 0; i < news.length; i++) {
+    for (let j = i + 1; j < news.length; j++) compare(news[i], news[j], false);
+    for (const old of olds) compare(news[i], old, true);
+  }
+  return found.filter((f, i) => found.findIndex(g =>
+    normalizeText(g.drug1Name) === normalizeText(f.drug1Name)
+    && normalizeText(g.drug2Name) === normalizeText(f.drug2Name)) === i).sort(bySeverity);
+}
+
+/** Analyse complète d'une prescription. */
+export function checkPrescriptionSafety({ prescribed = [], current = [], allergies = [] } = {}) {
+  const interactions = findInteractions(prescribed, current);
+  const allergyAlerts = findAllergyAlerts(prescribed, allergies);
+  const duplicates = findDuplicates(prescribed, current);
+  const unique = (list) => [...new Set(list)];
+  return {
+    interactions,
+    allergyAlerts,
+    duplicates,
+    unknownDrugs: unique(toDrugList(prescribed).map(identifyDrug).filter(d => !d.known).map(d => d.name)),
+    unknownCurrent: unique(toDrugList(current).map(identifyDrug).filter(d => !d.known).map(d => d.name)),
+    /** Risques qui exigent une confirmation explicite avant d'enregistrer. */
+    blocking: [
+      ...allergyAlerts.map(a => `Allergie — ${a.message}`),
+      ...interactions.filter(i => !i.isCurrentOnly && (i.severity === 'critical' || i.severity === 'high'))
+        .map(i => `${i.severity === 'critical' ? 'Contre-indication' : 'Interaction majeure'} — ${i.drug1Name} + ${i.drug2Name} : ${i.desc}`),
+      ...duplicates.filter(d => d.severity === 'high')
+        .map(d => `Doublon — ${d.drug1Name} + ${d.drug2Name} : ${d.desc}`),
+    ],
+  };
+}
+
+/**
+ * Demande confirmation si l'analyse relève un risque majeur ou si elle n'a pas
+ * pu être faite. Renvoie true si l'enregistrement peut continuer.
+ */
+export function confirmPrescriptionSafety(safety, { dataUnavailable = false } = {}) {
+  const lines = [...safety.blocking];
+  if (dataUnavailable) {
+    lines.push("Les allergies et le traitement en cours n'ont pas pu être chargés : le contrôle est incomplet.");
+  }
+  if (lines.length === 0) return true;
+  return window.confirm(`Vérification avant prescription :\n\n• ${lines.join('\n• ')}\n\nConfirmer malgré tout ?`);
+}
+
+// ─── Durées ───
+const DURATION_UNITS = [
+  [/^(j|jour|jours|day|days|dag|dagen)$/, 1],
+  [/^(s|sem|semaine|semaines|week|weeks|weken)$/, 7],
+  [/^(m|mois|month|months|maand|maanden)$/, 30],
+  [/^(an|ans|annee|annees|year|years|jaar)$/, 365],
+];
+
+/** « 5 », « 5 jours », « 2 semaines », « 1 mois » → nombre de jours, sinon null. */
+export function parseDurationDays(value) {
+  if (typeof value === 'number') return Number.isFinite(value) && value > 0 ? Math.round(value) : null;
+  const match = normalizeText(value).match(/(\d+)\s*([a-z]*)/);
+  if (!match) return null;
+  const amount = parseInt(match[1], 10);
+  if (!amount) return null;
+  if (!match[2]) return amount;
+  const unit = DURATION_UNITS.find(([re]) => re.test(match[2]));
+  return unit ? amount * unit[1] : amount;
+}
+
+/** Durée affichable : ajoute « jours » seulement si l'unité manque. */
+export function formatDuration(value) {
+  const text = String(value ?? '').trim();
+  if (!text) return '';
+  if (/^\d+$/.test(text)) return `${text} jour${Number(text) > 1 ? 's' : ''}`;
+  return text;
+}
+
+/** Plus longue durée des médicaments d'une ordonnance, en jours (null si inconnue). */
+export function getMaxDurationDays(medicaments) {
+  const days = (medicaments || []).map(m => parseDurationDays(m?.duree_traitement ?? m?.duree_jours)).filter(Boolean);
+  return days.length ? Math.max(...days) : null;
+}
+
+/** Date sûre : null si la valeur est absente ou invalide. « YYYY-MM-DD » = jour local. */
+export function toDate(value) {
+  if (!value) return null;
+  const date = value instanceof Date ? value : parseISO(String(value));
+  return isValid(date) ? date : null;
+}
+
+/** Date de fin de traitement d'une ordonnance, ou null si la durée est inconnue. */
+export function getTreatmentEnd(prescription) {
+  const start = toDate(prescription?.date_prescription);
+  const days = getMaxDurationDays(prescription?.medicaments);
+  return start && days ? addDays(start, days) : null;
+}
+
+/** Jours calendrier restants avant la fin de traitement (négatif si dépassée), ou null. */
+export function getDaysUntilTreatmentEnd(prescription, now = new Date()) {
+  const end = getTreatmentEnd(prescription);
+  return end ? differenceInCalendarDays(end, now) : null;
+}
+
+/** Ordonnance encore susceptible d'être en cours (traitement du patient). */
+export function isPrescriptionCurrent(prescription, now = new Date()) {
+  if (!prescription) return false;
+  if (['COMPLETED', 'DISCONTINUED'].includes(prescription.tracking_status)) return false;
+  if (prescription.statut_recip_e === 'Annulé') return false;
+  if (prescription.is_recurring) return true;
+  const start = toDate(prescription.date_prescription);
+  if (!start) return true;
+  if (differenceInCalendarDays(now, start) <= 90) return true;
+  const end = getTreatmentEnd(prescription);
+  return !!end && end >= now;
+}
+
+/** Date affichable, ou `fallback` si elle est absente ou invalide. */
+export function formatDate(value, pattern = 'dd/MM/yyyy', fallback = '') {
+  const date = toDate(value);
+  return date ? format(date, pattern, { locale: fr }) : fallback;
+}
+
+/** Éléments de `list` dont ni le nom ni la substance ne figurent dans `reference`. */
+export function excludeSameDrugs(list, reference) {
+  const known = toDrugList(reference).map(identifyDrug);
+  return toDrugList(list).filter(item => {
+    const drug = identifyDrug(item);
+    return !known.some(k => k.text === drug.text || [...drug.substances].some(s => k.substances.has(s)));
+  });
+}

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
-import { useQuery, useMutation } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -16,44 +16,33 @@ import {
 } from '@/components/ui/dialog';
 import {
   Search,
-  User,
   MapPin,
   Calendar,
   Shield,
   CheckCircle,
   AlertTriangle,
   Loader2,
-  Download,
-  RefreshCw
+  Download
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { nissValidator } from '../eid/nissValidator';
 import { recordAudit } from '@/lib/auditLog';
+import { isSimulated } from '@/lib/integrationStatus';
+import IntegrationStatusBanner from '@/components/integrations/IntegrationStatusBanner';
+import { getPatientNiss } from './ehealthBoxUtils';
 
 // Simulation de données du Registre National
 const simulateRNData = (niss) => {
   const normalized = nissValidator.normalize(niss);
   if (!normalized || normalized.length !== 11) return null;
 
-  // Extraire infos du NISS
-  const yearPart = normalized.substring(0, 2);
-  const monthPart = normalized.substring(2, 4);
-  const dayPart = normalized.substring(4, 6);
-  const seqPart = parseInt(normalized.substring(6, 9));
-  
-  // Déterminer le siècle
-  const checksum = parseInt(normalized.substring(9, 11));
-  const fullNiss = parseInt(normalized.substring(0, 9));
-  const is2000 = (97 - (parseInt('2' + normalized.substring(0, 9)) % 97)) === checksum;
-  
-  const century = is2000 ? '20' : '19';
-  const birthYear = century + yearPart;
-  const birthDate = `${birthYear}-${monthPart}-${dayPart}`;
+  // null pour un numéro bis ou une date de naissance incomplète
+  const birthDate = nissValidator.extractBirthDate(normalized);
   
   // Genre basé sur le numéro de séquence
-  const gender = seqPart % 2 === 1 ? 'M' : 'F';
+  const gender = nissValidator.extractGender(normalized) === 'male' ? 'M' : 'F';
 
   // Données simulées
   return {
@@ -78,10 +67,12 @@ const simulateRNData = (niss) => {
 };
 
 export default function ConsultRNPanel({ patient, onUpdatePatient }) {
-  const [searchNiss, setSearchNiss] = useState('');
+  const [searchNiss, setSearchNiss] = useState(null); // null : NISS du dossier proposé par défaut
   const [showModal, setShowModal] = useState(false);
   const [rnData, setRnData] = useState(null);
   const [isSearching, setIsSearching] = useState(false);
+
+  const simulation = isSimulated('consultRN');
 
   const { data: currentUser } = useQuery({
     queryKey: ['currentUser'],
@@ -89,12 +80,10 @@ export default function ConsultRNPanel({ patient, onUpdatePatient }) {
   });
 
   // Récupérer le NISS du patient s'il existe
-  const patientNiss = patient?.identifier?.find(
-    id => id.system === 'https://www.ehealth.fgov.be/standards/fhir/core/NamingSystem/ssin'
-  )?.value;
+  const patientNiss = getPatientNiss(patient);
 
   const handleSearch = async () => {
-    const nissToSearch = searchNiss || patientNiss;
+    const nissToSearch = searchNiss ?? patientNiss;
     if (!nissToSearch) {
       toast.error('Veuillez entrer un NISS');
       return;
@@ -108,8 +97,6 @@ export default function ConsultRNPanel({ patient, onUpdatePatient }) {
 
     setIsSearching(true);
 
-    // Simulation d'appel au Registre National
-    await new Promise(resolve => setTimeout(resolve, 1500));
 
     const data = simulateRNData(nissToSearch);
     if (data) {
@@ -123,7 +110,7 @@ export default function ConsultRNPanel({ patient, onUpdatePatient }) {
           action: 'CONSULT_RN',
           target_entity: 'Patient',
           target_id: patient?.id || 'new',
-          details: `Consultation Registre National - NISS: ${nissValidator.format(nissToSearch, true)}`,
+          details: `Consultation Registre National${simulation ? ' (simulée, aucun appel réel)' : ''} - NISS: ${nissValidator.format(nissToSearch, true)}`,
           timestamp: new Date().toISOString()
         }).catch(console.error);
       }
@@ -135,7 +122,8 @@ export default function ConsultRNPanel({ patient, onUpdatePatient }) {
   };
 
   const handleImportData = async () => {
-    if (!rnData || !onUpdatePatient) return;
+    // Jamais d'identité fictive dans un dossier réel.
+    if (!rnData || !onUpdatePatient || simulation) return;
 
     const updatedData = {
       name: [{
@@ -143,7 +131,7 @@ export default function ConsultRNPanel({ patient, onUpdatePatient }) {
         family: rnData.nom,
         given: [rnData.prenom]
       }],
-      birthDate: rnData.date_naissance,
+      birthDate: rnData.date_naissance ? format(rnData.date_naissance, 'yyyy-MM-dd') : undefined,
       gender: rnData.sexe === 'M' ? 'male' : 'female',
       address: [{
         line: [`${rnData.adresse.rue} ${rnData.adresse.numero}`],
@@ -172,25 +160,19 @@ export default function ConsultRNPanel({ patient, onUpdatePatient }) {
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <Alert className="bg-blue-50 border-blue-200">
-            <Shield className="w-4 h-4 text-blue-600" />
-            <AlertDescription className="text-blue-900 text-sm">
-              Service eHealth ConsultRN - Vérification d'identité via le Registre National belge.
-              <br />
-              <span className="text-xs text-blue-700">Mode simulation actif</span>
-            </AlertDescription>
-          </Alert>
+          <IntegrationStatusBanner service="consultRN" />
 
           <div className="space-y-2">
-            <Label>Numéro NISS / INSZ</Label>
+            <Label htmlFor="rn-niss">Numéro NISS / INSZ</Label>
             <div className="flex gap-2">
               <Input
-                value={searchNiss || patientNiss || ''}
+                id="rn-niss"
+                value={searchNiss ?? patientNiss}
                 onChange={(e) => setSearchNiss(e.target.value)}
                 placeholder="XX.XX.XX-XXX.XX ou 11 chiffres"
                 className="font-mono"
               />
-              <Button onClick={handleSearch} disabled={isSearching}>
+              <Button onClick={handleSearch} disabled={isSearching} aria-label="Consulter le Registre national">
                 {isSearching ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
                 ) : (
@@ -217,7 +199,7 @@ export default function ConsultRNPanel({ patient, onUpdatePatient }) {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Shield className="w-5 h-5 text-blue-600" />
-              Données du Registre National
+              {simulation ? 'Exemple de réponse du Registre national' : 'Données du Registre national'}
             </DialogTitle>
           </DialogHeader>
 
@@ -226,7 +208,7 @@ export default function ConsultRNPanel({ patient, onUpdatePatient }) {
               <Alert className="bg-amber-50 border-amber-200">
                 <AlertTriangle className="w-4 h-4 text-amber-600" />
                 <AlertDescription className="text-amber-900 text-xs">
-                  Données simulées - En production, ces données proviendraient du service ConsultRN eHealth.
+                  Identité fictive : le nom et l'adresse ci-dessous ne sont pas ceux du titulaire de ce NISS. Seuls la date de naissance et le sexe sont déduits du numéro.
                 </AlertDescription>
               </Alert>
 
@@ -243,7 +225,7 @@ export default function ConsultRNPanel({ patient, onUpdatePatient }) {
                   <p className="text-xs text-muted-foreground">Date de naissance</p>
                   <p className="font-semibold flex items-center gap-1">
                     <Calendar className="w-4 h-4" />
-                    {format(new Date(rnData.date_naissance), 'dd/MM/yyyy', { locale: fr })}
+                    {rnData.date_naissance ? format(rnData.date_naissance, 'dd/MM/yyyy') : 'Non déductible'}
                   </p>
                 </div>
                 <div className="p-3 bg-slate-50 rounded-lg">
@@ -287,7 +269,7 @@ export default function ConsultRNPanel({ patient, onUpdatePatient }) {
             <Button variant="outline" onClick={() => setShowModal(false)}>
               Fermer
             </Button>
-            {onUpdatePatient && (
+            {onUpdatePatient && !simulation && (
               <Button onClick={handleImportData}>
                 <Download className="w-4 h-4 mr-2" />
                 Importer les données

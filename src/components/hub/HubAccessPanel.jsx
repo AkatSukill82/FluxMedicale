@@ -18,6 +18,8 @@ import {
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
+import IntegrationStatusBanner from '@/components/integrations/IntegrationStatusBanner';
+import { isSimulated } from '@/lib/integrationStatus';
 
 export default function HubAccessPanel({ patient }) {
   const { 
@@ -53,9 +55,12 @@ export default function HubAccessPanel({ patient }) {
   const delegatingDoctor = getDelegatingDoctor();
   const hasAccess = canAccessHub();
   const isSecretary = user?.role === 'user';
+  const isUnavailable = isSimulated('hub');
 
   return (
     <div className="space-y-4">
+      <IntegrationStatusBanner service="hub" />
+
       {/* Statut d'accès */}
       {isSecretary && (
         <Alert className={hasAccess ? "bg-green-50 border-green-200" : "bg-amber-50 border-amber-200"}>
@@ -97,7 +102,8 @@ export default function HubAccessPanel({ patient }) {
               </p>
               <Button 
                 onClick={handleAccessHub}
-                disabled={!hasAccess || hubLoading}
+                disabled={!hasAccess || hubLoading || isUnavailable}
+                title={isUnavailable ? 'Bientôt disponible' : undefined}
                 className="bg-blue-600 hover:bg-blue-700"
               >
                 {hubLoading ? (
@@ -115,6 +121,11 @@ export default function HubAccessPanel({ patient }) {
               {!hasAccess && isSecretary && (
                 <p className="text-xs text-red-500 mt-2">
                   Délégation eHealth requise
+                </p>
+              )}
+              {!hasAccess && !isSecretary && (
+                <p className="text-xs text-red-500 mt-2">
+                  Votre rôle ne donne pas accès au HUB. Contactez l'administrateur du cabinet.
                 </p>
               )}
             </div>
@@ -147,7 +158,7 @@ export default function HubAccessPanel({ patient }) {
                   </h4>
                   <div className="flex flex-wrap gap-2">
                     {hubData.sumehr.allergies.map((allergy, i) => (
-                      <Badge key={i} variant="destructive">{allergy}</Badge>
+                      <Badge key={i} variant="destructive">{allergy.substance}</Badge>
                     ))}
                   </div>
                 </div>
@@ -162,7 +173,7 @@ export default function HubAccessPanel({ patient }) {
                   </h4>
                   <ul className="list-disc list-inside text-sm text-gray-600 space-y-1">
                     {hubData.sumehr.activeProblems.map((problem, i) => (
-                      <li key={i}>{problem}</li>
+                      <li key={i}>{problem.description}</li>
                     ))}
                   </ul>
                 </div>

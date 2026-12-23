@@ -1,14 +1,13 @@
 import React, { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { Calendar, RefreshCw, AlertCircle, Info } from 'lucide-react';
+import { Calendar, RefreshCw, Info } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { addMonths, addWeeks, format } from 'date-fns';
+import { addMonths, format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 
 const FREQUENCY_OPTIONS = [
@@ -52,16 +51,22 @@ export default function RecurringPrescriptionForm({
   const handleToggle = (checked) => {
     setIsRecurring(checked);
     if (checked) {
-      updateValue({ is_recurring: true, recurring_frequency: frequency });
+      updateValue({
+        is_recurring: true,
+        recurring_frequency: frequency,
+        max_renewals: maxRenewals || null,
+        chronic_condition: (chronicCondition === 'Autre' ? customCondition : chronicCondition) || null
+      });
     } else {
-      updateValue({ is_recurring: false, recurring_frequency: null, max_renewals: null, chronic_condition: null });
+      onChange?.({ is_recurring: false });
     }
   };
 
   const updateValue = (updates) => {
     const frequencyData = FREQUENCY_OPTIONS.find(f => f.value === (updates.recurring_frequency || frequency));
+    const renewals = 'max_renewals' in updates ? updates.max_renewals : maxRenewals;
     const nextRenewal = frequencyData ? addMonths(new Date(), frequencyData.months) : null;
-    const endDate = frequencyData && maxRenewals ? addMonths(new Date(), frequencyData.months * maxRenewals) : null;
+    const endDate = frequencyData && renewals ? addMonths(new Date(), frequencyData.months * renewals) : null;
 
     onChange?.({
       ...value,
@@ -76,17 +81,15 @@ export default function RecurringPrescriptionForm({
     updateValue({ recurring_frequency: newFrequency });
   };
 
-  const handleMaxRenewalsChange = (value) => {
-    const num = parseInt(value) || 0;
-    setMaxRenewals(num);
-    updateValue({ max_renewals: num });
+  const handleMaxRenewalsChange = (input) => {
+    const num = Math.min(24, parseInt(input, 10) || 0);
+    setMaxRenewals(num || '');
+    updateValue({ max_renewals: num || null });
   };
 
   const handleConditionChange = (condition) => {
     setChronicCondition(condition);
-    if (condition !== 'Autre') {
-      updateValue({ chronic_condition: condition });
-    }
+    updateValue({ chronic_condition: (condition === 'Autre' ? customCondition : condition) || null });
   };
 
   const frequencyData = FREQUENCY_OPTIONS.find(f => f.value === frequency);
@@ -103,12 +106,13 @@ export default function RecurringPrescriptionForm({
           </CardTitle>
           <Switch 
             checked={isRecurring} 
+            aria-label="Prescription récurrente"
             onCheckedChange={handleToggle}
             disabled={disabled}
           />
         </div>
         <p className="text-xs text-muted-foreground">
-          Pour les traitements chroniques avec renouvellements automatiques
+          Pour les traitements chroniques à renouveler périodiquement
         </p>
       </CardHeader>
 
@@ -177,8 +181,8 @@ export default function RecurringPrescriptionForm({
             <AlertDescription className="text-sm text-blue-800">
               <div className="space-y-1">
                 <p><strong>Prochain renouvellement:</strong> {nextRenewalDate ? format(nextRenewalDate, 'dd MMMM yyyy', { locale: fr }) : '-'}</p>
-                <p><strong>Durée totale:</strong> {totalDuration} mois ({maxRenewals} renouvellements)</p>
-                <p><strong>Rappel automatique:</strong> 7 jours avant chaque renouvellement</p>
+                <p><strong>Durée totale:</strong> {maxRenewals ? `${totalDuration} mois (${maxRenewals} renouvellement${maxRenewals > 1 ? 's' : ''})` : 'sans limite fixée'}</p>
+                <p>Les renouvellements à venir s'affichent 14 jours avant l'échéance dans le dossier du patient. Chacun reste à valider par le médecin.</p>
               </div>
             </AlertDescription>
           </Alert>

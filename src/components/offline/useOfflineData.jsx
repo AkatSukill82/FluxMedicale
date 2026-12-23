@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { useOnlineStatus } from '../OfflineIndicator';
 import {
@@ -7,10 +7,19 @@ import {
   getCachedConsultations,
   getCachedPrescriptions,
   getCachedRendezVous,
-  getCachedMedicalHistory,
-  getCachedVaccinations,
-  searchCachedPatients
+  getCachedMedicalHistory
 } from './OfflineService';
+
+/**
+ * `networkMode: 'always'` est indispensable : par défaut react-query met les
+ * requêtes en pause sans connexion, donc la lecture du cache local ne
+ * s'exécutait jamais et tous les écrans restaient vides hors-ligne.
+ */
+const OFFLINE_CAPABLE = { networkMode: 'always' };
+
+/** Le cache local n'est pas trié : même ordre (décroissant) que la version en ligne. */
+const sortDesc = (items, field) =>
+  [...items].sort((a, b) => String(b[field] ?? '').localeCompare(String(a[field] ?? '')));
 
 /**
  * Hook to fetch patients — uses API when online, IndexedDB cache when offline.
@@ -19,14 +28,18 @@ export function useOfflinePatients(sortField = '-created_date', limit = 500) {
   const isOnline = useOnlineStatus();
 
   return useQuery({
-    queryKey: ['allPatients', isOnline ? 'online' : 'offline'],
+    ...OFFLINE_CAPABLE,
+    // La limite fait partie de la clé : le tableau de bord (50) et la liste des
+    // patients (100) se partageaient sinon le même résultat tronqué.
+    queryKey: ['allPatients', isOnline ? 'online' : 'offline', sortField, limit],
     queryFn: async () => {
       if (isOnline) {
         return await base44.entities.Patient.list(sortField, limit);
       }
-      return await getCachedPatients();
+      return sortDesc(await getCachedPatients(), sortField.replace(/^-/, ''));
     },
-    initialData: [],
+    // « Afficher plus » garde la liste à l'écran pendant le chargement
+    placeholderData: keepPreviousData,
     meta: { isOffline: !isOnline }
   });
 }
@@ -38,13 +51,14 @@ export function useOfflinePatient(patientId) {
   const isOnline = useOnlineStatus();
 
   return useQuery({
+    ...OFFLINE_CAPABLE,
     queryKey: ['patient', patientId, isOnline ? 'online' : 'offline'],
     queryFn: async () => {
       if (isOnline) {
-        const patients = await base44.entities.Patient.list();
-        return patients.find(p => p.id === patientId) || null;
+        const patients = await base44.entities.Patient.filter({ id: patientId });
+        return patients[0] || null;
       }
-      return await getCachedPatient(patientId);
+      return (await getCachedPatient(patientId)) || null;
     },
     enabled: !!patientId,
     meta: { isOffline: !isOnline }
@@ -58,15 +72,15 @@ export function useOfflineConsultations(patientId) {
   const isOnline = useOnlineStatus();
 
   return useQuery({
+    ...OFFLINE_CAPABLE,
     queryKey: ['consultations', patientId, isOnline ? 'online' : 'offline'],
     queryFn: async () => {
       if (isOnline) {
         return await base44.entities.Consultation.filter({ patient_id: patientId }, '-date_consultation', 100);
       }
-      return await getCachedConsultations(patientId);
+      return sortDesc(await getCachedConsultations(patientId), 'date_consultation');
     },
     enabled: !!patientId,
-    initialData: [],
     meta: { isOffline: !isOnline }
   });
 }
@@ -78,15 +92,15 @@ export function useOfflinePrescriptions(patientId) {
   const isOnline = useOnlineStatus();
 
   return useQuery({
+    ...OFFLINE_CAPABLE,
     queryKey: ['prescriptions', patientId, isOnline ? 'online' : 'offline'],
     queryFn: async () => {
       if (isOnline) {
         return await base44.entities.Prescription.filter({ patient_id: patientId }, '-date_prescription', 100);
       }
-      return await getCachedPrescriptions(patientId);
+      return sortDesc(await getCachedPrescriptions(patientId), 'date_prescription');
     },
     enabled: !!patientId,
-    initialData: [],
     meta: { isOffline: !isOnline }
   });
 }
@@ -98,6 +112,7 @@ export function useOfflineRendezVous(date) {
   const isOnline = useOnlineStatus();
 
   return useQuery({
+    ...OFFLINE_CAPABLE,
     queryKey: ['rdv', date, isOnline ? 'online' : 'offline'],
     queryFn: async () => {
       if (isOnline) {
@@ -106,9 +121,8 @@ export function useOfflineRendezVous(date) {
         }
         return await base44.entities.RendezVous.list('-date', 100);
       }
-      return await getCachedRendezVous(date);
+      return sortDesc(await getCachedRendezVous(date), date ? 'heure_debut' : 'date');
     },
-    initialData: [],
     meta: { isOffline: !isOnline }
   });
 }
@@ -120,15 +134,15 @@ export function useOfflineMedicalHistory(patientId) {
   const isOnline = useOnlineStatus();
 
   return useQuery({
+    ...OFFLINE_CAPABLE,
     queryKey: ['medicalHistory', patientId, isOnline ? 'online' : 'offline'],
     queryFn: async () => {
       if (isOnline) {
         return await base44.entities.MedicalHistory.filter({ patient_id: patientId }, '-created_date', 200);
       }
-      return await getCachedMedicalHistory(patientId);
+      return sortDesc(await getCachedMedicalHistory(patientId), 'created_date');
     },
     enabled: !!patientId,
-    initialData: [],
     meta: { isOffline: !isOnline }
   });
 }

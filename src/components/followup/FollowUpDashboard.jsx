@@ -1,44 +1,49 @@
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Input } from '@/components/ui/input';
 import {
   ClipboardList,
   Target,
   TrendingUp,
   MessageSquare,
   FileText,
-  Search,
   Plus,
-  Users,
-  AlertTriangle,
-  CheckCircle2,
   Clock
 } from 'lucide-react';
-import { format, differenceInDays } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { differenceInDays } from 'date-fns';
 import TreatmentPlansList from './TreatmentPlansList';
 import TreatmentPlanForm from './TreatmentPlanForm';
 import PatientMessagesPanel from './PatientMessagesPanel';
 import FollowUpReportsList from './FollowUpReportsList';
+import { usePermissions, PERMISSIONS } from '../auth/RBACGuard';
+
+const getPatientName = (patient) => {
+  const name = patient?.name?.find(n => n.use === 'official') || patient?.name?.[0];
+  return [name?.given?.[0], name?.family].filter(Boolean).join(' ') || 'ce patient';
+};
 
 export default function FollowUpDashboard({ patient = null }) {
   const [activeTab, setActiveTab] = useState('plans');
   const [showCreatePlan, setShowCreatePlan] = useState(false);
-  const [search, setSearch] = useState('');
 
-  // Si pas de patient spécifique, charger tous les plans actifs
-  const { data: plans = [], isLoading } = useQuery({
+  const { data: currentUser } = useQuery({
+    queryKey: ['currentUser'],
+    queryFn: () => base44.auth.me()
+  });
+  const canEdit = usePermissions(currentUser).hasPermission(PERMISSIONS.EDIT_MEDICAL_DATA);
+
+  // Si pas de patient spécifique, charger les plans récents (tous statuts : la liste a un filtre)
+  const { data: plans = [], isLoading, isError } = useQuery({
     queryKey: ['treatmentPlans', patient?.id],
     queryFn: async () => {
       if (patient?.id) {
         return base44.entities.TreatmentPlan.filter({ patient_id: patient.id }, '-created_date');
       }
-      return base44.entities.TreatmentPlan.filter({ status: 'actif' }, '-created_date', 100);
+      return base44.entities.TreatmentPlan.list('-created_date', 100);
     }
   });
 
@@ -79,14 +84,16 @@ export default function FollowUpDashboard({ patient = null }) {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold">
-            {patient ? `Suivi de ${patient.name?.[0]?.given?.[0]} ${patient.name?.[0]?.family}` : 'Suivi des patients'}
+            {patient ? `Suivi de ${getPatientName(patient)}` : 'Suivi des patients'}
           </h1>
           <p className="text-muted-foreground">Plans de traitement et progression</p>
         </div>
-        <Button onClick={() => setShowCreatePlan(true)}>
-          <Plus className="w-4 h-4 mr-2" />
-          Nouveau plan
-        </Button>
+        {canEdit && (
+          <Button onClick={() => setShowCreatePlan(true)}>
+            <Plus className="w-4 h-4 mr-2" />
+            Nouveau plan
+          </Button>
+        )}
       </div>
 
       {/* Stats */}
@@ -172,6 +179,8 @@ export default function FollowUpDashboard({ patient = null }) {
           <TreatmentPlansList 
             plans={plans} 
             isLoading={isLoading}
+            isError={isError}
+            canEdit={canEdit}
             patientId={patient?.id}
           />
         </TabsContent>
@@ -179,6 +188,8 @@ export default function FollowUpDashboard({ patient = null }) {
         <TabsContent value="messages" className="mt-4">
           <PatientMessagesPanel 
             patientId={patient?.id}
+            patientName={patient ? getPatientName(patient) : ''}
+            canEdit={canEdit}
             messages={messages}
           />
         </TabsContent>

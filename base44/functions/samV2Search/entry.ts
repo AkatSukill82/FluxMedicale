@@ -1,4 +1,5 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.6';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { sessionUser } from '../../shared/auth.ts';
 
 // SAM v2 API - Source Authentique des Médicaments Belgique
 // Documentation: https://www.samportal.be
@@ -6,10 +7,10 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.6';
 
 const SAM_API_BASE = 'https://sam.service.smals.be/wsrest/sam/v2';
 
-Deno.serve(async (req) => {
+export default async function (req: Request): Promise<Response> {
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
+    const user = await sessionUser(base44);
     
     if (!user) {
       return Response.json({ error: 'Non autorisé' }, { status: 401 });
@@ -17,15 +18,23 @@ Deno.serve(async (req) => {
 
     // Le corps de la requête ne peut être lu qu'une seule fois : toutes les
     // actions doivent lire leurs paramètres ici.
-    const body = await req.json();
+    const body = await req.json().catch(() => ({}));
     const { action, query, cnk, cnk_list, lang = 'fr' } = body;
+    const limit = Math.min(Math.max(Number(body.limit) || 50, 1), 50);
+
+    if (action === 'search' && !String(query || '').trim()) {
+      return Response.json({ source: 'none', total: 0, results: [] });
+    }
+    if (['details', 'alternatives', 'reimbursement'].includes(action) && !/^\d{1,10}$/.test(String(cnk || ''))) {
+      return Response.json({ error: 'Code CNK invalide' }, { status: 400 });
+    }
 
     switch (action) {
       case 'search': {
         // Recherche de médicaments par nom
-        const searchUrl = `${SAM_API_BASE}/amp/search?q=${encodeURIComponent(query)}&lang=${lang}&limit=50`;
+        const searchUrl = `${SAM_API_BASE}/amp/search?q=${encodeURIComponent(query)}&lang=${encodeURIComponent(lang)}&limit=${limit}`;
         
-        let results = [];
+        let results: Array<Record<string, any>> = [];
         let source = 'sam_v2';
         
         try {
@@ -79,7 +88,7 @@ Deno.serve(async (req) => {
         // Si pas de résultats de l'API, utiliser données de fallback
         if (results.length === 0) {
           source = 'fallback';
-          results = getFallbackMedications(query);
+          results = getFallbackMedications(String(query).trim()).slice(0, limit);
         }
 
         return Response.json({ 
@@ -93,13 +102,10 @@ Deno.serve(async (req) => {
         // Détails complets d'un médicament par CNK
         const detailsUrl = `${SAM_API_BASE}/amp/${cnk}?lang=${lang}`;
         
-        const response = await fetch(detailsUrl, {
-          headers: {
-            'Accept': 'application/json',
-            'Accept-Language': lang
-          }
-        });
-
+        const response = await fetchSam(detailsUrl, lang);
+        if (!response) {
+          return Response.json({ error: 'Référentiel SAM indisponible' }, { status: 503 });
+        }
         if (!response.ok) {
           return Response.json({ error: 'Médicament non trouvé' }, { status: 404 });
         }
@@ -175,15 +181,9 @@ Deno.serve(async (req) => {
         // Recherche d'alternatives (génériques/biosimilaires)
         const altUrl = `${SAM_API_BASE}/amp/${cnk}/alternatives?lang=${lang}`;
         
-        const response = await fetch(altUrl, {
-          headers: {
-            'Accept': 'application/json',
-            'Accept-Language': lang
-          }
-        });
-
-        if (!response.ok) {
-          return Response.json({ alternatives: [] });
+        const response = await fetchSam(altUrl, lang);
+        if (!response?.ok) {
+          return Response.json({ status: 'unavailable', alternatives: [] });
         }
 
         const data = await response.json();
@@ -273,15 +273,9 @@ Deno.serve(async (req) => {
         // Infos remboursement détaillées
         const reimbUrl = `${SAM_API_BASE}/amp/${cnk}/reimbursement?lang=${lang}`;
         
-        const response = await fetch(reimbUrl, {
-          headers: {
-            'Accept': 'application/json',
-            'Accept-Language': lang
-          }
-        });
-
-        if (!response.ok) {
-          return Response.json({ reimbursement: null });
+        const response = await fetchSam(reimbUrl, lang);
+        if (!response?.ok) {
+          return Response.json({ status: 'unavailable', reimbursement: null });
         }
 
         const data = await response.json();
@@ -320,10 +314,23 @@ Deno.serve(async (req) => {
       source: 'error'
     }, { status: 500 });
   }
-});
+}
 
-function getCategoryDescription(category) {
-  const descriptions = {
+/** Appel SAM borné dans le temps. Renvoie null si le service est injoignable. */
+async function fetchSam(url: string, lang: string): Promise<Response | null> {
+  try {
+    return await fetch(url, {
+      headers: { 'Accept': 'application/json', 'Accept-Language': lang },
+      signal: AbortSignal.timeout(5000),
+    });
+  } catch (error) {
+    console.log('SAM injoignable:', (error as Error).message);
+    return null;
+  }
+}
+
+function getCategoryDescription(category: string) {
+  const descriptions: Record<string, string> = {
     'A': 'Remboursement 100% - Médicaments vitaux',
     'B': 'Remboursement 75% - Médicaments importants',
     'C': 'Remboursement 50% - Médicaments utiles',
@@ -334,7 +341,7 @@ function getCategoryDescription(category) {
 }
 
 // Base de données de médicaments courants pour fallback
-function getFallbackMedications(query) {
+function getFallbackMedications(query: string) {
   const medications = [
     // Antalgiques
     { cnk: '0012345', product_name: 'DAFALGAN 1g', substance_name: 'Paracétamol', atc_code: 'N02BE01', form: 'Comprimé pelliculé', strength: '1000', unit: 'mg', route: 'Orale', package_size: '20 comprimés', manufacturer: 'UPSA', reimbursement: { category: 'D', public_price: 550, patient_share: 550 }, availability: { status: 'available' } },

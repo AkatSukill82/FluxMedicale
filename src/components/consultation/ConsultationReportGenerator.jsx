@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -6,9 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
 import {
   FileText,
@@ -17,10 +15,6 @@ import {
   Eye,
   Loader2,
   Building2,
-  Phone,
-  Mail,
-  MapPin,
-  Calendar,
   User,
   Stethoscope,
   Activity,
@@ -30,7 +24,8 @@ import {
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import jsPDF from 'jspdf';
-import 'jspdf-autotable';
+import { toast } from 'sonner';
+import autoTable from 'jspdf-autotable';
 
 const REPORT_SECTIONS = [
   { id: 'motif', label: 'Motif de consultation', icon: FileText },
@@ -85,20 +80,21 @@ export default function ConsultationReportGenerator({
       const templates = await base44.entities.PrescriptionTemplate.filter({ medecin_email: currentUser.email });
       return templates[0] || null;
     },
-    enabled: !!currentUser?.email,
-    onSuccess: (template) => {
-      if (template) {
-        setHeaderConfig({
-          cabinetName: template.cabinet_name || '',
-          logoUrl: template.logo_url || '',
-          address: template.address || '',
-          phone: template.phone || '',
-          email: template.email || '',
-          inami: template.inami_number || ''
-        });
-      }
-    }
+    enabled: !!currentUser?.email
   });
+
+  // En-tête repris du modèle d'ordonnance, sinon du profil du médecin.
+  useEffect(() => {
+    if (!currentUser || prescriptionTemplate === undefined) return;
+    setHeaderConfig({
+      cabinetName: prescriptionTemplate?.cabinet_name || currentUser.full_name || '',
+      logoUrl: prescriptionTemplate?.logo_url || currentUser.logo_url || '',
+      address: prescriptionTemplate?.address || currentUser.adresse_cabinet || '',
+      phone: prescriptionTemplate?.phone || currentUser.telephone_cabinet || '',
+      email: prescriptionTemplate?.email || currentUser.email || '',
+      inami: prescriptionTemplate?.inami_number || currentUser.numero_inami || ''
+    });
+  }, [currentUser, prescriptionTemplate]);
 
   const toggleSection = (sectionId) => {
     setSelectedSections(prev => 
@@ -277,7 +273,7 @@ export default function ConsultationReportGenerator({
         }
 
         if (vitalsData.length > 0) {
-          doc.autoTable({
+          autoTable(doc, {
             startY: yPos,
             head: [['Paramètre', 'Valeur']],
             body: vitalsData,
@@ -320,7 +316,7 @@ export default function ConsultationReportGenerator({
           code.label || code.description || ''
         ]);
 
-        doc.autoTable({
+        autoTable(doc, {
           startY: yPos,
           head: [['Système', 'Code', 'Description']],
           body: codesData,
@@ -347,12 +343,12 @@ export default function ConsultationReportGenerator({
         doc.setTextColor(0, 0, 0);
 
         const prescData = prescriptions.map(med => [
-          med.nom_produit || med.name,
-          med.posologie || med.dosage || '',
+          med.nom_produit || med.product_name || med.name || '',
+          med.posologie || [med.dosage_prescribed || med.dosage, med.frequency].filter(Boolean).join(' - '),
           med.duree_traitement || med.duration || ''
         ]);
 
-        doc.autoTable({
+        autoTable(doc, {
           startY: yPos,
           head: [['Médicament', 'Posologie', 'Durée']],
           body: prescData,
@@ -401,6 +397,7 @@ export default function ConsultationReportGenerator({
       onClose();
     } catch (error) {
       console.error('Erreur génération PDF:', error);
+      toast.error('Le PDF n\'a pas pu être généré');
     } finally {
       setIsGenerating(false);
     }

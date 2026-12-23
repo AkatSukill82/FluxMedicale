@@ -13,8 +13,8 @@ export const eidAgentService = {
   // Démarrer la connexion WebSocket vers l'agent local
   async connect() {
 
-    // Vérifier si déjà connecté
-    if (this.isConnected && this.ws && this.ws.readyState === WebSocket.OPEN) {
+    // Déjà connecté ou connexion en cours : ne pas ouvrir un second socket
+    if (this.ws && (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)) {
       return;
     }
 
@@ -131,7 +131,8 @@ export const eidAgentService = {
     this.statusCheckInterval = setInterval(async () => {
       const status = await this.checkStatus();
       if (!status.isRunning && this.isConnected) {
-        this.disconnect();
+        // Fermeture subie (agent arrêté) : onclose gère la reconnexion
+        this.ws?.close();
       }
     }, 30000); // Check toutes les 30s
   },
@@ -209,13 +210,18 @@ export const eidAgentService = {
 
     this.stopStatusCheck();
 
+    const wasConnected = this.isConnected;
     if (this.ws) {
+      // Fermeture volontaire : sans ceci, onclose relancerait la connexion
+      this.ws.onclose = null;
+      this.ws.onerror = null;
       this.ws.close();
       this.ws = null;
     }
     
     this.isConnected = false;
     this.reconnectAttempts = 0;
+    if (wasConnected) this.notifyListeners({ type: 'AGENT_DISCONNECTED' });
   },
 
   // Réinitialiser les tentatives de reconnexion

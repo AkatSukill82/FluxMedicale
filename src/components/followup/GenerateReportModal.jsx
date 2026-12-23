@@ -7,11 +7,11 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Checkbox } from '@/components/ui/checkbox';
+
 import { Card, CardContent } from '@/components/ui/card';
-import { Loader2, FileText, Send, Download } from 'lucide-react';
+import { Loader2, FileText, Download } from 'lucide-react';
 import { toast } from 'sonner';
-import { format, subDays, subWeeks, subMonths } from 'date-fns';
+import { format, subMonths } from 'date-fns';
 import { jsPDF } from 'jspdf';
 
 export default function GenerateReportModal({ isOpen, onClose, plan, progressEntries = [] }) {
@@ -23,22 +23,28 @@ export default function GenerateReportModal({ isOpen, onClose, plan, progressEnt
     period_end: format(new Date(), 'yyyy-MM-dd'),
     summary: '',
     recommendations: '',
-    next_steps: '',
-    send_to_patient: false
+    next_steps: ''
   });
-
-  const [generatedPdf, setGeneratedPdf] = useState(null);
 
   // Calculer les stats pour la période
   const periodEntries = progressEntries.filter(e => {
-    const entryDate = new Date(e.date);
-    return entryDate >= new Date(formData.period_start) && entryDate <= new Date(formData.period_end);
+    // Dates au format AAAA-MM-JJ : bornes incluses, sans décalage horaire
+    const entryDate = (e.date || '').slice(0, 10);
+    return entryDate >= formData.period_start && entryDate <= formData.period_end;
   });
 
-  const avgAdherence = periodEntries.length > 0
-    ? Math.round(periodEntries.filter(e => e.adherence_score).reduce((sum, e) => sum + e.adherence_score, 0) / 
-        periodEntries.filter(e => e.adherence_score).length) || 0
-    : 0;
+  // null = aucune mesure d'adhérence, à distinguer de 0 %
+  const adherenceScores = periodEntries.map(e => e.adherence_score).filter(s => typeof s === 'number');
+  const avgAdherence = adherenceScores.length > 0
+    ? Math.round(adherenceScores.reduce((sum, s) => sum + s, 0) / adherenceScores.length)
+    : null;
+  const adherenceLabel = avgAdherence === null ? 'non mesurée' : `${avgAdherence}%`;
+
+  const validatePeriod = () => {
+    if (formData.period_start && formData.period_end && formData.period_start <= formData.period_end) return true;
+    toast.error('Indiquez une période valide');
+    return false;
+  };
 
   const generatePDF = async () => {
     const doc = new jsPDF();
@@ -56,7 +62,7 @@ export default function GenerateReportModal({ isOpen, onClose, plan, progressEnt
     // Info patient et plan
     doc.setFontSize(12);
     doc.setTextColor(0);
-    doc.text(`Patient: ${plan.patient_name}`, 20, 45);
+    doc.text(`Patient: ${plan.patient_name || '-'}`, 20, 45);
     doc.text(`Plan: ${plan.title}`, 20, 52);
     doc.text(`Période: ${format(new Date(formData.period_start), 'dd/MM/yyyy')} - ${format(new Date(formData.period_end), 'dd/MM/yyyy')}`, 20, 59);
     
@@ -65,58 +71,47 @@ export default function GenerateReportModal({ isOpen, onClose, plan, progressEnt
     doc.rect(20, 68, 170, 25, 'F');
     doc.setFontSize(11);
     doc.text(`Progression globale: ${plan.overall_progress || 0}%`, 25, 78);
-    doc.text(`Adhérence moyenne: ${avgAdherence}%`, 25, 86);
+    doc.text(`Adhérence moyenne: ${adherenceLabel}`, 25, 86);
     
     let yPos = 105;
-    
-    // Objectifs
-    if (plan.objectives?.length > 0) {
+
+    // Écrit un titre et ses lignes, en changeant de page si nécessaire
+    const writeSection = (sectionTitle, text) => {
+      if (yPos > 250) {
+        doc.addPage();
+        yPos = 20;
+      }
       doc.setFontSize(14);
       doc.setTextColor(30, 64, 175);
-      doc.text('Objectifs', 20, yPos);
+      doc.text(sectionTitle, 20, yPos);
       yPos += 8;
-      
       doc.setFontSize(10);
       doc.setTextColor(0);
-      plan.objectives.forEach(obj => {
-        doc.text(`• ${obj.title}: ${obj.current_value || '-'} / ${obj.target_value} ${obj.unit || ''} (${obj.status})`, 25, yPos);
-        yPos += 7;
+      doc.splitTextToSize(text, 170).forEach(line => {
+        if (yPos > 268) {
+          doc.addPage();
+          yPos = 20;
+        }
+        doc.text(line, 20, yPos);
+        yPos += 5;
       });
-      yPos += 5;
-    }
+      yPos += 7;
+    };
     
-    // Résumé
-    if (formData.summary) {
-      doc.setFontSize(14);
-      doc.setTextColor(30, 64, 175);
-      doc.text('Résumé', 20, yPos);
-      yPos += 8;
-      
-      doc.setFontSize(10);
-      doc.setTextColor(0);
-      const summaryLines = doc.splitTextToSize(formData.summary, 170);
-      doc.text(summaryLines, 20, yPos);
-      yPos += summaryLines.length * 5 + 10;
+    if (plan.objectives?.length > 0) {
+      const statusLabels = { en_cours: 'en cours', atteint: 'atteint', non_atteint: 'non atteint', en_attente: 'en attente' };
+      writeSection('Objectifs', plan.objectives
+        .map(obj => `- ${obj.title}: ${obj.current_value || '-'} / ${obj.target_value || '-'} ${obj.unit || ''} (${statusLabels[obj.status] || 'en cours'})`)
+        .join('\n'));
     }
-    
-    // Recommandations
-    if (formData.recommendations) {
-      doc.setFontSize(14);
-      doc.setTextColor(30, 64, 175);
-      doc.text('Recommandations', 20, yPos);
-      yPos += 8;
-      
-      doc.setFontSize(10);
-      doc.setTextColor(0);
-      const recoLines = doc.splitTextToSize(formData.recommendations, 170);
-      doc.text(recoLines, 20, yPos);
-      yPos += recoLines.length * 5 + 10;
-    }
-    
-    // Signature
+    if (formData.summary) writeSection('Résumé', formData.summary);
+    if (formData.recommendations) writeSection('Recommandations', formData.recommendations);
+    if (formData.next_steps) writeSection('Prochaines étapes', formData.next_steps);
+
+    // Signature, en bas de la dernière page
     doc.setFontSize(10);
     doc.setTextColor(100);
-    doc.text(`Dr. ${currentUser.full_name}`, 20, 280);
+    doc.text(`Dr. ${(currentUser.full_name || '').replace(/^dr\.?\s+/i, '')}`, 20, 280);
     
     return doc;
   };
@@ -144,26 +139,17 @@ export default function GenerateReportModal({ isOpen, onClose, plan, progressEnt
         summary: formData.summary,
         recommendations: formData.recommendations,
         next_steps: formData.next_steps,
-        adherence_average: avgAdherence,
-        objectives_status: plan.objectives?.map(obj => ({
+        ...(avgAdherence !== null && { adherence_average: avgAdherence }),
+        objectives_status: (plan.objectives || []).map(obj => ({
           objective_title: obj.title,
           current_value: obj.current_value,
           target_value: obj.target_value,
-          progress_percent: obj.progress_percent
+          progress_percent: obj.progress_percent ?? 0
         })),
         medecin_email: currentUser.email,
         pdf_url: file_url,
-        sent_to_patient: formData.send_to_patient
+        sent_to_patient: false
       });
-
-      // Envoyer au patient si demandé
-      if (formData.send_to_patient) {
-        // Logique d'envoi email...
-        await base44.entities.FollowUpReport.update(report.id, {
-          sent_to_patient: true,
-          sent_date: new Date().toISOString()
-        });
-      }
 
       return { report, pdf_url: file_url };
     },
@@ -172,7 +158,7 @@ export default function GenerateReportModal({ isOpen, onClose, plan, progressEnt
       toast.success('Rapport généré avec succès');
       
       // Ouvrir le PDF
-      window.open(data.pdf_url, '_blank');
+      window.open(data.pdf_url, '_blank', 'noopener');
       onClose();
     },
     onError: () => {
@@ -181,9 +167,15 @@ export default function GenerateReportModal({ isOpen, onClose, plan, progressEnt
   });
 
   const handlePreview = async () => {
-    const doc = await generatePDF();
-    const pdfUrl = doc.output('bloburl');
-    window.open(pdfUrl, '_blank');
+    if (!validatePeriod()) return;
+    try {
+      const doc = await generatePDF();
+      if (!window.open(doc.output('bloburl'), '_blank')) {
+        toast.error('Aperçu bloqué : autorisez les fenêtres pop-up pour ce site');
+      }
+    } catch (error) {
+      toast.error(`Aperçu impossible : ${error.message}`);
+    }
   };
 
   return (
@@ -240,7 +232,7 @@ export default function GenerateReportModal({ isOpen, onClose, plan, progressEnt
                   <p className="text-xs text-muted-foreground">Progression</p>
                 </div>
                 <div>
-                  <p className="text-2xl font-bold text-green-600">{avgAdherence}%</p>
+                  <p className="text-2xl font-bold text-green-600">{avgAdherence === null ? '-' : `${avgAdherence}%`}</p>
                   <p className="text-xs text-muted-foreground">Adhérence</p>
                 </div>
                 <div>
@@ -282,16 +274,9 @@ export default function GenerateReportModal({ isOpen, onClose, plan, progressEnt
             />
           </div>
 
-          <div className="flex items-center space-x-2">
-            <Checkbox
-              id="send_to_patient"
-              checked={formData.send_to_patient}
-              onCheckedChange={(c) => setFormData({ ...formData, send_to_patient: c })}
-            />
-            <Label htmlFor="send_to_patient" className="cursor-pointer">
-              Envoyer le rapport au patient par email
-            </Label>
-          </div>
+          <p className="text-xs text-muted-foreground">
+            Le rapport est enregistré dans le dossier. L'envoi au patient n'est pas encore disponible.
+          </p>
         </div>
 
         <DialogFooter className="gap-2">
@@ -299,7 +284,7 @@ export default function GenerateReportModal({ isOpen, onClose, plan, progressEnt
             <Download className="w-4 h-4 mr-2" />
             Aperçu
           </Button>
-          <Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending}>
+          <Button onClick={() => validatePeriod() && saveMutation.mutate()} disabled={saveMutation.isPending}>
             {saveMutation.isPending ? (
               <Loader2 className="w-4 h-4 mr-2 animate-spin" />
             ) : (

@@ -1,42 +1,21 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Alert, AlertDescription } from '@/components/ui/alert';
+import IntegrationStatusBanner from '@/components/integrations/IntegrationStatusBanner';
+import { formatDate } from '@/components/prescriptions/drugSafety';
 import { 
   Syringe, 
   Calendar,
   MapPin,
   User,
   ExternalLink,
-  Loader2,
-  Shield
+  Loader2
 } from 'lucide-react';
 import { useVaccinations } from './useVaccinations';
-import { format } from 'date-fns';
-import { fr } from 'date-fns/locale';
 
 export default function VaccinationsPanel({ patient, showVaccinetSync = false }) {
-  const { isLoading, vaccinations, loadVaccinations } = useVaccinations();
-  const [hasLoaded, setHasLoaded] = useState(false);
-
-  const niss = patient.identifier?.find(
-    id => id.system === 'https://www.ehealth.fgov.be/standards/fhir/core/NamingSystem/ssin'
-  )?.value;
-
-  useEffect(() => {
-    if (niss && !hasLoaded) {
-      loadVaccinations(niss);
-      setHasLoaded(true);
-    }
-  }, [niss, hasLoaded, loadVaccinations]);
-
-  const getSourceBadge = (source) => {
-    if (source.includes('Vaccinnet')) {
-      return <Badge className="bg-blue-100 text-blue-800">Vaccinnet+ (VL)</Badge>;
-    }
-    return <Badge className="bg-purple-100 text-purple-800">e-vax (FWB)</Badge>;
-  };
+  const { data: vaccinations = [], isLoading, isError, refetch } = useVaccinations(patient?.id);
 
   return (
     <div className="space-y-6">
@@ -46,13 +25,13 @@ export default function VaccinationsPanel({ patient, showVaccinetSync = false })
           <div>
             <h2 className="text-xl font-semibold text-slate-900">Vaccinations</h2>
             <p className="text-slate-600 text-sm mt-1">
-              Historique vaccinal du patient (sources officielles)
+              Vaccinations encodées dans FluxMed
             </p>
           </div>
           <Button
             variant="outline"
             size="sm"
-            onClick={() => window.open('https://vaccination-info.be/calendrier', '_blank')}
+            onClick={() => window.open('https://vaccination-info.be/calendrier', '_blank', 'noopener,noreferrer')}
           >
             <ExternalLink className="w-4 h-4 mr-2" />
             Calendrier vaccinal
@@ -66,33 +45,27 @@ export default function VaccinationsPanel({ patient, showVaccinetSync = false })
           <Button
             variant="outline"
             size="sm"
-            onClick={() => {
-              if (niss) {
-                loadVaccinations(niss);
-              }
-            }}
-            disabled={isLoading || !niss}
-            className="border-blue-300 text-blue-700 hover:bg-blue-50"
+            disabled
+            title="Bientôt disponible"
+            className="border-blue-300 text-blue-700"
           >
-            {isLoading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Syringe className="w-4 h-4 mr-2" />}
+            <Syringe className="w-4 h-4 mr-2" />
             Synchroniser Vaccinnet+ (Flandre)
           </Button>
           <Button
             variant="outline"
             size="sm"
-            onClick={() => {
-              if (niss) {
-                loadVaccinations(niss);
-              }
-            }}
-            disabled={isLoading || !niss}
-            className="border-purple-300 text-purple-700 hover:bg-purple-50"
+            disabled
+            title="Bientôt disponible"
+            className="border-purple-300 text-purple-700"
           >
-            {isLoading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Syringe className="w-4 h-4 mr-2" />}
+            <Syringe className="w-4 h-4 mr-2" />
             Synchroniser e-Vax (Wallonie-Bruxelles)
           </Button>
         </div>
       )}
+
+      <IntegrationStatusBanner service="vaccinnet" />
 
       {/* Chargement */}
       {isLoading && (
@@ -105,15 +78,24 @@ export default function VaccinationsPanel({ patient, showVaccinetSync = false })
       )}
 
       {/* Liste des vaccinations */}
-      {!isLoading && vaccinations.length === 0 && (
+      {isError && (
+        <Card>
+          <CardContent className="p-6 text-center space-y-3">
+            <p>Les vaccinations n'ont pas pu être chargées.</p>
+            <Button variant="outline" size="sm" onClick={() => refetch()}>Réessayer</Button>
+          </CardContent>
+        </Card>
+      )}
+
+      {!isLoading && !isError && vaccinations.length === 0 && (
         <Card>
           <CardContent className="p-12 text-center">
             <Syringe className="w-16 h-16 mx-auto text-slate-300 mb-4" />
             <h3 className="text-lg font-semibold text-slate-700 mb-2">
-              Aucune vaccination trouvée
+              Aucune vaccination encodée dans FluxMed
             </h3>
             <p className="text-slate-500">
-              Aucun vaccin enregistré dans les registres Vaccinnet+ ou e-vax
+              Les registres Vaccinnet+ et e-vax ne sont pas consultés : vérifiez-y l'historique du patient.
             </p>
           </CardContent>
         </Card>
@@ -131,26 +113,29 @@ export default function VaccinationsPanel({ patient, showVaccinetSync = false })
                     </div>
                     <div className="flex-1">
                       <div className="flex items-center gap-2 mb-2">
-                        <h4 className="font-semibold text-slate-900">{vaccin.vaccin}</h4>
-                        <Badge className="bg-green-100 text-green-800">{vaccin.statut}</Badge>
-                        {getSourceBadge(vaccin.source)}
+                        <h4 className="font-semibold text-slate-900">{vaccin.vaccine_name}</h4>
+                        {vaccin.dose_number && <Badge variant="outline">Dose {vaccin.dose_number}</Badge>}
                       </div>
 
                       <div className="grid grid-cols-2 gap-4 text-sm text-slate-600">
                         <div className="flex items-center gap-2">
                           <Calendar className="w-4 h-4" />
-                          {format(new Date(vaccin.date), 'dd MMMM yyyy', { locale: fr })}
+                          {formatDate(vaccin.vaccination_date, 'dd MMMM yyyy', 'Date inconnue')}
                         </div>
-                        <div className="flex items-center gap-2">
-                          <User className="w-4 h-4" />
-                          {vaccin.administeredBy}
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <MapPin className="w-4 h-4" />
-                          {vaccin.location}
-                        </div>
+                        {vaccin.administered_by && (
+                          <div className="flex items-center gap-2">
+                            <User className="w-4 h-4" />
+                            {vaccin.administered_by}
+                          </div>
+                        )}
+                        {vaccin.site && (
+                          <div className="flex items-center gap-2">
+                            <MapPin className="w-4 h-4" />
+                            {vaccin.site}
+                          </div>
+                        )}
                         <div>
-                          <span className="font-medium">Lot:</span> {vaccin.lot}
+                          <span className="font-medium">Lot:</span> {vaccin.lot_number || 'non renseigné'}
                         </div>
                       </div>
                     </div>
@@ -162,15 +147,6 @@ export default function VaccinationsPanel({ patient, showVaccinetSync = false })
         </div>
       )}
 
-      {/* Note sources */}
-      <Alert className="bg-slate-50 border-slate-200">
-        <Shield className="w-4 h-4 text-slate-600" />
-        <AlertDescription className="text-slate-700 text-sm">
-          <strong>Sources officielles:</strong> Données issues de Vaccinnet+ (Flandre) et e-vax (Wallonie-Bruxelles).
-          <br />
-          Ces données sont intégrées automatiquement dans la timeline du patient.
-        </AlertDescription>
-      </Alert>
 
       {/* Liens utiles */}
       <Card className="bg-blue-50 border-blue-200">
@@ -184,7 +160,7 @@ export default function VaccinationsPanel({ patient, showVaccinetSync = false })
               className="text-blue-600 hover:underline flex items-center gap-1"
             >
               <ExternalLink className="w-3 h-3" />
-              Portail d'information vaccination (ECDC)
+              Portail d'information vaccination
             </a>
             <a 
               href="https://www.laatjevaccineren.be/" 

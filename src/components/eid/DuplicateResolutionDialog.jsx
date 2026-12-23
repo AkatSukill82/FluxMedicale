@@ -20,7 +20,7 @@ import { useI18n } from '../i18n/i18nContext';
 
 export default function DuplicateResolutionDialog({ 
   isOpen, 
-  duplicates: patients, 
+  duplicates: patients = [], 
   eidData, 
   niss,
   onSelectPatient, 
@@ -29,6 +29,8 @@ export default function DuplicateResolutionDialog({
 }) {
   const { t, locale } = useI18n();
   const [selectedPatient, setSelectedPatient] = useState(null);
+  const eidBirthDate = eidData?.birthDate ? new Date(eidData.birthDate) : null;
+  const hasEidBirthDate = eidBirthDate && !isNaN(eidBirthDate.getTime());
   const locales = { fr, nl, en: enUS };
 
   const handleSelect = () => {
@@ -73,13 +75,13 @@ export default function DuplicateResolutionDialog({
             <div className="grid grid-cols-2 gap-2 text-sm text-foreground/80">
               <div>
                 <span className="text-primary/90">{t('common.name')}:</span>{' '}
-                <span className="font-medium text-foreground">{eidData.firstName} {eidData.lastName}</span>
+                <span className="font-medium text-foreground">{eidData?.firstName} {eidData?.lastName}</span>
               </div>
               <div>
                 <span className="text-primary/90">{t('eid.duplicates.birthDate')}:</span>{' '}
                 <span className="font-medium text-foreground">
-                  {eidData.birthDate && new Date(eidData.birthDate) && !isNaN(new Date(eidData.birthDate).getTime())
-                    ? format(new Date(eidData.birthDate), 'dd/MM/yyyy', { locale: locales[locale] || fr })
+                  {hasEidBirthDate
+                    ? format(eidBirthDate, 'dd/MM/yyyy', { locale: locales[locale] || fr })
                     : 'Date non disponible'
                   }
                 </span>
@@ -92,7 +94,7 @@ export default function DuplicateResolutionDialog({
               </div>
               <div>
                 <span className="text-primary/90">{t('eid.duplicates.gender')}:</span>{' '}
-                <span className="font-medium text-foreground">{eidData.gender === 'male' ? 'M' : 'F'}</span>
+                <span className="font-medium text-foreground">{{ male: 'M', female: 'F' }[eidData?.gender] || '—'}</span>
               </div>
             </div>
           </CardContent>
@@ -106,7 +108,7 @@ export default function DuplicateResolutionDialog({
           
           <div className="space-y-3">
             {(patients || []).map((patient) => {
-              const officialName = patient.name?.find(n => n.use === 'official') || {};
+              const officialName = patient.name?.find(n => n.use === 'official') || patient.name?.[0] || {};
               const prenom = (officialName.given || []).join(' ');
               const nom = officialName.family || '';
               const patientBirthDate = patient.birthDate ? new Date(patient.birthDate) : null;
@@ -150,7 +152,7 @@ export default function DuplicateResolutionDialog({
                             {prenom} {nom}
                           </h5>
                           <div className="flex items-center gap-3 text-sm text-muted-foreground mt-1">
-                            <span>{age ? t('eid.duplicates.age', {age}) : t('eid.duplicates.ageUnknown')}</span>
+                            <span>{age !== null ? t('eid.duplicates.age', {age}) : t('eid.duplicates.ageUnknown')}</span>
                             {isValidBirthDate && (
                               <span>
                                 {t('eid.duplicates.bornOn', { 
@@ -198,7 +200,9 @@ export default function DuplicateResolutionDialog({
           <div className="flex gap-3">
             <Button
               variant="outline"
-              onClick={onMerge}
+              onClick={() => onMerge?.(patients)}
+              disabled={!onMerge}
+              title={onMerge ? undefined : 'Bientôt disponible'}
               className="border-orange-600 text-orange-600 hover:bg-orange-50 dark:border-orange-400 dark:text-orange-400 dark:hover:bg-orange-900/30"
             >
               <Merge className="w-4 h-4 mr-2" />

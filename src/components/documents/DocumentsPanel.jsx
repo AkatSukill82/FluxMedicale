@@ -1,5 +1,5 @@
+import { base44 } from '@/api/base44Client';
 import React, { useState, useEffect } from 'react';
-import { Document } from '@/entities/Document';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -35,7 +35,7 @@ export default function DocumentsPanel({ patient, currentUser }) {
 
   const loadDocuments = async () => {
     try {
-      const docs = await Document.filter({ patient_id: patient.id }, '-created_date');
+      const docs = await base44.entities.Document.filter({ patient_id: patient.id }, '-created_date');
       setDocuments(docs);
     } catch (error) {
       console.error('Erreur chargement documents:', error);

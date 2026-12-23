@@ -1,15 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import {
-  TrendingUp, TrendingDown, Minus, Info, BarChart3,
-  Syringe, Heart, FileCheck, Shield, Pill, Users, Activity
+import { Info, BarChart3,
+  Syringe, Heart, FileCheck, Pill, Users, Activity
 } from 'lucide-react';
-import { base44 } from '@/api/base44Client';
-import { useQuery } from '@tanstack/react-query';
 import BenchmarkIndicatorCard from './BenchmarkIndicatorCard';
 
 // Belgian national averages (source: INAMI/RIZIV, KCE, Sciensano reports 2023-2024)

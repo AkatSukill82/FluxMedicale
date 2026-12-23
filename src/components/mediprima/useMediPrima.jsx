@@ -1,6 +1,8 @@
 import { useState, useCallback } from 'react';
 import { recordAudit } from '@/lib/auditLog';
 
+const SSIN_SYSTEM = 'https://www.ehealth.fgov.be/standards/fhir/core/NamingSystem/ssin';
+
 // Hook pour gérer MediPrima (CPAS)
 export const useMediPrima = (currentUser) => {
   const [isLoading, setIsLoading] = useState(false);
@@ -10,7 +12,7 @@ export const useMediPrima = (currentUser) => {
     setIsLoading(true);
     setError(null);
 
-    const patientNiss = patient.identifier?.find(id => id.system === 'nn')?.value;
+    const patientNiss = patient.identifier?.find(id => id.system === SSIN_SYSTEM)?.value;
 
     if (!patientNiss) {
       setIsLoading(false);
@@ -18,62 +20,29 @@ export const useMediPrima = (currentUser) => {
       return null;
     }
 
-    console.log('[MediPrima] Vérification droits CPAS pour NISS:', patientNiss);
-
     try {
-      // Audit log
       await recordAudit({
-        user_email: currentUser.email,
+        user_email: currentUser?.email,
         action: 'CHECK_MEDIPRIMA',
         target_entity: 'Patient',
         target_id: patient.id,
-        details: `Vérification droits CPAS (MediPrima-Consult) NISS: ${patientNiss}`,
+        details: 'Vérification droits CPAS demandée (MediPrima non connecté)',
         timestamp: new Date().toISOString()
       });
 
-      // Simulation appel MediPrima-Consult (API eHealth)
-      await new Promise(resolve => setTimeout(resolve, 1000));
-
-      // 70% des patients n'ont PAS de droits CPAS
-      const hasCPAS = Math.random() > 0.7;
-
-      if (!hasCPAS) {
-        console.log('[MediPrima] Pas de droits CPAS');
-        setIsLoading(false);
-        return {
-          has_rights: false,
-          message: 'Aucun droit CPAS actif pour ce patient'
-        };
-      }
-
-      // Données simulées pour patient avec droits CPAS
-      const mockMediPrimaData = {
-        has_rights: true,
-        patient_niss: patientNiss,
-        cpas_code: '54021', // Code commune (ex: Charleroi)
-        cpas_name: 'CPAS de Charleroi',
-        oa_code: '350', // CAAMI (Caisse Auxiliaire d'Assurance Maladie-Invalidité)
-        oa_name: 'CAAMI',
-        coverage_start: '2024-01-01',
-        coverage_end: '2025-12-31',
-        coverage_type: 'FULL', // Prise en charge totale
-        special_conditions: [
-          'Tiers payant obligatoire',
-          'Consultation gratuite',
-          'Franchise supprimée'
-        ],
-        last_verified: new Date().toISOString()
+      // Aucun connecteur MediPrima : ne jamais fabriquer une prise en charge
+      // CPAS, elle détermine le tiers payant et l'organisme facturé.
+      return {
+        has_rights: false,
+        message: 'Droits CPAS non vérifiés : le service MediPrima n\'est pas encore connecté. Vérifiez auprès du CPAS.'
       };
-
-      console.log('[MediPrima] Droits CPAS actifs:', mockMediPrimaData);
-      setIsLoading(false);
-      return mockMediPrimaData;
 
     } catch (err) {
       console.error('[MediPrima] Erreur vérification:', err);
       setError('Erreur lors de la vérification MediPrima');
-      setIsLoading(false);
       return null;
+    } finally {
+      setIsLoading(false);
     }
   }, [currentUser]);
 

@@ -1,4 +1,6 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.6';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { sessionUser } from '../../shared/auth.ts';
+import { brusselsDate, brusselsMidnight } from '../../shared/brussels.ts';
 
 /**
  * Projet THIN — remontée épidémiologique agrégée.
@@ -114,24 +116,34 @@ function suppressSmallCells(counts: Record<string, number>) {
   return { published, suppressed };
 }
 
-Deno.serve(async (req) => {
+export default async function (req: Request): Promise<Response> {
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
+    const user = await sessionUser(base44);
 
     if (!user) {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const { action } = await req.json();
+    const { action } = await req.json().catch(() => ({}));
 
     if (action === 'collect_daily_data') {
-      const today = new Date().toISOString().split('T')[0];
+      const today = brusselsDate();
+      const dayStart = brusselsMidnight(today).toISOString();
+      const collectedAt = new Date().toISOString();
+
+      // Le médecin peut se déconnecter plusieurs fois par jour : on repart de la
+      // dernière collecte, sinon les mêmes consultations seraient recomptées.
+      const last = user.thin_last_collected_at;
+      const since = last && last > dayStart ? last : null;
 
       const consultations = await base44.entities.Consultation.filter({
-        date_consultation: { $gte: `${today}T00:00:00`, $lte: `${today}T23:59:59` },
+        date_consultation: {
+          [since ? '$gt' : '$gte']: since || dayStart,
+          $lte: collectedAt,
+        },
         medecin_email: user.email,
-      });
+      }, '-date_consultation', 500);
 
       if (!consultations?.length) {
         return Response.json({ success: true, count: 0, skipped_no_consent: 0 });
@@ -145,11 +157,11 @@ Deno.serve(async (req) => {
       const patientMap: Record<string, any> = {};
       for (let i = 0; i < patientIds.length; i += 50) {
         const chunk = patientIds.slice(i, i + 50);
-        const found = await base44.entities.Patient.filter({ id: chunk });
+        const found = await base44.entities.Patient.filter({ id: { $in: chunk } });
         for (const p of found || []) patientMap[p.id] = p;
       }
 
-      const week = isoWeek(new Date());
+      const week = isoWeek(new Date(`${today}T12:00:00Z`));
       const rows: Array<Record<string, unknown>> = [];
       let skippedNoConsent = 0;
       let skippedNoSignal = 0;
@@ -180,13 +192,14 @@ Deno.serve(async (req) => {
           sex,
           symptoms,
           consultation_week: week,
-          region_code: user.region_code || null,
+          ...(user.region_code ? { region_code: user.region_code } : {}),
         });
       }
 
       for (const row of rows) {
         await base44.asServiceRole.entities.AnonymousEpiData.create(row);
       }
+      await base44.auth.updateMe({ thin_last_collected_at: collectedAt });
 
       return Response.json({
         success: true,
@@ -244,4 +257,4 @@ Deno.serve(async (req) => {
     console.error('THIN Error:', error);
     return Response.json({ error: error.message }, { status: 500 });
   }
-});
+}

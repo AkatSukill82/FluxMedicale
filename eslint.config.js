@@ -9,9 +9,13 @@ export default [
     files: [
       "src/components/**/*.{js,mjs,cjs,jsx}",
       "src/pages/**/*.{js,mjs,cjs,jsx}",
+      "src/lib/**/*.{js,jsx}",
+      "src/api/**/*.js",
       "src/Layout.jsx",
+      "src/App.jsx",
+      "src/main.jsx",
     ],
-    ignores: ["src/lib/**/*", "src/components/ui/**/*"],
+    ignores: ["src/components/ui/**/*"],
     ...pluginJs.configs.recommended,
     ...pluginReact.configs.flat.recommended,
     languageOptions: {
@@ -35,6 +39,19 @@ export default [
       "unused-imports": pluginUnusedImports,
     },
     rules: {
+      // Les règles « recommended » étaient écrasées par ce bloc : ces erreurs, qui
+      // plantent à l'exécution, passaient inaperçues.
+      "no-undef": "error",
+      "no-dupe-keys": "error",
+      "no-dupe-else-if": "error",
+      "no-unreachable": "error",
+      "no-const-assign": "error",
+      "no-import-assign": "error",
+      "use-isnan": "error",
+      "valid-typeof": "error",
+      "react/jsx-no-undef": "error",
+      "react/jsx-key": "error",
+      "react/jsx-no-duplicate-props": "error",
       "no-unused-vars": "off",
       "react/jsx-uses-vars": "error",
       "react/jsx-uses-react": "error",

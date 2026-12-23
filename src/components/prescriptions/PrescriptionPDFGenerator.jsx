@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
@@ -9,12 +9,17 @@ import {
   Mail, 
   Archive,
   CheckCircle,
-  Settings
+  Printer
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { format } from 'date-fns';
-import { fr } from 'date-fns/locale';
-import jsPDF from 'jspdf';
+import { formatDate, formatDuration } from './drugSafety';
+import { buildPrescriptionPdf } from './prescriptionPdf';
+import { getPatientFullName } from './prescriptionService';
+import { invalidatePrescriptionQueries } from './usePatientSafetyData';
+
+const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, c => (
+  { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+));
 
 export default function PrescriptionPDFGenerator({ 
   prescription, 
@@ -24,10 +29,15 @@ export default function PrescriptionPDFGenerator({
 }) {
   const queryClient = useQueryClient();
   const [isGenerating, setIsGenerating] = useState(false);
+  const [isPrinting, setIsPrinting] = useState(false);
   const [pdfUrl, setPdfUrl] = useState(prescription?.pdf_url);
+  // L'ordonnance reçue n'est pas rechargée après ces actions : sans état local,
+  // « Archiver » et « Envoyer » resteraient actifs et se répéteraient.
+  const [isArchived, setIsArchived] = useState(!!prescription?.archived_in_patient_file);
+  const [isEmailed, setIsEmailed] = useState(!!prescription?.email_sent);
 
-  // Récupérer le template du médecin
-  const { data: template } = useQuery({
+  // Récupérer le modèle du médecin
+  const { data: template, isLoading: isLoadingTemplate } = useQuery({
     queryKey: ['prescriptionTemplate', prescription?.medecin_email],
     queryFn: async () => {
       const templates = await base44.entities.PrescriptionTemplate.filter({
@@ -44,226 +54,45 @@ export default function PrescriptionPDFGenerator({
     queryFn: () => base44.auth.me()
   });
 
-  const patientName = patient?.name?.[0] 
-    ? `${patient.name[0].given?.join(' ')} ${patient.name[0].family}` 
-    : 'Patient';
+  const patientName = getPatientFullName(patient);
 
-  const patientNISS = patient?.identifier?.find(id => id.system?.includes('ssin'))?.value || '';
+  // Le médecin connecté n'est pas toujours l'auteur de l'ordonnance
+  const isAuthor = !prescription?.medecin_email || currentUser?.email === prescription.medecin_email;
+  const doctor = isAuthor
+    ? { name: currentUser?.full_name ? `Dr ${currentUser.full_name}` : '', inami: currentUser?.numero_inami }
+    : { name: prescription.medecin_email };
+  const signatureName = template?.cabinet_name || doctor.name || 'Votre médecin';
+
+  const buildPdf = () => buildPrescriptionPdf({ prescription, patient, template, doctor });
+
+  const handlePrint = async () => {
+    // Fenêtre ouverte pendant le clic, sinon le navigateur la bloque
+    const printWindow = window.open('', '_blank');
+    setIsPrinting(true);
+    try {
+      const doc = await buildPdf();
+      const url = URL.createObjectURL(doc.output('blob'));
+      if (printWindow) {
+        printWindow.location.href = url;
+      } else {
+        doc.save(`ordonnance_${formatDate(prescription.date_prescription, 'yyyy-MM-dd', 'sans-date')}.pdf`);
+        toast.info("Fenêtre bloquée par le navigateur : l'ordonnance a été téléchargée");
+      }
+      setTimeout(() => URL.revokeObjectURL(url), 5 * 60 * 1000);
+    } catch (error) {
+      console.error('Erreur impression ordonnance:', error);
+      printWindow?.close();
+      toast.error("L'ordonnance n'a pas pu être préparée pour l'impression");
+    } finally {
+      setIsPrinting(false);
+    }
+  };
 
   const generatePDF = async () => {
     setIsGenerating(true);
     
     try {
-      const doc = new jsPDF();
-      const pageWidth = doc.internal.pageSize.getWidth();
-      const margin = 20;
-      let yPos = 20;
-
-      // Couleur principale
-      const primaryColor = template?.primary_color || '#1e40af';
-      const rgbColor = hexToRgb(primaryColor);
-
-      // ===== EN-TÊTE =====
-      // Logo (si disponible)
-      if (template?.logo_url) {
-        try {
-          // En production, charger l'image
-          doc.setFillColor(rgbColor.r, rgbColor.g, rgbColor.b);
-          doc.rect(margin, yPos, 30, 15, 'F');
-          doc.setTextColor(255, 255, 255);
-          doc.setFontSize(8);
-          doc.text('LOGO', margin + 15, yPos + 9, { align: 'center' });
-        } catch (e) {
-          console.log('Logo non chargé');
-        }
-      }
-
-      // Informations du médecin
-      doc.setTextColor(rgbColor.r, rgbColor.g, rgbColor.b);
-      doc.setFontSize(14);
-      doc.setFont('helvetica', 'bold');
-      const cabinetName = template?.cabinet_name || `Dr. ${currentUser?.full_name || 'Médecin'}`;
-      doc.text(cabinetName, template?.logo_url ? margin + 40 : margin, yPos + 5);
-
-      doc.setFont('helvetica', 'normal');
-      doc.setTextColor(100, 100, 100);
-      doc.setFontSize(9);
-      
-      let headerY = yPos + 12;
-      if (template?.address) {
-        doc.text(template.address, template?.logo_url ? margin + 40 : margin, headerY);
-        headerY += 5;
-      }
-      if (template?.phone) {
-        doc.text(`Tél: ${template.phone}`, template?.logo_url ? margin + 40 : margin, headerY);
-        headerY += 5;
-      }
-      if (template?.inami_number) {
-        doc.text(`INAMI: ${template.inami_number}`, template?.logo_url ? margin + 40 : margin, headerY);
-        headerY += 5;
-      }
-
-      // Date à droite
-      doc.setTextColor(0, 0, 0);
-      doc.setFontSize(10);
-      const dateStr = format(new Date(prescription.date_prescription), 'dd MMMM yyyy', { locale: fr });
-      doc.text(dateStr, pageWidth - margin, yPos + 5, { align: 'right' });
-
-      // Ligne de séparation
-      yPos = 50;
-      doc.setDrawColor(rgbColor.r, rgbColor.g, rgbColor.b);
-      doc.setLineWidth(0.5);
-      doc.line(margin, yPos, pageWidth - margin, yPos);
-
-      // ===== TITRE PRESCRIPTION =====
-      yPos += 15;
-      doc.setFillColor(rgbColor.r, rgbColor.g, rgbColor.b);
-      doc.roundedRect(margin, yPos - 5, pageWidth - 2 * margin, 12, 2, 2, 'F');
-      doc.setTextColor(255, 255, 255);
-      doc.setFontSize(12);
-      doc.setFont('helvetica', 'bold');
-      doc.text('PRESCRIPTION MÉDICALE', pageWidth / 2, yPos + 3, { align: 'center' });
-
-      // ===== INFORMATIONS PATIENT =====
-      yPos += 20;
-      doc.setTextColor(0, 0, 0);
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(11);
-      doc.text('Patient:', margin, yPos);
-      doc.setFont('helvetica', 'normal');
-      doc.text(patientName, margin + 25, yPos);
-
-      if (patientNISS) {
-        yPos += 7;
-        doc.setFont('helvetica', 'bold');
-        doc.text('NISS:', margin, yPos);
-        doc.setFont('helvetica', 'normal');
-        doc.text(patientNISS, margin + 25, yPos);
-      }
-
-      if (patient?.birthDate) {
-        yPos += 7;
-        doc.setFont('helvetica', 'bold');
-        doc.text('Né(e) le:', margin, yPos);
-        doc.setFont('helvetica', 'normal');
-        doc.text(format(new Date(patient.birthDate), 'dd/MM/yyyy'), margin + 25, yPos);
-      }
-
-      // ===== MÉDICAMENTS =====
-      yPos += 15;
-      doc.setDrawColor(200, 200, 200);
-      doc.line(margin, yPos, pageWidth - margin, yPos);
-      yPos += 10;
-
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(11);
-      doc.setTextColor(rgbColor.r, rgbColor.g, rgbColor.b);
-      doc.text('Médicaments prescrits:', margin, yPos);
-      yPos += 10;
-
-      doc.setTextColor(0, 0, 0);
-      prescription.medicaments?.forEach((med, index) => {
-        // Numéro
-        doc.setFillColor(rgbColor.r, rgbColor.g, rgbColor.b);
-        doc.circle(margin + 3, yPos - 1, 3, 'F');
-        doc.setTextColor(255, 255, 255);
-        doc.setFontSize(8);
-        doc.text(`${index + 1}`, margin + 3, yPos, { align: 'center' });
-
-        // Nom du médicament
-        doc.setTextColor(0, 0, 0);
-        doc.setFontSize(11);
-        doc.setFont('helvetica', 'bold');
-        doc.text(med.nom_produit, margin + 12, yPos);
-        
-        yPos += 6;
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(10);
-        doc.setTextColor(60, 60, 60);
-        
-        // Posologie
-        doc.text(`Posologie: ${med.posologie}`, margin + 12, yPos);
-        yPos += 5;
-        
-        // Durée
-        if (med.duree_traitement) {
-          doc.text(`Durée: ${med.duree_traitement}`, margin + 12, yPos);
-          yPos += 5;
-        }
-        
-        // Instructions
-        if (med.instructions) {
-          doc.setFontSize(9);
-          doc.setTextColor(100, 100, 100);
-          doc.text(`Instructions: ${med.instructions}`, margin + 12, yPos);
-          yPos += 5;
-        }
-
-        yPos += 8;
-      });
-
-      // ===== RID RECIP-E (si disponible) =====
-      if (prescription.recip_e_rid) {
-        yPos += 5;
-        doc.setDrawColor(200, 200, 200);
-        doc.line(margin, yPos, pageWidth - margin, yPos);
-        yPos += 10;
-
-        doc.setFillColor(240, 240, 240);
-        doc.roundedRect(margin, yPos - 5, pageWidth - 2 * margin, 20, 2, 2, 'F');
-        
-        doc.setFontSize(9);
-        doc.setTextColor(100, 100, 100);
-        doc.text('Prescription électronique Recip-e', margin + 5, yPos);
-        
-        doc.setFontSize(12);
-        doc.setTextColor(0, 0, 0);
-        doc.setFont('helvetica', 'bold');
-        doc.text(`RID: ${prescription.recip_e_rid}`, margin + 5, yPos + 10);
-
-        // QR Code placeholder (en production, générer un vrai QR)
-        if (template?.show_qr_code !== false) {
-          doc.setDrawColor(200, 200, 200);
-          doc.rect(pageWidth - margin - 25, yPos - 5, 20, 20);
-          doc.setFontSize(6);
-          doc.text('QR', pageWidth - margin - 15, yPos + 7, { align: 'center' });
-        }
-
-        yPos += 20;
-      }
-
-      // ===== SIGNATURE =====
-      yPos = Math.max(yPos + 20, 220);
-      
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(10);
-      doc.setTextColor(0, 0, 0);
-      doc.text('Signature du médecin:', pageWidth - margin - 60, yPos);
-
-      if (template?.signature_url) {
-        // En production, charger l'image de signature
-        doc.setDrawColor(200, 200, 200);
-        doc.rect(pageWidth - margin - 60, yPos + 5, 50, 20);
-      }
-
-      // ===== PIED DE PAGE =====
-      const footerY = doc.internal.pageSize.getHeight() - 20;
-      doc.setDrawColor(rgbColor.r, rgbColor.g, rgbColor.b);
-      doc.line(margin, footerY - 10, pageWidth - margin, footerY - 10);
-      
-      doc.setFontSize(8);
-      doc.setTextColor(100, 100, 100);
-      
-      if (template?.footer_text) {
-        doc.text(template.footer_text, pageWidth / 2, footerY - 3, { align: 'center' });
-      }
-      
-      doc.text(
-        `Document généré le ${format(new Date(), 'dd/MM/yyyy à HH:mm')}`,
-        pageWidth / 2,
-        footerY + 3,
-        { align: 'center' }
-      );
+      const doc = await buildPdf();
 
       // Générer le PDF
       const pdfBlob = doc.output('blob');
@@ -279,6 +108,7 @@ export default function PrescriptionPDFGenerator({
       });
 
       setPdfUrl(file_url);
+      invalidatePrescriptionQueries(queryClient);
       toast.success('PDF généré avec succès');
       onGenerated?.(file_url);
 
@@ -291,16 +121,6 @@ export default function PrescriptionPDFGenerator({
     }
   };
 
-  // Convertir hex en RGB
-  const hexToRgb = (hex) => {
-    const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
-    return result ? {
-      r: parseInt(result[1], 16),
-      g: parseInt(result[2], 16),
-      b: parseInt(result[3], 16)
-    } : { r: 30, g: 64, b: 175 };
-  };
-
   // Archiver dans le dossier patient
   const archiveMutation = useMutation({
     mutationFn: async () => {
@@ -308,12 +128,12 @@ export default function PrescriptionPDFGenerator({
       await base44.entities.PatientDocument.create({
         patient_id: patient.id,
         file_url: pdfUrl,
-        file_name: `Prescription_${format(new Date(prescription.date_prescription), 'yyyy-MM-dd')}.pdf`,
+        file_name: `Prescription_${formatDate(prescription.date_prescription, 'yyyy-MM-dd', 'sans-date')}.pdf`,
         file_type: 'application/pdf',
         document_type: 'ordonnance',
-        title: `Prescription du ${format(new Date(prescription.date_prescription), 'dd/MM/yyyy')}`,
-        description: `${prescription.medicaments?.length || 0} médicament(s) - RID: ${prescription.recip_e_rid || 'N/A'}`,
-        document_date: prescription.date_prescription,
+        title: `Prescription du ${formatDate(prescription.date_prescription, 'dd/MM/yyyy', '(date inconnue)')}`,
+        description: `${prescription.medicaments?.length || 0} médicament(s) : ${(prescription.medicaments || []).map(m => m.nom_produit).filter(Boolean).join(', ')}`,
+        document_date: formatDate(prescription.date_prescription, 'yyyy-MM-dd') || undefined,
         medecin_email: prescription.medecin_email
       });
 
@@ -323,6 +143,8 @@ export default function PrescriptionPDFGenerator({
       });
     },
     onSuccess: () => {
+      setIsArchived(true);
+      invalidatePrescriptionQueries(queryClient);
       queryClient.invalidateQueries({ queryKey: ['patientDocuments', patient?.id] });
       toast.success('Prescription archivée dans le dossier patient');
     },
@@ -347,20 +169,19 @@ export default function PrescriptionPDFGenerator({
       // Envoyer l'email via l'intégration Core
       await base44.integrations.Core.SendEmail({
         to: patientEmail,
-        subject: `Votre prescription médicale du ${format(new Date(prescription.date_prescription), 'dd/MM/yyyy')}`,
+        subject: `Votre prescription médicale du ${formatDate(prescription.date_prescription)}`,
         body: `
           <h2>Votre prescription médicale</h2>
-          <p>Bonjour ${patientName},</p>
-          <p>Veuillez trouver ci-joint votre prescription médicale.</p>
+          <p>Bonjour ${escapeHtml(patientName)},</p>
+          <p>Voici le détail de votre prescription médicale. Ce message est informatif : en pharmacie, présentez l'ordonnance signée remise par votre médecin.</p>
           <p><strong>Médicaments prescrits:</strong></p>
           <ul>
-            ${prescription.medicaments?.map(m => `<li>${m.nom_produit} - ${m.posologie}</li>`).join('')}
+            ${(prescription.medicaments || []).map(m => `<li>${escapeHtml([m.nom_produit, m.posologie, formatDuration(m.duree_traitement)].filter(Boolean).join(' - '))}</li>`).join('')}
           </ul>
-          ${prescription.recip_e_rid ? `<p><strong>Code Recip-e:</strong> ${prescription.recip_e_rid}</p>` : ''}
           <p>Cordialement,<br/>
-          ${template?.cabinet_name || `Dr. ${currentUser?.full_name}`}</p>
+          ${escapeHtml(signatureName)}</p>
           <hr/>
-          <p><a href="${pdfUrl}">Télécharger la prescription (PDF)</a></p>
+          <p><a href="${escapeHtml(pdfUrl)}">Télécharger la prescription (PDF)</a></p>
         `
       });
 
@@ -372,6 +193,8 @@ export default function PrescriptionPDFGenerator({
       });
     },
     onSuccess: () => {
+      setIsEmailed(true);
+      invalidatePrescriptionQueries(queryClient);
       toast.success('Prescription envoyée par email');
     },
     onError: (error) => {
@@ -385,19 +208,25 @@ export default function PrescriptionPDFGenerator({
 
   return (
     <div className="flex flex-wrap gap-2">
+      {/* Imprimer : rien n'est envoyé ni enregistré */}
+      <Button size="sm" onClick={handlePrint} disabled={isPrinting || isLoadingTemplate}>
+        {isPrinting ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Printer className="w-4 h-4 mr-1" />}
+        Imprimer
+      </Button>
+
       {/* Générer PDF */}
       <Button
         size="sm"
         variant="outline"
         onClick={generatePDF}
-        disabled={isGenerating}
+        disabled={isGenerating || isLoadingTemplate}
       >
         {isGenerating ? (
           <Loader2 className="w-4 h-4 mr-1 animate-spin" />
         ) : (
           <FileText className="w-4 h-4 mr-1" />
         )}
-        {pdfUrl ? 'Regénérer PDF' : 'Générer PDF'}
+        {pdfUrl ? 'Régénérer le PDF' : 'Enregistrer le PDF'}
       </Button>
 
       {/* Télécharger */}
@@ -405,7 +234,7 @@ export default function PrescriptionPDFGenerator({
         <Button
           size="sm"
           variant="outline"
-          onClick={() => window.open(pdfUrl, '_blank')}
+          onClick={() => window.open(pdfUrl, '_blank', 'noopener')}
         >
           <Download className="w-4 h-4 mr-1" />
           Télécharger
@@ -413,7 +242,7 @@ export default function PrescriptionPDFGenerator({
       )}
 
       {/* Archiver */}
-      {pdfUrl && !prescription.archived_in_patient_file && (
+      {pdfUrl && patient?.id && !isArchived && (
         <Button
           size="sm"
           variant="outline"
@@ -429,7 +258,7 @@ export default function PrescriptionPDFGenerator({
         </Button>
       )}
 
-      {prescription.archived_in_patient_file && (
+      {isArchived && (
         <Button size="sm" variant="ghost" disabled className="text-green-600">
           <CheckCircle className="w-4 h-4 mr-1" />
           Archivé
@@ -442,14 +271,14 @@ export default function PrescriptionPDFGenerator({
           size="sm"
           variant="outline"
           onClick={() => sendEmailMutation.mutate()}
-          disabled={sendEmailMutation.isPending || prescription.email_sent}
+          disabled={sendEmailMutation.isPending || isEmailed}
         >
           {sendEmailMutation.isPending ? (
             <Loader2 className="w-4 h-4 mr-1 animate-spin" />
           ) : (
             <Mail className="w-4 h-4 mr-1" />
           )}
-          {prescription.email_sent ? 'Envoyé' : 'Envoyer par email'}
+          {isEmailed ? 'Envoyé' : 'Envoyer par email'}
         </Button>
       )}
     </div>

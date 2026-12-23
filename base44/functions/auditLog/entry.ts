@@ -1,4 +1,5 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.6';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { sessionUser } from '../../shared/auth.ts';
 
 /**
  * Écriture du journal d'audit, côté serveur.
@@ -30,22 +31,47 @@ function truncate(value: unknown, max: number): string | undefined {
   return str.length > max ? `${str.slice(0, max)}…[tronqué]` : str;
 }
 
+/** Valeurs admises par DataAccessLog.action. */
+const ACCESS_ACTIONS = ['VIEW', 'CREATE', 'UPDATE', 'DELETE', 'EXPORT', 'PRINT'];
+const ACCESS_SYNONYMS: Record<string, string> = {
+  READ: 'VIEW', OPEN: 'VIEW', SEARCH: 'VIEW',
+  ADD: 'CREATE', IMPORT: 'CREATE',
+  EDIT: 'UPDATE', MODIFY: 'UPDATE',
+  REMOVE: 'DELETE', ARCHIVE: 'DELETE',
+  DOWNLOAD: 'EXPORT', SHARE: 'EXPORT', SEND: 'EXPORT',
+};
+
+/**
+ * Ramène l'action à une valeur admise par le registre. Une valeur inconnue est
+ * consignée comme consultation : refuser l'écriture ferait disparaître l'accès
+ * du registre, alors que l'action exacte reste dans AuditLog.
+ */
+function accessAction(...candidates: unknown[]): string {
+  for (const candidate of candidates) {
+    for (const word of String(candidate || '').toUpperCase().split(/[^A-Z]+/)) {
+      if (ACCESS_ACTIONS.includes(word)) return word;
+      if (ACCESS_SYNONYMS[word]) return ACCESS_SYNONYMS[word];
+    }
+  }
+  return 'VIEW';
+}
+
 function clientIp(req: Request): string {
   return (req.headers.get('x-forwarded-for') || '').split(',')[0].trim()
     || req.headers.get('cf-connecting-ip')
     || 'unknown';
 }
 
-Deno.serve(async (req) => {
+export default async function (req: Request): Promise<Response> {
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
+    const user = await sessionUser(base44);
 
     if (!user) {
       return Response.json({ error: 'Non autorisé' }, { status: 401 });
     }
 
-    const body = await req.json();
+    const body = await req.json().catch(() => ({}));
     const entries = Array.isArray(body?.entries) ? body.entries : [body];
 
     if (entries.length === 0) {
@@ -85,7 +111,7 @@ Deno.serve(async (req) => {
         await base44.asServiceRole.entities.DataAccessLog.create({
           user_email: user.email,
           patient_id: entry.patient_id,
-          action: truncate(entry?.access_action, 50) || action,
+          action: accessAction(entry?.access_action, action),
           resource_type: truncate(entry?.resource_type, 100)
             || truncate(entry?.target_entity, 100),
           resource_id: truncate(entry?.resource_id, 200)
@@ -108,4 +134,4 @@ Deno.serve(async (req) => {
     console.error('auditLog error:', error);
     return Response.json({ error: error.message }, { status: 500 });
   }
-});
+}

@@ -18,18 +18,17 @@ import {
   CreditCard,
   Edit,
   Loader2,
-  CheckCircle,
-  FileText
+  CheckCircle
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { addYears, format } from 'date-fns';
-import { fr } from 'date-fns/locale';
 import { recordAudit } from '@/lib/auditLog';
+import { handleError } from '../utils/ErrorHandler';
+import { getPatientDisplayName } from '../agenda/agendaUtils';
 
 export default function ConsentModal({ patient, isOpen, onClose, onSuccess }) {
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState('eid');
-  const [isProcessing, setIsProcessing] = useState(false);
+  const [activeTab, setActiveTab] = useState('manual');
   const [manualConsents, setManualConsents] = useState({
     data_processing: false,
     data_sharing: false,
@@ -39,8 +38,7 @@ export default function ConsentModal({ patient, isOpen, onClose, onSuccess }) {
   // Reset state when modal opens
   React.useEffect(() => {
     if (isOpen) {
-      setActiveTab('eid');
-      setIsProcessing(false);
+      setActiveTab('manual');
       setManualConsents({
         data_processing: false,
         data_sharing: false,
@@ -54,25 +52,23 @@ export default function ConsentModal({ patient, isOpen, onClose, onSuccess }) {
     queryFn: () => base44.auth.me()
   });
 
-  const patientName = patient ? 
-    `${patient.name?.[0]?.given?.[0] || ''} ${patient.name?.[0]?.family || ''}`.trim() : 
-    'Patient';
+  const patientName = getPatientDisplayName(patient) || 'Patient';
 
   const createConsentMutation = useMutation({
-    mutationFn: async (method) => {
+    mutationFn: async () => {
       // Créer le consentement avec validité de 3 ans
       const expiryDate = addYears(new Date(), 3);
       
       await base44.entities.Patient.update(patient.id, {
         gdpr_consent: {
+          ...patient.gdpr_consent,
           has_consented: true,
           consent_date: new Date().toISOString(),
           consent_version: '2.0',
           data_processing_consent: true,
           data_sharing_consent: true,
-          hub_access_consent: true,
+          // Absent du schéma Patient à ce jour, mais exigé par HubStatusCard
           expires_at: expiryDate.toISOString(),
-          method: method, // 'eid' ou 'manual'
           revoked: false
         }
       });
@@ -83,7 +79,7 @@ export default function ConsentModal({ patient, isOpen, onClose, onSuccess }) {
         action: 'CREATE_CONSENT',
         target_entity: 'Patient',
         target_id: patient.id,
-        details: `Enregistrement consentement via ${method === 'eid' ? 'carte eID' : 'saisie manuelle'} - Valide jusqu'au ${format(expiryDate, 'dd/MM/yyyy')}`,
+        details: `Consentement encodé manuellement (traitement, partage, accès aux réseaux de santé) - À renouveler le ${format(expiryDate, 'dd/MM/yyyy')}`,
         timestamp: new Date().toISOString()
       });
     },
@@ -92,36 +88,26 @@ export default function ConsentModal({ patient, isOpen, onClose, onSuccess }) {
       queryClient.invalidateQueries({ queryKey: ['patient', patient.id] });
       queryClient.invalidateQueries({ queryKey: ['patientHubStatus', patient.id] });
       queryClient.invalidateQueries({ queryKey: ['allPatients'] });
-      toast.success('Consentement enregistré pour 3 ans');
+      toast.success('Consentement enregistré dans le dossier');
       onClose();
       // Appeler onSuccess après la fermeture pour que le parent puisse refetch
       setTimeout(() => onSuccess?.(), 100);
     },
-    onError: (error) => {
-      toast.error('Erreur: ' + error.message);
-    }
+    onError: (error) => handleError(error, 'Enregistrement du consentement')
   });
-
-  const handleEidRead = async () => {
-    setIsProcessing(true);
-    // Simulation lecture carte eID patient
-    await new Promise(resolve => setTimeout(resolve, 2000));
-    createConsentMutation.mutate('eid');
-    setIsProcessing(false);
-  };
 
   const handleManualCreate = () => {
     if (!manualConsents.data_processing || !manualConsents.data_sharing || !manualConsents.hub_access) {
       toast.error('Veuillez cocher tous les consentements');
       return;
     }
-    createConsentMutation.mutate('manual');
+    createConsentMutation.mutate();
   };
 
   const allChecked = manualConsents.data_processing && manualConsents.data_sharing && manualConsents.hub_access;
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -134,7 +120,7 @@ export default function ConsentModal({ patient, isOpen, onClose, onSuccess }) {
           <Alert className="bg-green-50 border-green-200">
             <Shield className="w-4 h-4 text-green-600" />
             <AlertDescription className="text-green-900 text-sm">
-              Le consentement de <strong>{patientName}</strong> sera valide pendant <strong>3 ans</strong>.
+              Le consentement de <strong>{patientName}</strong> est enregistré dans le dossier local, sans transmission à la plateforme eHealth. Il est à renouveler après <strong>3 ans</strong>.
             </AlertDescription>
           </Alert>
 
@@ -154,24 +140,11 @@ export default function ConsentModal({ patient, isOpen, onClose, onSuccess }) {
               <div className="text-center py-6">
                 <CreditCard className="w-16 h-16 mx-auto mb-4 text-green-600" />
                 <p className="text-sm text-muted-foreground mb-4">
-                  Insérez la carte d'identité électronique (eID) du <strong>patient</strong> dans le lecteur pour enregistrer son consentement.
+                  L'enregistrement du consentement par lecture de la carte eID du <strong>patient</strong> n'est pas encore disponible. Utilisez l'encodage manuel.
                 </p>
-                <Button 
-                  onClick={handleEidRead} 
-                  disabled={isProcessing || createConsentMutation.isPending}
-                  className="w-full bg-green-600 hover:bg-green-700"
-                >
-                  {isProcessing ? (
-                    <>
-                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                      Lecture de la carte...
-                    </>
-                  ) : (
-                    <>
-                      <CreditCard className="w-4 h-4 mr-2" />
-                      Lire la carte eID du patient
-                    </>
-                  )}
+                <Button disabled title="Bientôt disponible" className="w-full bg-green-600 hover:bg-green-700">
+                  <CreditCard className="w-4 h-4 mr-2" />
+                  Lire la carte eID du patient
                 </Button>
               </div>
             </TabsContent>

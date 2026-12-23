@@ -13,7 +13,8 @@ export default function OfflineBanner() {
       <div className="flex-1">
         <p className="text-sm font-medium text-amber-800">Mode hors-ligne — Données en cache</p>
         <p className="text-xs text-amber-600">
-          Vous consultez les données téléchargées. Les modifications seront synchronisées au retour de la connexion.
+          Vous consultez les données téléchargées sur cet appareil. Attendez le retour de la connexion pour
+          modifier un dossier : rien n'est enregistré sur le serveur entre-temps.
         </p>
       </div>
       <Database className="w-4 h-4 text-amber-400 flex-shrink-0" />

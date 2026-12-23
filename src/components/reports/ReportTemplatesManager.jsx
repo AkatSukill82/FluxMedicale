@@ -22,19 +22,24 @@ import {
   GripVertical
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { handleError } from '../utils/ErrorHandler';
 
+// `type` est la valeur acceptée par ReportTemplate.sections ; `id` garde la nature exacte.
 const SECTION_TYPES = [
-  { id: 'header', label: 'En-tête', icon: '📋' },
-  { id: 'patient_info', label: 'Infos patient', icon: '👤' },
-  { id: 'consultations', label: 'Consultations', icon: '🩺' },
-  { id: 'prescriptions', label: 'Prescriptions', icon: '💊' },
-  { id: 'vital_signs', label: 'Constantes', icon: '❤️' },
-  { id: 'progress', label: 'Évolution', icon: '📈' },
-  { id: 'objectives', label: 'Objectifs', icon: '🎯' },
-  { id: 'recommendations', label: 'Recommandations', icon: '💡' },
-  { id: 'custom_text', label: 'Texte libre', icon: '✏️' },
-  { id: 'footer', label: 'Pied de page', icon: '📝' }
+  { id: 'header', type: 'text', label: 'En-tête', icon: '📋' },
+  { id: 'patient_info', type: 'text', label: 'Infos patient', icon: '👤' },
+  { id: 'consultations', type: 'consultations', label: 'Consultations', icon: '🩺' },
+  { id: 'prescriptions', type: 'prescriptions', label: 'Prescriptions', icon: '💊' },
+  { id: 'vital_signs', type: 'vitals', label: 'Constantes', icon: '❤️' },
+  { id: 'progress', type: 'chart', label: 'Évolution', icon: '📈' },
+  { id: 'objectives', type: 'objectives', label: 'Objectifs', icon: '🎯' },
+  { id: 'recommendations', type: 'text', label: 'Recommandations', icon: '💡' },
+  { id: 'custom_text', type: 'custom', label: 'Texte libre', icon: '✏️' },
+  { id: 'footer', type: 'text', label: 'Pied de page', icon: '📝' }
 ];
+
+const iconeSection = (section) =>
+  SECTION_TYPES.find(t => t.id === section.id?.split('-')[0])?.icon;
 
 export default function ReportTemplatesManager() {
   const queryClient = useQueryClient();
@@ -43,7 +48,7 @@ export default function ReportTemplatesManager() {
 
   const { data: templates = [], isLoading } = useQuery({
     queryKey: ['reportTemplates'],
-    queryFn: () => base44.entities.ReportTemplate.list('-created_date', 50)
+    queryFn: () => base44.entities.ReportTemplate.list('-created_date')
   });
 
   const deleteMutation = useMutation({
@@ -51,22 +56,31 @@ export default function ReportTemplatesManager() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['reportTemplates'] });
       toast.success('Modèle supprimé');
-    }
+    },
+    onError: (error) => handleError(error, 'Suppression du modèle')
   });
 
   const duplicateMutation = useMutation({
     mutationFn: async (template) => {
-      const { id, created_date, updated_date, ...rest } = template;
+      const user = await base44.auth.me();
       return base44.entities.ReportTemplate.create({
-        ...rest,
-        name: `${rest.name} (copie)`,
+        name: `${template.name} (copie)`,
+        type: template.type,
+        frequency: template.frequency,
+        sections: template.sections,
+        header_text: template.header_text,
+        footer_text: template.footer_text,
+        include_logo: template.include_logo,
+        include_signature: template.include_signature,
+        medecin_email: user.email,
         is_default: false
       });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['reportTemplates'] });
       toast.success('Modèle dupliqué');
-    }
+    },
+    onError: (error) => handleError(error, 'Duplication du modèle')
   });
 
   const handleEdit = (template) => {
@@ -132,7 +146,7 @@ export default function ReportTemplatesManager() {
                 <div className="flex flex-wrap gap-1 mb-3">
                   {template.sections?.filter(s => s.enabled).map(section => (
                     <Badge key={section.id} variant="outline" className="text-xs">
-                      {SECTION_TYPES.find(t => t.id === section.type)?.icon} {section.title}
+                      {iconeSection(section)} {section.title}
                     </Badge>
                   ))}
                 </div>
@@ -141,13 +155,23 @@ export default function ReportTemplatesManager() {
                     <Edit className="w-3 h-3 mr-1" />
                     Modifier
                   </Button>
-                  <Button size="sm" variant="outline" onClick={() => duplicateMutation.mutate(template)}>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    aria-label={`Dupliquer ${template.name}`}
+                    disabled={duplicateMutation.isPending}
+                    onClick={() => duplicateMutation.mutate(template)}
+                  >
                     <Copy className="w-3 h-3" />
                   </Button>
                   <Button 
                     size="sm" 
                     variant="ghost" 
-                    onClick={() => deleteMutation.mutate(template.id)}
+                    aria-label={`Supprimer ${template.name}`}
+                    disabled={deleteMutation.isPending}
+                    onClick={() => {
+                      if (window.confirm(`Supprimer le modèle « ${template.name} » ?`)) deleteMutation.mutate(template.id);
+                    }}
                     className="text-red-600 hover:text-red-700 hover:bg-red-50"
                   >
                     <Trash2 className="w-3 h-3" />
@@ -179,7 +203,7 @@ function TemplateFormDialog({ isOpen, onClose, template }) {
     sections: template?.sections || SECTION_TYPES.slice(0, 5).map((s, i) => ({
       id: s.id,
       title: s.label,
-      type: s.id,
+      type: s.type,
       enabled: true,
       order: i
     })),
@@ -194,18 +218,19 @@ function TemplateFormDialog({ isOpen, onClose, template }) {
   const saveMutation = useMutation({
     mutationFn: async (data) => {
       const user = await base44.auth.me();
-      const payload = { ...data, medecin_email: user.email };
+      const payload = { ...data, name: data.name.trim() };
       
       if (template?.id) {
         return base44.entities.ReportTemplate.update(template.id, payload);
       }
-      return base44.entities.ReportTemplate.create(payload);
+      return base44.entities.ReportTemplate.create({ ...payload, medecin_email: user.email });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['reportTemplates'] });
       toast.success(template ? 'Modèle mis à jour' : 'Modèle créé');
       onClose();
-    }
+    },
+    onError: (error) => handleError(error, 'Enregistrement du modèle')
   });
 
   const toggleSection = (sectionId) => {
@@ -226,7 +251,7 @@ function TemplateFormDialog({ isOpen, onClose, template }) {
       sections: [...prev.sections, {
         id: `${type}-${Date.now()}`,
         title: sectionType.label,
-        type,
+        type: sectionType.type,
         enabled: true,
         order: prev.sections.length
       }]
@@ -278,17 +303,18 @@ function TemplateFormDialog({ isOpen, onClose, template }) {
                 <div key={section.id} className="flex items-center justify-between p-2 bg-slate-50 rounded">
                   <div className="flex items-center gap-2">
                     <GripVertical className="w-4 h-4 text-slate-400" />
-                    <span className="text-sm">{SECTION_TYPES.find(t => t.id === section.type)?.icon}</span>
+                    <span className="text-sm">{iconeSection(section)}</span>
                     <span className="text-sm font-medium">{section.title}</span>
                   </div>
                   <Switch
+                    aria-label={`Inclure ${section.title}`}
                     checked={section.enabled}
                     onCheckedChange={() => toggleSection(section.id)}
                   />
                 </div>
               ))}
               
-              <Select onValueChange={addSection}>
+              <Select value="" onValueChange={addSection}>
                 <SelectTrigger className="mt-2">
                   <Plus className="w-4 h-4 mr-2" />
                   <SelectValue placeholder="Ajouter une section..." />
@@ -354,7 +380,7 @@ function TemplateFormDialog({ isOpen, onClose, template }) {
           {/* Actions */}
           <div className="flex justify-end gap-3">
             <Button variant="outline" onClick={onClose}>Annuler</Button>
-            <Button onClick={() => saveMutation.mutate(formData)} disabled={!formData.name || saveMutation.isPending}>
+            <Button onClick={() => saveMutation.mutate(formData)} disabled={!formData.name.trim() || saveMutation.isPending}>
               {saveMutation.isPending ? (
                 <Loader2 className="w-4 h-4 mr-2 animate-spin" />
               ) : (

@@ -1,14 +1,19 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { BookOpen, CheckCircle, ArrowLeft, ClipboardCopy } from 'lucide-react';
+import { ArrowLeft, ClipboardCopy } from 'lucide-react';
 import ProtocolStepRenderer from './ProtocolStepRenderer';
 
 export default function ProtocolViewer({ protocol, isOpen, onClose, onApplyToConsultation }) {
   const [checkedItems, setCheckedItems] = useState({});
   const [scoreValues, setScoreValues] = useState({});
+
+  // Les réponses d'un patient ou d'un protocole ne doivent pas réapparaître au suivant
+  useEffect(() => {
+    setCheckedItems({});
+    setScoreValues({});
+  }, [protocol?.id, isOpen]);
 
   if (!protocol) return null;
 
@@ -28,7 +33,7 @@ export default function ProtocolViewer({ protocol, isOpen, onClose, onApplyToCon
   }, 0);
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
+    <Dialog open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden flex flex-col p-0">
         <DialogHeader className="px-6 pt-6 pb-4 border-b bg-gradient-to-r from-indigo-50 to-purple-50">
           <div className="flex items-center gap-3">

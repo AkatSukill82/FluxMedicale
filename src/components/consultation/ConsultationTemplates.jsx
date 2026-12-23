@@ -10,13 +10,10 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { 
   FileText, 
-  Plus, 
-  Star, 
-  StarOff,
+  Plus,
   Trash2, 
   Edit2,
   Copy,
-  Loader2,
   Stethoscope
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -47,8 +44,9 @@ export default function ConsultationTemplates({ isOpen, onClose, onSelectTemplat
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['consultationTemplates'] });
-      toast.success('Template sauvegardé');
-    }
+      toast.success('Modèle enregistré');
+    },
+    onError: () => toast.error('Le modèle n\'a pas pu être enregistré')
   });
 
   const handleSaveTemplate = (template) => {

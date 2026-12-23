@@ -1,4 +1,6 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.6';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { secrets } from 'base44:runtime';
+import { sessionUser } from '../../shared/auth.ts';
 
 /**
  * Authentification à deux facteurs — TOTP (RFC 6238).
@@ -134,7 +136,7 @@ async function verifyTotp(secretB32: string, code: string): Promise<number | nul
 // --- Chiffrement au repos ---------------------------------------------------
 
 async function encryptionKey(): Promise<CryptoKey> {
-  const hex = Deno.env.get('MFA_ENCRYPTION_KEY');
+  const hex = secrets.get('MFA_ENCRYPTION_KEY');
   if (!hex || hex.length !== 64) {
     throw new Error('MFA_ENCRYPTION_KEY absente ou invalide (32 octets hex attendus)');
   }
@@ -192,26 +194,104 @@ async function registerFailure(base44: any, device: Record<string, any>) {
   return failed;
 }
 
+/**
+ * Contrôle un code TOTP ou un code de secours sur le facteur actif, avec les
+ * mêmes protections que la connexion (verrouillage, rejeu, usage unique).
+ * @returns null si le code est accepté, sinon la réponse d'erreur à renvoyer.
+ */
+async function rejectUnlessProven(
+  base44: any, device: Record<string, any>, code: unknown,
+): Promise<Response | null> {
+  if (isLocked(device)) {
+    return Response.json({ error: 'Trop de tentatives. Réessayez plus tard.' }, { status: 429 });
+  }
+  const submitted = String(code || '').trim().toUpperCase();
+  if (!submitted) {
+    return Response.json({ error: 'Code de vérification requis' }, { status: 400 });
+  }
+
+  const patch: Record<string, unknown> = {
+    failed_attempts: 0,
+    locked_until: null,
+    last_used_at: new Date().toISOString(),
+  };
+
+  if (/^\d{6}$/.test(submitted)) {
+    const secret = await decryptSecret(device.totp_secret_encrypted, device.totp_secret_iv);
+    const counter = await verifyTotp(secret, submitted);
+    if (counter !== null && device.last_used_counter && counter <= device.last_used_counter) {
+      return Response.json(
+        { error: 'Code déjà utilisé. Attendez le code suivant.' }, { status: 400 },
+      );
+    }
+    if (counter !== null) {
+      await base44.asServiceRole.entities.MFADevice.update(device.id, {
+        ...patch, last_used_counter: counter,
+      });
+      return null;
+    }
+  } else {
+    const hash = await sha256Hex(submitted);
+    const entries = [...(device.backup_code_hashes || [])];
+    const index = entries.findIndex((e: any) => e.hash === hash && !e.used);
+    if (index !== -1) {
+      entries[index] = { ...entries[index], used: true, used_at: new Date().toISOString() };
+      await base44.asServiceRole.entities.MFADevice.update(device.id, {
+        ...patch, backup_code_hashes: entries,
+      });
+      return null;
+    }
+  }
+
+  await registerFailure(base44, device);
+  return Response.json({ error: 'Code invalide' }, { status: 400 });
+}
+
+/** Révoque les facteurs actifs, sauf éventuellement celui qui vient d'être activé. */
+async function revokeActiveDevices(base44: any, email: string, exceptId?: string) {
+  const devices = await base44.asServiceRole.entities.MFADevice.filter({
+    user_email: email, device_type: 'TOTP', status: 'ACTIVE',
+  });
+  for (const device of devices || []) {
+    if (device.id === exceptId) continue;
+    await base44.asServiceRole.entities.MFADevice.update(device.id, {
+      status: 'REVOKED', is_active: false,
+    });
+  }
+}
+
+/** Reflète l'état sur la fiche utilisateur. Sert à l'affichage, jamais au contrôle. */
+async function reflectOnUser(base44: any, userId: string, enabled: boolean) {
+  try {
+    await base44.asServiceRole.entities.User.update(userId, { mfa_enabled: enabled });
+  } catch (error) {
+    console.error('mfa_enabled non mis à jour:', error?.message);
+  }
+}
+
 async function activeDeviceFor(base44: any, email: string) {
   const devices = await base44.asServiceRole.entities.MFADevice.filter({
     user_email: email,
     device_type: 'TOTP',
     status: 'ACTIVE',
   });
-  return devices?.[0] || null;
+  // Le plus récent fait foi si plusieurs facteurs actifs coexistent.
+  return [...(devices || [])].sort(
+    (a, b) => String(b.enrolled_at || '').localeCompare(String(a.enrolled_at || '')),
+  )[0] || null;
 }
 
 // --- Handler ----------------------------------------------------------------
 
-Deno.serve(async (req) => {
+export default async function (req: Request): Promise<Response> {
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
+    const user = await sessionUser(base44);
     if (!user) {
       return Response.json({ error: 'Non autorisé' }, { status: 401 });
     }
 
-    const { action, code, device_name } = await req.json();
+    const { action, code, current_code, device_name } = await req.json().catch(() => ({}));
 
     // Un utilisateur n'agit que sur son propre facteur : l'e-mail vient de la
     // session, jamais de la charge utile.
@@ -223,6 +303,15 @@ Deno.serve(async (req) => {
        * l'affichage du QR code, et n'est plus jamais réémis ensuite.
        */
       case 'enroll_start': {
+        // Remplacer un facteur actif exige de prouver qu'on le détient encore :
+        // sinon une session volée suffirait à s'approprier la double
+        // authentification.
+        const current = await activeDeviceFor(base44, email);
+        if (current) {
+          const rejected = await rejectUnlessProven(base44, current, current_code);
+          if (rejected) return rejected;
+        }
+
         const secret = base32Encode(crypto.getRandomValues(new Uint8Array(20))); // 160 bits
         const { ciphertext, iv } = await encryptSecret(secret);
 
@@ -288,6 +377,10 @@ Deno.serve(async (req) => {
           last_used_at: new Date().toISOString(),
           backup_code_hashes: hashes,
         });
+
+        // L'ancien appareil ne doit plus ouvrir de session.
+        await revokeActiveDevices(base44, email, device.id);
+        await reflectOnUser(base44, user.id, true);
 
         // Les codes en clair ne sont renvoyés qu'ici : seuls leurs hachages
         // sont conservés.
@@ -366,6 +459,20 @@ Deno.serve(async (req) => {
         return Response.json({ valid: true, remaining_backup_codes: remaining });
       }
 
+      /** Désactive la double authentification. Exige un code valide. */
+      case 'disable': {
+        const device = await activeDeviceFor(base44, email);
+        if (!device) {
+          return Response.json({ error: 'Aucun facteur TOTP actif' }, { status: 404 });
+        }
+        const rejected = await rejectUnlessProven(base44, device, code);
+        if (rejected) return rejected;
+
+        await revokeActiveDevices(base44, email);
+        await reflectOnUser(base44, user.id, false);
+        return Response.json({ disabled: true });
+      }
+
       /** État du facteur, pour l'interface. Ne divulgue jamais le secret. */
       case 'status': {
         const device = await activeDeviceFor(base44, email);
@@ -385,4 +492,4 @@ Deno.serve(async (req) => {
     console.error('MFA error:', error);
     return Response.json({ error: error.message }, { status: 500 });
   }
-});
+}

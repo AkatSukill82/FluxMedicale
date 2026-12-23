@@ -8,8 +8,7 @@ import { Progress } from '@/components/ui/progress';
 import { 
   Send, 
   CheckCircle2, 
-  AlertCircle, 
-  Loader2,
+  AlertCircle,
   FileCheck,
   Shield,
   Wifi
