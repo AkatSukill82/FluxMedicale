@@ -7,7 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 export default function TodayAppointments({ appointments, patients, isLoading }) {
   if (isLoading) {
     return (
-      <Card className="shadow-lg border-0 bg-white/80 backdrop-blur">
+      <Card className="bg-white/80 backdrop-blur">
         <CardHeader className="border-b border-slate-100">
           <CardTitle className="flex items-center gap-2">
             <Calendar className="w-5 h-5 text-blue-600" />
@@ -35,7 +35,7 @@ export default function TodayAppointments({ appointments, patients, isLoading })
   }
 
   return (
-    <Card className="shadow-lg border-0 bg-white/80 backdrop-blur">
+    <Card className="bg-white/80 backdrop-blur">
       <CardHeader className="border-b border-slate-100 pb-4">
         <CardTitle className="flex items-center gap-2 text-slate-900">
           <Calendar className="w-5 h-5 text-blue-600" />
@@ -53,7 +53,7 @@ export default function TodayAppointments({ appointments, patients, isLoading })
               return (
                 <div key={rdv.id} className="flex items-center justify-between p-4 border border-slate-100 rounded-xl hover:border-slate-200 hover:shadow-sm transition-all duration-200">
                   <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 bg-gradient-to-br from-blue-100 to-blue-200 rounded-full flex items-center justify-center">
+                    <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center">
                       <User className="w-6 h-6 text-blue-600" />
                     </div>
                     <div>

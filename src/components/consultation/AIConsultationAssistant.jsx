@@ -160,7 +160,7 @@ IMPORTANT:
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-4xl max-h-[90vh] p-0">
-        <DialogHeader className="px-6 pt-6 pb-4 border-b bg-gradient-to-r from-purple-50 to-indigo-50">
+        <DialogHeader className="px-6 pt-6 pb-4 border-b bg-purple-50">
           <DialogTitle className="flex items-center gap-2 text-xl">
             <Sparkles className="w-6 h-6 text-purple-600" />
             Assistant IA - Génération de Notes
@@ -181,7 +181,7 @@ IMPORTANT:
                   </Badge>
                   {patient.allergies && (
                     <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200">
-                      ⚠️ Allergies: {patient.allergies}
+                      Allergies: {patient.allergies}
                     </Badge>
                   )}
                 </div>

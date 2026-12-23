@@ -147,15 +147,15 @@ export default function GrowthSummaryPanel({ patient, measurements = [] }) {
 
     // Generate clinical interpretation
     const alerts = [];
-    if (weightZone?.severity === 'critical_low') alerts.push('⚠️ Poids très bas pour l\'âge — évaluer un retard staturo-pondéral');
-    if (weightZone?.severity === 'critical_high') alerts.push('⚠️ Poids très élevé pour l\'âge — évaluer risque d\'obésité');
-    if (heightZone?.severity === 'critical_low') alerts.push('⚠️ Taille très basse pour l\'âge — envisager bilan endocrinien');
+    if (weightZone?.severity === 'critical_low') alerts.push('Poids très bas pour l\'âge — évaluer un retard staturo-pondéral');
+    if (weightZone?.severity === 'critical_high') alerts.push('Poids très élevé pour l\'âge — évaluer risque d\'obésité');
+    if (heightZone?.severity === 'critical_low') alerts.push('Taille très basse pour l\'âge — envisager bilan endocrinien');
     if (weightTrend === 'rising' && (weightZone?.severity === 'high' || weightZone?.severity === 'critical_high'))
-      alerts.push('📈 Tendance à la prise de poids excessive — surveillance renforcée');
+      alerts.push('Tendance à la prise de poids excessive — surveillance renforcée');
     if (weightTrend === 'falling' && (weightZone?.severity === 'low' || weightZone?.severity === 'critical_low'))
-      alerts.push('📉 Perte de poids préoccupante — rechercher cause');
+      alerts.push('Perte de poids préoccupante — rechercher cause');
     if (heightTrend === 'falling')
-      alerts.push('📉 Ralentissement de la croissance staturale — à investiguer');
+      alerts.push('Ralentissement de la croissance staturale — à investiguer');
 
     const p50Weight = interpolate(weightPerc.p50, latestAge);
     const p50Height = interpolate(heightPerc.p50, latestAge);
@@ -189,7 +189,7 @@ export default function GrowthSummaryPanel({ patient, measurements = [] }) {
   };
 
   return (
-    <Card className="border-indigo-200 bg-gradient-to-br from-indigo-50/50 to-white">
+    <Card className="border-indigo-200 bg-indigo-50/50">
       <CardContent className="p-4 space-y-4">
         <div className="flex items-center gap-2 mb-1">
           <Activity className="w-4 h-4 text-indigo-600" />
@@ -205,7 +205,7 @@ export default function GrowthSummaryPanel({ patient, measurements = [] }) {
             <div className={`p-3 rounded-lg border ${severityConfig[analysis.weightZone.severity].color}`}>
               <div className="flex items-center gap-2 mb-1">
                 <Scale className="w-4 h-4" />
-                <span className="text-xs font-semibold uppercase">Poids</span>
+                <span className="text-xs font-semibold">Poids</span>
               </div>
               <div className="flex items-baseline gap-2">
                 <span className="text-lg font-bold">{analysis.latest.poids_kg} kg</span>
@@ -226,7 +226,7 @@ export default function GrowthSummaryPanel({ patient, measurements = [] }) {
             <div className={`p-3 rounded-lg border ${severityConfig[analysis.heightZone.severity].color}`}>
               <div className="flex items-center gap-2 mb-1">
                 <Ruler className="w-4 h-4" />
-                <span className="text-xs font-semibold uppercase">Taille</span>
+                <span className="text-xs font-semibold">Taille</span>
               </div>
               <div className="flex items-baseline gap-2">
                 <span className="text-lg font-bold">{analysis.latest.taille_cm} cm</span>
@@ -250,7 +250,7 @@ export default function GrowthSummaryPanel({ patient, measurements = [] }) {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <TrendingUp className="w-4 h-4" />
-                <span className="text-xs font-semibold uppercase">IMC</span>
+                <span className="text-xs font-semibold">IMC</span>
                 <span className="text-lg font-bold ml-2">{analysis.latest.imc}</span>
               </div>
               <Badge variant="secondary" className="text-xs">{analysis.imcAnalysis.status}</Badge>

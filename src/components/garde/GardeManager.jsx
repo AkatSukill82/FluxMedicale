@@ -307,10 +307,10 @@ export default function GardeManager() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">Service de Garde</h1>
-          <p className="text-muted-foreground">Gérez vos gardes et appels</p>
+          <h1 className="text-2xl font-semibold">Service de garde</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Gérez vos gardes et appels</p>
         </div>
         <Button onClick={() => setShowNewGarde(true)} disabled={!currentUser} className="bg-blue-600 hover:bg-blue-700">
           <Plus className="w-4 h-4 mr-2" />
@@ -448,7 +448,7 @@ export default function GardeManager() {
                             ))}
                             {appels > 0 && (
                               <div className="text-[10px] text-muted-foreground">
-                                📞 {appels}
+                                {appels}
                               </div>
                             )}
                           </div>
@@ -492,9 +492,9 @@ export default function GardeManager() {
                             </div>
                           )}
                           <div className="flex items-center gap-3 text-xs">
-                            <span>📞 {garde.nb_appels || 0}</span>
-                            <span>🏠 {garde.nb_visites || 0}</span>
-                            <span>🏥 {garde.nb_consultations || 0}</span>
+                            <span>{garde.nb_appels || 0}</span>
+                            <span>{garde.nb_visites || 0}</span>
+                            <span>{garde.nb_consultations || 0}</span>
                           </div>
                           {garde.appels?.length > 0 && (
                             <div className="mt-2 pt-2 border-t space-y-1">
@@ -654,9 +654,9 @@ export default function GardeManager() {
                             </span>
                           </div>
                           <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                            <span>📞 {garde.nb_appels || 0}</span>
-                            <span>🏠 {garde.nb_visites || 0}</span>
-                            <span>🏥 {garde.nb_consultations || 0}</span>
+                            <span>{garde.nb_appels || 0}</span>
+                            <span>{garde.nb_visites || 0}</span>
+                            <span>{garde.nb_consultations || 0}</span>
                           </div>
                         </div>
                         

@@ -295,7 +295,7 @@ Format JSON:`;
               <Alert className="bg-red-50 border-red-200">
                 <AlertTriangle className="w-4 h-4 text-red-600" />
                 <AlertDescription className="text-red-900">
-                  <strong>⚠️ Drapeaux rouges détectés ({triageResult.red_flags.length}):</strong>
+                  <strong>Drapeaux rouges détectés ({triageResult.red_flags.length}):</strong>
                   <ul className="mt-2 space-y-1 text-sm">
                     {triageResult.red_flags.map((flag, idx) => (
                       <li key={idx}>
@@ -373,7 +373,7 @@ Format JSON:`;
             {/* Disclaimer */}
             <Alert className="bg-amber-50 border-amber-200">
               <AlertDescription className="text-xs text-amber-800">
-                <strong>⚠️ Note:</strong> Ce triage IA est préliminaire. L'évaluation clinique complète du médecin reste essentielle.
+                <strong>Note:</strong> Ce triage IA est préliminaire. L'évaluation clinique complète du médecin reste essentielle.
               </AlertDescription>
             </Alert>
           </CardContent>

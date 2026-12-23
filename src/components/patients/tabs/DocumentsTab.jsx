@@ -201,7 +201,7 @@ export default function DocumentsTab({ patient }) {
         <div className="space-y-3">
           {documents.map(doc => (
             <div key={doc.id} className="space-y-3">
-              <Card className="hover:shadow-md transition-shadow">
+              <Card className="transition-shadow">
                 <CardContent className="p-6">
                   <div className="flex items-start justify-between">
                     <div className="flex items-start gap-4 flex-1">
@@ -313,7 +313,7 @@ export default function DocumentsTab({ patient }) {
 
       {/* Sélecteur de template */}
       {showTemplateSelector && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-6">
+        <div className="fixed inset-0 bg-blue-950/60 z-50 flex items-center justify-center p-6">
           <Card className="w-full max-w-5xl max-h-[90vh] overflow-y-auto">
             <CardHeader>
               <div className="flex items-center justify-between">

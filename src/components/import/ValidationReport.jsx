@@ -106,7 +106,7 @@ export default function ValidationReport({ session, onValidationComplete }) {
   return (
     <div className="space-y-6">
       {/* En-tête de validation */}
-      <Card className="shadow-lg">
+      <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">

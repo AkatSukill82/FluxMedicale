@@ -91,7 +91,7 @@ export default function AnalysisSelector({ selectedAnalyses, onSelectionChange, 
             <div className="space-y-4">
               {categories.map(cat => (
                 <div key={cat}>
-                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">{cat}</p>
+                  <p className="text-xs font-semibold text-muted-foreground mb-2">{cat}</p>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                     {PREDEFINED_ANALYSES.filter(a => a.category === cat).map(analysis => (
                       <label key={analysis.id} className="flex items-start gap-3 p-3 rounded-lg border cursor-pointer hover:bg-slate-50 transition-colors">
@@ -113,7 +113,7 @@ export default function AnalysisSelector({ selectedAnalyses, onSelectionChange, 
               {/* Analyses personnalisées */}
               {customAnalyses.length > 0 && (
                 <div>
-                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Analyses personnalisées</p>
+                  <p className="text-xs font-semibold text-muted-foreground mb-2">Analyses personnalisées</p>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                     {customAnalyses.map(analysis => (
                       <div key={analysis.id} className="flex items-start gap-3 p-3 rounded-lg border">

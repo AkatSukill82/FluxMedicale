@@ -72,10 +72,10 @@ export default function CabinetStats() {
 
   // Appointment status distribution
   const appointmentStats = [
-    { name: 'Planifié', value: appointments.filter(a => a.statut === 'Planifié').length, color: '#3b82f6' },
-    { name: 'Confirmé', value: appointments.filter(a => a.statut === 'Confirmé').length, color: '#10b981' },
-    { name: 'Terminé', value: appointments.filter(a => a.statut === 'Terminé').length, color: '#6366f1' },
-    { name: 'Annulé', value: appointments.filter(a => a.statut === 'Annulé').length, color: '#ef4444' }
+    { name: 'Planifié', value: appointments.filter(a => a.statut === 'Planifié').length, color: '#D29A10' },
+    { name: 'Confirmé', value: appointments.filter(a => a.statut === 'Confirmé').length, color: '#2D844F' },
+    { name: 'Terminé', value: appointments.filter(a => a.statut === 'Terminé').length, color: '#0D5C6E' },
+    { name: 'Annulé', value: appointments.filter(a => a.statut === 'Annulé').length, color: '#CB4035' }
   ];
 
   const avgConsultsPerDay = (thisMonthConsults.length / new Date().getDate()).toFixed(1);
@@ -150,7 +150,7 @@ export default function CabinetStats() {
                 <XAxis dataKey="date" />
                 <YAxis />
                 <Tooltip />
-                <Bar dataKey="consultations" fill="#3b82f6" />
+                <Bar dataKey="consultations" fill="#0D5C6E" />
               </BarChart>
             </ResponsiveContainer>
           </CardContent>
@@ -170,7 +170,7 @@ export default function CabinetStats() {
                   labelLine={false}
                   label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}
                   outerRadius={80}
-                  fill="#8884d8"
+                  fill="#0D5C6E"
                   dataKey="value"
                 >
                   {appointmentStats.map((entry, index) => (

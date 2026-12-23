@@ -129,7 +129,7 @@ export default function ConsultationTemplates({ isOpen, onClose, onSelectTemplat
 
                 return (
                   <div key={category}>
-                    <h3 className="text-sm font-semibold text-muted-foreground uppercase mb-3">
+                    <h3 className="text-sm font-semibold text-muted-foreground mb-3">
                       {category}
                     </h3>
                     <div className="grid grid-cols-2 gap-3">
@@ -301,7 +301,7 @@ function TemplateEditor({ template, onSave, onCancel }) {
       </div>
 
       <p className="text-xs text-muted-foreground">
-        💡 Utilisez [nom_variable] pour créer des champs à remplir (ex: [température], [poids])
+        Utilisez [nom_variable] pour créer des champs à remplir (ex: [température], [poids])
       </p>
 
       <div className="flex justify-end gap-3 pt-4 border-t">

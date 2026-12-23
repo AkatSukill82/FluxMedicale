@@ -398,7 +398,7 @@ function DocumentGridCard({ document, consultationLabel, onPreview, onDownload, 
   const TypeIcon = typeConfig.icon;
 
   return (
-    <Card className="group hover:shadow-md transition-shadow cursor-pointer" onClick={onPreview}>
+    <Card className="group transition-shadow cursor-pointer" onClick={onPreview}>
       <div className="aspect-square relative bg-slate-100 rounded-t-lg overflow-hidden">
         {isImageFile(document.file_type) ? (
           <img

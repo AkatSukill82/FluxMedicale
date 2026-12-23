@@ -7,9 +7,9 @@ import {
   PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar
 } from 'recharts';
 
-const GENDER_COLORS = ['#3b82f6', '#ec4899', '#8b5cf6'];
-const AGE_COLORS = ['#06b6d4', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6'];
-const INSURANCE_COLORS = ['#10b981', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#ec4899', '#64748b'];
+const GENDER_COLORS = ['#0D5C6E', '#977AAE', '#624579'];
+const AGE_COLORS = ['#4295A9', '#0D5C6E', '#D29A10', '#CB4035', '#624579'];
+const INSURANCE_COLORS = ['#2D844F', '#0D5C6E', '#D29A10', '#CB4035', '#624579', '#4295A9', '#977AAE', '#566A72'];
 
 export default function PopulationStats({ stats, medicalStats }) {
   if (!stats) return null;
@@ -137,7 +137,7 @@ export default function PopulationStats({ stats, medicalStats }) {
                     <PolarGrid />
                     <PolarAngleAxis dataKey="name" fontSize={11} />
                     <PolarRadiusAxis domain={[0, 100]} fontSize={10} />
-                    <Radar name="Couverture %" dataKey="couverture" stroke="#3b82f6" fill="#3b82f6" fillOpacity={0.3} />
+                    <Radar name="Couverture %" dataKey="couverture" stroke="#0D5C6E" fill="#0D5C6E" fillOpacity={0.3} />
                     <Tooltip formatter={v => `${v}%`} />
                   </RadarChart>
                 </ResponsiveContainer>

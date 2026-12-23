@@ -84,11 +84,10 @@ export default function ChatInterne() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-bold flex items-center gap-2">
-          <MessageCircle className="w-7 h-7" />
+        <h1 className="text-2xl font-semibold">
           Chat interne
         </h1>
-        <p className="text-muted-foreground">Messagerie temps réel entre praticiens du cabinet</p>
+        <p className="mt-1 text-sm text-muted-foreground">Messagerie temps réel entre praticiens du cabinet</p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 h-[calc(100vh-16rem)]">

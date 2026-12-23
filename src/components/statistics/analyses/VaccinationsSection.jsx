@@ -9,7 +9,7 @@ import { Syringe, TrendingUp } from 'lucide-react';
 import { format, startOfMonth, subMonths } from 'date-fns';
 import { fr } from 'date-fns/locale';
 
-const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#06b6d4', '#84cc16'];
+const COLORS = ['#0D5C6E', '#2D844F', '#D29A10', '#CB4035', '#624579', '#977AAE', '#4295A9', '#79BD91'];
 
 const VACC_TYPE_LABELS = {
   'COVID': 'COVID-19', 'GRIPPE': 'Grippe', 'TETANOS': 'Tétanos/dTpa',
@@ -110,7 +110,7 @@ export default function VaccinationsSection({ vaccinations, patients, showCovera
                   <XAxis dataKey="name" fontSize={10} />
                   <YAxis fontSize={12} />
                   <Tooltip />
-                  <Bar dataKey="value" name="Vaccinations" fill="#10b981" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="value" name="Vaccinations" fill="#2D844F" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             ) : (

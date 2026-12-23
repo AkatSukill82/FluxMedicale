@@ -86,7 +86,7 @@ export default function MyHealthSyncPanel({ patient }) {
       </CardHeader>
       <CardContent>
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="grid grid-cols-2 mb-4">
+          <TabsList className="mb-4">
             <TabsTrigger value="import">
               <Download className="w-4 h-4 mr-2" />
               Importer

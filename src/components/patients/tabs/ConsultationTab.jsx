@@ -79,7 +79,7 @@ export default function ConsultationTab({ patient }) {
 
   return (
     <div className="space-y-6">
-      {/* Bouton Nouvelle Consultation en haut */}
+      {/* Bouton Nouvelle consultation en haut */}
       {canCreate && (
         <div className="flex justify-end">
           <Button onClick={() => setIsFormOpen(true)} size="lg" className="gap-2">

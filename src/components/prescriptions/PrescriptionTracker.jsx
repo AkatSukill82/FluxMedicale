@@ -395,7 +395,7 @@ function PrescriptionCard({ prescription, onEdit, onDuplicate }) {
   const isValidDate = prescriptionDate && !isNaN(prescriptionDate.getTime());
 
   return (
-    <Card className="hover:shadow-md transition-shadow">
+    <Card className="transition-shadow">
       <CardContent className="p-4">
         <div className="flex items-start justify-between">
           <div className="flex-1">

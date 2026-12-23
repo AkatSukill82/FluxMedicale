@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { GraduationCap, Plus, Award, Target, Clock, Loader2 } from 'lucide-react';
+import { Plus, Award, Target, Clock, Loader2 } from 'lucide-react';
 import FormationCreditsList from '@/components/formation/FormationCreditsList';
 import FormationDialog from '@/components/formation/FormationDialog';
 
@@ -67,11 +67,10 @@ export default function FormationContinue() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2">
-            <GraduationCap className="w-7 h-7" />
+          <h1 className="text-2xl font-semibold">
             Formation Continue
           </h1>
-          <p className="text-muted-foreground">Suivi des crédits d'accréditation INAMI</p>
+          <p className="mt-1 text-sm text-muted-foreground">Suivi des crédits d'accréditation INAMI</p>
         </div>
         <div className="flex gap-2">
           <Select value={selectedYear} onValueChange={setSelectedYear}>

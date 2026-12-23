@@ -74,9 +74,9 @@ export default function KPIDashboard({ analytics, isLoading }) {
     .slice(-14);
 
   const appointmentStatusData = [
-    { name: 'Complétés', value: analytics.completedAppointments, color: '#10b981' },
-    { name: 'Annulés', value: analytics.cancelledAppointments, color: '#ef4444' },
-    { name: 'En attente', value: analytics.totalAppointments - analytics.completedAppointments - analytics.cancelledAppointments, color: '#f59e0b' }
+    { name: 'Complétés', value: analytics.completedAppointments, color: '#2D844F' },
+    { name: 'Annulés', value: analytics.cancelledAppointments, color: '#CB4035' },
+    { name: 'En attente', value: analytics.totalAppointments - analytics.completedAppointments - analytics.cancelledAppointments, color: '#D29A10' }
   ];
 
   return (
@@ -116,7 +116,7 @@ export default function KPIDashboard({ analytics, isLoading }) {
                 <YAxis />
                 <Tooltip formatter={(value) => `${value.toFixed(2)}€`} />
                 <Legend />
-                <Line type="monotone" dataKey="montant" stroke="#3b82f6" strokeWidth={2} name="Montant" />
+                <Line type="monotone" dataKey="montant" stroke="#0D5C6E" strokeWidth={2} name="Montant" />
               </LineChart>
             </ResponsiveContainer>
           </CardContent>
@@ -134,7 +134,7 @@ export default function KPIDashboard({ analytics, isLoading }) {
                   labelLine={false}
                   label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
                   outerRadius={100}
-                  fill="#8884d8"
+                  fill="#0D5C6E"
                   dataKey="value"
                 >
                   {appointmentStatusData.map((entry, index) => (

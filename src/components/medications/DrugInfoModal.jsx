@@ -137,7 +137,7 @@ export default function DrugInfoModal({ drug, open, onClose }) {
           </p>
 
           <Tabs value={activeTab} onValueChange={setActiveTab}>
-            <TabsList className="grid w-full grid-cols-3">
+            <TabsList>
               <TabsTrigger value="info">Informations</TabsTrigger>
               <TabsTrigger value="posologie">Posologie</TabsTrigger>
               <TabsTrigger value="precautions">Précautions</TabsTrigger>

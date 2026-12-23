@@ -6,7 +6,7 @@ import {
 } from 'recharts';
 import { Heart } from 'lucide-react';
 
-const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#06b6d4', '#84cc16'];
+const COLORS = ['#0D5C6E', '#2D844F', '#D29A10', '#CB4035', '#624579', '#977AAE', '#4295A9', '#79BD91'];
 
 const TYPE_LABELS = {
   'maladie_chronique': 'Maladies chroniques', 'maladie_passee': 'Maladies passées',

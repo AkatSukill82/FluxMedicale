@@ -14,7 +14,7 @@ const ageDe = (patient) => {
   return Number.isNaN(age) || age < 0 ? null : age;
 };
 
-const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#06b6d4', '#84cc16'];
+const COLORS = ['#0D5C6E', '#2D844F', '#D29A10', '#CB4035', '#624579', '#977AAE', '#4295A9', '#79BD91'];
 
 export default function DemographySection({ patients }) {
 
@@ -39,9 +39,9 @@ export default function DemographySection({ patients }) {
       else counts.other++;
     });
     return [
-      { name: 'Hommes', value: counts.male, fill: '#3b82f6' },
-      { name: 'Femmes', value: counts.female, fill: '#ec4899' },
-      ...(counts.other > 0 ? [{ name: 'Autre', value: counts.other, fill: '#94a3b8' }] : [])
+      { name: 'Hommes', value: counts.male, fill: '#0D5C6E' },
+      { name: 'Femmes', value: counts.female, fill: '#977AAE' },
+      ...(counts.other > 0 ? [{ name: 'Autre', value: counts.other, fill: '#768A92' }] : [])
     ];
   }, [patients]);
 
@@ -62,10 +62,10 @@ export default function DemographySection({ patients }) {
         <Badge variant="outline" className="text-sm py-1 px-3">
           Âge moyen : {avgAge === null ? 'inconnu' : `${avgAge} ans`}
         </Badge>
-        <Badge variant="outline" className="text-sm py-1 px-3" style={{ color: '#3b82f6' }}>
+        <Badge variant="outline" className="text-sm py-1 px-3" style={{ color: '#0D5C6E' }}>
           ♂ {genderDistribution.find(g => g.name === 'Hommes')?.value || 0}
         </Badge>
-        <Badge variant="outline" className="text-sm py-1 px-3" style={{ color: '#ec4899' }}>
+        <Badge variant="outline" className="text-sm py-1 px-3" style={{ color: '#977AAE' }}>
           ♀ {genderDistribution.find(g => g.name === 'Femmes')?.value || 0}
         </Badge>
       </div>
@@ -87,8 +87,8 @@ export default function DemographySection({ patients }) {
                 <YAxis fontSize={12} />
                 <Tooltip />
                 <Legend />
-                <Bar dataKey="hommes" name="Hommes" fill="#3b82f6" radius={[4, 4, 0, 0]} stackId="stack" />
-                <Bar dataKey="femmes" name="Femmes" fill="#ec4899" radius={[4, 4, 0, 0]} stackId="stack" />
+                <Bar dataKey="hommes" name="Hommes" fill="#0D5C6E" radius={[4, 4, 0, 0]} stackId="stack" />
+                <Bar dataKey="femmes" name="Femmes" fill="#977AAE" radius={[4, 4, 0, 0]} stackId="stack" />
               </BarChart>
             </ResponsiveContainer>
           </CardContent>

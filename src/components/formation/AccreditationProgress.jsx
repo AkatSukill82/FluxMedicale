@@ -11,7 +11,7 @@ const categoryLabels = {
   elearning: 'E-Learning', seminaire: 'Séminaire', glem: 'GLEM', autre: 'Autre'
 };
 
-const COLORS = ['#3b82f6', '#8b5cf6', '#10b981', '#f59e0b', '#ef4444', '#06b6d4', '#64748b'];
+const COLORS = ['#0D5C6E', '#624579', '#2D844F', '#D29A10', '#CB4035', '#4295A9', '#566A72'];
 
 export default function AccreditationProgress({ formations, currentYear, cpTarget, eaTarget, detailed }) {
   const yearFormations = formations.filter(f => f.period_year === currentYear && f.status === 'completee');
@@ -107,8 +107,8 @@ export default function AccreditationProgress({ formations, currentYear, cpTarge
                 <XAxis dataKey="month" tick={{ fontSize: 11 }} />
                 <YAxis tick={{ fontSize: 11 }} />
                 <Tooltip />
-                <Bar dataKey="cp" fill="#3b82f6" name="CP" radius={[4,4,0,0]} />
-                <Bar dataKey="ea" fill="#8b5cf6" name="EA" radius={[4,4,0,0]} />
+                <Bar dataKey="cp" fill="#0D5C6E" name="CP" radius={[4,4,0,0]} />
+                <Bar dataKey="ea" fill="#624579" name="EA" radius={[4,4,0,0]} />
               </BarChart>
             </ResponsiveContainer>
           </CardContent>
@@ -150,8 +150,8 @@ export default function AccreditationProgress({ formations, currentYear, cpTarge
                 <XAxis dataKey="year" />
                 <YAxis />
                 <Tooltip />
-                <Bar dataKey="cp" fill="#3b82f6" name="CP" radius={[4,4,0,0]} />
-                <Bar dataKey="ea" fill="#8b5cf6" name="EA" radius={[4,4,0,0]} />
+                <Bar dataKey="cp" fill="#0D5C6E" name="CP" radius={[4,4,0,0]} />
+                <Bar dataKey="ea" fill="#624579" name="EA" radius={[4,4,0,0]} />
               </BarChart>
             </ResponsiveContainer>
           </CardContent>

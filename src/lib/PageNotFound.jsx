@@ -11,7 +11,7 @@ export default function PageNotFound() {
         <p className="text-7xl font-light text-muted-foreground/50">404</p>
         <div className="space-y-2">
           <h1 className="text-2xl font-medium">Page introuvable</h1>
-          <p className="text-muted-foreground">
+          <p className="mt-1 text-sm text-muted-foreground">
             La page «&nbsp;<span className="font-medium break-all">{pageName}</span>&nbsp;»
             n&apos;existe pas ou a été déplacée.
           </p>

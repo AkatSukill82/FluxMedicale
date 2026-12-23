@@ -30,7 +30,7 @@ function GaugeCard({ title, value, total, icon: Icon, color, description }) {
               <span className="text-sm text-muted-foreground">/ {total}</span>
             </div>
           </div>
-          <span className="text-2xl font-bold" style={{ color: pct > 70 ? '#10b981' : pct > 40 ? '#f59e0b' : '#ef4444' }}>
+          <span className="text-2xl font-bold" style={{ color: pct > 70 ? '#2D844F' : pct > 40 ? '#D29A10' : '#CB4035' }}>
             {pct}%
           </span>
         </div>

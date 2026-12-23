@@ -188,13 +188,12 @@ export default function AITasksDashboard() {
   return (
     <div className="p-6 space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2">
-            <Brain className="w-7 h-7 text-purple-600" />
+          <h1 className="text-2xl font-semibold">
             Assistant IA - Tâches administratives
           </h1>
-          <p className="text-muted-foreground">Suggestions automatiques et génération de documents</p>
+          <p className="mt-1 text-sm text-muted-foreground">Suggestions automatiques et génération de documents</p>
         </div>
         <Button onClick={analyzeAndSuggest} disabled={isAnalyzing}>
           {isAnalyzing ? (

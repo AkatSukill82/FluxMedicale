@@ -48,7 +48,7 @@ export default function ConsultationTemplateEditorPage({ template, onSave, onCan
           <ArrowLeft className="w-5 h-5" />
         </Button>
         <div>
-          <h1 className="text-xl font-bold">
+          <h1 className="text-2xl font-semibold">
             {template ? 'Modifier le modèle' : 'Nouveau modèle de consultation'}
           </h1>
           <p className="text-sm text-muted-foreground">

@@ -81,12 +81,12 @@ export default function FollowUpDashboard({ patient = null }) {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">
+          <h1 className="text-2xl font-semibold">
             {patient ? `Suivi de ${getPatientName(patient)}` : 'Suivi des patients'}
           </h1>
-          <p className="text-muted-foreground">Plans de traitement et progression</p>
+          <p className="mt-1 text-sm text-muted-foreground">Plans de traitement et progression</p>
         </div>
         {canEdit && (
           <Button onClick={() => setShowCreatePlan(true)}>

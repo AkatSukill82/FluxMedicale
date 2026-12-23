@@ -1,13 +1,13 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
-import { AlertTriangle, Heart, Loader2, FlaskConical, Syringe } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
-import { useNavigate } from 'react-router-dom';
+import { AlertTriangle, FlaskConical, Syringe } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { cn } from '@/lib/utils';
 import { createPageUrl } from '@/utils';
 import { differenceInCalendarDays, format } from 'date-fns';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { getPatientDisplayName, parseLocalDate } from '../../agenda/agendaUtils';
+import WidgetCard from '../WidgetCard';
 
 // Jours calendaires jusqu'à la prochaine dose, ou null si la date est inexploitable.
 const joursAvant = (valeur) => {
@@ -16,9 +16,7 @@ const joursAvant = (valeur) => {
 };
 
 export default function PatientAlertsWidget() {
-  const navigate = useNavigate();
-
-  const { data: allergies = [], isLoading: loadingAllergies } = useQuery({
+  const { data: allergies = [], isLoading: loadingAllergies, isError: allergiesError, refetch: refetchAllergies } = useQuery({
     queryKey: ['active-allergies'],
     queryFn: async () => {
       // Pas de limite avant le tri par gravité : une allergie vitale ancienne serait ignorée.
@@ -27,7 +25,7 @@ export default function PatientAlertsWidget() {
     }
   });
 
-  const { data: vaccinations = [], isLoading: loadingVaccinations } = useQuery({
+  const { data: vaccinations = [], isLoading: loadingVaccinations, isError: vaccinationsError, refetch: refetchVaccinations } = useQuery({
     queryKey: ['vaccination-alerts'],
     queryFn: async () => {
       const all = await base44.entities.Vaccination.list('-vaccination_date');
@@ -43,7 +41,7 @@ export default function PatientAlertsWidget() {
     }
   });
 
-  const { data: criticalLabs = [], isLoading: loadingLabs } = useQuery({
+  const { data: criticalLabs = [], isLoading: loadingLabs, isError: labsError, refetch: refetchLabs } = useQuery({
     queryKey: ['critical-lab-results'],
     queryFn: async () => {
       const results = await base44.entities.LabResult.list('-result_date', 500);
@@ -57,24 +55,8 @@ export default function PatientAlertsWidget() {
   });
 
   const isLoading = loadingAllergies || loadingVaccinations || loadingLabs;
-
-  if (isLoading) {
-    return (
-      <Card className="shadow-sm">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base flex items-center gap-2">
-            <AlertTriangle className="w-5 h-5 text-orange-500" />
-            Alertes patients
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="flex items-center justify-center py-8">
-            <Loader2 className="w-6 h-6 animate-spin text-slate-400" />
-          </div>
-        </CardContent>
-      </Card>
-    );
-  }
+  // Une source en échec ne doit pas passer pour « aucune alerte ».
+  const isError = allergiesError || vaccinationsError || labsError;
 
   const getPatientName = (patientId) =>
     getPatientDisplayName(patients.find(p => p.id === patientId)) || 'Patient inconnu';
@@ -158,7 +140,7 @@ export default function PatientAlertsWidget() {
       patient_id: a.patient_id,
       message: `Allergie sévère : ${a.allergen}`,
       detail: a.reaction || '',
-      icon: <Heart className="w-4 h-4" />,
+      icon: <AlertTriangle className="w-4 h-4" />,
       date: a.created_date
     });
   });
@@ -166,88 +148,34 @@ export default function PatientAlertsWidget() {
   // Sort by priority
   alerts.sort((a, b) => a.priority - b.priority);
   const displayAlerts = alerts.slice(0, 8);
-
-  const severityStyles = {
-    CRITICAL: { bg: 'bg-red-50 hover:bg-red-100', icon: 'bg-red-200 text-red-700', badge: 'bg-red-600' },
-    LIFE_THREATENING: { bg: 'bg-red-50 hover:bg-red-100', icon: 'bg-red-200 text-red-700', badge: 'bg-red-600' },
-    HIGH: { bg: 'bg-orange-50 hover:bg-orange-100', icon: 'bg-orange-200 text-orange-700', badge: 'bg-orange-500' },
-    SEVERE: { bg: 'bg-orange-50 hover:bg-orange-100', icon: 'bg-orange-200 text-orange-700', badge: 'bg-orange-500' },
-    MODERATE: { bg: 'bg-yellow-50 hover:bg-yellow-100', icon: 'bg-yellow-200 text-yellow-700', badge: 'bg-yellow-500' },
-  };
-
-
-  const overdueCount = alerts.filter(a => a.type === 'vaccination_overdue').length;
-  const labCount = alerts.filter(a => a.type === 'lab_critical' || a.type === 'lab_abnormal').length;
+  const isUrgent = (alert) => ['CRITICAL', 'LIFE_THREATENING'].includes(alert.severity);
 
   return (
-    <Card className="shadow-sm">
-      <CardHeader className="pb-3">
-        <div className="flex items-center justify-between">
-          <CardTitle className="text-base flex items-center gap-2">
-            <AlertTriangle className="w-5 h-5 text-orange-500" />
-            Alertes patients
-          </CardTitle>
-          {alerts.length > 0 && (
-            <Badge variant="destructive" className="text-xs">
-              {alerts.length}
-            </Badge>
-          )}
-        </div>
-        {alerts.length > 0 && (
-          <div className="flex gap-2 flex-wrap mt-1">
-            {labCount > 0 && (
-              <Badge variant="outline" className="text-xs gap-1 text-red-700 border-red-200 bg-red-50">
-                <FlaskConical className="w-3 h-3" /> {labCount} labo
-              </Badge>
-            )}
-            {overdueCount > 0 && (
-              <Badge variant="outline" className="text-xs gap-1 text-orange-700 border-orange-200 bg-orange-50">
-                <Syringe className="w-3 h-3" /> {overdueCount} vaccin(s) en retard
-              </Badge>
-            )}
-          </div>
-        )}
-      </CardHeader>
-      <CardContent>
-        {displayAlerts.length === 0 ? (
-          <div className="text-center py-6 text-slate-500">
-            <AlertTriangle className="w-10 h-10 mx-auto mb-2 opacity-20" />
-            <p className="text-sm">Aucune alerte patient</p>
-            <p className="text-xs text-slate-400 mt-1">Tout est en ordre</p>
-          </div>
-        ) : (
-          <div className="space-y-2">
-            {displayAlerts.map((alert, idx) => {
-              const style = severityStyles[alert.severity] || severityStyles.MODERATE;
-              return (
-                <button
-                  type="button"
-                  key={idx}
-                  onClick={() => {
-                    // Les resultats de laboratoire se consultent dans le
-                    // dossier du patient concerne.
-                    navigate(createPageUrl(`Patients?patient=${alert.patient_id}`));
-                  }}
-                  className={`w-full text-left flex items-center gap-3 p-3 rounded-lg cursor-pointer transition-colors ${style.bg}`}
-                >
-                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${style.icon}`}>
-                    {alert.icon}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-slate-900 truncate">
-                      {getPatientName(alert.patient_id)}
-                    </p>
-                    <p className="text-xs text-slate-700 truncate">{alert.message}</p>
-                    {alert.detail && (
-                      <p className="text-xs text-slate-500 truncate">{alert.detail}</p>
-                    )}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </CardContent>
-    </Card>
+    <WidgetCard
+      title="Alertes patients"
+      aside={alerts.length > displayAlerts.length ? `${displayAlerts.length} sur ${alerts.length}` : alerts.length || null}
+      isLoading={isLoading}
+      isError={isError}
+      onRetry={() => { refetchAllergies(); refetchVaccinations(); refetchLabs(); }}
+      empty={alerts.length === 0 && 'Aucune alerte : pas de résultat critique, de vaccin en retard ni d\'allergie sévère.'}
+    >
+      <ul className="divide-y">
+        {displayAlerts.map((alert, idx) => (
+          <li key={idx}>
+            <Link
+              to={createPageUrl(`Patients?patient=${alert.patient_id}`)}
+              className="flex gap-3 px-5 py-3 transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+            >
+              <span className={cn('mt-0.5', isUrgent(alert) ? 'text-red-600' : 'text-muted-foreground')}>{alert.icon}</span>
+              <span className="min-w-0">
+                <span className="block truncate font-medium">{getPatientName(alert.patient_id)}</span>
+                <span className={cn('block text-sm', isUrgent(alert) && 'text-red-700')}>{alert.message}</span>
+                {alert.detail && <span className="block truncate text-sm text-muted-foreground">{alert.detail}</span>}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </WidgetCard>
   );
 }

@@ -30,11 +30,10 @@ export default function SignatureElectronique() {
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold flex items-center gap-3">
-            <PenTool className="w-8 h-8 text-indigo-600" />
+          <h1 className="text-2xl font-semibold">
             Signature Électronique
           </h1>
-          <p className="text-muted-foreground">
+          <p className="mt-1 text-sm text-muted-foreground">
             Signez vos documents médicaux avec eID ou itsme® — valeur légale
           </p>
         </div>

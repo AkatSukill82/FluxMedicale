@@ -5,6 +5,14 @@ const I18nContext = createContext();
 
 const translations = {
   fr: {
+    'nav.group.care': 'Soins',
+    'nav.group.management': 'Gestion',
+    'nav.group.practice': 'Cabinet',
+    'nav.open': 'Ouvrir le menu',
+    'nav.collapse': 'Replier le menu',
+    'nav.expand': 'Déplier le menu',
+    'nav.logout': 'Se déconnecter',
+    'common.admin': 'Administrateur',
     'common.status': 'Statut',
     'dashboard.welcome': 'Bienvenue, Dr. {{name}}',
     'dashboard.searchPatient': 'Rechercher un patient par nom, NISS...',
@@ -208,7 +216,7 @@ const translations = {
     'consultation.clinicalExam': 'Examen clinique',
     'consultation.diagnostic': 'Diagnostic',
     'consultation.prescriptions': 'Prescriptions',
-    'consultation.new': 'Nouvelle Consultation',
+    'consultation.new': 'Nouvelle consultation',
     'consultation.none': 'Aucune consultation enregistrée pour ce patient.',
     'consultation.general': 'Consultation générale',
     'consultation.dateUnavailable': 'Date non disponible',
@@ -515,6 +523,14 @@ const translations = {
     'billing.overdue': 'Échues',
   },
   en: {
+    'nav.group.care': 'Care',
+    'nav.group.management': 'Management',
+    'nav.group.practice': 'Practice',
+    'nav.open': 'Open menu',
+    'nav.collapse': 'Collapse menu',
+    'nav.expand': 'Expand menu',
+    'nav.logout': 'Log out',
+    'common.admin': 'Administrator',
     'common.status': 'Status',
     'dashboard.welcome': 'Welcome, Dr. {{name}}',
     'dashboard.searchPatient': 'Search for a patient by name, SSIN...',
@@ -1031,6 +1047,14 @@ const translations = {
     'billing.overdue': 'Overdue',
   },
   nl: {
+    'nav.group.care': 'Zorg',
+    'nav.group.management': 'Beheer',
+    'nav.group.practice': 'Praktijk',
+    'nav.open': 'Menu openen',
+    'nav.collapse': 'Menu inklappen',
+    'nav.expand': 'Menu uitklappen',
+    'nav.logout': 'Afmelden',
+    'common.admin': 'Beheerder',
     // Dashboard
     'dashboard.welcome': 'Welkom, Dr. {{name}}',
     'dashboard.searchPatient': 'Zoek een patiënt op naam, INSZ...',

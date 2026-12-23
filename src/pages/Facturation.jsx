@@ -63,11 +63,11 @@ export default function FacturationPage() {
   const errorCount = invoices.filter(isInsuranceError).length;
 
   return (
-    <div className="space-y-4 p-6">
+    <div className="mx-auto max-w-7xl space-y-6 p-4 lg:p-8">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">{t('billing.invoicing')}</h1>
+          <h1 className="text-2xl font-semibold">{t('billing.invoicing')}</h1>
           <p className="text-sm text-slate-500 mt-0.5">{t('billing.management')}</p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -104,27 +104,27 @@ export default function FacturationPage() {
 
       {/* Main tabs */}
       <Tabs defaultValue="pending">
-        <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1">
+        <TabsList>
           <TabsTrigger value="pending" className="relative">
-            ⏳ {t('billing.pendingTab')}
+            {t('billing.pendingTab')}
             {pendingCount > 0 && (
               <Badge className="ml-1.5 bg-blue-500 text-white text-[10px] px-1.5 py-0">{pendingCount}</Badge>
             )}
           </TabsTrigger>
           <TabsTrigger value="errors" className="relative">
-            ❌ {t('billing.errorsTab')}
+            {t('billing.errorsTab')}
             {errorCount > 0 && (
               <Badge className="ml-1.5 bg-red-500 text-white text-[10px] px-1.5 py-0">{errorCount}</Badge>
             )}
           </TabsTrigger>
-          <TabsTrigger value="batches">📦 {t('billing.sentBatches')}</TabsTrigger>
-          <TabsTrigger value="search">🔍 {t('billing.searchTab')}</TabsTrigger>
-          <TabsTrigger value="dashboard">📊 {t('billing.revenue')}</TabsTrigger>
-          <TabsTrigger value="payments">💳 {t('billing.paymentsTab')}</TabsTrigger>
-          <TabsTrigger value="tierspayant">🤝 Tiers payant</TabsTrigger>
-          <TabsTrigger value="mycarenet">🔗 MyCareNet</TabsTrigger>
-          {canExport && <TabsTrigger value="comptable">📗 Export comptable</TabsTrigger>}
-          {canCreate && <TabsTrigger value="settings">⚙️ {t('billing.config')}</TabsTrigger>}
+          <TabsTrigger value="batches">{t('billing.sentBatches')}</TabsTrigger>
+          <TabsTrigger value="search">{t('billing.searchTab')}</TabsTrigger>
+          <TabsTrigger value="dashboard">{t('billing.revenue')}</TabsTrigger>
+          <TabsTrigger value="payments">{t('billing.paymentsTab')}</TabsTrigger>
+          <TabsTrigger value="tierspayant">Tiers payant</TabsTrigger>
+          <TabsTrigger value="mycarenet">MyCareNet</TabsTrigger>
+          {canExport && <TabsTrigger value="comptable">Export comptable</TabsTrigger>}
+          {canCreate && <TabsTrigger value="settings">{t('billing.config')}</TabsTrigger>}
         </TabsList>
 
         <TabsContent value="pending" className="mt-4">
@@ -168,9 +168,9 @@ export default function FacturationPage() {
         {canCreate && <TabsContent value="settings" className="mt-4">
           <Tabs defaultValue="tarifs">
             <TabsList>
-              <TabsTrigger value="tarifs">🏷️ {t('billing.tariffs')}</TabsTrigger>
-              <TabsTrigger value="recurring">🔄 {t('billing.recurring')}</TabsTrigger>
-              <TabsTrigger value="reminders">⏰ {t('billing.reminders')}</TabsTrigger>
+              <TabsTrigger value="tarifs">{t('billing.tariffs')}</TabsTrigger>
+              <TabsTrigger value="recurring">{t('billing.recurring')}</TabsTrigger>
+              <TabsTrigger value="reminders">{t('billing.reminders')}</TabsTrigger>
             </TabsList>
             <TabsContent value="tarifs"><TarifManager /></TabsContent>
             <TabsContent value="recurring"><RecurringInvoiceManager /></TabsContent>

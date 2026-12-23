@@ -96,10 +96,10 @@ export default function RevenueOverview() {
 
       // Répartition par statut de paiement : chaque facture n'est comptée qu'une fois
       const statusData = [
-        { name: t('billing.paidLabel'), value: periodInvoices.filter(inv => !isUnpaid(inv)).length, color: '#22c55e' },
-        { name: t('billing.partialLabel'), value: pendingInvoices.filter(inv => getCollected(inv) > 0).length, color: '#f59e0b' },
-        { name: t('billing.pending'), value: pendingInvoices.filter(inv => getCollected(inv) === 0).length, color: '#3b82f6' },
-        { name: t('billing.overdueLabel'), value: overdueInvoices.length, color: '#ef4444' },
+        { name: t('billing.paidLabel'), value: periodInvoices.filter(inv => !isUnpaid(inv)).length, color: '#2D844F' },
+        { name: t('billing.partialLabel'), value: pendingInvoices.filter(inv => getCollected(inv) > 0).length, color: '#D29A10' },
+        { name: t('billing.pending'), value: pendingInvoices.filter(inv => getCollected(inv) === 0).length, color: '#0D5C6E' },
+        { name: t('billing.overdueLabel'), value: overdueInvoices.length, color: '#CB4035' },
       ].filter(s => s.value > 0);
 
       // Répartition par type
@@ -270,16 +270,16 @@ export default function RevenueOverview() {
                   type="monotone" 
                   dataKey="billed" 
                   name={t('billing.billed')}
-                  stroke="#3b82f6" 
-                  fill="#3b82f6" 
+                  stroke="#0D5C6E" 
+                  fill="#0D5C6E" 
                   fillOpacity={0.2}
                 />
                 <Area 
                   type="monotone" 
                   dataKey="collected" 
                   name={t('billing.collected')}
-                  stroke="#22c55e" 
-                  fill="#22c55e" 
+                  stroke="#2D844F" 
+                  fill="#2D844F" 
                   fillOpacity={0.2}
                 />
               </AreaChart>
@@ -343,7 +343,7 @@ export default function RevenueOverview() {
                 <XAxis type="number" />
                 <YAxis type="category" dataKey="name" />
                 <Tooltip formatter={(value) => [`${value.toFixed(2)} €`]} />
-                <Bar dataKey="value" fill="#3b82f6" />
+                <Bar dataKey="value" fill="#0D5C6E" />
               </BarChart>
             </ResponsiveContainer>
           </CardContent>

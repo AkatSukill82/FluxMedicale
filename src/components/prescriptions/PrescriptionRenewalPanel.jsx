@@ -221,7 +221,7 @@ export default function PrescriptionRenewalPanel({ patient }) {
         )}
 
         <Tabs defaultValue="to-renew">
-          <TabsList className="grid w-full grid-cols-3">
+          <TabsList>
             <TabsTrigger value="to-renew" className="gap-1">
               <Clock className="w-3 h-3" />
               À renouveler ({needsRenewal.length})

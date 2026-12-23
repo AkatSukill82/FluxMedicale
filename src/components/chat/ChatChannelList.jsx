@@ -13,7 +13,7 @@ const DEFAULT_CHANNELS = [
 export default function ChatChannelList({ activeChannel, onSelectChannel, unreadCounts = {} }) {
   return (
     <div className="space-y-1">
-      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider px-3 mb-2">Canaux</p>
+      <p className="text-xs font-semibold text-muted-foreground px-3 mb-2">Canaux</p>
       {DEFAULT_CHANNELS.map(ch => (
         <button
           key={ch.id}

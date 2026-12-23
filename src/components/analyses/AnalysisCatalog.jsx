@@ -263,7 +263,7 @@ export default function AnalysisCatalog({ selectedIds, onToggle, searchFilter })
     <div className="space-y-6">
       {filteredCategories.map(cat => (
         <div key={cat}>
-          <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">{cat}</h3>
+          <h3 className="text-sm font-semibold text-muted-foreground mb-3">{cat}</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
             {filtered.filter(a => a.category === cat).map(analysis => {
               const isSelected = selectedIds.includes(analysis.id);

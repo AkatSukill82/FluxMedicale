@@ -192,7 +192,7 @@ export default function MyCareNetDataPanel({ patient }) {
             )}
 
             <Tabs value={activeTab} onValueChange={setActiveTab}>
-              <TabsList className="w-full">
+              <TabsList>
                 <TabsTrigger value="assurabilite" className="flex-1 gap-1">
                   <Shield className="w-4 h-4" />
                   Assurabilité

@@ -102,7 +102,7 @@ export const NotificationService = {
     return this.create({
       recipientEmail,
       type: isCritical ? 'lab_critical' : 'lab_result',
-      title: isCritical ? `⚠️ Résultat labo CRITIQUE` : `Nouveau résultat labo`,
+      title: isCritical ? `Résultat labo CRITIQUE` : `Nouveau résultat labo`,
       message: `Résultats de ${patient.name?.[0]?.given?.[0] || ''} ${patient.name?.[0]?.family || ''} - ${labResult.laboratory_name}`,
       priority: isCritical ? 'urgent' : 'normal',
       link: `Patients?patient=${patient.id}&tab=labo`,

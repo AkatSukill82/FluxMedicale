@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
-import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -9,11 +8,8 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
   Package,
   AlertTriangle,
-  Clock,
   Plus,
   ShoppingCart,
-  TrendingDown,
-  BarChart3,
   FileText
 } from 'lucide-react';
 
@@ -23,6 +19,7 @@ import StockAlerts from './StockAlerts';
 import StockOrders from './StockOrders';
 import StockMovements from './StockMovements';
 import { getQuantity, isExpired, isExpiringSoon, isLowStock, isOutOfStock } from './stockUtils';
+import StatStrip from '../StatStrip';
 
 export default function StockDashboard() {
   const [activeTab, setActiveTab] = useState('overview');
@@ -83,8 +80,8 @@ export default function StockDashboard() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">Gestion des stocks</h1>
-          <p className="text-muted-foreground">Médicaments et fournitures médicales</p>
+          <h1 className="text-2xl font-semibold">Gestion des stocks</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Médicaments et fournitures médicales</p>
         </div>
         <Button onClick={() => setShowAddForm(true)}>
           <Plus className="w-4 h-4 mr-2" />
@@ -103,67 +100,18 @@ export default function StockDashboard() {
       )}
 
       {/* Stats cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-blue-100 flex items-center justify-center">
-                <Package className="w-5 h-5 text-blue-600" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold">{stats.total}</p>
-                <p className="text-xs text-muted-foreground">Produits référencés</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-red-100 flex items-center justify-center">
-                <TrendingDown className="w-5 h-5 text-red-600" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold">{stats.lowStock.length + stats.outOfStock.length}</p>
-                <p className="text-xs text-muted-foreground">Stocks critiques</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-orange-100 flex items-center justify-center">
-                <Clock className="w-5 h-5 text-orange-600" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold">{stats.expiringSoon.length + stats.expired.length}</p>
-                <p className="text-xs text-muted-foreground">Expirations</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-green-100 flex items-center justify-center">
-                <BarChart3 className="w-5 h-5 text-green-600" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold">{stats.totalValue.toFixed(0)}€</p>
-                <p className="text-xs text-muted-foreground">Valeur du stock</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      <StatStrip
+        items={[
+          { label: 'Produits référencés', value: stats.total },
+          { label: 'Stocks critiques', value: stats.lowStock.length + stats.outOfStock.length, tone: stats.lowStock.length + stats.outOfStock.length > 0 ? 'danger' : undefined },
+          { label: 'Expirés ou bientôt expirés', value: stats.expiringSoon.length + stats.expired.length, tone: stats.expiringSoon.length + stats.expired.length > 0 ? 'warning' : undefined },
+          { label: 'Valeur du stock', value: `${stats.totalValue.toFixed(0)} €` },
+        ]}
+      />
 
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="h-auto flex-wrap justify-start">
+        <TabsList>
           <TabsTrigger value="overview" className="gap-2">
             <Package className="w-4 h-4" />
             Inventaire

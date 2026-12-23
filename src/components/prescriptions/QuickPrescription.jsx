@@ -367,7 +367,7 @@ export default function QuickPrescription({ patient, isOpen, onClose, initialMed
         <IntegrationStatusBanner service="recipE" />
 
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="grid w-full grid-cols-4">
+          <TabsList>
             <TabsTrigger value="templates">Modèles</TabsTrigger>
             <TabsTrigger value="sam" className="gap-1">
               <Database className="w-4 h-4" />

@@ -66,7 +66,7 @@ export default function VitalSignsChart({ patientId }) {
       value: 'blood_pressure',
       label: 'Tension',
       icon: Heart,
-      color: '#ef4444',
+      color: '#CB4035',
       dataKeys: ['systolic', 'diastolic'],
       unit: 'mmHg'
     },
@@ -74,7 +74,7 @@ export default function VitalSignsChart({ patientId }) {
       value: 'heart_rate',
       label: 'Pouls',
       icon: Activity,
-      color: '#3b82f6',
+      color: '#0D5C6E',
       dataKeys: ['heart_rate'],
       unit: 'bpm'
     },
@@ -82,7 +82,7 @@ export default function VitalSignsChart({ patientId }) {
       value: 'temperature',
       label: 'Température',
       icon: Wind,
-      color: '#f59e0b',
+      color: '#D29A10',
       dataKeys: ['temperature'],
       unit: '°C'
     },
@@ -90,7 +90,7 @@ export default function VitalSignsChart({ patientId }) {
       value: 'oxygen',
       label: 'SpO2',
       icon: Droplet,
-      color: '#10b981',
+      color: '#2D844F',
       dataKeys: ['oxygen_saturation'],
       unit: '%'
     }
@@ -108,7 +108,7 @@ export default function VitalSignsChart({ patientId }) {
       </CardHeader>
       <CardContent>
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="grid w-full grid-cols-4">
+          <TabsList>
             {tabs.map(tab => {
               const Icon = tab.icon;
               return (
@@ -158,7 +158,7 @@ export default function VitalSignsChart({ patientId }) {
                         key={key}
                         type="monotone"
                         dataKey={key}
-                        stroke={idx === 0 ? tab.color : '#9333ea'}
+                        stroke={idx === 0 ? tab.color : '#624579'}
                         strokeWidth={2}
                         dot={{ r: 4 }}
                         activeDot={{ r: 6 }}

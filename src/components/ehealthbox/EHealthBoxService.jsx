@@ -214,7 +214,7 @@ export default function EHealthBoxService({ onMessageReceived, onMessageSelected
   const unreadCount = messages.filter(m => !m.read).length;
 
   return (
-    <Card className="shadow-lg">
+    <Card>
       <CardHeader>
         <CardTitle className="flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -237,7 +237,7 @@ export default function EHealthBoxService({ onMessageReceived, onMessageSelected
       </CardHeader>
       <CardContent>
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="w-full">
+          <TabsList>
             <TabsTrigger value="inbox" className="flex-1 gap-2">
               <Inbox className="w-4 h-4" />
               Réception

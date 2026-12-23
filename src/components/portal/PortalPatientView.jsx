@@ -50,7 +50,7 @@ export default function PortalPatientView({ access, onBack }) {
       </div>
 
       {/* Patient Portal Preview */}
-      <Card className="border-2 border-blue-200 bg-gradient-to-b from-blue-50/50 to-white">
+      <Card className="border-2 border-blue-200 bg-blue-50/50">
         <CardHeader className="pb-3">
           <div className="flex items-center gap-3">
             <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center">
@@ -96,7 +96,7 @@ export default function PortalPatientView({ access, onBack }) {
           </div>
 
           <Tabs value={tab} onValueChange={setTab}>
-            <TabsList className="w-full justify-start">
+            <TabsList>
               <TabsTrigger value="appointments" className="gap-1.5 text-xs">
                 <Calendar className="w-3 h-3" />Rendez-vous
               </TabsTrigger>

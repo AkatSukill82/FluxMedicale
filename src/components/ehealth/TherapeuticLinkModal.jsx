@@ -117,7 +117,7 @@ export default function TherapeuticLinkModal({ patient, isOpen, onClose, onSucce
           </Alert>
 
           <Tabs value={activeTab} onValueChange={setActiveTab}>
-            <TabsList className="w-full">
+            <TabsList>
               <TabsTrigger value="eid" className="flex-1 gap-2">
                 <CreditCard className="w-4 h-4" />
                 Carte eID

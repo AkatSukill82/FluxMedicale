@@ -327,7 +327,7 @@ export default function ImageAttachments({ images = [], onChange, patientId }) {
                       </div>
                     )}
                     <p className="text-xs text-purple-700 italic mt-2">
-                      ⚠️ Aide au diagnostic uniquement. Validation clinique requise.
+                      Aide au diagnostic uniquement. Validation clinique requise.
                     </p>
                   </CardContent>
                 </Card>

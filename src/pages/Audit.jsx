@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Download, Shield, Search, Filter, Calendar } from "lucide-react";
+import { Download, Shield, Search, Filter } from "lucide-react";
 import { format, isValid } from "date-fns";
 import { fr } from "date-fns/locale";
 import RBACGuard, { PERMISSIONS } from "../components/auth/RBACGuard";
@@ -13,6 +13,7 @@ import AuditSecurityPanel from '@/components/security/AuditSecurityPanel';
 import GDPRRegistryPanel from '@/components/gdpr/GDPRRegistryPanel';
 import HealthPanel from '@/components/health/HealthPanel';
 import { downloadCsv } from '@/components/utils/csv';
+import StatStrip from '../components/StatStrip';
 
 /** Au-delà, l'affichage du tableau fige le navigateur ; l'export reste complet. */
 const MAX_ROWS = 500;
@@ -104,80 +105,39 @@ export default function AuditPage() {
 
   return (
     <RBACGuard user={currentUser} permission={PERMISSIONS.VIEW_AUDIT}>
-      <div className="space-y-6">
+      <div className="mx-auto max-w-7xl space-y-6 p-4 lg:p-8">
       <Tabs defaultValue="main">
         <TabsList>
-          <TabsTrigger value="main">📜 Journal d'audit</TabsTrigger>
-          <TabsTrigger value="securite">🛡️ Sécurité</TabsTrigger>
-          <TabsTrigger value="rgpd">📋 Registre RGPD</TabsTrigger>
-          <TabsTrigger value="sante">❤️ Santé système</TabsTrigger>
+          <TabsTrigger value="main">Journal d'audit</TabsTrigger>
+          <TabsTrigger value="securite">Sécurité</TabsTrigger>
+          <TabsTrigger value="rgpd">Registre RGPD</TabsTrigger>
+          <TabsTrigger value="sante">Santé système</TabsTrigger>
         </TabsList>
 
         <TabsContent value="main" className="mt-4">
           <div className="space-y-6">
-        <div className="flex justify-between items-start">
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h1 className="text-3xl font-bold text-foreground mb-2">Journal d'Audit</h1>
-            <p className="text-muted-foreground">Traçabilité complète des actions système - Conformité RGPD</p>
+            <h1 className="text-2xl font-semibold">Journal d'audit</h1>
+            <p className="mt-1 text-sm text-muted-foreground">Traçabilité complète des actions système - Conformité RGPD</p>
           </div>
-          <Button onClick={exportToCSV} disabled={filteredLogs.length === 0} className="shadow-lg">
+          <Button onClick={exportToCSV} disabled={filteredLogs.length === 0} >
             <Download className="w-4 h-4 mr-2" />
             Exporter CSV
           </Button>
         </div>
 
-        {/* Statistiques */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-          <Card>
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-muted-foreground">Total Événements</p>
-                  <p className="text-2xl font-bold text-foreground">{logs.length}</p>
-                </div>
-                <Shield className="w-8 h-8 text-blue-600" />
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-muted-foreground">Aujourd'hui</p>
-                  <p className="text-2xl font-bold text-foreground">
-                    {logs.filter(log => formatDate(log.timestamp, 'yyyy-MM-dd') === today).length}
-                  </p>
-                </div>
-                <Calendar className="w-8 h-8 text-green-600" />
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-muted-foreground">Utilisateurs Actifs</p>
-                  <p className="text-2xl font-bold text-foreground">{uniqueUsers.length}</p>
-                </div>
-                <Shield className="w-8 h-8 text-orange-600" />
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-muted-foreground">Filtrés</p>
-                  <p className="text-2xl font-bold text-foreground">{filteredLogs.length}</p>
-                </div>
-                <Filter className="w-8 h-8 text-purple-600" />
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+        <StatStrip
+          items={[
+            { label: "Aujourd'hui", value: logs.filter(log => formatDate(log.timestamp, 'yyyy-MM-dd') === today).length },
+            { label: 'Utilisateurs actifs', value: uniqueUsers.length },
+            { label: 'Événements filtrés', value: filteredLogs.length },
+            { label: 'Total', value: logs.length },
+          ]}
+        />
 
         {/* Filtres */}
-        <Card className="shadow-sm">
+        <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Filter className="w-5 h-5" />
@@ -239,7 +199,7 @@ export default function AuditPage() {
         </Card>
 
         {/* Journal */}
-        <Card className="shadow-lg">
+        <Card>
           <CardHeader>
             <CardTitle>Événements d'audit ({filteredLogs.length})</CardTitle>
           </CardHeader>
@@ -248,19 +208,19 @@ export default function AuditPage() {
               <table className="min-w-full divide-y divide-gray-200">
                 <thead className="bg-gray-50">
                   <tr>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500">
                       Horodatage
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500">
                       Utilisateur
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500">
                       Action
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500">
                       Cible
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500">
                       Détails
                     </th>
                   </tr>

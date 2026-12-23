@@ -41,7 +41,7 @@ export default function TemplatePreview({ template, onClose }) {
             if (!value) return null;
             return (
               <div key={key} className="space-y-1">
-                <h4 className="text-sm font-semibold text-slate-600 uppercase tracking-wide">{label}</h4>
+                <h4 className="text-sm font-semibold text-slate-600">{label}</h4>
                 <div className="bg-slate-50 rounded-lg p-3 text-sm whitespace-pre-wrap leading-relaxed">
                   {highlightVariables(value)}
                 </div>

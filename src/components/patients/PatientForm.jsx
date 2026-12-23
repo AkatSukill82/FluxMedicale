@@ -181,7 +181,7 @@ export default function PatientForm({ patient, onSave, onCancel, isSaving }) {
         <CardContent className="space-y-6">
           {/* Identité */}
           <div>
-            <p className="text-sm font-semibold text-slate-600 mb-3 uppercase tracking-wide">
+            <p className="text-sm font-semibold text-slate-600 mb-3">
               Identité
             </p>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -295,7 +295,7 @@ export default function PatientForm({ patient, onSave, onCancel, isSaving }) {
 
           {/* Contact */}
           <div>
-            <p className="text-sm font-semibold text-slate-600 mb-3 uppercase tracking-wide">
+            <p className="text-sm font-semibold text-slate-600 mb-3">
               Contact
             </p>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -330,7 +330,7 @@ export default function PatientForm({ patient, onSave, onCancel, isSaving }) {
 
           {/* Adresse */}
           <div>
-            <p className="text-sm font-semibold text-slate-600 mb-3 uppercase tracking-wide">
+            <p className="text-sm font-semibold text-slate-600 mb-3">
               Adresse
             </p>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -364,7 +364,7 @@ export default function PatientForm({ patient, onSave, onCancel, isSaving }) {
 
           {/* Préférences */}
           <div>
-            <p className="text-sm font-semibold text-slate-600 mb-3 uppercase tracking-wide">
+            <p className="text-sm font-semibold text-slate-600 mb-3">
               Préférences
             </p>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -406,7 +406,7 @@ export default function PatientForm({ patient, onSave, onCancel, isSaving }) {
 
           {/* Antécédents médicaux */}
           <div>
-            <p className="text-sm font-semibold text-slate-600 mb-3 uppercase tracking-wide">
+            <p className="text-sm font-semibold text-slate-600 mb-3">
               Antécédents
             </p>
             <div className="space-y-1">

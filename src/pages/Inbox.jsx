@@ -209,7 +209,7 @@ export default function InboxPage() {
   const assignedCount = messages.filter(m => m.status === 'ASSIGNED').length;
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="mx-auto max-w-7xl space-y-6 p-4 lg:p-8">
       <Tabs defaultValue="main">
         <TabsList>
           <TabsTrigger value="main">Boîte de réception</TabsTrigger>
@@ -222,8 +222,8 @@ export default function InboxPage() {
       {/* En-tête */}
       <div className="flex flex-wrap gap-4 justify-between items-start">
         <div>
-          <h1 className="text-3xl font-bold text-foreground">Boîte de réception eHealthBox</h1>
-          <p className="text-muted-foreground mt-1">
+          <h1 className="text-2xl font-semibold">Boîte de réception eHealthBox</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
             Messages et résultats médicaux enregistrés dans l'application
           </p>
         </div>

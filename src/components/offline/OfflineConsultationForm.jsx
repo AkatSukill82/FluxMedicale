@@ -260,7 +260,7 @@ export default function OfflineConsultationForm({ patient, onSaved, existingCons
               />
               {!isOnline && (
                 <p className="text-xs text-muted-foreground mt-1">
-                  ⚠️ Les prescriptions Recip-e nécessitent une connexion internet
+                  Les prescriptions Recip-e nécessitent une connexion internet
                 </p>
               )}
             </div>

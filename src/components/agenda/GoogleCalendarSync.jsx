@@ -155,9 +155,9 @@ export default function GoogleCalendarSync({ isOpen, onClose }) {
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="w-full max-w-2xl max-h-[90vh] p-0 gap-0 overflow-hidden">
         {/* Header */}
-        <DialogHeader className="p-4 sm:p-6 pb-4 border-b bg-gradient-to-r from-blue-50 to-indigo-50">
+        <DialogHeader className="p-4 sm:p-6 pb-4 border-b bg-blue-50">
           <DialogTitle className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-lg">
+            <div className="w-10 h-10 rounded-xl bg-blue-500 flex items-center justify-center shadow-lg">
               <Calendar className="w-5 h-5 text-white" />
             </div>
             <div>

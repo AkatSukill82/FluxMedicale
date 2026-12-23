@@ -118,7 +118,7 @@ export default function TiersPayantDashboard() {
 
       {/* Statistiques rapides */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-        <Card className="bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200">
+        <Card className="bg-blue-50 border-blue-200">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
@@ -131,7 +131,7 @@ export default function TiersPayantDashboard() {
           </CardContent>
         </Card>
 
-        <Card className="bg-gradient-to-br from-orange-50 to-orange-100 border-orange-200">
+        <Card className="bg-orange-50 border-orange-200">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
@@ -157,7 +157,7 @@ export default function TiersPayantDashboard() {
           </CardContent>
         </Card>
 
-        <Card className="bg-gradient-to-br from-red-50 to-red-100 border-red-200">
+        <Card className="bg-red-50 border-red-200">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
@@ -170,7 +170,7 @@ export default function TiersPayantDashboard() {
           </CardContent>
         </Card>
 
-        <Card className="bg-gradient-to-br from-emerald-50 to-emerald-100 border-emerald-200">
+        <Card className="bg-emerald-50 border-emerald-200">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
@@ -189,7 +189,7 @@ export default function TiersPayantDashboard() {
 
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="h-auto flex-wrap justify-start">
+        <TabsList>
           <TabsTrigger value="factures" className="gap-2">
             <FileText className="w-4 h-4" />
             Factures TP

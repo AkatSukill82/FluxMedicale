@@ -92,10 +92,10 @@ export default function InteractiveKPIDashboard() {
 
       // Distribution des statuts de rendez-vous
       const appointmentStatusData = [
-        { name: 'Terminés', value: completedAppointments, color: '#10b981' },
-        { name: 'Planifiés', value: recentAppointments.filter(apt => apt.statut === 'Planifié').length, color: '#3b82f6' },
-        { name: 'Annulés', value: cancelledAppointments, color: '#ef4444' },
-        { name: 'Confirmés', value: recentAppointments.filter(apt => apt.statut === 'Confirmé').length, color: '#8b5cf6' }
+        { name: 'Terminés', value: completedAppointments, color: '#2D844F' },
+        { name: 'Planifiés', value: recentAppointments.filter(apt => apt.statut === 'Planifié').length, color: '#0D5C6E' },
+        { name: 'Annulés', value: cancelledAppointments, color: '#CB4035' },
+        { name: 'Confirmés', value: recentAppointments.filter(apt => apt.statut === 'Confirmé').length, color: '#624579' }
       ];
 
       // Performance par type de consultation
@@ -206,7 +206,7 @@ export default function InteractiveKPIDashboard() {
 
       {/* KPI Cards avec animations */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="hover:shadow-lg transition-shadow cursor-pointer">
+        <Card className="transition-shadow cursor-pointer">
           <CardContent className="p-6">
             <div className="flex items-center justify-between mb-3">
               <Euro className="w-8 h-8 text-blue-600" />
@@ -231,7 +231,7 @@ export default function InteractiveKPIDashboard() {
           </CardContent>
         </Card>
 
-        <Card className="hover:shadow-lg transition-shadow cursor-pointer">
+        <Card className="transition-shadow cursor-pointer">
           <CardContent className="p-6">
             <div className="flex items-center justify-between mb-3">
               <Calendar className="w-8 h-8 text-purple-600" />
@@ -246,7 +246,7 @@ export default function InteractiveKPIDashboard() {
           </CardContent>
         </Card>
 
-        <Card className="hover:shadow-lg transition-shadow cursor-pointer">
+        <Card className="transition-shadow cursor-pointer">
           <CardContent className="p-6">
             <div className="flex items-center justify-between mb-3">
               <Users className="w-8 h-8 text-green-600" />
@@ -261,7 +261,7 @@ export default function InteractiveKPIDashboard() {
           </CardContent>
         </Card>
 
-        <Card className="hover:shadow-lg transition-shadow cursor-pointer">
+        <Card className="transition-shadow cursor-pointer">
           <CardContent className="p-6">
             <div className="flex items-center justify-between mb-3">
               <TrendingUp className="w-8 h-8 text-orange-600" />
@@ -294,8 +294,8 @@ export default function InteractiveKPIDashboard() {
                   <YAxis yAxisId="right" orientation="right" />
                   <Tooltip />
                   <Legend />
-                  <Line yAxisId="left" type="monotone" dataKey="revenue" stroke="#3b82f6" strokeWidth={2} name="Revenus (€)" />
-                  <Line yAxisId="right" type="monotone" dataKey="appointments" stroke="#8b5cf6" strokeWidth={2} name="RDV" />
+                  <Line yAxisId="left" type="monotone" dataKey="revenue" stroke="#0D5C6E" strokeWidth={2} name="Revenus (€)" />
+                  <Line yAxisId="right" type="monotone" dataKey="appointments" stroke="#624579" strokeWidth={2} name="RDV" />
                 </LineChart>
               ) : chartType === 'area' ? (
                 <AreaChart data={kpiData.dailyData}>
@@ -304,8 +304,8 @@ export default function InteractiveKPIDashboard() {
                   <YAxis />
                   <Tooltip />
                   <Legend />
-                  <Area type="monotone" dataKey="revenue" stackId="1" stroke="#3b82f6" fill="#3b82f6" fillOpacity={0.6} name="Revenus (€)" />
-                  <Area type="monotone" dataKey="appointments" stackId="2" stroke="#8b5cf6" fill="#8b5cf6" fillOpacity={0.6} name="RDV" />
+                  <Area type="monotone" dataKey="revenue" stackId="1" stroke="#0D5C6E" fill="#0D5C6E" fillOpacity={0.6} name="Revenus (€)" />
+                  <Area type="monotone" dataKey="appointments" stackId="2" stroke="#624579" fill="#624579" fillOpacity={0.6} name="RDV" />
                 </AreaChart>
               ) : (
                 <BarChart data={kpiData.dailyData}>
@@ -314,8 +314,8 @@ export default function InteractiveKPIDashboard() {
                   <YAxis />
                   <Tooltip />
                   <Legend />
-                  <Bar dataKey="revenue" fill="#3b82f6" name="Revenus (€)" />
-                  <Bar dataKey="appointments" fill="#8b5cf6" name="RDV" />
+                  <Bar dataKey="revenue" fill="#0D5C6E" name="Revenus (€)" />
+                  <Bar dataKey="appointments" fill="#624579" name="RDV" />
                 </BarChart>
               )}
             </ResponsiveContainer>
@@ -337,7 +337,7 @@ export default function InteractiveKPIDashboard() {
                   labelLine={false}
                   label={(entry) => `${entry.name}: ${entry.value}`}
                   outerRadius={100}
-                  fill="#8884d8"
+                  fill="#0D5C6E"
                   dataKey="value"
                 >
                   {kpiData.appointmentStatusData.map((entry, index) => (
@@ -362,7 +362,7 @@ export default function InteractiveKPIDashboard() {
               <PolarGrid />
               <PolarAngleAxis dataKey="type" />
               <PolarRadiusAxis />
-              <Radar name="Nombre" dataKey="count" stroke="#3b82f6" fill="#3b82f6" fillOpacity={0.6} />
+              <Radar name="Nombre" dataKey="count" stroke="#0D5C6E" fill="#0D5C6E" fillOpacity={0.6} />
               <Tooltip />
             </RadarChart>
           </ResponsiveContainer>

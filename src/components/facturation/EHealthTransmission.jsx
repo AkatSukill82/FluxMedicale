@@ -100,9 +100,9 @@ export default function EHealthTransmission({ batch, onComplete }) {
       const errorCount = results.filter(r => r.status === 'ERROR').length;
       
       if (errorCount === 0) {
-        toast.success(`✅ ${acceptedCount} facture(s) transmise(s) avec succès`);
+        toast.success(`${acceptedCount} facture(s) transmise(s) avec succès`);
       } else {
-        toast.warning(`⚠️ ${acceptedCount} acceptée(s), ${errorCount} en erreur`);
+        toast.warning(`${acceptedCount} acceptée(s), ${errorCount} en erreur`);
       }
       
       setTimeout(() => {

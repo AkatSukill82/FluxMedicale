@@ -145,7 +145,7 @@ export const accessibilityStyles = `
 }
 
 .keyboard-navigation *:focus {
-  outline: 3px solid #2563eb !important;
+  outline: 3px solid #0D5C6E !important;
   outline-offset: 2px !important;
 }
 

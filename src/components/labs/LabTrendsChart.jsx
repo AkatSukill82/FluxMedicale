@@ -20,13 +20,13 @@ import { TrendingUp, TrendingDown, Minus, AlertTriangle } from 'lucide-react';
 
 // Paramètres couramment suivis
 const TRACKABLE_PARAMS = [
-  { key: 'glycemie', labels: ['Glycémie à jeun', 'Glycémie'], color: '#8884d8' },
-  { key: 'hba1c', labels: ['HbA1c'], color: '#82ca9d' },
-  { key: 'cholesterol', labels: ['Cholestérol total'], color: '#ffc658' },
-  { key: 'ldl', labels: ['LDL'], color: '#ff7300' },
+  { key: 'glycemie', labels: ['Glycémie à jeun', 'Glycémie'], color: '#0D5C6E' },
+  { key: 'hba1c', labels: ['HbA1c'], color: '#2D844F' },
+  { key: 'cholesterol', labels: ['Cholestérol total'], color: '#D29A10' },
+  { key: 'ldl', labels: ['LDL'], color: '#96690A' },
   { key: 'hdl', labels: ['HDL'], color: '#00C49F' },
-  { key: 'triglycerides', labels: ['Triglycérides'], color: '#FFBB28' },
-  { key: 'creatinine', labels: ['Créatinine'], color: '#FF8042' },
+  { key: 'triglycerides', labels: ['Triglycérides'], color: '#D29A10' },
+  { key: 'creatinine', labels: ['Créatinine'], color: '#96690A' },
   { key: 'hemoglobine', labels: ['Hémoglobine'], color: '#e74c3c' },
   { key: 'tsh', labels: ['TSH'], color: '#9b59b6' },
   { key: 'crp', labels: ['CRP'], color: '#1abc9c' },
@@ -189,15 +189,15 @@ export default function LabTrendsChart({ labResults, patient }) {
           ) : (
             <ResponsiveContainer width="100%" height={300}>
               <ComposedChart data={chartData.data} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                <CartesianGrid strokeDasharray="3 3" stroke="#DBE4E7" />
                 <XAxis 
                   dataKey="dateFormatted" 
                   tick={{ fontSize: 12 }}
-                  stroke="#94a3b8"
+                  stroke="#768A92"
                 />
                 <YAxis 
                   tick={{ fontSize: 12 }}
-                  stroke="#94a3b8"
+                  stroke="#768A92"
                   domain={['auto', 'auto']}
                 />
                 <Tooltip 
@@ -230,7 +230,7 @@ export default function LabTrendsChart({ labResults, patient }) {
                   <Area
                     type="monotone"
                     dataKey={() => chartData.refMax}
-                    fill="#22c55e"
+                    fill="#2D844F"
                     fillOpacity={0.1}
                     stroke="none"
                   />
@@ -240,7 +240,7 @@ export default function LabTrendsChart({ labResults, patient }) {
                 {chartData.refMin !== null && (
                   <ReferenceLine 
                     y={chartData.refMin} 
-                    stroke="#22c55e" 
+                    stroke="#2D844F" 
                     strokeDasharray="5 5"
                     label={{ value: 'Min', position: 'left', fontSize: 10 }}
                   />
@@ -248,7 +248,7 @@ export default function LabTrendsChart({ labResults, patient }) {
                 {chartData.refMax !== null && (
                   <ReferenceLine 
                     y={chartData.refMax} 
-                    stroke="#22c55e" 
+                    stroke="#2D844F" 
                     strokeDasharray="5 5"
                     label={{ value: 'Max', position: 'left', fontSize: 10 }}
                   />
@@ -258,9 +258,9 @@ export default function LabTrendsChart({ labResults, patient }) {
                 <Line
                   type="monotone"
                   dataKey="valeur"
-                  stroke={paramConfig?.color || '#8884d8'}
+                  stroke={paramConfig?.color || '#0D5C6E'}
                   strokeWidth={2}
-                  dot={{ r: 5, fill: paramConfig?.color || '#8884d8' }}
+                  dot={{ r: 5, fill: paramConfig?.color || '#0D5C6E' }}
                   activeDot={{ r: 8 }}
                 />
               </ComposedChart>

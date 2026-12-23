@@ -32,8 +32,8 @@ import { toast } from 'sonner';
 import { validateEmail } from '@/components/utils/validators';
 
 const COLORS = [
-  '#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', 
-  '#EC4899', '#06B6D4', '#84CC16'
+  '#0D5C6E', '#2D844F', '#D29A10', '#CB4035', '#624579', 
+  '#977AAE', '#4295A9', '#79BD91'
 ];
 
 const JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];

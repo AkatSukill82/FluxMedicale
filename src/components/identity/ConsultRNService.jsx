@@ -209,7 +209,7 @@ export default function ConsultRNService({ onPatientFound, initialNiss = '' }) {
   };
 
   return (
-    <Card className="shadow-lg">
+    <Card>
       <CardHeader>
         <CardTitle className="flex items-center justify-between">
           <div className="flex items-center gap-2">

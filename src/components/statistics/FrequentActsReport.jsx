@@ -60,7 +60,7 @@ export default function FrequentActsReport({ analytics, isLoading }) {
                   return act ? act.label : label;
                 }}
               />
-              <Bar dataKey="nombre" fill="#3b82f6" name="Nombre" />
+              <Bar dataKey="nombre" fill="#0D5C6E" name="Nombre" />
             </BarChart>
           </ResponsiveContainer>
         </CardContent>

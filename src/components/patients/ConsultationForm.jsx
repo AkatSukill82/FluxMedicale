@@ -148,31 +148,31 @@ Fournis une suggestion concise, professionnelle et médicalement pertinente en f
       case 'DIFFERENTIAL_DIAGNOSIS':
         handleChange('diagnostic', 
           (formData.diagnostic ? formData.diagnostic + '\n\n' : '') + 
-          '🤖 Diagnostic suggéré par IA:\n' + recommendation.content
+          'Diagnostic suggéré par IA:\n' + recommendation.content
         );
         break;
       case 'INVESTIGATION':
         handleChange('examens_demandes', 
           (formData.examens_demandes ? formData.examens_demandes + '\n\n' : '') + 
-          '🤖 Examens suggérés par IA:\n' + recommendation.content
+          'Examens suggérés par IA:\n' + recommendation.content
         );
         break;
       case 'TREATMENT':
         handleChange('traitement_prescrit', 
           (formData.traitement_prescrit ? formData.traitement_prescrit + '\n\n' : '') + 
-          '🤖 Traitement suggéré par IA:\n' + recommendation.content
+          'Traitement suggéré par IA:\n' + recommendation.content
         );
         break;
       case 'ALERT':
         handleChange('notes_suivi', 
           (formData.notes_suivi ? formData.notes_suivi + '\n\n' : '') + 
-          '⚠️ Alerte clinique:\n' + recommendation.content
+          'Alerte clinique:\n' + recommendation.content
         );
         break;
       default:
         handleChange('notes_suivi', 
           (formData.notes_suivi ? formData.notes_suivi + '\n\n' : '') + 
-          '🤖 Note IA:\n' + recommendation.content
+          'Note IA:\n' + recommendation.content
         );
     }
   };
@@ -202,7 +202,7 @@ Fournis une suggestion concise, professionnelle et médicalement pertinente en f
       </div>
 
       <Tabs defaultValue="consultation" className="w-full">
-        <TabsList className="grid w-full grid-cols-2">
+        <TabsList>
           <TabsTrigger value="consultation">Consultation</TabsTrigger>
           <TabsTrigger value="decision-support">Aide à la Décision</TabsTrigger>
         </TabsList>

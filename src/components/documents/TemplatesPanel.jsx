@@ -13,7 +13,6 @@ import {
   Copy,
   Edit,
   Trash2,
-  Sparkles,
   TrendingUp,
   Loader2
 } from 'lucide-react';
@@ -86,13 +85,12 @@ export default function Templates() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold flex items-center gap-3">
-            <Sparkles className="w-8 h-8 text-primary" />
+          <h1 className="text-2xl font-semibold">
             Modèles de Documents
           </h1>
-          <p className="text-muted-foreground mt-1">
+          <p className="mt-1 text-sm text-muted-foreground">
             Créez des templates intelligents pour vos consultations récurrentes
           </p>
         </div>
@@ -142,7 +140,7 @@ export default function Templates() {
               />
             </div>
             <Tabs value={selectedCategory} onValueChange={setSelectedCategory}>
-              <TabsList className="flex-wrap h-auto">
+              <TabsList>
                 {Object.entries(categories).map(([key, { label }]) => (
                   <TabsTrigger key={key} value={key}>{label}</TabsTrigger>
                 ))}

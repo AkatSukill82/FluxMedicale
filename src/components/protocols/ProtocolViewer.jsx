@@ -35,7 +35,7 @@ export default function ProtocolViewer({ protocol, isOpen, onClose, onApplyToCon
   return (
     <Dialog open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden flex flex-col p-0">
-        <DialogHeader className="px-6 pt-6 pb-4 border-b bg-gradient-to-r from-indigo-50 to-purple-50">
+        <DialogHeader className="px-6 pt-6 pb-4 border-b bg-indigo-50">
           <div className="flex items-center gap-3">
             <span className="text-3xl">{protocol.icon}</span>
             <div className="flex-1">

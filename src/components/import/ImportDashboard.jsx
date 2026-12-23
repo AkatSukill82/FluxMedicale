@@ -60,7 +60,7 @@ export default function ImportDashboard({ sessions, onRefresh }) {
     return acc;
   }, []);
 
-  const COLORS = ['#3B82F6', '#10B981', '#F59E0B'];
+  const COLORS = ['#0D5C6E', '#2D844F', '#D29A10'];
 
   return (
     <div className="space-y-6">
@@ -129,7 +129,7 @@ export default function ImportDashboard({ sessions, onRefresh }) {
                     labelLine={false}
                     label={({ name, value }) => `${name}: ${value}`}
                     outerRadius={80}
-                    fill="#8884d8"
+                    fill="#0D5C6E"
                     dataKey="value"
                   >
                     {importsByType.map((entry, index) => (
@@ -155,7 +155,7 @@ export default function ImportDashboard({ sessions, onRefresh }) {
                   <XAxis dataKey="month" />
                   <YAxis />
                   <Tooltip />
-                  <Bar dataKey="imports" fill="#3B82F6" />
+                  <Bar dataKey="imports" fill="#0D5C6E" />
                 </BarChart>
               </ResponsiveContainer>
             </div>

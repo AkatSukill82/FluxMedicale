@@ -42,7 +42,7 @@ export default function ModuleInventory({ moduleStatuses }) {
 
 
   return (
-    <Card className="shadow-lg">
+    <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Server className="w-5 h-5 text-blue-600" />

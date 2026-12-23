@@ -21,11 +21,11 @@ const ENTRY_TYPES = [
 ];
 
 const MOODS = [
-  { value: 'excellent', label: '😄 Excellent' },
-  { value: 'bien', label: '🙂 Bien' },
-  { value: 'moyen', label: '😐 Moyen' },
-  { value: 'difficile', label: '😟 Difficile' },
-  { value: 'tres_difficile', label: '😢 Très difficile' }
+  { value: 'excellent', label: 'Excellent' },
+  { value: 'bien', label: 'Bien' },
+  { value: 'moyen', label: 'Moyen' },
+  { value: 'difficile', label: 'Difficile' },
+  { value: 'tres_difficile', label: 'Très difficile' }
 ];
 
 export default function ProgressEntryForm({ isOpen, onClose, plan }) {

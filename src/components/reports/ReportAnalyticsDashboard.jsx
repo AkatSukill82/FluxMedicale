@@ -30,7 +30,7 @@ import {
 import { format, subMonths, startOfMonth, endOfMonth, eachMonthOfInterval } from 'date-fns';
 import { fr } from 'date-fns/locale';
 
-const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899'];
+const COLORS = ['#0D5C6E', '#2D844F', '#D29A10', '#CB4035', '#624579', '#977AAE'];
 
 export default function ReportAnalyticsDashboard() {
   const [period, setPeriod] = useState('6months');
@@ -131,9 +131,9 @@ export default function ReportAnalyticsDashboard() {
 
     return {
       data: [
-        { name: 'Terminés', value: completed, color: '#10b981' },
-        { name: 'En cours', value: active, color: '#3b82f6' },
-        { name: 'Abandonnés', value: abandoned, color: '#ef4444' }
+        { name: 'Terminés', value: completed, color: '#2D844F' },
+        { name: 'En cours', value: active, color: '#0D5C6E' },
+        { name: 'Abandonnés', value: abandoned, color: '#CB4035' }
       ],
       successRate: total > 0 ? Math.round((completed / (completed + abandoned)) * 100) || 0 : 0
     };
@@ -260,8 +260,8 @@ export default function ReportAnalyticsDashboard() {
                 <YAxis />
                 <Tooltip />
                 <Legend />
-                <Line type="monotone" dataKey="consultations" stroke="#3b82f6" name="Consultations" />
-                <Line type="monotone" dataKey="prescriptions" stroke="#10b981" name="Prescriptions" />
+                <Line type="monotone" dataKey="consultations" stroke="#0D5C6E" name="Consultations" />
+                <Line type="monotone" dataKey="prescriptions" stroke="#2D844F" name="Prescriptions" />
               </LineChart>
             </ResponsiveContainer>
           </CardContent>
@@ -313,7 +313,7 @@ export default function ReportAnalyticsDashboard() {
                   <XAxis type="number" />
                   <YAxis dataKey="name" type="category" width={120} tick={{ fontSize: 11 }} />
                   <Tooltip />
-                  <Bar dataKey="value" fill="#3b82f6" />
+                  <Bar dataKey="value" fill="#0D5C6E" />
                 </BarChart>
               </ResponsiveContainer>
             )}

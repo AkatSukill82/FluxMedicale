@@ -7,7 +7,7 @@ import {
 } from 'recharts';
 import { Shield } from 'lucide-react';
 
-const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#06b6d4', '#84cc16'];
+const COLORS = ['#0D5C6E', '#2D844F', '#D29A10', '#CB4035', '#624579', '#977AAE', '#4295A9', '#79BD91'];
 
 const REGIME_LABELS = {
   'MUTUELLE_BE': 'Mutuelle belge',
@@ -29,12 +29,12 @@ const STATUS_LABELS = {
 };
 
 const STATUS_COLORS = {
-  'EN_ORDRE': '#10b981',
-  'PAS_EN_ORDRE': '#ef4444',
-  'ACTIF': '#10b981',
-  'SUSPENDU': '#f59e0b',
-  'EXPIRE': '#ef4444',
-  'NON_VERIFIE': '#94a3b8'
+  'EN_ORDRE': '#2D844F',
+  'PAS_EN_ORDRE': '#CB4035',
+  'ACTIF': '#2D844F',
+  'SUSPENDU': '#D29A10',
+  'EXPIRE': '#CB4035',
+  'NON_VERIFIE': '#768A92'
 };
 
 export default function InsuranceSection({ patients }) {
@@ -56,7 +56,7 @@ export default function InsuranceSection({ patients }) {
       counts[status] = (counts[status] || 0) + 1;
     });
     return Object.entries(counts)
-      .map(([key, value]) => ({ name: STATUS_LABELS[key] || key, value, fill: STATUS_COLORS[key] || '#94a3b8' }))
+      .map(([key, value]) => ({ name: STATUS_LABELS[key] || key, value, fill: STATUS_COLORS[key] || '#768A92' }))
       .sort((a, b) => b.value - a.value);
   }, [patients]);
 

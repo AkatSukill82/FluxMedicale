@@ -203,7 +203,7 @@ export default function PatientMatching({ session, onMatchingComplete }) {
       ) : (
         <>
           {/* Résultats de matching */}
-          <Card className="shadow-lg">
+          <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Merge className="w-5 h-5 text-blue-600" />

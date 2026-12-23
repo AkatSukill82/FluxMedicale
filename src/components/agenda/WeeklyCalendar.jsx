@@ -64,7 +64,7 @@ const AppointmentCard = ({ rdv, patientName, onEdit, onCancel, onDelete }) => {
           </div>
         )}
         {rdv.type_consultation === 'Urgence' && (
-          <div className="mt-1 text-[10px] font-bold uppercase">🚨 Urgent</div>
+          <div className="mt-1 text-[10px] font-bold">Urgent</div>
         )}
       </div>
     </PopoverTrigger>
@@ -139,7 +139,7 @@ export default function WeeklyCalendar({
   );
 
   return (
-    <Card className="shadow-lg border-0 bg-card h-full flex flex-col">
+    <Card className="bg-card h-full flex flex-col">
       {/* Container principal - pleine hauteur sur desktop/tablet, scrollable sur mobile */}
       <div className="flex-1 overflow-auto">
         <div className="grid grid-cols-[auto_repeat(7,minmax(100px,1fr))] min-w-[800px] md:min-w-0 h-full md:h-full">

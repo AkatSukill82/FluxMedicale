@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { RefreshCw, Link2, Unlink, CheckCircle2, XCircle, Clock, AlertTriangle, Loader2, ArrowLeftRight } from 'lucide-react';
+import { RefreshCw, Link2, Unlink, CheckCircle2, XCircle, Clock, AlertTriangle, Loader2 } from 'lucide-react';
 import { format } from 'date-fns';
 
 const providerInfo = {
@@ -65,11 +65,10 @@ export default function IntegrationDoctolib() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold flex items-center gap-2">
-          <ArrowLeftRight className="w-7 h-7" />
+        <h1 className="text-2xl font-semibold">
           Intégration Doctolib / Doctena
         </h1>
-        <p className="text-muted-foreground">Synchronisation bidirectionnelle de vos rendez-vous externes</p>
+        <p className="mt-1 text-sm text-muted-foreground">Synchronisation bidirectionnelle de vos rendez-vous externes</p>
       </div>
 
       {/* Provider cards */}

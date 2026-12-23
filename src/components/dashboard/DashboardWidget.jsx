@@ -9,7 +9,7 @@ export default function DashboardWidget({
   dragHandleProps 
 }) {
   return (
-    <Card className="shadow-sm hover:shadow-md transition-shadow">
+    <Card className="transition-shadow">
       <CardHeader className="pb-3">
         <div className="flex items-center justify-between">
           <CardTitle className="text-lg flex items-center gap-2">

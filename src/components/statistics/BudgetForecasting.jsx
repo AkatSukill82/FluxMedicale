@@ -288,11 +288,11 @@ export default function BudgetForecasting() {
               <YAxis />
               <Tooltip formatter={(value) => `${value?.toFixed(2)}€`} />
               <Legend />
-              <ReferenceLine y={forecastData.monthlyTarget} stroke="#8b5cf6" strokeDasharray="3 3" label="Objectif" />
+              <ReferenceLine y={forecastData.monthlyTarget} stroke="#624579" strokeDasharray="3 3" label="Objectif" />
               <Line
                 type="monotone"
                 dataKey="revenue"
-                stroke="#3b82f6"
+                stroke="#0D5C6E"
                 strokeWidth={2}
                 name="Réel"
                 dot={{ r: 4 }}
@@ -300,7 +300,7 @@ export default function BudgetForecasting() {
               <Line
                 type="monotone"
                 dataKey="forecasted"
-                stroke="#10b981"
+                stroke="#2D844F"
                 strokeWidth={2}
                 strokeDasharray="5 5"
                 name="Prévision"
@@ -342,8 +342,8 @@ export default function BudgetForecasting() {
               <YAxis />
               <Tooltip formatter={(value) => `${value?.toFixed(2)}€`} />
               <Legend />
-              <Bar dataKey="revenue" fill="#3b82f6" name="Revenus" />
-              <Bar dataKey="paid" fill="#10b981" name="Encaissé" />
+              <Bar dataKey="revenue" fill="#0D5C6E" name="Revenus" />
+              <Bar dataKey="paid" fill="#2D844F" name="Encaissé" />
             </BarChart>
           </ResponsiveContainer>
         </CardContent>

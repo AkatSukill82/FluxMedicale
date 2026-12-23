@@ -17,12 +17,14 @@ import {
   CheckCircle, 
   ArrowRight, 
   ArrowLeft,
-  Clock,
   Save,
   X,
   Pencil,
-  Sparkles
+  Sparkles,
+  Check,
+  Loader2
 } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import NomenSearch from '../nomenclature/NomenSearch';
 import ETarification from '../facturation/ETarification';
@@ -59,11 +61,11 @@ import {
 
 // Étapes du workflow
 const STEPS = [
-  { id: 'motif', label: 'Motif', icon: Clock },
-  { id: 'examen', label: 'Examen', icon: Stethoscope },
-  { id: 'plan', label: 'Plan de soins', icon: FileText },
-  { id: 'facturation', label: 'Facturation', icon: Euro },
-  { id: 'resume', label: 'Résumé', icon: CheckCircle }
+  { id: 'motif', label: 'Motif' },
+  { id: 'examen', label: 'Examen' },
+  { id: 'plan', label: 'Plan de soins' },
+  { id: 'facturation', label: 'Facturation' },
+  { id: 'resume', label: 'Résumé' }
 ];
 
 /**
@@ -471,73 +473,54 @@ function ConsultationDialog({ patient, isOpen, onClose }) {
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => { if (!open && !isSaving) handleClose(); }}>
-      <DialogContent className="max-w-6xl max-h-[95vh] p-0 gap-0" onInteractOutside={(e) => e.preventDefault()}>
-        <DialogHeader className="px-6 pt-6 pb-4 border-b bg-gradient-to-r from-blue-50 to-indigo-50">
-          <div className="flex items-center justify-between">
-            <div>
-              <DialogTitle className="text-2xl font-bold text-blue-900">
-                Nouvelle Consultation
-              </DialogTitle>
-              <p className="text-sm text-blue-700 mt-1">
-                {patientName}
-              </p>
-            </div>
-          </div>
+      <DialogContent
+        className="flex h-[min(94dvh,900px)] max-w-6xl flex-col gap-0 overflow-hidden p-0"
+        onInteractOutside={(e) => e.preventDefault()}
+      >
+        <DialogHeader className="shrink-0 space-y-0.5 px-6 pb-3 pt-5">
+          <DialogTitle className="text-xl">Nouvelle consultation</DialogTitle>
+          <p className="text-sm text-muted-foreground">{patientName}</p>
         </DialogHeader>
 
         {/* Draft recovery banner */}
         {hasDraft && <DraftRecoveryBanner draftData={draftData} onRestore={restoreDraft} onDiscard={dismissDraft} />}
 
-        {/* Stepper */}
-        <div className="px-6 py-4 border-b bg-slate-50">
-          <div className="flex items-center justify-between max-w-4xl mx-auto">
-            {STEPS.map((step, index) => {
-              const Icon = step.icon;
-              const isActive = index === currentStep;
-              const isCompleted = index < currentStep;
-              
-              return (
-                <React.Fragment key={step.id}>
-                  <button
-                    onClick={() => setCurrentStep(index)}
-                    className={`flex flex-col items-center gap-2 transition-all ${
-                      isActive ? 'scale-110' : 'opacity-60 hover:opacity-100'
-                    }`}
-                  >
-                    <div className={`w-16 h-16 rounded-full flex items-center justify-center transition-all ${
-                      isCompleted ? 'bg-green-500 text-white' :
-                      isActive ? 'bg-blue-600 text-white shadow-lg' :
-                      'bg-white border-2 border-slate-300 text-slate-400'
-                    }`}>
-                      {isCompleted ? (
-                        <CheckCircle className="w-8 h-8" />
-                      ) : (
-                        <Icon className="w-8 h-8" />
-                      )}
-                    </div>
-                    <span className={`text-sm font-semibold ${
-                      isActive ? 'text-blue-900' : 'text-slate-600'
-                    }`}>
-                      {step.label}
-                    </span>
-                  </button>
-                  {index < STEPS.length - 1 && (
-                    <div className={`flex-1 h-1 mx-4 rounded transition-all ${
-                      isCompleted ? 'bg-green-500' : 'bg-slate-300'
-                    }`} />
+        {/* Étapes */}
+        <ol className="flex shrink-0 gap-1 overflow-x-auto border-b px-4">
+          {STEPS.map((step, index) => {
+            const isActive = index === currentStep;
+            const isCompleted = index < currentStep;
+            return (
+              <li key={step.id}>
+                <button
+                  type="button"
+                  onClick={() => setCurrentStep(index)}
+                  aria-current={isActive ? 'step' : undefined}
+                  className={cn(
+                    '-mb-px flex items-center gap-2 whitespace-nowrap border-b-2 border-transparent px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+                    isActive && 'border-primary font-semibold text-primary'
                   )}
-                </React.Fragment>
-              );
-            })}
-          </div>
-        </div>
+                >
+                  <span className={cn(
+                    'grid h-6 w-6 place-items-center rounded-full border text-xs font-semibold',
+                    isActive && 'border-primary bg-primary text-primary-foreground',
+                    isCompleted && 'border-blue-200 bg-blue-100 text-blue-700'
+                  )}>
+                    {isCompleted ? <Check className="h-3.5 w-3.5" aria-label="Étape passée" /> : index + 1}
+                  </span>
+                  {step.label}
+                </button>
+              </li>
+            );
+          })}
+        </ol>
 
         {/* Contenu */}
-        <div className="overflow-y-auto px-6 py-6" style={{ maxHeight: 'calc(95vh - 280px)' }}>
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6">
           {/* Étape 1: Motif */}
           {currentStep === 0 && (
             <div className="space-y-6 max-w-3xl mx-auto">
-              <div className="flex justify-end gap-2">
+              <div className="flex flex-wrap gap-2 sm:justify-end">
                 <Button 
                   variant="outline" 
                   onClick={() => setShowProtocols(true)}
@@ -656,7 +639,7 @@ function ConsultationDialog({ patient, isOpen, onClose }) {
                     onClick={() => setActiveVoiceField('anamnese')}
                     className="text-purple-600"
                   >
-                    🎤 Dicter
+                    Dicter
                   </Button>
                 </div>
                 <Textarea
@@ -675,7 +658,7 @@ function ConsultationDialog({ patient, isOpen, onClose }) {
                     onClick={() => setActiveVoiceField('examen')}
                     className="text-purple-600"
                   >
-                    🎤 Dicter
+                    Dicter
                   </Button>
                 </div>
                 <Textarea
@@ -689,7 +672,7 @@ function ConsultationDialog({ patient, isOpen, onClose }) {
 
               {/* Images / Photos */}
               <div>
-                <Label className="text-lg font-semibold mb-3 block">📷 Photos / Images cliniques</Label>
+                <Label className="text-lg font-semibold mb-3 block">Photos / Images cliniques</Label>
                 <ImageAttachments
                   images={attachedImages}
                   onChange={setAttachedImages}
@@ -785,7 +768,7 @@ function ConsultationDialog({ patient, isOpen, onClose }) {
                 </div>
                 {currentUser?.is_conventionne === false && (
                   <p className="text-xs text-slate-500 mt-2">
-                    ⚠️ Votre profil indique que vous êtes non-conventionné. Le tarif personnel est activé par défaut.
+                    Votre profil indique que vous êtes non-conventionné. Le tarif personnel est activé par défaut.
                   </p>
                 )}
               </Card>
@@ -1058,7 +1041,7 @@ function ConsultationDialog({ patient, isOpen, onClose }) {
           {/* Étape 5: Résumé */}
           {currentStep === 4 && (
             <div className="space-y-6 max-w-4xl mx-auto">
-              <Card className="p-6 bg-gradient-to-r from-green-50 to-emerald-50 border-green-200">
+              <Card className="p-6 bg-green-50 border-green-200">
                 <div className="flex items-center gap-4 mb-4">
                   <div className="w-16 h-16 rounded-full bg-green-500 flex items-center justify-center">
                     <CheckCircle className="w-10 h-10 text-white" />
@@ -1103,7 +1086,7 @@ function ConsultationDialog({ patient, isOpen, onClose }) {
                   <div className="space-y-4">
                     {selectedMedications.length > 0 && (
                       <div>
-                        <p className="font-semibold text-sm text-slate-600 mb-2">💊 Prescriptions ({selectedMedications.length})</p>
+                        <p className="font-semibold text-sm text-slate-600 mb-2">Prescriptions ({selectedMedications.length})</p>
                         {selectedMedications.map(med => (
                           <div key={med.id} className="p-3 bg-slate-50 rounded-lg mb-1">
                             <p className="font-semibold">{med.product_name}</p>
@@ -1122,31 +1105,31 @@ function ConsultationDialog({ patient, isOpen, onClose }) {
                     )}
                     {carePlanData.non_drug_treatment && (
                       <div>
-                        <p className="font-semibold text-sm text-slate-600 mb-1">🩺 Traitement non-médicamenteux</p>
+                        <p className="font-semibold text-sm text-slate-600 mb-1">Traitement non-médicamenteux</p>
                         <p className="text-sm whitespace-pre-wrap bg-slate-50 p-3 rounded-lg">{carePlanData.non_drug_treatment}</p>
                       </div>
                     )}
                     {carePlanData.lab_orders && (
                       <div>
-                        <p className="font-semibold text-sm text-slate-600 mb-1">🔬 Examens complémentaires</p>
+                        <p className="font-semibold text-sm text-slate-600 mb-1">Examens complémentaires</p>
                         <p className="text-sm whitespace-pre-wrap bg-slate-50 p-3 rounded-lg">{carePlanData.lab_orders}</p>
                       </div>
                     )}
                     {carePlanData.certificate_type && (
                       <div>
-                        <p className="font-semibold text-sm text-slate-600 mb-1">📄 Certificat: {carePlanData.certificate_type}</p>
+                        <p className="font-semibold text-sm text-slate-600 mb-1">Certificat: {carePlanData.certificate_type}</p>
                         {carePlanData.certificate_notes && <p className="text-sm bg-slate-50 p-3 rounded-lg">{carePlanData.certificate_notes}</p>}
                       </div>
                     )}
                     {(carePlanData.followup_delay || carePlanData.followup_notes) && (
                       <div>
-                        <p className="font-semibold text-sm text-slate-600 mb-1">📅 Suivi: {carePlanData.followup_delay || ''}</p>
+                        <p className="font-semibold text-sm text-slate-600 mb-1">Suivi: {carePlanData.followup_delay || ''}</p>
                         {carePlanData.followup_notes && <p className="text-sm bg-slate-50 p-3 rounded-lg">{carePlanData.followup_notes}</p>}
                       </div>
                     )}
                     {carePlanData.referral_notes && (
                       <div>
-                        <p className="font-semibold text-sm text-slate-600 mb-1">📨 Référé: {carePlanData.referral_specialty || 'Spécialiste'}</p>
+                        <p className="font-semibold text-sm text-slate-600 mb-1">Référé: {carePlanData.referral_specialty || 'Spécialiste'}</p>
                         <p className="text-sm bg-slate-50 p-3 rounded-lg">{carePlanData.referral_notes}</p>
                       </div>
                     )}
@@ -1182,13 +1165,13 @@ function ConsultationDialog({ patient, isOpen, onClose }) {
         </div>
 
         {/* Footer avec navigation */}
-        <div className="px-6 py-4 border-t bg-slate-50 flex items-center justify-between">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t px-6 py-3">
           <Button
             variant="outline"
             size="lg"
             onClick={goBack}
             disabled={currentStep === 0}
-            className="text-base h-12 min-w-32"
+            
           >
             <ArrowLeft className="w-5 h-5 mr-2" />
             Précédent
@@ -1208,9 +1191,11 @@ function ConsultationDialog({ patient, isOpen, onClose }) {
                 Imprimer la facture
               </label>
             </div>
-            <div className="text-sm text-slate-500">
-              Étape {currentStep + 1} sur {STEPS.length}
-            </div>
+            {currentStep === STEPS.length - 1 && (
+              <Button variant="outline" onClick={() => setShowReportGenerator(true)}>
+                <FileText /> Exporter en PDF
+              </Button>
+            )}
           </div>
 
           {currentStep < STEPS.length - 1 ? (
@@ -1218,7 +1203,7 @@ function ConsultationDialog({ patient, isOpen, onClose }) {
               size="lg"
               onClick={goNext}
               disabled={!canGoNext()}
-              className="text-base h-12 min-w-32 bg-blue-600 hover:bg-blue-700"
+              
             >
               Suivant
               <ArrowRight className="w-5 h-5 ml-2" />
@@ -1228,11 +1213,11 @@ function ConsultationDialog({ patient, isOpen, onClose }) {
               size="lg"
               onClick={handleSave}
               disabled={isSaving}
-              className="text-base h-12 min-w-32 bg-green-600 hover:bg-green-700"
+              
             >
               {isSaving ? (
                 <>
-                  <Save className="w-5 h-5 mr-2 animate-spin" />
+                  <Loader2 className="animate-spin" />
                   Enregistrement...
                 </>
               ) : (
@@ -1244,20 +1229,6 @@ function ConsultationDialog({ patient, isOpen, onClose }) {
             </Button>
           )}
         </div>
-      {/* Bouton export PDF dans le résumé */}
-      {currentStep === STEPS.length - 1 && (
-        <div className="fixed bottom-24 right-8">
-          <Button
-            variant="outline"
-            onClick={() => setShowReportGenerator(true)}
-            className="gap-2 shadow-lg"
-          >
-            <FileText className="w-4 h-4" />
-            Exporter en PDF
-          </Button>
-        </div>
-      )}
-
       {/* Modal Générateur de rapport */}
       {showReportGenerator && (
         <ConsultationReportGenerator

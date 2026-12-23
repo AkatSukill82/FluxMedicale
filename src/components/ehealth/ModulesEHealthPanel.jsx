@@ -301,9 +301,9 @@ export default function ModulesEHealthPage() {
   return (
     <div className="space-y-6 p-6">
       {/* En-tête */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">Modules eHealth Belgique</h1>
+          <h1 className="text-2xl font-semibold">Modules eHealth Belgique</h1>
           <p className="text-slate-600">
             État d'implémentation des critères d'homologation eHealth/INAMI
           </p>
@@ -324,7 +324,7 @@ export default function ModulesEHealthPage() {
 
       {/* Score global */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card className="bg-gradient-to-br from-blue-50 to-indigo-50 border-blue-200">
+        <Card className="bg-blue-50 border-blue-200">
           <CardContent className="p-6">
             <div className="flex items-center justify-between mb-4">
               <div>
@@ -340,7 +340,7 @@ export default function ModulesEHealthPage() {
           </CardContent>
         </Card>
 
-        <Card className="bg-gradient-to-br from-green-50 to-emerald-50 border-green-200">
+        <Card className="bg-green-50 border-green-200">
           <CardContent className="p-6">
             <div className="flex items-center justify-between mb-4">
               <div>
@@ -357,7 +357,7 @@ export default function ModulesEHealthPage() {
           </CardContent>
         </Card>
 
-        <Card className="bg-gradient-to-br from-purple-50 to-violet-50 border-purple-200">
+        <Card className="bg-purple-50 border-purple-200">
           <CardContent className="p-6">
             <div className="flex items-center justify-between mb-4">
               <div>

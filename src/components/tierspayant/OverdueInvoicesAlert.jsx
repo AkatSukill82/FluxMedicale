@@ -60,7 +60,7 @@ export default function OverdueInvoicesAlert({ factures, onSelectFacture, canEdi
           <span className="font-semibold">{formatEuros(totalOverdue)}</span> en attente de paiement mutuelle.
           {criticalCount > 0 && (
             <span className="ml-2 text-red-800 font-bold">
-              ⚠️ {criticalCount} facture(s) à 120 jours ou plus, à traiter en priorité.
+              {criticalCount} facture(s) à 120 jours ou plus, à traiter en priorité.
             </span>
           )}
         </AlertDescription>

@@ -188,7 +188,7 @@ export default function NotificationsPage() {
     <div className="max-w-6xl mx-auto space-y-6">
       {/* En-tête avec statistiques */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-        <Card className="bg-gradient-to-br from-blue-500 to-blue-600 text-white">
+        <Card className="bg-blue-500 text-white">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
@@ -199,7 +199,7 @@ export default function NotificationsPage() {
             </div>
           </CardContent>
         </Card>
-        <Card className="bg-gradient-to-br from-amber-500 to-amber-600 text-white">
+        <Card className="bg-amber-500 text-white">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
@@ -210,7 +210,7 @@ export default function NotificationsPage() {
             </div>
           </CardContent>
         </Card>
-        <Card className="bg-gradient-to-br from-orange-500 to-orange-600 text-white">
+        <Card className="bg-orange-500 text-white">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
@@ -221,7 +221,7 @@ export default function NotificationsPage() {
             </div>
           </CardContent>
         </Card>
-        <Card className="bg-gradient-to-br from-red-500 to-red-600 text-white">
+        <Card className="bg-red-500 text-white">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
@@ -232,7 +232,7 @@ export default function NotificationsPage() {
             </div>
           </CardContent>
         </Card>
-        <Card className="bg-gradient-to-br from-green-500 to-green-600 text-white">
+        <Card className="bg-green-500 text-white">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
@@ -333,7 +333,7 @@ export default function NotificationsPage() {
 
           {/* Tabs */}
           <Tabs value={activeTab} onValueChange={setActiveTab}>
-            <TabsList className="w-full justify-start rounded-none border-b bg-transparent px-4">
+            <TabsList className="rounded-none border-b bg-transparent px-4">
               <TabsTrigger value="all">Toutes ({stats.total})</TabsTrigger>
               <TabsTrigger value="unread">Non lues ({stats.unread})</TabsTrigger>
               <TabsTrigger value="action">Actions ({stats.actionRequired})</TabsTrigger>

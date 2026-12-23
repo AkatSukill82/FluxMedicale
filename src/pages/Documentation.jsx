@@ -15,7 +15,6 @@ import {
   Activity,
   Pill,
   CheckCircle,
-  BookOpen,
   Printer,
   Download
 } from 'lucide-react';
@@ -403,14 +402,14 @@ export default function DocumentationPage() {
   };
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto">
+    <div className="mx-auto max-w-7xl space-y-6 p-4 lg:p-8">
       <Tabs defaultValue="main">
         <TabsList>
-          <TabsTrigger value="main">📖 Documentation</TabsTrigger>
-          <TabsTrigger value="modeles-doc">📄 Modèles de documents</TabsTrigger>
-          <TabsTrigger value="modeles-consult">📝 Modèles de consultation</TabsTrigger>
-          <TabsTrigger value="rapports">📊 Rapports médicaux</TabsTrigger>
-          <TabsTrigger value="parcours">🗺️ Parcours de soins</TabsTrigger>
+          <TabsTrigger value="main">Documentation</TabsTrigger>
+          <TabsTrigger value="modeles-doc">Modèles de documents</TabsTrigger>
+          <TabsTrigger value="modeles-consult">Modèles de consultation</TabsTrigger>
+          <TabsTrigger value="rapports">Rapports médicaux</TabsTrigger>
+          <TabsTrigger value="parcours">Parcours de soins</TabsTrigger>
         </TabsList>
 
         <TabsContent value="main" className="mt-4">
@@ -418,11 +417,10 @@ export default function DocumentationPage() {
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2">
-            <BookOpen className="w-7 h-7 text-blue-600" />
+          <h1 className="text-2xl font-semibold">
             Documentation FluxMed
           </h1>
-          <p className="text-muted-foreground">Guide complet du logiciel de gestion de cabinet médical</p>
+          <p className="mt-1 text-sm text-muted-foreground">Guide complet du logiciel de gestion de cabinet médical</p>
         </div>
         <div className="flex gap-2">
           <Button variant="outline" onClick={handlePrint}>

@@ -9,7 +9,7 @@ export default function ConsultationTemplateCard({ template, onEdit, onDuplicate
   const filledFields = Object.values(fields).filter(v => v && v.trim()).length;
 
   return (
-    <Card className="hover:shadow-md transition-all group">
+    <Card className="transition-all group">
       <CardContent className="p-5">
         <div className="flex items-start justify-between mb-3">
           <div className="flex items-center gap-2.5">

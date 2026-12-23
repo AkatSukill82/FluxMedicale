@@ -264,7 +264,7 @@ export default function DrugInteractionAlert({
           <div className="flex items-center gap-2">
             <Shield className={`w-5 h-5 ${hasContraindication ? 'text-red-600' : 'text-orange-600'}`} />
             <span className="font-semibold">
-              {hasContraindication ? '⚠️ ALERTE CRITIQUE' : 'Alertes médicamenteuses'}
+              {hasContraindication ? 'ALERTE CRITIQUE' : 'Alertes médicamenteuses'}
             </span>
             <Badge variant={hasContraindication ? 'destructive' : 'outline'}>
               {interactions.length + allergyAlerts.length} alerte(s)

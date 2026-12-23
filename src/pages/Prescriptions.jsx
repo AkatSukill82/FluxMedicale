@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
-import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -14,7 +13,6 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import {
-  Pill,
   Plus,
   Search,
   Clock,
@@ -22,8 +20,7 @@ import {
   AlertTriangle,
   RefreshCw,
   Loader2,
-  Bell,
-  FileText
+  Bell
 } from 'lucide-react';
 import { getDaysUntilTreatmentEnd, normalizeText } from '@/components/prescriptions/drugSafety';
 import { getPatientFullName } from '@/components/prescriptions/prescriptionService';
@@ -34,6 +31,7 @@ import CreatePrescriptionModal from '@/components/prescriptions/CreatePrescripti
 import EPrescriptionsPanel from '@/components/eprescription/EPrescriptionsPanel';
 import PrescriptionRenewalsPanel from '@/components/prescriptions/PrescriptionRenewalsPanel';
 import ChapterIVPage from '@/components/chapterIV/ChapterIVPage';
+import StatStrip from '../components/StatStrip';
 
 // « En attente » et « En pause » restent à suivre : seules les ordonnances
 // terminées ou arrêtées sont archivées.
@@ -126,15 +124,14 @@ export default function PrescriptionsPage() {
   }
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="mx-auto max-w-7xl space-y-6 p-4 lg:p-8">
       {/* En-tête */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2">
-            <Pill className="w-7 h-7 text-blue-600" />
-            Gestion des Prescriptions
+          <h1 className="text-2xl font-semibold">
+            Prescriptions
           </h1>
-          <p className="text-muted-foreground">
+          <p className="mt-1 text-sm text-muted-foreground">
             Créez, suivez et renouvelez les prescriptions de vos patients
           </p>
         </div>
@@ -159,56 +156,14 @@ export default function PrescriptionsPage() {
         </div>
       )}
 
-      {/* Statistiques */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <Card className="bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200">
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-blue-600 font-medium">Total</p>
-                <p className="text-2xl font-bold text-blue-900">{stats.total}</p>
-              </div>
-              <FileText className="w-8 h-8 text-blue-400" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="bg-gradient-to-br from-green-50 to-green-100 border-green-200">
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-green-600 font-medium">Actives</p>
-                <p className="text-2xl font-bold text-green-900">{stats.actives}</p>
-              </div>
-              <CheckCircle className="w-8 h-8 text-green-400" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="bg-gradient-to-br from-orange-50 to-orange-100 border-orange-200">
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-orange-600 font-medium">À renouveler</p>
-                <p className="text-2xl font-bold text-orange-900">{stats.aRenouveler}</p>
-              </div>
-              <AlertTriangle className="w-8 h-8 text-orange-400" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="bg-gradient-to-br from-purple-50 to-purple-100 border-purple-200">
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-purple-600 font-medium">Rappels actifs</p>
-                <p className="text-2xl font-bold text-purple-900">{stats.rappelsActifs}</p>
-              </div>
-              <Bell className="w-8 h-8 text-purple-400" />
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      <StatStrip
+        items={[
+          { label: 'Actives', value: stats.actives },
+          { label: 'À renouveler', value: stats.aRenouveler, tone: stats.aRenouveler > 0 ? 'warning' : undefined },
+          { label: 'Rappels actifs', value: stats.rappelsActifs },
+          { label: 'Total', value: stats.total },
+        ]}
+      />
 
       {/* Filtres */}
       <div className="flex flex-wrap gap-3">
@@ -237,7 +192,7 @@ export default function PrescriptionsPage() {
 
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="h-auto flex-wrap justify-start">
+        <TabsList>
           <TabsTrigger value="actives" className="gap-2">
             <CheckCircle className="w-4 h-4" />
             Actives
@@ -256,13 +211,13 @@ export default function PrescriptionsPage() {
             )}
           </TabsTrigger>
           <TabsTrigger value="eprescriptions" className="gap-2">
-            📡 e-Prescriptions
+            e-Prescriptions
           </TabsTrigger>
           <TabsTrigger value="renouvellements" className="gap-2">
-            🔁 Renouvellements
+            Renouvellements
           </TabsTrigger>
           <TabsTrigger value="chapitre4" className="gap-2">
-            🛡️ Chapitre IV
+            Chapitre IV
           </TabsTrigger>
         </TabsList>
 

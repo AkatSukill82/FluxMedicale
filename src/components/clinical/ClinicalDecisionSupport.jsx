@@ -375,7 +375,7 @@ Format JSON attendu:
   return (
     <div className="space-y-4">
       {/* Header */}
-      <Card className="border-2 border-primary/20 bg-gradient-to-r from-primary/5 to-primary/10">
+      <Card className="border-2 border-primary/20 bg-primary/5">
         <CardHeader>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -587,7 +587,7 @@ Format JSON attendu:
                         {/* AI Disclaimer */}
                         <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
                           <p className="text-xs text-amber-800">
-                            <strong>⚠️ Avertissement:</strong> Cette recommandation est générée par intelligence artificielle et doit être validée par un professionnel de santé. 
+                            <strong>Avertissement:</strong> Cette recommandation est générée par intelligence artificielle et doit être validée par un professionnel de santé. 
                             Elle ne remplace pas le jugement clinique du médecin.
                           </p>
                         </div>

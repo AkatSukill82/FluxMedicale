@@ -36,7 +36,7 @@ export default function SavedCohorts({ cohorts, onLoad, onDelete }) {
 
   return (
     <div className="space-y-2">
-      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Cohortes sauvegardées</p>
+      <p className="text-xs font-semibold text-muted-foreground">Cohortes sauvegardées</p>
       <div className="flex flex-wrap gap-2">
         {cohorts.map(cohort => (
           <Card key={cohort.id} className="w-full md:w-auto">

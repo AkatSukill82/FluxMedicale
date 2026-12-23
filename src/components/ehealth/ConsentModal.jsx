@@ -125,7 +125,7 @@ export default function ConsentModal({ patient, isOpen, onClose, onSuccess }) {
           </Alert>
 
           <Tabs value={activeTab} onValueChange={setActiveTab}>
-            <TabsList className="w-full">
+            <TabsList>
               <TabsTrigger value="eid" className="flex-1 gap-2">
                 <CreditCard className="w-4 h-4" />
                 Carte eID

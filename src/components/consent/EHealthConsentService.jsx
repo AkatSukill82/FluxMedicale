@@ -201,7 +201,7 @@ export default function EHealthConsentService({ patient, onConsentUpdated }) {
   const totalCount = consentData?.consents?.length || 0;
 
   return (
-    <Card className="shadow-lg">
+    <Card>
       <CardHeader>
         <CardTitle className="flex items-center justify-between">
           <div className="flex items-center gap-2">

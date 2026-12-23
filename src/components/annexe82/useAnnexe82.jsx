@@ -91,7 +91,7 @@ function generateAnnexe82PDF(patient, formData, currentUser, annexeNumber) {
   if (formData.urgence) {
     doc.setTextColor(255, 0, 0);
     doc.setFont('helvetica', 'bold');
-    doc.text('⚠ URGENT', 15, y);
+    doc.text('URGENT', 15, y);
     doc.setTextColor(0, 0, 0);
     doc.setFont('helvetica', 'normal');
     y += 7;

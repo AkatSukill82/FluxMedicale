@@ -85,7 +85,7 @@ export function KeyboardShortcutsHelp({ isOpen, onClose }) {
         <div className="space-y-6">
           {categories.map(category => (
             <div key={category}>
-              <h3 className="text-sm font-semibold text-muted-foreground uppercase mb-3">
+              <h3 className="text-sm font-semibold text-muted-foreground mb-3">
                 {category}
               </h3>
               <div className="space-y-2">
@@ -117,7 +117,7 @@ export function KeyboardShortcutsHelp({ isOpen, onClose }) {
         </div>
 
         <div className="mt-4 p-3 bg-blue-50 rounded-lg text-sm text-blue-800">
-          💡 Appuyez sur <Badge variant="outline" className="font-mono mx-1">?</Badge> à tout moment pour afficher cette aide
+          Appuyez sur <Badge variant="outline" className="font-mono mx-1">?</Badge> à tout moment pour afficher cette aide
         </div>
       </DialogContent>
     </Dialog>

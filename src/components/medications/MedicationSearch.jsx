@@ -300,7 +300,7 @@ export default function MedicationSearch({ onSelect, selectedMedications = [], s
 
       {/* Résultats de recherche */}
       {showResults && (
-        <Card className="shadow-xl max-h-[400px] overflow-y-auto border-2 border-blue-100">
+        <Card className="max-h-[400px] overflow-y-auto border-2 border-blue-100">
           <CardContent className="p-2">
             {/* Suggestions si pas de recherche */}
             {searchTerm.length === 0 && (

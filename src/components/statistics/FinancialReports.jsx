@@ -239,7 +239,7 @@ export default function FinancialReports() {
     doc.save(`rapport_financier_${financialData.period.replace(/ /g, '_')}.pdf`);
   };
 
-  const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899'];
+  const COLORS = ['#0D5C6E', '#2D844F', '#D29A10', '#CB4035', '#624579', '#977AAE'];
 
   if (isLoading || !financialData) {
     return <div className="text-center py-12">Chargement des données...</div>;
@@ -376,8 +376,8 @@ export default function FinancialReports() {
                 <YAxis />
                 <Tooltip formatter={(value) => `${value.toFixed(2)}€`} />
                 <Legend />
-                <Bar dataKey="paid" fill="#10b981" name="Encaissé" />
-                <Bar dataKey="pending" fill="#f59e0b" name="En attente" />
+                <Bar dataKey="paid" fill="#2D844F" name="Encaissé" />
+                <Bar dataKey="pending" fill="#D29A10" name="En attente" />
               </BarChart>
             </ResponsiveContainer>
           </CardContent>
@@ -398,7 +398,7 @@ export default function FinancialReports() {
                   labelLine={false}
                   label={(entry) => `${entry.name}: ${entry.value.toFixed(0)}€`}
                   outerRadius={100}
-                  fill="#8884d8"
+                  fill="#0D5C6E"
                   dataKey="value"
                 >
                   {financialData.revenueByService.map((entry, index) => (
@@ -426,9 +426,9 @@ export default function FinancialReports() {
                 <YAxis />
                 <Tooltip formatter={(value) => `${value.toFixed(2)}€`} />
                 <Legend />
-                <Line type="monotone" dataKey="total" stroke="#3b82f6" name="Total" strokeWidth={2} />
-                <Line type="monotone" dataKey="paid" stroke="#10b981" name="Encaissé" strokeWidth={2} />
-                <Line type="monotone" dataKey="pending" stroke="#f59e0b" name="En attente" strokeWidth={2} />
+                <Line type="monotone" dataKey="total" stroke="#0D5C6E" name="Total" strokeWidth={2} />
+                <Line type="monotone" dataKey="paid" stroke="#2D844F" name="Encaissé" strokeWidth={2} />
+                <Line type="monotone" dataKey="pending" stroke="#D29A10" name="En attente" strokeWidth={2} />
               </LineChart>
             </ResponsiveContainer>
           </CardContent>

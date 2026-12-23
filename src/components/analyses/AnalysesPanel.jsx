@@ -95,8 +95,8 @@ export default function Analyses() {
       {/* Header */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold">Analyses</h1>
-          <p className="text-muted-foreground">
+          <h1 className="text-2xl font-semibold">Analyses</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
             Sélectionnez des analyses prédéfinies ou créez les vôtres
           </p>
         </div>
@@ -174,7 +174,7 @@ export default function Analyses() {
       {/* Custom analyses badges */}
       {customAnalyses.length > 0 && view === 'catalog' && (
         <div>
-          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Vos analyses personnalisées</p>
+          <p className="text-xs font-semibold text-muted-foreground mb-2">Vos analyses personnalisées</p>
           <div className="flex flex-wrap gap-2">
             {customAnalyses.map(a => (
               <Badge

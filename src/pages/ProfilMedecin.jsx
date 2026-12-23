@@ -392,12 +392,12 @@ export default function ProfilMedecinPage() {
   }
 
   return (
-    <div className="max-w-5xl mx-auto p-6 space-y-6">
+    <div className="mx-auto max-w-7xl space-y-6 p-4 lg:p-8">
       {/* En-tête */}
-      <div className="flex justify-between items-start">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold text-slate-900 mb-2">Profil Médecin</h1>
-          <p className="text-muted-foreground">
+          <h1 className="text-2xl font-semibold">Profil du médecin</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
             Gérez vos informations professionnelles et paramètres de facturation
           </p>
         </div>
@@ -418,14 +418,14 @@ export default function ProfilMedecinPage() {
         <Alert className="bg-blue-50 border-blue-200">
           <Lock className="w-4 h-4 text-blue-600" />
           <AlertDescription className="text-blue-900">
-            Les champs marqués 🔒 sont modifiables uniquement par un administrateur.
+            Les champs marqués <Lock className="inline h-3.5 w-3.5 align-[-2px]" aria-label="Champ réservé à l'administrateur" /> sont modifiables uniquement par un administrateur.
           </AlertDescription>
         </Alert>
       )}
 
       {/* Tabs */}
       <Tabs defaultValue="identite" className="w-full">
-        <TabsList className="flex flex-wrap gap-1 h-auto p-1">
+        <TabsList>
           <TabsTrigger value="identite" className="text-xs">
             <UserIcon className="w-4 h-4 mr-1" />
             Identité
@@ -486,7 +486,7 @@ export default function ProfilMedecinPage() {
                 <span>Informations d'identité</span>
                 {!canEditIdentity && (
                   <Badge variant="outline" className="text-xs">
-                    🔒 Lecture seule
+                    <Lock className="inline h-3.5 w-3.5 align-[-2px]" aria-label="Champ réservé à l'administrateur" /> Lecture seule
                   </Badge>
                 )}
               </CardTitle>
@@ -505,7 +505,7 @@ export default function ProfilMedecinPage() {
                   </p>
                 </div>
                 <div>
-                  <Label>Numéro INAMI/NIHII 🔒</Label>
+                  <Label>Numéro INAMI/NIHII <Lock className="inline h-3.5 w-3.5 align-[-2px]" aria-label="Champ réservé à l'administrateur" /></Label>
                   <Input
                     value={formData.numero_inami}
                     onChange={(e) => handleChange('numero_inami', e.target.value)}
@@ -528,7 +528,7 @@ export default function ProfilMedecinPage() {
               </div>
               
               <div>
-                <Label>Spécialité {!canEditIdentity && '🔒'}</Label>
+                <Label>Spécialité {!canEditIdentity && <Lock className="inline h-3.5 w-3.5 align-[-2px]" aria-label="Champ réservé à l'administrateur" />}</Label>
                 <Select
                   value={formData.specialite}
                   onValueChange={(value) => handleChange('specialite', value)}

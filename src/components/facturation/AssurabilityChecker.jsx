@@ -205,7 +205,7 @@ export default function AssurabilityChecker({
                         </div>
                         
                         <p className="text-xs text-orange-700 font-medium mb-2">
-                          ⚠️ {error.error}
+                          {error.error}
                         </p>
 
                         <div className="grid grid-cols-2 gap-2 text-xs">

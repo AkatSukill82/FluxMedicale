@@ -82,7 +82,7 @@ export default function HealthPage() {
       {/* En-tête */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-slate-900 mb-2">Santé du système</h1>
+          <h1 className="text-2xl font-semibold">Santé du système</h1>
           <p className="text-slate-600">Fonctionnement de l'application et état des connecteurs</p>
         </div>
         <div className="flex gap-3">
@@ -175,7 +175,7 @@ export default function HealthPage() {
 
       {/* Onglets */}
       <Tabs defaultValue="inventory" className="w-full">
-        <TabsList className="grid w-full h-auto grid-cols-2 md:grid-cols-4">
+        <TabsList>
           <TabsTrigger value="inventory">Inventaire Modules</TabsTrigger>
           <TabsTrigger value="integrations">Intégrations</TabsTrigger>
           <TabsTrigger value="tests">Tests</TabsTrigger>

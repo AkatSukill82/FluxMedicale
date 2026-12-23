@@ -60,7 +60,7 @@ export default function PatientRecordView({ patient, allergies = [] }) {
                 <div className="space-y-1">
                   {allergies.map(allergy => (
                     <div key={allergy.id} className="p-2 bg-red-50 border border-red-200 rounded text-xs">
-                      <p className="font-semibold text-red-900">⚠️ {allergy.allergen}</p>
+                      <p className="font-semibold text-red-900">{allergy.allergen}</p>
                       <Badge variant="destructive" className="text-xs mt-1">{allergy.severity}</Badge>
                     </div>
                   ))}

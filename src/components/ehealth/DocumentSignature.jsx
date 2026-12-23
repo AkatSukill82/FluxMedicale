@@ -142,7 +142,7 @@ export default function DocumentSignature({
               >
                 <CardContent className="p-6">
                   <div className="flex items-start gap-4">
-                    <div className="w-12 h-12 bg-gradient-to-r from-pink-500 to-purple-600 rounded-xl flex items-center justify-center flex-shrink-0">
+                    <div className="w-12 h-12 bg-pink-500 rounded-xl flex items-center justify-center flex-shrink-0">
                       <Smartphone className="w-6 h-6 text-white" />
                     </div>
                     <div className="flex-1">
@@ -198,7 +198,7 @@ export default function DocumentSignature({
             <Card className="border-pink-200 bg-pink-50">
               <CardContent className="p-6">
                 <div className="text-center space-y-4">
-                  <div className="w-16 h-16 bg-gradient-to-r from-pink-500 to-purple-600 rounded-full flex items-center justify-center mx-auto">
+                  <div className="w-16 h-16 bg-pink-500 rounded-full flex items-center justify-center mx-auto">
                     <Smartphone className="w-8 h-8 text-white" />
                   </div>
                   <div>
@@ -210,7 +210,7 @@ export default function DocumentSignature({
                   <Button
                     onClick={handleSign}
                     disabled={isSigning}
-                    className="bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700"
+                    className="bg-pink-500 hover:bg-pink-600"
                     size="lg"
                   >
                     {isSigning ? (

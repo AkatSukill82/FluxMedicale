@@ -119,9 +119,9 @@ const WHO_DATA_GIRLS = {
 };
 
 const CHART_TYPES = {
-  weight: { label: 'Poids', unit: 'kg', icon: Scale, color: '#3b82f6' },
-  height: { label: 'Taille', unit: 'cm', icon: Ruler, color: '#22c55e' },
-  headCircumference: { label: 'Périmètre crânien', unit: 'cm', icon: Baby, color: '#a855f7' }
+  weight: { label: 'Poids', unit: 'kg', icon: Scale, color: '#0D5C6E' },
+  height: { label: 'Taille', unit: 'cm', icon: Ruler, color: '#2D844F' },
+  headCircumference: { label: 'Périmètre crânien', unit: 'cm', icon: Baby, color: '#624579' }
 };
 
 const getPercentile = (value, whoData, month) => {
@@ -236,7 +236,7 @@ export default function PediatricGrowthCharts({ patient }) {
       <CardContent>
         {/* Sélecteur de type */}
         <Tabs value={chartType} onValueChange={setChartType} className="mb-4">
-          <TabsList className="grid w-full grid-cols-3">
+          <TabsList>
             {Object.entries(CHART_TYPES).map(([key, config]) => {
               const Icon = config.icon;
               return (
@@ -279,7 +279,7 @@ export default function PediatricGrowthCharts({ patient }) {
           <div className="h-80">
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart data={chartData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                <CartesianGrid strokeDasharray="3 3" stroke="#DBE4E7" />
                 <XAxis 
                   dataKey="month" 
                   type="number"
@@ -310,11 +310,11 @@ export default function PediatricGrowthCharts({ patient }) {
                 <Area type="monotone" dataKey="p3" connectNulls stackId="5" fill="#fee2e2" stroke="none" />
                 
                 {/* Lignes de percentiles */}
-                <Line type="monotone" dataKey="p97" connectNulls stroke="#ef4444" strokeWidth={1} dot={false} strokeDasharray="5 5" />
-                <Line type="monotone" dataKey="p85" connectNulls stroke="#f59e0b" strokeWidth={1} dot={false} strokeDasharray="3 3" />
-                <Line type="monotone" dataKey="p50" connectNulls stroke="#22c55e" strokeWidth={2} dot={false} />
-                <Line type="monotone" dataKey="p15" connectNulls stroke="#f59e0b" strokeWidth={1} dot={false} strokeDasharray="3 3" />
-                <Line type="monotone" dataKey="p3" connectNulls stroke="#ef4444" strokeWidth={1} dot={false} strokeDasharray="5 5" />
+                <Line type="monotone" dataKey="p97" connectNulls stroke="#CB4035" strokeWidth={1} dot={false} strokeDasharray="5 5" />
+                <Line type="monotone" dataKey="p85" connectNulls stroke="#D29A10" strokeWidth={1} dot={false} strokeDasharray="3 3" />
+                <Line type="monotone" dataKey="p50" connectNulls stroke="#2D844F" strokeWidth={2} dot={false} />
+                <Line type="monotone" dataKey="p15" connectNulls stroke="#D29A10" strokeWidth={1} dot={false} strokeDasharray="3 3" />
+                <Line type="monotone" dataKey="p3" connectNulls stroke="#CB4035" strokeWidth={1} dot={false} strokeDasharray="5 5" />
                 
                 {/* Données du patient */}
                 <Line 
@@ -327,7 +327,7 @@ export default function PediatricGrowthCharts({ patient }) {
                 />
                 
                 {/* Ligne de l'âge actuel */}
-                <ReferenceLine x={ageInMonths} stroke="#6366f1" strokeDasharray="5 5" label={{ value: 'Aujourd\'hui', fill: '#6366f1', fontSize: 10 }} />
+                <ReferenceLine x={ageInMonths} stroke="#0D5C6E" strokeDasharray="5 5" label={{ value: 'Aujourd\'hui', fill: '#0D5C6E', fontSize: 10 }} />
               </ComposedChart>
             </ResponsiveContainer>
           </div>

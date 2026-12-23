@@ -30,7 +30,6 @@ import {
   TrendingUp,
   Stethoscope,
   Pill,
-  FileText,
   Download,
   RefreshCw,
   Loader2
@@ -41,8 +40,9 @@ import ClinicalStatistics from '../components/statistics/ClinicalStatistics';
 import AnalysesMedicales from '../components/statistics/AnalysesMedicales';
 import { usePermissions, PERMISSIONS } from '../components/auth/RBACGuard';
 import { toast } from 'sonner';
+import StatStrip from '../components/StatStrip';
 
-const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#06b6d4', '#84cc16'];
+const COLORS = ['#0D5C6E', '#2D844F', '#D29A10', '#CB4035', '#624579', '#977AAE', '#4295A9', '#79BD91'];
 
 const LIBELLES_STATUT = { Completee: 'Complétée', Verrouillee: 'Verrouillée' };
 
@@ -256,12 +256,12 @@ export default function Statistiques() {
   }
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="mx-auto max-w-7xl space-y-6 p-4 lg:p-8">
       {/* Header */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold">Statistiques</h1>
-          <p className="text-muted-foreground">Analyse des données médicales</p>
+          <h1 className="text-2xl font-semibold">Statistiques</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Analyse des données médicales</p>
         </div>
         <div className="flex items-center gap-3">
           <Button variant="outline" onClick={() => refetch()} disabled={isFetching}>
@@ -370,60 +370,14 @@ export default function Statistiques() {
       </Card>
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center">
-                <Stethoscope className="w-6 h-6 text-blue-600" />
-              </div>
-              <div>
-                <p className="text-sm text-muted-foreground">Consultations</p>
-                <p className="text-2xl font-bold">{totalConsultations}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-full bg-green-100 flex items-center justify-center">
-                <Pill className="w-6 h-6 text-green-600" />
-              </div>
-              <div>
-                <p className="text-sm text-muted-foreground">Prescriptions</p>
-                <p className="text-2xl font-bold">{totalPrescriptions}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-full bg-purple-100 flex items-center justify-center">
-                <FileText className="w-6 h-6 text-purple-600" />
-              </div>
-              <div>
-                <p className="text-sm text-muted-foreground">Patients uniques</p>
-                <p className="text-2xl font-bold">{uniquePatients}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-full bg-orange-100 flex items-center justify-center">
-                <TrendingUp className="w-6 h-6 text-orange-600" />
-              </div>
-              <div>
-                <p className="text-sm text-muted-foreground">Prescr./Consult.</p>
-                <p className="text-2xl font-bold">{avgPrescriptionsPerConsult}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      <StatStrip
+        items={[
+          { label: 'Consultations', value: totalConsultations },
+          { label: 'Prescriptions', value: totalPrescriptions },
+          { label: 'Patients uniques', value: uniquePatients },
+          { label: 'Prescriptions par consultation', value: String(avgPrescriptionsPerConsult).replace('.', ',') },
+        ]}
+      />
 
       {/* Charts */}
       <Tabs defaultValue="consultations" className="space-y-4">
@@ -471,9 +425,9 @@ export default function Statistiques() {
                     <Line 
                       type="monotone" 
                       dataKey="consultations" 
-                      stroke="#3b82f6" 
+                      stroke="#0D5C6E" 
                       strokeWidth={2}
-                      dot={{ fill: '#3b82f6' }}
+                      dot={{ fill: '#0D5C6E' }}
                     />
                   </LineChart>
                 </ResponsiveContainer>
@@ -498,7 +452,7 @@ export default function Statistiques() {
                       labelLine={false}
                       label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}
                       outerRadius={100}
-                      fill="#8884d8"
+                      fill="#0D5C6E"
                       dataKey="value"
                     >
                       {statusChartData.map((entry, index) => (
@@ -526,7 +480,7 @@ export default function Statistiques() {
                     <XAxis type="number" fontSize={12} />
                     <YAxis type="category" dataKey="name" fontSize={12} width={120} />
                     <Tooltip />
-                    <Bar dataKey="consultations" fill="#3b82f6" radius={[0, 4, 4, 0]} />
+                    <Bar dataKey="consultations" fill="#0D5C6E" radius={[0, 4, 4, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </CardContent>
@@ -551,7 +505,7 @@ export default function Statistiques() {
                     <XAxis type="number" fontSize={12} />
                     <YAxis type="category" dataKey="name" fontSize={11} width={200} />
                     <Tooltip />
-                    <Bar dataKey="value" fill="#10b981" radius={[0, 4, 4, 0]}>
+                    <Bar dataKey="value" fill="#2D844F" radius={[0, 4, 4, 0]}>
                       {topDiagnostics.map((entry, index) => (
                         <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                       ))}
@@ -613,7 +567,7 @@ export default function Statistiques() {
                       <XAxis dataKey="name" fontSize={10} angle={-45} textAnchor="end" height={100} />
                       <YAxis fontSize={12} />
                       <Tooltip />
-                      <Bar dataKey="prescriptions" fill="#8b5cf6" radius={[4, 4, 0, 0]}>
+                      <Bar dataKey="prescriptions" fill="#624579" radius={[4, 4, 0, 0]}>
                         {topMedications.map((entry, index) => (
                           <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                         ))}
@@ -646,7 +600,7 @@ export default function Statistiques() {
                       labelLine={false}
                       label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}
                       outerRadius={100}
-                      fill="#8884d8"
+                      fill="#0D5C6E"
                       dataKey="value"
                     >
                       {prescriptionStatusData.map((entry, index) => (

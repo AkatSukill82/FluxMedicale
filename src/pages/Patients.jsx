@@ -1,10 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { cn } from '@/lib/utils';
 import { 
-  ArrowLeft, 
+  AlertTriangle,
+  ArrowLeft,
   CreditCard,
   Pill,
   FileText,
@@ -29,6 +32,8 @@ import { createPageUrl } from '@/utils';
 import { useEIDReader } from '../components/eid/useEIDReader';
 import { usePermissions, PERMISSIONS } from '../components/auth/RBACGuard';
 import { useOfflinePatients, useOfflinePatient } from '../components/offline/useOfflineData';
+import PageHeader from '../components/PageHeader';
+import { nissValidator } from '../components/eid/nissValidator';
 import OfflineBanner from '../components/offline/OfflineBanner';
 
 // Import tabs
@@ -65,10 +70,6 @@ const getFullName = (patient) => {
   const name = getName(patient);
   return [...(name.given || []), name.family].filter(Boolean).join(' ') || 'Patient sans nom';
 };
-const getInitials = (patient) => {
-  const name = getName(patient);
-  return `${name.given?.[0]?.[0] || ''}${name.family?.[0] || ''}`;
-};
 const getNISS = (patient) => patient?.identifier?.find(id => /ssin/i.test(id.system || ''))?.value || '';
 const getAge = (patient) => {
   const birthDate = patient?.birthDate ? new Date(patient.birthDate) : null;
@@ -76,7 +77,7 @@ const getAge = (patient) => {
 };
 /** Noms d'onglets utilisés par les liens des notifications. */
 const TAB_ALIASES = { prescriptions: 'medicaments', vaccinations: 'history' };
-const GENDER_LABELS = { male: 'M', female: 'F', other: 'X' };
+const GENDER_LABELS = { male: 'Homme', female: 'Femme', other: 'Autre' };
 const normalize = (text) => String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 export default function Patients() {
@@ -176,9 +177,7 @@ export default function Patients() {
     // NO_MIDDLEWARE and ERROR are handled gracefully by useEIDReader with toasts
   };
 
-  const handleClose = () => {
-    navigate(createPageUrl('Dashboard'));
-  };
+  const openPatient = (p) => navigate(createPageUrl(`Patients?patient=${p.id}`));
 
   // Les plus récents d'abord ; une recherche élargit le chargement.
   const effectiveLimit = search.trim() ? Math.max(SEARCH_LIMIT, listLimit) : listLimit;
@@ -212,40 +211,35 @@ export default function Patients() {
 
   if (!patientId) {
     return (
-      <div className="p-6 space-y-5">
+      <div className="mx-auto max-w-7xl space-y-5 p-4 lg:p-8">
         <OfflineBanner />
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <h2 className="text-lg font-medium">{t('patient.allPatients')}</h2>
-            <span className="text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded-full">{visiblePatients.length}{mayHaveMore && '+'}</span>
-          </div>
-          <div className="flex items-center gap-2">
-            {canCreatePatient && <EIDReaderButton
-              onPatientFound={(p) => navigate(createPageUrl(`Patients?patient=${p.id}`))}
-              onPatientCreated={(p) => {
-                if (p) navigate(createPageUrl(`Patients?patient=${p.id}`));
-              }}
-              variant="outline"
-            />}
-            {canCreatePatient && <Button onClick={() => setShowNewPatientDialog(true)} size="sm" className="gap-2">
-              <UserPlus className="w-3.5 h-3.5" />
-              {t('patient.newPatient')}
-            </Button>}
-          </div>
-        </div>
+        <PageHeader
+          title={t('patient.allPatients')}
+          description={isLoadingList || isListError ? undefined
+            : `${visiblePatients.length}${mayHaveMore ? '+' : ''} dossier${visiblePatients.length > 1 ? 's' : ''}${search.trim() ? ' pour cette recherche' : ''}`}
+        >
+          {canCreatePatient && (
+            <>
+              <Button variant="outline" onClick={() => setShowNewPatientDialog(true)}>
+                <UserPlus /> {t('patient.newPatient')}
+              </Button>
+              <EIDReaderButton onPatientFound={openPatient} onPatientCreated={openPatient} />
+            </>
+          )}
+        </PageHeader>
 
-        <div className="relative max-w-md">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+        <div className="relative max-w-xl">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Nom, date de naissance ou NISS"
             aria-label="Rechercher un patient"
-            className="pl-9"
+            className="h-10 pl-9"
           />
         </div>
-        
+
         {isListError ? (
           <div className="text-center py-16 space-y-3">
             <p className="text-sm text-muted-foreground">La liste des patients n&apos;a pas pu être chargée.</p>
@@ -262,38 +256,52 @@ export default function Patients() {
               {search.trim() ? `Aucun patient ne correspond à « ${search.trim()} »` : 'Aucun patient enregistré'}
             </p>
           )}
-          {visiblePatients.length > 0 && <div className="bg-card rounded-lg border divide-y">
-            {visiblePatients.map(p => {
-              const fullName = getFullName(p);
-              const age = getAge(p);
-              const niss = getNISS(p);
-              
-              return (
-                <button
-                  key={p.id}
-                  onClick={() => navigate(createPageUrl(`Patients?patient=${p.id}`))}
-                  className="w-full px-4 py-3 hover:bg-muted/50 transition-colors text-left flex items-center gap-3"
-                >
-                  <div className="w-9 h-9 rounded-full bg-muted flex items-center justify-center flex-shrink-0">
-                    <span className="text-xs font-medium text-muted-foreground">
-                      {getInitials(p)}
-                    </span>
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium truncate">{fullName}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {age !== null && <span>{age} ans</span>}
-                      {age !== null && niss && <span> · </span>}
-                      {niss && <span className="font-mono">***{niss.slice(-4)}</span>}
-                    </p>
-                  </div>
-                  {p.allergies && (
-                    <span className="text-xs text-destructive font-medium" role="img" aria-label="Allergies connues" title="Allergies connues">⚠️</span>
-                  )}
-                </button>
-              );
-            })}
-          </div>}
+          {visiblePatients.length > 0 && (
+            <div className="overflow-hidden rounded-xl border bg-card">
+              <Table>
+                <TableHeader>
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead className="pl-5">Patient</TableHead>
+                    <TableHead>Naissance</TableHead>
+                    <TableHead className="hidden sm:table-cell">Sexe</TableHead>
+                    <TableHead className="hidden md:table-cell">NISS</TableHead>
+                    <TableHead className="hidden lg:table-cell">Localité</TableHead>
+                    <TableHead className="pr-5">Allergies</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {visiblePatients.map((p) => {
+                    const name = getName(p);
+                    const age = getAge(p);
+                    const niss = getNISS(p);
+                    return (
+                      <TableRow key={p.id} onClick={() => openPatient(p)} className="cursor-pointer hover:bg-accent">
+                        <TableCell className="py-3 pl-5">
+                          <Link
+                            to={createPageUrl(`Patients?patient=${p.id}`)}
+                            onClick={(e) => e.stopPropagation()}
+                            className="rounded text-[15px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            {name.family || name.given?.length
+                              ? <><span className="font-semibold">{name.family}</span> {name.given?.join(' ')}</>
+                              : 'Patient sans nom'}
+                          </Link>
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap">
+                          {p.birthDate ? p.birthDate.slice(0, 10).split('-').reverse().join('/') : 'Inconnue'}
+                          {age !== null && <span className="text-muted-foreground"> ({age} ans)</span>}
+                        </TableCell>
+                        <TableCell className="hidden sm:table-cell">{GENDER_LABELS[p.gender]}</TableCell>
+                        <TableCell className="hidden text-muted-foreground md:table-cell">{niss && nissValidator.format(niss, true)}</TableCell>
+                        <TableCell className="hidden lg:table-cell">{p.address?.[0]?.city}</TableCell>
+                        <TableCell className="max-w-[16rem] truncate pr-5 text-red-700" title={p.allergies || undefined}>{p.allergies}</TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+          )}
           {mayHaveMore && (
             <div className="text-center">
               <Button variant="outline" size="sm" onClick={() => setListLimit(effectiveLimit + (search.trim() ? SEARCH_LIMIT : LIST_STEP))}>
@@ -367,85 +375,67 @@ export default function Patients() {
     }
   };
 
+  const niss = getNISS(patient);
+  const identity = [
+    age !== null && `${age} ans`,
+    { male: 'homme', female: 'femme' }[patient.gender],
+    patient.birthDate && `né${patient.gender === 'female' ? 'e' : patient.gender === 'male' ? '' : '(e)'} le ${patient.birthDate.slice(0, 10).split('-').reverse().join('/')}`,
+    niss && `NISS ${nissValidator.format(niss, true)}`,
+  ].filter(Boolean).join(', ');
+
   return (
-    <div className="flex h-full">
-      {/* Sidebar gauche - Navigation dossier */}
-      <aside className="w-56 bg-card border-r flex flex-col overflow-hidden flex-shrink-0">
-        {/* Patient header */}
-        <div className="p-4 border-b">
-          <button onClick={handleClose} className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground mb-3 transition-colors">
-            <ArrowLeft className="w-3.5 h-3.5" />
-            Retour
-          </button>
-          
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center flex-shrink-0">
-              <span className="text-sm font-medium text-muted-foreground">
-                {getInitials(patient)}
-              </span>
-            </div>
-            <div className="min-w-0">
-              <p className="text-sm font-medium truncate leading-tight">{fullName}</p>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                {[age !== null && `${age} ans`, GENDER_LABELS[patient.gender]].filter(Boolean).join(' · ')}
-              </p>
-            </div>
+    <div className="flex h-full flex-col">
+      <header className="shrink-0 border-b bg-card">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-4 lg:px-6">
+          <Button variant="ghost" size="icon" asChild className="text-muted-foreground">
+            <Link to={createPageUrl('Patients')} aria-label="Retour à la liste des patients"><ArrowLeft /></Link>
+          </Button>
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-2xl font-semibold leading-tight">{fullName}</h1>
+            <p className="tabular text-sm text-muted-foreground">{identity}</p>
           </div>
-
-          {patient.allergies && (
-            <div className="mt-3 px-2.5 py-1.5 bg-destructive/8 border border-destructive/15 rounded text-xs text-destructive">
-              ⚠️ {patient.allergies}
-            </div>
-          )}
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => setShowDocumentGenerator(true)} variant="outline"><FileText /> Document</Button>
+            {canBill && <Button onClick={() => setShowQuickBilling(true)} variant="outline"><CreditCard /> {t('actions.bill')}</Button>}
+            {canPrescribe && <Button onClick={() => setShowQuickPrescription(true)} variant="outline"><Pill /> {t('actions.prescribe')}</Button>}
+          </div>
         </div>
+        {patient.allergies && (
+          <p className="flex items-start gap-2 bg-red-600 px-4 py-2 text-sm text-white lg:px-6">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            <span><strong>Allergies :</strong> {patient.allergies}</span>
+          </p>
+        )}
+      </header>
 
-        {/* Navigation sections */}
-        <nav className="flex-1 overflow-y-auto py-2 px-2">
-          {navItems.map(item => {
-            const Icon = item.icon;
-            const isActive = currentTab === item.key;
-            return (
-              <button
-                key={item.key}
-                onClick={() => setActiveTab(item.key)}
-                aria-current={isActive ? 'page' : undefined}
-                className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-[13px] transition-colors text-left mb-0.5 ${
-                  isActive 
-                    ? 'bg-foreground text-background font-medium' 
-                    : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5 flex-shrink-0" />
-                <span className="truncate">{item.label}</span>
-              </button>
-            );
-          })}
+      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+        <nav aria-label="Dossier du patient" className="shrink-0 overflow-x-auto border-b bg-card lg:w-56 lg:overflow-y-auto lg:border-b-0 lg:border-r">
+          <ul className="flex gap-1 p-2 lg:flex-col lg:p-3">
+            {navItems.map(({ key, label, icon: Icon }) => {
+              const isActive = currentTab === key;
+              return (
+                <li key={key}>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab(key)}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={cn(
+                      'flex h-9 w-full items-center gap-2.5 whitespace-nowrap rounded-md px-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      isActive ? 'bg-blue-100 font-semibold text-blue-800' : 'text-slate-700 hover:bg-accent'
+                    )}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" />
+                    {label}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
         </nav>
 
-        {/* Quick actions */}
-        <div className="p-2 border-t space-y-1">
-          {canBill && (
-            <Button onClick={() => setShowQuickBilling(true)} variant="ghost" className="w-full justify-start gap-2 h-8 text-xs" size="sm">
-              <CreditCard className="w-3.5 h-3.5" />
-              {t('actions.bill')}
-            </Button>
-          )}
-          {canPrescribe && (
-            <Button onClick={() => setShowQuickPrescription(true)} variant="ghost" className="w-full justify-start gap-2 h-8 text-xs" size="sm">
-              <Pill className="w-3.5 h-3.5" />
-              {t('actions.prescribe')}
-            </Button>
-          )}
-          <Button onClick={() => setShowDocumentGenerator(true)} variant="ghost" className="w-full justify-start gap-2 h-8 text-xs" size="sm">
-            <FileText className="w-3.5 h-3.5" />
-            Document
-          </Button>
+        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 lg:p-6">
+          {renderContent()}
         </div>
-      </aside>
-
-      {/* Main content */}
-      <div className="flex-1 overflow-y-auto p-6">
-        {renderContent()}
       </div>
 
       {/* Modals */}

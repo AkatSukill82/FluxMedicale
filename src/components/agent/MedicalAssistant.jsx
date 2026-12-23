@@ -11,7 +11,6 @@ import {
   Loader2,
   Bot,
   User as UserIcon,
-  Sparkles,
   Zap,
   AlertCircle,
   CheckCircle,
@@ -24,8 +23,7 @@ import { base44 } from '@/api/base44Client';
 import { toast } from 'sonner';
 import ReactMarkdown from 'react-markdown';
 
-export default function MedicalAssistant() {
-  const [isOpen, setIsOpen] = useState(false);
+export default function MedicalAssistant({ isOpen, onClose }) {
   const [isMinimized, setIsMinimized] = useState(false);
   const [conversation, setConversation] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -86,7 +84,7 @@ export default function MedicalAssistant() {
       // Message de bienvenue
       setMessages([{
         role: 'assistant',
-        content: "👋 Bonjour Docteur ! Je suis votre assistant médical AI.\n\nJe peux vous aider avec :\n- 📋 Gestion des patients (création, recherche, mise à jour)\n- 🩺 Consultations et notes médicales\n- 📅 Agenda et rendez-vous\n- 📄 Génération de documents (certificats, demandes d'examens, lettres)\n- 💊 Consultation des prescriptions (la rédaction se fait depuis l'écran de prescription)\n- 💳 Facturation et codes INAMI\n- 📊 Statistiques du cabinet\n- 📥 Import de dossiers médicaux\n\n**Comment puis-je vous aider aujourd'hui ?**",
+        content: "Bonjour Docteur ! Je suis votre assistant médical AI.\n\nJe peux vous aider avec :\n- Gestion des patients (création, recherche, mise à jour)\n- Consultations et notes médicales\n- Agenda et rendez-vous\n- Génération de documents (certificats, demandes d'examens, lettres)\n- Consultation des prescriptions (la rédaction se fait depuis l'écran de prescription)\n- Facturation et codes INAMI\n- Statistiques du cabinet\n- Import de dossiers médicaux\n\n**Comment puis-je vous aider aujourd'hui ?**",
         timestamp: new Date().toISOString()
       }]);
 
@@ -160,7 +158,7 @@ export default function MedicalAssistant() {
       <div key={index} className={`flex gap-3 ${isUser ? 'flex-row-reverse' : 'flex-row'} mb-4`}>
         {/* Avatar */}
         <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${
-          isUser ? 'bg-blue-600' : 'bg-gradient-to-br from-purple-600 to-blue-600'
+          isUser ? 'bg-blue-600' : 'bg-purple-600'
         }`}>
           {isUser ? (
             <UserIcon className="w-5 h-5 text-white" />
@@ -252,23 +250,7 @@ export default function MedicalAssistant() {
     );
   };
 
-  // Bouton flottant
-  if (!isOpen) {
-    return (
-      <Button
-        onClick={() => setIsOpen(true)}
-        aria-label="Ouvrir l'assistant médical"
-        title="Assistant médical"
-        className="fixed bottom-6 right-6 w-14 h-14 rounded-full shadow-2xl bg-gradient-to-br from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700 z-50"
-        size="icon"
-      >
-        <div className="relative">
-          <Bot className="w-6 h-6 text-white" />
-          <Sparkles className="w-3 h-3 text-yellow-300 absolute -top-1 -right-1 animate-pulse" />
-        </div>
-      </Button>
-    );
-  }
+  if (!isOpen) return null;
 
   // Chat window
   return (
@@ -276,16 +258,16 @@ export default function MedicalAssistant() {
       isMinimized ? 'w-80 h-16' : 'w-[450px] max-w-[calc(100vw-3rem)] h-[600px] max-h-[calc(100vh-3rem)]'
     } flex flex-col`}>
       {/* Header */}
-      <CardHeader className="border-b bg-gradient-to-r from-purple-600 to-blue-600 text-white flex-shrink-0">
+      <CardHeader className="flex-shrink-0 rounded-t-xl bg-primary text-primary-foreground">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center">
               <Bot className="w-6 h-6" />
             </div>
             <div>
-              <CardTitle className="text-lg">Assistant Médical AI</CardTitle>
+              <CardTitle className="text-lg">Assistant médical</CardTitle>
               {!isMinimized && (
-                <p className="text-xs text-purple-100 mt-0.5">
+                <p className="text-xs text-blue-100 mt-0.5">
                   {initError ? 'Indisponible' : isTyping ? 'En train d\'écrire...' : conversation ? 'Prêt à vous aider' : 'Connexion...'}
                 </p>
               )}
@@ -304,7 +286,7 @@ export default function MedicalAssistant() {
             <Button
               variant="ghost"
               size="icon"
-              onClick={() => setIsOpen(false)}
+              onClick={() => onClose()}
               aria-label="Fermer l'assistant"
               className="text-white hover:bg-white/20"
             >
@@ -336,7 +318,7 @@ export default function MedicalAssistant() {
 
             {isTyping && messages[messages.length - 1]?.role !== 'assistant' && (
               <div className="flex gap-3 mb-4">
-                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-purple-600 to-blue-600 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-full bg-purple-600 flex items-center justify-center">
                   <Bot className="w-5 h-5 text-white" />
                 </div>
                 <div className="bg-white border border-slate-200 rounded-2xl rounded-tl-sm px-4 py-3">
@@ -369,7 +351,7 @@ export default function MedicalAssistant() {
                 onClick={handleSendMessage}
                 aria-label="Envoyer"
                 disabled={!conversation || !inputValue.trim() || isSending || isTyping}
-                className="bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700"
+                className="bg-purple-600 hover:bg-purple-700"
               >
                 {isSending ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -379,7 +361,7 @@ export default function MedicalAssistant() {
               </Button>
             </div>
             <p className="text-xs text-slate-500 mt-2">
-              💡 Essayez: "Crée un nouveau patient", "Trouve les consultations d'aujourd'hui", "Génère un certificat"
+              Essayez : "Crée un nouveau patient", "Trouve les consultations d'aujourd'hui", "Génère un certificat"
             </p>
           </div>
         </>

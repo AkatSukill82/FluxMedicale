@@ -441,7 +441,7 @@ export default function AutoBackupService({ user }) {
 
         {/* Info stockage local */}
         <div className="text-xs text-muted-foreground p-3 bg-blue-50 rounded-lg">
-          <p className="font-medium text-blue-800 mb-1">💡 Conseil sécurité</p>
+          <p className="font-medium text-blue-800 mb-1">Conseil sécurité</p>
           <p className="text-blue-700">
             Le fichier contient des données de santé en clair : chiffrez-le et conservez-le sur un support protégé.
             Il reprend uniquement les données accessibles à votre compte ; les fichiers joints y figurent sous forme de liens.

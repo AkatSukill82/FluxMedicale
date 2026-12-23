@@ -88,7 +88,7 @@ export default function ProtocolesTab({ patient }) {
 
       {Object.entries(groupedByCategory).map(([category, protocols]) => (
         <div key={category}>
-          <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wide mb-2">{category}</h3>
+          <h3 className="text-sm font-semibold text-slate-500 mb-2">{category}</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {protocols.map(protocol => (
               <Card

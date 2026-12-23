@@ -341,7 +341,7 @@ function MedicationDetails({ medication, details, detailsFailed, alternatives, a
 
   return (
     <Tabs defaultValue="info" className="w-full">
-      <TabsList className="grid w-full grid-cols-4">
+      <TabsList>
         <TabsTrigger value="info">Informations</TabsTrigger>
         <TabsTrigger value="pricing">Prix & Remboursement</TabsTrigger>
         <TabsTrigger value="alternatives">Alternatives</TabsTrigger>
@@ -601,7 +601,7 @@ function MedicationDetails({ medication, details, detailsFailed, alternatives, a
                       </div>
                       <p className="text-sm">{int.description}</p>
                       {int.recommendation && (
-                        <p className="text-sm mt-1 font-medium">💡 {int.recommendation}</p>
+                        <p className="text-sm mt-1 font-medium">{int.recommendation}</p>
                       )}
                     </div>
                   );

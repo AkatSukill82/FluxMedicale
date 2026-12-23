@@ -88,7 +88,7 @@ export default function EHealthCertificateManager() {
   return (
     <div className="space-y-6">
       <Tabs defaultValue="import" className="w-full">
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList>
           <TabsTrigger value="import">Contrôle du fichier</TabsTrigger>
           <TabsTrigger value="details" disabled={!certificate}>
             Détails

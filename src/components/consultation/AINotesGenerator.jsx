@@ -122,7 +122,7 @@ IMPORTANT: Ce sont des suggestions pour aider le médecin, pas un diagnostic dé
   };
 
   return (
-    <Card className="p-4 border-purple-200 bg-gradient-to-r from-purple-50 to-indigo-50">
+    <Card className="p-4 border-purple-200 bg-purple-50">
       <div className="flex items-center gap-2 mb-4">
         <Sparkles className="w-5 h-5 text-purple-600" />
         <h3 className="font-semibold text-purple-900">Assistant IA - Génération de notes</h3>
@@ -184,7 +184,7 @@ IMPORTANT: Ce sont des suggestions pour aider le médecin, pas un diagnostic dé
           </div>
 
           <p className="text-xs text-purple-600">
-            💡 L'IA génère des suggestions basées sur les symptômes. Le médecin reste responsable du diagnostic final.
+            L'IA génère des suggestions basées sur les symptômes. Le médecin reste responsable du diagnostic final.
           </p>
         </div>
       ) : (
@@ -321,7 +321,7 @@ IMPORTANT: Ce sont des suggestions pour aider le médecin, pas un diagnostic dé
           )}
 
           <p className="text-xs text-purple-600 text-center">
-            ⚠️ Ces suggestions sont générées par IA. Vérifiez et adaptez selon votre jugement clinique.
+            Ces suggestions sont générées par IA. Vérifiez et adaptez selon votre jugement clinique.
           </p>
         </div>
       )}

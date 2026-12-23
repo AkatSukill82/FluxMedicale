@@ -106,11 +106,10 @@ export default function Telemedicine() {
       {/* Header */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-foreground flex items-center gap-3">
-            <Video className="w-8 h-8 text-primary" />
+          <h1 className="text-2xl font-semibold">
             Télémédecine
           </h1>
-          <p className="text-muted-foreground mt-1">
+          <p className="mt-1 text-sm text-muted-foreground">
             Consultations à distance sécurisées et conformes
           </p>
         </div>

@@ -11,7 +11,7 @@ export default function ModuleTests({ testResults, isRunningTests, onRunTests })
   const hasResults = Object.keys(testResults).length > 0;
 
   return (
-    <Card className="shadow-lg">
+    <Card>
       <CardHeader>
         <div className="flex items-center justify-between">
           <CardTitle className="flex items-center gap-2">

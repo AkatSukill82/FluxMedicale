@@ -15,12 +15,12 @@ export default function PatientSummaryCard({ patient, allergies = [], stats = {}
   const address = patient.address?.[0];
 
   return (
-    <Card className="bg-gradient-to-br from-blue-50 to-purple-50 border-blue-200">
+    <Card className="bg-blue-50 border-blue-200">
       <CardContent className="p-6">
         {/* En-tête patient */}
         <div className="flex items-start justify-between mb-4">
           <div className="flex items-center gap-4">
-            <div className="w-16 h-16 rounded-full bg-gradient-to-br from-blue-500 to-purple-500 flex items-center justify-center text-white text-2xl font-bold shadow-lg">
+            <div className="w-16 h-16 rounded-full bg-blue-500 flex items-center justify-center text-white text-2xl font-bold shadow-lg">
               {officialName.given?.[0]?.[0]}{officialName.family?.[0]}
             </div>
             <div>

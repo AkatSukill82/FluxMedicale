@@ -255,7 +255,7 @@ export default function Agenda() {
         {/* Header compact */}
         <div className="flex-shrink-0 flex flex-col md:flex-row justify-between items-start md:items-center gap-2 md:gap-4 pb-3">
           <div className="flex items-center gap-4">
-            <h1 className="text-xl md:text-2xl font-bold text-foreground">Agenda</h1>
+            <h1 className="text-2xl font-semibold">Agenda</h1>
             <span className="text-sm text-muted-foreground">
               {libelleSemaine(weekStart, weekEnd)}
             </span>
@@ -285,11 +285,11 @@ export default function Agenda() {
             </div>
             
             <Select value={filterPraticien} onValueChange={setFilterPraticien}>
-              <SelectTrigger className="w-[140px] h-8 text-xs" aria-label="Filtrer par praticien">
+              <SelectTrigger className="w-[160px] h-8 text-xs" aria-label="Filtrer par praticien">
                 <SelectValue placeholder="Praticien" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">Tous</SelectItem>
+                <SelectItem value="all">Tous les praticiens</SelectItem>
                 {praticiens.map(user => (
                   <SelectItem key={user.email} value={user.email}>
                     {user.full_name || user.email}
@@ -299,11 +299,11 @@ export default function Agenda() {
             </Select>
 
             <Select value={filterStatus} onValueChange={setFilterStatus}>
-              <SelectTrigger className="w-[120px] h-8 text-xs" aria-label="Filtrer par statut">
+              <SelectTrigger className="w-[140px] h-8 text-xs" aria-label="Filtrer par statut">
                 <SelectValue placeholder="Statut" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">Tous</SelectItem>
+                <SelectItem value="all">Tous les statuts</SelectItem>
                 <SelectItem value="Planifié">Planifié</SelectItem>
                 <SelectItem value="Confirmé">Confirmé</SelectItem>
                 <SelectItem value="En cours">En cours</SelectItem>
@@ -418,7 +418,7 @@ export default function Agenda() {
               initial={{ opacity: 0, y: 50 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 50 }}
-              className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4"
+              className="fixed inset-0 bg-blue-950/60 z-50 flex items-center justify-center p-4"
               onClick={() => setShowForm(false)}
             >
               <motion.div 
@@ -455,7 +455,7 @@ export default function Agenda() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-6"
+              className="fixed inset-0 bg-blue-950/60 z-50 flex items-center justify-center p-6"
               onClick={() => setShowRecurringSlots(false)}
             >
               <motion.div 
@@ -479,7 +479,7 @@ export default function Agenda() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-6"
+              className="fixed inset-0 bg-blue-950/60 z-50 flex items-center justify-center p-6"
               onClick={() => setShowReminders(false)}
             >
               <motion.div 
@@ -490,7 +490,7 @@ export default function Agenda() {
                 exit={{ scale: 0.95 }}
               >
                 <Tabs defaultValue="rappels">
-                  <TabsList className="grid w-full grid-cols-2 mb-4">
+                  <TabsList className="mb-4">
                     <TabsTrigger value="rappels">Rappels patients</TabsTrigger>
                     <TabsTrigger value="reglages">Réglages</TabsTrigger>
                   </TabsList>

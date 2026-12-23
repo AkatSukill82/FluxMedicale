@@ -147,7 +147,7 @@ export default function PopulationFilterBar({ filters, onFiltersChange }) {
           <SelectContent>
             {groups.map(group => (
               <React.Fragment key={group}>
-                <div className="px-2 py-1.5 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">{group}</div>
+                <div className="px-2 py-1.5 text-[10px] font-semibold text-muted-foreground">{group}</div>
                 {availableTypes.filter(t => t.group === group).map(t => (
                   <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>
                 ))}

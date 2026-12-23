@@ -222,7 +222,7 @@ export default function PatientOverview({ patient }) {
         <Card>
           <CardHeader>
             <CardTitle className="text-sm flex items-center gap-2">
-              💉 Vaccinations récentes
+              Vaccinations récentes
             </CardTitle>
           </CardHeader>
           <CardContent>

@@ -47,10 +47,10 @@ export default function ReportAutomationDashboard() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">Rapports médicaux automatisés</h1>
-          <p className="text-muted-foreground">Génération, personnalisation et envoi automatique</p>
+          <h1 className="text-2xl font-semibold">Rapports médicaux automatisés</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Génération, personnalisation et envoi automatique</p>
         </div>
         <Button onClick={() => setShowGenerator(true)}>
           <Plus className="w-4 h-4 mr-2" />

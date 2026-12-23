@@ -213,7 +213,7 @@ export default function PatientDashboard({ patient }) {
               <div className="flex flex-wrap gap-2">
                 {patient.allergies.split(',').map((allergy, idx) => (
                   <Badge key={idx} className="bg-red-100 text-red-800 border-red-200">
-                    ⚠️ {allergy.trim()}
+                    {allergy.trim()}
                   </Badge>
                 ))}
               </div>

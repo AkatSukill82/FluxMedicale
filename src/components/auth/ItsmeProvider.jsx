@@ -122,9 +122,9 @@ export default function ItsmeProvider({ onSuccess, environment = 'ACPT' }) {
   };
 
   return (
-    <Card className="w-full max-w-md shadow-xl border-2 border-pink-200">
-      <CardHeader className="text-center bg-gradient-to-r from-pink-50 to-purple-50">
-        <div className="mx-auto w-16 h-16 bg-gradient-to-r from-pink-500 to-purple-600 rounded-2xl flex items-center justify-center mb-4">
+    <Card className="w-full max-w-md border-2 border-pink-200">
+      <CardHeader className="text-center bg-pink-50">
+        <div className="mx-auto w-16 h-16 bg-pink-500 rounded-2xl flex items-center justify-center mb-4">
           <Smartphone className="w-8 h-8 text-white" />
         </div>
         <CardTitle className="text-2xl">Connexion avec itsme®</CardTitle>
@@ -160,7 +160,7 @@ export default function ItsmeProvider({ onSuccess, environment = 'ACPT' }) {
         <Button 
           onClick={handleItsmeLogin}
           disabled={isLoading}
-          className="w-full bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 text-lg py-6"
+          className="w-full bg-pink-500 hover:bg-pink-600 text-lg py-6"
         >
           {isLoading ? (
             <>

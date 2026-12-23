@@ -14,10 +14,10 @@ import {
 } from 'recharts';
 
 const STATUS_FLOW = [
-  { key: 'PENDING', label: 'En file', color: '#94a3b8', icon: Clock },
-  { key: 'SENT', label: 'Envoyé', color: '#3b82f6', icon: Send },
-  { key: 'ACCEPTED', label: 'Accepté', color: '#10b981', icon: CheckCircle },
-  { key: 'PAID', label: 'Payé', color: '#059669', icon: CheckCircle },
+  { key: 'PENDING', label: 'En file', color: '#768A92', icon: Clock },
+  { key: 'SENT', label: 'Envoyé', color: '#0D5C6E', icon: Send },
+  { key: 'ACCEPTED', label: 'Accepté', color: '#2D844F', icon: CheckCircle },
+  { key: 'PAID', label: 'Payé', color: '#216E40', icon: CheckCircle },
 ];
 
 const STATUS_LABELS = {
@@ -171,10 +171,10 @@ export default function MyCareNetPaymentTracker() {
                   <XAxis type="number" tickFormatter={v => `${v}€`} />
                   <YAxis type="category" dataKey="name" width={100} fontSize={11} />
                   <Tooltip formatter={v => `${v.toFixed(2)} €`} />
-                  <Bar dataKey="paid" stackId="a" fill="#059669" name="Payé" />
-                  <Bar dataKey="accepted" stackId="a" fill="#10b981" name="Accepté" />
-                  <Bar dataKey="sent" stackId="a" fill="#3b82f6" name="En file ou envoyé" />
-                  <Bar dataKey="error" stackId="a" fill="#ef4444" name="Erreur" />
+                  <Bar dataKey="paid" stackId="a" fill="#216E40" name="Payé" />
+                  <Bar dataKey="accepted" stackId="a" fill="#2D844F" name="Accepté" />
+                  <Bar dataKey="sent" stackId="a" fill="#0D5C6E" name="En file ou envoyé" />
+                  <Bar dataKey="error" stackId="a" fill="#CB4035" name="Erreur" />
                 </BarChart>
               </ResponsiveContainer>
             </div>

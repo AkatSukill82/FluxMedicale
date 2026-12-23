@@ -139,7 +139,7 @@ export default function MedicalHistory({ patient }) {
       )}
 
       <Tabs defaultValue="consultations">
-        <TabsList className="grid w-full grid-cols-4">
+        <TabsList>
           <TabsTrigger value="consultations" className="flex items-center gap-2">
             <FileText className="w-4 h-4" />
             {t('history.consultations')} ({consultations.length})

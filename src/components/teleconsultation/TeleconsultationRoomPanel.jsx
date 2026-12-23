@@ -167,14 +167,14 @@ export default function TeleconsultationRoom() {
   // Salle d'attente avant de rejoindre
   if (!isJoined) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 p-6">
+      <div className="min-h-screen flex items-center justify-center bg-blue-50 p-6">
         <Card className="w-full max-w-lg">
           <CardContent className="p-8">
             <div className="text-center mb-8">
               <div className="w-20 h-20 mx-auto bg-blue-100 rounded-full flex items-center justify-center mb-4">
                 <Video className="w-10 h-10 text-blue-600" />
               </div>
-              <h1 className="text-2xl font-bold mb-2">Téléconsultation</h1>
+              <h1 className="text-2xl font-semibold">Téléconsultation</h1>
               <Badge className={session.status === 'IN_PROGRESS' ? 'bg-green-600' : 'bg-blue-600'}>
                 {session.status === 'IN_PROGRESS' ? 'En cours' : 'Planifiée'}
               </Badge>

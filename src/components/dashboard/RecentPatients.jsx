@@ -11,7 +11,7 @@ import { differenceInYears } from "date-fns";
 export default function RecentPatients({ patients, isLoading }) {
   if (isLoading) {
     return (
-      <Card className="shadow-lg border-0 bg-white/80 backdrop-blur">
+      <Card className="bg-white/80 backdrop-blur">
         <CardHeader className="border-b border-slate-100">
           <CardTitle className="flex items-center gap-2">
             <Users className="w-5 h-5 text-blue-600" />
@@ -39,7 +39,7 @@ export default function RecentPatients({ patients, isLoading }) {
   }
 
   return (
-    <Card className="shadow-lg border-0 bg-white/80 backdrop-blur">
+    <Card className="bg-white/80 backdrop-blur">
       <CardHeader className="border-b border-slate-100 pb-4">
         <div className="flex items-center justify-between">
           <CardTitle className="flex items-center gap-2 text-slate-900">
@@ -66,7 +66,7 @@ export default function RecentPatients({ patients, isLoading }) {
               return (
                 <div key={patient.id} className="flex items-center justify-between p-3 rounded-lg hover:bg-slate-50 transition-colors duration-200">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 bg-gradient-to-br from-slate-200 to-slate-300 rounded-full flex items-center justify-center">
+                    <div className="w-10 h-10 bg-slate-200 rounded-full flex items-center justify-center">
                       <span className="text-slate-700 font-semibold text-sm">
                         {patient.prenom?.[0]}{patient.nom?.[0]}
                       </span>

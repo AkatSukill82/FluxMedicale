@@ -300,7 +300,7 @@ export default function DocumentTemplates() {
       {/* En-tête */}
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-3xl font-bold text-slate-900">Templates de Documents</h1>
+          <h1 className="text-2xl font-semibold">Templates de Documents</h1>
           <p className="text-slate-600 mt-1">
             {PREDEFINED_TEMPLATES.length} templates prédéfinis • {templates.length} templates totaux
           </p>
@@ -390,9 +390,9 @@ export default function DocumentTemplates() {
 
               {/* Stats */}
               <div className="text-xs text-slate-500 flex items-center gap-4">
-                <span>📊 {template.usage_count || 0} utilisations</span>
+                <span>{template.usage_count || 0} utilisations</span>
                 {template.variables && (
-                  <span>📝 {template.variables.length} champs</span>
+                  <span>{template.variables.length} champs</span>
                 )}
               </div>
 

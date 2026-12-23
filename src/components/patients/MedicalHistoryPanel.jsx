@@ -163,7 +163,7 @@ export default function MedicalHistoryPanel({ patientId }) {
 
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="flex-wrap h-auto gap-1">
+        <TabsList>
           <TabsTrigger value="all" className="text-xs">Tout ({records.length})</TabsTrigger>
           {Object.entries(TYPE_CONFIG).map(([key, config]) => {
             const count = records.filter(r => r.type === key).length;

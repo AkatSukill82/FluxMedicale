@@ -241,7 +241,7 @@ const QUICK_BILLING_TEMPLATES = [
         {/* Vérification d'assurance obligatoire */}
         <div className="mb-4 p-4 bg-slate-50 rounded-lg border">
           <h3 className="text-sm font-semibold mb-3 flex items-center gap-2">
-            🔍 {t('billing.insuranceCheck')}
+            {t('billing.insuranceCheck')}
           </h3>
           <InsuranceVerification 
             patient={patient} 
@@ -261,7 +261,7 @@ const QUICK_BILLING_TEMPLATES = [
         )}
 
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="grid w-full grid-cols-2 mb-4">
+          <TabsList className="mb-4">
             <TabsTrigger value="quick" disabled={!insuranceVerified}>{t('billing.quickBilling')}</TabsTrigger>
             <TabsTrigger value="custom" disabled={!insuranceVerified}>{t('billing.inamiCodes')}</TabsTrigger>
           </TabsList>

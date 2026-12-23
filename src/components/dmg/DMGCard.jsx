@@ -160,7 +160,7 @@ export default function DMGCard({ patient, currentUser }) {
 
   if (isLoading && !dmgData) { // Only show full skeleton if initial load and no data
     return (
-      <Card className="shadow-lg border-0 bg-gradient-to-r from-green-50 to-blue-50">
+      <Card className="bg-green-50">
         <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-2 text-green-900">
             <Heart className="w-5 h-5" />
@@ -177,7 +177,7 @@ export default function DMGCard({ patient, currentUser }) {
   }
 
   return (
-    <Card className="shadow-lg border-0 bg-gradient-to-r from-green-50 to-blue-50">
+    <Card className="bg-green-50">
       <CardHeader className="pb-3">
         <div className="flex items-center justify-between">
           <CardTitle className="flex items-center gap-2 text-green-900">

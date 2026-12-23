@@ -916,8 +916,8 @@ export default function ReferentialImport() {
   return (
     <div className="p-6 space-y-6">
       <div>
-        <h1 className="text-3xl font-bold mb-2">Import des référentiels</h1>
-        <p className="text-muted-foreground">
+        <h1 className="text-2xl font-semibold">Import des référentiels</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
           Gérez l'importation des bases de données de médicaments et nomenclature INAMI
         </p>
       </div>

@@ -15,11 +15,9 @@ import {
   Clock,
   AlertTriangle,
   CheckCircle,
-  XCircle,
   Loader2,
   Plus,
   Trash2,
-  CreditCard, // New import
   RefreshCw // New import
 } from 'lucide-react';
 import TOTPEnrollment from '../components/auth/TOTPEnrollment';
@@ -28,7 +26,7 @@ import { format, isValid } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { recordAudit } from '@/lib/auditLog';
 import EHealthCertificateManager from '@/components/ehealth/EHealthCertificateManager';
-import { useAutoOpenEID } from '../components/eid/useAutoOpenEID'; // New import
+import EIDDiagnostic from '../components/eid/EIDDiagnostic';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'; // New import
 
 const formatDate = (value, pattern) => {
@@ -59,11 +57,9 @@ export default function SecuritePage() {
   const [disableError, setDisableError] = useState(null);
   const [isDisabling, setIsDisabling] = useState(false);
 
-  const { isEnabled: autoOpenEnabled, agentStatus, toggleAutoOpen, checkAgentStatus } = useAutoOpenEID();
 
   useEffect(() => {
     loadData();
-    checkAgentStatus(); // Check agent status on initial load
   }, []);
 
   const loadData = async () => {
@@ -141,11 +137,11 @@ export default function SecuritePage() {
   }
 
   return (
-    <div className="max-w-6xl mx-auto p-6 space-y-6">
+    <div className="mx-auto max-w-7xl space-y-6 p-4 lg:p-8">
       {/* En-tête */}
       <div>
-        <h1 className="text-3xl font-bold text-foreground mb-2">Paramètres de sécurité</h1>
-        <p className="text-muted-foreground">
+        <h1 className="text-2xl font-semibold">Paramètres de sécurité</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
           Gérez votre authentification à deux facteurs (2FA) et vos autres paramètres de sécurité.
         </p>
       </div>
@@ -164,11 +160,11 @@ export default function SecuritePage() {
       )}
 
       <Tabs defaultValue="general" className="w-full">
-        <TabsList className="grid w-full h-auto grid-cols-2 md:grid-cols-5">
+        <TabsList>
           <TabsTrigger value="general">Général</TabsTrigger>
           <TabsTrigger value="mfa">MFA</TabsTrigger>
           <TabsTrigger value="sessions">Sessions</TabsTrigger>
-          <TabsTrigger value="eid">eID & Appareil</TabsTrigger>
+          <TabsTrigger value="eid">Carte eID</TabsTrigger>
           <TabsTrigger value="certificats">Certificats eHealth</TabsTrigger>
         </TabsList>
 
@@ -248,7 +244,7 @@ export default function SecuritePage() {
 
               <div className="mt-6 p-4 bg-white rounded-lg border border-border">
                 <p className="text-xs text-muted-foreground text-center">
-                  🔒 <strong>Conformité:</strong> TOTP (RFC 6238) • Clock-skew tolérance ±30s • Rate-limit 5/15min<br />
+                  <strong>Conformité:</strong> TOTP (RFC 6238) • Clock-skew tolérance ±30s • Rate-limit 5/15min<br />
                   NIST SP 800-63B (AAL2) • OWASP Authentication Guidelines
                 </p>
               </div>
@@ -382,112 +378,12 @@ export default function SecuritePage() {
         </TabsContent>
 
         <TabsContent value="eid">
-          <Card className="shadow-lg">
+          <Card>
             <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <CreditCard className="w-5 h-5 text-blue-600" />
-                Configuration eID & Appareil
-              </CardTitle>
+              <CardTitle>Lecture de la carte eID sur ce poste</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-6">
-              {/* Statut agent PC/SC */}
-              <div>
-                <h4 className="font-semibold text-foreground mb-3">Agent PC/SC Local</h4>
-                <div className="p-4 bg-muted rounded-lg space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-foreground">Statut de l'agent</span>
-                    {agentStatus.isConnected ? (
-                      <Badge className="bg-green-100 text-green-800">
-                        <CheckCircle className="w-3 h-3 mr-1" />
-                        Connecté
-                      </Badge>
-                    ) : (
-                      <Badge className="bg-orange-100 text-orange-800">
-                        <XCircle className="w-3 h-3 mr-1" />
-                        Déconnecté
-                      </Badge>
-                    )}
-                  </div>
-
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={checkAgentStatus}
-                    className="w-full"
-                  >
-                    <RefreshCw className="w-4 h-4 mr-2" />
-                    Vérifier l'agent
-                  </Button>
-                </div>
-              </div>
-
-              {/* Auto-ouverture eID */}
-              <div>
-                <h4 className="font-semibold text-foreground mb-3">Auto-ouverture patient</h4>
-                <Alert className="bg-blue-50 border-blue-200 mb-3">
-                  <Shield className="w-4 h-4 text-blue-600" />
-                  <AlertDescription className="text-blue-900">
-                    <strong>RGPD - Privacy by Default:</strong> Cette fonctionnalité est désactivée par défaut.
-                    Lorsqu'activée, le patient sera automatiquement ouvert à l'insertion de sa carte eID.
-                  </AlertDescription>
-                </Alert>
-
-                <div className="p-4 bg-muted rounded-lg">
-                  <div className="flex items-start justify-between">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2 mb-2">
-                        <input
-                          type="checkbox"
-                          id="auto-open-eid"
-                          checked={autoOpenEnabled}
-                          onChange={(e) => toggleAutoOpen(e.target.checked)}
-                          className="w-4 h-4 text-blue-600 rounded focus:ring-2 focus:ring-blue-500"
-                        />
-                        <label htmlFor="auto-open-eid" className="font-medium text-foreground cursor-pointer">
-                          Ouvrir automatiquement le patient à l'insertion eID
-                        </label>
-                      </div>
-                      <p className="text-sm text-muted-foreground ml-6">
-                        Lorsqu'une carte eID est insérée, le dossier du patient correspondant sera automatiquement ouvert.
-                        Si le patient n'existe pas, un dossier minimal sera créé.
-                      </p>
-                    </div>
-                    {autoOpenEnabled && (
-                      <Badge className="bg-green-100 text-green-800 ml-3">
-                        <CheckCircle className="w-3 h-3 mr-1" />
-                        Activé
-                      </Badge>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Sécurité et confidentialité */}
-              <div>
-                <h4 className="font-semibold text-foreground mb-3">Sécurité & Confidentialité</h4>
-                <div className="space-y-2 text-sm text-foreground">
-                  <div className="flex items-start gap-2">
-                    <CheckCircle className="w-4 h-4 text-green-600 mt-0.5" />
-                    <span>L'agent local ne transmet aucune donnée à des tiers</span>
-                  </div>
-                  <div className="flex items-start gap-2">
-                    <CheckCircle className="w-4 h-4 text-green-600 mt-0.5" />
-                    <span>Connexion sécurisée localhost uniquement (loopback)</span>
-                  </div>
-                  <div className="flex items-start gap-2">
-                    <CheckCircle className="w-4 h-4 text-green-600 mt-0.5" />
-                    <span>Debounce 5s pour éviter doubles lectures</span>
-                  </div>
-                  <div className="flex items-start gap-2">
-                    <CheckCircle className="w-4 h-4 text-green-600 mt-0.5" />
-                    <span>Toutes les lectures sont auditées (journal complet)</span>
-                  </div>
-                  <div className="flex items-start gap-2">
-                    <CheckCircle className="w-4 h-4 text-green-600 mt-0.5" />
-                    <span>Le PIN n'est jamais lu ni stocké</span>
-                  </div>
-                </div>
-              </div>
+            <CardContent>
+              <EIDDiagnostic />
             </CardContent>
           </Card>
         </TabsContent>

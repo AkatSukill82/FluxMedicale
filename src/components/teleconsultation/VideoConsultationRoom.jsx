@@ -247,7 +247,7 @@ export default function VideoConsultationRoom({ session, patient, onEnd }) {
       {!isFullscreen && (
         <div className="w-96 border-l bg-white flex flex-col">
           <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col">
-            <TabsList className="w-full rounded-none border-b">
+            <TabsList className="rounded-none border-b">
               <TabsTrigger value="notes" className="flex-1 gap-1">
                 <FileText className="w-4 h-4" />
                 Notes

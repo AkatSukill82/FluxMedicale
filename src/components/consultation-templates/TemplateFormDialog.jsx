@@ -115,7 +115,7 @@ export default function TemplateFormDialog({ template, onSave, onClose, isEditin
           </div>
 
           <p className="text-xs text-muted-foreground bg-amber-50 border border-amber-200 rounded p-2">
-            💡 <strong>Astuce :</strong> Utilisez <code>[variable]</code> pour créer des champs à remplir rapidement (ex: <code>[température]</code>, <code>[poids]</code>, <code>[pa]</code>).
+            <strong>Astuce :</strong> Utilisez <code>[variable]</code> pour créer des champs à remplir rapidement (ex: <code>[température]</code>, <code>[poids]</code>, <code>[pa]</code>).
           </p>
 
           <div className="flex justify-end gap-3 pt-2 border-t">

@@ -82,7 +82,7 @@ export default function ChatMessageArea({ messages, currentUser, isLoading, onSe
                           <span className="text-xs text-muted-foreground">
                             {format(new Date(m.created_date), 'HH:mm')}
                           </span>
-                          {m.is_urgent && <span className="text-xs text-red-600 font-medium">🔴 Urgent</span>}
+                          {m.is_urgent && <span className="text-xs text-red-600 font-medium">Urgent</span>}
                         </div>
                       )}
                       <p className="text-sm">{m.content}</p>

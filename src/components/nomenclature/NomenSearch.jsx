@@ -69,7 +69,7 @@ export default function NomenSearch({ onSelect, selectedCodes = [] }) {
       </div>
 
       {showResults && searchTerm.length >= 2 && (
-        <Card className="absolute z-50 w-full mt-2 max-h-96 overflow-y-auto shadow-lg">
+        <Card className="absolute z-50 w-full mt-2 max-h-96 overflow-y-auto">
           {isLoading ? (
             <div className="flex items-center justify-center p-4">
               <Loader2 className="w-5 h-5 animate-spin text-primary" />

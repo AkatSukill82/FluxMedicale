@@ -23,7 +23,7 @@ export default function AutomationCenter({ patient, onClose }) {
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList>
           <TabsTrigger value="documents" className="gap-2">
             <FileText className="w-4 h-4" />
             Documents

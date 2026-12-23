@@ -116,7 +116,7 @@ export default function TOTPEnrollment({ user, onComplete, requiresCurrentCode =
       + `Utilisateur: ${user?.email}\n`
       + `Généré le: ${new Date().toLocaleString('fr-BE')}\n\n`
       + `${backupCodes.join('\n')}\n\n`
-      + `⚠️ Conservez ces codes en lieu sûr. Chaque code ne peut être utilisé qu'une seule fois.\n`
+      + `Conservez ces codes en lieu sûr. Chaque code ne peut être utilisé qu'une seule fois.\n`
       + `Ils ne seront plus jamais affichés.`;
     const blob = new Blob([content], { type: 'text/plain' });
     const url = URL.createObjectURL(blob);

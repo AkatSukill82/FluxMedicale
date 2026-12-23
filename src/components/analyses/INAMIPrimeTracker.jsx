@@ -172,7 +172,7 @@ export default function INAMIPrimeTracker({ data }) {
   return (
     <div className="space-y-6">
       {/* Prime summary */}
-      <Card className={allMet ? 'border-green-300 bg-gradient-to-r from-green-50 to-emerald-50' : 'bg-gradient-to-r from-slate-50 to-slate-100'}>
+      <Card className={allMet ? 'border-green-300 bg-green-50' : 'bg-slate-50'}>
         <CardContent className="p-6">
           <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
             <div className="flex items-center gap-4">
@@ -189,7 +189,7 @@ export default function INAMIPrimeTracker({ data }) {
             <div className="text-right">
               <div className="flex items-center gap-2">
                 <Euro className="w-6 h-6 text-muted-foreground" />
-                <span className="text-3xl font-bold" style={{ color: allMet ? '#10b981' : '#f59e0b' }}>
+                <span className="text-3xl font-bold" style={{ color: allMet ? '#2D844F' : '#D29A10' }}>
                   {primeAmount.toLocaleString()} €
                 </span>
               </div>

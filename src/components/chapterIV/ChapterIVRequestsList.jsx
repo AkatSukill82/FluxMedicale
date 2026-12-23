@@ -123,7 +123,7 @@ function ChapterIVRequestCard({ request }) {
   const isExpiringSoon = daysRemaining !== null && daysRemaining <= 30 && daysRemaining > 0;
 
   return (
-    <Card className="hover:shadow-md transition-shadow">
+    <Card className="transition-shadow">
       <CardContent className="p-4">
         <div className="flex items-start justify-between">
           <div className="flex-1">

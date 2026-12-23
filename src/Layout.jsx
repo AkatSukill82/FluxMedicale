@@ -6,7 +6,7 @@ import { Toaster } from "@/components/ui/sonner";
 import OfflineIndicator from './components/OfflineIndicator';
 import PWAInstallPrompt from './components/pwa/PWAInstallPrompt';
 
-export default function RootLayout({ children, currentPageName }) {
+export default function RootLayout({ children }) {
   return (
     <ThemeProvider>
       <I18nProvider>
@@ -79,7 +79,7 @@ export default function RootLayout({ children, currentPageName }) {
             }
           }
         `}</style>
-        <AppShell currentPageName={currentPageName}>
+        <AppShell>
           {children}
         </AppShell>
         <Toaster position="bottom-right" richColors />

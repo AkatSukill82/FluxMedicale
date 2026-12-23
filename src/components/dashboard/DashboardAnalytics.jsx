@@ -77,10 +77,10 @@ export default function DashboardAnalytics({ patients, appointments, invoices, c
 
     // Status distribution
     const statusData = [
-      { name: 'Terminé', value: appointments.filter(a => a.statut === 'Terminé').length, color: '#22c55e' },
-      { name: 'Confirmé', value: appointments.filter(a => a.statut === 'Confirmé').length, color: '#3b82f6' },
-      { name: 'Planifié', value: appointments.filter(a => a.statut === 'Planifié').length, color: '#f59e0b' },
-      { name: 'Annulé', value: appointments.filter(a => a.statut === 'Annulé').length, color: '#ef4444' }
+      { name: 'Terminé', value: appointments.filter(a => a.statut === 'Terminé').length, color: '#2D844F' },
+      { name: 'Confirmé', value: appointments.filter(a => a.statut === 'Confirmé').length, color: '#0D5C6E' },
+      { name: 'Planifié', value: appointments.filter(a => a.statut === 'Planifié').length, color: '#D29A10' },
+      { name: 'Annulé', value: appointments.filter(a => a.statut === 'Annulé').length, color: '#CB4035' }
     ].filter(item => item.value > 0);
 
     return {
@@ -187,7 +187,7 @@ export default function DashboardAnalytics({ patients, appointments, invoices, c
       {/* Charts */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Activity Chart */}
-        <Card className="lg:col-span-2 border-0 shadow-sm">
+        <Card className="lg:col-span-2">
           <CardHeader className="border-b">
             <CardTitle className="flex items-center gap-2">
               <Activity className="w-5 h-5 text-blue-600" />
@@ -197,19 +197,19 @@ export default function DashboardAnalytics({ patients, appointments, invoices, c
           <CardContent className="p-6">
             <ResponsiveContainer width="100%" height={250}>
               <BarChart data={analytics.last7Days}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                <XAxis dataKey="name" tick={{ fill: '#64748b', fontSize: 12 }} />
-                <YAxis tick={{ fill: '#64748b', fontSize: 12 }} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#DBE4E7" />
+                <XAxis dataKey="name" tick={{ fill: '#566A72', fontSize: 12 }} />
+                <YAxis tick={{ fill: '#566A72', fontSize: 12 }} />
                 <Tooltip 
                   contentStyle={{ 
                     backgroundColor: 'white', 
-                    border: '1px solid #e5e7eb',
+                    border: '1px solid #DBE4E7',
                     borderRadius: '8px',
                     boxShadow: '0 4px 6px rgba(0,0,0,0.1)'
                   }}
                 />
-                <Bar dataKey="consultations" fill="#3b82f6" radius={[8, 8, 0, 0]} />
-                <Bar dataKey="completed" fill="#22c55e" radius={[8, 8, 0, 0]} />
+                <Bar dataKey="consultations" fill="#0D5C6E" radius={[8, 8, 0, 0]} />
+                <Bar dataKey="completed" fill="#2D844F" radius={[8, 8, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
             <div className="flex items-center justify-center gap-6 mt-4">
@@ -226,7 +226,7 @@ export default function DashboardAnalytics({ patients, appointments, invoices, c
         </Card>
 
         {/* Status Distribution */}
-        <Card className="border-0 shadow-sm">
+        <Card>
           <CardHeader className="border-b">
             <CardTitle className="flex items-center gap-2">
               <Clock className="w-5 h-5 text-purple-600" />
@@ -252,7 +252,7 @@ export default function DashboardAnalytics({ patients, appointments, invoices, c
                 <Tooltip 
                   contentStyle={{ 
                     backgroundColor: 'white', 
-                    border: '1px solid #e5e7eb',
+                    border: '1px solid #DBE4E7',
                     borderRadius: '8px'
                   }}
                 />

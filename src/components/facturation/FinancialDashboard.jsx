@@ -140,7 +140,7 @@ export default function FinancialDashboard({ invoices = [] }) {
                 <AlertTriangle className="w-5 h-5 text-orange-600 mt-0.5" />
                 <div className="flex-1">
                   <h4 className="font-semibold text-orange-900 mb-2">
-                    ⚠️ {overdueInvoices.length} facture(s) en retard
+                    {overdueInvoices.length} facture(s) en retard
                   </h4>
                   <p className="text-sm text-orange-700 mb-3">
                     Total: <strong>{(overdueAmount / 100).toFixed(2)}€</strong> à recouvrer
@@ -177,7 +177,7 @@ export default function FinancialDashboard({ invoices = [] }) {
                 <AlertTriangle className="w-5 h-5 text-red-600 mt-0.5" />
                 <div className="flex-1">
                   <h4 className="font-semibold text-red-900 mb-2">
-                    ❌ {rejectedInvoices.length} facture(s) refusée(s)
+                    {rejectedInvoices.length} facture(s) refusée(s)
                   </h4>
                   <p className="text-sm text-red-700 mb-3">
                     Action requise: vérifier et renvoyer

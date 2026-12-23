@@ -258,7 +258,7 @@ export default function SumehrEditor({ patient, onClose }) {
   const isBusy = !isInitialized || saveMutation.isPending || publishMutation.isPending;
 
   return (
-    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 bg-blue-950/60 z-50 flex items-center justify-center p-4">
       <Card className="w-full max-w-5xl max-h-[90vh] flex flex-col">
         <div className="p-4 pb-0">
           <IntegrationStatusBanner service="hub" />

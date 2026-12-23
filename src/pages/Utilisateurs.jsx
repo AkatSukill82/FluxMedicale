@@ -54,6 +54,7 @@ import ImportPanel from '@/components/import/ImportPanel';
 import LiaisonPanel from '@/components/liaison/LiaisonPanel';
 import ReferentialImportPanel from '@/components/referential/ReferentialImportPanel';
 import { validateEmail } from '@/components/utils/validators';
+import StatStrip from '../components/StatStrip';
 
 export default function Utilisateurs() {
   const [searchTerm, setSearchTerm] = useState("");
@@ -191,14 +192,14 @@ export default function Utilisateurs() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-7xl space-y-6 p-4 lg:p-8">
       <Tabs defaultValue="main">
         <TabsList>
-          <TabsTrigger value="main">👥 Utilisateurs</TabsTrigger>
-          <TabsTrigger value="cabinets">🏥 Cabinets</TabsTrigger>
-          <TabsTrigger value="import">📥 Import patients</TabsTrigger>
-          <TabsTrigger value="liaison">🔗 Liaison méd./secr.</TabsTrigger>
-          <TabsTrigger value="referentiel">📚 Référentiel SAM</TabsTrigger>
+          <TabsTrigger value="main">Utilisateurs</TabsTrigger>
+          <TabsTrigger value="cabinets">Cabinets</TabsTrigger>
+          <TabsTrigger value="import">Import patients</TabsTrigger>
+          <TabsTrigger value="liaison">Liaison méd./secr.</TabsTrigger>
+          <TabsTrigger value="referentiel">Référentiel SAM</TabsTrigger>
         </TabsList>
 
         <TabsContent value="main" className="mt-4">
@@ -206,11 +207,11 @@ export default function Utilisateurs() {
       {/* En-tête */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-foreground mb-2">Gestion des Utilisateurs</h1>
-          <p className="text-muted-foreground">Gérez les accès : Admin, Éditeur et Lecteur</p>
+          <h1 className="text-2xl font-semibold">Utilisateurs</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Gérez les accès : Admin, Éditeur et Lecteur</p>
         </div>
         <Button 
-          className="bg-blue-600 hover:bg-blue-700 shadow-lg"
+          className="bg-blue-600 hover:bg-blue-700"
           onClick={() => setShowInviteDialog(true)}
         >
           <UserPlus className="w-4 h-4 mr-2" />
@@ -219,7 +220,7 @@ export default function Utilisateurs() {
       </div>
 
       {/* Barre de recherche */}
-      <Card className="shadow-sm">
+      <Card>
         <CardContent className="p-4">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400 w-5 h-5" />
@@ -234,62 +235,17 @@ export default function Utilisateurs() {
         </CardContent>
       </Card>
 
-      {/* Statistiques par rôle */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <Card>
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">Total</p>
-                <p className="text-2xl font-bold text-foreground">{users.length}</p>
-              </div>
-              <Users className="w-7 h-7 text-muted-foreground" />
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="border-red-100">
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-red-700">Admins</p>
-                <p className="text-2xl font-bold text-foreground">
-                  {users.filter(u => u.role === 'admin').length}
-                </p>
-              </div>
-              <Crown className="w-7 h-7 text-red-500" />
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="border-blue-100">
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-blue-700">Éditeurs</p>
-                <p className="text-2xl font-bold text-foreground">
-                  {users.filter(u => u.role === 'editor').length}
-                </p>
-              </div>
-              <Pencil className="w-7 h-7 text-blue-500" />
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="border-green-100">
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-green-700">Lecteurs</p>
-                <p className="text-2xl font-bold text-foreground">
-                  {users.filter(u => u.role === 'user').length}
-                </p>
-              </div>
-              <Eye className="w-7 h-7 text-green-500" />
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      <StatStrip
+        items={[
+          { label: 'Administrateurs', value: users.filter(u => u.role === 'admin').length },
+          { label: 'Éditeurs', value: users.filter(u => u.role === 'editor').length },
+          { label: 'Lecteurs', value: users.filter(u => u.role === 'user').length },
+          { label: 'Total', value: users.length },
+        ]}
+      />
 
       {/* Liste des utilisateurs */}
-      <Card className="shadow-lg">
+      <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Users className="w-5 h-5 text-blue-600" />
@@ -315,7 +271,7 @@ export default function Utilisateurs() {
               {filteredUsers.map((user) => (
                 <div key={user.id} className="flex items-center justify-between p-4 border border-slate-100 rounded-lg hover:bg-muted transition-colors">
                   <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 bg-gradient-to-br from-blue-100 to-blue-200 rounded-full flex items-center justify-center">
+                    <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center">
                       <span className="text-blue-600 font-semibold">
                         {(user.full_name || user.email)?.charAt(0).toUpperCase() || 'U'}
                       </span>
@@ -521,7 +477,7 @@ export default function Utilisateurs() {
 
             <div className="p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
               <p className="text-sm text-yellow-800">
-                ⚠️ Cette action modifiera immédiatement les permissions d'accès de l'utilisateur.
+                Cette action modifiera immédiatement les permissions d'accès de l'utilisateur.
               </p>
             </div>
           </div>

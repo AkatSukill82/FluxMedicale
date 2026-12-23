@@ -98,7 +98,7 @@ export default function PatientDetails({ patient, currentUser, onBack, onEdit, r
 
       <div className="flex-grow flex flex-col bg-card rounded-b-xl border border-t-0">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full flex-grow flex flex-col">
-          <TabsList className="w-full justify-start border-b rounded-none h-auto p-0 bg-transparent flex-shrink-0 px-6">
+          <TabsList className="border-b rounded-none p-0 bg-transparent flex-shrink-0 px-6">
             <TabsTrigger value="consultation" className="data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:text-primary rounded-none px-4 py-3">
               <FileText className="w-4 h-4 mr-2" /> {t('patient.consultations')}
             </TabsTrigger>

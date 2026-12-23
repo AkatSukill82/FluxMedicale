@@ -108,13 +108,12 @@ export default function ChapitreIV() {
   return (
     <div className="p-6 space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2">
-            <Shield className="w-7 h-7 text-purple-600" />
+          <h1 className="text-2xl font-semibold">
             Demandes Chapitre IV
           </h1>
-          <p className="text-muted-foreground">Préparation et suivi des demandes de remboursement</p>
+          <p className="mt-1 text-sm text-muted-foreground">Préparation et suivi des demandes de remboursement</p>
         </div>
         {canPrescribe && (
           <Button onClick={() => setShowNewRequest(true)} className="bg-purple-600 hover:bg-purple-700">
@@ -128,7 +127,7 @@ export default function ChapitreIV() {
 
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-        <Card className="cursor-pointer hover:shadow-md" onClick={() => setStatusFilter('all')}>
+        <Card className="cursor-pointer" onClick={() => setStatusFilter('all')}>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-lg bg-purple-100 flex items-center justify-center">
@@ -142,7 +141,7 @@ export default function ChapitreIV() {
           </CardContent>
         </Card>
 
-        <Card className="cursor-pointer hover:shadow-md" onClick={() => setStatusFilter('open')}>
+        <Card className="cursor-pointer" onClick={() => setStatusFilter('open')}>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-lg bg-blue-100 flex items-center justify-center">
@@ -156,7 +155,7 @@ export default function ChapitreIV() {
           </CardContent>
         </Card>
 
-        <Card className="cursor-pointer hover:shadow-md" onClick={() => setStatusFilter('APPROVED')}>
+        <Card className="cursor-pointer" onClick={() => setStatusFilter('APPROVED')}>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-lg bg-green-100 flex items-center justify-center">
@@ -170,7 +169,7 @@ export default function ChapitreIV() {
           </CardContent>
         </Card>
 
-        <Card className="cursor-pointer hover:shadow-md" onClick={() => setStatusFilter('REJECTED')}>
+        <Card className="cursor-pointer" onClick={() => setStatusFilter('REJECTED')}>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-lg bg-red-100 flex items-center justify-center">

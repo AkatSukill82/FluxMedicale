@@ -31,11 +31,11 @@ const STATUS_CONFIG = {
 };
 
 const QUICK_FILTERS = [
-  { id: 'unpaid', label: `💸 ${t('billing.unpaid')}`, filter: isUnpaid },
-  { id: 'errors', label: `❌ ${t('billing.errors')}`, filter: isInsuranceError },
-  { id: 'pending', label: `⏳ ${t('billing.pendingTab')}`, filter: inv => inv.status === 'PENDING' },
-  { id: 'paid', label: `✅ ${t('billing.paid')}`, filter: inv => inv.status === 'PAID' },
-  { id: 'overdue', label: `⚠️ ${t('billing.overdue')}`, filter: inv => isOverdue(inv) },
+  { id: 'unpaid', label: `${t('billing.unpaid')}`, filter: isUnpaid },
+  { id: 'errors', label: `${t('billing.errors')}`, filter: isInsuranceError },
+  { id: 'pending', label: `${t('billing.pendingTab')}`, filter: inv => inv.status === 'PENDING' },
+  { id: 'paid', label: `${t('billing.paid')}`, filter: inv => inv.status === 'PAID' },
+  { id: 'overdue', label: `${t('billing.overdue')}`, filter: inv => isOverdue(inv) },
 ];
 
 const formatAmount = (cents) => {

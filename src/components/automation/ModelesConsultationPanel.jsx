@@ -111,11 +111,10 @@ export default function ModelesConsultation() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold flex items-center gap-3">
-            <Stethoscope className="w-7 h-7 text-blue-600" />
+          <h1 className="text-2xl font-semibold">
             Modèles de Notes de Consultation
           </h1>
-          <p className="text-muted-foreground mt-1">
+          <p className="mt-1 text-sm text-muted-foreground">
             {allTemplates.length} modèles disponibles • {customCount} personnalisé{customCount !== 1 ? 's' : ''}
           </p>
         </div>

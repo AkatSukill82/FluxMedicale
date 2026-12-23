@@ -1,157 +1,52 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,500;14..32,600&display=swap');
+@import '@fontsource-variable/atkinson-hyperlegible-next';
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-
-
-/* :root {
-  font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
-  line-height: 1.5;
-  font-weight: 400;
-
-  color-scheme: light dark;
-  color: rgba(255, 255, 255, 0.87);
-  background-color: #242424;
-
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
-
-a {
-  font-weight: 500;
-  color: #646cff;
-  text-decoration: inherit;
-}
-a:hover {
-  color: #535bf2;
-}
-
-body {
-  margin: 0;
-  display: flex;
-  place-items: center;
-  min-width: 320px;
-  min-height: 100vh;
-}
-
-h1 {
-  font-size: 3.2em;
-  line-height: 1.1;
-}
-
-button {
-  border-radius: 8px;
-  border: 1px solid transparent;
-  padding: 0.6em 1.2em;
-  font-size: 1em;
-  font-weight: 500;
-  font-family: inherit;
-  background-color: #1a1a1a;
-  cursor: pointer;
-  transition: border-color 0.25s;
-}
-button:hover {
-  border-color: #646cff;
-}
-button:focus,
-button:focus-visible {
-  outline: 4px auto -webkit-focus-ring-color;
-}
-
-@media (prefers-color-scheme: light) {
-  :root {
-    color: #213547;
-    background-color: #ffffff;
-  }
-  a:hover {
-    color: #747bff;
-  }
-  button {
-    background-color: #f9f9f9;
-  }
-} */
-
-
-
 @layer base {
   :root {
-    --background: 220 14% 96%;
-    --foreground: 220 20% 14%;
+    --background: 195 24% 96%;
+    --foreground: 198 34% 11%;
     --card: 0 0% 100%;
-    --card-foreground: 220 20% 14%;
+    --card-foreground: 198 34% 11%;
     --popover: 0 0% 100%;
-    --popover-foreground: 220 20% 14%;
-    --primary: 220 16% 22%;
+    --popover-foreground: 198 34% 11%;
+    --primary: 191 79% 24%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 220 10% 92%;
-    --secondary-foreground: 220 20% 14%;
-    --muted: 220 10% 94%;
-    --muted-foreground: 220 8% 46%;
-    --accent: 220 10% 92%;
-    --accent-foreground: 220 20% 14%;
-    --destructive: 0 68% 52%;
+    --secondary: 195 22% 93%;
+    --secondary-foreground: 198 34% 11%;
+    --muted: 195 22% 94%;
+    --muted-foreground: 197 14% 39%;
+    --accent: 192 40% 93%;
+    --accent-foreground: 194 71% 17%;
+    --destructive: 4 68% 42%;
     --destructive-foreground: 0 0% 100%;
-    --border: 220 10% 90%;
-    --input: 220 10% 90%;
-    --ring: 220 16% 22%;
-    --chart-1: 220 60% 50%;
-    --chart-2: 160 50% 42%;
-    --chart-3: 30 60% 50%;
-    --chart-4: 280 50% 55%;
-    --chart-5: 350 55% 55%;
-    --radius: 0.625rem;
-    --sidebar-background: 0 0% 100%;
-    --sidebar-foreground: 220 20% 14%;
-    --sidebar-primary: 220 16% 22%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 220 10% 95%;
-    --sidebar-accent-foreground: 220 20% 14%;
-    --sidebar-border: 220 10% 92%;
-    --sidebar-ring: 220 16% 22%;
+    --border: 195 20% 87%;
+    --input: 195 16% 78%;
+    --ring: 191 65% 34%;
+    --chart-1: 191 79% 24%;
+    --chart-2: 44 85% 50%;
+    --chart-3: 143 54% 28%;
+    --chart-4: 275 27% 37%;
+    --chart-5: 4 58% 50%;
+    --radius: 0.5rem;
 
-    --font-body: 'Inter', system-ui, -apple-system, sans-serif;
-    --font-heading: 'Inter', system-ui, -apple-system, sans-serif;
-  }
-  .dark {
-    --background: 220 15% 8%;
-    --foreground: 220 10% 92%;
-    --card: 220 15% 11%;
-    --card-foreground: 220 10% 92%;
-    --popover: 220 15% 11%;
-    --popover-foreground: 220 10% 92%;
-    --primary: 220 10% 90%;
-    --primary-foreground: 220 15% 8%;
-    --secondary: 220 12% 16%;
-    --secondary-foreground: 220 10% 92%;
-    --muted: 220 12% 14%;
-    --muted-foreground: 220 8% 55%;
-    --accent: 220 12% 16%;
-    --accent-foreground: 220 10% 92%;
-    --destructive: 0 62% 30%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 220 12% 18%;
-    --input: 220 12% 18%;
-    --ring: 220 10% 90%;
-    --chart-1: 220 60% 55%;
-    --chart-2: 160 55% 45%;
-    --chart-3: 30 70% 55%;
-    --chart-4: 280 55% 60%;
-    --chart-5: 350 65% 55%;
-    --sidebar-background: 220 15% 6%;
-    --sidebar-foreground: 220 10% 92%;
-    --sidebar-primary: 220 10% 90%;
-    --sidebar-primary-foreground: 220 15% 6%;
-    --sidebar-accent: 220 12% 12%;
-    --sidebar-accent-foreground: 220 10% 92%;
-    --sidebar-border: 220 12% 14%;
-    --sidebar-ring: 220 10% 90%;
+    /* Menu latéral : le pétrole profond du bloc opératoire. */
+    --sidebar-background: 194 71% 13%;
+    --sidebar-foreground: 192 30% 80%;
+    --sidebar-primary: 44 88% 56%;
+    --sidebar-primary-foreground: 194 71% 13%;
+    --sidebar-accent: 193 55% 20%;
+    --sidebar-accent-foreground: 0 0% 100%;
+    --sidebar-border: 193 45% 21%;
+    --sidebar-ring: 44 88% 56%;
+
+    /* Dessinée par le Braille Institute pour ne pas confondre I, l et 1, ni O et 0 :
+       ce sont ces confusions qui coûtent cher dans une dose ou un NISS. */
+    --font-body: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+    --font-heading: var(--font-body);
   }
 }
-
-
 
 @layer base {
   * {
@@ -165,7 +60,23 @@ button:focus-visible {
   }
   h1, h2, h3, h4, h5, h6 {
     font-family: var(--font-heading);
-    font-weight: 500;
-    letter-spacing: -0.02em;
+    font-weight: 600;
+    letter-spacing: -0.012em;
+    text-wrap: balance;
+  }
+  /* Heures, montants et NISS s'alignent d'une ligne à l'autre. */
+  table, time, .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  button, [role='button'], [role='tab'] {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }

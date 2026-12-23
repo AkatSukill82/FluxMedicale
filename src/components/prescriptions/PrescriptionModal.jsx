@@ -172,7 +172,7 @@ export default function PrescriptionModal({ patient, isOpen, onClose }) {
         <IntegrationStatusBanner service="recipE" />
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="grid w-full grid-cols-3">
+          <TabsList>
             <TabsTrigger value="prescription">
               <Pill className="w-4 h-4 mr-2" />
               {t('rx.tabs.prescription')}

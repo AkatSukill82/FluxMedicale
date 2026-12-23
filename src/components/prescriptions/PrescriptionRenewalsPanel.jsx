@@ -193,11 +193,10 @@ export default function PrescriptionRenewals() {
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-3xl font-bold text-foreground flex items-center gap-3">
-          <Pill className="w-8 h-8 text-primary" />
+        <h1 className="text-2xl font-semibold">
           Renouvellements d'Ordonnances
         </h1>
-        <p className="text-muted-foreground mt-1">
+        <p className="mt-1 text-sm text-muted-foreground">
           Demandes des patients, avec contrôle des interactions et décision du médecin
         </p>
       </div>
@@ -344,7 +343,7 @@ export default function PrescriptionRenewals() {
                         {request.ai_analysis.drug_interactions && request.ai_analysis.drug_interactions.length > 0 && (
                           <div className="mb-3">
                             <p className="text-sm font-medium text-orange-800 dark:text-orange-200 mb-2">
-                              ⚠️ Interactions médicamenteuses détectées:
+                              Interactions médicamenteuses détectées:
                             </p>
                             {request.ai_analysis.drug_interactions.map((interaction, idx) => (
                               <div key={idx} className="bg-orange-50 dark:bg-orange-900/20 p-2 rounded text-sm mb-2">
@@ -361,7 +360,7 @@ export default function PrescriptionRenewals() {
                         {request.ai_analysis.alternatives_suggested && request.ai_analysis.alternatives_suggested.length > 0 && (
                           <div className="mb-3">
                             <p className="text-sm font-medium text-blue-800 dark:text-blue-200 mb-2">
-                              💡 Alternatives suggérées:
+                              Alternatives suggérées:
                             </p>
                             {request.ai_analysis.alternatives_suggested.map((alt, idx) => (
                               <div key={idx} className="bg-white dark:bg-gray-800 p-2 rounded text-sm mb-2">
@@ -375,7 +374,7 @@ export default function PrescriptionRenewals() {
                         {request.ai_analysis.red_flags && request.ai_analysis.red_flags.length > 0 && (
                           <div className="bg-red-50 dark:bg-red-900/20 p-2 rounded mb-3">
                             <p className="text-sm font-medium text-red-800 dark:text-red-200 mb-1">
-                              🚨 Alertes critiques:
+                              Alertes critiques:
                             </p>
                             <ul className="text-xs text-red-700 dark:text-red-300 list-disc list-inside">
                               {request.ai_analysis.red_flags.map((flag, idx) => (
@@ -473,7 +472,7 @@ export default function PrescriptionRenewals() {
               {/* Disclaimer */}
               <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
                 <p className="text-xs text-amber-800">
-                  <strong>⚠️ Rappel:</strong> Bien que l'IA fournisse une analyse détaillée, la décision finale et la responsabilité médicale vous appartiennent en tant que médecin prescripteur.
+                  <strong>Rappel:</strong> Bien que l'IA fournisse une analyse détaillée, la décision finale et la responsabilité médicale vous appartiennent en tant que médecin prescripteur.
                 </p>
               </div>
             </div>

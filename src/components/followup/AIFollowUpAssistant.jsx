@@ -195,7 +195,7 @@ Fournis une analyse JSON avec:
   return (
     <div className="space-y-4">
       {/* Header + bouton analyse */}
-      <Card className="bg-gradient-to-r from-purple-50 to-blue-50 border-purple-200">
+      <Card className="bg-purple-50 border-purple-200">
         <CardContent className="p-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -250,7 +250,7 @@ Fournis une analyse JSON avec:
                     <span className="font-semibold capitalize">
                       {analysis.prediction?.predicted_outcome === 'success' && '✓ Succès probable'}
                       {analysis.prediction?.predicted_outcome === 'partial' && '◐ Résultat partiel'}
-                      {analysis.prediction?.predicted_outcome === 'at_risk' && '⚠ À risque'}
+                      {analysis.prediction?.predicted_outcome === 'at_risk' && 'À risque'}
                     </span>
                     <Badge variant="outline">
                       Confiance: {analysis.prediction?.confidence}%
@@ -316,9 +316,9 @@ Fournis une analyse JSON avec:
                 {analysis.progress_summary}
               </p>
               <div className="flex gap-4 mt-3 text-xs text-muted-foreground">
-                <span>📅 {analysis.localStats?.daysSinceStart} jours de traitement</span>
+                <span>{analysis.localStats?.daysSinceStart} jours de traitement</span>
                 <span>✓ {analysis.localStats?.completedSteps}/{analysis.localStats?.totalSteps} étapes</span>
-                <span>😊 Humeur: {analysis.localStats?.moodTrend}</span>
+                <span>Humeur: {analysis.localStats?.moodTrend}</span>
               </div>
             </CardContent>
           </Card>

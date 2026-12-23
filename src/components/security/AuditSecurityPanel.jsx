@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { 
-  Shield, 
   Eye, 
   Search, 
   User, 
@@ -103,10 +102,9 @@ export default function AuditSecurity() {
   return (
     <div className="p-6 space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold flex items-center gap-3">
-            <Shield className="w-8 h-8 text-blue-600" />
+          <h1 className="text-2xl font-semibold">
             Audit de Sécurité & RGPD
           </h1>
           <p className="text-slate-600 mt-1">

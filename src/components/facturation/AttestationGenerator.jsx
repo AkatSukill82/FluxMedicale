@@ -100,7 +100,7 @@ export default function AttestationGenerator({ invoice, patient }) {
             <div className="p-6 bg-white print:p-0" id="attestation-content">
               {/* En-tête */}
               <div className="text-center mb-8 border-b pb-6">
-                <h1 className="text-2xl font-bold text-blue-800 mb-2">🏥 ATTESTATION DE SOINS</h1>
+                <h1 className="text-2xl font-bold text-blue-800 mb-2">ATTESTATION DE SOINS</h1>
                 <p className="text-slate-600">
                   <strong>Numéro:</strong> {attestationData.invoice_number}
                 </p>
@@ -115,7 +115,7 @@ export default function AttestationGenerator({ invoice, patient }) {
               {/* Informations Patient */}
               <div className="mb-6">
                 <h2 className="text-lg font-semibold text-slate-700 border-b-2 border-slate-200 pb-2 mb-4">
-                  👤 Informations Patient
+                  Informations Patient
                 </h2>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
@@ -136,7 +136,7 @@ export default function AttestationGenerator({ invoice, patient }) {
               {/* Prestataire */}
               <div className="mb-6">
                 <h2 className="text-lg font-semibold text-slate-700 border-b-2 border-slate-200 pb-2 mb-4">
-                  👨‍⚕️ Prestataire
+                  Prestataire
                 </h2>
                 <div>
                   <span className="text-slate-500 text-sm">Médecin:</span>
@@ -147,7 +147,7 @@ export default function AttestationGenerator({ invoice, patient }) {
               {/* Prestations */}
               <div className="mb-6">
                 <h2 className="text-lg font-semibold text-slate-700 border-b-2 border-slate-200 pb-2 mb-4">
-                  💊 Prestations
+                  Prestations
                 </h2>
                 <table className="w-full border-collapse">
                   <thead>
@@ -201,7 +201,7 @@ export default function AttestationGenerator({ invoice, patient }) {
               {attestationData.transaction_id && (
                 <div className="mb-6">
                   <h2 className="text-lg font-semibold text-slate-700 border-b-2 border-slate-200 pb-2 mb-4">
-                    ✅ Transmission eHealth
+                    Transmission eHealth
                   </h2>
                   <div className="grid grid-cols-2 gap-4">
                     <div>
@@ -241,27 +241,27 @@ function generateAttestationHTML(data) {
       <style>
         body { font-family: Arial, sans-serif; padding: 40px; }
         .header { text-align: center; margin-bottom: 40px; }
-        .header h1 { color: #1e40af; }
+        .header h1 { color: #0B4B5B; }
         .section { margin-bottom: 30px; }
-        .section h2 { color: #334155; font-size: 18px; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px; }
+        .section h2 { color: #334155; font-size: 18px; border-bottom: 2px solid #DBE4E7; padding-bottom: 10px; }
         .info-grid { display: grid; grid-template-columns: 200px 1fr; gap: 10px; }
-        .info-label { font-weight: bold; color: #64748b; }
+        .info-label { font-weight: bold; color: #566A72; }
         table { width: 100%; border-collapse: collapse; margin-top: 20px; }
-        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #e2e8f0; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #DBE4E7; }
         th { background-color: #f1f5f9; font-weight: bold; }
-        .total { font-size: 20px; font-weight: bold; color: #1e40af; text-align: right; margin-top: 20px; }
-        .footer { margin-top: 60px; padding-top: 20px; border-top: 2px solid #e2e8f0; color: #64748b; font-size: 12px; }
+        .total { font-size: 20px; font-weight: bold; color: #0B4B5B; text-align: right; margin-top: 20px; }
+        .footer { margin-top: 60px; padding-top: 20px; border-top: 2px solid #DBE4E7; color: #566A72; font-size: 12px; }
       </style>
     </head>
     <body>
       <div class="header">
-        <h1>🏥 ATTESTATION DE SOINS</h1>
+        <h1>ATTESTATION DE SOINS</h1>
         <p><strong>Numéro:</strong> ${data.invoice_number}</p>
         <p><strong>Date:</strong> ${format(new Date(data.invoice_date), 'dd/MM/yyyy')}</p>
       </div>
 
       <div class="section">
-        <h2>👤 Informations Patient</h2>
+        <h2>Informations Patient</h2>
         <div class="info-grid">
           <div class="info-label">Nom complet:</div>
           <div>${data.patient_name}</div>
@@ -273,7 +273,7 @@ function generateAttestationHTML(data) {
       </div>
 
       <div class="section">
-        <h2>👨‍⚕️ Prestataire</h2>
+        <h2>Prestataire</h2>
         <div class="info-grid">
           <div class="info-label">Médecin:</div>
           <div>${data.provider_name}</div>
@@ -281,7 +281,7 @@ function generateAttestationHTML(data) {
       </div>
 
       <div class="section">
-        <h2>💊 Prestations</h2>
+        <h2>Prestations</h2>
         <table>
           <thead>
             <tr>
@@ -307,7 +307,7 @@ function generateAttestationHTML(data) {
         
         <div class="total">
           <div>Montant total: ${data.total_amount.toFixed(2)}€</div>
-          <div style="font-size: 14px; color: #64748b;">
+          <div style="font-size: 14px; color: #566A72;">
             Part mutuelle: ${data.insurance_contribution.toFixed(2)}€ • 
             Part patient: ${data.patient_contribution.toFixed(2)}€
           </div>
@@ -316,12 +316,12 @@ function generateAttestationHTML(data) {
 
       ${data.transaction_id ? `
         <div class="section">
-          <h2>✅ Transmission eHealth</h2>
+          <h2>Transmission eHealth</h2>
           <div class="info-grid">
             <div class="info-label">ID Transaction:</div>
             <div style="font-family: monospace;">${data.transaction_id}</div>
             <div class="info-label">Statut:</div>
-            <div style="color: #16a34a; font-weight: bold;">✓ Transmis à l'organisme assureur</div>
+            <div style="color: #216E40; font-weight: bold;">✓ Transmis à l'organisme assureur</div>
           </div>
         </div>
       ` : ''}

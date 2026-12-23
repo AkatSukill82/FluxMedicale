@@ -155,7 +155,7 @@ export default function DiagnosisCodeSearch({ value, onChange, codeSystem = 'bot
       {/* Système de codage */}
       {codeSystem === 'both' && (
         <Tabs value={activeSystem} onValueChange={setActiveSystem}>
-          <TabsList className="w-full">
+          <TabsList>
             <TabsTrigger value="cisp2" className="flex-1">CISP-2</TabsTrigger>
             <TabsTrigger value="icd10" className="flex-1">ICD-10</TabsTrigger>
           </TabsList>
@@ -195,7 +195,7 @@ export default function DiagnosisCodeSearch({ value, onChange, codeSystem = 'bot
           ) : (
             categories.map(category => (
               <div key={category} className="mb-2">
-                <p className="text-xs font-semibold text-muted-foreground uppercase px-2 py-1">{category}</p>
+                <p className="text-xs font-semibold text-muted-foreground px-2 py-1">{category}</p>
                 {codes.filter(c => c.category === category).slice(0, 3).map(code => (
                   <button
                     key={code.code}

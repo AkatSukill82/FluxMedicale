@@ -69,7 +69,7 @@ export default function PatientDashboardSummary({ patient, onNavigate }) {
         <CardContent className="p-4">
           <div className="flex items-start justify-between">
             <div className="flex-1">
-              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Prochain RDV</p>
+              <p className="text-xs font-medium text-muted-foreground">Prochain RDV</p>
               {nextAppointment ? (
                 <div className="mt-2">
                   <p className="font-semibold text-lg">
@@ -103,7 +103,7 @@ export default function PatientDashboardSummary({ patient, onNavigate }) {
         <CardContent className="p-4">
           <div className="flex items-start justify-between">
             <div className="flex-1">
-              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Solde dû</p>
+              <p className="text-xs font-medium text-muted-foreground">Solde dû</p>
               <p className={`font-bold text-2xl mt-2 ${totalDue > 0 ? 'text-amber-600' : 'text-green-600'}`}>
                 {(totalDue / 100).toFixed(2)}€
               </p>
@@ -141,7 +141,7 @@ export default function PatientDashboardSummary({ patient, onNavigate }) {
         <CardContent className="p-4">
           <div className="flex items-start justify-between">
             <div className="flex-1">
-              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Messages</p>
+              <p className="text-xs font-medium text-muted-foreground">Messages</p>
               {unreadMessages.length > 0 ? (
                 <div className="mt-2">
                   <p className="font-semibold text-lg text-purple-600">
@@ -175,7 +175,7 @@ export default function PatientDashboardSummary({ patient, onNavigate }) {
         <CardContent className="p-4">
           <div className="flex items-start justify-between">
             <div className="flex-1">
-              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Activité récente</p>
+              <p className="text-xs font-medium text-muted-foreground">Activité récente</p>
               <div className="mt-2 space-y-1">
                 {lastConsultation && (
                   <div className="flex items-center gap-2 text-xs">

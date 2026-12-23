@@ -395,7 +395,7 @@ export default function DocumentEditor({
   };
 
   return (
-    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 bg-blue-950/60 z-50 flex items-center justify-center p-4">
       <Card className="w-full max-w-6xl h-[90vh] flex flex-col">
         <CardHeader className="border-b">
           <div className="flex items-center justify-between">
@@ -633,7 +633,7 @@ export default function DocumentEditor({
 
         {/* Modale eHealthBox */}
         {showEHealthBoxSender && savedDocument && (
-          <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="fixed inset-0 bg-blue-950/60 z-50 flex items-center justify-center p-4">
             <div className="max-w-2xl w-full">
               <EHealthBoxSender
                 document={savedDocument}

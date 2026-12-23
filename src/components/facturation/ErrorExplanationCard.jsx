@@ -153,7 +153,7 @@ export default function ErrorExplanationCard({ invoice }) {
               <div className="mb-3 p-2.5 bg-white/70 rounded-md border border-slate-200">
                 <div className="flex items-center gap-1.5 mb-1">
                   <FileText className="w-3.5 h-3.5 text-slate-400" />
-                  <span className="text-[10px] font-semibold text-slate-500 uppercase">Message de la mutuelle</span>
+                  <span className="text-[10px] font-semibold text-slate-500">Message de la mutuelle</span>
                 </div>
                 <p className="text-xs text-slate-600 leading-relaxed">{invoice.oa_response}</p>
               </div>

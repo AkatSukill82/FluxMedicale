@@ -85,11 +85,10 @@ export default function ParcoursPatient() {
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold flex items-center gap-3">
-            <Route className="w-8 h-8" />
+          <h1 className="text-2xl font-semibold">
             Parcours Patient
           </h1>
-          <p className="text-muted-foreground">
+          <p className="mt-1 text-sm text-muted-foreground">
             Workflows de suivi automatisés — ne manquez plus aucune étape du parcours de soins
           </p>
         </div>

@@ -242,7 +242,7 @@ export default function LiaisonMedecinSecretaireTab({ user }) {
               {formData.type_liaison === "stagiaire" && (
                 <div className="space-y-4 p-4 bg-blue-50 rounded-lg border border-blue-200">
                   <h4 className="font-medium text-blue-800 flex items-center gap-2">
-                    🎓 Informations stagiaire
+                    Informations stagiaire
                   </h4>
                   <div className="grid grid-cols-2 gap-4">
                     <div>
@@ -367,7 +367,7 @@ export default function LiaisonMedecinSecretaireTab({ user }) {
       {stagiaires.length > 0 && (
         <div className="space-y-3">
           <h4 className="font-medium text-slate-700 flex items-center gap-2">
-            🎓 Stagiaires médecins
+            Stagiaires médecins
           </h4>
           <div className="grid gap-3">
             {stagiaires.map((liaison) => (

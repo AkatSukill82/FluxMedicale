@@ -228,7 +228,7 @@ export default function LabResultForm({ patient, consultations, isOpen, onClose,
         </DialogHeader>
 
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="grid w-full grid-cols-2">
+          <TabsList>
             <TabsTrigger value="manual">Saisie manuelle</TabsTrigger>
             <TabsTrigger value="upload">Upload document</TabsTrigger>
           </TabsList>

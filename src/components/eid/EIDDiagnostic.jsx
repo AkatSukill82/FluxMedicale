@@ -1,163 +1,71 @@
-/**
- * Composant de diagnostic eID — aide le médecin à identifier pourquoi
- * le lecteur de carte ne fonctionne pas.
- */
-import React, { useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import React, { useCallback, useEffect, useState } from 'react';
+import { CheckCircle, Loader2, RefreshCw, XCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { CheckCircle, XCircle, Loader2, AlertTriangle, ExternalLink, Info } from 'lucide-react';
-import { webEidService } from './webEidService';
-import { eidAgentService } from './eidAgentService';
+import { WEB_EID_LINKS, getWebEidStatus } from './webEidService';
 
-const Step = ({ label, status, detail }) => {
-  const icon =
-    status === 'ok'      ? <CheckCircle className="w-4 h-4 text-green-600" /> :
-    status === 'error'   ? <XCircle     className="w-4 h-4 text-red-600"   /> :
-    status === 'loading' ? <Loader2     className="w-4 h-4 animate-spin"   /> :
-                           <div className="w-4 h-4 rounded-full border-2 border-slate-300" />;
+const LINK = 'font-medium text-primary underline underline-offset-2';
 
+function Etape({ ok, titre, children }) {
+  const Icon = ok ? CheckCircle : XCircle;
   return (
-    <div className="flex items-start gap-3 py-2 border-b last:border-0">
-      <div className="mt-0.5 shrink-0">{icon}</div>
-      <div>
-        <p className="text-sm font-medium">{label}</p>
-        {detail && <p className="text-xs text-slate-500 mt-0.5">{detail}</p>}
+    <li className="flex gap-3 py-3">
+      <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${ok ? 'text-green-600' : 'text-red-600'}`} aria-hidden="true" />
+      <div className="text-sm">
+        <p className="font-medium">{titre}</p>
+        <p className="text-muted-foreground">{children}</p>
       </div>
-    </div>
+    </li>
   );
-};
+}
 
-export default function EIDDiagnostic({ onClose }) {
-  const [steps, setSteps] = useState({
-    extension: 'idle',
-    agent27272: 'idle',
-    agent35963: 'idle',
-    certificate: 'idle',
-  });
-  const [details, setDetails] = useState({});
-  const [running, setRunning] = useState(false);
+/** Dit ce qui manque sur ce poste pour lire une carte eID, et où l'obtenir. */
+export default function EIDDiagnostic() {
+  const [etat, setEtat] = useState(null);
 
-  const update = (key, status, detail) => {
-    setSteps(s => ({ ...s, [key]: status }));
-    if (detail) setDetails(d => ({ ...d, [key]: detail }));
-  };
-
-  const run = async () => {
-    setRunning(true);
-    setSteps({ extension: 'loading', agent27272: 'idle', agent35963: 'idle', certificate: 'idle' });
-    setDetails({});
-
-    // 1. Extension Web-eID
-    const extStatus = await webEidService.checkStatus();
-    if (extStatus.isAvailable) {
-      update('extension', 'ok', `Extension v${extStatus.extensionVersion || '?'} · App v${extStatus.libraryVersion || '?'}`);
-    } else {
-      update('extension', 'error', extStatus.error || 'Extension non détectée');
-    }
-
-    // 2. Agent local port 27272
-    update('agent27272', 'loading');
-    const agent = await eidAgentService.checkStatus();
-    if (agent.isRunning) {
-      update('agent27272', 'ok', `${agent.readerCount} lecteur(s) détecté(s)`);
-    } else {
-      update('agent27272', 'error', 'Agent non accessible sur http://127.0.0.1:27272');
-    }
-
-    // 3. e-Contract port 35963
-    update('agent35963', 'loading');
+  const verifier = useCallback(async () => {
+    setEtat(null);
     try {
-      const r = await fetch('http://127.0.0.1:35963/v1/readers', {
-        signal: AbortSignal.timeout(2000),
+      setEtat({ extension: true, application: true, ...(await getWebEidStatus()) });
+    } catch (error) {
+      setEtat({
+        extension: error.code !== 'ERR_WEBEID_EXTENSION_UNAVAILABLE',
+        application: false,
+        message: error.message,
       });
-      if (r.ok) {
-        const d = await r.json();
-        update('agent35963', 'ok', `e-Contract actif · ${d.readers?.length ?? 0} lecteur(s)`);
-      } else {
-        update('agent35963', 'error', `HTTP ${r.status}`);
-      }
-    } catch {
-      update('agent35963', 'error', 'e-Contract non accessible sur port 35963');
     }
+  }, []);
 
-    // 4. Lecture certificat (sans PIN)
-    if (extStatus.isAvailable) {
-      update('certificate', 'loading');
-      try {
-        const card = await webEidService.readCardData({ lang: 'fr' });
-        update('certificate', 'ok', `Carte lue — NISS: ${card.nationalNumber ? '✓' : '?'}, Nom: ${card.lastName || '?'}`);
-      } catch (err) {
-        update('certificate', 'error', err.message);
-      }
-    } else {
-      update('certificate', 'idle', 'Extension requise pour cette étape');
-    }
+  useEffect(() => { verifier(); }, [verifier]);
 
-    setRunning(false);
-  };
-
-  const allFailed = !running &&
-    steps.extension === 'error' &&
-    steps.agent27272 === 'error' &&
-    steps.agent35963 === 'error';
-
-  const extensionProblem = steps.extension === 'error';
-  const links = webEidService.getInstallationLinks();
+  if (!etat) {
+    return (
+      <p role="status" className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
+        <Loader2 className="h-4 w-4 animate-spin" /> Vérification de ce poste…
+      </p>
+    );
+  }
 
   return (
-    <Card className="w-full max-w-lg">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
-          Diagnostic lecteur eID
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <Button onClick={run} disabled={running} className="w-full">
-          {running ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Diagnostic en cours…</> : 'Lancer le diagnostic'}
-        </Button>
-
-        <div className="space-y-0">
-          <Step label="Extension Web-eID dans Chrome"  status={steps.extension}  detail={details.extension} />
-          <Step label="Agent local eID Viewer (port 27272)" status={steps.agent27272} detail={details.agent27272} />
-          <Step label="e-Contract middleware (port 35963)"  status={steps.agent35963} detail={details.agent35963} />
-          <Step label="Lecture carte sans PIN" status={steps.certificate} detail={details.certificate} />
-        </div>
-
-        {extensionProblem && (
-          <Alert className="border-amber-200 bg-amber-50">
-            <AlertTriangle className="w-4 h-4 text-amber-600" />
-            <AlertDescription className="text-xs text-amber-900 space-y-2">
-              <p className="font-semibold">L'extension Web-eID n'est pas détectée sur cette page.</p>
-              <p>Causes fréquentes :</p>
-              <ol className="list-decimal list-inside space-y-1">
-                <li>Extension pas installée → <a href={links.chromeExtension} target="_blank" rel="noopener noreferrer" className="underline text-blue-700">Installer l'extension Chrome <ExternalLink className="inline w-3 h-3" /></a></li>
-                <li>Extension installée mais <strong>désactivée pour ce site</strong> → cliquez l'icône puzzle dans Chrome → Web-eID → "Activer sur ce site"</li>
-                <li>Application native pas installée → <a href={links.windows} target="_blank" rel="noopener noreferrer" className="underline text-blue-700">Télécharger l'app Windows <ExternalLink className="inline w-3 h-3" /></a></li>
-              </ol>
-            </AlertDescription>
-          </Alert>
-        )}
-
-        {allFailed && (
-          <Alert className="border-blue-200 bg-blue-50">
-            <Info className="w-4 h-4 text-blue-600" />
-            <AlertDescription className="text-xs text-blue-900">
-              <p className="font-semibold mb-1">Aucun middleware détecté.</p>
-              <p>Solution recommandée (5 min) :</p>
-              <ol className="list-decimal list-inside space-y-1 mt-1">
-                <li>Installez l'<a href={links.chromeExtension} target="_blank" rel="noopener noreferrer" className="underline text-blue-700">extension Chrome Web-eID</a></li>
-                <li>Installez l'<a href={links.windows} target="_blank" rel="noopener noreferrer" className="underline text-blue-700">application native Web-eID</a></li>
-                <li>Relancez Chrome, ouvrez FluxMed, relancez le diagnostic</li>
-              </ol>
-            </AlertDescription>
-          </Alert>
-        )}
-
-        {onClose && (
-          <Button variant="outline" className="w-full" onClick={onClose}>Fermer</Button>
-        )}
-      </CardContent>
-    </Card>
+    <div className="space-y-4">
+      <ul className="divide-y">
+        <Etape ok={etat.extension} titre="Extension Web eID">
+          {etat.extension ? `Active dans ce navigateur${etat.extension === true ? '' : ` (version ${etat.extension})`}.` : (
+            <>À ajouter à <a className={LINK} href={WEB_EID_LINKS.chrome} target="_blank" rel="noopener noreferrer">Chrome ou Edge</a> ou à{' '}
+              <a className={LINK} href={WEB_EID_LINKS.firefox} target="_blank" rel="noopener noreferrer">Firefox</a>, puis rechargez cette page.</>
+          )}
+        </Etape>
+        <Etape ok={etat.application} titre="Application Web eID">
+          {etat.application ? `Installée${etat.nativeApp ? ` (version ${etat.nativeApp})` : ''}.` : !etat.extension ? "Vérifiable une fois l'extension active." : (
+            <>{etat.message} <a className={LINK} href={WEB_EID_LINKS.site} target="_blank" rel="noopener noreferrer">Télécharger Web eID</a></>
+          )}
+        </Etape>
+      </ul>
+      <p className="text-sm text-muted-foreground">
+        Il faut aussi un lecteur de cartes et le{' '}
+        <a className={LINK} href={WEB_EID_LINKS.middleware} target="_blank" rel="noopener noreferrer">logiciel eID belge</a>.
+        La lecture ne demande pas de code PIN.
+      </p>
+      <Button variant="outline" size="sm" onClick={verifier}><RefreshCw /> Vérifier à nouveau</Button>
+    </div>
   );
 }

@@ -67,7 +67,7 @@ export default function AnalysisResultCard({ analysis, data, onRemove }) {
         const activeAllergies = (allergies || []).filter(a => targetIds.has(a.patient_id) && a.status === 'ACTIVE' && (a.allergen || '').toLowerCase().includes(term));
         const matched = new Set(activeAllergies.map(a => a.patient_id)).size;
         const severeCount = activeAllergies.filter(a => a.severity === 'SEVERE' || a.severity === 'LIFE_THREATENING').length;
-        return { value: matched, total, label: 'patients allergiques', detail: severeCount > 0 ? `⚠️ ${severeCount} cas sévères/vitaux` : null };
+        return { value: matched, total, label: 'patients allergiques', detail: severeCount > 0 ? `${severeCount} cas sévères/vitaux` : null };
       }
       case 'medication_usage': {
         const matched = new Set(
@@ -96,7 +96,7 @@ export default function AnalysisResultCard({ analysis, data, onRemove }) {
   }, [analysis, patients, vaccinations, allergies, medicalHistories, prescriptions, dmgs]);
 
   const pct = result.total > 0 ? Math.round((result.value / result.total) * 100) : 0;
-  const pctColor = pct > 70 ? '#10b981' : pct > 40 ? '#f59e0b' : '#ef4444';
+  const pctColor = pct > 70 ? '#2D844F' : pct > 40 ? '#D29A10' : '#CB4035';
 
   return (
     <Card className="relative group">

@@ -20,7 +20,7 @@ import { format, startOfMonth, subMonths } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { STATUT_LABELS, formatEuros, getExpected, getReceived, getRemaining, isAwaitingPayment } from './tiersPayantUtils';
 
-const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899'];
+const COLORS = ['#0D5C6E', '#2D844F', '#D29A10', '#CB4035', '#624579', '#977AAE'];
 
 /** Un paiement partiel est aussi un montant reçu. */
 const hasReceipt = (f) => ['payee', 'partielle'].includes(f.statut);
@@ -134,7 +134,7 @@ export default function TiersPayantStats({ factures }) {
                     cy="50%"
                     innerRadius={60}
                     outerRadius={80}
-                    fill="#8884d8"
+                    fill="#0D5C6E"
                     paddingAngle={5}
                     dataKey="value"
                     label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
@@ -166,8 +166,8 @@ export default function TiersPayantStats({ factures }) {
                   <XAxis type="number" tickFormatter={(v) => `${v}€`} />
                   <YAxis type="category" dataKey="name" width={100} fontSize={11} />
                   <Tooltip formatter={(v) => `${v.toFixed(2)} €`} />
-                  <Bar dataKey="total" fill="#3b82f6" name="Total facturé" />
-                  <Bar dataKey="paye" fill="#10b981" name="Payé" />
+                  <Bar dataKey="total" fill="#0D5C6E" name="Total facturé" />
+                  <Bar dataKey="paye" fill="#2D844F" name="Payé" />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -195,14 +195,14 @@ export default function TiersPayantStats({ factures }) {
                 <Line 
                   type="monotone" 
                   dataKey="envoye" 
-                  stroke="#3b82f6" 
+                  stroke="#0D5C6E" 
                   strokeWidth={2}
                   name="Facturé" 
                 />
                 <Line 
                   type="monotone" 
                   dataKey="recu" 
-                  stroke="#10b981" 
+                  stroke="#2D844F" 
                   strokeWidth={2}
                   name="Reçu" 
                 />

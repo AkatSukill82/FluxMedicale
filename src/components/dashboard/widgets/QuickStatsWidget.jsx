@@ -1,7 +1,7 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
+import WidgetCard from '../WidgetCard';
 import { base44 } from '@/api/base44Client';
-import { Users, FileText, Calendar, TrendingUp } from 'lucide-react';
 import { endOfWeek, format, startOfMonth, startOfWeek, subMonths } from 'date-fns';
 
 export default function QuickStatsWidget() {
@@ -47,41 +47,32 @@ export default function QuickStatsWidget() {
   const stats = [
     {
       label: 'Patients totaux',
-      value: patients.length,
-      icon: <Users className="w-5 h-5 text-blue-600" />,
-      color: 'bg-blue-100'
+      value: patients.length
     },
     {
       label: 'Consultations (mois)',
-      value: consultations.mois,
-      icon: <FileText className="w-5 h-5 text-green-600" />,
-      color: 'bg-green-100'
+      value: consultations.mois
     },
     {
       label: 'RDV (semaine)',
-      value: appointments.length,
-      icon: <Calendar className="w-5 h-5 text-purple-600" />,
-      color: 'bg-purple-100'
+      value: appointments.length
     },
     {
       label: 'Consultations vs mois précédent, à la même date',
-      value: evolution === null ? '-' : `${evolution > 0 ? '+' : ''}${evolution} %`,
-      icon: <TrendingUp className="w-5 h-5 text-orange-600" />,
-      color: 'bg-orange-100'
+      value: evolution === null ? '-' : `${evolution > 0 ? '+' : ''}${evolution} %`
     }
   ];
 
   return (
-    <div className="grid grid-cols-2 gap-3">
-      {stats.map((stat, idx) => (
-        <div key={idx} className={`${stat.color} p-4 rounded-lg`}>
-          <div className="flex items-center gap-2 mb-2">
-            {stat.icon}
+    <WidgetCard title="Activité">
+      <dl className="divide-y">
+        {stats.map(({ label, value }) => (
+          <div key={label} className="flex items-baseline justify-between gap-4 px-5 py-3">
+            <dt>{label}</dt>
+            <dd className="tabular text-lg font-semibold">{value}</dd>
           </div>
-          <p className="text-2xl font-bold text-slate-900">{stat.value}</p>
-          <p className="text-xs text-slate-600 mt-1">{stat.label}</p>
-        </div>
-      ))}
-    </div>
+        ))}
+      </dl>
+    </WidgetCard>
   );
 }

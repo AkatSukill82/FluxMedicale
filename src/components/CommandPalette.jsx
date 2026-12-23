@@ -174,11 +174,11 @@ export default function CommandPalette() {
       <button
         onClick={() => setOpen(true)}
         aria-keyshortcuts="Control+K Meta+K"
-        className="hidden lg:flex items-center gap-2 px-3 py-1.5 text-sm text-muted-foreground bg-muted rounded-lg hover:bg-muted/80 transition-colors"
+        className="flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-md border border-input bg-background px-3 text-sm text-muted-foreground transition-colors hover:border-blue-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:max-w-md"
       >
-        <Search className="w-4 h-4" />
-        <span>Recherche rapide</span>
-        <kbd className="pointer-events-none inline-flex h-5 select-none items-center gap-1 rounded border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground opacity-100">
+        <Search className="h-4 w-4 shrink-0" />
+        <span className="truncate">Patient, page ou action</span>
+        <kbd className="pointer-events-none ml-auto hidden shrink-0 rounded border bg-card px-1.5 text-xs sm:block">
           Ctrl K
         </kbd>
       </button>

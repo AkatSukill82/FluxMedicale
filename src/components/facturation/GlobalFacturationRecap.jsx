@@ -34,7 +34,7 @@ export default function GlobalFacturationRecap({ invoices, transactions, filters
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <Card className="bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200">
+        <Card className="bg-blue-50 border-blue-200">
           <CardContent className="p-6">
             <div className="flex items-center justify-between mb-2">
               <h3 className="text-sm font-semibold text-blue-900">Total facturé</h3>
@@ -49,7 +49,7 @@ export default function GlobalFacturationRecap({ invoices, transactions, filters
           </CardContent>
         </Card>
 
-        <Card className="bg-gradient-to-br from-green-50 to-green-100 border-green-200">
+        <Card className="bg-green-50 border-green-200">
           <CardContent className="p-6">
             <div className="flex items-center justify-between mb-2">
               <h3 className="text-sm font-semibold text-green-900">Total payé</h3>
@@ -64,7 +64,7 @@ export default function GlobalFacturationRecap({ invoices, transactions, filters
           </CardContent>
         </Card>
 
-        <Card className="bg-gradient-to-br from-orange-50 to-orange-100 border-orange-200">
+        <Card className="bg-orange-50 border-orange-200">
           <CardContent className="p-6">
             <div className="flex items-center justify-between mb-2">
               <h3 className="text-sm font-semibold text-orange-900">Reste dû</h3>

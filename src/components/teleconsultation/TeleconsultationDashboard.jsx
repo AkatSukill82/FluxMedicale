@@ -77,13 +77,12 @@ export default function TeleconsultationDashboard() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2">
-            <Video className="w-7 h-7 text-blue-600" />
+          <h1 className="text-2xl font-semibold">
             Téléconsultations
           </h1>
-          <p className="text-muted-foreground">Gérez vos consultations vidéo</p>
+          <p className="mt-1 text-sm text-muted-foreground">Gérez vos consultations vidéo</p>
         </div>
         <Button onClick={() => setShowScheduler(true)}>
           <Plus className="w-4 h-4 mr-2" />

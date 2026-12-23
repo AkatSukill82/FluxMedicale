@@ -131,14 +131,14 @@ export default function BankReconciliation({ factures }) {
     <div className="space-y-4">
       {/* Summary */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card className="bg-gradient-to-br from-amber-50 to-orange-50 border-amber-200">
+        <Card className="bg-amber-50 border-amber-200">
           <CardContent className="p-4">
             <p className="text-sm text-amber-700 font-medium">À réconcilier</p>
             <p className="text-2xl font-bold text-amber-900">{unreconciledFactures.length}</p>
             <p className="text-xs text-amber-600">{formatEuros(totalUnreconciled)} en attente</p>
           </CardContent>
         </Card>
-        <Card className="bg-gradient-to-br from-green-50 to-emerald-50 border-green-200">
+        <Card className="bg-green-50 border-green-200">
           <CardContent className="p-4">
             <p className="text-sm text-green-700 font-medium">Réconciliées (récent)</p>
             <p className="text-2xl font-bold text-green-900">{reconciledRecent.length}</p>

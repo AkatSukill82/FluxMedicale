@@ -389,7 +389,7 @@ export default function PatientExportModal({ patient, isOpen, onClose }) {
 
             {/* Mode d'envoi */}
             <Tabs value={sendMode} onValueChange={setSendMode}>
-              <TabsList className="w-full">
+              <TabsList>
                 <TabsTrigger value="download" className="flex-1 gap-2">
                   <Download className="w-4 h-4" />
                   Télécharger
@@ -598,25 +598,25 @@ function generatePDFContent(data) {
   <title>Dossier Médical - ${fullName}</title>
   <style>
     body { font-family: Arial, sans-serif; font-size: 12px; line-height: 1.5; padding: 20px; }
-    h1 { color: #1e40af; border-bottom: 2px solid #1e40af; padding-bottom: 10px; }
-    h2 { color: #334155; margin-top: 20px; border-bottom: 1px solid #e2e8f0; padding-bottom: 5px; }
+    h1 { color: #0B4B5B; border-bottom: 2px solid #0B4B5B; padding-bottom: 10px; }
+    h2 { color: #334155; margin-top: 20px; border-bottom: 1px solid #DBE4E7; padding-bottom: 5px; }
     .header { display: flex; justify-content: space-between; margin-bottom: 20px; }
     .patient-info { background: #f1f5f9; padding: 15px; border-radius: 8px; margin-bottom: 20px; }
     .section { margin-bottom: 20px; page-break-inside: avoid; }
     table { width: 100%; border-collapse: collapse; margin: 10px 0; }
-    th, td { border: 1px solid #e2e8f0; padding: 8px; text-align: left; }
+    th, td { border: 1px solid #DBE4E7; padding: 8px; text-align: left; }
     th { background: #f8fafc; }
-    .footer { margin-top: 30px; text-align: center; color: #64748b; font-size: 10px; }
+    .footer { margin-top: 30px; text-align: center; color: #566A72; font-size: 10px; }
   </style>
 </head>
 <body>
   <div class="header">
-    <h1>📋 Dossier Médical</h1>
+    <h1>Dossier Médical</h1>
     <p>Exporté le ${format(new Date(), 'dd/MM/yyyy à HH:mm', { locale: fr })}</p>
   </div>
   
   <div class="patient-info">
-    <h2>👤 Identité du patient</h2>
+    <h2>Identité du patient</h2>
     <p><strong>Nom:</strong> ${fullName}</p>
     <p><strong>Date de naissance:</strong> ${data.patient.birthDate || 'N/A'}</p>
     <p><strong>Sexe:</strong> ${data.patient.gender === 'male' ? 'Masculin' : data.patient.gender === 'female' ? 'Féminin' : 'N/A'}</p>
@@ -628,7 +628,7 @@ function generatePDFContent(data) {
   if (data.sections.antecedents) {
     html += `
   <div class="section">
-    <h2>📝 Antécédents médicaux</h2>
+    <h2>Antécédents médicaux</h2>
     <p>${data.sections.antecedents || 'Aucun antécédent renseigné'}</p>
   </div>`;
   }
@@ -636,7 +636,7 @@ function generatePDFContent(data) {
   if (data.sections.allergies) {
     html += `
   <div class="section">
-    <h2>⚠️ Allergies</h2>
+    <h2>Allergies</h2>
     <p>${data.sections.allergies || 'Aucune allergie connue'}</p>
   </div>`;
   }
@@ -644,7 +644,7 @@ function generatePDFContent(data) {
   if (data.sections.medications) {
     html += `
   <div class="section">
-    <h2>💊 Médicaments actuels</h2>
+    <h2>Médicaments actuels</h2>
     <p>${data.sections.medications || 'Aucun médicament en cours'}</p>
   </div>`;
   }
@@ -652,7 +652,7 @@ function generatePDFContent(data) {
   if (data.sections.consultations?.length > 0) {
     html += `
   <div class="section">
-    <h2>🩺 Consultations (${data.sections.consultations.length})</h2>
+    <h2>Consultations (${data.sections.consultations.length})</h2>
     <table>
       <tr><th>Date</th><th>Motif</th><th>Diagnostic</th><th>Médecin</th></tr>
       ${data.sections.consultations.map(c => `
@@ -670,7 +670,7 @@ function generatePDFContent(data) {
   if (data.sections.prescriptions?.length > 0) {
     html += `
   <div class="section">
-    <h2>📋 Prescriptions (${data.sections.prescriptions.length})</h2>
+    <h2>Prescriptions (${data.sections.prescriptions.length})</h2>
     <table>
       <tr><th>Date</th><th>Médicaments</th><th>Statut</th></tr>
       ${data.sections.prescriptions.map(p => `
@@ -687,7 +687,7 @@ function generatePDFContent(data) {
   if (data.sections.vaccinations?.length > 0) {
     html += `
   <div class="section">
-    <h2>💉 Vaccinations (${data.sections.vaccinations.length})</h2>
+    <h2>Vaccinations (${data.sections.vaccinations.length})</h2>
     <table>
       <tr><th>Date</th><th>Vaccin</th><th>Lot</th></tr>
       ${data.sections.vaccinations.map(v => `
@@ -704,7 +704,7 @@ function generatePDFContent(data) {
   if (data.sections.growthData?.length > 0) {
     html += `
   <div class="section">
-    <h2>📈 Mesures de croissance (${data.sections.growthData.length})</h2>
+    <h2>Mesures de croissance (${data.sections.growthData.length})</h2>
     <table>
       <tr><th>Date</th><th>Poids</th><th>Taille</th><th>IMC</th><th>Tension</th></tr>
       ${data.sections.growthData.map(g => `

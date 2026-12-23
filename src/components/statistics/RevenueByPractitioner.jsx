@@ -47,8 +47,8 @@ export default function RevenueByPractitioner({ analytics, isLoading }) {
               <YAxis />
               <Tooltip formatter={(value) => `${value.toFixed(2)}€`} />
               <Legend />
-              <Bar dataKey="payé" fill="#10b981" />
-              <Bar dataKey="impayé" fill="#ef4444" />
+              <Bar dataKey="payé" fill="#2D844F" />
+              <Bar dataKey="impayé" fill="#CB4035" />
             </BarChart>
           </ResponsiveContainer>
         </CardContent>

@@ -259,13 +259,13 @@ export default function InsuranceVerification({ patient, onVerified, autoCheck =
               {/* Alerte si pas en ordre */}
               {(currentStatus === 'PAS_EN_ORDRE' || currentStatus === 'EXPIRE' || currentStatus === 'SUSPENDU') && (
                 <AlertDescription className="text-xs text-red-700 font-medium mt-2 p-2 bg-red-100 rounded">
-                  ⚠️ Le patient n'est pas en ordre d'assurance. La facturation sera à charge du patient.
+                  Le patient n'est pas en ordre d'assurance. La facturation sera à charge du patient.
                 </AlertDescription>
               )}
 
               {currentRegime === 'AUCUN' && (
                 <AlertDescription className="text-xs text-red-700 font-medium mt-2 p-2 bg-red-100 rounded">
-                  ⚠️ Patient encodé sans couverture. Il devra payer l'intégralité des soins.
+                  Patient encodé sans couverture. Il devra payer l'intégralité des soins.
                 </AlertDescription>
               )}
             </div>

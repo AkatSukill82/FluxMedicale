@@ -414,7 +414,7 @@ export default function MedicalDocumentGenerator({ isOpen, onClose, patient }) {
 
             {!searchTerm && (
               <Tabs value={activeTab} onValueChange={setActiveTab} className="px-2 pt-2">
-                <TabsList className="w-full grid grid-cols-3">
+                <TabsList>
                   <TabsTrigger value="certificates" className="text-xs">Certificats</TabsTrigger>
                   <TabsTrigger value="letters" className="text-xs">Lettres</TabsTrigger>
                   <TabsTrigger value="requests" className="text-xs">Demandes</TabsTrigger>

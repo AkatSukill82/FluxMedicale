@@ -40,7 +40,7 @@ import {
   AreaChart
 } from 'recharts';
 
-const COLORS = ['#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899'];
+const COLORS = ['#0D5C6E', '#2D844F', '#D29A10', '#CB4035', '#624579', '#977AAE'];
 
 export default function DoctorAnalytics() {
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear().toString());
@@ -278,7 +278,7 @@ export default function DoctorAnalytics() {
 
       {/* KPIs principaux */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <Card className="bg-gradient-to-br from-red-50 to-pink-50 border-red-200">
+        <Card className="bg-red-50 border-red-200">
           <CardContent className="p-6">
             <div className="flex items-center justify-between">
               <div>
@@ -293,7 +293,7 @@ export default function DoctorAnalytics() {
           </CardContent>
         </Card>
 
-        <Card className="bg-gradient-to-br from-blue-50 to-indigo-50 border-blue-200">
+        <Card className="bg-blue-50 border-blue-200">
           <CardContent className="p-6">
             <div className="flex items-center justify-between">
               <div>
@@ -308,7 +308,7 @@ export default function DoctorAnalytics() {
           </CardContent>
         </Card>
 
-        <Card className="bg-gradient-to-br from-green-50 to-emerald-50 border-green-200">
+        <Card className="bg-green-50 border-green-200">
           <CardContent className="p-6">
             <div className="flex items-center justify-between">
               <div>
@@ -325,7 +325,7 @@ export default function DoctorAnalytics() {
           </CardContent>
         </Card>
 
-        <Card className="bg-gradient-to-br from-purple-50 to-violet-50 border-purple-200">
+        <Card className="bg-purple-50 border-purple-200">
           <CardContent className="p-6">
             <div className="flex items-center justify-between">
               <div>
@@ -343,7 +343,7 @@ export default function DoctorAnalytics() {
 
       {/* Graphiques */}
       <Tabs defaultValue="activity" className="w-full">
-        <TabsList className="grid w-full grid-cols-4">
+        <TabsList>
           <TabsTrigger value="activity">Activité</TabsTrigger>
           <TabsTrigger value="dmg">DMG & Patients</TabsTrigger>
           <TabsTrigger value="financial">Financier</TabsTrigger>
@@ -366,7 +366,7 @@ export default function DoctorAnalytics() {
                     <XAxis dataKey="month" />
                     <YAxis />
                     <Tooltip />
-                    <Bar dataKey="consultations" fill="#3B82F6" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="consultations" fill="#0D5C6E" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </CardContent>
@@ -389,7 +389,7 @@ export default function DoctorAnalytics() {
                       labelLine={false}
                       label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}
                       outerRadius={100}
-                      fill="#8884d8"
+                      fill="#0D5C6E"
                       dataKey="value"
                     >
                       {stats.topConsultationTypes.map((entry, index) => (
@@ -514,7 +514,7 @@ export default function DoctorAnalytics() {
                     <Area 
                       type="monotone" 
                       dataKey="revenue" 
-                      stroke="#10B981" 
+                      stroke="#2D844F" 
                       fill="#D1FAE5"
                       strokeWidth={2}
                     />

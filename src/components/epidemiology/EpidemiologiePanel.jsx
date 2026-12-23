@@ -9,7 +9,7 @@ import { BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, R
 import { Activity, AlertTriangle, Calendar, Users, Loader2, RefreshCw } from 'lucide-react';
 import { subMonths } from 'date-fns';
 
-const COLORS = ['#3b82f6', '#ef4444', '#f59e0b', '#10b981', '#8b5cf6', '#ec4899', '#06b6d4', '#f97316'];
+const COLORS = ['#0D5C6E', '#CB4035', '#D29A10', '#2D844F', '#624579', '#977AAE', '#4295A9', '#96690A'];
 
 const DISEASE_CATEGORIES = {
   'Grippe/ILI': ['grippe', 'influenza', 'syndrome grippal', 'fièvre', 'myalgie', 'toux'],
@@ -145,8 +145,8 @@ export default function Epidemiologie() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-2xl font-bold">Dashboard Épidémiologique</h1>
-          <p className="text-muted-foreground">Tendances de votre patientèle — données anonymisées</p>
+          <h1 className="text-2xl font-semibold">Dashboard Épidémiologique</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Tendances de votre patientèle — données anonymisées</p>
         </div>
         <div className="flex gap-2">
           <Select value={period} onValueChange={setPeriod}>
@@ -242,7 +242,7 @@ export default function Epidemiologie() {
                   <XAxis dataKey="week" fontSize={12} />
                   <YAxis fontSize={12} />
                   <Tooltip />
-                  <Line type="monotone" dataKey="total" stroke="#3b82f6" strokeWidth={2} dot={{ r: 3 }} />
+                  <Line type="monotone" dataKey="total" stroke="#0D5C6E" strokeWidth={2} dot={{ r: 3 }} />
                 </LineChart>
               </ResponsiveContainer>
             </CardContent>
@@ -279,7 +279,7 @@ export default function Epidemiologie() {
                     <XAxis type="number" fontSize={12} />
                     <YAxis dataKey="name" type="category" fontSize={11} width={120} />
                     <Tooltip />
-                    <Bar dataKey="value" fill="#3b82f6" radius={[0, 4, 4, 0]} />
+                    <Bar dataKey="value" fill="#0D5C6E" radius={[0, 4, 4, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </CardContent>
@@ -298,7 +298,7 @@ export default function Epidemiologie() {
                     <XAxis dataKey="name" fontSize={12} />
                     <YAxis fontSize={12} />
                     <Tooltip />
-                    <Bar dataKey="value" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="value" fill="#624579" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </CardContent>
@@ -309,8 +309,8 @@ export default function Epidemiologie() {
                 <ResponsiveContainer width="100%" height={300}>
                   <PieChart>
                     <Pie data={sexDistribution} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={100} label>
-                      <Cell fill="#3b82f6" />
-                      <Cell fill="#ec4899" />
+                      <Cell fill="#0D5C6E" />
+                      <Cell fill="#977AAE" />
                       <Cell fill="#6b7280" />
                     </Pie>
                     <Tooltip />
@@ -332,7 +332,7 @@ export default function Epidemiologie() {
                   <XAxis type="number" fontSize={12} />
                   <YAxis dataKey="name" type="category" fontSize={11} width={150} />
                   <Tooltip />
-                  <Bar dataKey="value" fill="#10b981" radius={[0, 4, 4, 0]} />
+                  <Bar dataKey="value" fill="#2D844F" radius={[0, 4, 4, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </CardContent>

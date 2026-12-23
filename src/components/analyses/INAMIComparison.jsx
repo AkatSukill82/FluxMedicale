@@ -228,7 +228,7 @@ export default function INAMIComparison() {
           </div>
 
           <div className="p-3 rounded-lg bg-blue-50 border border-blue-200">
-            <p className="text-xs font-semibold text-blue-800 mb-1">ℹ Note importante — Source des données INAMI</p>
+            <p className="text-xs font-semibold text-blue-800 mb-1">Note importante — Source des données INAMI</p>
             <p className="text-xs text-blue-700">
               Comme le précise Medispring dans sa documentation : « Toutes les données permettant le calcul de vos primes ne sont pas tirées du logiciel mais des plateformes gouvernementales (Hubs, MyCareNet, ProSanté). »
               Les chiffres affichés ici sont une <strong>estimation basée sur vos données locales</strong>. Le score officiel est calculé par l'INAMI lors de votre demande via ProSanté.

@@ -54,10 +54,9 @@ export default function Import() {
   return (
     <div className="p-6 space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold flex items-center gap-3">
-            <Upload className="w-8 h-8 text-blue-600" />
+          <h1 className="text-2xl font-semibold">
             Import de Dossiers Patients
           </h1>
           <p className="text-slate-600 mt-1">
@@ -112,7 +111,7 @@ export default function Import() {
 
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="grid w-full grid-cols-2">
+        <TabsList>
           <TabsTrigger value="upload" className="gap-2">
             <Upload className="w-4 h-4" />
             Nouvel Import

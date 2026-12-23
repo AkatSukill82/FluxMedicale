@@ -154,7 +154,7 @@ export default function PayconiqQR({
   }
 
   return (
-    <Card className="p-6 border-blue-200 bg-gradient-to-b from-white to-blue-50/30">
+    <Card className="p-6 border-blue-200 bg-white">
       <div className="text-center space-y-4">
         {/* Header */}
         <div className="flex items-center justify-center gap-2">

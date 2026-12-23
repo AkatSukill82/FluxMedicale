@@ -319,7 +319,7 @@ export default function SendMessageModal({
         <div className="space-y-4">
           {/* Type de message */}
           <Tabs value={type} onValueChange={setType}>
-            <TabsList className="grid w-full grid-cols-2">
+            <TabsList>
               <TabsTrigger value="email" disabled={!patientEmail}>
                 <Mail className="w-4 h-4 mr-2" />
                 Email

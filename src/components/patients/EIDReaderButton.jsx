@@ -1,100 +1,95 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
+import { ChevronDown, CreditCard, FileUp, Keyboard, Loader2, Stethoscope } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { CreditCard, Loader2, Keyboard, Stethoscope } from 'lucide-react';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { useEIDReader } from '../eid/useEIDReader';
 import DuplicateResolutionDialog from '../eid/DuplicateResolutionDialog';
 import ManualNISSLookup from '../eid/ManualNISSLookup';
 import EIDDiagnostic from '../eid/EIDDiagnostic';
 
-export default function EIDReaderButton({
-  onPatientFound,
-  onPatientCreated,
-  variant = 'default',
-  size = 'default',
-  className = '',
-}) {
-  const { isReading, readEID } = useEIDReader();
-  const [duplicateData, setDuplicateData] = useState(null);
-  const [showManualLookup, setShowManualLookup] = useState(false);
-  const [showDiagnostic, setShowDiagnostic] = useState(false);
-  const [failCount, setFailCount] = useState(0);
+/** Lecture de carte eID et ses solutions de secours : fichier .eid, NISS, diagnostic. */
+export default function EIDReaderButton({ onPatientFound, onPatientCreated, variant = 'default', size = 'default' }) {
+  const { isReading, readEID, importEidFile } = useEIDReader();
+  const [duplicates, setDuplicates] = useState(null);
+  const [showNiss, setShowNiss] = useState(false);
+  const [showSetup, setShowSetup] = useState(false);
+  const fileInput = useRef(null);
 
-  const handleReadEID = async () => {
-    const result = await readEID();
-    if (!result) return;
+  const handleResult = (result) => {
+    if (result.status === 'MATCH') onPatientFound?.(result.patient);
+    else if (result.status === 'CREATED') onPatientCreated?.(result.patient);
+    else if (result.status === 'DUPLICATES') setDuplicates(result);
+    else if (result.status === 'SETUP') setShowSetup(true);
+  };
 
-    if (result.status === 'MATCH' && onPatientFound) {
-      setFailCount(0);
-      onPatientFound(result.patient);
-    } else if (result.status === 'CREATED' && onPatientCreated) {
-      setFailCount(0);
-      onPatientCreated(result.patient);
-    } else if (result.status === 'DUPLICATES') {
-      setDuplicateData(result);
-    } else if (result.status === 'NO_MIDDLEWARE' || result.status === 'ERROR') {
-      setFailCount((n) => n + 1);
-      setShowManualLookup(true);
-    }
+  const handleFile = async (event) => {
+    const [file] = event.target.files;
+    event.target.value = '';
+    if (file) handleResult(await importEidFile(file));
   };
 
   return (
     <>
-      <div className="flex gap-2 flex-wrap">
-        <Button onClick={handleReadEID} disabled={isReading} variant={variant} size={size} className={className}>
-          {isReading ? (
-            <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Lecture eID…</>
-          ) : (
-            <><CreditCard className="w-4 h-4 mr-2" />Lire carte eID</>
-          )}
-        </Button>
-
-        <Button onClick={() => setShowManualLookup(true)} variant="outline" size={size}>
-          <Keyboard className="w-4 h-4 mr-2" />
-          NISS
-        </Button>
-
-        {/* Bouton diagnostic — apparaît après un échec ou toujours en outline */}
+      <div className="flex">
         <Button
-          onClick={() => setShowDiagnostic(true)}
-          variant="ghost"
-          size={size}
-          title="Diagnostic lecteur eID"
-          aria-label="Diagnostic lecteur eID"
-          className="text-slate-400 hover:text-slate-700"
+          onClick={async () => handleResult(await readEID())}
+          disabled={isReading}
+          variant={variant}
+          className={cn('flex-1 rounded-r-none', size === 'lg' && 'h-12 px-5 text-base')}
         >
-          <Stethoscope className="w-4 h-4" />
+          {isReading ? <Loader2 className="animate-spin" /> : <CreditCard />}
+          {isReading ? 'Confirmez dans Web eID…' : 'Lire la carte eID'}
         </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant={variant} size="icon" className={cn('rounded-l-none', variant === 'outline' ? '-ml-px' : 'ml-px', size === 'lg' && 'h-12 w-11')} aria-label="Autres façons d'identifier un patient">
+              <ChevronDown />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={() => fileInput.current.click()}>
+              <FileUp /> Importer un fichier .eid
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setShowNiss(true)}>
+              <Keyboard /> Saisir le NISS
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setShowSetup(true)}>
+              <Stethoscope /> Vérifier le lecteur
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <input ref={fileInput} type="file" accept=".eid,.xml" className="hidden" onChange={handleFile} aria-label="Fichier .eid" />
       </div>
 
-      {/* Diagnostic eID */}
-      <Dialog open={showDiagnostic} onOpenChange={setShowDiagnostic}>
-        <DialogContent className="max-w-lg p-0">
-          <DialogTitle className="sr-only">Diagnostic lecteur eID</DialogTitle>
-          <DialogDescription className="sr-only">
-            État du lecteur de carte, de l'extension et des logiciels eID.
-          </DialogDescription>
-          <EIDDiagnostic onClose={() => setShowDiagnostic(false)} />
+      <Dialog open={showSetup} onOpenChange={setShowSetup}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Lecture de la carte eID sur ce poste</DialogTitle>
+            <DialogDescription>Ce qu&apos;il faut pour lire une carte depuis FluxMed.</DialogDescription>
+          </DialogHeader>
+          <EIDDiagnostic />
         </DialogContent>
       </Dialog>
 
-      {/* Saisie manuelle NISS */}
       <ManualNISSLookup
-        isOpen={showManualLookup}
-        onClose={() => setShowManualLookup(false)}
-        onPatientFound={(p) => { if (onPatientFound) onPatientFound(p); }}
-        onPatientCreated={(p) => { if (onPatientCreated) onPatientCreated(p); }}
+        isOpen={showNiss}
+        onClose={() => setShowNiss(false)}
+        onPatientFound={(p) => onPatientFound?.(p)}
+        onPatientCreated={(p) => onPatientCreated?.(p)}
       />
 
-      {/* Doublons */}
-      {duplicateData && (
+      {duplicates && (
         <DuplicateResolutionDialog
-          isOpen={!!duplicateData}
-          onCancel={() => setDuplicateData(null)}
-          duplicates={duplicateData.patients}
-          eidData={duplicateData.eidData}
-          niss={duplicateData.niss}
-          onSelectPatient={(patient) => { setDuplicateData(null); if (onPatientFound) onPatientFound(patient); }}
+          isOpen
+          onCancel={() => setDuplicates(null)}
+          duplicates={duplicates.patients}
+          eidData={duplicates.eidData}
+          niss={duplicates.niss}
+          onSelectPatient={(patient) => { setDuplicates(null); onPatientFound?.(patient); }}
         />
       )}
     </>

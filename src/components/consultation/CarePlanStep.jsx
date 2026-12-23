@@ -220,10 +220,10 @@ function MedicationsSection({ patient, selectedMedications, onAdd, onRemove, onC
     <div className="space-y-4">
       <div className="flex gap-2">
         <Button variant={!showTemplates ? "default" : "outline"} size="sm" onClick={() => setShowTemplates(false)} className="flex-1">
-          🔍 Recherche SAM v2
+          Recherche SAM v2
         </Button>
         <Button variant={showTemplates ? "default" : "outline"} size="sm" onClick={() => setShowTemplates(true)} className="flex-1">
-          📋 Modèles
+          Modèles
         </Button>
       </div>
 

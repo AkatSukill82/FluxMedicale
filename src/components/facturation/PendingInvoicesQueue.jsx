@@ -171,7 +171,7 @@ export default function PendingInvoicesQueue({ invoices, isLoading }) {
         <IntegrationStatusBanner service="myCareNet" />
 
         {/* Bandeau résumé + bouton tout envoyer */}
-        <Card className="bg-gradient-to-r from-blue-50 to-indigo-50 border-blue-200">
+        <Card className="bg-blue-50 border-blue-200">
           <CardContent className="p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-4">

@@ -3,7 +3,6 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import {
-  Pill,
   Search,
   AlertTriangle,
   BookOpen,
@@ -42,8 +41,7 @@ export default function Medicaments() {
     <div className="p-6 max-w-7xl mx-auto">
       {/* Header */}
       <div className="mb-6">
-        <h1 className="text-2xl font-bold flex items-center gap-2">
-          <Pill className="w-6 h-6 text-blue-600" />
+        <h1 className="text-2xl font-semibold">
           Base de données médicaments
         </h1>
         <p className="text-slate-600 mt-1">
@@ -56,7 +54,7 @@ export default function Medicaments() {
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="grid w-full grid-cols-4 mb-6">
+        <TabsList className="mb-6">
           <TabsTrigger value="search" className="gap-2">
             <Search className="w-4 h-4" />
             Recherche

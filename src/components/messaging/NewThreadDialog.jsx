@@ -305,7 +305,7 @@ export default function NewThreadDialog({
                     return (
                       <div key={cabinet.id}>
                         <div className="flex items-center justify-between px-2 py-1.5 mt-1">
-                          <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                          <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
                             <Building2 className="w-3.5 h-3.5" />
                             {cabinet.nom}
                           </div>
@@ -333,7 +333,7 @@ export default function NewThreadDialog({
                     );
                   })}
                   {otherUsers.length > 0 && (
-                    <div className="px-2 py-1.5 mt-2 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                    <div className="px-2 py-1.5 mt-2 text-xs font-semibold text-slate-500">
                       Autres utilisateurs
                     </div>
                   )}

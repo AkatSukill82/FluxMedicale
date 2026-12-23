@@ -116,7 +116,7 @@ export default function AppointmentForm({
     : praticiens;
 
   return (
-    <Card className="border-0 shadow-none">
+    <Card className="shadow-none">
       <CardHeader className="flex flex-row items-center justify-between">
         <CardTitle>{appointment ? t('agenda.editAppointment') : t('agenda.newAppointment')}</CardTitle>
         <Button variant="ghost" size="icon" onClick={onCancel} aria-label="Fermer">
@@ -208,10 +208,10 @@ export default function AppointmentForm({
               <SelectContent>
                 <SelectItem value="Consultation">Consultation</SelectItem>
                 <SelectItem value="Contrôle">Contrôle</SelectItem>
-                <SelectItem value="Urgence">🚨 Urgence</SelectItem>
-                <SelectItem value="Téléconsultation">📞 Téléconsultation</SelectItem>
-                <SelectItem value="Vaccination">💉 Vaccination</SelectItem>
-                <SelectItem value="Bilan">📋 Bilan</SelectItem>
+                <SelectItem value="Urgence">Urgence</SelectItem>
+                <SelectItem value="Téléconsultation">Téléconsultation</SelectItem>
+                <SelectItem value="Vaccination">Vaccination</SelectItem>
+                <SelectItem value="Bilan">Bilan</SelectItem>
               </SelectContent>
             </Select>
           </div>

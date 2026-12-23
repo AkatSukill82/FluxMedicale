@@ -45,7 +45,7 @@ export default function PortalAppointments({ appointments, isLoading }) {
                   <div className="flex items-center gap-3">
                     <div className="text-center min-w-[50px]">
                       <p className="text-lg font-bold">{format(new Date(rdv.date), 'd')}</p>
-                      <p className="text-[10px] uppercase text-muted-foreground">{format(new Date(rdv.date), 'MMM', { locale: fr })}</p>
+                      <p className="text-[10px] text-muted-foreground">{format(new Date(rdv.date), 'MMM', { locale: fr })}</p>
                     </div>
                     <div>
                       <p className="font-medium text-sm">{rdv.type_consultation}</p>
