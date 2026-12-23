@@ -169,7 +169,7 @@ export default function Import() {
                               {STATUS_LABELS[session.status] || session.status}
                             </Badge>
                           </div>
-                          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+                          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
                             <div>
                               <span className="text-slate-600">Taille:</span>
                               <span className="font-semibold ml-2">

@@ -204,7 +204,7 @@ export default function PayconiqQR({
             {/* Structured communication */}
             <div className="flex items-center justify-center gap-2">
               <span className="font-mono text-sm bg-slate-100 px-3 py-1 rounded">{structuredComm}</span>
-              <Button variant="ghost" size="icon" onClick={copyComm} className="h-8 w-8" aria-label="Copier la communication">
+              <Button variant="ghost" size="icon" onClick={copyComm} className="h-10 w-10" aria-label="Copier la communication">
                 <Copy className="w-3.5 h-3.5" />
               </Button>
             </div>

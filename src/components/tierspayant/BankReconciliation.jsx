@@ -200,7 +200,7 @@ export default function BankReconciliation({ factures }) {
                           <span>{f.mutuelle_nom || f.mutuelle_code}</span>
                           {f.date_envoi && <span>Envoyé le {formatDateSafe(f.date_envoi, 'dd/MM/yy')}</span>}
                           {days !== null && days >= OVERDUE_DAYS && (
-                            <Badge className="bg-red-100 text-red-700 text-[10px]">
+                            <Badge className="bg-red-100 text-red-700 text-xs">
                               <AlertTriangle className="w-2.5 h-2.5 mr-0.5" />{days}j
                             </Badge>
                           )}
@@ -234,7 +234,7 @@ export default function BankReconciliation({ factures }) {
                     </div>
                     <div className="flex items-center gap-2">
                       <span className="text-sm font-semibold">{formatEuros(getRemaining(f))}</span>
-                      <Button variant="outline" size="sm" onClick={() => handleReconcile(f)} className="h-7 text-xs">
+                      <Button variant="outline" size="sm" onClick={() => handleReconcile(f)}>
                         Réconcilier
                       </Button>
                     </div>

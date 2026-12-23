@@ -191,7 +191,7 @@ export default function ContextualInspector({ patient, consultations = [], vital
                   <div className="flex-1 min-w-0">
                     <h4 className="font-semibold text-sm">{suggestion.title}</h4>
                     <p className="text-xs mt-1">{suggestion.description}</p>
-                    <Button variant="link" size="sm" className="h-auto p-0 mt-2 text-xs">
+                    <Button variant="link" size="sm" className="h-auto mt-2">
                       → {suggestion.action}
                     </Button>
                   </div>

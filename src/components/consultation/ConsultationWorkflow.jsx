@@ -486,7 +486,7 @@ function ConsultationDialog({ patient, isOpen, onClose }) {
         {hasDraft && <DraftRecoveryBanner draftData={draftData} onRestore={restoreDraft} onDiscard={dismissDraft} />}
 
         {/* Étapes */}
-        <ol className="flex shrink-0 gap-1 overflow-x-auto border-b px-4">
+        <ol className="grid shrink-0 grid-cols-5 gap-1.5 px-3 pb-3 sm:px-4">
           {STEPS.map((step, index) => {
             const isActive = index === currentStep;
             const isCompleted = index < currentStep;
@@ -497,14 +497,13 @@ function ConsultationDialog({ patient, isOpen, onClose }) {
                   onClick={() => setCurrentStep(index)}
                   aria-current={isActive ? 'step' : undefined}
                   className={cn(
-                    '-mb-px flex items-center gap-2 whitespace-nowrap border-b-2 border-transparent px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-                    isActive && 'border-primary font-semibold text-primary'
+                    'flex h-full min-h-14 w-full flex-col items-center justify-center gap-1 rounded-lg bg-secondary px-1 py-2 text-center text-xs font-semibold leading-tight text-sidebar-foreground transition-colors hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-12 sm:flex-row sm:gap-2 sm:text-base',
+                    isActive && 'bg-primary text-primary-foreground hover:bg-primary'
                   )}
                 >
                   <span className={cn(
-                    'grid h-6 w-6 place-items-center rounded-full border text-xs font-semibold',
-                    isActive && 'border-primary bg-primary text-primary-foreground',
-                    isCompleted && 'border-blue-200 bg-blue-100 text-blue-700'
+                    'grid h-6 w-6 shrink-0 place-items-center rounded-full bg-card text-xs font-bold text-primary',
+                    isCompleted && 'bg-green-100 text-green-800'
                   )}>
                     {isCompleted ? <Check className="h-3.5 w-3.5" aria-label="Étape passée" /> : index + 1}
                   </span>
@@ -943,7 +942,7 @@ function ConsultationDialog({ patient, isOpen, onClose }) {
                                     size="sm"
                                     variant="ghost"
                                     onClick={() => setEditingCodeId(code.id)}
-                                    className="h-7 px-2"
+                                    className="px-2"
                                   >
                                     <Pencil className="w-3 h-3 mr-1" />
                                     Modifier

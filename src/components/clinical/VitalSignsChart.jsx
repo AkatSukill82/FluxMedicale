@@ -169,7 +169,7 @@ export default function VitalSignsChart({ patientId }) {
                 </ResponsiveContainer>
 
                 {/* Latest Values */}
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                   {chartData.slice(-4).reverse().map((d, idx) => (
                     <div key={idx} className="p-3 bg-muted rounded-lg">
                       <p className="text-xs text-muted-foreground mb-1">{d.fullDate}</p>

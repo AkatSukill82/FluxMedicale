@@ -28,7 +28,7 @@ export default function CohortMedicalProfile({ medicalStats, totalPatients }) {
                 <div key={i}>
                   <div className="flex items-center justify-between text-xs mb-0.5">
                     <span className="truncate font-medium capitalize">{d.name}</span>
-                    <Badge variant="outline" className="text-[10px] ml-1 flex-shrink-0">
+                    <Badge variant="outline" className="text-xs ml-1 flex-shrink-0">
                       {d.patients} ({Math.round((d.patients / totalPatients) * 100)}%)
                     </Badge>
                   </div>
@@ -55,7 +55,7 @@ export default function CohortMedicalProfile({ medicalStats, totalPatients }) {
                 <div key={i}>
                   <div className="flex items-center justify-between text-xs mb-0.5">
                     <span className="truncate font-medium capitalize">{m.name}</span>
-                    <Badge variant="outline" className="text-[10px] ml-1 flex-shrink-0">
+                    <Badge variant="outline" className="text-xs ml-1 flex-shrink-0">
                       {m.patients} pat.
                     </Badge>
                   </div>
@@ -82,7 +82,7 @@ export default function CohortMedicalProfile({ medicalStats, totalPatients }) {
                 <div key={i}>
                   <div className="flex items-center justify-between text-xs mb-0.5">
                     <span className="truncate font-medium capitalize">{a.name}</span>
-                    <Badge variant="outline" className="text-[10px] ml-1 flex-shrink-0">{a.count}</Badge>
+                    <Badge variant="outline" className="text-xs ml-1 flex-shrink-0">{a.count}</Badge>
                   </div>
                   <Progress value={(a.count / totalPatients) * 100} className="h-1" />
                 </div>
@@ -113,7 +113,7 @@ export default function CohortMedicalProfile({ medicalStats, totalPatients }) {
                       <span className={`font-bold ${pctColor}`}>{pct}%</span>
                     </div>
                     <Progress value={pct} className="h-1.5" />
-                    <p className="text-[10px] text-muted-foreground">{v.vaccinated}/{v.total} patients</p>
+                    <p className="text-xs text-muted-foreground">{v.vaccinated}/{v.total} patients</p>
                   </div>
                 );
               })}

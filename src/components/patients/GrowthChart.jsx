@@ -438,7 +438,7 @@ export default function GrowthChart({ patient }) {
         {/* Résumé des dernières mesures avec comparaison */}
         {latestMeasurement && (
           <div className="space-y-4 mb-6">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
               {latestMeasurement.poids_kg && (
                 <div className="p-3 bg-blue-50 rounded-lg">
                   <div className="flex items-center gap-2 text-blue-700 mb-1">
@@ -634,7 +634,7 @@ export default function GrowthChart({ patient }) {
               <div className="h-72">
                 <ResponsiveContainer width="100%" height="100%">
                   <ComposedChart data={getPercentileData('weight')}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#DBE4E7" />
+                    <CartesianGrid strokeDasharray="3 3" stroke="#E2DCEF" />
                     <XAxis 
                       dataKey={isChild ? "ageMoisDisplay" : "date"} 
                       tick={{ fontSize: 11 }}
@@ -656,17 +656,17 @@ export default function GrowthChart({ patient }) {
                     <Legend />
                     {isChild && (
                       <>
-                        <Area type="monotone" dataKey="p97" stroke="#768A92" fill="#f1f5f9" name="P97" />
-                        <Area type="monotone" dataKey="p50" stroke="#566A72" fill="#DBE4E7" name="P50" />
-                        <Area type="monotone" dataKey="p3" stroke="#768A92" fill="#fff" name="P3" />
+                        <Area type="monotone" dataKey="p97" stroke="#857A9E" fill="#f1f5f9" name="P97" />
+                        <Area type="monotone" dataKey="p50" stroke="#62577A" fill="#E2DCEF" name="P50" />
+                        <Area type="monotone" dataKey="p3" stroke="#857A9E" fill="#fff" name="P3" />
                       </>
                     )}
                     <Line 
                       type="monotone" 
                       dataKey="poids_kg" 
-                      stroke="#0D5C6E" 
+                      stroke="#5A3FA0" 
                       strokeWidth={3}
-                      dot={{ fill: '#0D5C6E', strokeWidth: 2, r: 5 }}
+                      dot={{ fill: '#5A3FA0', strokeWidth: 2, r: 5 }}
                       name="Poids"
                     />
                   </ComposedChart>
@@ -690,7 +690,7 @@ export default function GrowthChart({ patient }) {
               <div className="h-72">
                 <ResponsiveContainer width="100%" height="100%">
                   <ComposedChart data={getPercentileData('height')}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#DBE4E7" />
+                    <CartesianGrid strokeDasharray="3 3" stroke="#E2DCEF" />
                     <XAxis 
                       dataKey={isChild ? "ageMoisDisplay" : "date"} 
                       tick={{ fontSize: 11 }}
@@ -711,17 +711,17 @@ export default function GrowthChart({ patient }) {
                     <Legend />
                     {isChild && (
                       <>
-                        <Area type="monotone" dataKey="p97" stroke="#768A92" fill="#f1f5f9" name="P97" />
-                        <Area type="monotone" dataKey="p50" stroke="#566A72" fill="#DBE4E7" name="P50" />
-                        <Area type="monotone" dataKey="p3" stroke="#768A92" fill="#fff" name="P3" />
+                        <Area type="monotone" dataKey="p97" stroke="#857A9E" fill="#f1f5f9" name="P97" />
+                        <Area type="monotone" dataKey="p50" stroke="#62577A" fill="#E2DCEF" name="P50" />
+                        <Area type="monotone" dataKey="p3" stroke="#857A9E" fill="#fff" name="P3" />
                       </>
                     )}
                     <Line 
                       type="monotone" 
                       dataKey="taille_cm" 
-                      stroke="#2D844F" 
+                      stroke="#25804D" 
                       strokeWidth={3}
-                      dot={{ fill: '#2D844F', strokeWidth: 2, r: 5 }}
+                      dot={{ fill: '#25804D', strokeWidth: 2, r: 5 }}
                       name="Taille"
                     />
                   </ComposedChart>
@@ -733,7 +733,7 @@ export default function GrowthChart({ patient }) {
               <div className="h-72">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={chartData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#DBE4E7" />
+                    <CartesianGrid strokeDasharray="3 3" stroke="#E2DCEF" />
                     <XAxis dataKey="date" tick={{ fontSize: 11 }} />
                     <YAxis 
                       tick={{ fontSize: 11 }}
@@ -741,15 +741,15 @@ export default function GrowthChart({ patient }) {
                       label={{ value: 'IMC', angle: -90, position: 'insideLeft', fontSize: 11 }}
                     />
                     <Tooltip contentStyle={{ fontSize: 12 }} />
-                    <ReferenceLine y={18.5} stroke="#D29A10" strokeDasharray="5 5" label={{ value: '18.5', fontSize: 10 }} />
-                    <ReferenceLine y={25} stroke="#96690A" strokeDasharray="5 5" label={{ value: '25', fontSize: 10 }} />
-                    <ReferenceLine y={30} stroke="#CB4035" strokeDasharray="5 5" label={{ value: '30', fontSize: 10 }} />
+                    <ReferenceLine y={18.5} stroke="#C78F0A" strokeDasharray="5 5" label={{ value: '18.5', fontSize: 10 }} />
+                    <ReferenceLine y={25} stroke="#8A5F06" strokeDasharray="5 5" label={{ value: '25', fontSize: 10 }} />
+                    <ReferenceLine y={30} stroke="#CF3347" strokeDasharray="5 5" label={{ value: '30', fontSize: 10 }} />
                     <Line 
                       type="monotone" 
                       dataKey="imc" 
-                      stroke="#624579" 
+                      stroke="#8A3A7B" 
                       strokeWidth={3}
-                      dot={{ fill: '#624579', strokeWidth: 2, r: 5 }}
+                      dot={{ fill: '#8A3A7B', strokeWidth: 2, r: 5 }}
                       name="IMC"
                     />
                   </LineChart>
@@ -766,7 +766,7 @@ export default function GrowthChart({ patient }) {
               <div className="h-72">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={chartData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#DBE4E7" />
+                    <CartesianGrid strokeDasharray="3 3" stroke="#E2DCEF" />
                     <XAxis dataKey="date" tick={{ fontSize: 11 }} />
                     <YAxis tick={{ fontSize: 11 }} />
                     <Tooltip contentStyle={{ fontSize: 12 }} />
@@ -774,7 +774,7 @@ export default function GrowthChart({ patient }) {
                     <Line 
                       type="monotone" 
                       dataKey="tension_systolique" 
-                      stroke="#CB4035" 
+                      stroke="#CF3347" 
                       strokeWidth={2}
                       dot={{ r: 4 }}
                       name="Systolique"
@@ -783,7 +783,7 @@ export default function GrowthChart({ patient }) {
                     <Line 
                       type="monotone" 
                       dataKey="tension_diastolique" 
-                      stroke="#96690A" 
+                      stroke="#8A5F06" 
                       strokeWidth={2}
                       dot={{ r: 4 }}
                       name="Diastolique"
@@ -792,7 +792,7 @@ export default function GrowthChart({ patient }) {
                     <Line 
                       type="monotone" 
                       dataKey="frequence_cardiaque" 
-                      stroke="#977AAE" 
+                      stroke="#C46FB3" 
                       strokeWidth={2}
                       dot={{ r: 4 }}
                       name="FC (bpm)"

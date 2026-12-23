@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { AdaptiveTable } from '@/components/ui/adaptive-table';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -293,7 +294,7 @@ export default function LabTrendsChart({ labResults, patient }) {
           </CardHeader>
           <CardContent>
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <AdaptiveTable className="w-full text-sm">
                 <thead>
                   <tr className="border-b">
                     <th className="text-left py-2">Date</th>
@@ -322,7 +323,7 @@ export default function LabTrendsChart({ labResults, patient }) {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </AdaptiveTable>
             </div>
           </CardContent>
         </Card>

@@ -128,7 +128,7 @@ export default function CarePlanStep({
                 <div>
                   <span className="font-semibold text-sm">{section.label}</span>
                   {hasContent && (
-                    <Badge className="ml-2 bg-green-100 text-green-700 text-[10px]">✓ Rempli</Badge>
+                    <Badge className="ml-2 bg-green-100 text-green-700 text-xs">✓ Rempli</Badge>
                   )}
                 </div>
               </div>
@@ -340,7 +340,6 @@ function NonDrugSection({ data, onChange }) {
             key={s}
             variant="outline"
             size="sm"
-            className="text-xs h-7"
             onClick={() => onChange({ ...data, non_drug_treatment: (data.non_drug_treatment ? data.non_drug_treatment + '\n' : '') + '• ' + s })}
           >
             + {s}
@@ -372,7 +371,6 @@ function LabOrdersSection({ data, onChange }) {
             key={lab}
             variant="outline"
             size="sm"
-            className="text-xs h-7"
             onClick={() => onChange({ ...data, lab_orders: (data.lab_orders ? data.lab_orders + '\n' : '') + '• ' + lab })}
           >
             + {lab}
@@ -467,7 +465,6 @@ function FollowUpSection({ data, onChange }) {
             key={opt}
             variant={data.followup_delay === opt ? "default" : "outline"}
             size="sm"
-            className="text-xs"
             onClick={() => onChange({ ...data, followup_delay: data.followup_delay === opt ? '' : opt })}
           >
             {opt}
@@ -500,7 +497,6 @@ function ReferralSection({ data, onChange }) {
             key={spec}
             variant={data.referral_specialty === spec ? "default" : "outline"}
             size="sm"
-            className="text-xs"
             onClick={() => onChange({ ...data, referral_specialty: data.referral_specialty === spec ? '' : spec })}
           >
             {spec}

@@ -199,8 +199,7 @@ export default function NotificationBell() {
             {unreadCount > 0 && (
               <Button 
                 variant="ghost" 
-                size="sm" 
-                className="text-xs h-7"
+                size="sm"
                 onClick={() => markAllAsReadMutation.mutate()}
                 disabled={markAllAsReadMutation.isPending}
               >
@@ -212,7 +211,7 @@ export default function NotificationBell() {
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="px-1">
+          <TabsList className="p-3 pb-0">
             <TabsTrigger value="all" className="text-xs">Toutes</TabsTrigger>
             <TabsTrigger value="unread" className="text-xs">
               Non lues {unreadCount > 0 && `(${unreadCount})`}
@@ -264,7 +263,7 @@ export default function NotificationBell() {
                             <p className={cn("text-sm line-clamp-1", !notification.read && "font-semibold")}>
                               {notification.title}
                             </p>
-                            <Badge variant="outline" className="text-[10px] flex-shrink-0">
+                            <Badge variant="outline" className="text-xs flex-shrink-0">
                               {config.label}
                             </Badge>
                           </div>
@@ -272,11 +271,11 @@ export default function NotificationBell() {
                             {notification.message}
                           </p>
                           <div className="flex items-center justify-between gap-3 mt-1">
-                            <p className="text-[10px] text-gray-400">
+                            <p className="text-xs text-gray-400">
                               {depuis(notification.created_date)}
                             </p>
                             {notification.action_required && !notification.action_completed && (
-                              <Badge variant="outline" className="text-[10px] border-orange-300 text-orange-600">
+                              <Badge variant="outline" className="text-xs border-orange-300 text-orange-600">
                                 Action requise
                               </Badge>
                             )}
@@ -293,7 +292,6 @@ export default function NotificationBell() {
                           <Button
                             variant="ghost"
                             size="sm"
-                            className="h-6 text-xs"
                             onClick={(e) => {
                               e.stopPropagation();
                               markActionCompletedMutation.mutate(notification.id);
@@ -306,7 +304,6 @@ export default function NotificationBell() {
                         <Button
                           variant="ghost"
                           size="sm"
-                          className="h-6 text-xs"
                           onClick={(e) => {
                             e.stopPropagation();
                             archiveMutation.mutate(notification.id);

@@ -40,7 +40,7 @@ export default function UnpaidInvoicesReport({ analytics, isLoading }) {
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card>
           <CardContent className="p-6">
             <p className="text-sm text-slate-600 mb-1">Total impayé</p>

@@ -523,7 +523,7 @@ function ModuleCard({ module }) {
         {module.links.length > 0 && (
           <div className="flex flex-wrap gap-2 pt-3 border-t">
             {module.links.map((link, idx) => (
-              <Button key={idx} variant="ghost" size="sm" asChild className="h-7 text-xs">
+              <Button key={idx} variant="ghost" size="sm" asChild >
                 <a href={link.url} target="_blank" rel="noopener noreferrer">
                   <ExternalLink className="w-3 h-3 mr-1" />
                   {link.label}

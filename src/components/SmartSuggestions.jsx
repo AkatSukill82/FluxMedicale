@@ -141,7 +141,7 @@ export default function SmartSuggestions({ patientId, context = 'general', onSug
                       <Button
                         size="sm"
                         onClick={suggestion.action.handler}
-                        className="h-7 text-xs"
+                        
                       >
                         {suggestion.action.label}
                       </Button>
@@ -149,7 +149,7 @@ export default function SmartSuggestions({ patientId, context = 'general', onSug
                         size="sm"
                         variant="ghost"
                         onClick={() => handleDismiss(suggestion.id)}
-                        className="h-7 text-xs"
+                        
                       >
                         Ignorer
                       </Button>
@@ -159,7 +159,7 @@ export default function SmartSuggestions({ patientId, context = 'general', onSug
                     size="icon"
                     variant="ghost"
                     onClick={() => handleDismiss(suggestion.id)}
-                    className="h-6 w-6"
+                    className="h-10 w-10"
                   >
                     <X className="w-4 h-4" />
                   </Button>

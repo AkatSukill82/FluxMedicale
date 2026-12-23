@@ -102,7 +102,7 @@ export default function ParcoursPatient() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <Card><CardContent className="p-4 text-center"><Route className="w-5 h-5 mx-auto text-blue-600 mb-1" /><p className="text-2xl font-bold">{pathways.length}</p><p className="text-xs text-muted-foreground">Parcours</p></CardContent></Card>
         <Card><CardContent className="p-4 text-center"><Users className="w-5 h-5 mx-auto text-green-600 mb-1" /><p className="text-2xl font-bold">{activeEnrollments.length}</p><p className="text-xs text-muted-foreground">Patients inscrits</p></CardContent></Card>
         <Card><CardContent className="p-4 text-center"><CheckCircle2 className="w-5 h-5 mx-auto text-emerald-600 mb-1" /><p className="text-2xl font-bold">{enrollments.filter(e => e.status === 'completed').length}</p><p className="text-xs text-muted-foreground">Terminés</p></CardContent></Card>
@@ -121,7 +121,7 @@ export default function ParcoursPatient() {
             <TabsTrigger value="pathways" className="gap-1.5"><Route className="w-3.5 h-3.5" />Parcours ({pathways.length})</TabsTrigger>
             <TabsTrigger value="enrollments" className="gap-1.5">
               <Users className="w-3.5 h-3.5" />Inscriptions ({activeEnrollments.length})
-              {overdueCount > 0 && <Badge className="bg-red-500 text-white text-[9px] ml-1">{overdueCount}</Badge>}
+              {overdueCount > 0 && <Badge className="bg-red-500 text-white text-xs ml-1">{overdueCount}</Badge>}
             </TabsTrigger>
           </TabsList>
           <div className="relative w-full shrink-0 sm:w-64">

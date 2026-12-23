@@ -364,7 +364,7 @@ export default function CreateTiersPayantModal({ isOpen, onClose, conventions, o
               <div className="space-y-2">
                 {prestations.map((prestation) => (
                   <div key={prestation.id} className="flex gap-2 items-start p-2 bg-slate-50 rounded">
-                    <div className="flex-1 grid grid-cols-2 md:grid-cols-5 gap-2">
+                    <div className="flex-1 grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2">
                       <Input
                         placeholder="Code"
                         value={prestation.code_nomenclature}

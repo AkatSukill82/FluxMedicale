@@ -212,7 +212,7 @@ export default function PrescriptionReminders({ patient }) {
                           <Button
                             size="icon"
                             variant="ghost"
-                            className="h-8 w-8 text-green-600 hover:bg-green-100"
+                            className="h-10 w-10 text-green-600 hover:bg-green-100"
                             aria-label="Marquer comme traité"
                             title="Marquer comme traité"
                             disabled={updateMutation.isPending}
@@ -223,7 +223,7 @@ export default function PrescriptionReminders({ patient }) {
                           <Button
                             size="icon"
                             variant="ghost"
-                            className="h-8 w-8 text-red-600 hover:bg-red-100"
+                            className="h-10 w-10 text-red-600 hover:bg-red-100"
                             aria-label="Supprimer le rappel"
                             title="Supprimer le rappel"
                             disabled={deleteMutation.isPending}

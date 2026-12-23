@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   Activity, BarChart3, BookOpen, Bot, Calendar, ChevronsLeft, ChevronsRight, Cloud, CreditCard, Home,
-  LayoutDashboard, LogOut, Menu, MessageSquare, Package, Phone, Pill, Shield, UserCog, Users, WifiOff,
+  LayoutDashboard, LogOut, Menu, MessageSquare, Package, Phone, Pill, Shield, UserCog, UserRound, Users, WifiOff,
 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
@@ -21,109 +21,101 @@ import { useSyncManager } from './offline/useSyncManager';
 
 const COLLAPSED_KEY = 'fluxmed_menu_replie';
 
-const NAV_GROUPS = [
-  {
-    items: [
-      { label: 'nav.dashboard', path: 'Dashboard', icon: LayoutDashboard },
-      { label: 'nav.agenda', path: 'Agenda', icon: Calendar },
-      { label: 'nav.patients', path: 'Patients', icon: Users },
-      { label: 'nav.messaging', path: 'Inbox', icon: MessageSquare },
-    ],
-  },
-  {
-    label: 'nav.group.care',
-    items: [
-      { label: 'dashboard.prescriptions', path: 'Prescriptions', icon: Pill },
-      { label: 'nav.guard', path: 'Garde', icon: Phone },
-    ],
-  },
-  {
-    label: 'nav.group.management',
-    items: [
-      { label: 'nav.billing', path: 'Facturation', icon: CreditCard },
-      { label: 'nav.stocks', path: 'Stock', icon: Package },
-      { label: 'nav.statistics', path: 'Statistiques', icon: BarChart3 },
-    ],
-  },
-  {
-    label: 'nav.group.practice',
-    items: [
-      { label: 'nav.users', path: 'Utilisateurs', icon: UserCog, adminOnly: true },
-      { label: 'nav.audit', path: 'Audit', icon: Activity, adminOnly: true },
-      { label: 'nav.security', path: 'Securite', icon: Shield },
-      { label: 'nav.documentation', path: 'Documentation', icon: BookOpen },
-    ],
-  },
+const NAV_ITEMS = [
+  { label: 'nav.home', path: 'Dashboard', icon: LayoutDashboard },
+  { label: 'nav.agenda', path: 'Agenda', icon: Calendar },
+  { label: 'nav.patients', path: 'Patients', icon: Users },
+  { label: 'dashboard.prescriptions', path: 'Prescriptions', icon: Pill },
+  { label: 'nav.messaging', path: 'Inbox', icon: MessageSquare },
+  { label: 'nav.guard', path: 'Garde', icon: Phone },
+  { label: 'nav.billing', path: 'Facturation', icon: CreditCard },
+  { label: 'nav.stocks', path: 'Stock', icon: Package },
+  { label: 'nav.statistics', path: 'Statistiques', icon: BarChart3 },
+  { label: 'nav.users', path: 'Utilisateurs', icon: UserCog, adminOnly: true },
+  { label: 'nav.audit', path: 'Audit', icon: Activity, adminOnly: true },
+  { label: 'nav.security', path: 'Securite', icon: Shield },
+  { label: 'nav.documentation', path: 'Documentation', icon: BookOpen },
 ];
+// Toujours sous le pouce sur téléphone ; le reste est dans « Menu ».
+const PHONE_ITEMS = NAV_ITEMS.slice(0, 4);
+
+const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring';
 
 const getInitials = (name) =>
   (name || '').split(/\s+/).map((word) => word[0]).filter(Boolean).slice(0, 2).join('').toUpperCase();
 
-function Navigation({ user, collapsed, onNavigate, onLogout }) {
-  const { t } = useI18n();
+function useNavigation(user) {
   const { pathname } = useLocation();
-  const isAdmin = user?.role === 'admin';
   // « / » affiche le tableau de bord.
   const isActive = (path) => pathname === createPageUrl(path) || (path === 'Dashboard' && pathname === '/');
+  return { isActive, items: NAV_ITEMS.filter((item) => user?.role === 'admin' || !item.adminOnly) };
+}
+
+function Logo({ className }) {
+  return (
+    <svg viewBox="0 0 34 34" className={className} aria-hidden="true">
+      <rect width="34" height="34" rx="12" className="fill-primary" />
+      <path className="fill-orange-200" d="M13.500 8h7v5.500H26v7h-5.500V26h-7v-5.500H8v-7h5.500z" />
+    </svg>
+  );
+}
+
+/**
+ * Menu de côté. Tablette (ou menu replié) : grande icône et son nom dessous.
+ * Grand écran : icône et nom côte à côte. Les lignes se resserrent pour que
+ * toutes les pages restent visibles, même sur un écran peu haut.
+ */
+function SideMenu({ user, collapsed, onLogout }) {
+  const { t } = useI18n();
+  const { isActive, items } = useNavigation(user);
   const role = { admin: 'common.admin', editor: 'common.editor' }[user?.role] || 'common.reader';
+  const wide = !collapsed;
 
   return (
-    <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
-      <div className={cn('flex h-16 shrink-0 items-center gap-2.5 px-5', collapsed && 'justify-center px-0')}>
-        <svg viewBox="0 0 24 24" className="h-6 w-6 shrink-0 text-sidebar-primary" aria-hidden="true">
-          <path fill="currentColor" d="M8.5 2h7v6.5H22v7h-6.5V22h-7v-6.5H2v-7h6.5z" />
-        </svg>
-        {!collapsed && <span className="text-lg font-semibold text-white">FluxMed</span>}
+    <div className={cn('flex h-full w-[6.75rem] flex-col rounded-3xl bg-sidebar p-2 text-sidebar-foreground', wide && 'xl:w-60 xl:p-3')}>
+      <div className={cn('flex shrink-0 items-center justify-center gap-3 py-2 [@media(max-height:760px)]:hidden', wide && 'xl:justify-start xl:px-3')}>
+        <Logo className="h-9 w-9 shrink-0" />
+        {wide && <span className="hidden text-xl font-extrabold text-foreground xl:inline">FluxMed</span>}
       </div>
 
-      <nav aria-label="FluxMed" className="flex-1 space-y-4 overflow-y-auto px-3 py-2 [scrollbar-color:hsl(var(--sidebar-accent))_transparent]">
-        {NAV_GROUPS.map((group) => {
-          const items = group.items.filter((item) => isAdmin || !item.adminOnly);
-          return (
-            <div key={group.label || 'main'}>
-              {group.label && !collapsed && <p className="mb-1 px-3 text-sm text-sidebar-foreground/70">{t(group.label)}</p>}
-              <ul className={cn('space-y-0.5', group.label && collapsed && 'border-t border-sidebar-border pt-4')}>
-                {items.map(({ label, path, icon: Icon }) => (
-                  <li key={path}>
-                    <Link
-                      to={createPageUrl(path)}
-                      onClick={onNavigate}
-                      title={t(label)}
-                      aria-label={collapsed ? t(label) : undefined}
-                      aria-current={isActive(path) ? 'page' : undefined}
-                      className={cn(
-                        'flex h-10 items-center gap-3 rounded-md px-3 text-[15px] lg:h-9 transition-colors hover:bg-sidebar-accent hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
-                        isActive(path) && 'bg-sidebar-accent font-semibold text-white',
-                        collapsed && 'justify-center px-0'
-                      )}
-                    >
-                      <Icon className={cn('h-[18px] w-[18px] shrink-0', isActive(path) && 'text-sidebar-primary')} />
-                      {!collapsed && <span className="truncate">{t(label)}</span>}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          );
-        })}
+      <nav aria-label="FluxMed" className="no-scrollbar min-h-0 flex-1 overflow-y-auto">
+        <ul className="flex min-h-full flex-col gap-0.5">
+          {items.map(({ label, path, icon: Icon }) => (
+            <li key={path} className={cn('flex max-h-[4.75rem] min-h-[2.75rem] flex-1', wide && 'xl:max-h-[3.25rem] xl:min-h-[2.25rem]')}>
+              <Link
+                to={createPageUrl(path)}
+                aria-current={isActive(path) ? 'page' : undefined}
+                className={cn(
+                  'flex w-full flex-col items-center justify-center gap-1 rounded-lg text-center text-[0.8rem] font-semibold leading-none transition-colors hover:bg-sidebar-accent',
+                  FOCUS,
+                  wide && 'xl:flex-row xl:justify-start xl:gap-3.5 xl:px-4 xl:text-base',
+                  isActive(path) && 'bg-primary font-bold text-primary-foreground hover:bg-primary'
+                )}
+              >
+                <Icon className="h-6 w-6 shrink-0" />
+                <span>{t(label)}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
       </nav>
 
       {user && (
-        <div className={cn('flex shrink-0 items-center gap-1 border-t border-sidebar-border p-3', collapsed && 'flex-col')}>
+        <div className="flex shrink-0 items-center justify-between pt-2">
           <Link
             to={createPageUrl('ProfilMedecin')}
-            onClick={onNavigate}
             title={t('nav.profile')}
+            aria-label={`${t('nav.profile')} : ${user.full_name || ''}`}
             aria-current={isActive('ProfilMedecin') ? 'page' : undefined}
-            className="flex min-w-0 flex-1 items-center gap-3 rounded-md p-2 transition-colors hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+            className={cn('flex min-w-0 items-center gap-3 rounded-full hover:bg-sidebar-accent', FOCUS, wide && 'xl:flex-1')}
           >
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-sidebar-accent text-sm font-semibold text-white">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-orange-200 text-sm font-extrabold text-foreground">
               {getInitials(user.full_name)}
             </span>
-            {!collapsed && (
-              <span className="min-w-0 leading-tight">
-                <span className="block truncate text-sm font-medium text-white">{user.full_name}</span>
-                <span className="block truncate text-xs">{t(role)}</span>
+            {wide && (
+              <span className="hidden min-w-0 leading-tight xl:block">
+                <span className="block break-words text-sm font-bold text-foreground">{user.full_name}</span>
+                <span className="block text-xs">{t(role)}</span>
               </span>
             )}
           </Link>
@@ -132,13 +124,58 @@ function Navigation({ user, collapsed, onNavigate, onLogout }) {
             onClick={onLogout}
             title={t('nav.logout')}
             aria-label={t('nav.logout')}
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-md transition-colors hover:bg-sidebar-accent hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+            className={cn('grid h-10 w-10 shrink-0 place-items-center rounded-full hover:bg-sidebar-accent', FOCUS)}
           >
-            <LogOut className="h-[18px] w-[18px]" />
+            <LogOut className="h-6 w-6" />
           </button>
         </div>
       )}
     </div>
+  );
+}
+
+/** Téléphone : quatre pages au pouce, et toutes les autres en grandes touches dans « Menu ». */
+function PhoneBar({ user, onHomeVisit, onLogout }) {
+  const { t } = useI18n();
+  const { isActive, items } = useNavigation(user);
+  const [open, setOpen] = useState(false);
+  const inBar = PHONE_ITEMS.some(({ path }) => isActive(path));
+  const cell = (active) => cn('flex min-h-14 flex-col items-center justify-center gap-1 rounded-lg text-[0.75rem] font-bold leading-none', FOCUS, active && 'bg-primary text-primary-foreground');
+  const tile = (active) => cn('flex min-h-[5.500rem] flex-col items-center justify-center gap-2 rounded-xl bg-secondary px-1 text-center text-sm font-bold leading-tight', FOCUS, active && 'bg-primary text-primary-foreground');
+
+  return (
+    <>
+      <nav aria-label="FluxMed" className="no-print grid shrink-0 grid-cols-[1fr_1fr_1fr_1.3fr_1fr] gap-0.5 bg-sidebar px-1.5 pt-1.5 text-sidebar-foreground [padding-bottom:max(0.375rem,env(safe-area-inset-bottom))] md:hidden">
+        {PHONE_ITEMS.map(({ label, path, icon: Icon }) => (
+          <Link key={path} to={createPageUrl(path)} aria-current={isActive(path) ? 'page' : undefined} className={cell(isActive(path))}>
+            <Icon className="h-6 w-6" />
+            <span>{t(label)}</span>
+          </Link>
+        ))}
+        <button type="button" onClick={() => setOpen(true)} aria-label={t('nav.open')} className={cell(!inBar)}>
+          <Menu className="h-6 w-6" />
+          <span>Menu</span>
+        </button>
+      </nav>
+
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetContent side="bottom" className="max-h-[92dvh] overflow-y-auto rounded-t-3xl border-0 p-4 pb-8 md:hidden">
+          <SheetTitle className="flex h-9 items-center gap-3 text-xl font-extrabold"><Logo className="h-9 w-9" /> FluxMed</SheetTitle>
+          <SheetDescription className="sr-only">{t('nav.open')}</SheetDescription>
+          <div className="mt-5 grid grid-cols-3 gap-2.5" onClick={() => setOpen(false)}>
+            {items.map(({ label, path, icon: Icon }) => (
+              <Link key={path} to={createPageUrl(path)} aria-current={isActive(path) ? 'page' : undefined} className={tile(isActive(path))}>
+                <Icon className="h-6 w-6" /> {t(label)}
+              </Link>
+            ))}
+            <Link to={createPageUrl('ProfilMedecin')} className={tile(isActive('ProfilMedecin'))}><UserRound className="h-6 w-6" /> {t('nav.profile')}</Link>
+            <button type="button" onClick={onHomeVisit} className={tile()}><Home className="h-6 w-6" /> {t('common.homeVisit')}</button>
+            <button type="button" onClick={onLogout} className={tile()}><LogOut className="h-6 w-6" /> {t('nav.logout')}</button>
+          </div>
+          <div className="mt-4 flex justify-center"><LanguageSelector /></div>
+        </SheetContent>
+      </Sheet>
+    </>
   );
 }
 
@@ -149,7 +186,6 @@ export default function AppShell({ children }) {
   const { isOnline, pendingCount, isSyncing } = useSyncManager();
   const [user, setUser] = useState(null);
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSED_KEY) === 'true');
-  const [showMenu, setShowMenu] = useState(false);
   const [showLogout, setShowLogout] = useState(false);
   const [showOfflinePanel, setShowOfflinePanel] = useState(false);
   const [showAssistant, setShowAssistant] = useState(false);
@@ -179,31 +215,16 @@ export default function AppShell({ children }) {
 
   return (
     <div className="flex h-dvh w-full bg-background">
-      <aside className={cn('no-print hidden shrink-0 lg:block', collapsed ? 'w-[68px]' : 'w-60')}>
-        <Navigation user={user} collapsed={collapsed} onLogout={() => setShowLogout(true)} />
+      <aside className="no-print hidden shrink-0 py-2 pl-2 md:block xl:py-4 xl:pl-4">
+        <SideMenu user={user} collapsed={collapsed} onLogout={() => setShowLogout(true)} />
       </aside>
 
-      <Sheet open={showMenu} onOpenChange={setShowMenu}>
-        <SheetContent side="left" className="w-72 border-0 p-0 text-white">
-          <SheetTitle className="sr-only">Menu</SheetTitle>
-          <SheetDescription className="sr-only">{t('nav.open')}</SheetDescription>
-          <Navigation
-            user={user}
-            onNavigate={() => setShowMenu(false)}
-            onLogout={() => { setShowMenu(false); setShowLogout(true); }}
-          />
-        </SheetContent>
-      </Sheet>
-
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="no-print flex h-16 shrink-0 items-center gap-2 border-b bg-card px-4 lg:pl-3 lg:pr-6">
-          <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setShowMenu(true)} aria-label={t('nav.open')}>
-            <Menu />
-          </Button>
+        <header className="no-print flex h-16 shrink-0 items-center gap-2 px-4 lg:px-6">
           <Button
             variant="ghost"
             size="icon"
-            className="hidden text-muted-foreground lg:inline-flex"
+            className="hidden text-muted-foreground xl:inline-flex"
             onClick={toggleCollapsed}
             aria-label={t(collapsed ? 'nav.expand' : 'nav.collapse')}
             aria-expanded={!collapsed}
@@ -213,16 +234,18 @@ export default function AppShell({ children }) {
 
           {user && <CommandPalette />}
 
-          <div className="ml-auto flex items-center gap-1">
+          <div className="ml-auto flex items-center gap-1 [&_svg]:!size-6">
             <Button
               variant={isOnline ? 'ghost' : 'destructive'}
+              // Téléphone : dans « Menu », sauf hors connexion ou s'il reste des données à envoyer.
+              className={cn(isOnline && pendingCount === 0 && 'hidden md:inline-flex')}
               onClick={() => setShowOfflinePanel(true)}
               aria-label={t(isOnline ? 'common.homeVisit' : 'common.offline')}
             >
               <ConnectionIcon />
               <span className="hidden md:inline">{t(isOnline ? 'common.homeVisit' : 'common.offline')}</span>
               {pendingCount > 0 && (
-                <span className="tabular rounded bg-amber-300 px-1.5 text-xs font-semibold text-amber-950">{pendingCount}</span>
+                <span className="tabular rounded-full bg-amber-300 px-2 text-xs font-bold text-amber-950">{pendingCount}</span>
               )}
             </Button>
             <Button
@@ -236,13 +259,15 @@ export default function AppShell({ children }) {
               <Bot />
             </Button>
             {user && <NotificationBell />}
-            <LanguageSelector />
+            <span className="hidden md:inline-flex"><LanguageSelector /></span>
           </div>
         </header>
 
         <main ref={mainRef} className="min-h-0 flex-1 overflow-y-auto">
           {children}
         </main>
+
+        <PhoneBar user={user} onHomeVisit={() => setShowOfflinePanel(true)} onLogout={() => setShowLogout(true)} />
       </div>
 
       <MedicalAssistant isOpen={showAssistant} onClose={() => setShowAssistant(false)} />

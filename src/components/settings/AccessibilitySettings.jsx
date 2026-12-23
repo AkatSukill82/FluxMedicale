@@ -115,7 +115,7 @@ export default function AccessibilitySettings() {
               Voici un exemple de texte avec vos paramètres actuels. 
               Ajustez les options ci-dessus pour personnaliser l'affichage.
             </p>
-            <div className="mt-4 flex gap-2">
+            <div className="mt-4 flex flex-wrap gap-2">
               {/* Aperçu seulement : ce ne sont pas de vrais boutons. */}
               <Button asChild size="sm" className="pointer-events-none"><span>Bouton principal</span></Button>
               <Button asChild size="sm" variant="outline" className="pointer-events-none"><span>Bouton secondaire</span></Button>

@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
+import { cn } from '@/lib/utils';
 import { Card, CardContent } from "@/components/ui/card";
 import { Plus, ChevronLeft, ChevronRight, Clock, Loader2, Video, Calendar, Bell, Ban, CalendarCheck } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -248,44 +249,74 @@ export default function Agenda() {
 
   return (
     <DragDropContext onDragEnd={handleOnDragEnd}>
-      <div className="h-full flex flex-col overflow-hidden p-4">
+      <div className="h-full flex flex-col overflow-hidden px-4 pb-3 lg:px-6">
         <OfflineBanner />
         <AppointmentNotifications />
         
-        {/* Header compact */}
-        <div className="flex-shrink-0 flex flex-col md:flex-row justify-between items-start md:items-center gap-2 md:gap-4 pb-3">
-          <div className="flex shrink-0 items-center gap-4">
-            <h1 className="text-2xl font-semibold">Agenda</h1>
-            <span className="whitespace-nowrap text-sm text-muted-foreground">
+        {/* Barre d'outils : elle passe à la ligne, rien n'est caché */}
+        <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 pb-3">
+          <div className="mr-auto flex flex-wrap items-baseline gap-x-3">
+            <h1 className="text-2xl font-extrabold md:text-3xl">Agenda</h1>
+            <span className="whitespace-nowrap font-semibold text-muted-foreground">
               {libelleSemaine(weekStart, weekEnd)}
             </span>
           </div>
-          
-          <div className="flex items-center gap-2 flex-wrap">
-            <div className="flex items-center gap-1">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setCurrentDate(subWeeks(currentDate, 1))}
-                aria-label="Semaine précédente"
+
+          <div className="order-1 flex w-full items-center gap-2 sm:order-none sm:w-auto">
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={() => setCurrentDate(subWeeks(currentDate, 1))}
+              aria-label="Semaine précédente"
+            >
+              <ChevronLeft />
+            </Button>
+            <Button variant="outline" className="flex-1 sm:flex-none" onClick={() => setCurrentDate(new Date())}>
+              Aujourd&apos;hui
+            </Button>
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={() => setCurrentDate(addWeeks(currentDate, 1))}
+              aria-label="Semaine suivante"
+            >
+              <ChevronRight />
+            </Button>
+          </div>
+
+          <Button onClick={() => handleNewAppointment()} aria-label="Nouveau rendez-vous">
+            <Plus /> RDV
+          </Button>
+
+          <div className="order-2 grid w-full grid-cols-6 gap-1 md:w-auto md:flex md:flex-1">
+            {[
+              { label: 'Créneaux', title: 'Créneaux récurrents', icon: Clock, onClick: () => setShowRecurringSlots(true) },
+              { label: 'Dispos', title: 'Disponibilités', icon: CalendarCheck, pressed: showAvailability, onClick: () => setShowAvailability(!showAvailability) },
+              { label: 'Absences', title: 'Indisponibilités', icon: Ban, pressed: showUnavailability, onClick: () => setShowUnavailability(!showUnavailability) },
+              { label: 'Rappels', title: 'Rappels patients', icon: Bell, onClick: () => setShowReminders(true) },
+              { label: 'Google', title: 'Google Calendar', icon: Calendar, onClick: () => setShowGoogleSync(true) },
+              { label: 'Vidéo', title: 'Planifier une téléconsultation', icon: Video, onClick: () => setShowTeleconsultation(true) },
+            ].map(({ label, title, icon: Icon, pressed, onClick }) => (
+              <button
+                key={title}
+                type="button"
+                title={title}
+                aria-label={title}
+                aria-pressed={pressed}
+                onClick={onClick}
+                className={cn(
+                  'flex min-h-[3.25rem] flex-col items-center justify-center gap-0.5 rounded-lg bg-secondary text-[0.7rem] font-semibold text-sidebar-foreground transition-colors md:text-xs hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:w-20 xl:w-auto xl:min-h-11 xl:flex-row xl:gap-2 xl:px-3.5 xl:text-sm',
+                  pressed && 'bg-primary text-primary-foreground hover:bg-primary'
+                )}
               >
-                <ChevronLeft className="w-4 h-4" />
-              </Button>
-              <Button variant="outline" size="sm" onClick={() => setCurrentDate(new Date())}>
-                Aujourd'hui
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setCurrentDate(addWeeks(currentDate, 1))}
-                aria-label="Semaine suivante"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </Button>
-            </div>
-            
+                <Icon className="h-5 w-5" /> {label}
+              </button>
+            ))}
+          </div>
+
+          <div className="order-3 grid w-full grid-cols-2 gap-2 lg:flex lg:w-auto">
             <Select value={filterPraticien} onValueChange={setFilterPraticien}>
-              <SelectTrigger className="w-[150px] h-8 text-xs" aria-label="Filtrer par praticien">
+              <SelectTrigger className="px-3 text-sm sm:px-4 sm:text-base lg:w-[13.5rem]" aria-label="Filtrer par praticien">
                 <SelectValue placeholder="Praticien" />
               </SelectTrigger>
               <SelectContent>
@@ -299,7 +330,7 @@ export default function Agenda() {
             </Select>
 
             <Select value={filterStatus} onValueChange={setFilterStatus}>
-              <SelectTrigger className="w-[140px] h-8 text-xs" aria-label="Filtrer par statut">
+              <SelectTrigger className="px-3 text-sm sm:px-4 sm:text-base lg:w-44" aria-label="Filtrer par statut">
                 <SelectValue placeholder="Statut" />
               </SelectTrigger>
               <SelectContent>
@@ -312,53 +343,6 @@ export default function Agenda() {
                 <SelectItem value="Report">Reporté</SelectItem>
               </SelectContent>
             </Select>
-
-            <div className="flex items-center gap-1 flex-wrap">
-              <Button variant="outline" size="sm" onClick={() => setShowRecurringSlots(true)} title="Créneaux récurrents" aria-label="Créneaux récurrents">
-                <Clock className="w-3 h-3" />
-                <span className="hidden 2xl:inline">Créneaux</span>
-              </Button>
-              <Button
-                variant={showAvailability ? 'secondary' : 'outline'}
-                size="sm"
-                onClick={() => setShowAvailability(!showAvailability)}
-                title="Disponibilités"
-                aria-label="Disponibilités"
-                aria-pressed={showAvailability}
-              >
-                <CalendarCheck className="w-3 h-3" />
-              </Button>
-              <Button
-                variant={showUnavailability ? 'secondary' : 'outline'}
-                size="sm"
-                onClick={() => setShowUnavailability(!showUnavailability)}
-                title="Indisponibilités"
-                aria-label="Indisponibilités"
-                aria-pressed={showUnavailability}
-              >
-                <Ban className="w-3 h-3" />
-              </Button>
-              <Button variant="outline" size="sm" onClick={() => setShowReminders(true)} title="Rappels patients" aria-label="Rappels patients">
-                <Bell className="w-3 h-3" />
-              </Button>
-              <Button variant="outline" size="sm" onClick={() => setShowGoogleSync(true)} title="Google Calendar" aria-label="Google Calendar">
-                <Calendar className="w-3 h-3" />
-                <span className="hidden 2xl:inline">Sync</span>
-              </Button>
-              <Button variant="outline" size="sm" onClick={() => setShowTeleconsultation(true)} title="Planifier une téléconsultation" aria-label="Planifier une téléconsultation">
-                <Video className="w-3 h-3" />
-              </Button>
-            </div>
-            
-            <Button 
-              onClick={() => handleNewAppointment()}
-              aria-label="Nouveau rendez-vous"
-              size="sm"
-              className="bg-blue-600 hover:bg-blue-700 text-white"
-            >
-              <Plus className="w-4 h-4 md:mr-1" />
-              <span className="hidden md:inline">RDV</span>
-            </Button>
           </div>
         </div>
 
@@ -399,6 +383,7 @@ export default function Agenda() {
               ) : (
                 <WeeklyCalendar
                   currentDate={currentDate}
+                  onSelectDay={setCurrentDate}
                   rendezVous={filteredRendezVous}
                   patients={agendaData?.patients || []}
                   slots={filteredSlots}

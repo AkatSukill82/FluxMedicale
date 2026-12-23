@@ -36,7 +36,7 @@ export function AccessibilityToolbar() {
         onClick={() => adjustFontSize(-10)}
         aria-label="Réduire la taille du texte"
         title="Réduire la taille du texte"
-        className="w-8 h-8"
+        className="h-10 w-10"
       >
         <ZoomOut className="w-4 h-4" />
       </Button>
@@ -47,7 +47,7 @@ export function AccessibilityToolbar() {
         onClick={() => adjustFontSize(10)}
         aria-label="Augmenter la taille du texte"
         title="Augmenter la taille du texte"
-        className="w-8 h-8"
+        className="h-10 w-10"
       >
         <ZoomIn className="w-4 h-4" />
       </Button>
@@ -60,7 +60,7 @@ export function AccessibilityToolbar() {
         onClick={toggleContrast}
         aria-label="Mode contraste élevé"
         title="Mode contraste élevé"
-        className="w-8 h-8"
+        className="h-10 w-10"
         aria-pressed={contrastMode}
       >
         <Contrast className="w-4 h-4" />
@@ -72,7 +72,7 @@ export function AccessibilityToolbar() {
         onClick={() => setShowKeyboardShortcuts(!showKeyboardShortcuts)}
         aria-label="Afficher les raccourcis clavier"
         title="Raccourcis clavier (Alt+K)"
-        className="w-8 h-8"
+        className="h-10 w-10"
       >
         <Keyboard className="w-4 h-4" />
       </Button>

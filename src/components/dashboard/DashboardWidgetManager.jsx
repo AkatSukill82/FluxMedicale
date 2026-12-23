@@ -22,12 +22,16 @@ const estListe = (valeur) => Array.isArray(valeur) && valeur.every(id => typeof 
 
 /**
  * Configuration complète et cohérente : chaque widget figure une seule fois dans
- * `order` ; ceux qui n'y étaient pas encore sont ajoutés à la fin, masqués.
+ * `order`. Un nouveau widget prend sa place par défaut ; s'il est facultatif,
+ * il est ajouté à la fin, masqué.
  */
 const normaliser = (stored) => {
   const ids = AVAILABLE_WIDGETS.map(w => w.id);
   const order = [...new Set(estListe(stored?.order) ? stored.order : DEFAULT_WIDGET_ORDER)]
     .filter(id => ids.includes(id));
+  DEFAULT_WIDGET_ORDER.forEach((id, index) => {
+    if (!order.includes(id)) order.splice(index, 0, id);
+  });
   const absents = ids.filter(id => !order.includes(id));
   const hidden = (estListe(stored?.hidden) ? stored.hidden : []).filter(id => ids.includes(id));
   return { order: [...order, ...absents], hidden: [...new Set([...hidden, ...absents])] };
@@ -96,8 +100,8 @@ export default function DashboardWidgetManager({ config, toggleWidget, reorderWi
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm" className="gap-2">
-          <Settings2 className="w-4 h-4" />
+        <Button variant="outline">
+          <Settings2 />
           Personnaliser
         </Button>
       </DialogTrigger>
@@ -148,7 +152,7 @@ export default function DashboardWidgetManager({ config, toggleWidget, reorderWi
                             
                             <div className="flex-1 min-w-0">
                               <p className="font-medium text-sm">{widget.title}</p>
-                              <p className="text-xs text-muted-foreground truncate">{widget.description}</p>
+                              <p className="text-sm text-muted-foreground">{widget.description}</p>
                             </div>
 
                             <Switch

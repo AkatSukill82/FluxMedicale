@@ -51,7 +51,7 @@ export default function PatientNotes({ patient }) {
               variant="ghost"
               size="sm"
               onClick={() => setIsEditing(true)}
-              className="h-8"
+              
             >
               <Pencil className="w-3 h-3 mr-1" />
               Modifier

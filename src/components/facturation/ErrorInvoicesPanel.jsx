@@ -84,7 +84,7 @@ export default function ErrorInvoicesPanel({ invoices, patients, isLoading }) {
   return (
     <div className="space-y-4">
       {/* Résumé */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <Card className="bg-red-50 border-red-200">
           <CardContent className="p-4 text-center">
             <p className="text-2xl font-bold text-red-700">{errorInvoices.length}</p>
@@ -127,12 +127,12 @@ export default function ErrorInvoicesPanel({ invoices, patients, isLoading }) {
                     <StatusIcon className="w-5 h-5 text-red-500" />
                   </div>
 
-                  <div className="flex-1 min-w-0">
+                  <div className="min-w-[14rem] flex-1">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-0.5">
                       <span className="font-semibold text-sm">{inv.patient_name || 'N/A'}</span>
-                      <Badge className={`${sc.color} text-[10px]`}>{sc.label}</Badge>
+                      <Badge className={`${sc.color} text-xs`}>{sc.label}</Badge>
                       {inv.oa_error_code && (
-                        <Badge variant="outline" className="text-[10px] font-mono">{inv.oa_error_code}</Badge>
+                        <Badge variant="outline" className="text-xs font-mono">{inv.oa_error_code}</Badge>
                       )}
                     </div>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
@@ -148,7 +148,7 @@ export default function ErrorInvoicesPanel({ invoices, patients, isLoading }) {
 
                   <div className="text-right mr-2">
                     <p className="font-bold text-sm">{formatAmount(inv.total_amount)}</p>
-                    <p className="text-[10px] text-slate-400">
+                    <p className="text-xs text-slate-400">
                       {t('billing.mut')}: {formatAmount(inv.insurance_contribution)}
                     </p>
                   </div>
@@ -157,7 +157,6 @@ export default function ErrorInvoicesPanel({ invoices, patients, isLoading }) {
                     <Button
                       size="sm"
                       variant="outline"
-                      className="h-8 text-xs"
                       onClick={() => setExpandedId(isExpanded ? null : inv.id)}
                     >
                       <Info className="w-3.5 h-3.5 mr-1" />
@@ -167,7 +166,6 @@ export default function ErrorInvoicesPanel({ invoices, patients, isLoading }) {
                     <Button
                       size="sm"
                       variant="outline"
-                      className="h-8 text-xs"
                       onClick={() => setSelectedInvoice(inv)}
                     >
                       <Edit2 className="w-3.5 h-3.5 mr-1" />
@@ -175,7 +173,7 @@ export default function ErrorInvoicesPanel({ invoices, patients, isLoading }) {
                     </Button>
                     {canSend && <Button
                       size="sm"
-                      className="h-8 text-xs bg-blue-600 hover:bg-blue-700"
+                      className="bg-blue-600 hover:bg-blue-700"
                       onClick={() => requeueMutation.mutate(inv.id)}
                       disabled={requeueMutation.isPending}
                     >

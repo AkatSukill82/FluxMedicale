@@ -80,7 +80,7 @@ export default function HealthPage() {
   return (
     <div className="space-y-6">
       {/* En-tête */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold">Santé du système</h1>
           <p className="text-slate-600">Fonctionnement de l'application et état des connecteurs</p>
@@ -115,7 +115,7 @@ export default function HealthPage() {
       </div>
 
       {/* Vue d'ensemble */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         <Card>
           <CardContent className="p-5">
             <div className="flex items-center justify-between gap-3">

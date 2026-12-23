@@ -289,7 +289,7 @@ export default function TherapeuticGoalsPanel({ patient }) {
                       <Button 
                         size="sm" 
                         variant="ghost" 
-                        className="h-7 px-2"
+                        className="px-2"
                         onClick={() => setShowUpdateModal(goal)}
                       >
                         <Activity className="w-3 h-3 mr-1" />
@@ -298,7 +298,7 @@ export default function TherapeuticGoalsPanel({ patient }) {
                       <Button 
                         size="icon" 
                         variant="ghost" 
-                        className="h-7 w-7"
+                        className="h-10 w-10"
                         aria-label="Modifier l'objectif"
                         onClick={() => setEditingGoal(goal)}
                       >
@@ -307,7 +307,7 @@ export default function TherapeuticGoalsPanel({ patient }) {
                       <Button 
                         size="icon" 
                         variant="ghost" 
-                        className="h-7 w-7 text-red-600 hover:bg-red-100"
+                        className="h-10 w-10 text-red-600 hover:bg-red-100"
                         aria-label="Supprimer l'objectif"
                         disabled={deleteMutation.isPending}
                         onClick={() => {

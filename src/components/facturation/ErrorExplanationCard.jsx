@@ -137,11 +137,11 @@ export default function ErrorExplanationCard({ invoice }) {
               <h4 className="font-semibold text-sm">
                 {resolution ? resolution.title : 'Erreur mutuelle'}
               </h4>
-              <Badge className={`${style.badge} text-[10px]`}>
+              <Badge className={`${style.badge} text-xs`}>
                 {resolution ? SEVERITY_STYLES[resolution.severity].label : 'Erreur'}
               </Badge>
               {errorCode && (
-                <Badge variant="outline" className="text-[10px] font-mono">{errorCode}</Badge>
+                <Badge variant="outline" className="text-xs font-mono">{errorCode}</Badge>
               )}
             </div>
             <p className="text-sm text-slate-700 mb-3">
@@ -153,7 +153,7 @@ export default function ErrorExplanationCard({ invoice }) {
               <div className="mb-3 p-2.5 bg-white/70 rounded-md border border-slate-200">
                 <div className="flex items-center gap-1.5 mb-1">
                   <FileText className="w-3.5 h-3.5 text-slate-400" />
-                  <span className="text-[10px] font-semibold text-slate-500">Message de la mutuelle</span>
+                  <span className="text-xs font-semibold text-slate-500">Message de la mutuelle</span>
                 </div>
                 <p className="text-xs text-slate-600 leading-relaxed">{invoice.oa_response}</p>
               </div>
@@ -169,7 +169,7 @@ export default function ErrorExplanationCard({ invoice }) {
                 <ol className="space-y-1.5">
                   {resolution.steps.map((step, i) => (
                     <li key={i} className="flex items-start gap-2 text-xs text-slate-700">
-                      <span className="w-5 h-5 rounded-full bg-green-100 text-green-700 flex items-center justify-center flex-shrink-0 text-[10px] font-bold mt-0.5">
+                      <span className="w-5 h-5 rounded-full bg-green-100 text-green-700 flex items-center justify-center flex-shrink-0 text-xs font-bold mt-0.5">
                         {i + 1}
                       </span>
                       <span>{step}</span>

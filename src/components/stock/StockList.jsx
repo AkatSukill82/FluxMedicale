@@ -170,7 +170,7 @@ export default function StockList({ stocks = [], isLoading }) {
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-6 w-6"
+                          className="h-10 w-10"
                           onClick={() => setAdjustingStock({ stock, type: 'sortie' })}
                           disabled={getQuantity(stock) <= 0}
                           aria-label={`Sortie de stock : ${stock.product_name}`}
@@ -184,7 +184,7 @@ export default function StockList({ stocks = [], isLoading }) {
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-6 w-6"
+                          className="h-10 w-10"
                           onClick={() => setAdjustingStock({ stock, type: 'entree' })}
                           aria-label={`Entrée de stock : ${stock.product_name}`}
                         >

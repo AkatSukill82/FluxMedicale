@@ -173,7 +173,7 @@ export default function BenchmarkDashboard({ data, isLoading }) {
               variant={region === r ? 'default' : 'outline'}
               size="sm"
               onClick={() => setRegion(r)}
-              className="text-xs capitalize"
+              className="capitalize"
             >
               {r === 'national' ? '🇧🇪 National' : r === 'wallonie' ? 'Wallonie' : r === 'flandre' ? 'Flandre' : 'Bruxelles'}
             </Button>

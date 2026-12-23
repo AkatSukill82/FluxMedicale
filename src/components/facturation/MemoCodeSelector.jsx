@@ -105,7 +105,7 @@ export default function MemoCodeSelector({ selectedMemoCodes, onSelect, onRemove
           variant="outline"
           size="sm"
           onClick={() => setShowCreate(!showCreate)}
-          className="gap-1 text-xs"
+          className="gap-1"
         >
           <Plus className="w-3.5 h-3.5" />
           Nouveau
@@ -129,7 +129,7 @@ export default function MemoCodeSelector({ selectedMemoCodes, onSelect, onRemove
               >
                 <span className="font-mono text-xs">{mc.code}</span>
                 <span>{mc.label}</span>
-                <Badge className={`${catConfig.color} text-[10px] ml-1`}>{formatAmount(mc.amount)}</Badge>
+                <Badge className={`${catConfig.color} text-xs ml-1`}>{formatAmount(mc.amount)}</Badge>
               </Button>
             );
           })}

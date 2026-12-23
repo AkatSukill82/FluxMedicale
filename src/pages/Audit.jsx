@@ -1,6 +1,7 @@
 import { base44 } from '@/api/base44Client';
 import React, { useState, useEffect } from 'react';
 import { Button } from "@/components/ui/button";
+import { AdaptiveTable } from '@/components/ui/adaptive-table';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -105,7 +106,7 @@ export default function AuditPage() {
 
   return (
     <RBACGuard user={currentUser} permission={PERMISSIONS.VIEW_AUDIT}>
-      <div className="mx-auto max-w-7xl space-y-6 p-4 lg:p-8">
+      <div className="mx-auto max-w-7xl space-y-6 px-4 pb-6 pt-2 lg:px-8">
       <Tabs defaultValue="main">
         <TabsList>
           <TabsTrigger value="main">Journal d'audit</TabsTrigger>
@@ -121,7 +122,7 @@ export default function AuditPage() {
             <h1 className="text-2xl font-semibold">Journal d'audit</h1>
             <p className="mt-1 text-sm text-muted-foreground">Traçabilité complète des actions système - Conformité RGPD</p>
           </div>
-          <Button onClick={exportToCSV} disabled={filteredLogs.length === 0} >
+          <Button onClick={exportToCSV} disabled={filteredLogs.length === 0}>
             <Download className="w-4 h-4 mr-2" />
             Exporter CSV
           </Button>
@@ -145,7 +146,7 @@ export default function AuditPage() {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400 w-4 h-4" />
                 <Input
@@ -205,7 +206,7 @@ export default function AuditPage() {
           </CardHeader>
           <CardContent>
             <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-gray-200">
+              <AdaptiveTable className="min-w-full divide-y divide-gray-200">
                 <thead className="bg-gray-50">
                   <tr>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500">
@@ -274,7 +275,7 @@ export default function AuditPage() {
                     ))
                   )}
                 </tbody>
-              </table>
+              </AdaptiveTable>
             </div>
             {filteredLogs.length > MAX_ROWS && (
               <p className="pt-4 text-sm text-center text-muted-foreground">

@@ -123,7 +123,7 @@ export default function DrugSearchPanel({ onViewInfo, onAddToInteractions }) {
               )}
             </div>
 
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Badge
                 variant={searchType === 'name' ? 'default' : 'outline'}
                 className="cursor-pointer px-4 py-2"

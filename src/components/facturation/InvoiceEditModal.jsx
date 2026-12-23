@@ -314,7 +314,7 @@ export default function InvoiceEditModal({ invoice, isOpen, onClose, onSave }) {
                           <Button
                             size="icon"
                             variant="ghost"
-                            className="h-8 w-8 text-red-600 hover:bg-red-100"
+                            className="h-10 w-10 text-red-600 hover:bg-red-100"
                             onClick={() => handleRemoveLine(idx)}
                             aria-label="Supprimer la ligne"
                           >

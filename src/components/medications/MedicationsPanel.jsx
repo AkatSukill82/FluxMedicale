@@ -236,7 +236,7 @@ export default function MedicationsPanel({
               <Button
                 variant="link"
                 size="sm"
-                className="p-0 h-auto"
+                className="h-auto"
                 onClick={() => window.open(selectedMedication.documents.spc_url, '_blank', 'noopener')}
               >
                 Résumé des caractéristiques du produit (RCP)
@@ -317,7 +317,7 @@ export default function MedicationsPanel({
                   variant="link"
                   size="sm"
                   onClick={() => window.open(CBIP_INTERACTIONS_URL, '_blank', 'noopener')}
-                  className="p-0 h-auto"
+                  className="h-auto"
                 >
                   Consulter CBIP Interactions
                   <ExternalLink className="w-3 h-3 ml-1" />

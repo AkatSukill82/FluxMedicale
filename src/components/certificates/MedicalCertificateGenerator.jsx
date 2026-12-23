@@ -240,7 +240,7 @@ Médecin: Dr. ${currentUser.full_name}`;
           {/* Type de certificat */}
           <div className="space-y-2">
             <Label>Type de certificat</Label>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
               {CERTIFICATE_TYPES.map(type => {
                 const Icon = type.icon;
                 return (

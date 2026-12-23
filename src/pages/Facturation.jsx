@@ -63,7 +63,7 @@ export default function FacturationPage() {
   const errorCount = invoices.filter(isInsuranceError).length;
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 p-4 lg:p-8">
+    <div className="mx-auto max-w-7xl space-y-6 px-4 pb-6 pt-2 lg:px-8">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -108,13 +108,13 @@ export default function FacturationPage() {
           <TabsTrigger value="pending" className="relative">
             {t('billing.pendingTab')}
             {pendingCount > 0 && (
-              <Badge className="ml-1.5 bg-blue-500 text-white text-[10px] px-1.5 py-0">{pendingCount}</Badge>
+              <Badge className="ml-1.5 bg-blue-500 text-white text-xs px-1.5 py-0">{pendingCount}</Badge>
             )}
           </TabsTrigger>
           <TabsTrigger value="errors" className="relative">
             {t('billing.errorsTab')}
             {errorCount > 0 && (
-              <Badge className="ml-1.5 bg-red-500 text-white text-[10px] px-1.5 py-0">{errorCount}</Badge>
+              <Badge className="ml-1.5 bg-red-500 text-white text-xs px-1.5 py-0">{errorCount}</Badge>
             )}
           </TabsTrigger>
           <TabsTrigger value="batches">{t('billing.sentBatches')}</TabsTrigger>

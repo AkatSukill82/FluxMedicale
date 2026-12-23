@@ -133,7 +133,7 @@ export default function VitalSignsInput({ data, onChange, patientBirthDate }) {
           )}
 
           {/* Tension artérielle */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="space-y-2">
               <Label className="flex items-center gap-2 text-sm">
                 <Heart className="w-4 h-4 text-red-500" />
@@ -205,7 +205,7 @@ export default function VitalSignsInput({ data, onChange, patientBirthDate }) {
           </div>
 
           {/* Oxygénation & Respiration */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="space-y-2">
               <Label className="flex items-center gap-2 text-sm">
                 <Droplets className="w-4 h-4 text-blue-500" />
@@ -259,7 +259,7 @@ export default function VitalSignsInput({ data, onChange, patientBirthDate }) {
           </div>
 
           {/* Poids & Taille */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="space-y-2">
               <Label className="flex items-center gap-2 text-sm">
                 <Scale className="w-4 h-4 text-green-500" />

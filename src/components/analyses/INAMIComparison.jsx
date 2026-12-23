@@ -133,9 +133,9 @@ const CRITERIA_LABELS = [
 
 function StatusIcon({ status }) {
   if (status === 'auto') return <CheckCircle2 className="w-4 h-4 text-green-600" />;
-  if (status === 'partial') return <Badge variant="outline" className="text-[10px] px-1 text-amber-600 border-amber-300">Partiel</Badge>;
-  if (status === 'link') return <Badge variant="outline" className="text-[10px] px-1 text-blue-600 border-blue-300">Lien ext.</Badge>;
-  if (status === 'manual') return <Badge variant="outline" className="text-[10px] px-1 text-slate-500">Manuel</Badge>;
+  if (status === 'partial') return <Badge variant="outline" className="text-xs px-1 text-amber-600 border-amber-300">Partiel</Badge>;
+  if (status === 'link') return <Badge variant="outline" className="text-xs px-1 text-blue-600 border-blue-300">Lien ext.</Badge>;
+  if (status === 'manual') return <Badge variant="outline" className="text-xs px-1 text-slate-500">Manuel</Badge>;
   return <XCircle className="w-4 h-4 text-slate-300" />;
 }
 
@@ -164,8 +164,8 @@ export default function INAMIComparison() {
                   <th key={c.name} className={`text-center p-3 font-medium min-w-[100px] ${c.highlight ? 'bg-primary/5' : ''}`}>
                     <div className="flex flex-col items-center gap-1">
                       <span className={c.highlight ? 'font-bold text-primary' : ''}>{c.name}</span>
-                      {c.approved && <Badge className="text-[9px] px-1 bg-green-100 text-green-700 border-green-200" variant="outline">Agréé</Badge>}
-                      {c.highlight && <Badge className="text-[9px] px-1">Vous</Badge>}
+                      {c.approved && <Badge className="text-xs px-1 bg-green-100 text-green-700 border-green-200" variant="outline">Agréé</Badge>}
+                      {c.highlight && <Badge className="text-xs px-1">Vous</Badge>}
                     </div>
                   </th>
                 ))}
@@ -176,7 +176,7 @@ export default function INAMIComparison() {
                 <tr key={crit.key} className={`border-b ${i >= 8 ? 'bg-amber-50/50' : ''}`}>
                   <td className="p-3 sticky left-0 bg-background z-10">
                     <div className="flex items-center gap-2">
-                      <Badge variant="outline" className="text-[10px] px-1.5 font-mono">{crit.number}</Badge>
+                      <Badge variant="outline" className="text-xs px-1.5 font-mono">{crit.number}</Badge>
                       <span className="text-xs font-medium">{crit.label}</span>
                     </div>
                   </td>
@@ -198,9 +198,9 @@ export default function INAMIComparison() {
           <p className="text-xs font-semibold text-muted-foreground mb-2">Légende</p>
           <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
             <span className="flex items-center gap-1"><CheckCircle2 className="w-3.5 h-3.5 text-green-600" /> Intégré automatiquement</span>
-            <span className="flex items-center gap-1"><Badge variant="outline" className="text-[9px] px-1 text-amber-600 border-amber-300">Partiel</Badge> Partiellement couvert</span>
-            <span className="flex items-center gap-1"><Badge variant="outline" className="text-[9px] px-1 text-blue-600 border-blue-300">Lien ext.</Badge> Via lien externe</span>
-            <span className="flex items-center gap-1"><Badge variant="outline" className="text-[9px] px-1 text-slate-500">Manuel</Badge> Vérification manuelle</span>
+            <span className="flex items-center gap-1"><Badge variant="outline" className="text-xs px-1 text-amber-600 border-amber-300">Partiel</Badge> Partiellement couvert</span>
+            <span className="flex items-center gap-1"><Badge variant="outline" className="text-xs px-1 text-blue-600 border-blue-300">Lien ext.</Badge> Via lien externe</span>
+            <span className="flex items-center gap-1"><Badge variant="outline" className="text-xs px-1 text-slate-500">Manuel</Badge> Vérification manuelle</span>
             <span className="flex items-center gap-1"><XCircle className="w-3.5 h-3.5 text-slate-300" /> Non disponible</span>
           </div>
         </div>

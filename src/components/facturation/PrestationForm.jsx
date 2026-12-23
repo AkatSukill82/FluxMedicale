@@ -43,7 +43,7 @@ export default function PrestationForm({ onSubmit }) {
     <form onSubmit={handleSubmit} className="space-y-6">
       {prestations.map((prestation, index) => (
         <div key={index} className="p-4 border rounded-lg space-y-4 relative">
-          <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
             <div className="md:col-span-2">
               <Label>Code Nomenclature</Label>
               <Input value={prestation.code_nomenclature} onChange={(e) => handleChange(index, 'code_nomenclature', e.target.value)} required />

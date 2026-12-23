@@ -442,7 +442,7 @@ export default function MedicationManager({ patient }) {
                     <Button 
                       variant="ghost" 
                       size="icon" 
-                      className="h-7 w-7"
+                      className="h-10 w-10"
                       onClick={() => handleEdit(med)}
                       disabled={updatePatientMutation.isPending}
                       title="Modifier"
@@ -453,7 +453,7 @@ export default function MedicationManager({ patient }) {
                     <Button 
                       variant="ghost" 
                       size="icon" 
-                      className="h-7 w-7 text-orange-600 hover:text-orange-700 hover:bg-orange-100"
+                      className="h-10 w-10 text-orange-600 hover:text-orange-700 hover:bg-orange-100"
                       onClick={() => handleArchive(med)}
                       disabled={updatePatientMutation.isPending}
                       title="Archiver"
@@ -501,7 +501,7 @@ export default function MedicationManager({ patient }) {
                       <Button 
                         variant="ghost" 
                         size="icon" 
-                        className="h-7 w-7 text-green-600 hover:text-green-700 hover:bg-green-100"
+                        className="h-10 w-10 text-green-600 hover:text-green-700 hover:bg-green-100"
                         onClick={() => handleRestore(med)}
                         disabled={updatePatientMutation.isPending}
                         title="Restaurer"
@@ -512,7 +512,7 @@ export default function MedicationManager({ patient }) {
                       <Button 
                         variant="ghost" 
                         size="icon" 
-                        className="h-7 w-7 text-red-600 hover:text-red-700 hover:bg-red-100"
+                        className="h-10 w-10 text-red-600 hover:text-red-700 hover:bg-red-100"
                         onClick={() => handleDelete(med)}
                         disabled={updatePatientMutation.isPending}
                         title="Supprimer définitivement"

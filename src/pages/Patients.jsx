@@ -211,7 +211,7 @@ export default function Patients() {
 
   if (!patientId) {
     return (
-      <div className="mx-auto max-w-7xl space-y-5 p-4 lg:p-8">
+      <div className="mx-auto max-w-7xl space-y-5 px-4 pb-6 pt-2 lg:px-8">
         <OfflineBanner />
         <PageHeader
           title={t('patient.allPatients')}
@@ -229,14 +229,14 @@ export default function Patients() {
         </PageHeader>
 
         <div className="relative max-w-xl">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-primary" />
           <Input
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Nom, date de naissance ou NISS"
             aria-label="Rechercher un patient"
-            className="h-10 pl-9"
+            className="h-12 rounded-full border-0 bg-secondary pl-12"
           />
         </div>
 
@@ -257,8 +257,8 @@ export default function Patients() {
             </p>
           )}
           {visiblePatients.length > 0 && (
-            <div className="overflow-hidden rounded-xl border bg-card">
-              <Table>
+            <div className="overflow-hidden rounded-3xl border bg-card">
+              <Table className="text-base">
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
                     <TableHead className="pl-5">Patient</TableHead>
@@ -292,9 +292,9 @@ export default function Patients() {
                           {age !== null && <span className="text-muted-foreground"> ({age} ans)</span>}
                         </TableCell>
                         <TableCell className="hidden sm:table-cell">{GENDER_LABELS[p.gender]}</TableCell>
-                        <TableCell className="hidden text-muted-foreground md:table-cell">{niss && nissValidator.format(niss, true)}</TableCell>
+                        <TableCell className="hidden whitespace-nowrap text-muted-foreground md:table-cell">{niss && nissValidator.format(niss, true)}</TableCell>
                         <TableCell className="hidden lg:table-cell">{p.address?.[0]?.city}</TableCell>
-                        <TableCell className="max-w-[16rem] truncate pr-5 text-red-700" title={p.allergies || undefined}>{p.allergies}</TableCell>
+                        <TableCell className="max-w-[16rem] break-words pr-5 font-semibold text-red-700">{p.allergies}</TableCell>
                       </TableRow>
                     );
                   })}
@@ -384,47 +384,48 @@ export default function Patients() {
   ].filter(Boolean).join(', ');
 
   return (
-    <div className="flex h-full flex-col">
-      <header className="shrink-0 border-b bg-card">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-4 lg:px-6">
+    <div className="flex flex-col md:h-full">
+      <header className="shrink-0">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 pb-4 pt-1 lg:px-6">
           <Button variant="ghost" size="icon" asChild className="text-muted-foreground">
             <Link to={createPageUrl('Patients')} aria-label="Retour à la liste des patients"><ArrowLeft /></Link>
           </Button>
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-2xl font-semibold leading-tight">{fullName}</h1>
-            <p className="tabular text-sm text-muted-foreground">{identity}</p>
+            <h1 className="text-2xl font-extrabold leading-tight md:text-3xl">{fullName}</h1>
+            <p className="tabular text-muted-foreground">{identity}</p>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex w-full gap-2 lg:w-auto [&>button]:flex-1 [&>button]:px-3 lg:[&>button]:px-5">
             <Button onClick={() => setShowDocumentGenerator(true)} variant="outline"><FileText /> Document</Button>
             {canBill && <Button onClick={() => setShowQuickBilling(true)} variant="outline"><CreditCard /> {t('actions.bill')}</Button>}
             {canPrescribe && <Button onClick={() => setShowQuickPrescription(true)} variant="outline"><Pill /> {t('actions.prescribe')}</Button>}
           </div>
         </div>
         {patient.allergies && (
-          <p className="flex items-start gap-2 bg-red-600 px-4 py-2 text-sm text-white lg:px-6">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          <p className="mx-4 mb-4 flex items-center gap-3 rounded-lg bg-red-600 px-4 py-2.5 text-white lg:mx-6">
+            <AlertTriangle className="h-5 w-5 shrink-0" />
             <span><strong>Allergies :</strong> {patient.allergies}</span>
           </p>
         )}
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <nav aria-label="Dossier du patient" className="no-scrollbar shrink-0 overflow-x-auto border-b bg-card lg:w-56 lg:overflow-y-auto lg:border-b-0 lg:border-r lg:[scrollbar-width:thin]">
-          <ul className="flex gap-1 p-2 lg:flex-col lg:p-3">
+        <nav aria-label="Dossier du patient" className="no-scrollbar shrink-0 px-4 pb-4 lg:w-[13rem] lg:overflow-y-auto lg:pl-6 lg:pr-0 xl:w-64">
+          {/* Toutes les rubriques restent visibles : grille sur téléphone et tablette, colonne sur grand écran. */}
+          <ul className="grid grid-cols-4 gap-1.5 md:grid-cols-6 lg:min-h-full lg:auto-rows-fr lg:grid-cols-2 xl:auto-rows-auto xl:grid-cols-1 xl:gap-1">
             {navItems.map(({ key, label, icon: Icon }) => {
               const isActive = currentTab === key;
               return (
-                <li key={key}>
+                <li key={key} className="flex">
                   <button
                     type="button"
                     onClick={() => setActiveTab(key)}
                     aria-current={isActive ? 'page' : undefined}
                     className={cn(
-                      'flex h-9 w-full items-center gap-2.5 whitespace-nowrap rounded-md px-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                      isActive ? 'bg-blue-100 font-semibold text-blue-800' : 'text-slate-700 hover:bg-accent'
+                      'flex min-h-[4.75rem] w-full flex-col items-center justify-center gap-1 rounded-lg bg-secondary px-1 text-center text-[0.8rem] font-semibold leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:max-h-20 xl:min-h-11 xl:flex-row xl:justify-start xl:gap-3 xl:px-4 xl:text-left xl:text-base',
+                      isActive ? 'bg-primary font-bold text-primary-foreground' : 'text-sidebar-foreground hover:bg-sidebar-accent'
                     )}
                   >
-                    <Icon className="h-4 w-4 shrink-0" />
+                    <Icon className="h-6 w-6 shrink-0" />
                     {label}
                   </button>
                 </li>
@@ -433,7 +434,7 @@ export default function Patients() {
           </ul>
         </nav>
 
-        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 lg:p-6">
+        <div className="min-w-0 flex-1 px-4 pb-6 md:min-h-0 md:overflow-y-auto lg:px-6">
           {renderContent()}
         </div>
       </div>

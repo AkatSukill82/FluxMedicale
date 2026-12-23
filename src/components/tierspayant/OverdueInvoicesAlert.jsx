@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { AdaptiveTable } from '@/components/ui/adaptive-table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -76,7 +77,7 @@ export default function OverdueInvoicesAlert({ factures, onSelectFacture, canEdi
         </CardHeader>
         <CardContent className="p-0">
           <div className="overflow-x-auto">
-            <table className="w-full">
+            <AdaptiveTable className="w-full">
               <thead>
                 <tr className="border-b bg-slate-50">
                   <th className="text-left py-2.5 px-4 text-xs font-semibold text-slate-600">Retard</th>
@@ -114,7 +115,7 @@ export default function OverdueInvoicesAlert({ factures, onSelectFacture, canEdi
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="h-7 w-7"
+                            className="h-10 w-10"
                             onClick={() => handleSendReminder(f)}
                             disabled={savingId === f.id}
                             title="Noter une relance"
@@ -123,7 +124,7 @@ export default function OverdueInvoicesAlert({ factures, onSelectFacture, canEdi
                             <Send className="w-3.5 h-3.5" />
                           </Button>
                         )}
-                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => onSelectFacture?.(f)} title="Voir détails" aria-label="Voir détails">
+                        <Button variant="ghost" size="icon" className="h-10 w-10" onClick={() => onSelectFacture?.(f)} title="Voir détails" aria-label="Voir détails">
                           <ExternalLink className="w-3.5 h-3.5" />
                         </Button>
                       </div>
@@ -131,7 +132,7 @@ export default function OverdueInvoicesAlert({ factures, onSelectFacture, canEdi
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </AdaptiveTable>
           </div>
         </CardContent>
       </Card>

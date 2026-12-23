@@ -64,33 +64,33 @@ export default function PortalPatientView({ access, onBack }) {
         </CardHeader>
         <CardContent>
           {/* Summary Cards */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
             <Card className="bg-white">
               <CardContent className="p-3 text-center">
                 <Calendar className="w-5 h-5 mx-auto text-purple-600 mb-1" />
                 <p className="text-lg font-bold">{appointments.filter(r => r.statut !== 'Annulé').length}</p>
-                <p className="text-[10px] text-muted-foreground">Rendez-vous</p>
+                <p className="text-xs text-muted-foreground">Rendez-vous</p>
               </CardContent>
             </Card>
             <Card className="bg-white">
               <CardContent className="p-3 text-center">
                 <Pill className="w-5 h-5 mx-auto text-orange-600 mb-1" />
                 <p className="text-lg font-bold">{prescriptions.length}</p>
-                <p className="text-[10px] text-muted-foreground">Prescriptions</p>
+                <p className="text-xs text-muted-foreground">Prescriptions</p>
               </CardContent>
             </Card>
             <Card className="bg-white">
               <CardContent className="p-3 text-center">
                 <FlaskConical className="w-5 h-5 mx-auto text-cyan-600 mb-1" />
                 <p className="text-lg font-bold">{labResults.length}</p>
-                <p className="text-[10px] text-muted-foreground">Résultats labo</p>
+                <p className="text-xs text-muted-foreground">Résultats labo</p>
               </CardContent>
             </Card>
             <Card className="bg-white">
               <CardContent className="p-3 text-center">
                 <MessageSquare className="w-5 h-5 mx-auto text-green-600 mb-1" />
                 <p className="text-lg font-bold">{messages.length}</p>
-                <p className="text-[10px] text-muted-foreground">Messages</p>
+                <p className="text-xs text-muted-foreground">Messages</p>
               </CardContent>
             </Card>
           </div>

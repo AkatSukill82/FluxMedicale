@@ -175,7 +175,7 @@ export default function AppointmentForm({
               </PopoverContent>
             </Popover>
           </div>
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 max-sm:[&>:first-child]:col-span-2">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-[1.4fr_1.1fr_1fr] max-sm:[&>:first-child]:col-span-2">
             <div>
               <Label htmlFor="rdv-date">{t('common.date')}</Label>
               <Input id="rdv-date" type="date" value={formData.date} onChange={(e) => setFormData({...formData, date: e.target.value})} />

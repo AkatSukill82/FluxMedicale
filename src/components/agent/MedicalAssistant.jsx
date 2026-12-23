@@ -254,7 +254,7 @@ export default function MedicalAssistant({ isOpen, onClose }) {
 
   // Chat window
   return (
-    <Card className={`fixed bottom-6 right-6 z-50 shadow-2xl transition-all duration-300 ${
+    <Card className={`fixed bottom-24 right-4 z-50 md:bottom-6 md:right-6 shadow-2xl transition-all duration-300 ${
       isMinimized ? 'w-80 h-16' : 'w-[450px] max-w-[calc(100vw-3rem)] h-[600px] max-h-[calc(100vh-3rem)]'
     } flex flex-col`}>
       {/* Header */}

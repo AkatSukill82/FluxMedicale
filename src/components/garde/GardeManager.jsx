@@ -39,11 +39,11 @@ import { toast } from 'sonner';
 import { handleError } from '../utils/ErrorHandler';
 
 const GARDE_TYPES = {
-  semaine_nuit: { label: 'Semaine nuit', color: 'bg-blue-100 text-blue-700', hours: '20h-8h' },
-  weekend_jour: { label: 'Weekend jour', color: 'bg-orange-100 text-orange-700', hours: '8h-20h' },
-  weekend_nuit: { label: 'Weekend nuit', color: 'bg-purple-100 text-purple-700', hours: '20h-8h' },
-  jour_ferie: { label: 'Jour férié', color: 'bg-red-100 text-red-700', hours: '8h-8h' },
-  '1733': { label: 'Garde 1733', color: 'bg-green-100 text-green-700', hours: 'Variable' }
+  semaine_nuit: { label: 'Semaine nuit', court: 'Nuit', color: 'bg-blue-100 text-blue-700', hours: '20h-8h' },
+  weekend_jour: { label: 'Weekend jour', court: 'W-E jour', color: 'bg-orange-100 text-orange-700', hours: '8h-20h' },
+  weekend_nuit: { label: 'Weekend nuit', court: 'W-E nuit', color: 'bg-purple-100 text-purple-700', hours: '20h-8h' },
+  jour_ferie: { label: 'Jour férié', court: 'Férié', color: 'bg-red-100 text-red-700', hours: '8h-8h' },
+  '1733': { label: 'Garde 1733', court: '1733', color: 'bg-green-100 text-green-700', hours: 'Variable' }
 };
 
 const URGENCE_LEVELS = {
@@ -53,7 +53,7 @@ const URGENCE_LEVELS = {
   vitale: { label: 'Vitale', color: 'bg-red-100 text-red-700', icon: Ambulance }
 };
 
-const TYPE_INCONNU = { label: 'Garde', color: 'bg-slate-100 text-slate-700', hours: '' };
+const TYPE_INCONNU = { label: 'Garde', court: 'Garde', color: 'bg-slate-100 text-slate-700', hours: '' };
 const typeGarde = (garde) => GARDE_TYPES[garde?.type_garde] || TYPE_INCONNU;
 
 // Une garde annulée ou reprise par un confrère n'est plus à assurer.
@@ -426,9 +426,9 @@ export default function GardeManager() {
                         aria-pressed={isSelected}
                         aria-label={`${format(date, 'd MMMM yyyy', { locale: fr })}, ${dayGardes.length} garde(s)`}
                         className={`
-                          relative p-1 min-h-[70px] md:min-h-[80px] rounded-lg border transition-all text-left
+                          relative flex min-h-[4.5rem] flex-col rounded-lg border p-1 text-left transition-colors md:min-h-[5.5rem] md:p-2
                           ${!isCurrentMonth ? 'opacity-40' : ''}
-                          ${isSelected ? 'ring-2 ring-blue-500 bg-blue-50' : 'hover:bg-slate-50'}
+                          ${isSelected ? 'bg-white ring-2 ring-blue-500' : 'bg-white hover:bg-blue-50'}
                           ${isCurrentDay ? 'border-blue-400' : 'border-slate-200'}
                         `}
                       >
@@ -440,15 +440,15 @@ export default function GardeManager() {
                             {dayGardes.slice(0, 2).map(g => (
                               <div 
                                 key={g.id} 
-                                className={`text-[10px] px-1 py-0.5 rounded truncate ${typeGarde(g).color}`}
+                                title={typeGarde(g).label}
+                                className={`rounded-md px-1 py-0.5 text-xs font-semibold leading-tight md:px-1.5 ${typeGarde(g).color}`}
                               >
-                                <span className="hidden sm:inline">{typeGarde(g).label}</span>
-                                <span className="sm:hidden">{typeGarde(g).label.slice(0, 3)}</span>
+                                {typeGarde(g).court}
                               </div>
                             ))}
                             {appels > 0 && (
-                              <div className="text-[10px] text-muted-foreground">
-                                {appels}
+                              <div className="text-xs text-muted-foreground">
+                                {appels} {appels > 1 ? 'appels' : 'appel'}
                               </div>
                             )}
                           </div>
@@ -492,16 +492,16 @@ export default function GardeManager() {
                             </div>
                           )}
                           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-                            <span>{garde.nb_appels || 0}</span>
-                            <span>{garde.nb_visites || 0}</span>
-                            <span>{garde.nb_consultations || 0}</span>
+                            <span>Appels : {garde.nb_appels || 0}</span>
+                            <span>Visites : {garde.nb_visites || 0}</span>
+                            <span>Consultations : {garde.nb_consultations || 0}</span>
                           </div>
                           {garde.appels?.length > 0 && (
                             <div className="mt-2 pt-2 border-t space-y-1">
                               {garde.appels.map((appel, idx) => (
                                 <div key={idx} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
                                   <span className="text-muted-foreground">{formatDate(appel.heure, 'HH:mm')}</span>
-                                  <Badge variant="outline" className={`text-[10px] ${URGENCE_LEVELS[appel.urgence_level]?.color}`}>
+                                  <Badge variant="outline" className={`text-xs ${URGENCE_LEVELS[appel.urgence_level]?.color}`}>
                                     {URGENCE_LEVELS[appel.urgence_level]?.label}
                                   </Badge>
                                   <span className="truncate">{appel.patient_nom}</span>
@@ -513,7 +513,7 @@ export default function GardeManager() {
                             <Button
                               variant="ghost"
                               size="sm"
-                              className="mt-2 h-7 text-xs text-red-600 hover:text-red-700"
+                              className="mt-2 text-red-600 hover:text-red-700"
                               disabled={annulerGardeMutation.isPending}
                               onClick={() => {
                                 if (window.confirm('Annuler cette garde ?')) annulerGardeMutation.mutate(garde.id);
@@ -547,10 +547,10 @@ export default function GardeManager() {
                           className="w-full p-2 border rounded-lg hover:bg-slate-50 text-left transition-colors"
                         >
                           <div className="flex items-center justify-between gap-3">
-                            <Badge className={`text-[10px] ${typeGarde(garde).color}`}>
+                            <Badge className={`text-xs ${typeGarde(garde).color}`}>
                               {typeGarde(garde).label}
                             </Badge>
-                            <span className="text-[10px] text-muted-foreground">
+                            <span className="text-xs text-muted-foreground">
                               {garde.medecin_nom}
                             </span>
                           </div>
@@ -570,9 +570,9 @@ export default function GardeManager() {
         <TabsContent value="historique">
           <Card>
             <CardHeader className="pb-4">
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
                 <CardTitle>Historique des gardes</CardTitle>
-                <div className="flex flex-col sm:flex-row gap-2">
+                <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
                   {/* Barre de recherche */}
                   <div className="relative">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
@@ -732,7 +732,7 @@ export default function GardeManager() {
           </div>
 
           {/* Cartes statistiques principales */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <Card>
               <CardContent className="pt-5">
                 <div className="flex items-center justify-between gap-3">

@@ -431,7 +431,7 @@ function CreateOrderModal({ isOpen, onClose, stocks, initialItems = [] }) {
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-8 w-8 text-red-500"
+                          className="h-10 w-10 text-red-500"
                           onClick={() => removeItem(idx)}
                           aria-label={`Retirer ${item.product_name}`}
                         >

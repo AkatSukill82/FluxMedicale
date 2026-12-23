@@ -141,26 +141,26 @@ export default function ExportComptable() {
           </div>
 
           {/* Summary */}
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-6">
+          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3 mb-6">
             <Card className="bg-muted/50"><CardContent className="p-3 text-center">
               <p className="text-lg font-bold">{summary.count}</p>
-              <p className="text-[10px] text-muted-foreground">Factures</p>
+              <p className="text-xs text-muted-foreground">Factures</p>
             </CardContent></Card>
             <Card className="bg-muted/50"><CardContent className="p-3 text-center">
               <p className="text-lg font-bold">{(summary.totalHT / 100).toFixed(2)}€</p>
-              <p className="text-[10px] text-muted-foreground">Total HT</p>
+              <p className="text-xs text-muted-foreground">Total HT</p>
             </CardContent></Card>
             <Card className="bg-muted/50"><CardContent className="p-3 text-center">
               <p className="text-lg font-bold">{(summary.totalTVA / 100).toFixed(2)}€</p>
-              <p className="text-[10px] text-muted-foreground">TVA</p>
+              <p className="text-xs text-muted-foreground">TVA</p>
             </CardContent></Card>
             <Card className="bg-green-50"><CardContent className="p-3 text-center">
               <p className="text-lg font-bold text-green-600">{(summary.totalPaid / 100).toFixed(2)}€</p>
-              <p className="text-[10px] text-muted-foreground">Payé</p>
+              <p className="text-xs text-muted-foreground">Payé</p>
             </CardContent></Card>
             <Card className={summary.totalDue > 0 ? 'bg-red-50' : 'bg-muted/50'}><CardContent className="p-3 text-center">
               <p className={`text-lg font-bold ${summary.totalDue > 0 ? 'text-red-600' : ''}`}>{(summary.totalDue / 100).toFixed(2)}€</p>
-              <p className="text-[10px] text-muted-foreground">Restant dû</p>
+              <p className="text-xs text-muted-foreground">Restant dû</p>
             </CardContent></Card>
           </div>
 

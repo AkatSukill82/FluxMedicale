@@ -24,7 +24,7 @@ export default function BenchmarkIndicatorCard({ indicator }) {
         <div className="flex items-start justify-between gap-2 mb-3">
           <p className="text-xs font-medium leading-tight">{label}</p>
           <Badge
-            className={`text-[10px] flex-shrink-0 ${isGood ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}
+            className={`text-xs flex-shrink-0 ${isGood ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}
           >
             <TrendIcon className="w-3 h-3 mr-0.5" />
             {isNeutral ? '=' : `${diff > 0 ? '+' : ''}${Math.round(absDiff * 10) / 10}${unit === '%' ? 'pp' : ''}`}
@@ -34,11 +34,11 @@ export default function BenchmarkIndicatorCard({ indicator }) {
         <div className="flex items-end gap-3 mb-2">
           <div>
             <p className="text-2xl font-bold">{formatValue(myValue)}</p>
-            <p className="text-[10px] text-muted-foreground">Votre pratique</p>
+            <p className="text-xs text-muted-foreground">Votre pratique</p>
           </div>
           <div className="text-right">
             <p className="text-lg text-muted-foreground font-medium">{formatValue(refValue)}</p>
-            <p className="text-[10px] text-muted-foreground">Moyenne réf.</p>
+            <p className="text-xs text-muted-foreground">Moyenne réf.</p>
           </div>
         </div>
 
@@ -51,7 +51,7 @@ export default function BenchmarkIndicatorCard({ indicator }) {
             title={`Référence: ${formatValue(refValue)}`}
           />
         </div>
-        <div className="flex justify-between text-[10px] text-muted-foreground mt-1">
+        <div className="flex justify-between text-xs text-muted-foreground mt-1">
           <span>0</span>
           <span>| réf.</span>
         </div>

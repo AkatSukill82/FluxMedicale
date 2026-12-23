@@ -231,7 +231,7 @@ export default function ReportTemplateForm({ isOpen, onClose, template = null })
                   <div key={idx} className="flex items-center gap-2 text-sm">
                     <span className="text-muted-foreground">{r.type}:</span>
                     <span>{r.name || r.email}</span>
-                    <Button variant="ghost" size="icon" className="h-6 w-6 ml-auto" onClick={() => removeRecipient(idx)}>
+                    <Button variant="ghost" size="icon" className="h-10 w-10 ml-auto" onClick={() => removeRecipient(idx)}>
                       <X className="w-3 h-3" />
                     </Button>
                   </div>

@@ -48,7 +48,7 @@ export default function PortalMessages({ messages, isLoading, patientId }) {
                   : 'bg-muted rounded-bl-sm'
               }`}>
                 <p className="text-sm">{msg.content}</p>
-                <p className={`text-[10px] mt-1 ${msg.sender_type === 'patient' ? 'text-blue-100' : 'text-muted-foreground'}`}>
+                <p className={`text-xs mt-1 ${msg.sender_type === 'patient' ? 'text-blue-100' : 'text-muted-foreground'}`}>
                   {msg.created_date ? format(new Date(msg.created_date), 'dd/MM HH:mm', { locale: fr }) : ''}
                 </p>
               </div>

@@ -248,7 +248,7 @@ export default function EHealthCertificateManager() {
                   <Button variant="outline" className="sm:ml-8" asChild>
                     <a href="https://www.ehealth.fgov.be/ehealthplatform/fr/service-gestion-des-certificats" target="_blank" rel="noopener noreferrer">
                       <ExternalLink className="w-4 h-4 mr-2" />
-                      Portail eHealth - Gestion des certificats
+                      Gérer mes certificats eHealth
                     </a>
                   </Button>
                 </div>

@@ -41,7 +41,7 @@ export default function PrescriptionTemplateSettings({ onClose }) {
       return templates[0] || {
         medecin_email: currentUser.email,
         cabinet_name: `Dr. ${currentUser.full_name}`,
-        primary_color: '#0B4B5B',
+        primary_color: '#4B3388',
         show_qr_code: true
       };
     },
@@ -260,12 +260,12 @@ export default function PrescriptionTemplateSettings({ onClose }) {
               <div className="flex items-center gap-2">
                 <input
                   type="color"
-                  value={formData.primary_color || '#0B4B5B'}
+                  value={formData.primary_color || '#4B3388'}
                   onChange={(e) => setFormData({ ...formData, primary_color: e.target.value })}
                   className="w-10 h-10 rounded cursor-pointer"
                 />
                 <Input
-                  value={formData.primary_color || '#0B4B5B'}
+                  value={formData.primary_color || '#4B3388'}
                   onChange={(e) => setFormData({ ...formData, primary_color: e.target.value })}
                   className="w-28"
                 />

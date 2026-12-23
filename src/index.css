@@ -1,49 +1,47 @@
-@import '@fontsource-variable/atkinson-hyperlegible-next';
+@import '@fontsource-variable/nunito';
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 @layer base {
   :root {
-    --background: 195 24% 96%;
-    --foreground: 198 34% 11%;
+    --background: 0 0% 100%;
+    --foreground: 259 32% 19%;
     --card: 0 0% 100%;
-    --card-foreground: 198 34% 11%;
+    --card-foreground: 259 32% 19%;
     --popover: 0 0% 100%;
-    --popover-foreground: 198 34% 11%;
-    --primary: 191 79% 24%;
+    --popover-foreground: 259 32% 19%;
+    --primary: 257 43% 44%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 195 22% 93%;
-    --secondary-foreground: 198 34% 11%;
-    --muted: 195 22% 94%;
-    --muted-foreground: 197 14% 39%;
-    --accent: 192 40% 93%;
-    --accent-foreground: 194 71% 17%;
-    --destructive: 4 68% 42%;
+    --secondary: 258 68% 96%;
+    --secondary-foreground: 259 32% 19%;
+    --muted: 258 50% 97%;
+    --muted-foreground: 259 17% 41%;
+    --accent: 257 75% 94%;
+    --accent-foreground: 257 45% 30%;
+    --destructive: 350 70% 41%;
     --destructive-foreground: 0 0% 100%;
-    --border: 195 20% 87%;
-    --input: 195 16% 78%;
-    --ring: 191 65% 34%;
-    --chart-1: 191 79% 24%;
-    --chart-2: 44 85% 50%;
-    --chart-3: 143 54% 28%;
-    --chart-4: 275 27% 37%;
-    --chart-5: 4 58% 50%;
-    --radius: 0.5rem;
+    --border: 258 38% 90%;
+    --input: 257 30% 70%;
+    --ring: 257 43% 55%;
+    --chart-1: 257 43% 44%;
+    --chart-2: 45 86% 53%;
+    --chart-3: 146 55% 32%;
+    --chart-4: 212 57% 50%;
+    --chart-5: 353 62% 50%;
+    --radius: 1rem;
 
-    /* Menu latéral : le pétrole profond du bloc opératoire. */
-    --sidebar-background: 194 71% 13%;
-    --sidebar-foreground: 192 30% 80%;
-    --sidebar-primary: 44 88% 56%;
-    --sidebar-primary-foreground: 194 71% 13%;
-    --sidebar-accent: 193 55% 20%;
-    --sidebar-accent-foreground: 0 0% 100%;
-    --sidebar-border: 193 45% 21%;
-    --sidebar-ring: 44 88% 56%;
+    /* Menu : panneau lilas arrondi. */
+    --sidebar-background: 258 68% 96%;
+    --sidebar-foreground: 259 23% 32%;
+    --sidebar-primary: 257 43% 44%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 257 70% 90%;
+    --sidebar-accent-foreground: 259 32% 19%;
+    --sidebar-border: 258 45% 87%;
+    --sidebar-ring: 257 43% 55%;
 
-    /* Dessinée par le Braille Institute pour ne pas confondre I, l et 1, ni O et 0 :
-       ce sont ces confusions qui coûtent cher dans une dose ou un NISS. */
-    --font-body: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+    --font-body: 'Nunito Variable', system-ui, sans-serif;
     --font-heading: var(--font-body);
   }
 }
@@ -60,13 +58,14 @@
   body {
     @apply bg-background text-foreground;
     font-family: var(--font-body);
+    font-weight: 500;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
   h1, h2, h3, h4, h5, h6 {
     font-family: var(--font-heading);
-    font-weight: 600;
-    letter-spacing: -0.012em;
+    font-weight: 800;
+    letter-spacing: -0.01em;
     text-wrap: balance;
   }
   /* Heures, montants et NISS s'alignent d'une ligne à l'autre. */
@@ -103,3 +102,86 @@
     display: none;
   }
 }
+
+/* Icônes un cran plus grandes partout, sans toucher à chaque écran. */
+.lucide.h-2\.5.w-2\.5, .lucide.h-3.w-3, .lucide.h-3\.5.w-3\.5 { width: 1rem; height: 1rem; }
+.lucide.h-4.w-4 { width: 1.25rem; height: 1.25rem; }
+.lucide.h-5.w-5 { width: 1.5rem; height: 1.5rem; }
+.lucide.h-6.w-6 { width: 1.75rem; height: 1.75rem; }
+/* La loupe agrandie garde son espace avant le texte. */
+input.pl-8, input.pl-9, input.pl-10 { padding-left: 2.75rem; }
+
+/* Onglets d'un onglet : plus clairs, pour distinguer les deux niveaux. */
+[role='tabpanel'] [role='tablist'] > [role='tab'][data-state='active']:not(.tuile) {
+  background: hsl(var(--sidebar-accent));
+  color: hsl(var(--accent-foreground));
+}
+
+/* Zone tactile de 44 px autour des petites commandes, sans les déformer. */
+[role='switch'], [role='checkbox'], [role='radio'] { position: relative; }
+[role='switch']::after, [role='checkbox']::after, [role='radio']::after { content: ''; position: absolute; inset: -0.6rem; }
+
+/* Cartes lilas : ce qu'elles contiennent ressort en blanc. */
+:where(.carte) .bg-sidebar\/70,
+:where(.carte) .bg-secondary,
+:where(.carte) .bg-muted,
+:where(.carte) .bg-muted\/30,
+:where(.carte) .bg-muted\/50,
+:where(.carte) .bg-slate-50,
+:where(.carte) .bg-gray-50,
+:where(.carte) .bg-blue-50,
+:where(.carte) .bg-indigo-50,
+:where(.carte) .bg-accent,
+:where(.carte) .hover\:bg-slate-50:hover { background-color: #fff; }
+
+/* Cases à cocher natives : même taille et même couleur que les autres. */
+input[type='checkbox'], input[type='radio'] {
+  width: 1.5rem;
+  height: 1.5rem;
+  flex-shrink: 0;
+  accent-color: hsl(var(--primary));
+}
+
+/* Tableau plus large que l'écran : chaque ligne devient une fiche, aucune colonne n'est cachée. */
+.fiches, .fiches > tbody, .fiches > tfoot { display: block; }
+.fiches > thead { display: none; }
+.fiches > :is(tbody, tfoot) > tr {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: 0.75rem 1rem;
+  margin: 0.5rem;
+  padding: 1rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: 1rem;
+}
+:where(.fiches > tbody > tr, .fiches > tfoot > tr) { background-color: hsl(var(--sidebar-background)); }
+:where(.carte .fiches > tbody > tr, .carte .fiches > tfoot > tr) { background-color: #fff; }
+.fiches > :is(tbody, tfoot) > tr > td {
+  display: block;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  padding: 0;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.fiches > :is(tbody, tfoot) > tr > td[data-label]:not([data-label=''])::before {
+  content: attr(data-label);
+  display: block;
+  margin-bottom: 0.125rem;
+  font-size: 0.8125rem;
+  color: hsl(var(--muted-foreground));
+}
+/* Une valeur absente ne prend pas de place. */
+.fiches > :is(tbody, tfoot) > tr > td:empty { display: none; }
+.fiches > :is(tbody, tfoot) > tr > td[colspan]:not([colspan='1']) { grid-column: 1 / -1; text-align: center; }
+.fiches > :is(tbody, tfoot) > tr > td:last-child:has(button + button) { grid-column: 1 / -1; }
+.fiches > :is(tbody, tfoot) > tr > td > .flex { flex-wrap: wrap; justify-content: flex-start; }
+/* Tri et « tout sélectionner » restent accessibles au-dessus des fiches. */
+.fiches > thead:has(button, input, [role='checkbox']) { display: block; }
+.fiches > thead:has(button, input, [role='checkbox']) > tr { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; border: 0; padding: 0.5rem 1.5rem; }
+.fiches > thead > tr > th { width: auto; height: auto; padding: 0; }
+.fiches > thead > tr > th:not(:has(button, input, [role='checkbox'])) { display: none; }
+.fiches > thead > tr > th:has(input, [role='checkbox']) { display: flex; align-items: center; gap: 0.5rem; }
+.fiches > thead > tr > th:has(input, [role='checkbox'])::after { content: 'Tout sélectionner'; }

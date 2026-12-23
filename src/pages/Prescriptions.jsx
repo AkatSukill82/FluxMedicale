@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { cn } from '@/lib/utils';
 import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
@@ -15,12 +16,14 @@ import {
 import {
   Plus,
   Search,
-  Clock,
+  Archive,
   CheckCircle,
   AlertTriangle,
   RefreshCw,
   Loader2,
-  Bell
+  ClipboardList,
+  FileText,
+  Send
 } from 'lucide-react';
 import { getDaysUntilTreatmentEnd, normalizeText } from '@/components/prescriptions/drugSafety';
 import { getPatientFullName } from '@/components/prescriptions/prescriptionService';
@@ -31,14 +34,43 @@ import CreatePrescriptionModal from '@/components/prescriptions/CreatePrescripti
 import EPrescriptionsPanel from '@/components/eprescription/EPrescriptionsPanel';
 import PrescriptionRenewalsPanel from '@/components/prescriptions/PrescriptionRenewalsPanel';
 import ChapterIVPage from '@/components/chapterIV/ChapterIVPage';
-import StatStrip from '../components/StatStrip';
+import PageHeader from '../components/PageHeader';
+import { REQUEST_KINDS, useMedicationRequests } from '@/components/prescriptions/useMedicationRequests';
 
 // « En attente » et « En pause » restent à suivre : seules les ordonnances
 // terminées ou arrêtées sont archivées.
 const isArchivedPrescription = (p) => p.tracking_status === 'COMPLETED' || p.tracking_status === 'DISCONTINUED';
 
+const REQUEST_PANELS = {
+  renouvellements: PrescriptionRenewalsPanel,
+  chapitre4: ChapterIVPage,
+  rappels: PrescriptionRemindersDashboard,
+};
+
+/** Les deux espaces de la page : ce qui attend une décision, et les ordonnances déjà faites. */
+function SpaceTrigger({ value, icon: Icon, title, hint, count }) {
+  return (
+    <TabsTrigger
+      value={value}
+      className="min-h-[5rem] justify-start gap-3 whitespace-normal rounded-xl px-3 py-3 text-left sm:gap-4 sm:px-5"
+    >
+      <Icon className="hidden h-8 w-8 shrink-0 sm:block" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-base font-extrabold leading-tight sm:text-xl">{title}</span>
+        <span className="hidden text-sm font-medium sm:block">{hint}</span>
+      </span>
+      {count !== undefined && <span className="tabular text-2xl font-extrabold sm:text-3xl">{count}</span>}
+    </TabsTrigger>
+  );
+}
+
 export default function PrescriptionsPage() {
   const canPrescribe = useCanPrescribe();
+  const requests = useMedicationRequests();
+  const [searchParams] = useSearchParams();
+  const requestedView = searchParams.get('vue');
+  const [space, setSpace] = useState('demandes');
+  const [requestKind, setRequestKind] = useState(requestedView in REQUEST_PANELS ? requestedView : 'renouvellements');
   const [activeTab, setActiveTab] = useState('actives');
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
@@ -57,29 +89,17 @@ export default function PrescriptionsPage() {
     queryFn: () => base44.entities.Patient.list('-created_date', 1000)
   });
 
-  // Charger les rappels
-  const { data: reminders = [] } = useQuery({
-    queryKey: ['prescriptionReminders'],
-    queryFn: () => base44.entities.PrescriptionReminder.filter({ status: 'active' })
-  });
-
   // Map patients par ID
   const patientsMap = patients.reduce((acc, p) => {
     acc[p.id] = p;
     return acc;
   }, {});
 
-  // Calcul des statistiques
-  const stats = {
-    total: prescriptions.length,
-    actives: prescriptions.filter(p => !isArchivedPrescription(p)).length,
-    aRenouveler: prescriptions.filter(p => {
-      if (isArchivedPrescription(p)) return false;
-      const daysLeft = getDaysUntilTreatmentEnd(p);
-      return daysLeft !== null && daysLeft >= 0 && daysLeft <= 7;
-    }).length,
-    rappelsActifs: reminders.length
-  };
+  const endingSoon = prescriptions.filter(p => {
+    if (isArchivedPrescription(p)) return false;
+    const daysLeft = getDaysUntilTreatmentEnd(p);
+    return daysLeft !== null && daysLeft >= 0 && daysLeft <= 7;
+  }).length;
 
   // Filtrage
   const filteredPrescriptions = prescriptions.filter(p => {
@@ -115,143 +135,154 @@ export default function PrescriptionsPage() {
     else if (status !== 'all') setActiveTab('actives');
   };
 
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
-      </div>
-    );
-  }
-
   return (
-    <div className="mx-auto max-w-7xl space-y-6 p-4 lg:p-8">
-      {/* En-tête */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">
-            Prescriptions
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Créez, suivez et renouvelez les prescriptions de vos patients
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={() => refetch()} disabled={isFetching}>
-            <RefreshCw className={`w-4 h-4 mr-2 ${isFetching ? 'animate-spin' : ''}`} />
-            Actualiser
+    <div className="mx-auto max-w-7xl space-y-5 px-4 pb-6 pt-2 lg:px-8">
+      <PageHeader title="Prescriptions">
+        <Button
+          variant="outline"
+          size="icon"
+          aria-label="Actualiser"
+          title="Actualiser"
+          onClick={() => { refetch(); requests.refetch(); }}
+          disabled={isFetching}
+        >
+          <RefreshCw className={cn(isFetching && 'animate-spin')} />
+        </Button>
+        {canPrescribe && (
+          <Button onClick={() => setShowCreateModal(true)}>
+            <Plus />
+            Nouvelle ordonnance
           </Button>
-          {canPrescribe && (
-            <Button onClick={() => setShowCreateModal(true)}>
-              <Plus className="w-4 h-4 mr-2" />
-              Nouvelle prescription
-            </Button>
-          )}
-        </div>
-      </div>
+        )}
+      </PageHeader>
 
-      {isError && (
-        <div role="alert" className="flex items-center gap-2 p-4 rounded-lg border border-red-300 bg-red-50 text-red-800">
-          <AlertTriangle className="w-5 h-5 shrink-0" />
-          Les prescriptions n'ont pas pu être chargées. Les listes ci-dessous sont incomplètes : cliquez sur « Actualiser ».
-        </div>
-      )}
-
-      <StatStrip
-        items={[
-          { label: 'Actives', value: stats.actives },
-          { label: 'À renouveler', value: stats.aRenouveler, tone: stats.aRenouveler > 0 ? 'warning' : undefined },
-          { label: 'Rappels actifs', value: stats.rappelsActifs },
-          { label: 'Total', value: stats.total },
-        ]}
-      />
-
-      {/* Filtres */}
-      <div className="flex flex-wrap gap-3">
-        <div className="relative flex-1 min-w-[250px]">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <Input
-            placeholder="Rechercher patient ou médicament..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="pl-9"
+      <Tabs value={space} onValueChange={setSpace}>
+        <TabsList className="grid grid-cols-2 items-stretch gap-3">
+          <SpaceTrigger
+            value="demandes"
+            icon={ClipboardList}
+            title="Demandes à traiter"
+            hint="Ce qui attend votre décision"
+            count={requests.isLoading ? undefined : requests.total}
           />
-        </div>
-        <Select value={filterStatus} onValueChange={handleStatusFilter}>
-          <SelectTrigger className="w-[180px]" aria-label="Filtrer par statut">
-            <SelectValue placeholder="Statut" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Tous les statuts</SelectItem>
-            <SelectItem value="active">Actives</SelectItem>
-            <SelectItem value="pending">En attente / en pause</SelectItem>
-            <SelectItem value="completed">Terminées</SelectItem>
-            <SelectItem value="discontinued">Arrêtées</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
-
-      {/* Tabs */}
-      <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList>
-          <TabsTrigger value="actives" className="gap-2">
-            <CheckCircle className="w-4 h-4" />
-            Actives
-            <Badge variant="secondary">{activePrescriptions.length}</Badge>
-          </TabsTrigger>
-          <TabsTrigger value="archivees" className="gap-2">
-            <Clock className="w-4 h-4" />
-            Archivées
-            <Badge variant="secondary">{archivedPrescriptions.length}</Badge>
-          </TabsTrigger>
-          <TabsTrigger value="rappels" className="gap-2">
-            <Bell className="w-4 h-4" />
-            Rappels
-            {stats.rappelsActifs > 0 && (
-              <Badge className="bg-orange-500">{stats.rappelsActifs}</Badge>
-            )}
-          </TabsTrigger>
-          <TabsTrigger value="eprescriptions" className="gap-2">
-            e-Prescriptions
-          </TabsTrigger>
-          <TabsTrigger value="renouvellements" className="gap-2">
-            Renouvellements
-          </TabsTrigger>
-          <TabsTrigger value="chapitre4" className="gap-2">
-            Chapitre IV
-          </TabsTrigger>
+          <SpaceTrigger
+            value="ordonnances"
+            icon={FileText}
+            title="Ordonnances"
+            hint="Actives et archivées"
+            count={isLoading ? undefined : prescriptions.length}
+          />
         </TabsList>
 
-        <TabsContent value="actives">
-          <PrescriptionsList 
-            prescriptions={activePrescriptions} 
-            patientsMap={patientsMap}
-            onRefresh={refetch}
-          />
+        <TabsContent value="demandes">
+          {requests.isError && (
+            <p role="alert" className="mb-4 flex items-center gap-3 rounded-lg bg-red-100 px-4 py-3 text-red-800">
+              <AlertTriangle className="h-5 w-5 shrink-0" />
+              Une partie des demandes n&apos;a pas pu être chargée : les nombres sont incomplets. Touchez « Actualiser ».
+            </p>
+          )}
+          <Tabs value={requestKind} onValueChange={setRequestKind}>
+            <TabsList className="grid grid-cols-1 items-stretch gap-3 sm:grid-cols-3">
+              {REQUEST_KINDS.map(({ key, label, icon: Icon, active, tile }) => (
+                <TabsTrigger
+                  key={key}
+                  value={key}
+                  className={cn(
+                    'tuile min-h-[4rem] justify-start gap-3 whitespace-normal rounded-xl px-4 py-3 text-left data-[state=active]:ring-[3px] data-[state=active]:ring-foreground data-[state=active]:ring-offset-2 sm:flex-col sm:items-start sm:gap-1 lg:flex-row lg:items-center lg:gap-4',
+                    tile, active
+                  )}
+                >
+                  <span className="flex items-center gap-3 sm:w-full sm:justify-between lg:w-auto">
+                    <Icon className="h-8 w-8 shrink-0" />
+                    <span className="tabular text-3xl font-extrabold">{requests.isLoading ? '…' : requests.counts[key]}</span>
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-lg font-extrabold leading-tight">{label}</span>
+                    <span className="block text-sm font-semibold">{requests.isLoading ? 'Chargement…' : requests.details[key]}</span>
+                  </span>
+                </TabsTrigger>
+              ))}
+            </TabsList>
+            {REQUEST_KINDS.map(({ key }) => {
+              const Panel = REQUEST_PANELS[key];
+              return <TabsContent key={key} value={key}><Panel /></TabsContent>;
+            })}
+          </Tabs>
         </TabsContent>
 
-        <TabsContent value="archivees">
-          <PrescriptionsList 
-            prescriptions={archivedPrescriptions} 
-            patientsMap={patientsMap}
-            onRefresh={refetch}
-            isArchived
-          />
-        </TabsContent>
+        <TabsContent value="ordonnances" className="space-y-5">
+          {isError && (
+            <p role="alert" className="flex items-center gap-3 rounded-lg bg-red-100 px-4 py-3 text-red-800">
+              <AlertTriangle className="h-5 w-5 shrink-0" />
+              Les ordonnances n&apos;ont pas pu être chargées. Les listes ci-dessous sont incomplètes : touchez « Actualiser ».
+            </p>
+          )}
+          {endingSoon > 0 && (
+            <p className="flex items-center gap-3 rounded-lg bg-amber-100 px-4 py-3 font-semibold text-amber-900">
+              <AlertTriangle className="h-5 w-5 shrink-0" />
+              {endingSoon > 1 ? `${endingSoon} traitements se terminent` : '1 traitement se termine'} dans les 7 jours.
+            </p>
+          )}
+          <Tabs value={activeTab} onValueChange={setActiveTab}>
+            <TabsList>
+              <TabsTrigger value="actives"><CheckCircle className="h-5 w-5" /> Actives <span className="tabular font-extrabold">{activePrescriptions.length}</span></TabsTrigger>
+              <TabsTrigger value="archivees"><Archive className="h-5 w-5" /> Archivées <span className="tabular font-extrabold">{archivedPrescriptions.length}</span></TabsTrigger>
+              <TabsTrigger value="eprescriptions"><Send className="h-5 w-5" /> e-Prescriptions</TabsTrigger>
+            </TabsList>
 
-        <TabsContent value="rappels">
-          <PrescriptionRemindersDashboard />
-        </TabsContent>
+            {activeTab !== 'eprescriptions' && (
+              <div className="mt-4 flex flex-wrap gap-3">
+                <div className="relative min-w-[15rem] flex-1">
+                  <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-primary" />
+                  <Input
+                    type="search"
+                    aria-label="Rechercher une ordonnance"
+                    placeholder="Patient ou médicament"
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="pl-12"
+                  />
+                </div>
+                <Select value={filterStatus} onValueChange={handleStatusFilter}>
+                  <SelectTrigger className="w-full sm:w-60" aria-label="Filtrer par statut">
+                    <SelectValue placeholder="Statut" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Tous les statuts</SelectItem>
+                    <SelectItem value="active">Actives</SelectItem>
+                    <SelectItem value="pending">En attente / en pause</SelectItem>
+                    <SelectItem value="completed">Terminées</SelectItem>
+                    <SelectItem value="discontinued">Arrêtées</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
 
-        <TabsContent value="eprescriptions">
-          <EPrescriptionsPanel />
-        </TabsContent>
-
-        <TabsContent value="renouvellements">
-          <PrescriptionRenewalsPanel />
-        </TabsContent>
-
-        <TabsContent value="chapitre4">
-          <ChapterIVPage />
+            {isLoading ? (
+              <p role="status" className="flex items-center justify-center gap-3 py-16"><Loader2 className="h-6 w-6 animate-spin" /> Chargement…</p>
+            ) : (
+              <>
+                <TabsContent value="actives">
+                  <PrescriptionsList
+                    prescriptions={activePrescriptions}
+                    patientsMap={patientsMap}
+                    onRefresh={refetch}
+                  />
+                </TabsContent>
+                <TabsContent value="archivees">
+                  <PrescriptionsList
+                    prescriptions={archivedPrescriptions}
+                    patientsMap={patientsMap}
+                    onRefresh={refetch}
+                    isArchived
+                  />
+                </TabsContent>
+                <TabsContent value="eprescriptions">
+                  <EPrescriptionsPanel />
+                </TabsContent>
+              </>
+            )}
+          </Tabs>
         </TabsContent>
       </Tabs>
 

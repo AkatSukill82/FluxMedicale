@@ -192,7 +192,7 @@ export default function Utilisateurs() {
   };
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 p-4 lg:p-8">
+    <div className="mx-auto max-w-7xl space-y-6 px-4 pb-6 pt-2 lg:px-8">
       <Tabs defaultValue="main">
         <TabsList>
           <TabsTrigger value="main">Utilisateurs</TabsTrigger>

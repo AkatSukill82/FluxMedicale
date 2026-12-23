@@ -104,7 +104,7 @@ export default function PortailPatient() {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
         <Card><CardContent className="p-4 text-center">
           <Users className="w-5 h-5 mx-auto text-blue-600 mb-1" />
           <p className="text-2xl font-bold">{accesses.length}</p>

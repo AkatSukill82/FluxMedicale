@@ -223,7 +223,7 @@ export default function ImageAttachments({ images = [], onChange, patientId }) {
               <Button
                 variant="destructive"
                 size="icon"
-                className="absolute top-2 right-2 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
+                className="h-10 w-10 absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity"
                 onClick={(e) => {
                   e.stopPropagation();
                   handleRemoveImage(image.id);

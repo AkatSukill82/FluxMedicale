@@ -14,10 +14,10 @@ import {
 } from 'recharts';
 
 const STATUS_FLOW = [
-  { key: 'PENDING', label: 'En file', color: '#768A92', icon: Clock },
-  { key: 'SENT', label: 'Envoyé', color: '#0D5C6E', icon: Send },
-  { key: 'ACCEPTED', label: 'Accepté', color: '#2D844F', icon: CheckCircle },
-  { key: 'PAID', label: 'Payé', color: '#216E40', icon: CheckCircle },
+  { key: 'PENDING', label: 'En file', color: '#857A9E', icon: Clock },
+  { key: 'SENT', label: 'Envoyé', color: '#5A3FA0', icon: Send },
+  { key: 'ACCEPTED', label: 'Accepté', color: '#25804D', icon: CheckCircle },
+  { key: 'PAID', label: 'Payé', color: '#1C6C40', icon: CheckCircle },
 ];
 
 const STATUS_LABELS = {
@@ -113,19 +113,19 @@ export default function MyCareNetPaymentTracker() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="flex items-center justify-between gap-2 overflow-x-auto py-4">
+          <div className="grid grid-cols-2 gap-2 py-4 sm:grid-cols-3 lg:flex lg:items-center lg:justify-between">
             {STATUS_FLOW.map((step, i) => {
               const Icon = step.icon;
               const count = pipeline.counts[step.key] || 0;
               const amount = pipeline.amounts[step.key] || 0;
               return (
                 <React.Fragment key={step.key}>
-                  {i > 0 && <ArrowRight className="w-5 h-5 text-slate-300 shrink-0" />}
+                  {i > 0 && <ArrowRight className="hidden w-5 h-5 text-slate-300 shrink-0 lg:block" />}
                   <div className="flex-1 rounded-xl p-3 text-center" style={{ backgroundColor: `${step.color}15`, borderColor: `${step.color}40`, borderWidth: '1px' }}>
                     <Icon className="w-5 h-5 mx-auto mb-1" style={{ color: step.color }} />
                     <p className="text-xs font-medium text-slate-600">{step.label}</p>
                     <p className="text-xl font-bold" style={{ color: step.color }}>{count}</p>
-                    <p className="text-[10px] text-slate-500">{formatAmount(amount)}</p>
+                    <p className="text-xs text-slate-500">{formatAmount(amount)}</p>
                   </div>
                 </React.Fragment>
               );
@@ -134,14 +134,14 @@ export default function MyCareNetPaymentTracker() {
             {/* Errors */}
             {pipeline.counts.ERROR > 0 && (
               <>
-                <div className="w-px h-16 bg-slate-200" />
+                <div className="hidden h-16 w-px bg-slate-200 lg:block" />
                 <div className="flex-1 rounded-xl p-3 text-center bg-red-50 border border-red-200">
                   <XCircle className="w-5 h-5 mx-auto mb-1 text-red-500" />
                   <p className="text-xs font-medium text-slate-600">Erreurs</p>
                   <p className="text-xl font-bold text-red-600">
                     {pipeline.counts.ERROR}
                   </p>
-                  <p className="text-[10px] text-slate-500">
+                  <p className="text-xs text-slate-500">
                     {formatAmount(pipeline.amounts.ERROR)}
                   </p>
                 </div>
@@ -171,10 +171,10 @@ export default function MyCareNetPaymentTracker() {
                   <XAxis type="number" tickFormatter={v => `${v}€`} />
                   <YAxis type="category" dataKey="name" width={100} fontSize={11} />
                   <Tooltip formatter={v => `${v.toFixed(2)} €`} />
-                  <Bar dataKey="paid" stackId="a" fill="#216E40" name="Payé" />
-                  <Bar dataKey="accepted" stackId="a" fill="#2D844F" name="Accepté" />
-                  <Bar dataKey="sent" stackId="a" fill="#0D5C6E" name="En file ou envoyé" />
-                  <Bar dataKey="error" stackId="a" fill="#CB4035" name="Erreur" />
+                  <Bar dataKey="paid" stackId="a" fill="#1C6C40" name="Payé" />
+                  <Bar dataKey="accepted" stackId="a" fill="#25804D" name="Accepté" />
+                  <Bar dataKey="sent" stackId="a" fill="#5A3FA0" name="En file ou envoyé" />
+                  <Bar dataKey="error" stackId="a" fill="#CF3347" name="Erreur" />
                 </BarChart>
               </ResponsiveContainer>
             </div>

@@ -142,7 +142,7 @@ export default function GlobalFacturationRecap({ invoices, transactions, filters
           <CardTitle>Statistiques MyCareNet</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="p-4 bg-slate-50 rounded-lg">
               <p className="text-sm text-slate-600 mb-1">Transactions</p>
               <p className="text-2xl font-bold">{transactions.length}</p>

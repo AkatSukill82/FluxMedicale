@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { AdaptiveTable } from '@/components/ui/adaptive-table';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { 
@@ -188,7 +189,7 @@ export default function BatchInvoiceCreator({ invoicesToBatch, onBack }) {
         </CardHeader>
         <CardContent>
           <div className="overflow-x-auto">
-            <table className="w-full">
+            <AdaptiveTable className="w-full">
               <thead>
                 <tr className="border-b border-slate-200">
                   <th className="text-left py-3 px-4 text-sm font-semibold text-slate-700">Numéro d'envoi</th>
@@ -254,7 +255,7 @@ export default function BatchInvoiceCreator({ invoicesToBatch, onBack }) {
                   <td></td>
                 </tr>
               </tfoot>
-            </table>
+            </AdaptiveTable>
           </div>
         </CardContent>
       </Card>

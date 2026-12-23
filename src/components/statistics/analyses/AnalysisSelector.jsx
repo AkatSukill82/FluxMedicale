@@ -129,7 +129,7 @@ export default function AnalysisSelector({ selectedAnalyses, onSelectionChange, 
                             {analysis.searchTerm ? ` : "${analysis.searchTerm}"` : ''}
                           </p>
                         </div>
-                        <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" aria-label={`Supprimer l'analyse ${analysis.name}`} onClick={() => removeCustomAnalysis(analysis.id)}>
+                        <Button variant="ghost" size="icon" className="h-10 w-10 text-destructive" aria-label={`Supprimer l'analyse ${analysis.name}`} onClick={() => removeCustomAnalysis(analysis.id)}>
                           <Trash2 className="w-3 h-3" />
                         </Button>
                       </div>

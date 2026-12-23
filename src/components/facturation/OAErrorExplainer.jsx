@@ -36,7 +36,7 @@ export default function OAErrorExplainer({ errorCode, errorMessage, compact = fa
         {explanations.map((exp, i) => (
           <Badge 
             key={i} 
-            className={`${SEVERITY_CONFIG[exp.severity]?.color || 'bg-red-100 text-red-800'} text-[10px] cursor-pointer hover:opacity-80`}
+            className={`${SEVERITY_CONFIG[exp.severity]?.color || 'bg-red-100 text-red-800'} text-xs cursor-pointer hover:opacity-80`}
           >
             {exp.code}: {exp.label}
           </Badge>
@@ -114,7 +114,7 @@ export default function OAErrorExplainer({ errorCode, errorMessage, compact = fa
           <summary className="text-slate-400 cursor-pointer hover:text-slate-600">
             Voir le message original de la mutualité
           </summary>
-          <pre className="mt-1 p-2 bg-slate-100 rounded text-slate-600 whitespace-pre-wrap font-mono text-[11px]">
+          <pre className="mt-1 p-2 bg-slate-100 rounded text-slate-600 whitespace-pre-wrap font-mono text-xs">
             {errorMessage}
           </pre>
         </details>

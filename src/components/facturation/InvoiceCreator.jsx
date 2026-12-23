@@ -287,7 +287,7 @@ export default function InvoiceCreator({ isOpen, onClose, patient, onCreated }) 
           )}
 
           {/* Informations facture */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="space-y-2">
               <Label>{t('billing.type')}</Label>
               <Select

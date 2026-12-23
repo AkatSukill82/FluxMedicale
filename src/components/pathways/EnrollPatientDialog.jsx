@@ -113,7 +113,7 @@ export default function EnrollPatientDialog({ isOpen, onClose, pathway }) {
                   <p className="text-xs text-muted-foreground">{p.birthDate || ''}</p>
                 </div>
                 {selectedPatientId === p.id && (
-                  <Badge className="ml-auto text-[10px]">Sélectionné</Badge>
+                  <Badge className="ml-auto text-xs">Sélectionné</Badge>
                 )}
               </button>
             ))}
@@ -127,10 +127,10 @@ export default function EnrollPatientDialog({ isOpen, onClose, pathway }) {
               <p className="font-medium mb-1">{pathway.steps?.length || 0} étapes seront planifiées :</p>
               <div className="flex flex-wrap gap-1">
                 {(pathway.steps || []).slice(0, 5).map(s => (
-                  <Badge key={s.id} variant="outline" className="text-[10px]">{s.title}</Badge>
+                  <Badge key={s.id} variant="outline" className="text-xs">{s.title}</Badge>
                 ))}
                 {(pathway.steps || []).length > 5 && (
-                  <Badge variant="outline" className="text-[10px]">+{pathway.steps.length - 5} autres</Badge>
+                  <Badge variant="outline" className="text-xs">+{pathway.steps.length - 5} autres</Badge>
                 )}
               </div>
             </div>

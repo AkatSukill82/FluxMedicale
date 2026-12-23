@@ -73,7 +73,7 @@ export default function GenericAlternatives({ medication, onSelectAlternative })
                       onSelectAlternative(alt);
                       toast.success('Générique sélectionné');
                     }}
-                    className="bg-green-600 hover:bg-green-700 h-8 text-xs"
+                    className="bg-green-600 hover:bg-green-700"
                   >
                     <ArrowRight className="w-3 h-3 mr-1" />
                     Remplacer

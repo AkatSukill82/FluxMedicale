@@ -259,7 +259,7 @@ export default function MedicationSearch({ onSelect, selectedMedications = [], s
           <div className="flex items-center justify-between gap-3 mb-3">
             <span className="text-sm font-semibold text-slate-700">Filtres avancés</span>
             {hasActiveFilters && (
-              <Button variant="ghost" size="sm" onClick={clearFilters} className="text-xs h-7">
+              <Button variant="ghost" size="sm" onClick={clearFilters}>
                 <X className="w-3 h-3 mr-1" />
                 Effacer
               </Button>

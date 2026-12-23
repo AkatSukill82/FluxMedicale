@@ -395,7 +395,7 @@ function SectionCard({ title, icon, content, onCopy, onApply, copied, extra }) {
             variant="ghost"
             size="sm"
             onClick={onCopy}
-            className="h-7 px-2"
+            className="px-2"
           >
             {copied ? <Check className="w-3 h-3 text-green-600" /> : <Copy className="w-3 h-3" />}
           </Button>
@@ -404,7 +404,7 @@ function SectionCard({ title, icon, content, onCopy, onApply, copied, extra }) {
               variant="outline"
               size="sm"
               onClick={onApply}
-              className="h-7 px-2 text-xs"
+              className="px-2"
             >
               Appliquer
             </Button>

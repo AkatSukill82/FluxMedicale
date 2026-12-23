@@ -129,7 +129,7 @@ export default function MedicalHistory({ patient }) {
           <Button 
             variant="ghost" 
             size="sm" 
-            className="ml-auto h-6 px-2"
+            className="ml-auto px-2"
             onClick={() => setHighlightDate(null)}
           >
             <X className="w-3 h-3 mr-1" />

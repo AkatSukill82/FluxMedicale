@@ -374,17 +374,17 @@ export default function LiaisonMedecinSecretaireTab({ user }) {
               <Card key={liaison.id} className="border-blue-200 bg-blue-50/30">
                 <CardContent className="p-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-4">
+                    <div className="flex min-w-0 items-center gap-4">
                       <div className="w-10 h-10 shrink-0 bg-blue-500 rounded-full flex items-center justify-center">
                         <span className="text-white text-lg">🎓</span>
                       </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-semibold">{liaison.secretaire_nom}</span>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-semibold [overflow-wrap:anywhere]">{liaison.secretaire_nom}</span>
                           <Badge className="bg-blue-100 text-blue-700">Stagiaire</Badge>
                           {getStatusBadge(liaison.statut)}
                         </div>
-                        <p className="text-sm text-gray-500">{liaison.secretaire_email}</p>
+                        <p className="text-sm text-gray-500 [overflow-wrap:anywhere]">{liaison.secretaire_email}</p>
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1 text-xs text-gray-500">
                           {liaison.stagiaire_nihii && <span>NIHII: {liaison.stagiaire_nihii}</span>}
                           {liaison.universite && <span>• {liaison.universite}</span>}
@@ -439,13 +439,13 @@ export default function LiaisonMedecinSecretaireTab({ user }) {
               <Card key={liaison.id}>
                 <CardContent className="p-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-4">
+                    <div className="flex min-w-0 items-center gap-4">
                       <div className="w-10 h-10 shrink-0 bg-slate-100 rounded-full flex items-center justify-center">
                         <Users className="w-5 h-5 text-slate-600" />
                       </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-semibold">{liaison.secretaire_nom}</span>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-semibold [overflow-wrap:anywhere]">{liaison.secretaire_nom}</span>
                           {getStatusBadge(liaison.statut)}
                           {liaison.ehealth_delegation_active && (
                             <Badge className="bg-purple-100 text-purple-700">
@@ -454,7 +454,7 @@ export default function LiaisonMedecinSecretaireTab({ user }) {
                             </Badge>
                           )}
                         </div>
-                        <p className="text-sm text-gray-500">{liaison.secretaire_email}</p>
+                        <p className="text-sm text-gray-500 [overflow-wrap:anywhere]">{liaison.secretaire_email}</p>
                         <div className="flex flex-wrap gap-1 mt-2">
                           {liaison.permissions?.map(p => (
                             <Badge key={p} variant="outline" className="text-xs">

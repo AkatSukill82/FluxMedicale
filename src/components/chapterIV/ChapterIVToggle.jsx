@@ -22,7 +22,7 @@ export default function ChapterIVToggle({ medication, isChapterIV, onToggle, onO
           type="button"
           variant="link"
           size="sm"
-          className="text-xs text-purple-600 h-auto p-0"
+          className="text-purple-600 h-auto"
           onClick={() => onOpenForm(medication)}
         >
           Remplir la demande →

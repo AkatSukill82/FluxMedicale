@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { AdaptiveTable } from '@/components/ui/adaptive-table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -119,7 +120,7 @@ export default function PopulationPatientList({ patients }) {
           ) : (
             <>
               <div className="border rounded-lg overflow-x-auto">
-                <table className="w-full text-sm">
+                <AdaptiveTable className="w-full text-sm">
                   <thead>
                     <tr className="bg-muted/50 text-xs text-muted-foreground">
                       <SortHeader field="name">Patient</SortHeader>
@@ -153,7 +154,7 @@ export default function PopulationPatientList({ patients }) {
                               <div>
                                 <span className="font-medium text-sm">{name}</span>
                                 {patient.statut && patient.statut !== 'Actif' && (
-                                  <Badge variant="outline" className="ml-1.5 text-[9px]">{patient.statut}</Badge>
+                                  <Badge variant="outline" className="ml-1.5 text-xs">{patient.statut}</Badge>
                                 )}
                               </div>
                             </div>
@@ -172,13 +173,13 @@ export default function PopulationPatientList({ patients }) {
                             </div>
                           </td>
                           <td className="px-3 py-2 hidden xl:table-cell">
-                            <Badge variant={patient.insurance_status === 'EN_ORDRE' ? 'default' : 'outline'} className="text-[10px]">
+                            <Badge variant={patient.insurance_status === 'EN_ORDRE' ? 'default' : 'outline'} className="text-xs">
                               {patient.insurance_regime || '–'}
                             </Badge>
                           </td>
                           <td className="px-3 py-2">
                             <Link to={`/Patients?patient=${patient.id}`}>
-                              <Button variant="ghost" size="icon" className="h-7 w-7">
+                              <Button variant="ghost" size="icon" className="h-10 w-10">
                                 <ExternalLink className="w-3.5 h-3.5" />
                               </Button>
                             </Link>
@@ -187,7 +188,7 @@ export default function PopulationPatientList({ patients }) {
                       );
                     })}
                   </tbody>
-                </table>
+                </AdaptiveTable>
               </div>
 
               {pageCount > 1 && (
@@ -196,17 +197,17 @@ export default function PopulationPatientList({ patients }) {
                     {page * pageSize + 1}–{Math.min((page + 1) * pageSize, filtered.length)} sur {filtered.length} patients
                   </p>
                   <div className="flex gap-1">
-                    <Button variant="outline" size="sm" className="h-7 text-xs" disabled={page === 0} onClick={() => setPage(0)}>
+                    <Button variant="outline" size="sm"  disabled={page === 0} onClick={() => setPage(0)}>
                       ««
                     </Button>
-                    <Button variant="outline" size="sm" className="h-7 text-xs" disabled={page === 0} onClick={() => setPage(page - 1)}>
+                    <Button variant="outline" size="sm"  disabled={page === 0} onClick={() => setPage(page - 1)}>
                       ‹ Préc.
                     </Button>
                     <span className="flex items-center px-2 text-xs text-muted-foreground">{page + 1}/{pageCount}</span>
-                    <Button variant="outline" size="sm" className="h-7 text-xs" disabled={page >= pageCount - 1} onClick={() => setPage(page + 1)}>
+                    <Button variant="outline" size="sm"  disabled={page >= pageCount - 1} onClick={() => setPage(page + 1)}>
                       Suiv. ›
                     </Button>
-                    <Button variant="outline" size="sm" className="h-7 text-xs" disabled={page >= pageCount - 1} onClick={() => setPage(pageCount - 1)}>
+                    <Button variant="outline" size="sm"  disabled={page >= pageCount - 1} onClick={() => setPage(pageCount - 1)}>
                       »»
                     </Button>
                   </div>

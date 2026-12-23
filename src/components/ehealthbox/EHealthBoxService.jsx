@@ -411,7 +411,7 @@ export default function EHealthBoxService({ onMessageReceived, onMessageSelected
 
         {/* Links */}
         <div className="pt-4 mt-4 border-t">
-          <Button variant="ghost" size="sm" asChild className="h-7 text-xs">
+          <Button variant="ghost" size="sm" asChild >
             <a href="https://www.ehealth.fgov.be/ehealthplatform/fr/service-ehealthbox" target="_blank" rel="noopener noreferrer">
               <ExternalLink className="w-3 h-3 mr-1" />
               Documentation eHealthBox

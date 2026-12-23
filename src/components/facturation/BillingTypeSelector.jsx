@@ -29,7 +29,7 @@ export default function BillingTypeSelector({ invoiceType, onTypeChange, isTiers
             </div>
             <span className="font-bold text-base">eFact</span>
             {isTiersPayant && (
-              <Badge className="bg-green-600 text-white text-[10px] ml-auto">
+              <Badge className="bg-green-600 text-white text-xs ml-auto">
                 {t('billing.efactRecommended')}
               </Badge>
             )}
@@ -79,7 +79,7 @@ export default function BillingTypeSelector({ invoiceType, onTypeChange, isTiers
         variant={invoiceType === 'PAPER' ? 'secondary' : 'ghost'}
         size="sm"
         onClick={() => onTypeChange('PAPER')}
-        className="text-xs text-slate-500 h-8"
+        className="text-slate-500"
       >
         <Printer className="w-3.5 h-3.5 mr-1.5" />
         {t('billing.paperAttestation')}

@@ -117,7 +117,7 @@ export default function RapportsMedicaux() {
             Gérez et créez des rapports médicaux pour vos patients
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button
             variant="outline"
             onClick={() => setShowPeriodicGenerator(true)}

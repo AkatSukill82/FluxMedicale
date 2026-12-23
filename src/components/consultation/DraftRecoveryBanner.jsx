@@ -23,10 +23,10 @@ export default function DraftRecoveryBanner({ draftData, onRestore, onDiscard })
           )}
         </span>
         <div className="flex gap-2 ml-4 shrink-0">
-          <Button size="sm" variant="outline" onClick={onDiscard} className="h-7 text-xs border-amber-400">
+          <Button size="sm" variant="outline" onClick={onDiscard} className="border-amber-400">
             <X className="w-3 h-3 mr-1" /> Ignorer
           </Button>
-          <Button size="sm" onClick={onRestore} className="h-7 text-xs bg-amber-600 hover:bg-amber-700">
+          <Button size="sm" onClick={onRestore} className="bg-amber-600 hover:bg-amber-700">
             <RotateCcw className="w-3 h-3 mr-1" /> Restaurer
           </Button>
         </div>

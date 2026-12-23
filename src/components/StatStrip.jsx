@@ -1,22 +1,26 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
 
-const TONES = { danger: 'text-red-700', warning: 'text-amber-700', success: 'text-green-700' };
+const TONES = {
+  danger: 'bg-red-100 text-red-800',
+  warning: 'bg-amber-100 text-amber-800',
+  success: 'bg-green-100 text-green-800',
+};
 
 /**
- * Chiffres clés sur une seule bande. La couleur ne sert qu'à signaler :
+ * Chiffres clés en grandes pastilles. La couleur signale :
  * `tone` se met sur un chiffre qui demande une action.
  *
  * @param {{label: string, value: React.ReactNode, hint?: string, tone?: 'danger'|'warning'|'success'}[]} items
  */
 export default function StatStrip({ items, className }) {
   return (
-    <dl className={cn('grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:flex', className)}>
+    <dl className={cn('grid grid-cols-2 gap-3 md:flex', className)}>
       {items.map(({ label, value, hint, tone }) => (
-        <div key={label} className="min-w-0 flex-1 bg-card px-5 py-4">
-          <dt className="text-sm text-muted-foreground">{label}</dt>
-          <dd className={cn('tabular mt-0.5 text-2xl font-semibold', TONES[tone])}>{value}</dd>
-          {hint && <dd className="text-xs text-muted-foreground">{hint}</dd>}
+        <div key={label} className={cn('min-w-0 flex-1 rounded-xl bg-secondary px-5 py-4', TONES[tone])}>
+          <dt className="text-sm font-semibold">{label}</dt>
+          <dd className="tabular mt-0.5 text-3xl font-extrabold">{value}</dd>
+          {hint && <dd className="text-sm">{hint}</dd>}
         </div>
       ))}
     </dl>

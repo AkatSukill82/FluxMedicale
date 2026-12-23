@@ -45,7 +45,7 @@ export default function PopulationStats({ stats, medicalStats }) {
   return (
     <div className="space-y-4">
       {/* KPI row */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
         <KPICard icon={Users} label="Population totale" value={total} color="bg-slate-600" />
         <KPICard icon={UserCheck} label="Cohorte extraite" value={matched} color="bg-blue-600" />
         <KPICard icon={Percent} label="Proportion" value={`${percentage}%`} color="bg-green-600" />
@@ -113,7 +113,7 @@ export default function PopulationStats({ stats, medicalStats }) {
                 </ResponsiveContainer>
                 <div className="flex flex-wrap gap-1.5 mt-2">
                   {insuranceData.map((d, i) => (
-                    <Badge key={i} variant="outline" className="text-[10px]">
+                    <Badge key={i} variant="outline" className="text-xs">
                       <span className="w-2 h-2 rounded-full mr-1 inline-block" style={{ backgroundColor: INSURANCE_COLORS[i % INSURANCE_COLORS.length] }} />
                       {d.name} ({d.value})
                     </Badge>

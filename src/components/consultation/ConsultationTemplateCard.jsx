@@ -53,18 +53,18 @@ export default function ConsultationTemplateCard({ template, onEdit, onDuplicate
             {filledFields}/5 champs
           </Badge>
           <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => onDuplicate(template)}>
+            <Button variant="ghost" size="icon" className="h-10 w-10" onClick={() => onDuplicate(template)}>
               <Copy className="w-3.5 h-3.5" />
             </Button>
             {!template.is_default && (
               <>
-                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => onEdit(template)}>
+                <Button variant="ghost" size="icon" className="h-10 w-10" onClick={() => onEdit(template)}>
                   <Edit2 className="w-3.5 h-3.5" />
                 </Button>
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-7 w-7 text-red-500 hover:text-red-700"
+                  className="h-10 w-10 text-red-500 hover:text-red-700"
                   onClick={() => onDelete(template.id)}
                 >
                   <Trash2 className="w-3.5 h-3.5" />

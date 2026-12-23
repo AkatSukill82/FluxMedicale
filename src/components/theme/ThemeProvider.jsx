@@ -47,7 +47,7 @@ export function ThemeProvider({ children }) {
       root.classList.remove('high-contrast');
     }
     
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#0A2F3A');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#2B2140');
   }, [accessibility]);
 
   const value = {
@@ -75,12 +75,12 @@ export function ThemeProvider({ children }) {
         }
 
         @media (pointer: coarse) {
-          button, [role="button"], a {
+          /* Interrupteurs et cases gardent leur forme : leur zone tactile est élargie dans index.css. */
+          :where(button:not([role="switch"], [role="checkbox"], [role="radio"], .cible-fine), [role="button"]) {
             min-height: 44px;
-            min-width: 44px;
           }
-          
-          input, select, textarea {
+
+          :where(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea) {
             min-height: 44px;
             font-size: 16px !important;
           }

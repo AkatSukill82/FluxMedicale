@@ -20,7 +20,7 @@ import { format, startOfMonth, subMonths } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { STATUT_LABELS, formatEuros, getExpected, getReceived, getRemaining, isAwaitingPayment } from './tiersPayantUtils';
 
-const COLORS = ['#0D5C6E', '#2D844F', '#D29A10', '#CB4035', '#624579', '#977AAE'];
+const COLORS = ['#5A3FA0', '#25804D', '#C78F0A', '#CF3347', '#8A3A7B', '#C46FB3'];
 
 /** Un paiement partiel est aussi un montant reçu. */
 const hasReceipt = (f) => ['payee', 'partielle'].includes(f.statut);
@@ -88,7 +88,7 @@ export default function TiersPayantStats({ factures }) {
   return (
     <div className="space-y-6">
       {/* KPIs */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <Card>
           <CardContent className="p-4">
             <p className="text-sm text-muted-foreground">Total envoyé</p>
@@ -134,7 +134,7 @@ export default function TiersPayantStats({ factures }) {
                     cy="50%"
                     innerRadius={60}
                     outerRadius={80}
-                    fill="#0D5C6E"
+                    fill="#5A3FA0"
                     paddingAngle={5}
                     dataKey="value"
                     label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
@@ -166,8 +166,8 @@ export default function TiersPayantStats({ factures }) {
                   <XAxis type="number" tickFormatter={(v) => `${v}€`} />
                   <YAxis type="category" dataKey="name" width={100} fontSize={11} />
                   <Tooltip formatter={(v) => `${v.toFixed(2)} €`} />
-                  <Bar dataKey="total" fill="#0D5C6E" name="Total facturé" />
-                  <Bar dataKey="paye" fill="#2D844F" name="Payé" />
+                  <Bar dataKey="total" fill="#5A3FA0" name="Total facturé" />
+                  <Bar dataKey="paye" fill="#25804D" name="Payé" />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -195,14 +195,14 @@ export default function TiersPayantStats({ factures }) {
                 <Line 
                   type="monotone" 
                   dataKey="envoye" 
-                  stroke="#0D5C6E" 
+                  stroke="#5A3FA0" 
                   strokeWidth={2}
                   name="Facturé" 
                 />
                 <Line 
                   type="monotone" 
                   dataKey="recu" 
-                  stroke="#2D844F" 
+                  stroke="#25804D" 
                   strokeWidth={2}
                   name="Reçu" 
                 />

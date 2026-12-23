@@ -154,7 +154,7 @@ export default function HubStatusCard({ patient: initialPatient }) {
                 <div className="flex items-center gap-1 text-green-700">
                   <Calendar className="w-3 h-3" />
                   Lien jusqu'au {formatExpiryDate(therapeuticLink.expires_at)}
-                  <Badge variant="outline" className="text-[10px] px-1 py-0 text-green-600 border-green-300">
+                  <Badge variant="outline" className="text-xs px-1 py-0 text-green-600 border-green-300">
                     {therapeuticLink.method === 'eid' ? 'eID' : 'manuel'}
                   </Badge>
                 </div>
@@ -163,7 +163,7 @@ export default function HubStatusCard({ patient: initialPatient }) {
                 <div className="flex items-center gap-1 text-green-700">
                   <Calendar className="w-3 h-3" />
                   Consentement jusqu'au {formatExpiryDate(consent.expires_at)}
-                  <Badge variant="outline" className="text-[10px] px-1 py-0 text-green-600 border-green-300">
+                  <Badge variant="outline" className="text-xs px-1 py-0 text-green-600 border-green-300">
                     {consent.method === 'eid' ? 'eID' : 'manuel'}
                   </Badge>
                 </div>

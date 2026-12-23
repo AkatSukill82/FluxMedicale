@@ -146,7 +146,7 @@ export default function ChapitreIVTab({ patient }) {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <Card className="p-3 cursor-pointer hover:bg-slate-50" onClick={() => setStatusFilter('all')}>
           <p className="text-xs text-slate-500">{t('chapter4.total')}</p>
           <p className="text-2xl font-bold">{stats.total}</p>

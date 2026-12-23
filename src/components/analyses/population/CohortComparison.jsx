@@ -43,21 +43,21 @@ export default function CohortComparison({ cohortStats, totalPopulationStats }) 
                 <span className="col-span-3 font-medium truncate">{c.label}</span>
                 <div className="col-span-3 flex items-center gap-1">
                   <Progress value={c.cohortPct} className="h-1.5 flex-1" />
-                  <span className="w-8 text-right font-mono text-[11px]">{c.cohortPct}%</span>
+                  <span className="w-8 text-right font-mono text-xs">{c.cohortPct}%</span>
                 </div>
                 <div className="col-span-3 flex items-center gap-1">
                   <Progress value={c.popPct} className="h-1.5 flex-1" />
-                  <span className="w-8 text-right font-mono text-muted-foreground text-[11px]">{c.popPct}%</span>
+                  <span className="w-8 text-right font-mono text-muted-foreground text-xs">{c.popPct}%</span>
                 </div>
                 <div className={`col-span-3 flex items-center gap-0.5 ${diffColor}`}>
                   <DiffIcon className="w-3 h-3" />
-                  <span className="font-mono text-[11px]">{diff > 0 ? '+' : ''}{diff}pp</span>
+                  <span className="font-mono text-xs">{diff > 0 ? '+' : ''}{diff}pp</span>
                 </div>
               </div>
             );
           })}
         </div>
-        <div className="flex items-center gap-4 mt-3 pt-3 border-t text-[10px] text-muted-foreground">
+        <div className="flex items-center gap-4 mt-3 pt-3 border-t text-xs text-muted-foreground">
           <span className="flex items-center gap-1">
             <span className="w-2 h-2 rounded-full bg-primary inline-block" />
             Cohorte ({cohortStats.matched} patients)

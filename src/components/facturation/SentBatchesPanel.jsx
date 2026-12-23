@@ -91,7 +91,7 @@ const TRIGGER_LABELS = {
                       {batch.trigger && (
                         <>
                           <span>•</span>
-                          <Badge variant="outline" className="text-[10px]">{TRIGGER_LABELS[batch.trigger] || batch.trigger}</Badge>
+                          <Badge variant="outline" className="text-xs">{TRIGGER_LABELS[batch.trigger] || batch.trigger}</Badge>
                         </>
                       )}
                     </div>

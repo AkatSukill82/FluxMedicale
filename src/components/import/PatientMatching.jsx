@@ -155,7 +155,7 @@ export default function PatientMatching({ session, onMatchingComplete }) {
   return (
     <div className="space-y-6">
       {/* Statistiques de matching */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card>
           <CardContent className="p-4 text-center">
             <Users className="w-8 h-8 text-blue-600 mx-auto mb-2" />

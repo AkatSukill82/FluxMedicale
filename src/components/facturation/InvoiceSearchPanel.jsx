@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
+import { AdaptiveTable } from '@/components/ui/adaptive-table';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -104,11 +105,10 @@ const formatAmount = (cents) => {
             key={qf.id}
             variant={activeQuickFilter === qf.id ? 'default' : 'outline'}
             size="sm"
-            className="text-xs h-8"
             onClick={() => setActiveQuickFilter(activeQuickFilter === qf.id ? null : qf.id)}
           >
             {qf.label}
-            <Badge variant="secondary" className="ml-1.5 text-[10px]">
+            <Badge variant="secondary" className="ml-1.5 text-xs">
               {periodInvoices.filter(qf.filter).length}
             </Badge>
           </Button>
@@ -171,7 +171,7 @@ const formatAmount = (cents) => {
       ) : (
         <Card>
           <CardContent className="p-0 overflow-x-auto">
-            <table className="w-full">
+            <AdaptiveTable className="w-full">
               <thead>
                 <tr className="border-b bg-slate-50">
                   <th className="text-left py-3 px-4 text-xs font-semibold text-slate-600">{t('billing.date')}</th>
@@ -207,7 +207,7 @@ const formatAmount = (cents) => {
                   );
                 })}
               </tbody>
-            </table>
+            </AdaptiveTable>
           </CardContent>
         </Card>
       )}

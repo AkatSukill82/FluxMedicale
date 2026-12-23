@@ -46,7 +46,7 @@ export default function QuickStats({
   ];
 
   return (
-    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
       {stats.map((stat) => (
         <Card key={stat.title} className="border-0 shadow-sm overflow-hidden">
           <CardContent className="p-4">

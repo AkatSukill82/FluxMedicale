@@ -151,7 +151,7 @@ export default function NomenclatureSearch({ onSelect, userProfile = 'generalist
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <span className="font-mono font-bold text-sm">{nom.code}</span>
-                        <Badge className={`text-[10px] px-1 py-0 ${CATEGORY_COLORS[nom.category]}`}>
+                        <Badge className={`text-xs px-1 py-0 ${CATEGORY_COLORS[nom.category]}`}>
                           {CATEGORY_LABELS[nom.category]}
                         </Badge>
                       </div>
@@ -160,7 +160,7 @@ export default function NomenclatureSearch({ onSelect, userProfile = 'generalist
                     <div className="text-right shrink-0">
                       <div className="font-semibold text-sm text-blue-700">{fmt(nom.base_price_cents)}</div>
                       {nom.reimbursed_cents > 0 && (
-                        <div className="text-[10px] text-green-600">remb. {fmt(nom.reimbursed_cents)}</div>
+                        <div className="text-xs text-green-600">remb. {fmt(nom.reimbursed_cents)}</div>
                       )}
                     </div>
                   </div>

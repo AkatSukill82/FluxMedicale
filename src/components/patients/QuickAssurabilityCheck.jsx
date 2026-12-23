@@ -84,7 +84,7 @@ export default function QuickAssurabilityCheck({ patient }) {
         size="sm"
         onClick={() => checkMutation.mutate()}
         disabled={checkMutation.isPending || !niss}
-        className="h-7 px-2 text-xs gap-1"
+        className="px-2 gap-1"
         title={niss ? "Vérifier l'assurabilité" : "NISS requis"}
       >
         {checkMutation.isPending ? (

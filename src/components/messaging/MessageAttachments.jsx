@@ -40,7 +40,7 @@ export default function MessageAttachments({ attachments = [], onRemove, readOnl
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-8 w-8"
+                  className="h-10 w-10"
                   asChild
                 >
                   <a href={attachment.url} download target="_blank" rel="noopener noreferrer">
@@ -52,7 +52,7 @@ export default function MessageAttachments({ attachments = [], onRemove, readOnl
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-8 w-8 text-red-600 hover:text-red-700 hover:bg-red-50"
+                  className="h-10 w-10 text-red-600 hover:text-red-700 hover:bg-red-50"
                   onClick={() => onRemove(index)}
                 >
                   <Trash2 className="w-4 h-4" />

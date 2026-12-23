@@ -161,7 +161,7 @@ export default function ConsultationTemplates({ isOpen, onClose, onSelectTemplat
                                 <Button
                                   variant="ghost"
                                   size="icon"
-                                  className="h-7 w-7"
+                                  className="h-10 w-10"
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     handleDuplicateTemplate(template);
@@ -174,7 +174,7 @@ export default function ConsultationTemplates({ isOpen, onClose, onSelectTemplat
                                     <Button
                                       variant="ghost"
                                       size="icon"
-                                      className="h-7 w-7"
+                                      className="h-10 w-10"
                                       onClick={(e) => {
                                         e.stopPropagation();
                                         setEditingTemplate(template);
@@ -186,7 +186,7 @@ export default function ConsultationTemplates({ isOpen, onClose, onSelectTemplat
                                     <Button
                                       variant="ghost"
                                       size="icon"
-                                      className="h-7 w-7 text-red-500 hover:text-red-700"
+                                      className="h-10 w-10 text-red-500 hover:text-red-700"
                                       onClick={(e) => {
                                         e.stopPropagation();
                                         handleDeleteTemplate(template.id);

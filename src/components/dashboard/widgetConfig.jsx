@@ -1,10 +1,11 @@
 import React from 'react';
-import { Calendar, AlertTriangle, Euro, ClipboardList, Activity } from 'lucide-react';
+import { Calendar, AlertTriangle, Euro, ClipboardList, Activity, Pill } from 'lucide-react';
 import TodayAppointmentsWidget from './widgets/TodayAppointmentsWidget';
 import PatientAlertsWidget from './widgets/PatientAlertsWidget';
 import BillingStatsWidget from './widgets/BillingStatsWidget';
 import TasksWidget from './widgets/TasksWidget';
 import QuickStatsWidget from './widgets/QuickStatsWidget';
+import MedicationRequestsWidget from './widgets/MedicationRequestsWidget';
 
 export const AVAILABLE_WIDGETS = [
   {
@@ -13,6 +14,13 @@ export const AVAILABLE_WIDGETS = [
     description: 'Consultations planifiées aujourd\'hui',
     icon: <Calendar className="w-5 h-5 text-blue-600" />,
     component: <TodayAppointmentsWidget />
+  },
+  {
+    id: 'requests',
+    title: 'Demandes de médicaments',
+    description: 'Renouvellements, Chapitre IV et rappels à traiter',
+    icon: <Pill className="w-5 h-5 text-purple-600" />,
+    component: <MedicationRequestsWidget />
   },
   {
     id: 'alerts',
@@ -44,4 +52,4 @@ export const AVAILABLE_WIDGETS = [
   }
 ];
 
-export const DEFAULT_WIDGET_ORDER = ['appointments', 'alerts', 'billing', 'tasks'];
+export const DEFAULT_WIDGET_ORDER = ['appointments', 'requests', 'alerts', 'billing', 'tasks'];

@@ -116,20 +116,20 @@ export default function CohortActions({ patients, filters }) {
         </CardHeader>
         <CardContent className="pt-0">
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" className="text-xs" onClick={() => setShowEmailDialog(true)}>
+            <Button variant="outline" size="sm"  onClick={() => setShowEmailDialog(true)}>
               <Mail className="w-3.5 h-3.5 mr-1.5" />
               Email groupé
-              <Badge variant="secondary" className="ml-1.5 text-[10px]">{patientsWithEmail.length}</Badge>
+              <Badge variant="secondary" className="ml-1.5 text-xs">{patientsWithEmail.length}</Badge>
             </Button>
-            <Button variant="outline" size="sm" className="text-xs" onClick={() => setShowReminderDialog(true)}>
+            <Button variant="outline" size="sm"  onClick={() => setShowReminderDialog(true)}>
               <Bell className="w-3.5 h-3.5 mr-1.5" />
               Créer rappels
             </Button>
-            <Button variant="outline" size="sm" className="text-xs" onClick={handleExportDetailedCSV}>
+            <Button variant="outline" size="sm"  onClick={handleExportDetailedCSV}>
               <Download className="w-3.5 h-3.5 mr-1.5" />
               Export CSV détaillé
             </Button>
-            <Button variant="outline" size="sm" className="text-xs" onClick={handlePrintList}>
+            <Button variant="outline" size="sm"  onClick={handlePrintList}>
               <Printer className="w-3.5 h-3.5 mr-1.5" />
               Imprimer
             </Button>

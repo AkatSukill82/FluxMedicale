@@ -84,7 +84,7 @@ export default function Dashboard() {
   const columns = [0, 1].map((side) => visibleWidgets.filter((_, index) => index % 2 === side));
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 p-4 lg:p-8">
+    <div className="mx-auto max-w-7xl space-y-6 px-4 pb-6 pt-2 lg:px-8">
       <OfflineBanner />
 
       <PageHeader
@@ -106,24 +106,24 @@ export default function Dashboard() {
 
       <div className="flex flex-col gap-3 sm:flex-row">
         <form onSubmit={handleSearch} className="relative flex-1" role="search">
-          <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
+          <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-primary" />
           <Input
             type="search"
             placeholder={t('dashboard.searchPlaceholder')}
             aria-label={t('dashboard.searchPlaceholder')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="h-12 pl-12 text-base md:text-base"
+            className="h-12 rounded-full border-0 bg-secondary pl-12"
           />
           {filteredPatients.length > 0 && (
-            <ul className="absolute z-20 mt-1 max-h-96 w-full divide-y overflow-y-auto rounded-md border bg-popover shadow-lg">
+            <ul className="absolute z-20 mt-2 max-h-96 w-full divide-y overflow-y-auto rounded-xl border bg-popover shadow-lg">
               {filteredPatients.slice(0, 8).map((p) => (
                 <li key={p.id}>
                   <Link
                     to={createPageUrl(`Patients?patient=${p.id}`)}
                     className="flex items-baseline justify-between gap-4 px-4 py-3 hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
                   >
-                    <span className="truncate font-medium">{getPatientDisplayName(p) || 'Patient sans nom'}</span>
+                    <span className="min-w-0 font-bold">{getPatientDisplayName(p) || 'Patient sans nom'}</span>
                     <span className="tabular shrink-0 text-sm text-muted-foreground">{p.birthDate?.split('-').reverse().join('/')}</span>
                   </Link>
                 </li>
@@ -141,13 +141,13 @@ export default function Dashboard() {
       </div>
 
       {visibleWidgets.length === 0 ? (
-        <p className="rounded-xl border bg-card px-5 py-8 text-sm text-muted-foreground">
+        <p className="rounded-3xl bg-secondary px-6 py-8">
           {t('dashboard.noActiveWidget')}. {t('dashboard.customizeDashboard')}
         </p>
       ) : (
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="grid items-start gap-4 md:grid-cols-2 lg:gap-5">
           {columns.map((widgets, side) => (
-            <div key={side} className="space-y-6">
+            <div key={side} className="min-w-0 space-y-4 lg:space-y-5">
               {widgets.map((widget) => <React.Fragment key={widget.id}>{widget.component}</React.Fragment>)}
             </div>
           ))}

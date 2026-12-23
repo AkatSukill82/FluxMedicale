@@ -5,6 +5,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { AdaptiveTable } from '@/components/ui/adaptive-table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -108,7 +109,7 @@ export default function TiersPayantDetailModal({ facture, isOpen, onClose }) {
           <div>
             <h4 className="font-medium mb-2">Prestations</h4>
             <div className="border rounded-lg overflow-hidden">
-              <table className="w-full text-sm">
+              <AdaptiveTable className="w-full text-sm">
                 <thead className="bg-slate-100">
                   <tr>
                     <th className="text-left p-2">Code</th>
@@ -129,7 +130,7 @@ export default function TiersPayantDetailModal({ facture, isOpen, onClose }) {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </AdaptiveTable>
             </div>
           </div>
 

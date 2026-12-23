@@ -32,7 +32,7 @@ export default function ThemeSwitcher() {
   // Empêche le rendu côté serveur pour éviter les incohérences d'hydratation
   if (!isMounted) {
     return (
-      <Button variant="ghost" size="icon" className="w-9 h-9">
+      <Button variant="ghost" size="icon" className="h-10 w-10">
         <Monitor className="h-4 w-4" />
       </Button>
     );
@@ -47,7 +47,7 @@ export default function ThemeSwitcher() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" title={t('theme.title')} className="w-9 h-9">
+        <Button variant="ghost" size="icon" title={t('theme.title')} className="h-10 w-10">
           {/* Affiche l'icône correspondant à l'état réel du DOM */}
           {isDark ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
           <span className="sr-only">{t('theme.title')}</span>

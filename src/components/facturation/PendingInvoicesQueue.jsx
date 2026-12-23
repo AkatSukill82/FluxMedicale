@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Send, Package, Clock, Loader2 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { useQueryClient } from '@tanstack/react-query';
@@ -202,30 +203,35 @@ export default function PendingInvoicesQueue({ invoices, isLoading }) {
 
         {/* Liste plate de toutes les factures */}
         <Card>
-          <CardContent className="p-0 overflow-x-auto">
-            <div className="min-w-[640px] grid grid-cols-6 gap-4 text-xs font-semibold text-slate-500 px-4 py-3 border-b bg-slate-50">
-              <span>{t('billing.invoiceNumber')}</span>
-              <span>{t('billing.patient')}</span>
-              <span>{t('billing.date')}</span>
-              <span>{t('billing.mutuelle')}</span>
-              <span>{t('billing.type')}</span>
-              <span className="text-right">{t('billing.amount')}</span>
-            </div>
-            {pendingInvoices.map(inv => (
-              <div key={inv.id} className="min-w-[640px] grid grid-cols-6 gap-4 text-sm py-3 px-4 border-b last:border-0 hover:bg-slate-50">
-                <span className="font-mono text-xs text-slate-600">{inv.invoice_number || inv.id.slice(0, 10)}</span>
-                <span className="font-medium truncate">{inv.patient_name || 'Patient'}</span>
-                <span className="text-slate-600">{formatDateSafe(inv.invoice_date)}</span>
-                <span className="text-slate-600 truncate">{inv.oa_name || '-'}</span>
-                <Badge variant="outline" className="w-fit text-xs">{inv.type}</Badge>
-                <span className="text-right font-semibold">{formatAmount(inv.total_amount)}</span>
-              </div>
-            ))}
-            {/* Total */}
-            <div className="min-w-[640px] grid grid-cols-6 gap-4 text-sm py-3 px-4 bg-slate-100 font-bold">
-              <span className="col-span-5">Total</span>
-              <span className="text-right">{formatAmount(totalAmount)}</span>
-            </div>
+          <CardContent className="p-0">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t('billing.invoiceNumber')}</TableHead>
+                  <TableHead>{t('billing.patient')}</TableHead>
+                  <TableHead>{t('billing.date')}</TableHead>
+                  <TableHead>{t('billing.mutuelle')}</TableHead>
+                  <TableHead>{t('billing.type')}</TableHead>
+                  <TableHead className="text-right">{t('billing.amount')}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {pendingInvoices.map(inv => (
+                  <TableRow key={inv.id}>
+                    <TableCell>{inv.invoice_number || inv.id.slice(0, 10)}</TableCell>
+                    <TableCell className="font-semibold">{inv.patient_name || 'Patient'}</TableCell>
+                    <TableCell>{formatDateSafe(inv.invoice_date)}</TableCell>
+                    <TableCell>{inv.oa_name || '-'}</TableCell>
+                    <TableCell><Badge variant="outline">{inv.type}</Badge></TableCell>
+                    <TableCell className="text-right font-semibold">{formatAmount(inv.total_amount)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+            <p className="flex justify-between gap-4 px-6 py-4 text-lg font-bold">
+              <span>Total</span>
+              <span>{formatAmount(totalAmount)}</span>
+            </p>
           </CardContent>
         </Card>
       </div>

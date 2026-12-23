@@ -5,19 +5,11 @@ import { cn } from "@/lib/utils"
 
 const Tabs = TabsPrimitive.Root
 
-const revealTab = (tab) => tab?.scrollIntoView({ block: "nearest", inline: "nearest" })
-
-const TabsList = React.forwardRef(({ className, onClick, ...props }, ref) => (
+// Les onglets passent à la ligne au lieu de défiler : aucun n'est jamais caché.
+const TabsList = React.forwardRef(({ className, ...props }, ref) => (
   <TabsPrimitive.List
     ref={ref}
-    onClick={(event) => {
-      onClick?.(event)
-      revealTab(event.target.closest("[role=tab]"))
-    }}
-    className={cn(
-      "no-scrollbar flex h-auto w-full items-end justify-start gap-1 overflow-x-auto overflow-y-hidden text-muted-foreground shadow-[inset_0_-1px_0_hsl(var(--border))]",
-      className
-    )}
+    className={cn("flex h-auto min-w-0 flex-wrap items-center justify-start gap-2", className)}
     {...props} />
 ))
 TabsList.displayName = TabsPrimitive.List.displayName
@@ -26,7 +18,7 @@ const TabsTrigger = React.forwardRef(({ className, ...props }, ref) => (
   <TabsPrimitive.Trigger
     ref={ref}
     className={cn(
-      "inline-flex items-center justify-center shrink-0 scroll-mx-12 whitespace-nowrap gap-2 [&>.ml-1]:ml-0 [&>.mr-1]:mr-0 [&>.mr-2]:mr-0 border-b-2 border-transparent px-3 py-2 text-sm font-medium transition-colors hover:text-foreground focus-visible:rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 data-[state=active]:border-primary data-[state=active]:text-primary",
+      "inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-[1.375rem] bg-secondary px-4 py-2 text-sm font-semibold text-sidebar-foreground [&>.ml-1]:ml-0 [&>.mr-1]:mr-0 [&>.mr-2]:mr-0 transition-colors hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground",
       className
     )}
     {...props} />
@@ -37,7 +29,7 @@ const TabsContent = React.forwardRef(({ className, ...props }, ref) => (
   <TabsPrimitive.Content
     ref={ref}
     className={cn(
-      "mt-4 ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+      "mt-5 ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
       className
     )}
     {...props} />

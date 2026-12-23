@@ -24,6 +24,7 @@ const translations = {
     'dashboard.eidAgentInactive': 'Agent eID inactif',
     'dashboard.pcscReaders': '{{count}} lecteur(s) de carte(s) connecté(s)',
     'nav.dashboard': 'Tableau de bord',
+    'nav.home': 'Accueil',
     'nav.patients': 'Patients',
     'nav.agenda': 'Agenda',
     'nav.templates': 'Modèles',
@@ -542,6 +543,7 @@ const translations = {
     'dashboard.eidAgentInactive': 'eID Agent Inactive',
     'dashboard.pcscReaders': '{{count}} card reader(s) connected',
     'nav.dashboard': 'Dashboard',
+    'nav.home': 'Home',
     'nav.patients': 'Patients',
     'nav.agenda': 'Agenda',
     'nav.templates': 'Templates',
@@ -1074,6 +1076,7 @@ const translations = {
     
     // Navigation
     'nav.dashboard': 'Dashboard',
+    'nav.home': 'Home',
     'nav.patients': 'Patiënten',
     'nav.agenda': 'Agenda',
     'nav.templates': 'Sjablonen',

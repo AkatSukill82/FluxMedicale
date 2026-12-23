@@ -32,7 +32,7 @@ import { format, subMonths, startOfMonth, endOfMonth, differenceInYears } from '
 import { fr } from 'date-fns/locale';
 import { parseLocalDate } from '../agenda/agendaUtils';
 
-const COLORS = ['#0D5C6E', '#2D844F', '#D29A10', '#CB4035', '#624579', '#977AAE'];
+const COLORS = ['#5A3FA0', '#25804D', '#C78F0A', '#CF3347', '#8A3A7B', '#C46FB3'];
 
 export default function ReportsAnalyticsDashboard() {
   const [periodMonths, setPeriodMonths] = useState('6');
@@ -158,10 +158,10 @@ export default function ReportsAnalyticsDashboard() {
     
     return {
       data: [
-        { name: 'Terminés', value: stats.termine, color: '#2D844F' },
-        { name: 'Actifs', value: stats.actif, color: '#0D5C6E' },
-        { name: 'En pause', value: stats.en_pause, color: '#D29A10' },
-        { name: 'Abandonnés', value: stats.abandonne, color: '#CB4035' }
+        { name: 'Terminés', value: stats.termine, color: '#25804D' },
+        { name: 'Actifs', value: stats.actif, color: '#5A3FA0' },
+        { name: 'En pause', value: stats.en_pause, color: '#C78F0A' },
+        { name: 'Abandonnés', value: stats.abandonne, color: '#CF3347' }
       ].filter(d => d.value > 0),
       successRate,
       total
@@ -220,7 +220,7 @@ export default function ReportsAnalyticsDashboard() {
       </div>
 
       {/* Stats rapides */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
@@ -296,8 +296,8 @@ export default function ReportsAnalyticsDashboard() {
                 <YAxis tick={{ fontSize: 12 }} />
                 <Tooltip />
                 <Legend />
-                <Line type="monotone" dataKey="consultations" name="Consultations" stroke="#0D5C6E" strokeWidth={2} />
-                <Line type="monotone" dataKey="prescriptions" name="Prescriptions" stroke="#2D844F" strokeWidth={2} />
+                <Line type="monotone" dataKey="consultations" name="Consultations" stroke="#5A3FA0" strokeWidth={2} />
+                <Line type="monotone" dataKey="prescriptions" name="Prescriptions" stroke="#25804D" strokeWidth={2} />
               </LineChart>
             </ResponsiveContainer>
           </CardContent>
@@ -352,7 +352,7 @@ export default function ReportsAnalyticsDashboard() {
                 <XAxis type="number" tick={{ fontSize: 10 }} />
                 <YAxis dataKey="name" type="category" tick={{ fontSize: 10 }} width={100} />
                 <Tooltip />
-                <Bar dataKey="value" fill="#0D5C6E" radius={[0, 4, 4, 0]} />
+                <Bar dataKey="value" fill="#5A3FA0" radius={[0, 4, 4, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </CardContent>
@@ -370,7 +370,7 @@ export default function ReportsAnalyticsDashboard() {
                 <XAxis dataKey="name" tick={{ fontSize: 12 }} />
                 <YAxis tick={{ fontSize: 12 }} />
                 <Tooltip />
-                <Bar dataKey="value" fill="#624579" radius={[4, 4, 0, 0]}>
+                <Bar dataKey="value" fill="#8A3A7B" radius={[4, 4, 0, 0]}>
                   {ageDistribution.map((_, index) => (
                     <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                   ))}

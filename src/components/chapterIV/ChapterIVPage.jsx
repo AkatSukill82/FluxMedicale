@@ -1,15 +1,15 @@
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
-import { formatDate, normalizeText, toDate } from '@/components/prescriptions/drugSafety';
+import { formatDate, normalizeText } from '@/components/prescriptions/drugSafety';
+import { agreementExpiresWithin as expiresWithin, chapterIVQuery, getAgreementDaysLeft as getDaysLeft } from '@/components/prescriptions/useMedicationRequests';
+import { cn } from '@/lib/utils';
 import { getPatientFullName } from '@/components/prescriptions/prescriptionService';
 import { useCanPrescribe } from '@/components/prescriptions/useCanPrescribe';
 import IntegrationStatusBanner from '@/components/integrations/IntegrationStatusBanner';
-import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
   Shield,
@@ -22,36 +22,23 @@ import {
   RefreshCw,
   Pill,
   FileText,
-  Calendar,
-  User,
-  Filter,
   Eye,
   Loader2
 } from 'lucide-react';
-import { differenceInCalendarDays } from 'date-fns';
 import ChapterIVRequestForm from '@/components/chapterIV/ChapterIVRequestForm';
 import ChapterIVRequestDetail from '@/components/chapterIV/ChapterIVRequestDetail';
 
 const STATUS_CONFIG = {
-  DRAFT: { label: 'Brouillon', color: 'bg-slate-100 text-slate-700', icon: FileText },
+  DRAFT: { label: 'Brouillon', color: 'bg-white text-slate-700', icon: FileText },
   PENDING: { label: 'En préparation', color: 'bg-yellow-100 text-yellow-700', icon: Clock },
-  SUBMITTED: { label: 'Soumise', color: 'bg-blue-100 text-blue-700', icon: RefreshCw },
+  SUBMITTED: { label: 'Soumise', color: 'bg-white text-blue-700', icon: RefreshCw },
   APPROVED: { label: 'Approuvée', color: 'bg-green-100 text-green-700', icon: CheckCircle2 },
   REJECTED: { label: 'Refusée', color: 'bg-red-100 text-red-700', icon: XCircle },
   EXPIRED: { label: 'Expirée', color: 'bg-orange-100 text-orange-700', icon: AlertTriangle },
-  CANCELLED: { label: 'Annulée', color: 'bg-slate-100 text-slate-500', icon: XCircle }
+  CANCELLED: { label: 'Annulée', color: 'bg-white text-slate-500', icon: XCircle }
 };
 
-const getDaysLeft = (request) => {
-  const end = request.status === 'APPROVED' ? toDate(request.approval_end_date) : null;
-  return end ? differenceInCalendarDays(end, new Date()) : null;
-};
-const expiresWithin = (request, days) => {
-  const daysLeft = getDaysLeft(request);
-  return daysLeft !== null && daysLeft >= 0 && daysLeft <= days;
-};
-
-// Filtres regroupant plusieurs statuts, utilisés par les cartes de statistiques
+// Filtres regroupant plusieurs statuts
 const matchesStatus = (request, filter) => {
   if (filter === 'all') return true;
   if (filter === 'open') return request.status === 'SUBMITTED' || request.status === 'PENDING';
@@ -66,11 +53,7 @@ export default function ChapitreIV() {
   const [showNewRequest, setShowNewRequest] = useState(false);
   const [selectedRequest, setSelectedRequest] = useState(null);
 
-  // Toutes les demandes : les statistiques ne doivent pas dépendre du filtre affiché
-  const { data: requests = [], isLoading, isError, isFetching, refetch } = useQuery({
-    queryKey: ['allChapter4Requests'],
-    queryFn: () => base44.entities.ChapterIVRequest.list('-created_date', 1000)
-  });
+  const { data: requests = [], isLoading, isError, refetch } = useQuery(chapterIVQuery);
 
   // Charger les patients
   const { data: patients = [] } = useQuery({
@@ -91,14 +74,18 @@ export default function ChapitreIV() {
       .some(value => normalizeText(value).includes(search));
   });
 
-  // Calculer les stats
-  const stats = {
-    total: requests.length,
-    pending: requests.filter(r => matchesStatus(r, 'open')).length,
-    approved: requests.filter(r => r.status === 'APPROVED').length,
-    rejected: requests.filter(r => r.status === 'REJECTED').length,
-    expiringSoon: requests.filter(r => expiresWithin(r, 30)).length
-  };
+  // Un bouton par filtre, avec son nombre ; les statuts vides restent masqués.
+  const filters = [
+    { key: 'all', label: 'Toutes' },
+    { key: 'open', label: 'En attente' },
+    { key: 'expiring', label: 'À renouveler' },
+    { key: 'APPROVED', label: 'Approuvées' },
+    { key: 'REJECTED', label: 'Refusées' },
+    { key: 'DRAFT', label: 'Brouillons' },
+    { key: 'EXPIRED', label: 'Expirées' },
+    { key: 'CANCELLED', label: 'Annulées' },
+  ].map((f) => ({ ...f, count: requests.filter((r) => matchesStatus(r, f.key)).length }))
+    .filter((f) => f.count > 0 || f.key === 'all' || f.key === statusFilter);
 
   // Demandes à renouveler
   const renewalNeeded = requests
@@ -107,262 +94,120 @@ export default function ChapitreIV() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">
-            Demandes Chapitre IV
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">Préparation et suivi des demandes de remboursement</p>
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative min-w-[15rem] flex-1">
+          <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-primary" />
+          <Input
+            type="search"
+            aria-label="Rechercher une demande"
+            placeholder="Patient, médicament, NISS ou référence"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="pl-12"
+          />
         </div>
         {canPrescribe && (
-          <Button onClick={() => setShowNewRequest(true)} className="bg-purple-600 hover:bg-purple-700">
-            <Plus className="w-4 h-4 mr-2" />
-            Nouvelle demande
+          <Button onClick={() => setShowNewRequest(true)}>
+            <Plus /> Nouvelle demande
           </Button>
         )}
       </div>
 
-      <IntegrationStatusBanner service="chapterIV" />
-
-      {/* Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-        <Card className="cursor-pointer" onClick={() => setStatusFilter('all')}>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 shrink-0 rounded-lg bg-purple-100 flex items-center justify-center">
-                <Shield className="w-5 h-5 text-purple-600" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold">{stats.total}</p>
-                <p className="text-xs text-muted-foreground">Total</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="cursor-pointer" onClick={() => setStatusFilter('open')}>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 shrink-0 rounded-lg bg-blue-100 flex items-center justify-center">
-                <Clock className="w-5 h-5 text-blue-600" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold">{stats.pending}</p>
-                <p className="text-xs text-muted-foreground">En attente</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="cursor-pointer" onClick={() => setStatusFilter('APPROVED')}>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 shrink-0 rounded-lg bg-green-100 flex items-center justify-center">
-                <CheckCircle2 className="w-5 h-5 text-green-600" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold">{stats.approved}</p>
-                <p className="text-xs text-muted-foreground">Approuvées</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="cursor-pointer" onClick={() => setStatusFilter('REJECTED')}>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 shrink-0 rounded-lg bg-red-100 flex items-center justify-center">
-                <XCircle className="w-5 h-5 text-red-600" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold">{stats.rejected}</p>
-                <p className="text-xs text-muted-foreground">Refusées</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card
-          className={`cursor-pointer hover:shadow-md ${stats.expiringSoon > 0 ? 'border-orange-300 bg-orange-50' : ''}`}
-          onClick={() => setStatusFilter('expiring')}
-        >
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 shrink-0 rounded-lg bg-orange-100 flex items-center justify-center">
-                <AlertTriangle className="w-5 h-5 text-orange-600" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold">{stats.expiringSoon}</p>
-                <p className="text-xs text-muted-foreground">À renouveler</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrer par statut">
+        {filters.map(({ key, label, count }) => (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={statusFilter === key}
+            onClick={() => setStatusFilter(key)}
+            className={cn(
+              'inline-flex min-h-11 items-center gap-2 rounded-[1.375rem] bg-blue-100 px-4 text-sm font-semibold text-blue-900 transition-colors hover:bg-blue-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              statusFilter === key && 'bg-primary text-primary-foreground hover:bg-primary'
+            )}
+          >
+            {label} <span className="tabular font-extrabold">{count}</span>
+          </button>
+        ))}
       </div>
 
-      {/* Alertes renouvellement */}
+      <IntegrationStatusBanner service="chapterIV" />
+
       {renewalNeeded.length > 0 && (
-        <Alert className="bg-orange-50 border-orange-200">
-          <AlertTriangle className="w-4 h-4 text-orange-600" />
-          <AlertDescription className="text-orange-800">
-            <strong>{renewalNeeded.length} accord(s) à renouveler prochainement:</strong>
-            <ul className="mt-1 text-sm">
-              {renewalNeeded.slice(0, 3).map(r => (
-                <li key={r.id}>
-                  • {r.medication_name} ({getPatientName(r.patient_id)}) - expire le {formatDate(r.approval_end_date)}
-                </li>
-              ))}
-            </ul>
-          </AlertDescription>
-        </Alert>
+        <section className="rounded-3xl bg-amber-100 p-5">
+          <h2 className="flex items-center gap-3 text-lg font-extrabold">
+            <AlertTriangle className="h-6 w-6 shrink-0 text-amber-700" />
+            {renewalNeeded.length > 1 ? `${renewalNeeded.length} accords expirent` : '1 accord expire'} dans les 60 jours
+          </h2>
+          <ul className="mt-3 grid gap-2 md:grid-cols-2">
+            {renewalNeeded.map((r) => (
+              <li key={r.id} className="rounded-lg bg-white/80 px-4 py-2.5">
+                <span className="block break-words font-bold">{r.medication_name}</span>
+                <span className="block text-sm">{getPatientName(r.patient_id)}, le {formatDate(r.approval_end_date)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
-
-      {/* Filtres */}
-      <Card>
-        <CardContent className="p-4">
-          <div className="flex flex-wrap gap-4">
-            <div className="flex-1 min-w-64">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-slate-400" />
-                <Input
-                  aria-label="Rechercher une demande"
-                  placeholder="Rechercher par patient, médicament, NISS, référence..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-10"
-                />
-              </div>
-            </div>
-
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="w-48" aria-label="Filtrer par statut">
-                <Filter className="w-4 h-4 mr-2" />
-                <SelectValue placeholder="Statut" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tous les statuts</SelectItem>
-                <SelectItem value="open">En attente</SelectItem>
-                <SelectItem value="expiring">À renouveler (30 jours)</SelectItem>
-                <SelectItem value="DRAFT">Brouillons</SelectItem>
-                <SelectItem value="PENDING">En préparation</SelectItem>
-                <SelectItem value="SUBMITTED">Soumises</SelectItem>
-                <SelectItem value="APPROVED">Approuvées</SelectItem>
-                <SelectItem value="REJECTED">Refusées</SelectItem>
-                <SelectItem value="EXPIRED">Expirées</SelectItem>
-                <SelectItem value="CANCELLED">Annulées</SelectItem>
-              </SelectContent>
-            </Select>
-
-            <Button variant="outline" aria-label="Actualiser" onClick={() => refetch()} disabled={isFetching}>
-              <RefreshCw className={`w-4 h-4 ${isFetching ? 'animate-spin' : ''}`} />
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
 
       {/* Liste des demandes */}
       {isLoading ? (
-        <div className="flex items-center justify-center py-12">
-          <Loader2 className="w-8 h-8 animate-spin text-purple-600" />
-        </div>
+        <p role="status" className="flex items-center justify-center gap-3 py-12"><Loader2 className="h-6 w-6 animate-spin" /> Chargement…</p>
       ) : isError ? (
-        <Card>
-          <CardContent className="py-12 text-center space-y-3">
-            <p>Les demandes n'ont pas pu être chargées.</p>
-            <Button variant="outline" onClick={() => refetch()}>Réessayer</Button>
-          </CardContent>
-        </Card>
+        <div role="alert" className="space-y-3 rounded-3xl bg-blue-100 px-6 py-10 text-center">
+          <p>Les demandes n&apos;ont pas pu être chargées.</p>
+          <Button variant="outline" onClick={() => refetch()}>Réessayer</Button>
+        </div>
       ) : filteredRequests.length === 0 ? (
-        <Card>
-          <CardContent className="py-12 text-center">
-            <Shield className="w-16 h-16 mx-auto text-slate-300 mb-4" />
-            <p className="text-muted-foreground">Aucune demande Chapitre IV trouvée</p>
-            {canPrescribe && (
-              <Button onClick={() => setShowNewRequest(true)} className="mt-4">
-                <Plus className="w-4 h-4 mr-2" />
-                Créer une demande
-              </Button>
-            )}
-          </CardContent>
-        </Card>
+        <p className="flex flex-col items-center gap-3 rounded-3xl bg-blue-100 px-6 py-12 text-center text-lg font-bold text-blue-900">
+          <Shield className="h-12 w-12" /> Aucune demande Chapitre IV trouvée
+        </p>
       ) : (
-        <div className="space-y-3">
-          {filteredRequests.map(request => {
+        <ul className="grid items-stretch gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {filteredRequests.map((request) => {
             const statusConfig = STATUS_CONFIG[request.status] || STATUS_CONFIG.PENDING;
             const StatusIcon = statusConfig.icon;
             const daysRemaining = getDaysLeft(request);
-            const isExpiringSoon = expiresWithin(request, 30);
 
             return (
-              <Card 
-                key={request.id} 
-                className="hover:shadow-md cursor-pointer transition-all"
-                onClick={() => setSelectedRequest(request)}
-              >
-                <CardContent className="p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex-1">
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-2">
-                        <Pill className="w-4 h-4 text-purple-600" />
-                        <span className="font-semibold">{request.medication_name || 'Médicament non précisé'}</span>
-                        <Badge className={statusConfig.color}>
-                          <StatusIcon className="w-3 h-3 mr-1" />
-                          {statusConfig.label}
-                        </Badge>
-                        {isExpiringSoon && (
-                          <Badge className="bg-orange-100 text-orange-700">
-                            <AlertTriangle className="w-3 h-3 mr-1" />
-                            {daysRemaining === 0 ? "Expire aujourd'hui" : `Expire dans ${daysRemaining} j`}
-                          </Badge>
-                        )}
-                      </div>
+              <li key={request.id} className="flex flex-col gap-4 rounded-3xl bg-blue-100 p-4 lg:p-5">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <h2 className="min-w-0 break-words text-xl font-extrabold">{getPatientName(request.patient_id)}</h2>
+                  <Badge className={cn('gap-1.5 border-transparent', statusConfig.color)}>
+                    <StatusIcon className="h-4 w-4" /> {statusConfig.label}
+                  </Badge>
+                </div>
 
-                      <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm text-muted-foreground">
-                        <div className="flex items-center gap-1">
-                          <User className="w-3 h-3" />
-                          {getPatientName(request.patient_id)}
-                        </div>
-                        <div>
-                          § {request.paragraph}
-                        </div>
-                        {request.submitted_at && (
-                          <div className="flex items-center gap-1">
-                            <Calendar className="w-3 h-3" />
-                            {formatDate(request.submitted_at)}
-                          </div>
-                        )}
-                        {request.mycarenet_reference && (
-                          <div className="font-mono text-xs">
-                            Réf: {request.mycarenet_reference}
-                          </div>
-                        )}
-                      </div>
-
-                      {request.status === 'APPROVED' && request.approval_end_date && (
-                        <div className="mt-2 text-sm text-green-700 bg-green-50 p-2 rounded inline-flex items-center gap-2">
-                          <CheckCircle2 className="w-4 h-4" />
-                          Validité: {formatDate(request.approval_start_date, 'dd/MM/yyyy', '?')} → {formatDate(request.approval_end_date, 'dd/MM/yyyy', '?')}
-                        </div>
-                      )}
-
-                      {request.status === 'REJECTED' && request.rejection_reason && (
-                        <div className="mt-2 text-sm text-red-700 bg-red-50 p-2 rounded">
-                          <XCircle className="w-4 h-4 inline mr-1" />
-                          {request.rejection_reason}
-                        </div>
-                      )}
-                    </div>
-
-                    <Button variant="ghost" size="icon" aria-label="Voir le détail de la demande">
-                      <Eye className="w-4 h-4" />
-                    </Button>
+                <div className="flex flex-1 gap-3 rounded-xl bg-white p-4">
+                  <Pill className="h-7 w-7 shrink-0 text-primary" />
+                  <div className="min-w-0 space-y-1">
+                    <p className="break-words text-lg font-extrabold leading-snug">{request.medication_name || 'Médicament non précisé'}</p>
+                    {request.paragraph && <p>Paragraphe {request.paragraph}</p>}
+                    {request.submitted_at && <p className="text-sm text-muted-foreground">Soumise le {formatDate(request.submitted_at)}</p>}
+                    {request.mycarenet_reference && <p className="break-all text-sm text-muted-foreground">Réf. {request.mycarenet_reference}</p>}
+                    {request.status === 'APPROVED' && request.approval_end_date && (
+                      <p className="text-sm font-semibold text-green-800">
+                        Valable du {formatDate(request.approval_start_date, 'dd/MM/yyyy', '?')} au {formatDate(request.approval_end_date, 'dd/MM/yyyy', '?')}
+                      </p>
+                    )}
+                    {expiresWithin(request, 30) && (
+                      <p className="flex items-center gap-2 font-bold text-red-700">
+                        <AlertTriangle className="h-5 w-5 shrink-0" />
+                        {daysRemaining === 0 ? "Expire aujourd'hui" : `Expire dans ${daysRemaining} j`}
+                      </p>
+                    )}
+                    {request.status === 'REJECTED' && request.rejection_reason && (
+                      <p className="break-words font-semibold text-red-700">Motif du refus : {request.rejection_reason}</p>
+                    )}
                   </div>
-                </CardContent>
-              </Card>
+                </div>
+
+                <Button variant="outline" size="lg" className="w-full border-transparent" onClick={() => setSelectedRequest(request)}>
+                  <Eye /> Voir la demande
+                </Button>
+              </li>
             );
           })}
-        </div>
+        </ul>
       )}
 
       {/* Info réglementaire */}

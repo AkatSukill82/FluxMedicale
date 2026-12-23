@@ -209,7 +209,7 @@ export default function InboxPage() {
   const assignedCount = messages.filter(m => m.status === 'ASSIGNED').length;
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 p-4 lg:p-8">
+    <div className="mx-auto max-w-7xl space-y-6 px-4 pb-6 pt-2 lg:px-8">
       <Tabs defaultValue="main">
         <TabsList>
           <TabsTrigger value="main">Boîte de réception</TabsTrigger>
@@ -253,7 +253,7 @@ export default function InboxPage() {
       {/* Filtres */}
       <Card>
         <CardContent className="p-4">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400 w-4 h-4" />
               <Input
@@ -307,9 +307,9 @@ export default function InboxPage() {
       </Card>
 
       {/* Liste des messages */}
-      <div className="grid lg:grid-cols-3 gap-6">
+      <div className="grid gap-4 md:grid-cols-5 xl:grid-cols-3">
         {/* Liste */}
-        <div className="lg:col-span-1">
+        <div className="md:col-span-2 xl:col-span-1">
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
@@ -378,7 +378,7 @@ export default function InboxPage() {
         </div>
 
         {/* Visualiseur */}
-        <div className="lg:col-span-2">
+        <div className="min-w-0 md:col-span-3 xl:col-span-2">
           {selectedMessage ? (
             <MessageViewer
               key={selectedMessage.id}

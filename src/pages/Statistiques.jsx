@@ -42,7 +42,7 @@ import { usePermissions, PERMISSIONS } from '../components/auth/RBACGuard';
 import { toast } from 'sonner';
 import StatStrip from '../components/StatStrip';
 
-const COLORS = ['#0D5C6E', '#2D844F', '#D29A10', '#CB4035', '#624579', '#977AAE', '#4295A9', '#79BD91'];
+const COLORS = ['#5A3FA0', '#25804D', '#C78F0A', '#CF3347', '#8A3A7B', '#C46FB3', '#967BDA', '#74CC93'];
 
 const LIBELLES_STATUT = { Completee: 'Complétée', Verrouillee: 'Verrouillée' };
 
@@ -256,7 +256,7 @@ export default function Statistiques() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 p-4 lg:p-8">
+    <div className="mx-auto max-w-7xl space-y-6 px-4 pb-6 pt-2 lg:px-8">
       {/* Header */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
@@ -425,9 +425,9 @@ export default function Statistiques() {
                     <Line 
                       type="monotone" 
                       dataKey="consultations" 
-                      stroke="#0D5C6E" 
+                      stroke="#5A3FA0" 
                       strokeWidth={2}
-                      dot={{ fill: '#0D5C6E' }}
+                      dot={{ fill: '#5A3FA0' }}
                     />
                   </LineChart>
                 </ResponsiveContainer>
@@ -452,7 +452,7 @@ export default function Statistiques() {
                       labelLine={false}
                       label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}
                       outerRadius={100}
-                      fill="#0D5C6E"
+                      fill="#5A3FA0"
                       dataKey="value"
                     >
                       {statusChartData.map((entry, index) => (
@@ -480,7 +480,7 @@ export default function Statistiques() {
                     <XAxis type="number" fontSize={12} />
                     <YAxis type="category" dataKey="name" fontSize={12} width={120} />
                     <Tooltip />
-                    <Bar dataKey="consultations" fill="#0D5C6E" radius={[0, 4, 4, 0]} />
+                    <Bar dataKey="consultations" fill="#5A3FA0" radius={[0, 4, 4, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </CardContent>
@@ -505,7 +505,7 @@ export default function Statistiques() {
                     <XAxis type="number" fontSize={12} />
                     <YAxis type="category" dataKey="name" fontSize={11} width={200} />
                     <Tooltip />
-                    <Bar dataKey="value" fill="#2D844F" radius={[0, 4, 4, 0]}>
+                    <Bar dataKey="value" fill="#25804D" radius={[0, 4, 4, 0]}>
                       {topDiagnostics.map((entry, index) => (
                         <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                       ))}
@@ -567,7 +567,7 @@ export default function Statistiques() {
                       <XAxis dataKey="name" fontSize={10} angle={-45} textAnchor="end" height={100} />
                       <YAxis fontSize={12} />
                       <Tooltip />
-                      <Bar dataKey="prescriptions" fill="#624579" radius={[4, 4, 0, 0]}>
+                      <Bar dataKey="prescriptions" fill="#8A3A7B" radius={[4, 4, 0, 0]}>
                         {topMedications.map((entry, index) => (
                           <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                         ))}
@@ -600,7 +600,7 @@ export default function Statistiques() {
                       labelLine={false}
                       label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}
                       outerRadius={100}
-                      fill="#0D5C6E"
+                      fill="#5A3FA0"
                       dataKey="value"
                     >
                       {prescriptionStatusData.map((entry, index) => (

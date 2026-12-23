@@ -19,18 +19,20 @@ function GaugeCard({ title, value, total, icon: Icon, color, description }) {
   return (
     <Card>
       <CardContent className="p-5">
-        <div className="flex items-center gap-3 mb-3">
+        <div className="mb-3 flex items-center gap-3">
           <div className={`w-10 h-10 shrink-0 rounded-lg flex items-center justify-center ${color}`}>
             <Icon className="w-5 h-5 text-white" />
           </div>
-          <div className="flex-1">
-            <p className="text-sm text-muted-foreground">{title}</p>
+          <p className="min-w-0 font-semibold leading-tight">{title}</p>
+        </div>
+        <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3">
+          <div>
             <div className="flex items-baseline gap-2">
               <span className="text-2xl font-bold">{value}</span>
               <span className="text-sm text-muted-foreground">/ {total}</span>
             </div>
           </div>
-          <span className="text-2xl font-bold" style={{ color: pct > 70 ? '#2D844F' : pct > 40 ? '#D29A10' : '#CB4035' }}>
+          <span className="text-2xl font-bold" style={{ color: pct > 70 ? '#25804D' : pct > 40 ? '#C78F0A' : '#CF3347' }}>
             {pct}%
           </span>
         </div>
@@ -45,11 +47,11 @@ function StatCard({ title, value, subtitle, icon: Icon, color }) {
   return (
     <Card>
       <CardContent className="p-5">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center">
           <div className={`w-10 h-10 shrink-0 rounded-lg flex items-center justify-center ${color}`}>
             <Icon className="w-5 h-5 text-white" />
           </div>
-          <div>
+          <div className="min-w-0">
             <p className="text-sm text-muted-foreground">{title}</p>
             <p className="text-2xl font-bold">{value}</p>
             {subtitle && <p className="text-xs text-muted-foreground">{subtitle}</p>}
@@ -146,7 +148,7 @@ export default function AnalysesMedicales({ patients, vaccinations, allergies, m
 
       {/* KPIs rapides */}
       {isVisible('kpis') && (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
           <StatCard title="Total patients" value={totalPatients} icon={Users} color="bg-slate-700" />
           <StatCard title="Vaccinations" value={vaccinations?.length || 0} subtitle="doses administrées" icon={Syringe} color="bg-blue-500" />
           <StatCard title="Allergies actives" value={allergiesActives.length} icon={AlertTriangle} color="bg-amber-500" />

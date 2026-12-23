@@ -187,7 +187,7 @@ export default function NotificationsPage() {
   return (
     <div className="max-w-6xl mx-auto space-y-6">
       {/* En-tête avec statistiques */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4">
         <Card className="bg-blue-500 text-white">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
@@ -333,7 +333,7 @@ export default function NotificationsPage() {
 
           {/* Tabs */}
           <Tabs value={activeTab} onValueChange={setActiveTab}>
-            <TabsList className="rounded-none border-b bg-transparent px-4">
+            <TabsList className="border-b p-4">
               <TabsTrigger value="all">Toutes ({stats.total})</TabsTrigger>
               <TabsTrigger value="unread">Non lues ({stats.unread})</TabsTrigger>
               <TabsTrigger value="action">Actions ({stats.actionRequired})</TabsTrigger>
@@ -405,7 +405,7 @@ export default function NotificationsPage() {
                                 {notification.title}
                               </p>
                               {notification.action_required && !notification.action_completed && (
-                                <Badge variant="outline" className="text-[10px] border-orange-300 text-orange-600 flex-shrink-0">
+                                <Badge variant="outline" className="text-xs border-orange-300 text-orange-600 flex-shrink-0">
                                   Action requise
                                 </Badge>
                               )}
@@ -433,7 +433,7 @@ export default function NotificationsPage() {
                             <Button
                               variant="ghost"
                               size="icon"
-                              className="h-8 w-8"
+                              className="h-10 w-10"
                               onClick={() => markActionCompletedMutation.mutate(notification.id)}
                               title="Marquer comme fait"
                             >
@@ -443,7 +443,7 @@ export default function NotificationsPage() {
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="h-8 w-8"
+                            className="h-10 w-10"
                             onClick={() => archiveMutation.mutate([notification.id])}
                             title="Archiver"
                           >

@@ -367,13 +367,13 @@ export default function EHealthConsentService({ patient, onConsentUpdated }) {
         <div className="pt-4 border-t">
           <p className="text-xs text-slate-500 mb-2">Ressources officielles:</p>
           <div className="flex flex-wrap gap-2">
-            <Button variant="ghost" size="sm" asChild className="h-7 text-xs">
+            <Button variant="ghost" size="sm" asChild >
               <a href="https://www.ehealth.fgov.be/ehealthplatform/fr/service-gestion-du-consentement" target="_blank" rel="noopener noreferrer">
                 <ExternalLink className="w-3 h-3 mr-1" />
                 eHealth Consent
               </a>
             </Button>
-            <Button variant="ghost" size="sm" asChild className="h-7 text-xs">
+            <Button variant="ghost" size="sm" asChild >
               <a href="https://www.masante.be" target="_blank" rel="noopener noreferrer">
                 <ExternalLink className="w-3 h-3 mr-1" />
                 MaSanté.be

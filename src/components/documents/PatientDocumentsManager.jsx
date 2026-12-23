@@ -199,8 +199,8 @@ export default function PatientDocumentsManager({ patient, consultationId = null
       </div>
 
       {/* Barre de recherche et filtres */}
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1">
+      <div className="flex flex-wrap gap-3">
+        <div className="relative min-w-[16rem] flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <Input
             placeholder="Rechercher un document..."
@@ -422,7 +422,7 @@ function DocumentGridCard({ document, consultationLabel, onPreview, onDownload, 
         <div className="absolute top-2 right-2 md:opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
           <DropdownMenu>
             <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-              <Button size="icon" variant="secondary" className="h-8 w-8" aria-label="Actions du document">
+              <Button size="icon" variant="secondary" className="h-10 w-10" aria-label="Actions du document">
                 <MoreVertical className="w-4 h-4" />
               </Button>
             </DropdownMenuTrigger>

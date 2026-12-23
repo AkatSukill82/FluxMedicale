@@ -255,7 +255,7 @@ export default function PatientDashboard({ patient }) {
       </div>
 
       {/* Stats Row */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
@@ -454,7 +454,7 @@ export default function PatientDashboard({ patient }) {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
               {vaccinations.slice(0, 8).map(vacc => (
                 <div key={vacc.id} className="p-3 bg-purple-50 rounded-lg border border-purple-100">
                   <p className="font-medium text-sm text-purple-900">{vacc.vaccine_name}</p>

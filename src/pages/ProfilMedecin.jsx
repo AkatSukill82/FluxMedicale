@@ -385,7 +385,7 @@ export default function ProfilMedecinPage() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 p-4 lg:p-8">
+    <div className="mx-auto max-w-7xl space-y-6 px-4 pb-6 pt-2 lg:px-8">
       {/* En-tête */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -418,43 +418,43 @@ export default function ProfilMedecinPage() {
 
       {/* Tabs */}
       <Tabs defaultValue="identite" className="w-full">
-        <TabsList className="gap-0">
-          <TabsTrigger value="identite" className="px-2.5">
+        <TabsList>
+          <TabsTrigger value="identite">
             Identité
           </TabsTrigger>
-          <TabsTrigger value="coordonnees" className="px-2.5">
+          <TabsTrigger value="coordonnees">
             Coordonnées
           </TabsTrigger>
-          <TabsTrigger value="cabinets" className="px-2.5">
+          <TabsTrigger value="cabinets">
             Cabinets
           </TabsTrigger>
           {isAdmin && (
-            <TabsTrigger value="liaisons" className="px-2.5">
+            <TabsTrigger value="liaisons">
               Secrétaires
             </TabsTrigger>
           )}
-          <TabsTrigger value="ehealth" className="px-2.5">
+          <TabsTrigger value="ehealth">
             eHealth
           </TabsTrigger>
-          <TabsTrigger value="dmg" className="px-2.5">
+          <TabsTrigger value="dmg">
             DMG
           </TabsTrigger>
-          <TabsTrigger value="facturation" className="px-2.5">
+          <TabsTrigger value="facturation">
             Facturation
           </TabsTrigger>
-          <TabsTrigger value="securite" className="px-2.5">
+          <TabsTrigger value="securite">
             Sécurité
           </TabsTrigger>
-          <TabsTrigger value="notifications" className="px-2.5">
+          <TabsTrigger value="notifications">
             Notifications
           </TabsTrigger>
-          <TabsTrigger value="backup" className="px-2.5">
-            Backup
+          <TabsTrigger value="backup">
+            Sauvegarde
           </TabsTrigger>
-          <TabsTrigger value="agenda" className="px-2.5">
+          <TabsTrigger value="agenda">
             Agenda externe
           </TabsTrigger>
-          <TabsTrigger value="accessibilite" className="px-2.5">
+          <TabsTrigger value="accessibilite">
             Affichage
           </TabsTrigger>
         </TabsList>
@@ -715,9 +715,9 @@ export default function ProfilMedecinPage() {
                 <CardTitle>Services eHealth</CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid gap-3 sm:grid-cols-2">
                   <div className="p-4 bg-muted rounded-lg">
-                    <div className="flex items-center justify-between gap-3 mb-2">
+                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                       <span className="font-medium">MyCareNet</span>
                       <IntegrationBadge service="myCareNet" />
                     </div>
@@ -726,7 +726,7 @@ export default function ProfilMedecinPage() {
                     </p>
                   </div>
                   <div className="p-4 bg-muted rounded-lg">
-                    <div className="flex items-center justify-between gap-3 mb-2">
+                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                       <span className="font-medium">Recip-e</span>
                       <IntegrationBadge service="recipE" />
                     </div>
@@ -735,7 +735,7 @@ export default function ProfilMedecinPage() {
                     </p>
                   </div>
                   <div className="p-4 bg-muted rounded-lg">
-                    <div className="flex items-center justify-between gap-3 mb-2">
+                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                       <span className="font-medium">eHealthBox</span>
                       <IntegrationBadge service="ehealthBox" />
                     </div>
@@ -744,7 +744,7 @@ export default function ProfilMedecinPage() {
                     </p>
                   </div>
                   <div className="p-4 bg-muted rounded-lg">
-                    <div className="flex items-center justify-between gap-3 mb-2">
+                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                       <span className="font-medium">Hub RSW/Vitalink</span>
                       <IntegrationBadge service="hub" />
                     </div>
@@ -980,7 +980,7 @@ export default function ProfilMedecinPage() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="p-4 bg-muted rounded-lg">
-                  <div className="flex items-center justify-between gap-3 mb-2">
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                     <span className="font-medium">Authentification 2FA</span>
                     <Badge className={mfaStatus?.enrolled ? 'bg-green-600' : mfaStatus ? 'bg-orange-600' : 'bg-slate-500'}>
                       {mfaStatus?.enrolled
@@ -994,7 +994,7 @@ export default function ProfilMedecinPage() {
                 </div>
                 
                 <div className="p-4 bg-muted rounded-lg">
-                  <div className="flex items-center justify-between gap-3 mb-2">
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                     <span className="font-medium">Codes de secours</span>
                     <Badge variant="outline">
                       {mfaStatus?.enrolled ? `${mfaStatus.remaining_backup_codes ?? 0} restant(s)` : 'Aucun'}

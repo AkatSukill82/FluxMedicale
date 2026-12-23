@@ -229,7 +229,7 @@ export default function MedicalHistoryPanel({ patientId }) {
                               <Button 
                                 size="icon" 
                                 variant="ghost" 
-                                className="h-8 w-8"
+                                className="h-10 w-10"
                                 onClick={() => { setEditingRecord(record); setShowForm(true); }}
                                 aria-label={`Modifier ${record.title}`}
                                 title="Modifier"
@@ -239,7 +239,7 @@ export default function MedicalHistoryPanel({ patientId }) {
                               <Button 
                                 size="icon" 
                                 variant="ghost" 
-                                className="h-8 w-8 text-red-500 hover:text-red-700"
+                                className="h-10 w-10 text-red-500 hover:text-red-700"
                                 onClick={() => handleDelete(record)}
                                 disabled={deleteMutation.isPending}
                                 aria-label={`Supprimer ${record.title}`}

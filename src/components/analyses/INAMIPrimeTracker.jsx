@@ -22,7 +22,7 @@ function CriterionCard({ number, title, description, met, value, target, targetL
           </div>
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 mb-1">
-              <Badge variant="outline" className="text-[10px] px-1.5">{number}</Badge>
+              <Badge variant="outline" className="text-xs px-1.5">{number}</Badge>
               <p className="text-sm font-semibold">{title}</p>
             </div>
             <p className="text-xs text-muted-foreground mb-2">{description}</p>
@@ -228,7 +228,7 @@ export default function INAMIPrimeTracker({ data }) {
           <CardTitle className="text-base">Barème de la prime</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             {[
               { criteria: '7-8/8', amount: '6 000 €', highlight: metCount >= 7 },
               { criteria: '5-6/8', amount: '3 500 €', highlight: metCount >= 5 && metCount < 7 },

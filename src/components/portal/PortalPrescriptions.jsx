@@ -38,7 +38,7 @@ export default function PortalPrescriptions({ prescriptions, isLoading }) {
                 <Badge className={statusColors[rx.statut_recip_e] || 'bg-gray-100'} >{rx.statut_recip_e}</Badge>
               </div>
               {rx.recip_e_rid && (
-                <span className="text-[10px] font-mono text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
+                <span className="text-xs font-mono text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
                   RID: {rx.recip_e_rid}
                 </span>
               )}

@@ -30,7 +30,7 @@ export default function ChatMessageBubble({ message, isOwn }) {
           )}
           <p className="text-sm whitespace-pre-wrap">{message.content}</p>
         </div>
-        <span className="text-[10px] text-muted-foreground mt-1">
+        <span className="text-xs text-muted-foreground mt-1">
           {isValid(date) ? format(date, isToday(date) ? 'HH:mm' : 'dd/MM HH:mm') : ''}
         </span>
       </div>

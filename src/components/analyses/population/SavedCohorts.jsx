@@ -46,28 +46,28 @@ export default function SavedCohorts({ cohorts, onLoad, onDelete }) {
                 <p className="text-sm font-medium truncate">{cohort.name}</p>
                 <div className="flex items-center gap-2 mt-0.5">
                   {cohort.filters.map((f, i) => (
-                    <Badge key={i} variant="outline" className="text-[10px]">
+                    <Badge key={i} variant="outline" className="text-xs">
                       {FILTER_LABELS[f.type] || f.type}
                       {f.searchTerm ? `: ${f.searchTerm}` : ''}
                     </Badge>
                   ))}
                   {cohort.resultCount != null && (
-                    <Badge variant="secondary" className="text-[10px]">
+                    <Badge variant="secondary" className="text-xs">
                       <Users className="w-2.5 h-2.5 mr-0.5" />
                       {cohort.resultCount}
                     </Badge>
                   )}
-                  <span className="text-[10px] text-muted-foreground flex items-center gap-1">
+                  <span className="text-xs text-muted-foreground flex items-center gap-1">
                     <Clock className="w-2.5 h-2.5" />
                     {format(new Date(cohort.savedAt), 'dd MMM yyyy', { locale: fr })}
                   </span>
                 </div>
               </div>
               <div className="flex gap-1">
-                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => onLoad(cohort)}>
+                <Button variant="ghost" size="icon" className="h-10 w-10" onClick={() => onLoad(cohort)}>
                   <Play className="w-3.5 h-3.5" />
                 </Button>
-                <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive" onClick={() => onDelete(cohort.id)}>
+                <Button variant="ghost" size="icon" className="h-10 w-10 text-muted-foreground hover:text-destructive" onClick={() => onDelete(cohort.id)}>
                   <Trash2 className="w-3.5 h-3.5" />
                 </Button>
               </div>

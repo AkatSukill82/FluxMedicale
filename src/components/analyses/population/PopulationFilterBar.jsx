@@ -123,7 +123,7 @@ export default function PopulationFilterBar({ filters, onFiltersChange }) {
                 key={i}
                 variant="outline"
                 size="sm"
-                className="h-7 text-xs gap-1"
+                className="gap-1"
                 onClick={() => applyPreset(preset)}
               >
                 <span>{preset.icon}</span>
@@ -147,7 +147,7 @@ export default function PopulationFilterBar({ filters, onFiltersChange }) {
           <SelectContent>
             {groups.map(group => (
               <React.Fragment key={group}>
-                <div className="px-2 py-1.5 text-[10px] font-semibold text-muted-foreground">{group}</div>
+                <div className="px-2 py-1.5 text-xs font-semibold text-muted-foreground">{group}</div>
                 {availableTypes.filter(t => t.group === group).map(t => (
                   <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>
                 ))}
@@ -156,7 +156,7 @@ export default function PopulationFilterBar({ filters, onFiltersChange }) {
           </SelectContent>
         </Select>
         {filters.length > 0 && (
-          <Button variant="ghost" size="sm" className="h-8 text-xs text-muted-foreground" onClick={() => onFiltersChange([])}>
+          <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => onFiltersChange([])}>
             <RotateCcw className="w-3 h-3 mr-1" />
             Réinitialiser
           </Button>

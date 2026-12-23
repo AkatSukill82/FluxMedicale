@@ -103,7 +103,7 @@ export default function AnalysisResultCard({ analysis, data, onRemove }) {
       {onRemove && (
         <Button
           variant="ghost" size="icon"
-          className="absolute top-2 right-2 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-destructive"
+          className="h-10 w-10 absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-destructive"
           onClick={(e) => { e.stopPropagation(); onRemove(analysis.id); }}
         >
           <X className="w-3.5 h-3.5" />

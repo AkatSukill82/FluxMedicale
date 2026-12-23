@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { AdaptiveTable } from '@/components/ui/adaptive-table';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -118,7 +119,7 @@ export default function GlobalMyCareNetTable({ transactions, invoices, currentUs
         </Alert>
 
         <div className="overflow-x-auto">
-          <table className="w-full">
+          <AdaptiveTable className="w-full">
             <thead>
               <tr className="border-b border-slate-200">
                 <th className="text-left py-3 px-4 text-sm font-semibold text-slate-700">Date envoi</th>
@@ -218,7 +219,7 @@ export default function GlobalMyCareNetTable({ transactions, invoices, currentUs
                 </tr>
               ))}
             </tbody>
-          </table>
+          </AdaptiveTable>
         </div>
 
         <div className="mt-4 text-sm text-slate-600">

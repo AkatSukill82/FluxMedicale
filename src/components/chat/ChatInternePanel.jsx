@@ -90,9 +90,9 @@ export default function ChatInterne() {
         <p className="mt-1 text-sm text-muted-foreground">Messagerie temps réel entre praticiens du cabinet</p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 h-[calc(100vh-16rem)]">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-4 h-[calc(100vh-16rem)]">
         {/* Channels sidebar */}
-        <Card className="lg:col-span-1">
+        <Card className="md:col-span-1">
           <CardContent className="p-3">
             <ChatChannelList
               activeChannel={activeChannel}
@@ -102,7 +102,7 @@ export default function ChatInterne() {
         </Card>
 
         {/* Messages area */}
-        <Card className="lg:col-span-3 flex flex-col">
+        <Card className="flex min-w-0 flex-col md:col-span-3">
           <CardHeader className="py-3 px-4 border-b flex-shrink-0">
             <div className="flex items-center gap-2">
               <span className="text-lg font-semibold">#{channelNames[activeChannel] || activeChannel}</span>

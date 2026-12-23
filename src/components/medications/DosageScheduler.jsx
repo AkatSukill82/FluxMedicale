@@ -130,7 +130,7 @@ export default function DosageScheduler({ medication, onChange }) {
                 variant="outline"
                 size="sm"
                 onClick={() => applyPreset(preset.schedule)}
-                className="h-8 text-xs"
+                
               >
                 {preset.label}
               </Button>

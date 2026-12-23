@@ -1,42 +1,25 @@
 import React from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { cn } from '@/lib/utils';
 import {
-  Bell,
   CheckCircle,
   Trash2,
   Calendar,
   Pill,
   Loader2
 } from 'lucide-react';
-import { differenceInCalendarDays } from 'date-fns';
 import { toast } from 'sonner';
-import { formatDate, toDate } from './drugSafety';
+import { formatDate } from './drugSafety';
 import { getPatientFullName } from './prescriptionService';
-
-const daysUntil = (value) => {
-  const date = toDate(value);
-  return date ? differenceInCalendarDays(date, new Date()) : null;
-};
+import { daysUntilReminder, remindersQuery } from './useMedicationRequests';
 
 export default function PrescriptionRemindersDashboard() {
   const queryClient = useQueryClient();
 
-  const { data: reminders = [], isLoading, isError, refetch } = useQuery({
-    queryKey: ['allPrescriptionReminders'],
-    // Actifs et traités chargés à part : au-delà de la limite, un tri commun
-    // par date décroissante ferait disparaître les rappels en retard.
-    queryFn: async () => {
-      const [active, completed] = await Promise.all([
-        base44.entities.PrescriptionReminder.filter({ status: 'active' }, 'reminder_date', 200),
-        base44.entities.PrescriptionReminder.filter({ status: 'completed' }, '-reminder_date', 20)
-      ]);
-      return [...active, ...completed];
-    }
-  });
+  const { data: reminders = [], isLoading, isError, refetch } = useQuery(remindersQuery);
 
   const { data: patients = [] } = useQuery({
     queryKey: ['patients', 'prescriptions'],
@@ -76,14 +59,12 @@ export default function PrescriptionRemindersDashboard() {
     return patient ? getPatientFullName(patient) : 'Patient inconnu';
   };
 
-  const getUrgencyBadge = (dateStr) => {
-    const days = daysUntil(dateStr);
+  const getUrgencyBadge = (days) => {
     if (days === null) return null;
-    if (days < 0) return <Badge className="bg-red-500">En retard</Badge>;
-    if (days === 0) return <Badge className="bg-orange-500">Aujourd'hui</Badge>;
-    if (days === 1) return <Badge className="bg-yellow-500">Demain</Badge>;
-    if (days <= 7) return <Badge variant="outline">Dans les 7 jours</Badge>;
-    return null;
+    if (days < 0) return <Badge className="border-transparent bg-red-600 text-white">En retard de {-days} j</Badge>;
+    if (days === 0) return <Badge className="border-transparent bg-orange-200 text-orange-950">Aujourd&apos;hui</Badge>;
+    if (days === 1) return <Badge className="border-transparent bg-white text-amber-900">Demain</Badge>;
+    return <Badge className="border-transparent bg-white text-amber-900">Dans {days} j</Badge>;
   };
 
   // Séparer les rappels
@@ -113,121 +94,79 @@ export default function PrescriptionRemindersDashboard() {
 
   return (
     <div className="space-y-6">
-      {/* Rappels actifs */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Bell className="w-5 h-5 text-orange-600" />
-            Rappels actifs
-            <Badge variant="secondary">{activeReminders.length}</Badge>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {sortedActive.length === 0 ? (
-            <p className="text-center text-muted-foreground py-8">
-              Aucun rappel actif
-            </p>
-          ) : (
-            <div className="space-y-3">
-              {sortedActive.map((reminder) => (
-                <div
-                  key={reminder.id}
-                  className={`p-4 border rounded-lg ${
-                    (daysUntil(reminder.reminder_date) ?? 1) < 0
-                      ? 'bg-red-50 border-red-200'
-                      : daysUntil(reminder.reminder_date) === 0
-                      ? 'bg-orange-50 border-orange-200'
-                      : 'bg-white'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-1">
-                        <span className="font-semibold">{getPatientName(reminder.patient_id)}</span>
-                        {getUrgencyBadge(reminder.reminder_date)}
-                        <Badge variant="outline" className="text-xs">
-                          {reminder.type === 'renewal' ? 'Renouvellement' : 'Prise médicament'}
-                        </Badge>
-                      </div>
-                      <div className="flex items-center gap-2 text-sm">
-                        <Pill className="w-4 h-4 text-blue-600" />
-                        <span className="font-medium">{reminder.medication_name}</span>
-                      </div>
-                      <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1">
-                        <Calendar className="w-4 h-4" />
-                        {formatDate(reminder.reminder_date, 'EEEE d MMMM yyyy', 'Date inconnue')}
-                        {reminder.reminder_time && ` à ${reminder.reminder_time}`}
-                      </div>
-                      {reminder.notes && (
-                        <p className="text-sm text-muted-foreground mt-2">{reminder.notes}</p>
-                      )}
-                    </div>
-                    <div className="flex gap-1">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="text-green-600"
-                        aria-label="Marquer comme traité"
-                        title="Marquer comme traité"
-                        disabled={completeMutation.isPending}
-                        onClick={() => completeMutation.mutate(reminder.id)}
-                      >
-                        <CheckCircle className="w-4 h-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="text-red-600"
-                        aria-label="Supprimer le rappel"
-                        title="Supprimer le rappel"
-                        disabled={deleteMutation.isPending}
-                        onClick={() => {
-                          if (window.confirm(`Supprimer le rappel « ${reminder.medication_name} » ?`)) deleteMutation.mutate(reminder.id);
-                        }}
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </Button>
-                    </div>
-                  </div>
+      {sortedActive.length === 0 ? (
+        <p className="flex flex-col items-center gap-3 rounded-3xl bg-green-100 px-6 py-12 text-center text-lg font-bold text-green-900">
+          <CheckCircle className="h-12 w-12" /> Aucun rappel actif
+        </p>
+      ) : (
+        <ul className="grid items-stretch gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {sortedActive.map((reminder) => {
+            const days = daysUntilReminder(reminder);
+            return (
+              <li key={reminder.id} className={cn('flex flex-col gap-4 rounded-3xl bg-amber-100 p-4 lg:p-5', days !== null && days < 0 && 'bg-red-100')}>
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <h2 className="min-w-0 break-words text-xl font-extrabold">{getPatientName(reminder.patient_id)}</h2>
+                  {getUrgencyBadge(days)}
                 </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Rappels traités */}
-      {completedReminders.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-muted-foreground">
-              <CheckCircle className="w-5 h-5" />
-              Rappels traités
-              <Badge variant="secondary">{completedReminders.length}</Badge>
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-2">
-              {completedReminders.slice(0, 5).map((reminder) => (
-                <div
-                  key={reminder.id}
-                  className="p-3 bg-slate-50 rounded-lg flex items-center justify-between opacity-60"
-                >
-                  <div>
-                    <p className="font-medium">{getPatientName(reminder.patient_id)}</p>
-                    <p className="text-sm text-muted-foreground">
-                      {reminder.medication_name} • {formatDate(reminder.reminder_date, 'dd/MM/yyyy', 'date inconnue')}
+                <div className="flex flex-1 gap-3 rounded-xl bg-white p-4">
+                  <Pill className="h-7 w-7 shrink-0 text-amber-700" />
+                  <div className="min-w-0">
+                    <p className="break-words text-lg font-extrabold leading-snug">{reminder.medication_name}</p>
+                    <p>{reminder.type === 'renewal' ? 'Renouvellement' : 'Prise du médicament'}</p>
+                    <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <Calendar className="h-5 w-5 shrink-0" />
+                      {formatDate(reminder.reminder_date, 'EEEE d MMMM yyyy', 'Date inconnue')}
+                      {reminder.reminder_time && ` à ${reminder.reminder_time}`}
                     </p>
+                    {reminder.notes && <p className="mt-2 break-words text-sm">{reminder.notes}</p>}
                   </div>
-                  <Badge variant="outline" className="text-green-600">
-                    <CheckCircle className="w-3 h-3 mr-1" />
-                    Traité
-                  </Badge>
                 </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
+                <div className="flex gap-2">
+                  <Button
+                    size="lg"
+                    className="flex-1 bg-green-600 hover:bg-green-700"
+                    disabled={completeMutation.isPending}
+                    onClick={() => completeMutation.mutate(reminder.id)}
+                  >
+                    <CheckCircle /> Marquer comme traité
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="h-12 w-12 border-transparent text-red-700"
+                    aria-label="Supprimer le rappel"
+                    title="Supprimer le rappel"
+                    disabled={deleteMutation.isPending}
+                    onClick={() => {
+                      if (window.confirm(`Supprimer le rappel « ${reminder.medication_name} » ?`)) deleteMutation.mutate(reminder.id);
+                    }}
+                  >
+                    <Trash2 />
+                  </Button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {completedReminders.length > 0 && (
+        <section className="rounded-3xl bg-secondary p-5">
+          <h2 className="text-xl font-extrabold">Déjà traités</h2>
+          <ul className="mt-4 grid gap-2 md:grid-cols-2">
+            {completedReminders.slice(0, 10).map((reminder) => (
+              <li key={reminder.id} className="flex items-center justify-between gap-3 rounded-xl bg-white px-4 py-3">
+                <div className="min-w-0">
+                  <p className="break-words font-bold">{getPatientName(reminder.patient_id)}</p>
+                  <p className="break-words text-sm text-muted-foreground">
+                    {reminder.medication_name}, {formatDate(reminder.reminder_date, 'dd/MM/yyyy', 'date inconnue')}
+                  </p>
+                </div>
+                <Badge className="border-transparent bg-green-100 text-green-800">Traité</Badge>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
     </div>
   );

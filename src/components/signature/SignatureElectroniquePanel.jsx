@@ -44,7 +44,7 @@ export default function SignatureElectronique() {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <Card><CardContent className="p-4 text-center">
           <Clock className="w-5 h-5 mx-auto text-yellow-600 mb-1" />
           <p className="text-2xl font-bold">{pending.length}</p>

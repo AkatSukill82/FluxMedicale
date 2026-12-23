@@ -7,11 +7,11 @@ import {
 } from 'recharts';
 import { AlertTriangle } from 'lucide-react';
 
-const COLORS = ['#0D5C6E', '#2D844F', '#D29A10', '#CB4035', '#624579', '#977AAE', '#4295A9', '#79BD91'];
+const COLORS = ['#5A3FA0', '#25804D', '#C78F0A', '#CF3347', '#8A3A7B', '#C46FB3', '#967BDA', '#74CC93'];
 
 const TYPE_LABELS = { 'MEDICATION': 'Médicaments', 'FOOD': 'Alimentaires', 'ENVIRONMENTAL': 'Environnementales', 'OTHER': 'Autres' };
 const SEVERITY_LABELS = { 'MILD': 'Légère', 'MODERATE': 'Modérée', 'SEVERE': 'Sévère', 'LIFE_THREATENING': 'Vitale' };
-const SEVERITY_COLORS = { 'MILD': '#2D844F', 'MODERATE': '#D29A10', 'SEVERE': '#96690A', 'LIFE_THREATENING': '#CB4035' };
+const SEVERITY_COLORS = { 'MILD': '#25804D', 'MODERATE': '#C78F0A', 'SEVERE': '#8A5F06', 'LIFE_THREATENING': '#CF3347' };
 
 export default function AllergiesSection({ allergies }) {
   const stats = useMemo(() => {
@@ -29,7 +29,7 @@ export default function AllergiesSection({ allergies }) {
   }, [allergies]);
 
   const typeData = Object.entries(stats.byType).map(([k, v]) => ({ name: TYPE_LABELS[k] || k, value: v }));
-  const sevData = Object.entries(stats.bySeverity).map(([k, v]) => ({ name: SEVERITY_LABELS[k] || k, value: v, fill: SEVERITY_COLORS[k] || '#768A92' }));
+  const sevData = Object.entries(stats.bySeverity).map(([k, v]) => ({ name: SEVERITY_LABELS[k] || k, value: v, fill: SEVERITY_COLORS[k] || '#857A9E' }));
   const topData = Object.entries(stats.topAllergens).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([name, value]) => ({ name, value }));
 
   return (

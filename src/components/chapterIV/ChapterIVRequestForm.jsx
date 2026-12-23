@@ -471,7 +471,7 @@ export default function ChapterIVRequestForm({
                   <div key={doc.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 p-2 rounded bg-blue-50 border border-blue-100 text-sm">
                     <FileText className="w-4 h-4 text-blue-500" />
                     <span>{doc.text}</span>
-                    {doc.required && <Badge className="bg-blue-600 text-[10px]">Obligatoire</Badge>}
+                    {doc.required && <Badge className="bg-blue-600 text-xs">Obligatoire</Badge>}
                   </div>
                 ))}
               </div>
@@ -503,7 +503,7 @@ export default function ChapterIVRequestForm({
                         <span className="text-sm">{file.name}</span>
                         <span className="text-xs text-slate-400">({(file.size / 1024).toFixed(0)} KB)</span>
                       </div>
-                      <Button variant="ghost" size="sm" onClick={() => removeFile(idx)} className="text-red-500 h-7">
+                      <Button variant="ghost" size="sm" onClick={() => removeFile(idx)} className="text-red-500">
                         Supprimer
                       </Button>
                     </div>

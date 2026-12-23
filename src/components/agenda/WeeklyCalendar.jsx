@@ -1,11 +1,11 @@
 import React, { useMemo } from "react";
-import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Plus, User, MoreHorizontal, Users } from "lucide-react";
-import { format, addDays, setHours, startOfWeek, isToday } from "date-fns";
+import { Plus, Users } from "lucide-react";
+import { format, addDays, setHours, startOfWeek, isSameDay, isToday, isWeekend } from "date-fns";
 import { fr } from "date-fns/locale";
 import { Droppable, Draggable } from "@hello-pangea/dnd";
 import { cn } from "@/lib/utils";
+import { useIsMobile } from "@/hooks/use-mobile";
 import {
   Popover,
   PopoverContent,
@@ -19,12 +19,12 @@ const DERNIERE_HEURE = 19;
 
 const getAppointmentStyle = (type, statut) => {
   const styles = {
-    'Urgence': 'bg-red-100 text-red-900 border-red-600',
-    'Téléconsultation': 'bg-blue-100 text-blue-900 border-blue-500',
-    'Contrôle': 'bg-purple-100 text-purple-900 border-purple-500',
-    'Vaccination': 'bg-teal-100 text-teal-900 border-teal-500',
-    'Bilan': 'bg-indigo-100 text-indigo-900 border-indigo-500',
-    'Consultation': statut === 'Confirmé' ? 'bg-green-100 text-green-900 border-green-500' : 'bg-orange-100 text-orange-900 border-orange-500'
+    'Urgence': 'bg-red-600 text-white',
+    'Téléconsultation': 'bg-sky-200 text-sky-950',
+    'Contrôle': 'bg-purple-200 text-purple-950',
+    'Vaccination': 'bg-green-200 text-green-950',
+    'Bilan': 'bg-amber-200 text-amber-950',
+    'Consultation': statut === 'Confirmé' ? 'bg-blue-200 text-blue-950' : 'bg-orange-200 text-orange-950'
   };
   return styles[type] || styles['Consultation'];
 };
@@ -45,27 +45,19 @@ const AppointmentCard = ({ rdv, patientName, onEdit, onCancel, onDelete }) => {
           }
         }}
         className={cn(
-        'p-2 rounded-lg text-xs cursor-pointer transition-all duration-200 hover:shadow-lg hover:scale-105 border-l-4',
+        'relative z-10 cursor-pointer rounded-md px-2 py-1 text-sm leading-tight transition-shadow hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:px-2.5 lg:py-1.5',
         getAppointmentStyle(rdv.type_consultation, rdv.statut),
         estAnnule && 'opacity-60 line-through'
       )}>
-        <div className="flex items-center justify-between gap-3 font-medium">
-          <span>{rdv.heure_debut}{rdv.heure_fin ? ` - ${rdv.heure_fin}` : ''}</span>
-          <MoreHorizontal className="w-4 h-4 opacity-50" />
-        </div>
-        <div className="flex items-center gap-1.5 mt-1.5 font-semibold">
-          <User className="w-3 h-3 flex-shrink-0" />
-          <span className="truncate">{patientName}</span>
-        </div>
+        <span className="tabular block text-xs font-extrabold">{rdv.heure_debut}<span className="hidden xl:inline">{rdv.heure_fin ? ` - ${rdv.heure_fin}` : ''}</span></span>
+        <span className="block font-bold [overflow-wrap:anywhere]">{patientName}</span>
         {rdv.medecin_assigne && (
-          <div className="flex items-center gap-1 mt-1 text-[10px] text-blue-700">
-            <Users className="w-2.5 h-2.5" />
-            <span className="truncate">{rdv.medecin_assigne.split('@')[0]}</span>
-          </div>
+          <span className="mt-0.5 hidden items-center gap-1 text-xs xl:flex">
+            <Users className="h-4 w-4 shrink-0" />
+            <span className="[overflow-wrap:anywhere]">{rdv.medecin_assigne.split('@')[0]}</span>
+          </span>
         )}
-        {rdv.type_consultation === 'Urgence' && (
-          <div className="mt-1 text-[10px] font-bold">Urgent</div>
-        )}
+        {rdv.type_consultation === 'Urgence' && <span className="block text-xs font-extrabold">Urgent</span>}
       </div>
     </PopoverTrigger>
     <PopoverContent className="w-64" side="right" align="start">
@@ -96,6 +88,7 @@ const AppointmentCard = ({ rdv, patientName, onEdit, onCancel, onDelete }) => {
 
 export default function WeeklyCalendar({ 
   currentDate, 
+  onSelectDay,
   rendezVous, 
   patients, 
   slots,
@@ -105,11 +98,15 @@ export default function WeeklyCalendar({
   onDeleteAppointment,
 }) {
   const weekStart = startOfWeek(currentDate, { weekStartsOn: 1 });
-  const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+  const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+  // Sur téléphone, un jour à la fois, en pleine largeur : les noms restent lisibles.
+  const isPhone = useIsMobile();
+  const days = isPhone ? weekDays.filter(day => isSameDay(day, currentDate)) : weekDays;
 
   // Regroupe les rendez-vous par jour et par heure de début.
   const rdvParCase = new Map();
-  const joursAffiches = new Set(days.map(day => format(day, 'yyyy-MM-dd')));
+  const rdvParJour = new Map();
+  const joursAffiches = new Set(weekDays.map(day => format(day, 'yyyy-MM-dd')));
   let premiereHeure = PREMIERE_HEURE;
   let derniereHeure = DERNIERE_HEURE;
   rendezVous.forEach(rdv => {
@@ -121,6 +118,7 @@ export default function WeeklyCalendar({
     const cle = `${rdv.date}-${heure}`;
     if (!rdvParCase.has(cle)) rdvParCase.set(cle, []);
     rdvParCase.get(cle).push(rdv);
+    rdvParJour.set(rdv.date, (rdvParJour.get(rdv.date) || 0) + 1);
   });
   rdvParCase.forEach(liste =>
     liste.sort((a, b) => heureEnMinutes(a.heure_debut) - heureEnMinutes(b.heure_debut))
@@ -139,25 +137,51 @@ export default function WeeklyCalendar({
   );
 
   return (
-    <Card className="bg-card h-full flex flex-col">
-      {/* Container principal - pleine hauteur sur desktop/tablet, scrollable sur mobile */}
-      <div className="flex-1 overflow-auto">
-        <div className="grid grid-cols-[auto_repeat(7,minmax(100px,1fr))] min-w-[800px] md:min-w-0 h-full md:h-full">
-          {/* En-tête vide */}
-          <div className="sticky top-0 bg-card border-b p-2 md:p-3 z-10"></div>
-          
-          {/* En-têtes des jours */}
-          {days.map((day) => (
-            <div 
-              key={day.toISOString()} 
-              className={cn("sticky top-0 bg-card border-b p-2 md:p-3 z-10 text-center", isToday(day) && "bg-primary/10")}
+    <div className="flex h-full flex-col">
+      {isPhone && (
+        <div className="mb-2 grid shrink-0 grid-cols-7 gap-1" role="group" aria-label="Jour affiché">
+          {weekDays.map((day) => {
+            const selected = isSameDay(day, currentDate);
+            const count = rdvParJour.get(format(day, 'yyyy-MM-dd')) || 0;
+            return (
+              <button
+                key={day.toISOString()}
+                type="button"
+                aria-pressed={selected}
+                aria-label={`${format(day, 'EEEE d MMMM', { locale: fr })}, ${count} rendez-vous`}
+                onClick={() => onSelectDay(day)}
+                className={cn(
+                  'flex flex-col items-center rounded-lg bg-secondary py-1.5 text-xs font-semibold',
+                  isToday(day) && 'bg-amber-200 text-amber-950',
+                  selected && 'bg-primary text-primary-foreground'
+                )}
+              >
+                {format(day, 'EEEEEE', { locale: fr })}
+                <span className="text-lg font-extrabold leading-tight">{format(day, 'd')}</span>
+                <span className={cn('tabular', count === 0 && 'invisible')}>{count} rdv</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+      <div className="min-h-0 flex-1 overflow-auto rounded-xl border">
+        <div
+          className="grid min-h-full"
+          style={{
+            // Un week-end sans rendez-vous laisse sa place aux jours ouvrés.
+            gridTemplateColumns: `3rem ${days.map(day => (!isPhone && isWeekend(day) && !rdvParJour.get(format(day, 'yyyy-MM-dd')) ? 'minmax(0,.55fr)' : 'minmax(0,1fr)')).join(' ')}`,
+            gridTemplateRows: `${isPhone ? '' : 'auto '}repeat(${hours.length}, minmax(2.75rem, auto))`,
+          }}
+        >
+          {!isPhone && <div className="sticky top-0 z-20 border-b bg-card" />}
+
+          {!isPhone && days.map((day) => (
+            <div
+              key={day.toISOString()}
+              className={cn('sticky top-0 z-20 flex flex-wrap items-baseline justify-center gap-x-1.5 border-b bg-card px-1 py-2 text-muted-foreground', isToday(day) && 'bg-primary text-primary-foreground')}
             >
-              <div className={cn("font-semibold uppercase text-[10px] md:text-xs", isToday(day) ? 'text-primary' : 'text-muted-foreground')}>
-                {format(day, 'EEE', { locale: fr })}
-              </div>
-              <div className={cn("text-lg md:text-xl font-bold", isToday(day) ? 'text-primary' : 'text-foreground')}>
-                {format(day, 'd')}
-              </div>
+              <span className="text-sm font-bold">{format(day, 'EEE', { locale: fr })}</span>
+              <span className={cn('text-xl font-extrabold', !isToday(day) && 'text-foreground')}>{format(day, 'd')}</span>
             </div>
           ))}
 
@@ -165,7 +189,7 @@ export default function WeeklyCalendar({
           {hours.map((hour) => (
             <React.Fragment key={hour}>
               {/* Colonne des heures */}
-              <div className="p-1 md:p-2 border-r text-center bg-muted/30 font-medium text-muted-foreground text-[10px] md:text-xs sticky left-0 flex items-center justify-center">
+              <div className="tabular flex justify-center border-b border-r bg-secondary pt-1 text-sm font-bold text-sidebar-foreground">
                 {hour}h
               </div>
               
@@ -188,52 +212,51 @@ export default function WeeklyCalendar({
                         ref={provided.innerRef}
                         {...provided.droppableProps}
                         className={cn(
-                          "p-0.5 md:p-1 border-b border-r relative group",
+                          "relative border-b border-r p-1 last:border-r-0",
+                          isToday(day) && "bg-blue-50",
                           snapshot.isDraggingOver && "bg-primary/10 ring-2 ring-primary",
                           estBloquee && "bg-slate-200"
                         )}
                         title={estBloquee ? `Indisponible${medecinsBloques ? ` : ${medecinsBloques}` : ''}` : undefined}
                       >
                         {estBloquee && appointmentsInSlot.length === 0 && (
-                          <div className="absolute inset-0 flex items-center justify-center text-[10px] text-slate-600 font-semibold pointer-events-none">
+                          <div className="absolute inset-0 flex items-center justify-center overflow-hidden text-xs font-semibold text-slate-600 pointer-events-none">
                             Indisponible
                           </div>
                         )}
-                          <>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="absolute top-0 right-0 w-5 h-5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity z-10"
-                              onClick={() => onNewAppointment(dayString, `${hour}:00`)}
-                              aria-label={`Nouveau rendez-vous le ${format(day, 'd MMMM', { locale: fr })} à ${hour}h`}
-                            >
-                              <Plus className="w-3 h-3" />
-                            </Button>
+                        {/* Toute la case sert à créer un rendez-vous ; le « + » reste visible au doigt. */}
+                        <button
+                          type="button"
+                          className="absolute inset-0 flex items-end justify-center text-primary opacity-0 transition-opacity hover:bg-primary/5 hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [@media(pointer:coarse)]:opacity-40"
+                          onClick={() => onNewAppointment(dayString, `${hour}:00`)}
+                          aria-label={`Nouveau rendez-vous le ${format(day, 'd MMMM', { locale: fr })} à ${hour}h`}
+                        >
+                          {!(estBloquee && appointmentsInSlot.length === 0) && <Plus className={cn('h-4 w-4', appointmentsInSlot.length === 0 && 'mb-auto mt-auto')} />}
+                        </button>
 
-                            <div className="space-y-0.5">
-                              {appointmentsInSlot.map((rdv, index) => (
-                                <Draggable key={rdv.id} draggableId={rdv.id} index={index}>
-                                  {(provided, snapshot) => (
-                                    <div
-                                      ref={provided.innerRef}
-                                      {...provided.draggableProps}
-                                      {...provided.dragHandleProps}
-                                      style={{ ...provided.draggableProps.style }}
-                                      className={cn(snapshot.isDragging && "shadow-2xl scale-105")}
-                                    >
-                                      <AppointmentCard 
-                                        rdv={rdv} 
-                                        patientName={getRdvPatientName(rdv, patients)} 
-                                        onEdit={onEditAppointment}
-                                        onCancel={onCancelAppointment}
-                                        onDelete={onDeleteAppointment}
-                                      />
-                                    </div>
-                                  )}
-                                </Draggable>
-                              ))}
-                            </div>
-                          </>
+                        <div className={cn('space-y-1', appointmentsInSlot.length > 0 && 'pb-4')}>
+                          {appointmentsInSlot.map((rdv, index) => (
+                            <Draggable key={rdv.id} draggableId={rdv.id} index={index}>
+                              {(provided, snapshot) => (
+                                <div
+                                  ref={provided.innerRef}
+                                  {...provided.draggableProps}
+                                  {...provided.dragHandleProps}
+                                  style={{ ...provided.draggableProps.style }}
+                                  className={cn(snapshot.isDragging && "shadow-2xl")}
+                                >
+                                  <AppointmentCard 
+                                    rdv={rdv} 
+                                    patientName={getRdvPatientName(rdv, patients)} 
+                                    onEdit={onEditAppointment}
+                                    onCancel={onCancelAppointment}
+                                    onDelete={onDeleteAppointment}
+                                  />
+                                </div>
+                              )}
+                            </Draggable>
+                          ))}
+                        </div>
                         {provided.placeholder}
                       </div>
                     )}
@@ -244,6 +267,6 @@ export default function WeeklyCalendar({
           ))}
         </div>
       </div>
-    </Card>
+    </div>
   );
 }

@@ -25,10 +25,10 @@ export default function DMGSection({ dmgs, totalPatients }) {
   }, [dmgs, totalPatients]);
 
   const chartData = [
-    { name: 'DMG Actif', value: stats.actifs, fill: '#2D844F' },
-    { name: 'Expiré', value: stats.expires, fill: '#D29A10' },
-    { name: 'Suspendu', value: stats.suspendus, fill: '#CB4035' },
-    { name: 'Sans DMG', value: stats.aucun, fill: '#768A92' },
+    { name: 'DMG Actif', value: stats.actifs, fill: '#25804D' },
+    { name: 'Expiré', value: stats.expires, fill: '#C78F0A' },
+    { name: 'Suspendu', value: stats.suspendus, fill: '#CF3347' },
+    { name: 'Sans DMG', value: stats.aucun, fill: '#857A9E' },
   ].filter(d => d.value > 0);
 
   const pctActif = totalPatients > 0 ? Math.round((stats.actifs / totalPatients) * 100) : 0;
@@ -60,10 +60,10 @@ export default function DMGSection({ dmgs, totalPatients }) {
             </ResponsiveContainer>
             <div className="space-y-3">
               {[
-                { label: 'DMG Actifs', value: stats.actifs, color: '#2D844F' },
-                { label: 'Expirés', value: stats.expires, color: '#D29A10' },
-                { label: 'Suspendus', value: stats.suspendus, color: '#CB4035' },
-                { label: 'Sans DMG', value: stats.aucun, color: '#768A92' },
+                { label: 'DMG Actifs', value: stats.actifs, color: '#25804D' },
+                { label: 'Expirés', value: stats.expires, color: '#C78F0A' },
+                { label: 'Suspendus', value: stats.suspendus, color: '#CF3347' },
+                { label: 'Sans DMG', value: stats.aucun, color: '#857A9E' },
               ].map((item, i) => {
                 const pct = totalPatients > 0 ? Math.round((item.value / totalPatients) * 100) : 0;
                 return (

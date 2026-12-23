@@ -44,7 +44,7 @@ export default function PathwayDetailView({ pathway, onBack }) {
                     <div className="bg-card border rounded-lg p-3">
                       <div className="flex items-start justify-between gap-2 mb-1">
                         <div className="flex items-center gap-2">
-                          <Badge className={`text-[10px] ${config.color || 'bg-slate-100 text-slate-700'}`}>
+                          <Badge className={`text-xs ${config.color || 'bg-slate-100 text-slate-700'}`}>
                             {config.label || step.type}
                           </Badge>
                           <span className="font-medium text-sm">{step.title}</span>

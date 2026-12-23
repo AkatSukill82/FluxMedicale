@@ -8,6 +8,7 @@ import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { getPatientDisplayName, parseLocalDate } from '../../agenda/agendaUtils';
 import WidgetCard from '../WidgetCard';
+import { ClipboardList } from 'lucide-react';
 
 const URGENTES = ['URGENT', 'HIGH'];
 
@@ -35,13 +36,15 @@ export default function TasksWidget() {
   return (
     <WidgetCard
       title="Tâches de suivi"
+      icon={ClipboardList}
+      tone="vert"
       aside={tasks.length || null}
       isLoading={isLoading}
       isError={isError}
       onRetry={refetch}
       empty={tasks.length === 0 && 'Aucune tâche de suivi en cours.'}
     >
-      <ul className="divide-y">
+      <ul className="space-y-2">
         {tasks.map((task) => {
           const patient = patients.find((p) => p.id === task.patient_id);
           const echeance = parseLocalDate(task.due_date);
@@ -51,11 +54,11 @@ export default function TasksWidget() {
             <li key={task.id}>
               <Link
                 to={createPageUrl(`Patients?patient=${task.patient_id}&tab=suivi`)}
-                className="flex items-start gap-3 px-5 py-3 transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+                className="flex items-start gap-3 rounded-xl bg-white/80 px-4 py-3 transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span className="min-w-0 flex-1">
-                  <span className="block font-medium">{task.title || task.description}</span>
-                  <span className="block truncate text-sm text-muted-foreground">
+                  <span className="block break-words text-base font-bold">{task.title || task.description}</span>
+                  <span className="block break-words text-sm text-muted-foreground">
                     {getPatientDisplayName(patient) || 'Patient inconnu'}
                     {URGENTES.includes(task.priority) && ', priorité haute'}
                   </span>

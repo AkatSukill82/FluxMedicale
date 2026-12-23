@@ -24,7 +24,7 @@ export default function DashboardWidget({
               variant="ghost"
               size="icon"
               onClick={() => onRemove(widget.id)}
-              className="h-8 w-8"
+              className="h-10 w-10"
             >
               <X className="w-4 h-4" />
             </Button>

@@ -1,13 +1,16 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { AlertTriangle, FlaskConical, Syringe } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
 import { createPageUrl } from '@/utils';
 import { differenceInCalendarDays, format } from 'date-fns';
 import { getPatientDisplayName, parseLocalDate } from '../../agenda/agendaUtils';
 import WidgetCard from '../WidgetCard';
+
+const APERCU = 5;
 
 // Jours calendaires jusqu'à la prochaine dose, ou null si la date est inexploitable.
 const joursAvant = (valeur) => {
@@ -16,6 +19,7 @@ const joursAvant = (valeur) => {
 };
 
 export default function PatientAlertsWidget() {
+  const [toutAfficher, setToutAfficher] = useState(false);
   const { data: allergies = [], isLoading: loadingAllergies, isError: allergiesError, refetch: refetchAllergies } = useQuery({
     queryKey: ['active-allergies'],
     queryFn: async () => {
@@ -83,7 +87,7 @@ export default function PatientAlertsWidget() {
           ? `Résultat critique : ${criticalResults.map(r => r.name).join(', ')}`
           : 'Résultat critique à consulter',
         detail: lab.laboratory_name,
-        icon: <FlaskConical className="w-4 h-4" />,
+        icon: <FlaskConical className="h-5 w-5" />,
         date: lab.result_date
       });
     } else if (!lab.read_by) {
@@ -96,7 +100,7 @@ export default function PatientAlertsWidget() {
           ? `Résultat anormal non lu : ${abnormalResults.map(r => r.name).slice(0, 3).join(', ')}`
           : 'Résultat anormal non lu',
         detail: lab.laboratory_name,
-        icon: <FlaskConical className="w-4 h-4" />,
+        icon: <FlaskConical className="h-5 w-5" />,
         date: lab.result_date
       });
     }
@@ -114,7 +118,7 @@ export default function PatientAlertsWidget() {
         patient_id: v.patient_id,
         message: `Vaccin en retard : ${v.vaccine_name}`,
         detail: `Prévu le ${datePrevue} (${Math.abs(daysUntil)} j de retard)`,
-        icon: <Syringe className="w-4 h-4" />,
+        icon: <Syringe className="h-5 w-5" />,
         date: v.next_dose_date
       });
     } else {
@@ -125,7 +129,7 @@ export default function PatientAlertsWidget() {
         patient_id: v.patient_id,
         message: `Vaccination à planifier : ${v.vaccine_name}`,
         detail: `Prévue le ${datePrevue} (${daysUntil === 0 ? "aujourd'hui" : `dans ${daysUntil} j`})`,
-        icon: <Syringe className="w-4 h-4" />,
+        icon: <Syringe className="h-5 w-5" />,
         date: v.next_dose_date
       });
     }
@@ -140,42 +144,49 @@ export default function PatientAlertsWidget() {
       patient_id: a.patient_id,
       message: `Allergie sévère : ${a.allergen}`,
       detail: a.reaction || '',
-      icon: <AlertTriangle className="w-4 h-4" />,
+      icon: <AlertTriangle className="h-5 w-5" />,
       date: a.created_date
     });
   });
 
   // Sort by priority
   alerts.sort((a, b) => a.priority - b.priority);
-  const displayAlerts = alerts.slice(0, 8);
+  const displayAlerts = toutAfficher ? alerts : alerts.slice(0, APERCU);
   const isUrgent = (alert) => ['CRITICAL', 'LIFE_THREATENING'].includes(alert.severity);
 
   return (
     <WidgetCard
-      title="Alertes patients"
-      aside={alerts.length > displayAlerts.length ? `${displayAlerts.length} sur ${alerts.length}` : alerts.length || null}
+      title="À ne pas oublier"
+      icon={AlertTriangle}
+      tone="jaune"
+      aside={alerts.length > 0 && `${alerts.length} alerte${alerts.length > 1 ? 's' : ''}`}
       isLoading={isLoading}
       isError={isError}
       onRetry={() => { refetchAllergies(); refetchVaccinations(); refetchLabs(); }}
       empty={alerts.length === 0 && 'Aucune alerte : pas de résultat critique, de vaccin en retard ni d\'allergie sévère.'}
     >
-      <ul className="divide-y">
+      <ul className="space-y-2">
         {displayAlerts.map((alert, idx) => (
           <li key={idx}>
             <Link
               to={createPageUrl(`Patients?patient=${alert.patient_id}`)}
-              className="flex gap-3 px-5 py-3 transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+              className="flex gap-3 rounded-xl bg-white/80 px-4 py-3 transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <span className={cn('mt-0.5', isUrgent(alert) ? 'text-red-600' : 'text-muted-foreground')}>{alert.icon}</span>
+              <span className={cn('mt-0.5', isUrgent(alert) ? 'text-red-600' : 'text-amber-700')}>{alert.icon}</span>
               <span className="min-w-0">
-                <span className="block truncate font-medium">{getPatientName(alert.patient_id)}</span>
-                <span className={cn('block text-sm', isUrgent(alert) && 'text-red-700')}>{alert.message}</span>
-                {alert.detail && <span className="block truncate text-sm text-muted-foreground">{alert.detail}</span>}
+                <span className="block break-words text-base font-bold">{getPatientName(alert.patient_id)}</span>
+                <span className={cn('block break-words font-semibold', isUrgent(alert) && 'text-red-700')}>{alert.message}</span>
+                {alert.detail && <span className="block break-words text-sm text-muted-foreground">{alert.detail}</span>}
               </span>
             </Link>
           </li>
         ))}
       </ul>
+      {alerts.length > APERCU && (
+        <Button variant="outline" className="mt-3 w-full border-transparent" onClick={() => setToutAfficher(!toutAfficher)}>
+          {toutAfficher ? 'Réduire' : `Voir les ${alerts.length - APERCU} autres`}
+        </Button>
+      )}
     </WidgetCard>
   );
 }

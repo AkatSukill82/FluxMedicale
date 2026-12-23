@@ -58,7 +58,7 @@ export default function LabResultDetail({ result, consultations, isOpen, onClose
           {/* Informations générales */}
           <Card>
             <CardContent className="p-4">
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 <div>
                   <p className="text-xs text-slate-500 flex items-center gap-1">
                     <Calendar className="w-3 h-3" /> Date prélèvement

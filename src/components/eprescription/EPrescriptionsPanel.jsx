@@ -133,7 +133,7 @@ export default function EPrescriptions() {
       <IntegrationStatusBanner service="recipE" />
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <Card>
           <CardContent className="p-4 text-center">
             <p className="text-2xl font-bold text-gray-900">{stats.total}</p>

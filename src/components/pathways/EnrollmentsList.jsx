@@ -100,7 +100,7 @@ export default function EnrollmentsList({ enrollments, patients, pathways = [] }
                       <Link to={`/Patients?patient=${enrollment.patient_id}`} className="font-medium text-sm hover:underline">
                         {getPatientName(patient)}
                       </Link>
-                      <Badge className={`text-[9px] ${statusConf.color}`}>
+                      <Badge className={`text-xs ${statusConf.color}`}>
                         {statusConf.label}
                       </Badge>
                     </div>
@@ -121,7 +121,7 @@ export default function EnrollmentsList({ enrollments, patients, pathways = [] }
                   return (
                     <button
                       key={i}
-                      className={`text-[10px] px-2 py-0.5 rounded-full border transition-colors ${
+                      className={`text-xs px-2 py-0.5 rounded-full border transition-colors ${
                         s.status === 'completed' ? 'bg-green-100 text-green-700 border-green-200' :
                         isOverdue ? 'bg-red-100 text-red-700 border-red-200 animate-pulse' :
                         s.status === 'pending' ? 'bg-white text-muted-foreground border-border hover:bg-primary hover:text-primary-foreground' :
@@ -146,7 +146,7 @@ export default function EnrollmentsList({ enrollments, patients, pathways = [] }
               <div className="flex items-center justify-between gap-3 text-xs">
                 <div className="flex items-center gap-2">
                   {overdueSteps.length > 0 && (
-                    <Badge className="bg-red-100 text-red-700 text-[10px]">
+                    <Badge className="bg-red-100 text-red-700 text-xs">
                       <AlertTriangle className="w-3 h-3 mr-0.5" />
                       {overdueSteps.length} en retard
                     </Badge>

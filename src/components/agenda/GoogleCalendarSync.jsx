@@ -347,7 +347,7 @@ export default function GoogleCalendarSync({ isOpen, onClose }) {
                           <Button
                             size="sm"
                             variant="ghost"
-                            className="h-8 px-2 sm:px-3 flex-shrink-0 hover:bg-blue-100 hover:text-blue-700"
+                            className="px-2 sm:px-3 flex-shrink-0 hover:bg-blue-100 hover:text-blue-700"
                             onClick={() => syncToGoogleMutation.mutate(apt)}
                             disabled={syncEnCours}
                             aria-label="Synchroniser ce rendez-vous"

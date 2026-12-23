@@ -29,7 +29,7 @@ export default function VisualEditAgent() {
 
 		// Use different styles for hover vs selected
 		if (isSelected) {
-			overlay.style.border = '2px solid #0D5C6E';
+			overlay.style.border = '2px solid #5A3FA0';
 		} else {
 			overlay.style.border = '2px solid #95a5fc';
 			overlay.style.backgroundColor = 'rgba(99, 102, 241, 0.05)';
@@ -64,8 +64,8 @@ export default function VisualEditAgent() {
 			label.style.padding = '2px 8px';
 			label.style.fontSize = '11px';
 			label.style.fontWeight = isSelected ? '500' : '400';
-			label.style.color = isSelected ? '#ffffff' : '#0D5C6E';
-			label.style.backgroundColor = isSelected ? '#0D5C6E' : '#DBEAFE';
+			label.style.color = isSelected ? '#ffffff' : '#5A3FA0';
+			label.style.backgroundColor = isSelected ? '#5A3FA0' : '#DBEAFE';
 			label.style.borderRadius = '3px';
 			label.style.boxShadow = isSelected ? 'none' : 'none';
 			label.style.minWidth = '24px';

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { AdaptiveTable } from '@/components/ui/adaptive-table';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { 
@@ -201,7 +202,7 @@ export default function GlobalInvoicesTable({
       </CardHeader>
       <CardContent>
         <div className="overflow-x-auto">
-          <table className="w-full">
+          <AdaptiveTable className="w-full">
             <thead>
               <tr className="border-b border-slate-200">
                 <th 
@@ -320,7 +321,7 @@ export default function GlobalInvoicesTable({
                 </tr>
               ))}
             </tbody>
-          </table>
+          </AdaptiveTable>
         </div>
 
         {/* Pagination */}

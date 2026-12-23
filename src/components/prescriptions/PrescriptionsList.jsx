@@ -99,7 +99,7 @@ export default function PrescriptionsList({ prescriptions, patientsMap, onRefres
         return (
           <Card 
             key={prescription.id} 
-            className={`hover:shadow-md transition-shadow ${expiringSoon ? 'border-orange-300 bg-orange-50/50' : ''}`}
+            className={`border-transparent ${expiringSoon ? 'bg-amber-100' : 'bg-secondary'}`}
           >
             <CardContent className="p-4">
               <div className="flex items-start justify-between gap-4">
@@ -107,8 +107,8 @@ export default function PrescriptionsList({ prescriptions, patientsMap, onRefres
                   {/* Patient et date */}
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mb-2">
                     <div className="flex items-center gap-2">
-                      <User className="w-4 h-4 text-blue-600" />
-                      <span className="font-semibold">{patientName}</span>
+                      <User className="w-5 h-5 text-blue-600" />
+                      <span className="text-lg font-extrabold">{patientName}</span>
                     </div>
                     <Badge className={statusConfig.color}>
                       <StatusIcon className="w-3 h-3 mr-1" />
@@ -136,10 +136,10 @@ export default function PrescriptionsList({ prescriptions, patientsMap, onRefres
                   {/* Médicaments */}
                   <div className="flex flex-wrap gap-2">
                     {prescription.medicaments?.slice(0, 4).map((med, idx) => (
-                      <Badge key={idx} variant="outline" className="gap-1">
-                        <Pill className="w-3 h-3" />
+                      <Badge key={idx} variant="outline" className="gap-2 rounded-lg border-transparent bg-white px-3 py-1.5 text-sm font-bold">
+                        <Pill className="h-5 w-5 shrink-0 text-primary" />
                         {med.nom_produit}
-                        {med.posologie && <span className="text-muted-foreground">- {med.posologie}</span>}
+                        {med.posologie && <span className="font-medium">{med.posologie}</span>}
                       </Badge>
                     ))}
                     {prescription.medicaments?.length > 4 && (

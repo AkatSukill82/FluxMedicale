@@ -259,18 +259,18 @@ function TemplateCard({ template, onPreview, onEdit, onDuplicate, onDelete }) {
         {template.content?.motif || 'Pas de motif défini'}
       </p>
       <div className="flex gap-1 md:opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
-        <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={onPreview}>
+        <Button variant="ghost" size="sm"  onClick={onPreview}>
           <Eye className="w-3 h-3 mr-1" /> Voir
         </Button>
-        <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={onDuplicate}>
+        <Button variant="ghost" size="sm"  onClick={onDuplicate}>
           <Copy className="w-3 h-3 mr-1" /> Copier
         </Button>
         {!template.is_default && (
           <>
-            <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={onEdit} aria-label="Modifier le modèle">
+            <Button variant="ghost" size="sm"  onClick={onEdit} aria-label="Modifier le modèle">
               <Edit2 className="w-3 h-3" />
             </Button>
-            <Button variant="ghost" size="sm" className="h-7 text-xs text-red-500" onClick={onDelete} aria-label="Supprimer le modèle">
+            <Button variant="ghost" size="sm" className="text-red-500" onClick={onDelete} aria-label="Supprimer le modèle">
               <Trash2 className="w-3 h-3" />
             </Button>
           </>

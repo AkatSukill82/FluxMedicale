@@ -125,7 +125,7 @@ export default function ConditionsChecklist({
               <div key={doc.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 p-2 rounded-lg bg-blue-50 border border-blue-100 text-sm">
                 <Upload className="w-3.5 h-3.5 text-blue-500 flex-shrink-0" />
                 <span className="text-blue-900">{doc.text}</span>
-                {doc.required && <Badge className="bg-blue-600 text-[10px] px-1.5">Obligatoire</Badge>}
+                {doc.required && <Badge className="bg-blue-600 text-xs px-1.5">Obligatoire</Badge>}
               </div>
             ))}
           </div>

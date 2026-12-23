@@ -109,7 +109,7 @@ export default function SignatureRequestsList({ requests, search, isLoading, sho
                   {status.label}
                 </Badge>
                 {req.signed_at && (
-                  <span className="text-[10px] text-muted-foreground hidden md:block">
+                  <span className="text-xs text-muted-foreground hidden md:block">
                     {format(new Date(req.signed_at), 'dd/MM/yy HH:mm')}
                   </span>
                 )}

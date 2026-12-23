@@ -1,5 +1,6 @@
 import React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { AdaptiveTable } from '@/components/ui/adaptive-table';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { 
@@ -65,7 +66,7 @@ export default function ImportDashboard({ sessions, onRefresh }) {
   return (
     <div className="space-y-6">
       {/* Métriques globales */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         <Card>
           <CardContent className="p-6">
             <div className="flex items-center justify-between">
@@ -180,7 +181,7 @@ export default function ImportDashboard({ sessions, onRefresh }) {
         </CardHeader>
         <CardContent>
           <div className="overflow-x-auto">
-            <table className="w-full">
+            <AdaptiveTable className="w-full">
               <thead>
                 <tr className="border-b">
                   <th className="text-left py-2">Fichier</th>
@@ -230,7 +231,7 @@ export default function ImportDashboard({ sessions, onRefresh }) {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </AdaptiveTable>
           </div>
         </CardContent>
       </Card>

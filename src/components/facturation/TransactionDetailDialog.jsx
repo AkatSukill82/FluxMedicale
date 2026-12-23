@@ -163,7 +163,7 @@ export default function TransactionDetailDialog({ transaction, open, onOpenChang
                               {prest.code_nomenclature}
                             </code>
                             {affected && (
-                              <Badge className="bg-red-100 text-red-700 text-[10px]">
+                              <Badge className="bg-red-100 text-red-700 text-xs">
                                 <AlertTriangle className="w-2.5 h-2.5 mr-0.5" />
                                 Problème
                               </Badge>

@@ -20,12 +20,12 @@ export default function PathwayCard({ pathway, enrollmentCount, onView, onActiva
             <div className="flex items-center gap-2 mb-1">
               <h3 className="font-semibold text-sm truncate">{pathway.name}</h3>
               {pathway.is_template && (
-                <Badge variant="secondary" className="text-[9px] px-1.5">Modèle</Badge>
+                <Badge variant="secondary" className="text-xs px-1.5">Modèle</Badge>
               )}
             </div>
             <p className="text-xs text-muted-foreground line-clamp-2">{pathway.description}</p>
           </div>
-          <Badge variant="outline" className="text-[10px] flex-shrink-0">
+          <Badge variant="outline" className="text-xs flex-shrink-0">
             {category}
           </Badge>
         </div>
@@ -40,7 +40,7 @@ export default function PathwayCard({ pathway, enrollmentCount, onView, onActiva
           ).map(([type, count]) => {
             const config = STEP_TYPE_CONFIG[type] || {};
             return (
-              <Badge key={type} className={`text-[10px] ${config.color || 'bg-slate-100 text-slate-700'}`}>
+              <Badge key={type} className={`text-xs ${config.color || 'bg-slate-100 text-slate-700'}`}>
                 {count} {config.label || type}
               </Badge>
             );

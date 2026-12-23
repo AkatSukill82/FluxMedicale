@@ -142,7 +142,7 @@ export default function DiagnosisCodeSearch({ value, onChange, codeSystem = 'bot
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-4 w-4 ml-1 hover:bg-red-100"
+                className="h-10 w-10 ml-1 hover:bg-red-100"
                 onClick={() => removeCode(code)}
               >
                 <X className="w-3 h-3" />

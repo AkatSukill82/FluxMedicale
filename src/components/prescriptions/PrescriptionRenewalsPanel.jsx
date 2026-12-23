@@ -1,14 +1,12 @@
-
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { base44 } from '@/api/base44Client';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'; // Corrected @tantml to @tanstack
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import {
   Pill,
-  Clock,
   AlertTriangle,
   CheckCircle,
   XCircle,
@@ -22,6 +20,7 @@ import { checkPrescriptionSafety, confirmPrescriptionSafety, excludeSameDrugs, f
 import { usePatientSafetyData } from './usePatientSafetyData';
 import { getPatientFullName } from './prescriptionService';
 import { useCanPrescribe } from './useCanPrescribe';
+import { isMissingPrescription, isRenewalPending, renewalsQuery } from './useMedicationRequests';
 import RealTimeInteractionAlert from './RealTimeInteractionAlert';
 import {
   Dialog,
@@ -33,7 +32,12 @@ import {
 } from "@/components/ui/dialog";
 import AutomatedRenewalWorkflow from '@/components/prescriptions/AutomatedRenewalWorkflow';
 
-const PRIORITY_LABELS = { URGENT: 'Urgent', HIGH: 'Haute', NORMAL: 'Normale', LOW: 'Basse' };
+const PRIORITY_ORDER = { URGENT: 0, HIGH: 1, NORMAL: 2, LOW: 3 };
+const PRIORITY_BADGES = {
+  URGENT: { label: 'Urgent', color: 'border-transparent bg-red-600 text-white' },
+  HIGH: { label: 'Priorité haute', color: 'border-transparent bg-red-100 text-red-800' },
+  LOW: { label: 'Priorité basse', color: 'border-transparent bg-white text-slate-700' }
+};
 const RISK_LABELS = { CRITICAL: 'critique', HIGH: 'élevé', MEDIUM: 'moyen', LOW: 'faible' };
 const RECOMMENDATION_LABELS = {
   AUTO_APPROVE: 'Approbation possible',
@@ -80,10 +84,7 @@ export default function PrescriptionRenewals() {
   const safetyRef = useRef({ safety: null, dataUnavailable: true });
   const handleSafetyReady = useCallback((result) => { safetyRef.current = result; }, []);
 
-  const { data: renewalRequests = [], isLoading, isError, refetch } = useQuery({
-    queryKey: ['renewal-requests'],
-    queryFn: () => base44.entities.PrescriptionRenewalRequest.list('-requested_at')
-  });
+  const { data: renewalRequests = [], isLoading, isError, refetch } = useQuery(renewalsQuery);
 
   const { data: patients = [] } = useQuery({
     queryKey: ['patients', 'prescriptions'],
@@ -105,24 +106,15 @@ export default function PrescriptionRenewals() {
     return patient ? getPatientFullName(patient) : 'Patient inconnu';
   };
 
-  const getPriorityColor = (priority) => {
-    const colors = {
-      URGENT: 'bg-red-100 text-red-800',
-      HIGH: 'bg-orange-100 text-orange-800',
-      NORMAL: 'bg-blue-100 text-blue-800',
-      LOW: 'bg-gray-100 text-gray-800'
-    };
-    return colors[priority] || colors.NORMAL;
-  };
-
   const getRiskColor = (risk) => {
     const colors = {
-      CRITICAL: 'text-red-600 bg-red-50',
-      HIGH: 'text-orange-600 bg-orange-50',
-      MEDIUM: 'text-yellow-600 bg-yellow-50',
-      LOW: 'text-green-600 bg-green-50'
+      CRITICAL: 'bg-red-600 text-white',
+      HIGH: 'bg-red-100 text-red-800',
+      MEDIUM: 'bg-amber-100 text-amber-900',
+      LOW: 'bg-green-100 text-green-800'
     };
-    return colors[risk] || colors.LOW;
+    // Un risque non évalué ne doit pas s'afficher en vert.
+    return colors[risk] || 'bg-slate-100 text-slate-700';
   };
 
   const handleReview = (request) => {
@@ -182,240 +174,156 @@ export default function PrescriptionRenewals() {
     setShowReviewDialog(false);
   };
 
-  const pendingRequests = renewalRequests.filter(r => r.status === 'PENDING' || r.status === 'AI_REVIEWED' || r.status === 'PHYSICIAN_REVIEW');
-  // Approuvées sans ordonnance : le médecin a fermé la fenêtre ou la création a échoué
-  const isMissingPrescription = (r) => r.status === 'APPROVED' && !r.final_prescription_id;
+  // Les plus urgentes d'abord, puis la plus ancienne
+  const pendingRequests = renewalRequests.filter(isRenewalPending).sort((a, b) =>
+    (PRIORITY_ORDER[a.priority] ?? 2) - (PRIORITY_ORDER[b.priority] ?? 2)
+    || String(a.requested_at || '').localeCompare(String(b.requested_at || '')));
+  const missingPrescriptions = renewalRequests.filter(isMissingPrescription);
   const processedRequests = renewalRequests
-    .filter(r => ['APPROVED', 'DENIED', 'MODIFIED'].includes(r.status))
-    .sort((a, b) => Number(isMissingPrescription(b)) - Number(isMissingPrescription(a)));
+    .filter(r => ['APPROVED', 'DENIED', 'MODIFIED'].includes(r.status) && !isMissingPrescription(r));
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-2xl font-semibold">
-          Renouvellements d'Ordonnances
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Demandes des patients, avec contrôle des interactions et décision du médecin
-        </p>
-      </div>
+      {isLoading ? (
+        <p role="status" className="flex items-center justify-center gap-3 py-12"><Loader2 className="h-6 w-6 animate-spin" /> Chargement…</p>
+      ) : isError ? (
+        <div role="alert" className="space-y-3 rounded-3xl bg-orange-100 px-6 py-10 text-center">
+          <p>Les demandes de renouvellement n&apos;ont pas pu être chargées.</p>
+          <Button variant="outline" onClick={() => refetch()}>Réessayer</Button>
+        </div>
+      ) : (
+        <>
+          {/* Approuvées mais pas terminées : le patient n'a pas encore son ordonnance */}
+          {missingPrescriptions.length > 0 && (
+            <section className="rounded-3xl bg-red-100 p-5">
+              <h2 className="flex items-center gap-3 text-xl font-extrabold text-red-800">
+                <AlertTriangle className="h-6 w-6 shrink-0" /> Ordonnances encore à créer
+              </h2>
+              <ul className="mt-4 grid gap-3 md:grid-cols-2">
+                {missingPrescriptions.map((request) => (
+                  <li key={request.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white p-4">
+                    <div className="min-w-0">
+                      <p className="break-words text-lg font-bold">{getPatientName(request.patient_id)}</p>
+                      <p className="break-words text-sm text-muted-foreground">
+                        {(request.medications || []).map((m) => m.nom_produit).filter(Boolean).join(', ') || 'Médicament non précisé'}
+                      </p>
+                    </div>
+                    {canPrescribe && (
+                      <Button
+                        onClick={() => {
+                          setSelectedRequest(request);
+                          setShowWorkflowDialog(true);
+                        }}
+                      >
+                        <FileText /> Créer l&apos;ordonnance
+                      </Button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
-      {/* Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <Card>
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">En attente</p>
-                <p className="text-2xl font-bold text-foreground">{pendingRequests.length}</p>
-              </div>
-              <Clock className="w-8 h-8 text-orange-600" />
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">Approuvés</p>
-                <p className="text-2xl font-bold text-foreground">
-                  {renewalRequests.filter(r => r.status === 'APPROVED').length}
-                </p>
-              </div>
-              <CheckCircle className="w-8 h-8 text-green-600" />
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">Refusés</p>
-                <p className="text-2xl font-bold text-foreground">
-                  {renewalRequests.filter(r => r.status === 'DENIED').length}
-                </p>
-              </div>
-              <XCircle className="w-8 h-8 text-red-600" />
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-5">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">Jugées approuvables par l'IA</p>
-                <p className="text-2xl font-bold text-foreground">
-                  {renewalRequests.length > 0 
-                    ? Math.round((renewalRequests.filter(r => r.ai_analysis?.ai_recommendation === 'AUTO_APPROVE').length / renewalRequests.length) * 100)
-                    : 0}%
-                </p>
-              </div>
-              <Brain className="w-8 h-8 text-purple-600" />
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Demandes en attente */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <AlertTriangle className="w-5 h-5 text-orange-600" />
-            Demandes en attente de validation ({pendingRequests.length})
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {isLoading ? (
-            <div className="flex items-center justify-center py-12">
-              <Loader2 className="w-8 h-8 animate-spin text-primary" />
-            </div>
-          ) : isError ? (
-            <div className="text-center py-12 space-y-3">
-              <p>Les demandes de renouvellement n'ont pas pu être chargées.</p>
-              <Button variant="outline" onClick={() => refetch()}>Réessayer</Button>
-            </div>
-          ) : pendingRequests.length === 0 ? (
-            <div className="text-center py-12">
-              <CheckCircle className="w-12 h-12 mx-auto text-green-500 mb-3" />
-              <p className="text-muted-foreground">Aucune demande en attente</p>
-            </div>
+          {pendingRequests.length === 0 ? (
+            <p className="flex flex-col items-center gap-3 rounded-3xl bg-green-100 px-6 py-12 text-center text-lg font-bold text-green-900">
+              <CheckCircle className="h-12 w-12" /> Aucun renouvellement en attente
+            </p>
           ) : (
-            <div className="space-y-4">
-              {pendingRequests.map((request) => (
-                <Card key={request.id} className="border-2">
-                  <CardContent className="p-5">
-                    <div className="flex items-start justify-between gap-3 mb-4">
-                      <div className="flex items-start gap-4">
-                        <div className="w-12 h-12 shrink-0 bg-primary/10 rounded-full flex items-center justify-center">
-                          <Pill className="w-6 h-6 text-primary" />
-                        </div>
-                        <div>
-                          <h4 className="font-semibold text-lg">{getPatientName(request.patient_id)}</h4>
-                          <p className="text-sm text-muted-foreground">
-                            Demandé le {formatDate(request.requested_at, "dd MMM yyyy 'à' HH:mm", '(date inconnue)')}
-                          </p>
-                        </div>
+            <ul className="grid items-start gap-4 md:grid-cols-2">
+              {pendingRequests.map((request) => {
+                const priority = PRIORITY_BADGES[request.priority];
+                const ai = request.ai_analysis;
+                return (
+                  <li key={request.id} className="flex flex-col gap-4 rounded-3xl bg-orange-100 p-4 lg:p-5">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <h2 className="break-words text-xl font-extrabold">{getPatientName(request.patient_id)}</h2>
+                        <p className="text-sm text-orange-900">
+                          Demandé le {formatDate(request.requested_at, "d MMMM 'à' HH:mm", '(date inconnue)')}
+                        </p>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <Badge className={getPriorityColor(request.priority)}>
-                          Priorité : {PRIORITY_LABELS[request.priority] || 'Normale'}
-                        </Badge>
-                        {request.ai_analysis && (
-                          <Badge className={getRiskColor(request.ai_analysis.risk_level)}>
-                            Risque : {RISK_LABELS[request.ai_analysis.risk_level] || 'non évalué'}
-                          </Badge>
-                        )}
-                      </div>
+                      {priority && <Badge className={priority.color}>{priority.label}</Badge>}
                     </div>
 
-                    {/* Médicaments */}
-                    <div className="mb-4">
-                      <h5 className="font-semibold text-sm mb-2">Médicaments à renouveler:</h5>
-                      <div className="space-y-2">
-                        {(request.medications || []).map((med, idx) => (
-                          <div key={idx} className="bg-muted p-3 rounded-lg">
-                            <div className="flex items-center justify-between gap-3">
-                              <span className="font-medium">{med.nom_produit}</span>
-                              <span className="text-sm text-muted-foreground">{med.posologie_actuelle}</span>
-                            </div>
-                            {med.stock_restant && (
-                              <p className="text-xs text-muted-foreground mt-1">Stock restant: {med.stock_restant}</p>
+                    <ul className="space-y-2">
+                      {(request.medications || []).map((med, idx) => (
+                        <li key={idx} className="flex gap-3 rounded-xl bg-white p-4">
+                          <Pill className="h-7 w-7 shrink-0 text-orange-600" />
+                          <div className="min-w-0">
+                            <p className="break-words text-lg font-extrabold leading-snug">{med.nom_produit || 'Médicament non précisé'}</p>
+                            <p className="break-words">{med.posologie_actuelle || 'Posologie non précisée'}</p>
+                            {(med.duree_demandee || med.stock_restant) && (
+                              <p className="break-words text-sm text-muted-foreground">
+                                {[med.duree_demandee && `Durée demandée : ${med.duree_demandee}`, med.stock_restant && `Stock restant : ${med.stock_restant}`].filter(Boolean).join(', ')}
+                              </p>
                             )}
                           </div>
-                        ))}
-                      </div>
-                    </div>
+                        </li>
+                      ))}
+                    </ul>
 
-                    {/* Analyse IA */}
-                    {request.ai_analysis && (
-                      <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-lg mb-4">
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-3">
-                          <Brain className="w-5 h-5 text-blue-600" />
-                          <h5 className="font-semibold text-blue-900 dark:text-blue-100">Analyse IA</h5>
-                          {Number.isFinite(request.ai_analysis.confidence_level) && (
-                            <Badge variant="outline">
-                              Confiance: {Math.round(request.ai_analysis.confidence_level * 100)}%
-                            </Badge>
+                    {ai && (
+                      <div className="space-y-3 rounded-xl bg-white/60 p-4">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Brain className="h-6 w-6 text-primary" />
+                          <span className="font-bold">Avis de l&apos;IA : {RECOMMENDATION_LABELS[ai.ai_recommendation] || 'aucun'}</span>
+                          <Badge className={`border-transparent ${getRiskColor(ai.risk_level)}`}>
+                            Risque {RISK_LABELS[ai.risk_level] || 'non évalué'}
+                          </Badge>
+                          {Number.isFinite(ai.confidence_level) && (
+                            <span className="text-sm text-muted-foreground">Confiance {Math.round(ai.confidence_level > 1 ? ai.confidence_level : ai.confidence_level * 100)} %</span>
                           )}
                         </div>
 
-                        {request.ai_analysis.drug_interactions && request.ai_analysis.drug_interactions.length > 0 && (
-                          <div className="mb-3">
-                            <p className="text-sm font-medium text-orange-800 dark:text-orange-200 mb-2">
-                              Interactions médicamenteuses détectées:
-                            </p>
-                            {request.ai_analysis.drug_interactions.map((interaction, idx) => (
-                              <div key={idx} className="bg-orange-50 dark:bg-orange-900/20 p-2 rounded text-sm mb-2">
-                                <p className="font-medium">{(interaction.drugs_involved || []).join(' + ')}</p>
-                                <p className="text-xs text-muted-foreground">{interaction.description}</p>
-                                <p className="text-xs text-orange-700 dark:text-orange-300 mt-1">
-                                  <strong>Recommandation:</strong> {interaction.recommendation}
-                                </p>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-
-                        {request.ai_analysis.alternatives_suggested && request.ai_analysis.alternatives_suggested.length > 0 && (
-                          <div className="mb-3">
-                            <p className="text-sm font-medium text-blue-800 dark:text-blue-200 mb-2">
-                              Alternatives suggérées:
-                            </p>
-                            {request.ai_analysis.alternatives_suggested.map((alt, idx) => (
-                              <div key={idx} className="bg-white dark:bg-gray-800 p-2 rounded text-sm mb-2">
-                                <p className="font-medium">{alt.medication}</p>
-                                <p className="text-xs text-muted-foreground">{alt.reason}</p>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-
-                        {request.ai_analysis.red_flags && request.ai_analysis.red_flags.length > 0 && (
-                          <div className="bg-red-50 dark:bg-red-900/20 p-2 rounded mb-3">
-                            <p className="text-sm font-medium text-red-800 dark:text-red-200 mb-1">
-                              Alertes critiques:
-                            </p>
-                            <ul className="text-xs text-red-700 dark:text-red-300 list-disc list-inside">
-                              {request.ai_analysis.red_flags.map((flag, idx) => (
-                                <li key={idx}>{flag}</li>
-                              ))}
+                        {ai.red_flags?.length > 0 && (
+                          <div className="rounded-lg bg-red-100 p-3 text-red-800">
+                            <p className="font-bold">Alertes critiques</p>
+                            <ul className="list-inside list-disc text-sm">
+                              {ai.red_flags.map((flag, idx) => <li key={idx}>{flag}</li>)}
                             </ul>
                           </div>
                         )}
 
-                        <div className="text-sm">
-                          <strong>Recommandation IA:</strong>{' '}
-                          <span className={
-                            request.ai_analysis.ai_recommendation === 'AUTO_APPROVE' ? 'text-green-600' :
-                            request.ai_analysis.ai_recommendation === 'PHYSICIAN_REVIEW' ? 'text-orange-600' :
-                            'text-red-600'
-                          }>
-                            {RECOMMENDATION_LABELS[request.ai_analysis.ai_recommendation] || 'Aucune'}
-                          </span>
-                        </div>
+                        {ai.drug_interactions?.length > 0 && (
+                          <div className="space-y-2">
+                            <p className="font-bold text-orange-900">Interactions signalées</p>
+                            {ai.drug_interactions.map((interaction, idx) => (
+                              <div key={idx} className="text-sm">
+                                <p className="font-semibold">{(interaction.drugs_involved || []).join(' + ')}</p>
+                                <p>{interaction.description}</p>
+                                {interaction.recommendation && <p><strong>Conseil :</strong> {interaction.recommendation}</p>}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        {ai.alternatives_suggested?.length > 0 && (
+                          <div className="space-y-2">
+                            <p className="font-bold">Alternatives proposées</p>
+                            {ai.alternatives_suggested.map((alt, idx) => (
+                              <p key={idx} className="text-sm"><strong>{alt.medication}</strong>{alt.reason && ` : ${alt.reason}`}</p>
+                            ))}
+                          </div>
+                        )}
                       </div>
                     )}
 
-                    {/* Actions */}
-                    <div className="flex gap-2">
-                      <Button
-                        onClick={() => handleReview(request)}
-                        disabled={!canPrescribe}
-                        title={canPrescribe ? undefined : 'Réservé aux prescripteurs'}
-                        className="flex-1"
-                      >
-                        <Eye className="w-4 h-4 mr-2" />
-                        Examiner & Décider
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
+                    <Button
+                      size="lg"
+                      onClick={() => handleReview(request)}
+                      disabled={!canPrescribe}
+                      title={canPrescribe ? undefined : 'Réservé aux prescripteurs'}
+                      className="w-full"
+                    >
+                      <Eye /> Examiner et décider
+                    </Button>
+                  </li>
+                );
+              })}
+            </ul>
           )}
-        </CardContent>
-      </Card>
+        </>
+      )}
 
       {/* Dialog de révision */}
       <Dialog open={showReviewDialog} onOpenChange={setShowReviewDialog}>
@@ -518,45 +426,22 @@ export default function PrescriptionRenewals() {
 
       {/* Historique */}
       {processedRequests.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Historique récent</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-2">
-              {processedRequests.slice(0, 10).map((request) => (
-                <div key={request.id} className="flex items-center justify-between gap-3 p-3 bg-muted rounded-lg">
-                  <div>
-                    <p className="font-medium">{getPatientName(request.patient_id)}</p>
-                    <p className="text-sm text-muted-foreground">
-                      {formatDate(request.requested_at, 'dd MMM yyyy', 'Date inconnue')}
-                    </p>
-                    {isMissingPrescription(request) && (
-                      <p className="text-sm text-orange-700">Ordonnance pas encore créée</p>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {canPrescribe && isMissingPrescription(request) && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => {
-                          setSelectedRequest(request);
-                          setShowWorkflowDialog(true);
-                        }}
-                      >
-                        Créer l'ordonnance
-                      </Button>
-                    )}
-                    <Badge className={request.status === 'DENIED' ? 'bg-red-100 text-red-800' : 'bg-green-100 text-green-800'}>
-                      {request.status === 'DENIED' ? 'Refusé' : 'Approuvé'}
-                    </Badge>
-                  </div>
+        <section className="rounded-3xl bg-secondary p-5">
+          <h2 className="text-xl font-extrabold">Déjà traitées</h2>
+          <ul className="mt-4 grid gap-2 md:grid-cols-2">
+            {processedRequests.slice(0, 10).map((request) => (
+              <li key={request.id} className="flex items-center justify-between gap-3 rounded-xl bg-white px-4 py-3">
+                <div className="min-w-0">
+                  <p className="break-words font-bold">{getPatientName(request.patient_id)}</p>
+                  <p className="text-sm text-muted-foreground">{formatDate(request.requested_at, 'd MMMM yyyy', 'Date inconnue')}</p>
                 </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
+                <Badge className={request.status === 'DENIED' ? 'border-transparent bg-red-100 text-red-800' : 'border-transparent bg-green-100 text-green-800'}>
+                  {request.status === 'DENIED' ? 'Refusé' : 'Approuvé'}
+                </Badge>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
     </div>
   );

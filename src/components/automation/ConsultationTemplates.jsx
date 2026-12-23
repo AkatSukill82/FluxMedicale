@@ -224,7 +224,7 @@ export default function ConsultationTemplates({ patient, onSelectTemplate }) {
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-8 w-8"
+                          className="h-10 w-10"
                           onClick={() => openEditDialog(template)}
                         >
                           <Edit2 className="w-4 h-4" />
@@ -232,7 +232,7 @@ export default function ConsultationTemplates({ patient, onSelectTemplate }) {
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-8 w-8 text-red-500 hover:text-red-700"
+                          className="h-10 w-10 text-red-500 hover:text-red-700"
                           onClick={() => handleDeleteTemplate(template.id)}
                         >
                           <Trash2 className="w-4 h-4" />

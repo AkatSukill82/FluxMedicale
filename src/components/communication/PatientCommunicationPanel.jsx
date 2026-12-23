@@ -114,11 +114,11 @@ export default function PatientCommunicationPanel({ patient }) {
 
       <CardContent>
         {/* Quick actions */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 mb-4">
           <Button
             variant="outline"
             size="sm"
-            className="justify-start text-xs"
+            className="justify-start"
             onClick={() => handleOpenSendModal('email', 'rappel_rdv')}
             disabled={!patientEmail}
           >
@@ -128,7 +128,7 @@ export default function PatientCommunicationPanel({ patient }) {
           <Button
             variant="outline"
             size="sm"
-            className="justify-start text-xs"
+            className="justify-start"
             onClick={() => handleOpenSendModal('email', 'resultat')}
             disabled={!patientEmail}
           >
@@ -138,7 +138,7 @@ export default function PatientCommunicationPanel({ patient }) {
           <Button
             variant="outline"
             size="sm"
-            className="justify-start text-xs"
+            className="justify-start"
             onClick={() => handleOpenSendModal('email', 'prescription')}
             disabled={!patientEmail}
           >
@@ -148,7 +148,7 @@ export default function PatientCommunicationPanel({ patient }) {
           <Button
             variant="outline"
             size="sm"
-            className="justify-start text-xs"
+            className="justify-start"
             onClick={() => handleOpenSendModal('email', 'suivi')}
             disabled={!patientEmail}
           >

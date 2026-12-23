@@ -137,7 +137,7 @@ export default function SecuritePage() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 p-4 lg:p-8">
+    <div className="mx-auto max-w-7xl space-y-6 px-4 pb-6 pt-2 lg:px-8">
       {/* En-tête */}
       <div>
         <h1 className="text-2xl font-semibold">Paramètres de sécurité</h1>

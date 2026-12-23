@@ -7,7 +7,7 @@ import {
 import { Activity, Users, Pill } from 'lucide-react';
 import { differenceInYears, parseISO } from 'date-fns';
 
-const COLORS = ['#0D5C6E', '#2D844F', '#D29A10', '#CB4035', '#624579', '#977AAE', '#4295A9', '#79BD91', '#96690A', '#479C67'];
+const COLORS = ['#5A3FA0', '#25804D', '#C78F0A', '#CF3347', '#8A3A7B', '#C46FB3', '#967BDA', '#74CC93', '#8A5F06', '#41AB69'];
 
 const AGE_BRACKETS = [
   { label: '0-5', min: 0, max: 5 },
