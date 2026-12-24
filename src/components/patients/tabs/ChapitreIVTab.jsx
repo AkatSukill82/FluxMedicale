@@ -4,12 +4,9 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import {
-  Shield, Plus, Clock, CheckCircle, XCircle, AlertTriangle,
-  RefreshCw, Pill, FileText, ChevronRight, HelpCircle, 
+import { Plus, Clock, CheckCircle, XCircle, AlertTriangle,
+  RefreshCw, Pill, FileText, ChevronRight,
   RotateCcw, Loader2
 } from 'lucide-react';
 import { format, differenceInDays } from 'date-fns';
@@ -49,7 +46,6 @@ export default function ChapitreIVTab({ patient }) {
     CANCELLED: { label: t('chapter4.status.cancelled'), ...STATUS_COLORS.CANCELLED }
   };
   const queryClient = useQueryClient();
-  const [statusFilter, setStatusFilter] = useState('all');
   const [showRequestForm, setShowRequestForm] = useState(false);
   const [selectedRequest, setSelectedRequest] = useState(null);
   const [renewingRequestId, setRenewingRequestId] = useState(null);
@@ -60,19 +56,11 @@ export default function ChapitreIVTab({ patient }) {
   });
   const canEdit = usePermissions(currentUser).hasPermission(PERMISSIONS.CREATE_PRESCRIPTIONS);
 
-  // Charger toutes les demandes : les compteurs ne dépendent pas du filtre affiché
-  const { data: allRequests = [], isLoading, isError, isFetching, refetch } = useQuery({
+  const { data: allRequests = [], isLoading, isError, refetch } = useQuery({
     queryKey: ['chapter4-patient', patient?.id],
     queryFn: () => base44.entities.ChapterIVRequest.filter({ patient_id: patient.id }, '-created_date'),
     enabled: !!patient?.id
   });
-
-  const requests = allRequests.filter(r =>
-    statusFilter === 'all' ||
-    r.status === statusFilter ||
-    // « Soumises » regroupe aussi les demandes en attente de réponse
-    (statusFilter === 'SUBMITTED' && r.status === 'PENDING')
-  );
 
   const patientName = (() => {
     const n = patient?.name?.find(n => n.use === 'official') || patient?.name?.[0];
@@ -108,109 +96,31 @@ export default function ChapitreIVTab({ patient }) {
     onSettled: () => setRenewingRequestId(null)
   });
 
-  const stats = {
-    total: allRequests.length,
-    pending: allRequests.filter(r => ['SUBMITTED', 'PENDING'].includes(r.status)).length,
-    approved: allRequests.filter(r => r.status === 'APPROVED').length,
-    expiringSoon: allRequests.filter(r => {
-      if (r.status !== 'APPROVED' || !r.approval_end_date) return false;
-      const days = differenceInDays(new Date(r.approval_end_date), new Date());
-      return days > 0 && days <= 30;
-    }).length
-  };
-
   if (isLoading) {
     return (
       <div className="space-y-4">
         <Skeleton className="h-12 w-full" />
-        {[...Array(3)].map((_, i) => <Skeleton key={i} className="h-24 w-full" />)}
       </div>
     );
   }
 
   return (
-    <div className="space-y-4">
-      {/* En-tête */}
+    <section className="space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <Shield className="w-5 h-5 text-purple-600" />
-          <h2 className="text-xl font-bold">{t('chapter4.title')}</h2>
-          <Badge variant="outline">{allRequests.length}</Badge>
-        </div>
+        <h2 className="text-lg font-semibold">{t('chapter4.title')}</h2>
         {canEdit && (
-          <Button onClick={() => setShowRequestForm(true)} className="gap-2 bg-purple-600 hover:bg-purple-700">
-            <Plus className="w-4 h-4" />
-            {t('chapter4.newRequest')}
-          </Button>
+          <Button variant="outline" size="sm" onClick={() => setShowRequestForm(true)}><Plus /> {t('chapter4.newRequest')}</Button>
         )}
-      </div>
-
-      {/* Stats */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Card className="p-3 cursor-pointer hover:bg-slate-50" onClick={() => setStatusFilter('all')}>
-          <p className="text-xs text-slate-500">{t('chapter4.total')}</p>
-          <p className="text-2xl font-bold">{stats.total}</p>
-        </Card>
-        <Card className="p-3 cursor-pointer hover:bg-yellow-50" onClick={() => setStatusFilter('SUBMITTED')}>
-          <p className="text-xs text-yellow-600">{t('chapter4.pending')}</p>
-          <p className="text-2xl font-bold text-yellow-700">{stats.pending}</p>
-        </Card>
-        <Card className="p-3 cursor-pointer hover:bg-green-50" onClick={() => setStatusFilter('APPROVED')}>
-          <p className="text-xs text-green-600">{t('chapter4.approved')}</p>
-          <p className="text-2xl font-bold text-green-700">{stats.approved}</p>
-        </Card>
-        {stats.expiringSoon > 0 && (
-          <Card className="p-3 bg-orange-50 border-orange-200">
-            <p className="text-xs text-orange-600">{t('chapter4.expiringSoon')}</p>
-            <p className="text-2xl font-bold text-orange-700">{stats.expiringSoon}</p>
-          </Card>
-        )}
-      </div>
-
-      {/* Filtre */}
-      <div className="flex items-center gap-3">
-        <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="w-48">
-            <SelectValue placeholder={t('chapter4.filterByStatus')} />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">{t('chapter4.allRequests')}</SelectItem>
-            <SelectItem value="DRAFT">{t('chapter4.drafts')}</SelectItem>
-            <SelectItem value="SUBMITTED">{t('chapter4.submitted')}</SelectItem>
-            <SelectItem value="APPROVED">{t('chapter4.approved')}</SelectItem>
-            <SelectItem value="REJECTED">{t('chapter4.rejected')}</SelectItem>
-            <SelectItem value="EXPIRED">{t('chapter4.expired')}</SelectItem>
-          </SelectContent>
-        </Select>
-        <Button
-          variant="outline"
-          size="icon"
-          onClick={() => refetch()}
-          disabled={isFetching}
-          title="Actualiser"
-          aria-label="Actualiser"
-        >
-          <RefreshCw className={`w-4 h-4 ${isFetching ? 'animate-spin' : ''}`} />
-        </Button>
       </div>
 
       {/* Liste */}
       {isError ? (
-        <Card className="p-8 text-center text-red-600">Impossible de charger les demandes.</Card>
-      ) : requests.length === 0 ? (
-        <Card className="p-8 text-center">
-          <Shield className="w-12 h-12 mx-auto mb-3 text-slate-300" />
-          <p className="text-slate-500 mb-4">{t('chapter4.noRequests')}</p>
-          {canEdit && (
-            <Button onClick={() => setShowRequestForm(true)} className="gap-2 mx-auto">
-              <Plus className="w-4 h-4" />
-              {t('chapter4.createRequest')}
-            </Button>
-          )}
-        </Card>
+        <p className="text-red-600">Impossible de charger les demandes.</p>
+      ) : allRequests.length === 0 ? (
+        <p className="text-muted-foreground">{t('chapter4.noRequests')}</p>
       ) : (
-        <div className="space-y-3">
-          {requests.map(request => {
+        <div className="space-y-2.5">
+          {allRequests.map(request => {
             const statusConfig = STATUS_CONFIG[request.status] || STATUS_CONFIG.PENDING;
             const StatusIcon = statusConfig.icon;
             const approvalEndDate = request.approval_end_date ? new Date(request.approval_end_date) : null;
@@ -333,14 +243,6 @@ export default function ChapitreIVTab({ patient }) {
         </div>
       )}
 
-      {/* Info réglementaire */}
-      <Alert className="bg-blue-50 border-blue-200">
-        <HelpCircle className="w-4 h-4 text-blue-600" />
-        <AlertDescription className="text-blue-900 text-sm">
-          <strong>{t('chapter4.processingTime')}:</strong> {t('chapter4.processingTimeDesc')}
-        </AlertDescription>
-      </Alert>
-
       {/* Modal nouvelle demande */}
       {showRequestForm && (
         <ChapterIVRequestForm
@@ -362,6 +264,6 @@ export default function ChapitreIVTab({ patient }) {
           onRefresh={() => refetch()}
         />
       )}
-    </div>
+    </section>
   );
 }

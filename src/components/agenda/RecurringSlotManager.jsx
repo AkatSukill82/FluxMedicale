@@ -1,10 +1,9 @@
 import React, { useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Loader2, Plus, Trash2, Clock, Repeat } from 'lucide-react';
+import { Loader2, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { handleError } from '../utils/ErrorHandler';
 
@@ -72,18 +71,11 @@ export default function RecurringSlotManager({ onSave, onClose, praticien }) {
   };
 
   return (
-    <Card className="w-full max-w-2xl">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Repeat className="w-5 h-5" />
-          Gérer les créneaux récurrents
-        </CardTitle>
-        {praticien && <p className="text-sm text-muted-foreground">Praticien : {praticien}</p>}
-      </CardHeader>
-      <CardContent className="space-y-6">
-        {/* Formulaire d'ajout */}
-        <div className="p-4 border rounded-lg bg-slate-50">
-          <h3 className="font-semibold mb-4">Ajouter un créneau récurrent</h3>
+    <div className="space-y-5">
+        <p className="text-muted-foreground">
+          Les heures où les patients peuvent réserver, chaque semaine{praticien ? `, pour ${praticien}` : ''}.
+        </p>
+        <div className="rounded-2xl bg-secondary p-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <Label>Jour de la semaine</Label>
@@ -116,7 +108,7 @@ export default function RecurringSlotManager({ onSave, onClose, praticien }) {
               <Input type="time" value={newSlot.endTime} onChange={(e) => setNewSlot({...newSlot, endTime: e.target.value})} />
             </div>
             <div>
-              <Label>Durée par créneau (min)</Label>
+              <Label>Durée d&apos;un rendez-vous</Label>
               <Select value={newSlot.slotDuration} onValueChange={(v) => setNewSlot({...newSlot, slotDuration: v})}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -142,28 +134,22 @@ export default function RecurringSlotManager({ onSave, onClose, praticien }) {
           </div>
           <Button onClick={handleAddSlot} className="mt-4 w-full">
             <Plus className="w-4 h-4 mr-2" />
-            Ajouter ce créneau
+            Ajouter ces heures
           </Button>
         </div>
 
         {/* Liste des créneaux */}
         {slots.length > 0 && (
           <div className="space-y-2">
-            <h3 className="font-semibold">Créneaux configurés ({slots.length})</h3>
+            <h3 className="font-semibold">À enregistrer</h3>
             {slots.map(slot => {
               const day = daysOfWeek.find(d => d.value === slot.dayOfWeek);
               return (
-                <div key={slot.id} className="flex items-center justify-between gap-3 p-3 border rounded-lg bg-white">
-                  <div className="flex items-center gap-3">
-                    <Clock className="w-4 h-4 text-slate-500" />
-                    <div>
-                      <p className="font-medium">{day?.label}</p>
-                      <p className="text-sm text-slate-600">
-                        {slot.startTime} - {slot.endTime} • {slot.slotDuration} min • {TYPES_CRENEAU[slot.type]}
-                      </p>
-                    </div>
-                  </div>
-                  <Button variant="ghost" size="icon" onClick={() => handleRemoveSlot(slot.id)} aria-label="Retirer ce créneau">
+                <div key={slot.id} className="flex items-center justify-between gap-3 rounded-2xl border px-4 py-2">
+                  <p className="tabular">
+                    <strong className="font-semibold">{day?.label}</strong> de {slot.startTime} à {slot.endTime}, {slot.slotDuration} min, {TYPES_CRENEAU[slot.type].toLowerCase()}
+                  </p>
+                  <Button variant="ghost" size="icon" onClick={() => handleRemoveSlot(slot.id)} aria-label="Retirer ces heures">
                     <Trash2 className="w-4 h-4 text-red-500" />
                   </Button>
                 </div>
@@ -173,14 +159,13 @@ export default function RecurringSlotManager({ onSave, onClose, praticien }) {
         )}
 
         {/* Actions */}
-        <div className="flex justify-end gap-3 pt-4 border-t">
+        <div className="flex justify-end gap-3">
           <Button variant="outline" onClick={onClose} disabled={isSaving}>Annuler</Button>
           <Button onClick={handleSaveAll} disabled={slots.length === 0 || isSaving}>
             {isSaving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-            Enregistrer tous les créneaux
+            Enregistrer
           </Button>
         </div>
-      </CardContent>
-    </Card>
+    </div>
   );
 }

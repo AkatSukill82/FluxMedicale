@@ -30,7 +30,7 @@ async function requireCachedPatient(patientId) {
 /**
  * Hook to fetch patients — uses API when online, IndexedDB cache when offline.
  */
-export function useOfflinePatients(sortField = '-created_date', limit = 500) {
+export function useOfflinePatients(sortField = '-created_date', limit = 500, { enabled = true } = {}) {
   const isOnline = useOnlineStatus();
 
   return useQuery({
@@ -44,6 +44,7 @@ export function useOfflinePatients(sortField = '-created_date', limit = 500) {
       }
       return sortDesc(await getCachedPatients(), sortField.replace(/^-/, ''));
     },
+    enabled,
     // « Afficher plus » garde la liste à l'écran pendant le chargement
     placeholderData: keepPreviousData,
     meta: { isOffline: !isOnline }

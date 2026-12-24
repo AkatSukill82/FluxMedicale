@@ -1,54 +1,33 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { ChevronRight, Loader2, Plus, WifiOff } from 'lucide-react';
+import { ChevronRight, Loader2, WifiOff } from 'lucide-react';
 import { format } from 'date-fns';
 import { fr, enUS, nl } from 'date-fns/locale';
 import { useI18n } from '../../i18n/i18nContext';
-import CareGoalsPanel from '../../clinical/CareGoalsPanel';
-import ConsultationWorkflow from '../../consultation/ConsultationWorkflow';
 import ConsultationDetail from '../ConsultationDetail';
 import MedicalSummary from '../MedicalSummary';
 import PatientTasks from '../PatientTasks';
-import GrowthChart from '../GrowthChart';
-import TherapeuticGoalsPanel from '../../clinical/TherapeuticGoalsPanel';
-import PediatricGrowthCharts from '../../clinical/PediatricGrowthCharts';
-import PrescriptionRenewalPanel from '../../prescriptions/PrescriptionRenewalPanel';
 import { getDoctorLabel } from '../../prescriptions/prescriptionService';
-import { differenceInYears } from 'date-fns';
 import { useOfflineConsultations } from '../../offline/useOfflineData';
-import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
-import { usePermissions, PERMISSIONS } from '../../auth/RBACGuard';
 
-const RECENT = 5;
+const RECENT = 6;
 
 /**
+ * Ce qu'on relit avant d'examiner : consultations passées à gauche, antécédents et traitement à droite.
+ *
  * @param {object} safetyData  allergies et traitement en cours (usePatientSafetyData)
- * @param {(tab: string) => void} onOpenTab  ouvre une autre rubrique du dossier
- * @param {boolean} autoStart  ouvre aussitôt une nouvelle consultation (lien de l'agenda)
+ * @param {object} currentUser
+ * @param {() => void} onOpenHistory  ouvre les antécédents et le traitement pour les modifier
+ * @param {(consultation: object) => void} [onResume]  absent si l'utilisateur ne peut pas consulter
  */
-export default function ConsultationTab({ patient, safetyData, onOpenTab, autoStart = false, onAutoStarted }) {
+export default function ConsultationTab({ patient, safetyData, currentUser, onOpenHistory, onResume }) {
   const { t, locale } = useI18n();
   const dateLocale = locale === 'nl' ? nl : locale === 'en' ? enUS : fr;
   const [selectedConsultation, setSelectedConsultation] = useState(null);
-  const [isFormOpen, setIsFormOpen] = useState(false);
-  const [resumed, setResumed] = useState(null);
   const [showAll, setShowAll] = useState(false);
-
-  const { data: currentUser } = useQuery({
-    queryKey: ['currentUser'],
-    queryFn: () => base44.auth.me()
-  });
-  const canCreate = usePermissions(currentUser).hasPermission(PERMISSIONS.CREATE_CONSULTATIONS);
-
-  // Les droits arrivent après le premier affichage : l'ouverture attend de les connaître.
-  useEffect(() => {
-    if (!autoStart || !canCreate) return;
-    setIsFormOpen(true);
-    onAutoStarted?.();
-  }, [autoStart, canCreate, onAutoStarted]);
 
   const { data: consultations = [], isLoading, isError } = useOfflineConsultations(patient?.id);
   const visible = showAll ? consultations : consultations.slice(0, RECENT);
@@ -60,31 +39,25 @@ export default function ConsultationTab({ patient, safetyData, onOpenTab, autoSt
         patientId={patient.id}
         currentUser={currentUser}
         onBack={() => setSelectedConsultation(null)}
-        onResume={canCreate ? async (consultation) => {
+        onResume={onResume && (async (consultation) => {
           // La liste peut dater : partir de la version du dossier, complétée peut-être ailleurs.
           const [current] = await base44.entities.Consultation.filter({ id: consultation.id }).catch(() => []);
           setSelectedConsultation(null);
-          setResumed(current || consultation);
-          setIsFormOpen(true);
-        } : undefined}
+          onResume(current || consultation);
+        })}
       />
     );
   }
 
   return (
-    <div className="space-y-6">
-      {canCreate && (
-        <Button onClick={() => setIsFormOpen(true)} size="lg" className="w-full sm:w-auto">
-          <Plus /> {t('consultation.new')}
-        </Button>
-      )}
+    <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_16rem] lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="min-w-0 space-y-4 md:col-start-2 md:row-start-1">
+        <MedicalSummary patientId={patient.id} safetyData={safetyData} onOpen={onOpenHistory} />
+      </div>
 
-      <PatientTasks patientId={patient.id} currentUser={currentUser} />
-      <MedicalSummary patientId={patient.id} safetyData={safetyData} onOpen={() => onOpenTab('antecedents')} />
-
-      {/* L'historique d'abord : c'est ce qu'on relit avant d'examiner. */}
-      <section className="space-y-3">
-        <h3 className="text-xl font-bold">Consultations précédentes</h3>
+      <section className="min-w-0 space-y-2.5 md:col-start-1 md:row-start-1">
+        <PatientTasks patientId={patient.id} currentUser={currentUser} />
+        <h2 className="text-lg font-semibold">Consultations précédentes</h2>
         {isLoading ? (
           <div className="flex justify-center p-8"><Loader2 className="animate-spin" /></div>
         ) : isError ? (
@@ -99,7 +72,7 @@ export default function ConsultationTab({ patient, safetyData, onOpenTab, autoSt
               <button
                 type="button"
                 onClick={() => setSelectedConsultation(consult)}
-                className="flex w-full items-center gap-3 rounded-[inherit] p-4 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex w-full items-center gap-3 rounded-[inherit] px-4 py-3 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-2 font-semibold">
@@ -118,7 +91,7 @@ export default function ConsultationTab({ patient, safetyData, onOpenTab, autoSt
                       : t('consultation.dateUnavailable')}, {getDoctorLabel(consult.medecin_email, currentUser)}
                   </span>
                 </span>
-                <ChevronRight className="h-6 w-6 shrink-0 text-muted-foreground" />
+                <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
               </button>
             </Card>
           );
@@ -130,24 +103,6 @@ export default function ConsultationTab({ patient, safetyData, onOpenTab, autoSt
         )}
       </section>
 
-      <PrescriptionRenewalPanel patient={patient} />
-      <TherapeuticGoalsPanel patient={patient} />
-      <CareGoalsPanel patientId={patient.id} />
-
-      {patient.birthDate && differenceInYears(new Date(), new Date(patient.birthDate)) < 18 && (
-        <PediatricGrowthCharts patient={patient} />
-      )}
-      <GrowthChart patient={patient} />
-
-      <ConsultationWorkflow
-        patient={patient}
-        isOpen={isFormOpen}
-        resume={resumed}
-        onClose={() => {
-          setIsFormOpen(false);
-          setResumed(null);
-        }}
-      />
     </div>
   );
 }

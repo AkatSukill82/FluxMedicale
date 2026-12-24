@@ -199,11 +199,8 @@ export default function CabinetManager() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-2xl font-bold">Mes Cabinets</h2>
-          <p className="text-muted-foreground">Gérez vos différents lieux de pratique</p>
-        </div>
-        {canEdit && (
+        <h2 className="text-lg font-semibold">Lieux de consultation</h2>
+        {canEdit && cabinets.length > 0 && (
           <Button onClick={() => setShowDialog(true)} className="gap-2">
             <Plus className="w-4 h-4" />
             Ajouter un cabinet

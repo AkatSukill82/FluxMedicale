@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
 import { useI18n } from '../i18n/i18nContext';
 import { readEidFile } from './eidFile';
+import { isAutoReadEnabled, readInsertedCard } from './eidHelper';
 import { openPatientFromCard } from './openPatientFromCard';
 import { readCardWithWebEid } from './webEidService';
 
@@ -48,9 +49,24 @@ export function useEIDReader() {
     }
   }, [queryClient, t]);
 
-  const readEID = useCallback(async () => (confirmCardConsent(false)
-    ? run(() => readCardWithWebEid(locale), 'Web eID')
-    : { status: 'CANCELLED' }), [run, locale]);
+  const readEID = useCallback(async () => {
+    // Le programme de lecture va plus vite, donne l'adresse et n'ouvre aucune fenêtre.
+    if (isAutoReadEnabled()) {
+      setIsReading(true);
+      try {
+        const card = await readInsertedCard();
+        return await run(async () => card, 'lecteur FluxMed');
+      } catch (error) {
+        if (error.code !== 'ABSENT' && error.code !== 'REFUSE') {
+          toast.info(error.message);
+          return { status: 'ERROR', error: error.message };
+        }
+      } finally {
+        setIsReading(false);
+      }
+    }
+    return confirmCardConsent(false) ? run(() => readCardWithWebEid(locale), 'Web eID') : { status: 'CANCELLED' };
+  }, [run, locale]);
   const importEidFile = useCallback(async (file) => (confirmCardConsent(true)
     ? run(() => readEidFile(file), 'fichier .eid')
     : { status: 'CANCELLED' }), [run]);

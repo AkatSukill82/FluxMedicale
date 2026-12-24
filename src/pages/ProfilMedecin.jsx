@@ -9,33 +9,20 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import {
-  Shield,
-  Save,
-  X,
-  RefreshCw,
-  AlertTriangle,
-  Lock,
-  FileKey,
-
-  Upload,
-  CheckCircle,
-  AlertCircle,
-  ExternalLink,
-  Calendar
-} from 'lucide-react';
+import { Loader2, Lock } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { validateIBAN, validateBIC, validateEmail, validatePhone } from '../components/utils/validators';
 import AutoBackupService from '../components/backup/AutoBackupService';
 import CabinetManager from '../components/cabinet/CabinetManager';
 import LiaisonMedecinSecretaireTab from '../components/profile/LiaisonMedecinSecretaireTab';
+import AutoReadSetup from '../components/eid/AutoReadSetup';
+import PageHeader from '../components/PageHeader';
 import AccessibilitySettings from '../components/settings/AccessibilitySettings';
 import { recordAudit } from '@/lib/auditLog';
 import { getIntegration, STATUS } from '@/lib/integrationStatus';
 import { createPageUrl } from '@/utils';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 
 const FIELD_LABELS = {
   adresse_cabinet: 'adresse du cabinet',
@@ -47,17 +34,36 @@ const FIELD_LABELS = {
 
 const MAX_LOGO_SIZE = 500 * 1024;
 
+/** Les onglets, dans l'ordre où on les cherche. La clé sert aussi d'adresse (`?onglet=`). */
+const TABS = [
+  ['affichage', 'Affichage'],
+  ['profil', 'Mon profil'],
+  ['cabinet', 'Cabinet'],
+  ['facturation', 'Facturation'],
+  ['securite', 'Sécurité'],
+  ['services', 'Services reliés'],
+];
+
+const EHEALTH_SERVICES = [
+  ['myCareNet', 'MyCareNet', 'Attestations électroniques, tiers payant, assurabilité'],
+  ['recipE', 'Recip-e', 'Ordonnances électroniques'],
+  ['ehealthBox', 'eHealthBox', 'Messagerie sécurisée entre soignants'],
+  ['hub', 'Réseau santé (RSW, Vitalink)', 'Documents des autres soignants'],
+];
+
 /** État réel du connecteur : la présence d'un certificat ne l'active pas. */
 function IntegrationBadge({ service }) {
   const isLive = getIntegration(service)?.status === STATUS.LIVE;
   return (
-    <Badge className={isLive ? 'bg-green-600' : 'bg-slate-500'}>
-      {isLive ? 'Raccordé' : 'Simulé, non raccordé'}
+    <Badge className={isLive ? 'bg-green-100 text-green-800' : 'bg-secondary text-muted-foreground'}>
+      {isLive ? 'Relié' : 'Pas encore relié'}
     </Badge>
   );
 }
 
 export default function ProfilMedecinPage() {
+  const [searchParams] = useSearchParams();
+  const [tab, setTab] = useState(() => (TABS.some(([value]) => value === searchParams.get('onglet')) ? searchParams.get('onglet') : TABS[0][0]));
   const [currentUser, setCurrentUser] = useState(null);
   const [formData, setFormData] = useState(null);
   const [originalData, setOriginalData] = useState(null);
@@ -336,102 +342,39 @@ export default function ProfilMedecinPage() {
     toast.info('Modifications annulées');
   };
 
-  const handleReset = () => {
-    if (hasChanges && !confirm('Vos modifications non enregistrées seront perdues. Continuer ?')) return;
-    setErrors({});
-    loadProfile();
-    toast.info('Données rechargées depuis le serveur');
-  };
-
   const isAdmin = currentUser?.role === 'admin';
   const canEditIdentity = isAdmin;
 
   if (isLoading || !formData) {
     return (
       <div className="flex items-center justify-center h-64">
-        <RefreshCw className="w-8 h-8 animate-spin text-blue-600" />
+        <Loader2 className="h-6 w-6 animate-spin" />
       </div>
     );
   }
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 px-4 pb-6 pt-2 lg:px-8">
-      {/* En-tête */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-extrabold leading-tight md:text-3xl">Profil du médecin</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Gérez vos informations professionnelles et paramètres de facturation
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          {isAdmin && (
-            <Badge className="bg-purple-100 text-purple-800">
-              Administrateur
-            </Badge>
-          )}
-          <Badge variant="outline">
-            INAMI: {formData.numero_inami || 'Non défini'}
-          </Badge>
-        </div>
-      </div>
+    <div className="mx-auto max-w-4xl space-y-5 px-4 pb-6 pt-2 lg:px-8">
+      <PageHeader title="Paramètres" />
 
-      {/* Alerte RBAC */}
-      {!isAdmin && (
-        <Alert className="bg-blue-50 border-blue-200">
-          <Lock className="w-4 h-4 text-blue-600" />
-          <AlertDescription className="text-blue-900">
-            Les champs marqués <Lock className="inline h-3.5 w-3.5 align-[-2px]" aria-label="Champ réservé à l'administrateur" /> sont modifiables uniquement par un administrateur.
-          </AlertDescription>
-        </Alert>
-      )}
-
-      {/* Tabs */}
-      <Tabs defaultValue="identite" className="w-full">
+      <Tabs value={tab} onValueChange={setTab} className="w-full">
         <TabsList>
-          <TabsTrigger value="identite">
-            Identité
-          </TabsTrigger>
-          <TabsTrigger value="coordonnees">
-            Coordonnées
-          </TabsTrigger>
-          <TabsTrigger value="cabinets">
-            Cabinets
-          </TabsTrigger>
-          {isAdmin && (
-            <TabsTrigger value="liaisons">
-              Secrétaires
-            </TabsTrigger>
-          )}
-          <TabsTrigger value="ehealth">
-            eHealth
-          </TabsTrigger>
-          <TabsTrigger value="convention">
-            Convention
-          </TabsTrigger>
-          <TabsTrigger value="facturation">
-            Facturation
-          </TabsTrigger>
-          <TabsTrigger value="securite">
-            Sécurité
-          </TabsTrigger>
-          <TabsTrigger value="backup">
-            Sauvegarde
-          </TabsTrigger>
-          <TabsTrigger value="agenda">
-            Agenda externe
-          </TabsTrigger>
-          <TabsTrigger value="accessibilite">
-            Affichage
-          </TabsTrigger>
+          {TABS.map(([value, label]) => <TabsTrigger key={value} value={value}>{label}</TabsTrigger>)}
         </TabsList>
 
-        {/* Tab Identité */}
-        <TabsContent value="identite">
+        <TabsContent value="affichage" className="space-y-5">
+          <AccessibilitySettings />
+          <Card>
+            <CardHeader><CardTitle>Lecture automatique de la carte eID</CardTitle></CardHeader>
+            <CardContent><AutoReadSetup /></CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="profil" className="space-y-5">
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center justify-between gap-3">
-                <span>Informations d'identité</span>
+                <span>Identité</span>
                 {!canEditIdentity && (
                   <Badge variant="outline" className="text-xs">
                     <Lock className="inline h-3.5 w-3.5 align-[-2px]" aria-label="Champ réservé à l'administrateur" /> Lecture seule
@@ -440,7 +383,7 @@ export default function ProfilMedecinPage() {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <Label>Nom complet</Label>
                   <Input
@@ -448,7 +391,7 @@ export default function ProfilMedecinPage() {
                     disabled
                     className="bg-muted"
                   />
-                  <p className="text-xs text-muted-foreground mt-1">
+                  <p className="text-sm text-muted-foreground mt-1">
                     Le nom est lié à votre compte de connexion
                   </p>
                 </div>
@@ -464,11 +407,11 @@ export default function ProfilMedecinPage() {
                   {formData.numero_inami && (() => {
                     const v = inamiValidator.validate(formData.numero_inami);
                     return !v.isValid
-                      ? <p className="text-xs text-red-600 mt-1">{v.error}</p>
-                      : <p className="text-xs text-green-600 mt-1">Format valide, {inamiValidator.getCategory(formData.numero_inami)}</p>;
+                      ? <p className="text-sm text-red-700 mt-1">{v.error}</p>
+                      : <p className="text-sm text-green-700 mt-1">Format valide, {inamiValidator.getCategory(formData.numero_inami)}</p>;
                   })()}
                   {!canEditIdentity && (
-                    <p className="text-xs text-muted-foreground mt-1">
+                    <p className="text-sm text-muted-foreground mt-1">
                       Seul l'administrateur du cabinet peut le modifier : ce numéro vous identifie sur les
                       ordonnances et les attestations. Demandez-lui la correction s'il est faux.
                     </p>
@@ -499,13 +442,9 @@ export default function ProfilMedecinPage() {
               </div>
             </CardContent>
           </Card>
-        </TabsContent>
-
-        {/* Tab Coordonnées */}
-        <TabsContent value="coordonnees">
           <Card>
             <CardHeader>
-              <CardTitle>Coordonnées professionnelles</CardTitle>
+              <CardTitle>Coordonnées</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div>
@@ -518,11 +457,11 @@ export default function ProfilMedecinPage() {
                   className={errors.adresse_cabinet ? 'border-red-500' : ''}
                 />
                 {errors.adresse_cabinet && (
-                  <p className="text-xs text-red-600 mt-1">{errors.adresse_cabinet}</p>
+                  <p className="text-sm text-red-700 mt-1">{errors.adresse_cabinet}</p>
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <Label>Téléphone cabinet *</Label>
                   <Input
@@ -532,7 +471,7 @@ export default function ProfilMedecinPage() {
                     className={errors.telephone_cabinet ? 'border-red-500' : ''}
                   />
                   {errors.telephone_cabinet && (
-                    <p className="text-xs text-red-600 mt-1">{errors.telephone_cabinet}</p>
+                    <p className="text-sm text-red-700 mt-1">{errors.telephone_cabinet}</p>
                   )}
                 </div>
                 <div>
@@ -543,7 +482,7 @@ export default function ProfilMedecinPage() {
                     disabled
                     className="bg-muted"
                   />
-                  <p className="text-xs text-muted-foreground mt-1">
+                  <p className="text-sm text-muted-foreground mt-1">
                     L'email est lié à votre compte
                   </p>
                 </div>
@@ -561,230 +500,52 @@ export default function ProfilMedecinPage() {
           </Card>
         </TabsContent>
 
-        {/* Tab Cabinets */}
-        <TabsContent value="cabinets">
+        <TabsContent value="cabinet" className="space-y-8">
           <CabinetManager />
+          {isAdmin && <LiaisonMedecinSecretaireTab user={currentUser} />}
         </TabsContent>
 
-        {/* Tab Liaisons Médecin/Secrétaire */}
-        {isAdmin && (
-          <TabsContent value="liaisons">
-            <LiaisonMedecinSecretaireTab user={currentUser} />
-          </TabsContent>
-        )}
-
-        {/* Tab eHealth */}
-        <TabsContent value="ehealth">
-          <div className="space-y-6">
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <FileKey className="w-5 h-5 text-blue-600" />
-                  Certificat eHealth
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <Alert className="bg-blue-50 border-blue-200">
-                  <AlertCircle className="w-4 h-4 text-blue-600" />
-                  <AlertDescription className="text-blue-900">
-                    Le certificat eHealth est nécessaire pour les communications sécurisées avec les services belges 
-                    (MyCareNet, Recip-e, eHealthBox, etc.)
-                  </AlertDescription>
-                </Alert>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <Label>Numéro NIHII *</Label>
-                    <Input
-                      value={formData.ehealth_nihii}
-                      onChange={(e) => handleChange('ehealth_nihii', e.target.value)}
-                      placeholder="1-12345-67-890"
-                      disabled={!canEditIdentity}
-                      className={!canEditIdentity ? 'bg-muted' : ''}
-                    />
-                    <p className="text-xs text-muted-foreground mt-1">
-                      Numéro d'identification INAMI
-                    </p>
-                  </div>
-                  <div>
-                    <Label>Qualité eHealth</Label>
-                    <Select
-                      value={formData.ehealth_quality}
-                      onValueChange={(value) => handleChange('ehealth_quality', value)}
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="doctor">Médecin</SelectItem>
-                        <SelectItem value="dentist">Dentiste</SelectItem>
-                        <SelectItem value="pharmacist">Pharmacien</SelectItem>
-                        <SelectItem value="nurse">Infirmier</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-
-                <div className="border-2 border-dashed border-slate-300 rounded-lg p-6">
-                  <div className="text-center">
-                    {formData.ehealth_certificate_url ? (
-                      <div className="space-y-3">
-                        <div className="flex items-center justify-center gap-2 text-green-600">
-                          <CheckCircle className="w-8 h-8" />
-                          <span className="text-lg font-semibold">Certificat installé</span>
-                        </div>
-                        {formData.ehealth_certificate_expiry && (
-                          <p className="text-sm text-muted-foreground">
-                            Expire le: <strong>{formData.ehealth_certificate_expiry}</strong>
-                          </p>
-                        )}
-                        <Button variant="outline" size="sm" disabled>
-                          <RefreshCw className="w-4 h-4 mr-2" />
-                          Remplacer le certificat
-                        </Button>
-                      </div>
-                    ) : (
-                      <div className="space-y-3">
-                        <Upload className="w-12 h-12 mx-auto text-slate-400" />
-                        <div>
-                          <p className="font-medium text-slate-700">Importer votre certificat eHealth</p>
-                          <p className="text-sm text-muted-foreground">
-                            Pas encore possible : les services eHealth ne sont pas raccordés
-                          </p>
-                        </div>
-                        <Button variant="outline" size="sm" disabled>
-                          <Upload className="w-4 h-4 mr-2" />
-                          Choisir un fichier .p12 ou .pfx
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between gap-3 p-4 bg-muted rounded-lg">
-                  <div>
-                    <p className="font-medium">Obtenir un certificat eHealth</p>
-                    <p className="text-sm text-muted-foreground">
-                      Commandez votre certificat sur le portail eHealth
-                    </p>
-                  </div>
-                  <Button variant="outline" asChild>
-                    <a href="https://www.ehealth.fgov.be" target="_blank" rel="noopener noreferrer">
-                      <ExternalLink className="w-4 h-4 mr-2" />
-                      Portail eHealth
-                    </a>
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle>Services eHealth</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="p-4 bg-muted rounded-lg">
-                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-medium">MyCareNet</span>
-                      <IntegrationBadge service="myCareNet" />
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      eAttest, eFact, assurabilité
-                    </p>
-                  </div>
-                  <div className="p-4 bg-muted rounded-lg">
-                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-medium">Recip-e</span>
-                      <IntegrationBadge service="recipE" />
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      Prescriptions électroniques
-                    </p>
-                  </div>
-                  <div className="p-4 bg-muted rounded-lg">
-                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-medium">eHealthBox</span>
-                      <IntegrationBadge service="ehealthBox" />
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      Messagerie sécurisée
-                    </p>
-                  </div>
-                  <div className="p-4 bg-muted rounded-lg">
-                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-medium">Hub RSW/Vitalink</span>
-                      <IntegrationBadge service="hub" />
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      Accès dossiers patients
-                    </p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        </TabsContent>
-
-        {/* Tab Convention */}
-        <TabsContent value="convention">
-          <div className="space-y-6">
-            <Card>
-              <CardHeader>
-                <CardTitle>Statut conventionnement</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div>
-                  <Label>Statut de conventionnement</Label>
-                  <Select
-                    value={formData.conventionnement}
-                    onValueChange={(value) => {
-                      handleChange('conventionnement', value);
-                      handleChange('is_conventionne', value === 'conventionne');
-                    }}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="conventionne">Conventionné</SelectItem>
-                      <SelectItem value="partiellement_conventionne">Partiellement conventionné</SelectItem>
-                      <SelectItem value="non_conventionne">Non conventionné</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  <p className="text-xs text-muted-foreground mt-2">
-                    {formData.conventionnement === 'conventionne' && 
-                      "Vous appliquez les tarifs INAMI officiels pour tous les patients."}
-                    {formData.conventionnement === 'partiellement_conventionne' && 
-                      "Vous appliquez les tarifs conventionnés pour certains patients (BIM, etc.)."}
-                    {formData.conventionnement === 'non_conventionne' && 
-                      "Vous êtes libre de fixer vos honoraires au-dessus des tarifs INAMI."}
-                  </p>
-                </div>
-
-                <Alert className={formData.is_conventionne ? 'bg-blue-50 border-blue-200' : 'bg-orange-50 border-orange-200'}>
-                  <AlertCircle className={`w-4 h-4 ${formData.is_conventionne ? 'text-blue-600' : 'text-orange-600'}`} />
-                  <AlertDescription className={formData.is_conventionne ? 'text-blue-900' : 'text-orange-900'}>
-                    {formData.is_conventionne 
-                      ? "Les facturations utiliseront les tarifs conventionnés par défaut."
-                      : "Vous pourrez modifier les honoraires lors de chaque facturation."}
-                  </AlertDescription>
-                </Alert>
-              </CardContent>
-            </Card>
-          </div>
-        </TabsContent>
-
-
-
-        {/* Tab Facturation */}
-        <TabsContent value="facturation">
+        <TabsContent value="facturation" className="space-y-5">
           <Card>
             <CardHeader>
-              <CardTitle>Paramètres de facturation</CardTitle>
+              <CardTitle>Convention INAMI</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label>Votre statut</Label>
+                <Select
+                  value={formData.conventionnement}
+                  onValueChange={(value) => {
+                    handleChange('conventionnement', value);
+                    handleChange('is_conventionne', value === 'conventionne');
+                  }}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="conventionne">Conventionné</SelectItem>
+                    <SelectItem value="partiellement_conventionne">Partiellement conventionné</SelectItem>
+                    <SelectItem value="non_conventionne">Non conventionné</SelectItem>
+                  </SelectContent>
+                </Select>
+                <p className="text-sm text-muted-foreground mt-2">
+                  {formData.conventionnement === 'conventionne' && 
+                    "Vous appliquez les tarifs INAMI officiels pour tous les patients."}
+                  {formData.conventionnement === 'partiellement_conventionne' && 
+                    "Vous appliquez les tarifs conventionnés pour certains patients (BIM, etc.)."}
+                  {formData.conventionnement === 'non_conventionne' && 
+                    "Vous êtes libre de fixer vos honoraires au-dessus des tarifs INAMI."}
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Compte et logo</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <Label>IBAN</Label>
                   <Input
@@ -794,7 +555,7 @@ export default function ProfilMedecinPage() {
                     className={errors.iban ? 'border-red-500' : ''}
                   />
                   {errors.iban && (
-                    <p className="text-xs text-red-600 mt-1">{errors.iban}</p>
+                    <p className="text-sm text-red-700 mt-1">{errors.iban}</p>
                   )}
                 </div>
                 <div>
@@ -806,42 +567,9 @@ export default function ProfilMedecinPage() {
                     className={errors.bic ? 'border-red-500' : ''}
                   />
                   {errors.bic && (
-                    <p className="text-xs text-red-600 mt-1">{errors.bic}</p>
+                    <p className="text-sm text-red-700 mt-1">{errors.bic}</p>
                   )}
                 </div>
-              </div>
-
-              <div>
-                <Label>Mode de facturation par défaut</Label>
-                <Select
-                  value={formData.mode_facturation_defaut}
-                  onValueChange={(value) => handleChange('mode_facturation_defaut', value)}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="EATTEST">eAttest (Attestation électronique)</SelectItem>
-                    <SelectItem value="EFACT">eFact (Tiers payant)</SelectItem>
-                    <SelectItem value="PAPER">Papier (Exceptionnel)</SelectItem>
-                  </SelectContent>
-                </Select>
-                <p className="text-sm text-muted-foreground mt-1">
-                  Préférence enregistrée. Le mode se choisit encore à chaque facture ; eAttest et eFact sont simulés.
-                </p>
-              </div>
-
-              <div>
-                <Label>Texte personnalisé sur facture</Label>
-                <Textarea
-                  value={formData.texte_facture}
-                  onChange={(e) => handleChange('texte_facture', e.target.value)}
-                  placeholder="Conditions de paiement, etc."
-                  rows={3}
-                />
-                <p className="text-sm text-muted-foreground mt-1">
-                  Texte enregistré, mais pas encore imprimé sur les factures.
-                </p>
               </div>
 
               <div>
@@ -861,143 +589,109 @@ export default function ProfilMedecinPage() {
                   onChange={handleLogoUpload}
                   disabled={isUploadingLogo}
                 />
-                <p className="text-xs text-muted-foreground mt-1">
-                  PNG ou JPG, max 500 Ko
+                <p className="text-sm text-muted-foreground mt-1">
+                  PNG ou JPG, 500 Ko au plus
                 </p>
               </div>
             </CardContent>
           </Card>
         </TabsContent>
 
-        {/* Tab Sécurité */}
-        <TabsContent value="securite">
+        <TabsContent value="securite" className="space-y-5">
           <Card>
-            <CardHeader>
-              <CardTitle>Paramètres de sécurité</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <Alert className="bg-blue-50 border-blue-200">
-                <Shield className="w-4 h-4 text-blue-600" />
-                <AlertDescription className="text-blue-900">
-                  Gérez vos paramètres d'authentification à deux facteurs (2FA) dans la page{' '}
-                  <Link to={createPageUrl('Securite')} className="text-blue-600 underline">Sécurité</Link>
-                </AlertDescription>
-              </Alert>
+            <CardHeader><CardTitle>Connexion en deux étapes</CardTitle></CardHeader>
+            <CardContent className="flex flex-wrap items-center gap-x-4 gap-y-3">
+              <p className="min-w-0 flex-1 basis-60">
+                {mfaStatus === undefined ? 'Vérification…'
+                  : !mfaStatus ? "L'état n'a pas pu être vérifié."
+                    : mfaStatus.enrolled
+                      ? `Activée. Codes de secours restants : ${mfaStatus.remaining_backup_codes ?? 0}.`
+                      : 'Pas activée : votre mot de passe suffit pour entrer dans les dossiers.'}
+              </p>
+              <Button asChild variant={mfaStatus && !mfaStatus.enrolled ? 'default' : 'outline'}>
+                <Link to={createPageUrl('Securite')}>{mfaStatus && !mfaStatus.enrolled ? 'Activer' : 'Gérer'}</Link>
+              </Button>
+            </CardContent>
+          </Card>
+          <AutoBackupService user={currentUser} />
+        </TabsContent>
 
-              <div className="grid grid-cols-2 gap-4">
-                <div className="p-4 bg-muted rounded-lg">
-                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-medium">Authentification 2FA</span>
-                    <Badge className={mfaStatus?.enrolled ? 'bg-green-600' : mfaStatus ? 'bg-orange-600' : 'bg-slate-500'}>
-                      {mfaStatus?.enrolled
-                        ? 'Activée'
-                        : mfaStatus ? 'Désactivée' : mfaStatus === undefined ? 'Vérification...' : 'État inconnu'}
-                    </Badge>
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    Protection renforcée de votre compte
+        <TabsContent value="services" className="space-y-5">
+          <Card>
+            <CardHeader><CardTitle>Services eHealth</CardTitle></CardHeader>
+            <CardContent className="space-y-4">
+              <ul className="divide-y">
+                {EHEALTH_SERVICES.map(([service, name, purpose]) => (
+                  <li key={service} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5 first:pt-0">
+                    <div className="min-w-0 flex-1 basis-48">
+                      <p className="font-medium">{name}</p>
+                      <p className="text-sm text-muted-foreground">{purpose}</p>
+                    </div>
+                    <IntegrationBadge service={service} />
+                  </li>
+                ))}
+              </ul>
+              <p className="text-sm text-muted-foreground">
+                Pour les relier, il faudra un certificat eHealth, à demander sur le{' '}
+                <a href="https://www.ehealth.fgov.be" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">portail eHealth</a>.
+                L&apos;import du certificat n&apos;est pas encore possible dans FluxMed.
+              </p>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <Label>Numéro NIHII</Label>
+                  <Input
+                    value={formData.ehealth_nihii}
+                    onChange={(e) => handleChange('ehealth_nihii', e.target.value)}
+                    placeholder="1-12345-67-890"
+                    disabled={!canEditIdentity}
+                    className={!canEditIdentity ? 'bg-muted' : ''}
+                  />
+                  <p className="text-sm text-muted-foreground mt-1">
+                    Numéro d'identification INAMI
                   </p>
                 </div>
-                
-                <div className="p-4 bg-muted rounded-lg">
-                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-medium">Codes de secours</span>
-                    <Badge variant="outline">
-                      {mfaStatus?.enrolled ? `${mfaStatus.remaining_backup_codes ?? 0} restant(s)` : 'Aucun'}
-                    </Badge>
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    Accès d'urgence à votre compte
-                  </p>
+                <div>
+                  <Label>Qualité eHealth</Label>
+                  <Select
+                    value={formData.ehealth_quality}
+                    onValueChange={(value) => handleChange('ehealth_quality', value)}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="doctor">Médecin</SelectItem>
+                      <SelectItem value="dentist">Dentiste</SelectItem>
+                      <SelectItem value="pharmacist">Pharmacien</SelectItem>
+                      <SelectItem value="nurse">Infirmier</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
             </CardContent>
           </Card>
-        </TabsContent>
-
-        {/* Tab Backup */}
-        <TabsContent value="backup">
-          <AutoBackupService user={currentUser} />
-        </TabsContent>
-
-        {/* Tab Accessibilité */}
-        <TabsContent value="accessibilite">
-          <AccessibilitySettings />
-        </TabsContent>
-
-        {/* Tab Agenda Externe */}
-        <TabsContent value="agenda">
           <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Calendar className="w-5 h-5 text-blue-600" />
-                Agenda externe
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3 text-sm">
+            <CardHeader><CardTitle>Google Agenda</CardTitle></CardHeader>
+            <CardContent className="space-y-2">
               <p>
-                Google Agenda est le seul agenda externe relié. L'envoi est éteint par défaut : l'administrateur
-                l'active dans Utilisateurs, onglet « Services externes », puis la connexion se fait depuis la page{' '}
-                <Link to={createPageUrl('Agenda')} className="font-semibold text-primary underline">Agenda</Link>.
+                Éteint par défaut. L&apos;administrateur l&apos;active dans Utilisateurs, onglet « Services externes », puis la connexion
+                se fait depuis l&apos;<Link to={createPageUrl('Agenda')} className="underline underline-offset-2">agenda</Link>.
               </p>
-              <p>Seules la date et l'heure sont envoyées, sous le titre « Rendez-vous ».</p>
-              <p className="text-muted-foreground">Outlook, Doctolib et les flux iCal ne sont pas reliés.</p>
+              <p className="text-sm text-muted-foreground">Seules la date et l&apos;heure sont envoyées, sous le titre « Rendez-vous ».</p>
             </CardContent>
           </Card>
         </TabsContent>
       </Tabs>
 
-      {/* Boutons action */}
-      <div className="flex flex-wrap items-center justify-between gap-3 p-4 bg-muted rounded-xl border border-slate-200">
-        <div className="flex items-center gap-2">
-          {hasChanges && (
-            <Badge className="bg-orange-100 text-orange-800">
-              <AlertTriangle className="w-3 h-3 mr-1" />
-              Modifications non sauvegardées
-            </Badge>
-          )}
-        </div>
-        
-        <div className="flex flex-wrap justify-end gap-3">
-          <Button
-            variant="outline"
-            onClick={handleReset}
-            disabled={isSaving}
-          >
-            <RefreshCw className="w-4 h-4 mr-2" />
-            Réinitialiser
-          </Button>
-          
-          <Button
-            variant="outline"
-            onClick={handleCancel}
-            disabled={!hasChanges || isSaving}
-          >
-            <X className="w-4 h-4 mr-2" />
-            Annuler
-          </Button>
-          
-          <Button
-            onClick={handleSave}
-            disabled={!hasChanges || isSaving}
-            className="bg-blue-600 hover:bg-blue-700"
-          >
-            {isSaving ? (
-              <>
-                <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
-                Enregistrement...
-              </>
-            ) : (
-              <>
-                <Save className="w-4 h-4 mr-2" />
-                Enregistrer
-              </>
-            )}
+      {hasChanges && (
+        <div className="sticky bottom-2 z-10 flex flex-wrap items-center justify-end gap-3 rounded-2xl border bg-card p-3 shadow-lg">
+          <p className="mr-auto pl-1 text-sm">Modifications pas encore enregistrées</p>
+          <Button variant="outline" onClick={handleCancel} disabled={isSaving}>Annuler</Button>
+          <Button onClick={handleSave} disabled={isSaving}>
+            {isSaving && <Loader2 className="animate-spin" />} Enregistrer
           </Button>
         </div>
-      </div>
-
-
+      )}
     </div>
   );
 }

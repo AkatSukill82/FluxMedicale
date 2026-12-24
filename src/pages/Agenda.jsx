@@ -1,66 +1,77 @@
-import React, { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
-import { base44 } from "@/api/base44Client";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Button } from "@/components/ui/button";
-import { cn } from '@/lib/utils';
-import { Card, CardContent } from "@/components/ui/card";
-import { Plus, ChevronLeft, ChevronRight, Clock, Loader2, Video, Calendar, Bell, Ban, CalendarCheck } from "lucide-react";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { format, addWeeks, subWeeks, startOfWeek, endOfWeek, isSameMonth, isSameYear } from "date-fns";
-import { fr } from "date-fns/locale";
-import { motion, AnimatePresence } from "framer-motion";
-import { DragDropContext } from "@hello-pangea/dnd";
-import { toast } from "sonner";
-import { handleError, handleSuccess } from '../components/utils/ErrorHandler';
-import { useOnlineStatus } from '../components/OfflineIndicator';
-import { getCachedRendezVous, getCachedPatients } from '../components/offline/OfflineService';
-import OfflineBanner from '../components/offline/OfflineBanner';
-
-import WeeklyCalendar from "../components/agenda/WeeklyCalendar";
-import AppointmentForm from "../components/agenda/AppointmentForm";
-import RecurringSlotManager from "../components/agenda/RecurringSlotManager";
-import UnavailabilityManager from "../components/agenda/UnavailabilityManager";
-import ReminderSettings from "../components/agenda/ReminderSettings";
-import DoctorAvailabilityView from "../components/agenda/DoctorAvailabilityView";
-import AppointmentNotifications from "../components/agenda/AppointmentNotifications";
-import TeleconsultationScheduler from "../components/teleconsultation/TeleconsultationScheduler";
-import GoogleCalendarSync from "../components/agenda/GoogleCalendarSync";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import PatientRemindersSystem from '@/components/reminders/PatientRemindersSystem';
-import { usePermissions, PERMISSIONS } from '../components/auth/RBACGuard';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { addDays, addWeeks, format, isSameDay, isSameMonth, isSameYear, isToday, isWeekend, startOfWeek } from 'date-fns';
+import { fr } from 'date-fns/locale';
+import { ChevronLeft, ChevronRight, Ellipsis, Loader2, Plus } from 'lucide-react';
+import { toast } from 'sonner';
+import { base44 } from '@/api/base44Client';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
-  decrireConflits, dureeRdv, genererCreneaux, heureEnMinutes, minutesEnHeure, parseLocalDate, trouverConflits
+  DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useIsMobile } from '@/hooks/use-mobile';
+import { cn } from '@/lib/utils';
+import PatientRemindersSystem from '@/components/reminders/PatientRemindersSystem';
+import AgendaGrid from '../components/agenda/AgendaGrid';
+import AppointmentForm from '../components/agenda/AppointmentForm';
+import AppointmentNotifications from '../components/agenda/AppointmentNotifications';
+import DoctorAvailabilityView from '../components/agenda/DoctorAvailabilityView';
+import GoogleCalendarSync from '../components/agenda/GoogleCalendarSync';
+import RecurringSlotManager from '../components/agenda/RecurringSlotManager';
+import UnavailabilityManager from '../components/agenda/UnavailabilityManager';
+import {
+  decrireConflits, dureeRdv, genererCreneaux, getRdvPatientName, heureEnMinutes, minutesEnHeure, parseLocalDate, trouverConflits,
 } from '../components/agenda/agendaUtils';
+import { PERMISSIONS, usePermissions } from '../components/auth/RBACGuard';
+import OfflineBanner from '../components/offline/OfflineBanner';
+import { getCachedPatients, getCachedRendezVous } from '../components/offline/OfflineService';
+import { useOnlineStatus } from '../components/OfflineIndicator';
+import TeleconsultationScheduler from '../components/teleconsultation/TeleconsultationScheduler';
+import { handleError, handleSuccess } from '../components/utils/ErrorHandler';
 
 const TAILLE_LOT = 100;
+const CLE_VUE = 'agenda_vue';
+const HORS_AGENDA = ['Annulé', 'Report'];
 
-// Libellé de la semaine, y compris à cheval sur deux mois ou deux années.
-const libelleSemaine = (debut, fin) => {
-  if (isSameMonth(debut, fin)) return format(debut, 'MMMM yyyy', { locale: fr });
-  const formatDebut = isSameYear(debut, fin) ? 'MMMM' : 'MMMM yyyy';
-  return `${format(debut, formatDebut, { locale: fr })} - ${format(fin, 'MMMM yyyy', { locale: fr })}`;
+/** « 12 janvier 2027 », « 11 - 15 janvier 2027 » ou « 28 décembre 2026 - 1 janvier 2027 ». */
+const libellePeriode = (jours) => {
+  const debut = jours[0];
+  const fin = jours[jours.length - 1];
+  const fins = format(fin, 'd MMMM yyyy', { locale: fr });
+  if (jours.length === 1) return `${format(debut, 'EEEE', { locale: fr })} ${fins}`;
+  if (isSameMonth(debut, fin)) return `${format(debut, 'd')} - ${fins}`;
+  return `${format(debut, isSameYear(debut, fin) ? 'd MMMM' : 'd MMMM yyyy', { locale: fr })} - ${fins}`;
+};
+
+/** Réglages de l'agenda : utiles de temps en temps, donc rangés dans un menu. */
+const PANNEAUX = {
+  absences: { label: 'Mes absences', largeur: 'max-w-xl' },
+  creneaux: { label: 'Heures de consultation', largeur: 'max-w-2xl' },
+  libres: { label: 'Plages encore libres', largeur: 'max-w-3xl' },
+  rappels: { label: 'Rappels aux patients', largeur: 'max-w-4xl' },
 };
 
 export default function Agenda() {
   const queryClient = useQueryClient();
   const isOnline = useOnlineStatus();
+  const isPhone = useIsMobile();
   const [searchParams, setSearchParams] = useSearchParams();
   const dateDemandee = searchParams.get('date');
   // Lien d'un dossier : prendre rendez-vous pour ce patient à cette date.
   const patientDemande = searchParams.get('patient');
   const [currentDate, setCurrentDate] = useState(() => parseLocalDate(dateDemandee) || new Date());
-  const [showForm, setShowForm] = useState(false);
-  const [selectedSlot, setSelectedSlot] = useState(null); // { date, time, patientId }
-  const [editingAppointment, setEditingAppointment] = useState(null);
-  const [showRecurringSlots, setShowRecurringSlots] = useState(false);
-  const [showUnavailability, setShowUnavailability] = useState(false);
-  const [showReminders, setShowReminders] = useState(false);
-  const [showAvailability, setShowAvailability] = useState(false);
-  const [showTeleconsultation, setShowTeleconsultation] = useState(false);
-  const [showGoogleSync, setShowGoogleSync] = useState(false);
+  const [vueChoisie, setVueChoisie] = useState(() => localStorage.getItem(CLE_VUE) || 'semaine');
+  // Sur téléphone, un jour à la fois : les noms restent lisibles.
+  const vue = isPhone ? 'jour' : vueChoisie;
+  const [formulaire, setFormulaire] = useState(null); // { rdv } à modifier, ou { creneau } à créer
+  const [enDeplacement, setEnDeplacement] = useState(null);
+  const [panneau, setPanneau] = useState(null); // clé de PANNEAUX, 'video' ou 'google'
   const [filterPraticien, setFilterPraticien] = useState('all');
-  const [filterStatus, setFilterStatus] = useState('all');
+  const [montrerAnnules, setMontrerAnnules] = useState(false);
+  const [montrerWeekend, setMontrerWeekend] = useState(false);
 
   // Les notifications ouvrent `Agenda?date=yyyy-MM-dd`, y compris depuis l'agenda lui-même.
   useEffect(() => {
@@ -70,18 +81,21 @@ export default function Agenda() {
 
   useEffect(() => {
     if (!patientDemande) return;
-    setSelectedSlot({ date: dateDemandee, time: null, patientId: patientDemande });
-    setEditingAppointment(null);
-    setShowForm(true);
+    setFormulaire({ creneau: { date: dateDemandee, time: null, patientId: patientDemande } });
     // Retiré de l'adresse : recharger la page ne doit pas rouvrir le formulaire.
     setSearchParams(dateDemandee ? { date: dateDemandee } : {}, { replace: true });
   }, [patientDemande, dateDemandee, setSearchParams]);
 
-  const { data: currentUser } = useQuery({
-    queryKey: ['currentUser'],
-    queryFn: () => base44.auth.me()
-  });
+  useEffect(() => {
+    if (!enDeplacement) return undefined;
+    const arreter = (event) => { if (event.key === 'Escape') setEnDeplacement(null); };
+    window.addEventListener('keydown', arreter);
+    return () => window.removeEventListener('keydown', arreter);
+  }, [enDeplacement]);
+
+  const { data: currentUser } = useQuery({ queryKey: ['currentUser'], queryFn: () => base44.auth.me() });
   const canConsult = usePermissions(currentUser).hasPermission(PERMISSIONS.CREATE_CONSULTATIONS);
+  const estPraticien = ['admin', 'editor'].includes(currentUser?.role);
 
   const { data: agendaData, isLoading, isError, refetch } = useQuery({
     networkMode: 'always', // sans quoi la lecture du cache local reste en pause hors ligne
@@ -89,428 +103,260 @@ export default function Agenda() {
     queryFn: async () => {
       if (isOnline) {
         const [rendezVous, patients, users, slots] = await Promise.all([
-          base44.entities.RendezVous.list("-date"),
+          base44.entities.RendezVous.list('-date'),
           base44.entities.Patient.list(),
           base44.entities.User.list().catch(() => []),
-          base44.entities.CalendarSlot.list('-start_time').catch(() => [])
+          base44.entities.CalendarSlot.list('-start_time').catch(() => []),
         ]);
-        return { rendezVous, patients, users: users.filter(u => ['admin', 'editor'].includes(u.role)), slots };
+        return { rendezVous, patients, users: users.filter((u) => ['admin', 'editor'].includes(u.role)), slots };
       }
-      // Offline: load from cache
-      const [rendezVous, patients] = await Promise.all([
-        getCachedRendezVous(),
-        getCachedPatients()
-      ]);
+      const [rendezVous, patients] = await Promise.all([getCachedRendezVous(), getCachedPatients()]);
       return { rendezVous, patients, users: [], slots: [] };
-    }
+    },
   });
 
-  const updateAppointmentMutation = useMutation({
+  const rafraichir = () => {
+    queryClient.invalidateQueries({ queryKey: ['agendaData'] });
+    queryClient.invalidateQueries({ queryKey: ['doctor-availability'] });
+  };
+  const updateMutation = useMutation({
     mutationFn: ({ id, data }) => base44.entities.RendezVous.update(id, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['agendaData'] });
-      queryClient.invalidateQueries({ queryKey: ['doctor-availability'] });
-      handleSuccess("Rendez-vous mis à jour");
-    },
-    onError: (error) => handleError(error, "Rendez-vous")
+    onSuccess: () => { rafraichir(); handleSuccess('Rendez-vous mis à jour'); },
+    onError: (error) => handleError(error, 'Rendez-vous'),
   });
-
-  const createAppointmentMutation = useMutation({
+  const createMutation = useMutation({
     mutationFn: (data) => base44.entities.RendezVous.create(data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['agendaData'] });
-      queryClient.invalidateQueries({ queryKey: ['doctor-availability'] });
-      handleSuccess("Rendez-vous créé");
-      setShowForm(false);
-    },
-    onError: (error) => handleError(error, "Création rendez-vous")
+    onSuccess: () => { rafraichir(); handleSuccess('Rendez-vous créé'); },
+    onError: (error) => handleError(error, 'Création rendez-vous'),
   });
 
   // Le formulaire reste ouvert en cas d'échec, pour ne pas perdre la saisie.
-  const handleSaveAppointment = async (appointmentData) => {
+  const enregistrer = async (data) => {
     try {
-      if (editingAppointment) {
-        await updateAppointmentMutation.mutateAsync({ id: editingAppointment.id, data: appointmentData });
-        setShowForm(false);
-        setEditingAppointment(null);
-      } else {
-        await createAppointmentMutation.mutateAsync(appointmentData);
-      }
+      if (formulaire.rdv) await updateMutation.mutateAsync({ id: formulaire.rdv.id, data });
+      else await createMutation.mutateAsync(data);
+      setFormulaire(null);
     } catch {
       // Erreur déjà signalée par onError.
     }
   };
 
-  const handleNewAppointment = (date = null, time = null) => {
-    setSelectedSlot({ date, time });
-    setEditingAppointment(null);
-    setShowForm(true);
+  /** Demande confirmation si le rendez-vous en chevauche un autre ; vrai si on peut continuer. */
+  const accepterConflits = (rdv, question) => {
+    const conflits = decrireConflits(trouverConflits(rdv, agendaData.rendezVous, agendaData.slots), agendaData.patients);
+    return !conflits || confirm(`Ce rendez-vous chevauche : ${conflits}.\n${question}`);
   };
 
-  const handleEditAppointment = (appointment) => {
-    setEditingAppointment(appointment);
-    setSelectedSlot(null);
-    setShowForm(true);
-  };
-
-  const handleOnDragEnd = (result) => {
-    if (!result.destination || result.destination.droppableId === result.source.droppableId) return;
-
-    const { draggableId } = result;
-    const rdv = agendaData?.rendezVous.find(r => r.id === draggableId);
-
-    if (!rdv) return;
-
-    // destination.droppableId format: 'day-YYYYMMDD-HH'
-    const parts = result.destination.droppableId.split('-');
-    const dateStr = parts[1]; // YYYYMMDD
-    const time = parts[2]; // HH
-    
-    const newDate = `${dateStr.slice(0,4)}-${dateStr.slice(4,6)}-${dateStr.slice(6,8)}`;
-    // Conserve les minutes et la durée : 10h20-10h50 déposé sur 14h devient 14h20-14h50.
-    const debut = Number(time) * 60 + ((heureEnMinutes(rdv.heure_debut) ?? 0) % 60);
+  const deplacer = (rdv, date, heure) => {
+    setEnDeplacement(null);
+    if (rdv.date === date && rdv.heure_debut?.slice(0, 5) === heure) return;
+    const debut = heureEnMinutes(heure);
     const duree = dureeRdv(rdv);
     if (debut + duree >= 24 * 60) {
       toast.error('Le rendez-vous doit se terminer avant minuit.');
       return;
     }
-    const data = { date: newDate, heure_debut: minutesEnHeure(debut), heure_fin: minutesEnHeure(debut + duree) };
-
-    const conflits = decrireConflits(
-      trouverConflits({ ...rdv, ...data }, agendaData.rendezVous, agendaData.slots),
-      agendaData.patients
-    );
-    if (conflits && !confirm(`Ce rendez-vous chevauche : ${conflits}.\nLe déplacer quand même ?`)) return;
-
-    updateAppointmentMutation.mutate({ id: rdv.id, data });
+    const data = { date, heure_debut: heure, heure_fin: minutesEnHeure(debut + duree) };
+    if (accepterConflits({ ...rdv, ...data }, 'Le déplacer quand même ?')) updateMutation.mutate({ id: rdv.id, data });
   };
 
-  // Praticien dont on gère les créneaux : celui du filtre, sinon l'utilisateur connecté.
+  // Un rendez-vous n'est jamais supprimé : annulé, il libère la plage et reste consultable.
+  const annuler = (rdv) => {
+    if (confirm("Annuler ce rendez-vous ? La plage est libérée. Le patient n'est pas prévenu.")) {
+      updateMutation.mutate({ id: rdv.id, data: { statut: 'Annulé' } });
+    }
+  };
+  const retablir = (rdv) => {
+    if (accepterConflits({ ...rdv, statut: 'Planifié' }, 'Le rétablir quand même ?')) {
+      updateMutation.mutate({ id: rdv.id, data: { statut: 'Planifié' } });
+    }
+  };
+
+  // Praticien dont on gère les heures : celui du filtre, sinon l'utilisateur connecté.
   const praticienCreneaux = filterPraticien !== 'all' ? filterPraticien : currentUser?.email;
 
-  // Lève une erreur en cas d'échec : le gestionnaire reste alors ouvert.
-  const handleSaveRecurringSlots = async (modeles, semaines) => {
+  // Lève une erreur en cas d'échec : la fenêtre reste alors ouverte.
+  const enregistrerCreneaux = async (modeles, semaines) => {
     if (!praticienCreneaux) throw new Error('Utilisateur non identifié');
-    const creneaux = genererCreneaux(modeles, {
-      semaines,
-      medecinEmail: praticienCreneaux,
-      existants: agendaData?.slots || []
-    });
+    const creneaux = genererCreneaux(modeles, { semaines, medecinEmail: praticienCreneaux, existants: agendaData?.slots || [] });
     try {
       for (let i = 0; i < creneaux.length; i += TAILLE_LOT) {
         await base44.entities.CalendarSlot.bulkCreate(creneaux.slice(i, i + TAILLE_LOT));
       }
     } finally {
-      queryClient.invalidateQueries({ queryKey: ['agendaData'] });
-      queryClient.invalidateQueries({ queryKey: ['doctor-availability'] });
+      rafraichir();
     }
     return creneaux.length;
   };
-
-  const handleSaveReminderSettings = async (settings) => {
-    localStorage.setItem('reminder_settings', JSON.stringify(settings));
-  };
-
-  const weekStart = startOfWeek(currentDate, { weekStartsOn: 1 });
-  const weekEnd = endOfWeek(currentDate, { weekStartsOn: 1 });
 
   // La liste des utilisateurs n'est lisible que par un administrateur : on complète
   // avec les praticiens déjà présents dans les rendez-vous et l'utilisateur connecté.
   const praticiens = [...(agendaData?.users || [])];
   const ajouterPraticien = (email, nom) => {
-    if (email && !praticiens.some(p => p.email === email)) praticiens.push({ email, full_name: nom || email });
+    if (email && !praticiens.some((p) => p.email === email)) praticiens.push({ email, full_name: nom || email });
   };
-  if (['admin', 'editor'].includes(currentUser?.role)) ajouterPraticien(currentUser.email, currentUser.full_name);
-  agendaData?.rendezVous.forEach(rdv => ajouterPraticien(rdv.medecin_assigne));
+  if (estPraticien) ajouterPraticien(currentUser.email, currentUser.full_name);
+  agendaData?.rendezVous.forEach((rdv) => ajouterPraticien(rdv.medecin_assigne));
 
-  const praticienParDefaut = filterPraticien !== 'all'
-    ? filterPraticien
-    : (['admin', 'editor'].includes(currentUser?.role) ? currentUser.email : '');
-
-  const filteredRendezVous = agendaData?.rendezVous.filter(rdv => {
-    const practicienMatch = filterPraticien === 'all' || rdv.medecin_assigne === filterPraticien;
-    const statusMatch = filterStatus === 'all' || (rdv.statut || 'Planifié') === filterStatus;
-    return practicienMatch && statusMatch;
-  }) || [];
-
-  const filteredSlots = (agendaData?.slots || []).filter(slot =>
-    filterPraticien === 'all' || slot.medecin_email === filterPraticien
+  const rendezVous = useMemo(() => (agendaData?.rendezVous || []).filter((rdv) =>
+    (filterPraticien === 'all' || rdv.medecin_assigne === filterPraticien) && (montrerAnnules || !HORS_AGENDA.includes(rdv.statut)),
+  ), [agendaData, filterPraticien, montrerAnnules]);
+  const slots = useMemo(
+    () => (agendaData?.slots || []).filter((slot) => filterPraticien === 'all' || slot.medecin_email === filterPraticien),
+    [agendaData, filterPraticien],
   );
 
-  // Un rendez-vous n'est jamais supprimé : annulé, il reste visible (barré, filtre
-  // « Annulé ») et libère la plage.
-  const handleCancelAppointment = (appointmentId) => {
-    if (confirm("Annuler ce rendez-vous ? Il reste dans l'agenda, barré, et la plage est libérée. Le patient n'est pas prévenu.")) {
-      updateAppointmentMutation.mutate({ id: appointmentId, data: { statut: 'Annulé' } });
-    }
-  };
+  const cleJour = format(currentDate, 'yyyy-MM-dd');
+  const semaine = useMemo(() => {
+    const lundi = startOfWeek(parseLocalDate(cleJour), { weekStartsOn: 1 });
+    return Array.from({ length: 7 }, (_, i) => addDays(lundi, i));
+  }, [cleJour]);
+  // Un week-end vide laisse sa place aux jours de travail.
+  const jours = useMemo(() => (vue === 'jour' ? semaine.filter((jour) => format(jour, 'yyyy-MM-dd') === cleJour) : semaine.filter((jour) =>
+    montrerWeekend || !isWeekend(jour) || isToday(jour) || rendezVous.some((rdv) => rdv.date === format(jour, 'yyyy-MM-dd')),
+  )), [vue, semaine, cleJour, montrerWeekend, rendezVous]);
 
-  const handleRestoreAppointment = (rdv) => {
-    const conflits = decrireConflits(
-      trouverConflits({ ...rdv, statut: 'Planifié' }, agendaData.rendezVous, agendaData.slots),
-      agendaData.patients
-    );
-    if (conflits && !confirm(`Ce rendez-vous chevauche : ${conflits}.\nLe rétablir quand même ?`)) return;
-    updateAppointmentMutation.mutate({ id: rdv.id, data: { statut: 'Planifié' } });
+  const avancer = (sens) => setCurrentDate(vue === 'jour' ? addDays(currentDate, sens) : addWeeks(currentDate, sens));
+  const choisirVue = (choix) => {
+    setVueChoisie(choix);
+    localStorage.setItem(CLE_VUE, choix);
   };
+  const unite = vue === 'jour' ? 'Jour' : 'Semaine';
 
   return (
-    <DragDropContext onDragEnd={handleOnDragEnd}>
-      <div className="h-full flex flex-col overflow-hidden px-4 pb-3 lg:px-6">
-        <OfflineBanner />
-        <AppointmentNotifications />
-        
-        {/* Barre d'outils : elle passe à la ligne, rien n'est caché */}
-        <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 pb-3">
-          <div className="mr-auto flex flex-wrap items-baseline gap-x-3">
-            <h1 className="text-2xl font-extrabold leading-tight md:text-3xl">Agenda</h1>
-            <span className="whitespace-nowrap font-semibold text-muted-foreground">
-              {libelleSemaine(weekStart, weekEnd)}
-            </span>
-          </div>
+    <div className="flex h-full flex-col gap-3 overflow-hidden px-4 pb-3 pt-2 lg:px-6">
+      <OfflineBanner />
+      <AppointmentNotifications />
 
-          <div className="order-1 flex w-full items-center gap-2 sm:order-none sm:w-auto">
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={() => setCurrentDate(subWeeks(currentDate, 1))}
-              aria-label="Semaine précédente"
-            >
-              <ChevronLeft />
-            </Button>
-            <Button variant="outline" className="flex-1 sm:flex-none" onClick={() => setCurrentDate(new Date())}>
-              Aujourd&apos;hui
-            </Button>
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={() => setCurrentDate(addWeeks(currentDate, 1))}
-              aria-label="Semaine suivante"
-            >
-              <ChevronRight />
-            </Button>
-          </div>
+      <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <h1 className="sr-only">Agenda</h1>
+        <div className="mr-auto flex items-center gap-1">
+          <Button variant="ghost" size="icon" className="-ml-2" onClick={() => avancer(-1)} aria-label={`${unite} précédent${vue === 'jour' ? '' : 'e'}`}><ChevronLeft /></Button>
+          <p className="text-xl font-semibold first-letter:uppercase sm:text-2xl" aria-live="polite">
+            {isPhone ? format(currentDate, 'MMMM yyyy', { locale: fr }) : libellePeriode(jours)}
+          </p>
+          <Button variant="ghost" size="icon" onClick={() => avancer(1)} aria-label={`${unite} suivant${vue === 'jour' ? '' : 'e'}`}><ChevronRight /></Button>
+          {!jours.some(isToday) && <Button variant="outline" size="sm" onClick={() => setCurrentDate(new Date())}>Aujourd&apos;hui</Button>}
+        </div>
 
-          <Button onClick={() => handleNewAppointment()} aria-label="Nouveau rendez-vous">
-            <Plus /> RDV
-          </Button>
-
-          <div className="order-2 grid w-full grid-cols-6 gap-1 md:w-auto md:flex md:flex-1">
-            {[
-              { label: 'Créneaux', title: 'Créneaux récurrents', icon: Clock, onClick: () => setShowRecurringSlots(true) },
-              { label: 'Dispos', title: 'Disponibilités', icon: CalendarCheck, pressed: showAvailability, onClick: () => setShowAvailability(!showAvailability) },
-              { label: 'Absences', title: 'Indisponibilités', icon: Ban, pressed: showUnavailability, onClick: () => setShowUnavailability(!showUnavailability) },
-              { label: 'Rappels', title: 'Rappels patients', icon: Bell, onClick: () => setShowReminders(true) },
-              { label: 'Google', title: 'Google Calendar', icon: Calendar, onClick: () => setShowGoogleSync(true) },
-              { label: 'Vidéo', title: 'Planifier une téléconsultation', icon: Video, onClick: () => setShowTeleconsultation(true) },
-            ].map(({ label, title, icon: Icon, pressed, onClick }) => (
+        {!isPhone && (
+          <div role="group" aria-label="Affichage" className="flex rounded-full bg-secondary p-1">
+            {[['jour', 'Jour'], ['semaine', 'Semaine']].map(([id, label]) => (
               <button
-                key={title}
-                type="button"
-                title={title}
-                aria-label={title}
-                aria-pressed={pressed}
-                onClick={onClick}
-                className={cn(
-                  'flex min-h-[3.25rem] flex-col items-center justify-center gap-0.5 rounded-lg bg-secondary text-[0.7rem] font-semibold text-sidebar-foreground transition-colors md:text-xs hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:w-20 xl:w-auto xl:min-h-11 xl:flex-row xl:gap-2 xl:px-3.5 xl:text-sm',
-                  pressed && 'bg-primary text-primary-foreground hover:bg-primary'
-                )}
-              >
-                <Icon className="h-5 w-5" /> {label}
-              </button>
+                key={id} type="button" aria-pressed={vue === id} onClick={() => choisirVue(id)}
+                className={cn('min-h-8 rounded-full px-4 font-medium text-muted-foreground transition-colors [@media(pointer:coarse)]:min-h-10', vue === id && 'bg-card text-foreground shadow-md')}
+              >{label}</button>
             ))}
           </div>
+        )}
+        {praticiens.length > 1 && (
+          <Select value={filterPraticien} onValueChange={setFilterPraticien}>
+            <SelectTrigger className="w-auto max-w-[14rem] rounded-full max-lg:order-last" aria-label="Agenda de"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Tout le cabinet</SelectItem>
+              {praticiens.map(({ email, full_name }) => <SelectItem key={email} value={email}>{full_name || email}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        )}
+        <Button onClick={() => setFormulaire({ creneau: { date: vue === 'jour' ? cleJour : null, time: null } })} aria-label="Nouveau rendez-vous">
+          <Plus /> <span className="lg:hidden">RDV</span><span className="max-lg:hidden">Rendez-vous</span>
+        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="icon" aria-label="Réglages de l'agenda"><Ellipsis /></Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {Object.entries(PANNEAUX).map(([id, { label }]) => <DropdownMenuItem key={id} onSelect={() => setPanneau(id)}>{label}</DropdownMenuItem>)}
+            <DropdownMenuItem onSelect={() => setPanneau('video')}>Planifier une consultation vidéo</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setPanneau('google')}>Relier Google Agenda</DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuCheckboxItem checked={montrerAnnules} onCheckedChange={setMontrerAnnules}>Montrer les rendez-vous annulés</DropdownMenuCheckboxItem>
+            {!isPhone && <DropdownMenuCheckboxItem checked={montrerWeekend} onCheckedChange={setMontrerWeekend}>Toujours montrer le week-end</DropdownMenuCheckboxItem>}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
 
-          <div className="order-3 grid w-full grid-cols-2 gap-2 lg:flex lg:w-auto">
-            <Select value={filterPraticien} onValueChange={setFilterPraticien}>
-              <SelectTrigger className="px-3 text-sm sm:px-4 sm:text-base lg:w-[13.5rem]" aria-label="Filtrer par praticien">
-                <SelectValue placeholder="Praticien" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tous les praticiens</SelectItem>
-                {praticiens.map(user => (
-                  <SelectItem key={user.email} value={user.email}>
-                    {user.full_name || user.email}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            <Select value={filterStatus} onValueChange={setFilterStatus}>
-              <SelectTrigger className="px-3 text-sm sm:px-4 sm:text-base lg:w-44" aria-label="Filtrer par statut">
-                <SelectValue placeholder="Statut" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tous les statuts</SelectItem>
-                <SelectItem value="Planifié">Planifié</SelectItem>
-                <SelectItem value="Confirmé">Confirmé</SelectItem>
-                <SelectItem value="En cours">En cours</SelectItem>
-                <SelectItem value="Terminé">Terminé</SelectItem>
-                <SelectItem value="Annulé">Annulé</SelectItem>
-                <SelectItem value="Report">Reporté</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
+      {isPhone && (
+        <div className="grid shrink-0 grid-cols-7" role="group" aria-label="Jour affiché">
+          {semaine.map((jour) => {
+            const choisi = isSameDay(jour, currentDate);
+            const nombre = rendezVous.filter((rdv) => rdv.date === format(jour, 'yyyy-MM-dd')).length;
+            return (
+              <button
+                key={jour.toISOString()} type="button" aria-pressed={choisi} onClick={() => setCurrentDate(jour)}
+                aria-label={`${format(jour, 'EEEE d MMMM', { locale: fr })}, ${nombre} rendez-vous`}
+                className="flex flex-col items-center gap-0.5 text-sm text-muted-foreground"
+              >
+                {format(jour, 'EEEEE', { locale: fr }).toUpperCase()}
+                <span className={cn(
+                  'tabular grid h-10 w-10 place-items-center rounded-full text-lg font-semibold text-foreground',
+                  isToday(jour) && 'bg-blush', choisi && 'bg-primary text-primary-foreground',
+                )}>{format(jour, 'd')}</span>
+                <span className={cn('h-1.5 w-1.5 rounded-full', nombre > 0 && 'bg-purple-400')} />
+              </button>
+            );
+          })}
         </div>
+      )}
 
-        {showUnavailability && (
-          <Card className="flex-shrink-0 mb-2 max-h-[40vh] overflow-y-auto">
-            <CardContent className="p-3">
-              <UnavailabilityManager />
-            </CardContent>
-          </Card>
-        )}
-
-        {showAvailability && (
-          <div className="flex-shrink-0 mb-2 max-h-[40vh] overflow-y-auto">
-            <DoctorAvailabilityView currentDate={currentDate} />
-          </div>
-        )}
-
-        {/* Calendrier - prend tout l'espace restant */}
-        <div className="flex-1 min-h-0 overflow-hidden md:overflow-hidden">
-              {isLoading ? (
-                <div className="flex items-center justify-center h-full w-full">
-                  <Loader2 className="w-12 h-12 animate-spin text-primary" />
-                </div>
-              ) : isError ? (
-                <div role="alert" className="flex flex-col items-center justify-center gap-3 h-full w-full text-muted-foreground">
-                  <p>Impossible de charger l'agenda.</p>
-                  <Button variant="outline" size="sm" onClick={() => refetch()}>Réessayer</Button>
-                </div>
-              ) : (
-                <WeeklyCalendar
-                  currentDate={currentDate}
-                  onSelectDay={setCurrentDate}
-                  rendezVous={filteredRendezVous}
-                  patients={agendaData?.patients || []}
-                  slots={filteredSlots}
-                  onNewAppointment={handleNewAppointment}
-                  onEditAppointment={handleEditAppointment}
-                  onCancelAppointment={handleCancelAppointment}
-                  onRestoreAppointment={handleRestoreAppointment}
-                  canConsult={canConsult}
-                />
-              )}
+      {enDeplacement && (
+        <div role="status" className="flex shrink-0 flex-wrap items-center gap-3 rounded-2xl bg-blush px-4 py-2.5">
+          <p className="flex-1">Touchez la nouvelle heure de <strong>{getRdvPatientName(enDeplacement, agendaData?.patients)}</strong>. Vous pouvez changer de semaine.</p>
+          <Button variant="outline" size="sm" onClick={() => setEnDeplacement(null)}>Ne pas déplacer</Button>
         </div>
+      )}
 
-        <AnimatePresence>
-          {showForm && (
-            <motion.div
-              initial={{ opacity: 0, y: 50 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 50 }}
-              className="fixed inset-0 bg-blue-950/60 z-50 flex items-center justify-center p-4"
-              onClick={() => setShowForm(false)}
-            >
-              <motion.div 
-                role="dialog"
-                aria-modal="true"
-                aria-label={editingAppointment ? 'Modifier le rendez-vous' : 'Nouveau rendez-vous'}
-                className="bg-card rounded-xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto"
-                onClick={(e) => e.stopPropagation()}
-                initial={{ scale: 0.95 }}
-                animate={{ scale: 1 }}
-                exit={{ scale: 0.95 }}
-              >
-                  <AppointmentForm
-                    appointment={editingAppointment}
-                    patients={agendaData?.patients || []}
-                    selectedSlot={selectedSlot}
-                    praticiens={praticiens}
-                    praticienParDefaut={praticienParDefaut}
-                    rendezVous={agendaData?.rendezVous || []}
-                    slots={agendaData?.slots || []}
-                    onSave={handleSaveAppointment}
-                    onCancel={() => {
-                      setShowForm(false);
-                      setEditingAppointment(null);
-                      setSelectedSlot(null);
-                    }}
-                  />
-              </motion.div>
-            </motion.div>
-          )}
-
-          {showRecurringSlots && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-blue-950/60 z-50 flex items-center justify-center p-4 sm:p-6"
-              onClick={() => setShowRecurringSlots(false)}
-            >
-              <motion.div 
-                className="w-full max-w-2xl max-h-[90vh] overflow-y-auto"
-                onClick={(e) => e.stopPropagation()}
-                initial={{ scale: 0.95 }}
-                animate={{ scale: 1 }}
-                exit={{ scale: 0.95 }}
-              >
-                <RecurringSlotManager 
-                  praticien={praticiens.find(p => p.email === praticienCreneaux)?.full_name || praticienCreneaux}
-                  onSave={handleSaveRecurringSlots}
-                  onClose={() => setShowRecurringSlots(false)}
-                />
-              </motion.div>
-            </motion.div>
-          )}
-
-          {showReminders && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-blue-950/60 z-50 flex items-center justify-center p-4 sm:p-6"
-              onClick={() => setShowReminders(false)}
-            >
-              <motion.div 
-                className="w-full max-w-4xl max-h-[85vh] overflow-y-auto rounded-xl border bg-card p-4 shadow-xl sm:p-6"
-                onClick={(e) => e.stopPropagation()}
-                initial={{ scale: 0.95 }}
-                animate={{ scale: 1 }}
-                exit={{ scale: 0.95 }}
-              >
-                <Tabs defaultValue="rappels">
-                  <TabsList>
-                    <TabsTrigger value="rappels">Rappels patients</TabsTrigger>
-                    <TabsTrigger value="reglages">Réglages</TabsTrigger>
-                  </TabsList>
-                  <TabsContent value="rappels">
-                    <PatientRemindersSystem />
-                  </TabsContent>
-                  <TabsContent value="reglages">
-                    <ReminderSettings
-                      onSave={handleSaveReminderSettings}
-                    />
-                  </TabsContent>
-                </Tabs>
-                <Button
-                  variant="outline"
-                  className="w-full mt-4"
-                  onClick={() => setShowReminders(false)}
-                >
-                  Fermer
-                </Button>
-              </motion.div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {showTeleconsultation && (
-          <TeleconsultationScheduler
-            isOpen={showTeleconsultation}
-            onClose={() => setShowTeleconsultation(false)}
-          />
-        )}
-
-        {showGoogleSync && (
-          <GoogleCalendarSync
-            isOpen={showGoogleSync}
-            onClose={() => setShowGoogleSync(false)}
+      <div className="min-h-0 flex-1">
+        {isLoading ? (
+          <div className="flex h-full items-center justify-center"><Loader2 className="h-10 w-10 animate-spin text-primary" /></div>
+        ) : isError ? (
+          <div role="alert" className="flex h-full flex-col items-center justify-center gap-3 text-muted-foreground">
+            <p>L&apos;agenda n&apos;a pas pu être chargé.</p>
+            <Button variant="outline" onClick={() => refetch()}>Réessayer</Button>
+          </div>
+        ) : (
+          <AgendaGrid
+            jours={jours} rendezVous={rendezVous} patients={agendaData.patients} slots={slots}
+            enDeplacement={enDeplacement} canConsult={canConsult}
+            onPick={(date, time) => setFormulaire({ creneau: { date, time } })} onMove={deplacer}
+            onSelectDay={(jour) => { setCurrentDate(jour); choisirVue('jour'); }}
+            onEdit={(rdv) => setFormulaire({ rdv })} onCancel={annuler} onRestore={retablir} onStartMove={setEnDeplacement}
           />
         )}
       </div>
-    </DragDropContext>
+
+      {formulaire && (
+        <Dialog open onOpenChange={(open) => { if (!open) setFormulaire(null); }}>
+          <DialogContent className="max-w-lg">
+            <DialogHeader><DialogTitle>{formulaire.rdv ? 'Modifier le rendez-vous' : 'Nouveau rendez-vous'}</DialogTitle></DialogHeader>
+            <AppointmentForm
+              appointment={formulaire.rdv} selectedSlot={formulaire.creneau} patients={agendaData?.patients || []}
+              praticiens={praticiens} praticienParDefaut={filterPraticien !== 'all' ? filterPraticien : estPraticien ? currentUser.email : ''}
+              rendezVous={agendaData?.rendezVous || []} slots={agendaData?.slots || []}
+              onSave={enregistrer} onCancel={() => setFormulaire(null)}
+            />
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {PANNEAUX[panneau] && (
+        <Dialog open onOpenChange={(open) => { if (!open) setPanneau(null); }}>
+          <DialogContent className={PANNEAUX[panneau].largeur}>
+            <DialogHeader><DialogTitle>{PANNEAUX[panneau].label}</DialogTitle></DialogHeader>
+            {panneau === 'absences' && <UnavailabilityManager />}
+            {panneau === 'creneaux' && (
+              <RecurringSlotManager
+                praticien={praticiens.length > 1 && (praticiens.find((p) => p.email === praticienCreneaux)?.full_name || praticienCreneaux)}
+                onSave={enregistrerCreneaux} onClose={() => setPanneau(null)}
+              />
+            )}
+            {panneau === 'libres' && <DoctorAvailabilityView currentDate={currentDate} />}
+            {panneau === 'rappels' && <PatientRemindersSystem />}
+          </DialogContent>
+        </Dialog>
+      )}
+      {panneau === 'video' && <TeleconsultationScheduler isOpen onClose={() => setPanneau(null)} />}
+      {panneau === 'google' && <GoogleCalendarSync isOpen onClose={() => setPanneau(null)} />}
+    </div>
   );
 }

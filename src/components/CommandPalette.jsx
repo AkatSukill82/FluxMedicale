@@ -13,7 +13,6 @@ import {
   CommandSeparator,
 } from '@/components/ui/command';
 import {
-  Search,
   User,
   Calendar,
   FileText,
@@ -54,6 +53,7 @@ function LectureEid({ onTerminee }) {
   return null;
 }
 
+/** Pages, actions et patients au clavier : Ctrl K. */
 export default function CommandPalette() {
   const navigate = useNavigate();
   const { t } = useI18n();
@@ -109,7 +109,7 @@ export default function CommandPalette() {
     { icon: TrendingUp, label: 'Statistiques', value: 'Statistiques', keywords: ['statistiques', 'analyses', 'rapports'] },
     { icon: Package, label: 'Stock', value: 'Stock', keywords: ['stock', 'inventaire', 'matériel'] },
     { icon: CreditCard, label: t('nav.billing'), value: 'Facturation', keywords: ['facturation', 'billing', 'mycarenet'] },
-    { icon: Settings, label: t('nav.profile'), value: 'ProfilMedecin', keywords: ['profil', 'settings', 'paramètres'] },
+    { icon: Settings, label: t('nav.profile'), value: 'ProfilMedecin', keywords: ['profil', 'settings', 'paramètres', 'taille', 'lettres', 'affichage'] },
     { icon: Shield, label: t('nav.security'), value: 'Securite', keywords: ['sécurité', 'mfa', '2fa'] },
     { icon: FileText, label: 'Documentation', value: 'Documentation', keywords: ['documentation', 'aide', 'help'] },
   ].filter(page => peutOuvrir(page.value));
@@ -170,19 +170,6 @@ export default function CommandPalette() {
 
   return (
     <>
-      {/* Global search trigger button */}
-      <button
-        onClick={() => setOpen(true)}
-        aria-keyshortcuts="Control+K Meta+K"
-        className="flex h-12 min-w-0 flex-1 items-center gap-3 rounded-full border-0 bg-secondary px-5 text-base text-muted-foreground transition-colors hover:border-blue-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:max-w-md"
-      >
-        <Search className="h-4 w-4 shrink-0" />
-        <span className="truncate">Patient, page ou action</span>
-        <kbd className="pointer-events-none ml-auto hidden shrink-0 rounded-full border bg-card px-2.5 py-0.5 text-xs lg:block">
-          Ctrl K
-        </kbd>
-      </button>
-
       {lectureEid && <LectureEid onTerminee={handleEidTerminee} />}
 
       <CommandDialog open={open} onOpenChange={setOpen}>

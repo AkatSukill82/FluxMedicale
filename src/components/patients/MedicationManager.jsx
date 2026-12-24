@@ -52,6 +52,7 @@ import { format, isValid } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
 import DrugInteractionChecker from '../clinical/DrugInteractionChecker';
+import { getDrugName, toDrugList } from '../prescriptions/drugSafety';
 import { usePermissions, PERMISSIONS } from '../auth/RBACGuard';
 
 // Radix Select interdit une valeur vide : sentinelle pour « Aucune catégorie »
@@ -192,10 +193,10 @@ export default function MedicationManager({ patient }) {
       }
       throw new Error('format texte');
     } catch {
-      // Fallback: format texte simple (ancien format)
-      return String(patient.medicaments_actuels).split(/[,\n]/).map((m, idx) => ({
+      // Texte libre : « Bisoprolol 2,5 mg, 1 le matin » est un seul médicament, malgré ses virgules.
+      return toDrugList(patient.medicaments_actuels).map((drug, idx) => ({
         id: `legacy-${idx}`,
-        name: m.trim(),
+        name: getDrugName(drug),
         dosage: '',
         frequency: '',
         startDate: '',

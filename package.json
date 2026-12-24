@@ -14,7 +14,7 @@
   "dependencies": {
     "@base44/sdk": "^0.8.71",
     "@base44/vite-plugin": "^1.0.56",
-    "@fontsource-variable/nunito": "^5.3.1",
+    "@fontsource-variable/figtree": "^5.3.1",
     "@hello-pangea/dnd": "^17.0.0",
     "@radix-ui/react-accordion": "^1.2.3",
     "@radix-ui/react-alert-dialog": "^1.1.6",

@@ -1,299 +1,200 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { cn } from '@/lib/utils';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Ellipsis, Loader2, Plus, Search } from 'lucide-react';
+import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
-import { useQuery } from '@tanstack/react-query';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import {
-  Plus,
-  Search,
-  Archive,
-  CheckCircle,
-  AlertTriangle,
-  RefreshCw,
-  Loader2,
-  ClipboardList,
-  FileText,
-  Send
-} from 'lucide-react';
-import { getDaysUntilTreatmentEnd, normalizeText } from '@/components/prescriptions/drugSafety';
-import { getPatientFullName } from '@/components/prescriptions/prescriptionService';
-import { useCanPrescribe } from '@/components/prescriptions/useCanPrescribe';
-import PrescriptionsList from '@/components/prescriptions/PrescriptionsList';
-import PrescriptionRemindersDashboard from '@/components/prescriptions/PrescriptionRemindersDashboard';
-import CreatePrescriptionModal from '@/components/prescriptions/CreatePrescriptionModal';
-import EPrescriptionsPanel from '@/components/eprescription/EPrescriptionsPanel';
-import PrescriptionRenewalsPanel from '@/components/prescriptions/PrescriptionRenewalsPanel';
+import { cn } from '@/lib/utils';
 import ChapterIVPage from '@/components/chapterIV/ChapterIVPage';
+import ChapterIVRequestDetail from '@/components/chapterIV/ChapterIVRequestDetail';
+import EPrescriptionsPanel from '@/components/eprescription/EPrescriptionsPanel';
+import MedicamentsPanel from '@/components/medications/MedicamentsPanel';
+import CreatePrescriptionModal from '@/components/prescriptions/CreatePrescriptionModal';
+import { normalizeText } from '@/components/prescriptions/drugSafety';
+import PrescriptionRemindersDashboard from '@/components/prescriptions/PrescriptionRemindersDashboard';
+import PrescriptionsList from '@/components/prescriptions/PrescriptionsList';
+import { getPatientFullName } from '@/components/prescriptions/prescriptionService';
+import RenewalReview from '@/components/prescriptions/RenewalReview';
+import { useCanPrescribe } from '@/components/prescriptions/useCanPrescribe';
+import { getAgreementDaysLeft, useMedicationTasks } from '@/components/prescriptions/useMedicationRequests';
 import PageHeader from '../components/PageHeader';
-import { REQUEST_KINDS, useMedicationRequests } from '@/components/prescriptions/useMedicationRequests';
+import { Task, TaskList, ToolPage } from '../components/TaskList';
 
-// « En attente » et « En pause » restent à suivre : seules les ordonnances
-// terminées ou arrêtées sont archivées.
-const isArchivedPrescription = (p) => p.tracking_status === 'COMPLETED' || p.tracking_status === 'DISCONTINUED';
+const RECENT = 25;
+const RECENT_TASKS = 6;
+// « En attente » et « En pause » restent à suivre : seules les ordonnances terminées ou arrêtées sont rangées.
+const isFinished = (p) => p.tracking_status === 'COMPLETED' || p.tracking_status === 'DISCONTINUED';
 
-const REQUEST_PANELS = {
-  renouvellements: PrescriptionRenewalsPanel,
-  chapitre4: ChapterIVPage,
-  rappels: PrescriptionRemindersDashboard,
+/** Ouverts de temps en temps : rangés dans un menu. La clé sert aussi d'adresse (`?vue=`). */
+const TOOLS = {
+  medicaments: { label: 'Chercher un médicament', Panel: MedicamentsPanel },
+  chapitre4: { label: 'Demandes Chapitre IV', Panel: ChapterIVPage },
+  rappels: { label: 'Rappels de traitement', Panel: PrescriptionRemindersDashboard },
+  electroniques: { label: 'Ordonnances électroniques', Panel: EPrescriptionsPanel },
 };
 
-/** Les deux espaces de la page : ce qui attend une décision, et les ordonnances déjà faites. */
-function SpaceTrigger({ value, icon: Icon, title, hint, count }) {
-  return (
-    <TabsTrigger
-      value={value}
-      className="min-h-[5rem] justify-start gap-3 whitespace-normal rounded-xl px-3 py-3 text-left sm:gap-4 sm:px-5"
-    >
-      <Icon className="hidden h-8 w-8 shrink-0 sm:block" />
-      <span className="min-w-0 flex-1">
-        <span className="block text-base font-extrabold leading-tight sm:text-xl">{title}</span>
-        <span className="hidden text-sm font-medium sm:block">{hint}</span>
-      </span>
-      {count !== undefined && <span className="tabular text-2xl font-extrabold sm:text-3xl">{count}</span>}
-    </TabsTrigger>
-  );
-}
+const drugNames = (record) => (record.medications || []).map((m) => m.nom_produit).filter(Boolean).join(', ') || 'médicament non précisé';
 
 export default function PrescriptionsPage() {
+  const queryClient = useQueryClient();
   const canPrescribe = useCanPrescribe();
-  const requests = useMedicationRequests();
+  const { tasks, isLoading: isLoadingTasks, isError: isTasksError, refetch: refetchTasks } = useMedicationTasks();
   const [searchParams] = useSearchParams();
-  const requestedView = searchParams.get('vue');
-  const [space, setSpace] = useState('demandes');
-  const [requestKind, setRequestKind] = useState(requestedView in REQUEST_PANELS ? requestedView : 'renouvellements');
-  const [activeTab, setActiveTab] = useState('actives');
-  const [searchTerm, setSearchTerm] = useState('');
-  const [filterStatus, setFilterStatus] = useState('all');
-  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [tool, setTool] = useState(() => (searchParams.get('vue') in TOOLS ? searchParams.get('vue') : null));
+  const [renewal, setRenewal] = useState(null);
+  const [agreement, setAgreement] = useState(null);
+  const [isCreating, setIsCreating] = useState(false);
+  const [search, setSearch] = useState('');
+  const [showFinished, setShowFinished] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+  const [showAllTasks, setShowAllTasks] = useState(false);
 
-  // Charger toutes les prescriptions
-  const { data: prescriptions = [], isLoading, isError, isFetching, refetch } = useQuery({
+  const { data: prescriptions = [], isLoading, isError, refetch } = useQuery({
     queryKey: ['allPrescriptions'],
-    queryFn: () => base44.entities.Prescription.list('-date_prescription', 200)
+    queryFn: () => base44.entities.Prescription.list('-date_prescription', 200),
   });
-
-  // Charger les patients pour affichage
   const { data: patients = [] } = useQuery({
     // Clé propre : ['patients'] contient ailleurs une liste limitée
     queryKey: ['patients', 'prescriptions'],
-    queryFn: () => base44.entities.Patient.list('-created_date', 1000)
+    queryFn: () => base44.entities.Patient.list('-created_date', 1000),
+  });
+  const patientsMap = useMemo(() => Object.fromEntries(patients.map((p) => [p.id, p])), [patients]);
+  const nameOf = (patientId) => (patientsMap[patientId] ? getPatientFullName(patientsMap[patientId]) : 'Patient inconnu');
+
+  const completeReminder = useMutation({
+    mutationFn: (id) => base44.entities.PrescriptionReminder.update(id, { status: 'completed' }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['allPrescriptionReminders'] });
+      queryClient.invalidateQueries({ queryKey: ['prescriptionReminders'] });
+      toast.success('Rappel fait');
+    },
+    onError: (error) => toast.error("Le rappel n'a pas été mis à jour", { description: error?.message }),
   });
 
-  // Map patients par ID
-  const patientsMap = patients.reduce((acc, p) => {
-    acc[p.id] = p;
-    return acc;
-  }, {});
+  if (tool) {
+    const { label, Panel } = TOOLS[tool];
+    return <ToolPage title={label} backLabel="Retour aux ordonnances" onBack={() => setTool(null)}><Panel /></ToolPage>;
+  }
 
-  const endingSoon = prescriptions.filter(p => {
-    if (isArchivedPrescription(p)) return false;
-    const daysLeft = getDaysUntilTreatmentEnd(p);
-    return daysLeft !== null && daysLeft >= 0 && daysLeft <= 7;
-  }).length;
+  const words = normalizeText(search);
+  // Une recherche regarde partout, même dans les ordonnances terminées.
+  const visible = prescriptions.filter((p) => (words
+    ? normalizeText(nameOf(p.patient_id)).includes(words) || p.medicaments?.some((m) => normalizeText(m.nom_produit).includes(words))
+    : isFinished(p) === showFinished));
 
-  // Filtrage
-  const filteredPrescriptions = prescriptions.filter(p => {
-    const patient = patientsMap[p.patient_id];
-    const search = normalizeText(searchTerm);
-
-    const matchSearch = !search ||
-      (patient && normalizeText(getPatientFullName(patient)).includes(search)) ||
-      p.medicaments?.some(m => normalizeText(m.nom_produit).includes(search));
-    
-    let matchStatus = true;
-    if (filterStatus === 'active') {
-      matchStatus = p.tracking_status === 'ACTIVE' || !p.tracking_status;
-    } else if (filterStatus === 'pending') {
-      matchStatus = p.tracking_status === 'PENDING' || p.tracking_status === 'ON_HOLD';
-    } else if (filterStatus === 'completed') {
-      matchStatus = p.tracking_status === 'COMPLETED';
-    } else if (filterStatus === 'discontinued') {
-      matchStatus = p.tracking_status === 'DISCONTINUED';
+  const renderTask = ({ kind, record }) => {
+    const patientName = nameOf(record.patient_id);
+    const key = `${kind}-${record.id}`;
+    if (kind === 'renewal' || kind === 'missing') {
+      return (
+        <Task
+          key={key} title={patientName} disabled={!canPrescribe}
+          detail={kind === 'renewal' ? `À renouveler : ${drugNames(record)}` : `Renouvellement accepté, ordonnance à créer : ${drugNames(record)}`}
+          badge={record.priority === 'URGENT' && <Badge className="bg-red-600 text-white">Urgent</Badge>}
+          action={kind === 'renewal' ? 'Décider' : 'Créer'} onAction={() => setRenewal(record)}
+        />
+      );
     }
-
-    return matchSearch && matchStatus;
-  });
-
-  // Séparer actives et archivées
-  const activePrescriptions = filteredPrescriptions.filter(p => !isArchivedPrescription(p));
-  const archivedPrescriptions = filteredPrescriptions.filter(isArchivedPrescription);
-
-  // Un filtre de statut peut vider l'onglet affiché : passer à celui qui contient les résultats
-  const handleStatusFilter = (status) => {
-    setFilterStatus(status);
-    if (status === 'completed' || status === 'discontinued') setActiveTab('archivees');
-    else if (status !== 'all') setActiveTab('actives');
+    if (kind === 'reminder') {
+      return (
+        <Task
+          key={key} title={patientName} detail={`Rappel : ${record.medication_name}${record.notes ? `, ${record.notes}` : ''}`}
+          action="Fait" disabled={completeReminder.isPending} onAction={() => completeReminder.mutate(record.id)}
+        />
+      );
+    }
+    const daysLeft = getAgreementDaysLeft(record);
+    return (
+      <Task
+        key={key} title={patientName} action="Ouvrir" onAction={() => setAgreement(record)}
+        detail={kind === 'chapterIV'
+          ? `Demande Chapitre IV à terminer : ${record.medication_name}`
+          : `Accord Chapitre IV : ${record.medication_name}, expire ${daysLeft === 0 ? "aujourd'hui" : `dans ${daysLeft} j`}`}
+      />
+    );
   };
 
   return (
-    <div className="mx-auto max-w-7xl space-y-5 px-4 pb-6 pt-2 lg:px-8">
-      <PageHeader title="Prescriptions">
-        <Button
-          variant="outline"
-          size="icon"
-          aria-label="Actualiser"
-          title="Actualiser"
-          onClick={() => { refetch(); requests.refetch(); }}
-          disabled={isFetching}
-        >
-          <RefreshCw className={cn(isFetching && 'animate-spin')} />
-        </Button>
-        {canPrescribe && (
-          <Button onClick={() => setShowCreateModal(true)}>
-            <Plus />
-            Nouvelle ordonnance
-          </Button>
-        )}
+    <div className="mx-auto max-w-5xl space-y-6 px-4 pb-6 pt-2 lg:px-8">
+      <PageHeader title="Ordonnances">
+        {canPrescribe && <Button onClick={() => setIsCreating(true)}><Plus /> Nouvelle ordonnance</Button>}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="icon" aria-label="Autres outils"><Ellipsis /></Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {Object.entries(TOOLS).map(([id, { label }]) => <DropdownMenuItem key={id} onSelect={() => setTool(id)}>{label}</DropdownMenuItem>)}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => { refetch(); refetchTasks(); }}>Actualiser</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </PageHeader>
 
-      <Tabs value={space} onValueChange={setSpace}>
-        <TabsList className="grid grid-cols-2 items-stretch gap-3">
-          <SpaceTrigger
-            value="demandes"
-            icon={ClipboardList}
-            title="Demandes à traiter"
-            hint="Ce qui attend votre décision"
-            count={requests.isLoading ? undefined : requests.total}
-          />
-          <SpaceTrigger
-            value="ordonnances"
-            icon={FileText}
-            title="Ordonnances"
-            hint="Actives et archivées"
-            count={isLoading ? undefined : prescriptions.length}
-          />
-        </TabsList>
+      <section className="space-y-2.5">
+        <h2 className="text-lg font-semibold">À traiter</h2>
+        {isTasksError && (
+          <div role="alert" className="flex flex-wrap items-center gap-3 rounded-2xl bg-red-50 px-4 py-3 text-red-800">
+            <p className="flex-1">Une partie des demandes n&apos;a pas pu être chargée.</p>
+            <Button variant="outline" size="sm" onClick={refetchTasks}>Réessayer</Button>
+          </div>
+        )}
+        {isLoadingTasks ? <Loader2 className="animate-spin" /> : (tasks.length > 0 || !isTasksError) && (
+          <TaskList empty="Rien à traiter.">{(showAllTasks ? tasks : tasks.slice(0, RECENT_TASKS)).map(renderTask)}</TaskList>
+        )}
+        {!showAllTasks && tasks.length > RECENT_TASKS && (
+          <Button variant="outline" size="sm" onClick={() => setShowAllTasks(true)}>Voir les {tasks.length} demandes</Button>
+        )}
+      </section>
 
-        <TabsContent value="demandes">
-          {requests.isError && (
-            <p role="alert" className="mb-4 flex items-center gap-3 rounded-lg bg-red-100 px-4 py-3 text-red-800">
-              <AlertTriangle className="h-5 w-5 shrink-0" />
-              Une partie des demandes n&apos;a pas pu être chargée : les nombres sont incomplets. Touchez « Actualiser ».
-            </p>
-          )}
-          <Tabs value={requestKind} onValueChange={setRequestKind}>
-            <TabsList className="grid grid-cols-1 items-stretch gap-3 sm:grid-cols-3">
-              {REQUEST_KINDS.map(({ key, label, icon: Icon, active, tile }) => (
-                <TabsTrigger
-                  key={key}
-                  value={key}
-                  className={cn(
-                    'tuile min-h-[4rem] justify-start gap-3 whitespace-normal rounded-xl px-4 py-3 text-left data-[state=active]:ring-[3px] data-[state=active]:ring-foreground data-[state=active]:ring-offset-2 sm:flex-col sm:items-start sm:gap-1 lg:flex-row lg:items-center lg:gap-4',
-                    tile, active
-                  )}
-                >
-                  <span className="flex items-center gap-3 sm:w-full sm:justify-between lg:w-auto">
-                    <Icon className="h-8 w-8 shrink-0" />
-                    <span className="tabular text-3xl font-extrabold">{requests.isLoading ? '…' : requests.counts[key]}</span>
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block text-lg font-extrabold leading-tight">{label}</span>
-                    <span className="block text-sm font-semibold">{requests.isLoading ? 'Chargement…' : requests.details[key]}</span>
-                  </span>
-                </TabsTrigger>
+      <section className="space-y-2.5">
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="mr-auto text-lg font-semibold">{words ? 'Ordonnances trouvées' : 'Ordonnances récentes'}</h2>
+          {!words && (
+            <div role="group" aria-label="Ordonnances affichées" className="flex rounded-full bg-secondary p-1">
+              {[[false, 'En cours'], [true, 'Terminées']].map(([value, label]) => (
+                <button
+                  key={label} type="button" aria-pressed={showFinished === value} onClick={() => setShowFinished(value)}
+                  className={cn('min-h-7 rounded-full px-3.5 text-sm font-medium text-muted-foreground transition-colors [@media(pointer:coarse)]:min-h-10', showFinished === value && 'bg-card text-foreground shadow-md')}
+                >{label}</button>
               ))}
-            </TabsList>
-            {REQUEST_KINDS.map(({ key }) => {
-              const Panel = REQUEST_PANELS[key];
-              return <TabsContent key={key} value={key}><Panel /></TabsContent>;
-            })}
-          </Tabs>
-        </TabsContent>
-
-        <TabsContent value="ordonnances" className="space-y-5">
-          {isError && (
-            <p role="alert" className="flex items-center gap-3 rounded-lg bg-red-100 px-4 py-3 text-red-800">
-              <AlertTriangle className="h-5 w-5 shrink-0" />
-              Les ordonnances n&apos;ont pas pu être chargées. Les listes ci-dessous sont incomplètes : touchez « Actualiser ».
-            </p>
+            </div>
           )}
-          {endingSoon > 0 && (
-            <p className="flex items-center gap-3 rounded-lg bg-amber-100 px-4 py-3 font-semibold text-amber-900">
-              <AlertTriangle className="h-5 w-5 shrink-0" />
-              {endingSoon > 1 ? `${endingSoon} traitements se terminent` : '1 traitement se termine'} dans les 7 jours.
-            </p>
-          )}
-          <Tabs value={activeTab} onValueChange={setActiveTab}>
-            <TabsList>
-              <TabsTrigger value="actives"><CheckCircle className="h-5 w-5" /> Actives <span className="tabular font-extrabold">{activePrescriptions.length}</span></TabsTrigger>
-              <TabsTrigger value="archivees"><Archive className="h-5 w-5" /> Archivées <span className="tabular font-extrabold">{archivedPrescriptions.length}</span></TabsTrigger>
-              <TabsTrigger value="eprescriptions"><Send className="h-5 w-5" /> e-Prescriptions</TabsTrigger>
-            </TabsList>
+          <div className="relative w-full sm:w-72">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Patient ou médicament"
+              aria-label="Chercher une ordonnance" className="rounded-full border-0 bg-secondary pl-10"
+            />
+          </div>
+        </div>
+        {isError ? (
+          <div role="alert" className="flex flex-wrap items-center gap-3 rounded-2xl bg-red-50 px-4 py-3 text-red-800">
+            <p className="flex-1">Les ordonnances n&apos;ont pas pu être chargées.</p>
+            <Button variant="outline" size="sm" onClick={() => refetch()}>Réessayer</Button>
+          </div>
+        ) : isLoading ? <Loader2 className="animate-spin" /> : visible.length === 0 ? (
+          <p className="text-muted-foreground">{words ? 'Aucune ordonnance trouvée.' : showFinished ? 'Aucune ordonnance terminée.' : 'Aucune ordonnance en cours.'}</p>
+        ) : (
+          <PrescriptionsList prescriptions={showAll ? visible : visible.slice(0, RECENT)} patientsMap={patientsMap} onRefresh={refetch} />
+        )}
+        {!showAll && visible.length > RECENT && <Button variant="outline" onClick={() => setShowAll(true)}>Voir les {visible.length} ordonnances</Button>}
+      </section>
 
-            {activeTab !== 'eprescriptions' && (
-              <div className="mt-4 flex flex-wrap gap-3">
-                <div className="relative min-w-[15rem] flex-1">
-                  <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-primary" />
-                  <Input
-                    type="search"
-                    aria-label="Rechercher une ordonnance"
-                    placeholder="Patient ou médicament"
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    className="pl-12"
-                  />
-                </div>
-                <Select value={filterStatus} onValueChange={handleStatusFilter}>
-                  <SelectTrigger className="w-full sm:w-60" aria-label="Filtrer par statut">
-                    <SelectValue placeholder="Statut" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">Tous les statuts</SelectItem>
-                    <SelectItem value="active">Actives</SelectItem>
-                    <SelectItem value="pending">En attente / en pause</SelectItem>
-                    <SelectItem value="completed">Terminées</SelectItem>
-                    <SelectItem value="discontinued">Arrêtées</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
-
-            {isLoading ? (
-              <p role="status" className="flex items-center justify-center gap-3 py-16"><Loader2 className="h-6 w-6 animate-spin" /> Chargement…</p>
-            ) : (
-              <>
-                <TabsContent value="actives">
-                  <PrescriptionsList
-                    prescriptions={activePrescriptions}
-                    patientsMap={patientsMap}
-                    onRefresh={refetch}
-                  />
-                </TabsContent>
-                <TabsContent value="archivees">
-                  <PrescriptionsList
-                    prescriptions={archivedPrescriptions}
-                    patientsMap={patientsMap}
-                    onRefresh={refetch}
-                    isArchived
-                  />
-                </TabsContent>
-                <TabsContent value="eprescriptions">
-                  <EPrescriptionsPanel />
-                </TabsContent>
-              </>
-            )}
-          </Tabs>
-        </TabsContent>
-      </Tabs>
-
-      {/* Modal création : démontée à la fermeture, pour ne jamais conserver
-          le patient ou les médicaments de la prescription précédente */}
-      {showCreateModal && (
-        <CreatePrescriptionModal
-          isOpen={showCreateModal}
-          onClose={() => setShowCreateModal(false)}
+      {renewal && <RenewalReview key={renewal.id} request={renewal} patient={patientsMap[renewal.patient_id]} onClose={() => setRenewal(null)} />}
+      {agreement && (
+        <ChapterIVRequestDetail
+          isOpen request={agreement} patientName={nameOf(agreement.patient_id)}
+          onClose={() => setAgreement(null)} onRefresh={refetchTasks}
         />
       )}
+      {/* Démontée à la fermeture, pour ne jamais garder le patient ou les médicaments de l'ordonnance précédente */}
+      {isCreating && <CreatePrescriptionModal isOpen onClose={() => setIsCreating(false)} />}
     </div>
   );
 }

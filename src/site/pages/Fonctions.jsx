@@ -11,8 +11,8 @@ const MOMENTS = [
     titre: 'Avant la consultation',
     image: agenda, telephone: agendaTel, alt: 'Agenda de la semaine dans FluxMed, patients fictifs',
     points: [
-      ['Agenda du cabinet', 'Semaine, mois ou jour, avec les congés et les indisponibilités de chaque médecin.'],
-      ['Carte eID', 'Lecture sur ordinateur, sans code PIN. Le dossier existant s\'ouvre, les doublons sont signalés.'],
+      ['Agenda du cabinet', 'La semaine ou le jour, avec les congés et les indisponibilités de chaque médecin. Un rendez-vous se déplace en le glissant.'],
+      ['Carte eID', 'Sur un ordinateur Windows, insérer la carte ouvre le dossier, sans code PIN. Les doublons sont signalés.'],
       ['Secrétariat', 'Un accès à part pour encoder les rendez-vous et suivre le stock, sans le contenu des consultations.'],
     ],
   },
@@ -20,17 +20,17 @@ const MOMENTS = [
     titre: 'Pendant la consultation',
     points: [
       ['Dossier du patient', 'Allergies en rouge sous le nom, antécédents, traitement en cours et dernières consultations.'],
-      ['Consultation guidée', 'Cinq étapes, enregistrables à tout moment. La saisie en cours est gardée si la connexion tombe.'],
+      ['Consultation sur un écran', 'Tout se note au même endroit et s\'enregistre à tout moment. La saisie en cours est gardée si la connexion tombe.'],
       ['Ordonnances et certificats', 'Rédigés avec vos modèles, puis imprimés. Le papier signé fait foi.'],
-      ['Vaccins et résultats', 'Suivi des doses, des résultats de laboratoire et des documents reçus.'],
+      ['Vaccins et documents', 'Suivi des doses et classement des documents reçus.'],
     ],
   },
   {
     titre: 'Après la consultation',
     image: facturation, telephone: facturationTel, alt: 'Écran de facturation de FluxMed, factures fictives',
     points: [
-      ['Demandes de médicaments', 'Une liste à traiter, avec l\'ancienneté de chaque demande et trois réponses possibles.'],
-      ['Factures', 'Prestations, paiements, rappels et export pour le comptable, sans donnée de santé par défaut.'],
+      ['Demandes de médicaments', 'Une liste courte à traiter. Vous acceptez ou vous refusez, dans une seule fenêtre.'],
+      ['Factures', 'L\'attestation se prépare pendant la consultation. Il reste à noter qui a payé. L\'export pour le comptable est sans donnée de santé par défaut.'],
       ['Garde et stock', 'Les services de garde, les produits du cabinet et ce qui va manquer.'],
     ],
   },

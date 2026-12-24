@@ -14,23 +14,23 @@ import medicamentsTel from '../images/medicaments-tel.webp';
 /** La journée d'un cabinet, à la façon de l'agenda de l'application. */
 const JOURNEE = [
   {
-    heure: '08:00', couleur: 'bg-blue-50', titre: 'La journée s\'affiche',
-    texte: 'Les rendez-vous dans l\'ordre, et à côté ce qui demande votre attention : un résultat à lire, une ordonnance à renouveler, une allergie à garder en tête.',
-    image: tableau, telephone: tableauTel, alt: 'Tableau de bord de FluxMed avec les rendez-vous du jour et les alertes, patients fictifs',
+    heure: '08:00', couleur: 'bg-blue-50', titre: 'L\'accueil va droit au patient',
+    texte: 'Chercher un patient, en créer un, lire sa carte eID. Rien d\'autre ne s\'affiche avant que vous en ayez besoin.',
+    image: tableau, telephone: tableauTel, alt: 'Accueil de FluxMed : recherche d\'un patient, lecture de la carte eID et nouveau patient',
   },
   {
     heure: '08:30', couleur: 'bg-green-50', titre: 'La carte d\'identité ouvre le dossier',
-    texte: 'Sur un ordinateur avec lecteur, la carte eID retrouve le patient ou prépare sa fiche. Sans code PIN, et avec son accord. La saisie à la main reste toujours possible.',
+    texte: 'Sur un ordinateur Windows avec lecteur, il suffit d\'insérer la carte eID : le dossier s\'ouvre, ou FluxMed propose de le créer. Sans code PIN, et avec l\'accord du patient. La saisie à la main reste toujours possible.',
   },
   {
-    heure: '09:00', couleur: 'bg-orange-50', titre: 'La consultation avance par étapes',
-    texte: 'Motif, examen, plan de soins, facturation, résumé. L\'ordonnance et le certificat s\'impriment à la fin, pendant que le patient remet son manteau.',
+    heure: '09:00', couleur: 'bg-orange-50', titre: 'La consultation tient sur un écran',
+    texte: 'Motif, examen, diagnostic et traitement sont devant vous. L\'ordonnance, le certificat et l\'attestation s\'ajoutent au même endroit, puis s\'impriment à la fin, pendant que le patient remet son manteau.',
     image: consultation, telephone: consultationTel, alt: 'Fenêtre de consultation de FluxMed, patient fictif',
   },
   {
     heure: '12:30', couleur: 'bg-yellow-50', titre: 'Les demandes de médicaments, une par une',
-    texte: 'Chaque demande montre qui, quoi et depuis quand. Vous acceptez, vous refusez ou vous demandez à revoir le patient. Rien ne se renouvelle tout seul.',
-    image: medicaments, telephone: medicamentsTel, alt: 'Liste des demandes de médicaments dans FluxMed, patients fictifs',
+    texte: 'Chaque demande montre qui et quoi. Vous acceptez, et l\'ordonnance est prête à imprimer, ou vous refusez en donnant le motif. Rien ne se renouvelle tout seul.',
+    image: medicaments, telephone: medicamentsTel, alt: 'Ordonnances à traiter et ordonnances récentes dans FluxMed, patients fictifs',
   },
   {
     heure: '14:00', couleur: 'bg-sky-50', titre: 'En visite, les dossiers voyagent avec vous',
@@ -102,10 +102,10 @@ function Journee() {
 export default function Accueil() {
   return (
     <>
-      <section className="bg-sidebar">
-        <Cadre className="grid max-w-7xl items-center gap-10 py-12 sm:py-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:gap-12 lg:py-20">
+      <section className="fond-app">
+        <Cadre className="grid items-center gap-10 py-12 sm:py-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] lg:gap-10 lg:py-20">
           <div>
-            <h1 className="text-[clamp(2.6rem,5.6vw,4.4rem)] font-black leading-[1.02] tracking-[-0.03em]">
+            <h1 className="text-[clamp(2.5rem,4.6vw,3.7rem)] font-black leading-[1.02] tracking-[-0.03em]">
               Le dossier du patient sous les yeux, pas dans les menus.
             </h1>
             <p className="mt-6 max-w-[46ch] text-lg leading-relaxed text-slate-700 sm:text-xl">
@@ -118,12 +118,12 @@ export default function Accueil() {
                 Voir une journée au cabinet
               </a>
             </div>
-            <p className="mt-5 text-base text-muted-foreground">Accès réservé aux comptes invités par un cabinet.</p>
+            <p className="mt-5 text-base text-slate-700">Accès réservé aux comptes invités par un cabinet.</p>
           </div>
           <Tablette
             src={dossier}
             telephone={dossierTel}
-            alt="Dossier d'un patient fictif sur une tablette : son nom, ses allergies en rouge et ses dernières consultations"
+            alt="Dossier d'un patient fictif : son nom, ses allergies en rouge et ses dernières consultations"
             priority
           />
         </Cadre>

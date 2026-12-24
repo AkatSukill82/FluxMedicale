@@ -1,21 +1,10 @@
-import React, { useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import React, { useId } from 'react';
+import { AlertTriangle } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  Heart,
-  Thermometer,
-  Activity,
-  Scale,
-  Ruler,
-  Droplets,
-  Wind,
-  AlertTriangle,
-  ChevronDown,
-  ChevronUp
-} from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { differenceInYears } from 'date-fns';
 import { toDate } from '../prescriptions/drugSafety';
 
@@ -28,16 +17,27 @@ const NORMAL_RANGES = {
   spo2: { min: 95, max: 100, unit: '%', danger_low: 90, danger_high: 101 },
   respiratory_rate: { min: 12, max: 20, unit: '/min', danger_low: 8, danger_high: 30 },
 };
+const FIELDS = [
+  { key: 'systolic', label: 'Tension, maximum', unit: 'mmHg', placeholder: '120' },
+  { key: 'diastolic', label: 'Tension, minimum', unit: 'mmHg', placeholder: '80' },
+  { key: 'heart_rate', label: 'Pouls', unit: '/min', placeholder: '75' },
+  { key: 'temperature', label: 'Température', unit: '°C', placeholder: '37.0', step: '0.1' },
+  { key: 'spo2', label: 'Saturation', unit: '%', placeholder: '98' },
+  { key: 'weight', label: 'Poids', unit: 'kg', placeholder: '70', step: '0.1' },
+  { key: 'height', label: 'Taille', unit: 'cm', placeholder: '175' },
+  { key: 'respiratory_rate', label: 'Respiration', unit: '/min', placeholder: '16' },
+  { key: 'glycemia', label: 'Glycémie', unit: 'mg/dl', placeholder: '100' },
+];
 /** Repères valables à tout âge. */
 const ALL_AGES = ['temperature', 'spo2'];
 
 const statusColor = (value, field, isAdult) => {
   if (!isAdult && !ALL_AGES.includes(field)) return '';
   const range = NORMAL_RANGES[field];
-  if (!range || value === '' || value === null) return 'bg-slate-100 text-slate-600';
+  if (!range || value === '' || value === null) return '';
   
   const numValue = parseFloat(value);
-  if (isNaN(numValue)) return 'bg-slate-100 text-slate-600';
+  if (isNaN(numValue)) return '';
   
   if (range.danger_low && numValue < range.danger_low) return 'bg-red-100 text-red-700 border-red-300';
   if (range.danger_high && numValue > range.danger_high) return 'bg-red-100 text-red-700 border-red-300';
@@ -46,11 +46,10 @@ const statusColor = (value, field, isAdult) => {
 };
 
 export default function VitalSignsInput({ data, onChange, patientBirthDate }) {
-  const [expanded, setExpanded] = useState(true);
+  const id = useId();
   // Âge inconnu : traité comme un adulte, ce que sont la plupart des patients.
   const birthDate = toDate(patientBirthDate);
   const isAdult = !birthDate || differenceInYears(new Date(), birthDate) >= 18;
-  const getStatusColor = (value, field) => statusColor(value, field, isAdult);
   // Les valeurs viennent du parent : un brouillon restauré s'affiche tout de suite.
   const vitals = {
     systolic: data?.systolic || '',
@@ -102,247 +101,67 @@ export default function VitalSignsInput({ data, onChange, patientBirthDate }) {
   if (isAdult && vitals.heart_rate && parseFloat(vitals.heart_rate) < 40) alerts.push('Bradycardie sévère');
 
   return (
-    <Card className="border-blue-200">
-      <CardHeader className="pb-2 cursor-pointer" onClick={() => setExpanded(!expanded)}>
-        <CardTitle className="text-base flex items-center justify-between">
-          <span className="flex items-center gap-2">
-            <Activity className="w-5 h-5 text-blue-600" />
-            Constantes vitales
-          </span>
-          <div className="flex items-center gap-2">
-            {alerts.length > 0 && (
-              <Badge variant="destructive" className="gap-1">
-                <AlertTriangle className="w-3 h-3" />
-                {alerts.length} alerte(s)
-              </Badge>
-            )}
-            {expanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-          </div>
-        </CardTitle>
-      </CardHeader>
-
-      {expanded && (
-        <CardContent className="space-y-4">
-          {!isAdult && (
-            <p className="text-sm text-muted-foreground">
-              Enfant : les repères de tension, de pouls et d&apos;IMC de l&apos;adulte ne sont pas affichés.
-            </p>
-          )}
-
-          {/* Alertes */}
-          {alerts.length > 0 && (
-            <div className="p-3 bg-red-50 border border-red-200 rounded-lg">
-              <p className="font-semibold text-red-800 flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4" />
-                Alertes
-              </p>
-              <ul className="text-sm text-red-700 mt-1">
-                {alerts.map((alert, i) => (
-                  <li key={i}>{alert}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {/* Tension artérielle */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="space-y-2">
-              <Label className="flex items-center gap-2 text-sm">
-                <Heart className="w-4 h-4 text-red-500" />
-                TA Systolique
-              </Label>
-              <div className="flex items-center gap-2">
-                <Input
-                  type="number"
-                  value={vitals.systolic}
-                  onChange={(e) => handleChange('systolic', e.target.value)}
-                  placeholder="120"
-                  className={`w-24 ${getStatusColor(vitals.systolic, 'systolic')}`}
-                />
-                <span className="text-xs text-slate-500">mmHg</span>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label className="flex items-center gap-2 text-sm">
-                <Heart className="w-4 h-4 text-red-500" />
-                TA Diastolique
-              </Label>
-              <div className="flex items-center gap-2">
-                <Input
-                  type="number"
-                  value={vitals.diastolic}
-                  onChange={(e) => handleChange('diastolic', e.target.value)}
-                  placeholder="80"
-                  className={`w-24 ${getStatusColor(vitals.diastolic, 'diastolic')}`}
-                />
-                <span className="text-xs text-slate-500">mmHg</span>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label className="flex items-center gap-2 text-sm">
-                <Activity className="w-4 h-4 text-pink-500" />
-                Fréquence cardiaque
-              </Label>
-              <div className="flex items-center gap-2">
-                <Input
-                  type="number"
-                  value={vitals.heart_rate}
-                  onChange={(e) => handleChange('heart_rate', e.target.value)}
-                  placeholder="75"
-                  className={`w-24 ${getStatusColor(vitals.heart_rate, 'heart_rate')}`}
-                />
-                <span className="text-xs text-slate-500">bpm</span>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label className="flex items-center gap-2 text-sm">
-                <Thermometer className="w-4 h-4 text-orange-500" />
-                Température
-              </Label>
-              <div className="flex items-center gap-2">
-                <Input
-                  type="number"
-                  step="0.1"
-                  value={vitals.temperature}
-                  onChange={(e) => handleChange('temperature', e.target.value)}
-                  placeholder="37.0"
-                  className={`w-24 ${getStatusColor(vitals.temperature, 'temperature')}`}
-                />
-                <span className="text-xs text-slate-500">°C</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Oxygénation & Respiration */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="space-y-2">
-              <Label className="flex items-center gap-2 text-sm">
-                <Droplets className="w-4 h-4 text-blue-500" />
-                SpO2
-              </Label>
-              <div className="flex items-center gap-2">
-                <Input
-                  type="number"
-                  value={vitals.spo2}
-                  onChange={(e) => handleChange('spo2', e.target.value)}
-                  placeholder="98"
-                  className={`w-24 ${getStatusColor(vitals.spo2, 'spo2')}`}
-                />
-                <span className="text-xs text-slate-500">%</span>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label className="flex items-center gap-2 text-sm">
-                <Wind className="w-4 h-4 text-cyan-500" />
-                Fréq. respiratoire
-              </Label>
-              <div className="flex items-center gap-2">
-                <Input
-                  type="number"
-                  value={vitals.respiratory_rate}
-                  onChange={(e) => handleChange('respiratory_rate', e.target.value)}
-                  placeholder="16"
-                  className={`w-24 ${getStatusColor(vitals.respiratory_rate, 'respiratory_rate')}`}
-                />
-                <span className="text-xs text-slate-500">/min</span>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label className="flex items-center gap-2 text-sm">
-                <Droplets className="w-4 h-4 text-purple-500" />
-                Glycémie
-              </Label>
-              <div className="flex items-center gap-2">
-                <Input
-                  type="number"
-                  value={vitals.glycemia}
-                  onChange={(e) => handleChange('glycemia', e.target.value)}
-                  placeholder="100"
-                  className="w-24"
-                />
-                <span className="text-xs text-slate-500">mg/dL</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Poids & Taille */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="space-y-2">
-              <Label className="flex items-center gap-2 text-sm">
-                <Scale className="w-4 h-4 text-green-500" />
-                Poids
-              </Label>
-              <div className="flex items-center gap-2">
-                <Input
-                  type="number"
-                  step="0.1"
-                  value={vitals.weight}
-                  onChange={(e) => handleChange('weight', e.target.value)}
-                  placeholder="70"
-                  className="w-24"
-                />
-                <span className="text-xs text-slate-500">kg</span>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label className="flex items-center gap-2 text-sm">
-                <Ruler className="w-4 h-4 text-indigo-500" />
-                Taille
-              </Label>
-              <div className="flex items-center gap-2">
-                <Input
-                  type="number"
-                  value={vitals.height}
-                  onChange={(e) => handleChange('height', e.target.value)}
-                  placeholder="175"
-                  className="w-24"
-                />
-                <span className="text-xs text-slate-500">cm</span>
-              </div>
-            </div>
-
-            {bmi && (
-              <div className="space-y-2">
-                <Label className="text-sm">IMC calculé</Label>
-                <div className="flex items-center gap-2">
-                  <span className="text-lg font-bold">{bmi}</span>
-                  {bmiCategory && (
-                    <Badge className={bmiCategory.color}>{bmiCategory.label}</Badge>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Score de douleur EVA */}
-          <div className="space-y-2" role="group" aria-label="Score de douleur de 0 à 10">
-            <p className="text-sm font-medium">
-              Douleur (EVA) : {vitals.pain_score === '' ? 'non notée' : `${vitals.pain_score}/10`}
-            </p>
-            <div className="flex flex-wrap gap-1.5">
-              {Array.from({ length: 11 }, (_, score) => (
-                <Button
-                  key={score}
-                  type="button"
-                  size="icon"
-                  variant={vitals.pain_score === score ? 'default' : 'outline'}
-                  aria-pressed={vitals.pain_score === score}
-                  onClick={() => handleChange('pain_score', vitals.pain_score === score ? '' : score)}
-                >
-                  {score}
-                </Button>
-              ))}
-            </div>
-            <p className="text-sm text-muted-foreground">0 : pas de douleur, 10 : douleur maximale. Touchez à nouveau pour effacer.</p>
-          </div>
-        </CardContent>
+    <div className="space-y-4">
+      {!isAdult && (
+        <p className="text-sm text-muted-foreground">
+          Enfant : les repères de tension, de pouls et d&apos;IMC de l&apos;adulte ne sont pas affichés.
+        </p>
       )}
-    </Card>
+      {alerts.length > 0 && (
+        <p role="alert" className="flex items-start gap-2 rounded-xl bg-red-50 px-3 py-2 text-sm font-medium text-red-800">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /> {alerts.join(', ')}
+        </p>
+      )}
+
+      <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3 xl:grid-cols-5">
+        {FIELDS.map(({ key, label, unit, placeholder, step }) => (
+          <div key={key} className="min-w-0 space-y-1">
+            <Label htmlFor={`${id}-${key}`}>{label}</Label>
+            <div className="flex items-center gap-2">
+              <Input
+                id={`${id}-${key}`}
+                type="number"
+                inputMode="decimal"
+                step={step}
+                value={vitals[key]}
+                onChange={(e) => handleChange(key, e.target.value)}
+                placeholder={placeholder}
+                className={cn('w-20 shrink-0', statusColor(vitals[key], key, isAdult))}
+              />
+              <span className="text-sm text-muted-foreground">{unit}</span>
+            </div>
+          </div>
+        ))}
+        {bmi && (
+          <div className="space-y-1">
+            <p className="text-sm font-medium">IMC</p>
+            <p className="flex min-h-9 flex-wrap items-center gap-2">
+              <span className="tabular text-lg font-semibold">{bmi}</span>
+              {bmiCategory && <Badge className={bmiCategory.color}>{bmiCategory.label}</Badge>}
+            </p>
+          </div>
+        )}
+      </div>
+
+      <div className="space-y-1.5" role="group" aria-label="Score de douleur de 0 à 10">
+        <p className="text-sm font-medium">
+          Douleur : {vitals.pain_score === '' ? 'non notée' : `${vitals.pain_score} sur 10`}
+        </p>
+        <div className="flex flex-wrap gap-1.5">
+          {Array.from({ length: 11 }, (_, score) => (
+            <Button
+              key={score}
+              type="button"
+              size="icon"
+              variant={vitals.pain_score === score ? 'default' : 'outline'}
+              aria-pressed={vitals.pain_score === score}
+              onClick={() => handleChange('pain_score', vitals.pain_score === score ? '' : score)}
+            >
+              {score}
+            </Button>
+          ))}
+        </div>
+      </div>
+    </div>
   );
 }

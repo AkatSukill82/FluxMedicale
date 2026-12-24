@@ -7,10 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
-import { 
-  Pill, FileText, TestTubes, CalendarPlus, 
-  Stethoscope, X, ChevronDown, ChevronUp, BookOpen
-} from 'lucide-react';
+import { BookOpen, Search, Shield, X } from 'lucide-react';
 import SAMv2Search from '../medications/SAMv2Search';
 import TemplateSelector from '../medications/TemplateSelector';
 import InteractionChecker from '../medications/InteractionChecker';
@@ -22,160 +19,47 @@ import AllergyInteractionBanner from './AllergyInteractionBanner';
 import { CERTIFICATE_LABELS, followUpDate } from './consultationPayload';
 import { formatDate } from '../prescriptions/drugSafety';
 
-const CARE_SECTIONS = [
-  { id: 'medications', label: 'Prescriptions médicamenteuses', icon: Pill, color: 'text-blue-600 bg-blue-50 border-blue-200' },
-  { id: 'non_drug', label: 'Traitement non-médicamenteux', icon: Stethoscope, color: 'text-green-600 bg-green-50 border-green-200' },
-  { id: 'lab_orders', label: 'Examens complémentaires', icon: TestTubes, color: 'text-purple-600 bg-purple-50 border-purple-200' },
-  { id: 'certificates', label: 'Certificats médicaux', icon: FileText, color: 'text-orange-600 bg-orange-50 border-orange-200' },
-  { id: 'followup', label: 'Suivi du patient', icon: CalendarPlus, color: 'text-cyan-600 bg-cyan-50 border-cyan-200' },
-  { id: 'referral', label: 'Renvoi vers un spécialiste', icon: BookOpen, color: 'text-rose-600 bg-rose-50 border-rose-200' },
-];
+/** Ajoute un médicament, sans doublon. Posologie et durée restent vides : c'est au médecin de les fixer. */
+export const addDrug = (list, drug) => (
+  list.some((m) => (m.cnk && drug.cnk && String(m.cnk) === String(drug.cnk)) || m.product_name === drug.product_name)
+    ? list
+    : [...list, {
+      ...drug,
+      id: crypto.randomUUID(),
+      dosage_prescribed: drug.strength ? `${drug.strength}${drug.unit || ''}` : '',
+      frequency: '',
+      duration: '',
+    }]
+);
 
-export default function CarePlanStep({ 
-  patient, 
-  consultationData,
-  selectedMedications, 
-  setSelectedMedications,
-  carePlanData,
-  setCarePlanData,
-  prescriptionSafety,
-  visitDay
-}) {
-  const [openSections, setOpenSections] = useState([]);
-  const [showMedTemplates, setShowMedTemplates] = useState(false);
+/** Parties qu'on peut ajouter à la consultation, et ce qu'elles remplissent dans carePlanData. */
+export const PLAN_FIELDS = {
+  lab_orders: ['lab_orders', 'lab_clinical_info', 'lab_check_date'],
+  certificates: ['certificate_type', 'cert_start_date', 'cert_end_date', 'certificate_notes'],
+  followup: ['followup_delay', 'followup_notes'],
+  referral: ['referral_specialty', 'referral_notes', 'referral_check_date'],
+};
 
-  const toggleSection = (id) => {
-    setOpenSections(prev => 
-      prev.includes(id) ? prev.filter(s => s !== id) : [...prev, id]
-    );
-  };
-
-  const isSectionOpen = (id) => openSections.includes(id);
-
-  const hasSectionContent = (id) => {
-    switch (id) {
-      case 'medications': return selectedMedications.length > 0;
-      case 'non_drug': return !!carePlanData.non_drug_treatment;
-      case 'lab_orders': return !!carePlanData.lab_orders;
-      case 'certificates': return !!carePlanData.certificate_type;
-      case 'followup': return !!carePlanData.followup_notes || !!carePlanData.followup_delay;
-      case 'referral': return !!carePlanData.referral_notes || !!carePlanData.referral_specialty;
-      default: return false;
-    }
-  };
-
-  const handleAddMedication = (drug) => {
-    const alreadyExists = selectedMedications.find(m => 
-      (m.cnk && drug.cnk && m.cnk === drug.cnk) || 
-      m.product_name === drug.product_name
-    );
-    if (!alreadyExists) {
-      // Posologie et durée laissées vides : c'est au médecin de les fixer.
-      setSelectedMedications(prev => [...prev, {
-        ...drug,
-        id: crypto.randomUUID(),
-        dosage_prescribed: drug.strength ? `${drug.strength}${drug.unit || ''}` : '',
-        frequency: '',
-        duration: ''
-      }]);
-    }
-  };
-
-  const handleRemoveMedication = (index) => {
-    setSelectedMedications(prev => prev.filter((_, i) => i !== index));
-  };
-
-  const handleMedicationChange = (index, changes) => {
-    setSelectedMedications(prev => prev.map((m, i) =>
-      i === index ? { ...m, ...changes } : m
-    ));
-  };
-
-  const activeCount = CARE_SECTIONS.filter(s => hasSectionContent(s.id)).length;
-
-  return (
-    <div className="space-y-4 max-w-4xl mx-auto">
-      {/* Allergy/Interaction Banner */}
-      <AllergyInteractionBanner patient={patient} {...prescriptionSafety} />
-
-      {/* Sections pliables */}
-      {CARE_SECTIONS.map(section => {
-        const Icon = section.icon;
-        const isOpen = isSectionOpen(section.id);
-        const hasContent = hasSectionContent(section.id);
-
-        return (
-          <Card key={section.id} className={`overflow-hidden transition-all ${hasContent ? 'ring-1 ring-blue-300' : ''}`}>
-            <button
-              type="button"
-              aria-expanded={isOpen}
-              onClick={() => toggleSection(section.id)}
-              className={`w-full flex items-center justify-between p-4 text-left hover:bg-slate-50 transition-colors ${
-                isOpen ? 'border-b' : ''
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <div className={`p-2 rounded-lg border ${section.color}`}>
-                  <Icon className="w-6 h-6" />
-                </div>
-                <div>
-                  <span className="font-semibold">{section.label}</span>
-                  {hasContent && (
-                    <Badge className="ml-2 bg-green-100 text-green-800">Rempli</Badge>
-                  )}
-                </div>
-              </div>
-              {isOpen ? <ChevronUp className="w-5 h-5 text-slate-400" /> : <ChevronDown className="w-5 h-5 text-slate-400" />}
-            </button>
-
-            {isOpen && (
-              <div className="p-4">
-                {section.id === 'medications' && (
-                  <MedicationsSection
-                    patient={patient}
-                    selectedMedications={selectedMedications}
-                    onAdd={handleAddMedication}
-                    onRemove={handleRemoveMedication}
-                    onChange={handleMedicationChange}
-                    showTemplates={showMedTemplates}
-                    setShowTemplates={setShowMedTemplates}
-                    setSelectedMedications={setSelectedMedications}
-                    consultationData={consultationData}
-                  />
-                )}
-                {section.id === 'non_drug' && (
-                  <NonDrugSection data={carePlanData} onChange={setCarePlanData} />
-                )}
-                {section.id === 'lab_orders' && (
-                  <LabOrdersSection data={carePlanData} onChange={setCarePlanData} />
-                )}
-                {section.id === 'certificates' && (
-                  <CertificatesSection data={carePlanData} onChange={setCarePlanData} visitDay={visitDay} />
-                )}
-                {section.id === 'followup' && (
-                  <FollowUpSection data={carePlanData} onChange={setCarePlanData} />
-                )}
-                {section.id === 'referral' && (
-                  <ReferralSection data={carePlanData} onChange={setCarePlanData} />
-                )}
-              </div>
-            )}
-          </Card>
-        );
-      })}
-
-      {activeCount === 0 && (
-        <p className="text-center text-muted-foreground">Tout est facultatif : passez à la suite si rien n&apos;est prévu.</p>
-      )}
-    </div>
-  );
+export default function CarePlanSection({ id, ...props }) {
+  const { carePlanData, setCarePlanData, visitDay } = props;
+  switch (id) {
+    case 'medications': return <MedicationsSection {...props} />;
+    case 'lab_orders': return <LabOrdersSection data={carePlanData} onChange={setCarePlanData} />;
+    case 'certificates': return <CertificatesSection data={carePlanData} onChange={setCarePlanData} visitDay={visitDay} />;
+    case 'followup': return <FollowUpSection data={carePlanData} onChange={setCarePlanData} />;
+    case 'referral': return <ReferralSection data={carePlanData} onChange={setCarePlanData} />;
+    default: return null;
+  }
 }
 
-// --- Sub-sections ---
-
-function MedicationsSection({ patient, selectedMedications, onAdd, onRemove, onChange, showTemplates, setShowTemplates, setSelectedMedications, consultationData }) {
+function MedicationsSection({ patient, selectedMedications, setSelectedMedications, consultationData, prescriptionSafety, onChapterIV }) {
   const queryClient = useQueryClient();
+  const [showTemplates, setShowTemplates] = useState(false);
   const [newTemplate, setNewTemplate] = useState(null);
+
+  const onAdd = (drug) => setSelectedMedications((prev) => addDrug(prev, drug));
+  const onRemove = (index) => setSelectedMedications((prev) => prev.filter((_, i) => i !== index));
+  const onChange = (index, changes) => setSelectedMedications((prev) => prev.map((m, i) => (i === index ? { ...m, ...changes } : m)));
 
   const saveTemplate = useMutation({
     mutationFn: async () => {
@@ -204,19 +88,16 @@ function MedicationsSection({ patient, selectedMedications, onAdd, onRemove, onC
 
   return (
     <div className="space-y-4">
-      <div className="flex gap-2">
-        <Button variant={!showTemplates ? "default" : "outline"} onClick={() => setShowTemplates(false)} className="flex-1">
-          Rechercher un médicament
-        </Button>
-        <Button variant={showTemplates ? "default" : "outline"} onClick={() => setShowTemplates(true)} className="flex-1">
-          Modèles
-        </Button>
-      </div>
+      <AllergyInteractionBanner patient={patient} {...prescriptionSafety} />
 
       {!showTemplates ? (
-        <SAMv2Search onSelect={onAdd} selectedMedications={selectedMedications} patient={patient} />
+        <div className="space-y-2">
+          <SAMv2Search onSelect={onAdd} selectedMedications={selectedMedications} patient={patient} />
+          <Button variant="ghost" size="sm" onClick={() => setShowTemplates(true)}><BookOpen /> Prendre un de mes modèles</Button>
+        </div>
       ) : (
         <div className="space-y-4">
+        <Button variant="ghost" size="sm" onClick={() => setShowTemplates(false)}><Search /> Revenir à la recherche</Button>
         {newTemplate && (
           <Card className="p-4 space-y-3 border-blue-200">
             <div className="grid sm:grid-cols-2 gap-3">
@@ -278,6 +159,9 @@ function MedicationsSection({ patient, selectedMedications, onAdd, onRemove, onC
                         {med.substance_name && <p className="text-xs text-slate-600">{med.substance_name}</p>}
                         {med.cnk && <Badge variant="outline" className="text-xs mt-1">CNK: {med.cnk}</Badge>}
                       </div>
+                      {med.chapter_iv_request_id
+                        ? <Badge className="ml-auto bg-green-100 text-green-800">Demande Chapitre IV créée</Badge>
+                        : <Button variant="ghost" size="sm" className="ml-auto" onClick={() => onChapterIV(med)}><Shield /> Chapitre IV</Button>}
                       <Button variant="ghost" size="icon" aria-label={`Retirer ${med.product_name}`} onClick={() => onRemove(index)} className="text-red-600 hover:bg-red-50">
                         <X />
                       </Button>
@@ -306,37 +190,6 @@ function MedicationsSection({ patient, selectedMedications, onAdd, onRemove, onC
           ))}
         </div>
       )}
-    </div>
-  );
-}
-
-function NonDrugSection({ data, onChange }) {
-  const SUGGESTIONS = [
-    'Repos au lit', 'Régime alimentaire adapté', 'Kinésithérapie', 
-    'Arrêt tabac', 'Activité physique modérée', 'Surélévation du membre',
-    'Application de glace', 'Contention élastique', 'Bains de bouche',
-    'Hygiène nasale (sérum physiologique)'
-  ];
-
-  return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap gap-2 mb-2">
-        {SUGGESTIONS.map(s => (
-          <Button
-            key={s}
-            variant="outline"
-            onClick={() => onChange({ ...data, non_drug_treatment: (data.non_drug_treatment ? data.non_drug_treatment + '\n' : '') + '- ' + s })}
-          >
-            + {s}
-          </Button>
-        ))}
-      </div>
-      <Textarea
-        value={data.non_drug_treatment || ''}
-        onChange={(e) => onChange({ ...data, non_drug_treatment: e.target.value })}
-        placeholder="Mesures hygiéno-diététiques, physiothérapie, conseils..."
-        className="h-28 resize-none"
-      />
     </div>
   );
 }
@@ -404,7 +257,7 @@ function TaskDate({ id, label, value, onChange }) {
           : <Button variant="outline" onClick={() => onChange(suggestion)}>Dans 2 semaines</Button>}
       </div>
       <p className="text-sm text-muted-foreground">
-        {value ? 'Une tâche sera créée dans le dossier et au tableau de bord.' : 'Sans date, aucune tâche n\'est créée.'}
+        {value ? 'Une tâche sera créée dans le dossier du patient.' : 'Sans date, aucune tâche n\'est créée.'}
       </p>
     </div>
   );
@@ -488,7 +341,7 @@ function FollowUpSection({ data, onChange }) {
       />
       <PlanNotice>
         {due
-          ? `Une tâche « Revoir le patient » sera créée pour le ${formatDate(due)}, dans le dossier et au tableau de bord. Aucun rendez-vous n'est pris : fixez-le dans l'agenda.`
+          ? `Une tâche « Revoir le patient » sera créée pour le ${formatDate(due)}, dans le dossier du patient. Aucun rendez-vous n'est pris : fixez-le dans l'agenda.`
           : "Ce texte va dans la note. Aucun rendez-vous n'est pris et rien n'est envoyé au patient."}
       </PlanNotice>
     </div>
@@ -524,7 +377,7 @@ function ReferralSection({ data, onChange }) {
         className="h-24 resize-none"
       />
       <PlanNotice>
-        Ce texte va dans la note. La lettre n&apos;est ni créée ni envoyée : rédigez-la avec le bouton « Document » du dossier.
+        Ce texte va dans la note. La lettre n&apos;est ni créée ni envoyée : rédigez-la avec « Document » dans le dossier.
       </PlanNotice>
       <TaskDate
         id="referral-check-date"

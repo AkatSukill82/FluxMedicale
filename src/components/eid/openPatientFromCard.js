@@ -6,32 +6,36 @@ import { nissValidator } from './nissValidator';
 
 const SSIN_SYSTEM = 'https://www.ehealth.fgov.be/standards/fhir/core/NamingSystem/ssin';
 
+const audit = (action, details, patientId) => recordAudit({
+  action,
+  target_entity: 'Patient',
+  ...(patientId && { target_id: patientId, patient_id: patientId }),
+  details,
+});
+
 const hasAddress = (patient) =>
   (patient.address || []).some((a) => a?.city || a?.postalCode || a?.line?.some(Boolean));
 
 /**
  * Ouvre le dossier correspondant à une carte lue, ou le crée.
  *
+ * À l'insertion automatique, rien n'est créé sans un oui : la carte peut être celle du
+ * médecin ou d'un accompagnant (`create: false` renvoie alors NOT_FOUND).
+ *
  * Chaque étape est journalisée, sans numéro national. L'adresse n'est gardée que si
  * le dossier n'en a pas ; la photo n'est jamais lue.
  *
  * @param {object} card    identité lue sur la carte
- * @param {string} source  « Web eID » ou « fichier .eid », pour le journal
- * @returns {Promise<{status: 'MATCH'|'CREATED'|'DUPLICATES', patient?: object, addressAdded?: boolean}>}
+ * @param {string} source  « Web eID », « fichier .eid »…, pour le journal
+ * @returns {Promise<{status: 'MATCH'|'CREATED'|'DUPLICATES'|'NOT_FOUND', patient?: object, addressAdded?: boolean}>}
  * @throws {Error} message affichable si la carte ou la recherche ne permet pas de conclure
  */
-export async function openPatientFromCard(card, source) {
+export async function openPatientFromCard(card, source, { create = true } = {}) {
   const niss = nissValidator.normalize(card.nationalNumber);
   const validation = nissValidator.validate(niss);
   if (!validation.isValid) throw new Error(`Carte lue, mais ${validation.error.charAt(0).toLowerCase()}${validation.error.slice(1)}`);
 
-  const audit = (action, details, patientId) => recordAudit({
-    action,
-    target_entity: 'Patient',
-    ...(patientId && { target_id: patientId, patient_id: patientId }),
-    details,
-  });
-  await audit('EID_READ_SUCCESS', `Carte eID lue avec l'accord du patient (${source})`);
+  await audit('EID_READ_SUCCESS', `Carte eID remise par le patient et lue (${source})`);
 
   const { matches, truncated } = await findPatientsByNiss(niss);
 
@@ -57,6 +61,13 @@ export async function openPatientFromCard(card, source) {
     throw new Error('Recherche incomplète : cherchez le patient par son nom avant de créer un dossier.');
   }
 
+  if (!create) return { status: 'NOT_FOUND' };
+  return { status: 'CREATED', patient: await createPatientFromCard(card) };
+}
+
+/** Crée le dossier d'une carte dont on a vérifié qu'aucun dossier ne porte le numéro. */
+export async function createPatientFromCard(card) {
+  const niss = nissValidator.normalize(card.nationalNumber);
   const nissDate = nissValidator.extractBirthDate(niss);
   const birthDate = card.birthDate || (nissDate ? format(nissDate, 'yyyy-MM-dd') : null);
   if (!birthDate || !card.lastName) {
@@ -71,5 +82,5 @@ export async function openPatientFromCard(card, source) {
     statut: 'Actif',
   });
   await audit('EID_PATIENT_CREATED', 'Dossier créé par carte eID', patient.id);
-  return { status: 'CREATED', patient };
+  return patient;
 }

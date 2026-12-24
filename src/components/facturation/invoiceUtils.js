@@ -74,6 +74,19 @@ export const isPatientPaid = (invoice) => {
   return share > 0 && getCollected(invoice) >= share;
 };
 
+/**
+ * Ce que le patient doit encore. En tiers payant, la part de la mutuelle ne lui est pas réclamée.
+ */
+export const getPatientDue = (invoice) => {
+  if (!invoice || NON_BILLABLE.includes(invoice.status)) return 0;
+  const share = invoice.type === 'EFACT' ? invoice.patient_contribution ?? invoice.total_amount ?? 0 : invoice.total_amount || 0;
+  return Math.min(getBalance(invoice), Math.max(0, share - getCollected(invoice)));
+};
+
+/** Attestation électronique qui attend son envoi à la mutuelle. */
+export const isAwaitingTransmission = (invoice) =>
+  invoice?.status === 'PENDING' && ELECTRONIC_TYPES.includes(invoice.type);
+
 export const isBillable = (invoice) => !NON_BILLABLE.includes(invoice?.status);
 
 export const isUnpaid = (invoice) => isBillable(invoice) && getBalance(invoice) > 0;

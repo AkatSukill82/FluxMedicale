@@ -1,0 +1,218 @@
+import React, { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Banknote, CreditCard, Landmark, Pencil, QrCode, TriangleAlert, X } from 'lucide-react';
+import { toast } from 'sonner';
+import { base44 } from '@/api/base44Client';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { isSimulated } from '@/lib/integrationStatus';
+import BillingTypeSelector from '../facturation/BillingTypeSelector';
+import ETarification from '../facturation/ETarification';
+import MemoCodeSelector from '../facturation/MemoCodeSelector';
+import PayconiqQR from '../facturation/PayconiqQR';
+import { formatCents } from '../facturation/invoiceUtils';
+import { validateAllActs } from '../nomenclature/ActCompatibilityRules';
+import NomenSearch from '../nomenclature/NomenSearch';
+import { invoiceTotals, lineAmount } from './consultationPayload';
+import { billingLine } from './usualBilling';
+
+export const PAYMENT_METHODS = [
+  { value: 'CARD', label: 'Bancontact', icon: CreditCard },
+  { value: 'CASH', label: 'Espèces', icon: Banknote },
+  { value: 'BANK', label: 'Virement', icon: Landmark },
+  { value: 'PAYCONIQ', label: 'QR de virement', icon: QrCode },
+];
+
+/** Le résultat d'eTarification remplace le tarif, en gardant celui de départ pour un nouveau calcul. */
+const applyTariffs = (codes, results) => codes.map((code) => {
+  const tariff = !code.is_memo && results.find((r) => r.code_id === code.id);
+  if (!tariff || !(tariff.changed || code.etar_base)) return code;
+  return {
+    ...code,
+    etar_base: code.etar_base || {
+      honorarium: code.honorarium,
+      original_honorarium: code.original_honorarium,
+      reimbursed: code.reimbursed,
+    },
+    honorarium: tariff.tarif_honoraire,
+    original_honorarium: tariff.tarif_honoraire,
+    reimbursed: tariff.tarif_remboursement,
+    etar_adjusted: true,
+  };
+});
+
+/** Une prestation : son nom, son prix, et de quoi changer l'un ou retirer l'autre. */
+function ServiceRow({ code, conventioned, onChange, onRemove }) {
+  const [isEditing, setIsEditing] = useState(false);
+  const amount = lineAmount(code, conventioned);
+  return (
+    <li className="py-2.5">
+      <div className="flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="break-words font-medium">{code.title_fr}</p>
+          <p className="tabular text-sm text-muted-foreground">
+            {code.is_memo ? 'Frais fixe, non remboursé' : `Code ${code.code}, ${formatCents(Math.min(code.reimbursed || 0, amount))} remboursés`}
+          </p>
+        </div>
+        <span className="tabular font-semibold">{formatCents(amount)}</span>
+        {!conventioned && !code.is_memo && (
+          <Button variant="ghost" size="icon" aria-label={`Changer le prix de ${code.title_fr}`} aria-expanded={isEditing} onClick={() => setIsEditing(!isEditing)}><Pencil /></Button>
+        )}
+        <Button variant="ghost" size="icon" aria-label={`Retirer ${code.code}`} onClick={onRemove}><X /></Button>
+      </div>
+      {isEditing && !conventioned && (
+        <div className="mt-2 flex flex-wrap items-end gap-2">
+          <div className="space-y-1">
+            <Label htmlFor={`honoraire-${code.id}`}>Honoraire en euros</Label>
+            <Input
+              id={`honoraire-${code.id}`} type="number" inputMode="decimal" min="0" step="0.01" autoFocus className="w-32"
+              defaultValue={((code.custom_honorarium || 0) / 100).toFixed(2)}
+              onChange={(e) => {
+                const cents = Math.max(0, Math.round((Number.parseFloat(e.target.value) || 0) * 100));
+                onChange({ custom_honorarium: cents, is_custom_price: cents !== code.original_honorarium });
+              }}
+            />
+          </div>
+          <Button onClick={() => setIsEditing(false)}>OK</Button>
+          <Button variant="ghost" onClick={() => { onChange({ custom_honorarium: code.original_honorarium, is_custom_price: false }); setIsEditing(false); }}>
+            Tarif officiel ({formatCents(code.original_honorarium)})
+          </Button>
+        </div>
+      )}
+    </li>
+  );
+}
+
+/**
+ * Ce que le patient paie. Tout est prêt d'avance : on n'ouvre cette partie que pour changer
+ * quelque chose. Les réglages rares (tarif libre, tiers payant, frais fixes) sont repliés.
+ */
+export default function BillingSection({
+  patient, patientName, user, codes, setCodes, conventioned, setConventioned, type, setType,
+  payment, setPayment, paymentReference,
+}) {
+  const queryClient = useQueryClient();
+  const services = codes.filter((c) => !c.is_memo);
+  const totals = invoiceTotals(codes, { conventioned, type });
+  const remove = (id) => setCodes(codes.filter((c) => c.id !== id));
+
+  // La dernière vérification connue fait foi.
+  const { data: insured } = useQuery({
+    queryKey: ['billingRights', patient?.id],
+    queryFn: async () => (await base44.entities.Assurabilite.filter({ patient_id: patient.id }, '-last_checked_at', 1))[0] || null,
+    enabled: !!patient?.id,
+  });
+  const hasReducedShare = (insured?.special_rights || []).some((right) => /bim|omnio|increased/i.test(right));
+
+  // Le médecin garde la main : ces règles préviennent, elles n'empêchent pas d'enregistrer.
+  const { errors, warnings } = validateAllActs(services);
+  const notices = [...new Set([...errors, ...warnings].map((issue) => issue.message))];
+  if (hasReducedShare && services.length > 0 && !services.some((c) => c.etar_adjusted)) {
+    notices.push('Patient BIM : les montants affichés sont ceux du tarif normal. Vérifiez la part du patient.');
+  }
+
+  const current = services.map((c) => c.code);
+  const isUsual = current.length > 0 && current.join() === (user?.prestations_habituelles || []).join()
+    && user?.mode_paiement_habituel === payment;
+  const usual = useMutation({
+    mutationFn: (on) => base44.auth.updateMe({
+      prestations_habituelles: on ? current : [],
+      mode_paiement_habituel: payment,
+    }),
+    onSuccess: (_, on) => {
+      queryClient.invalidateQueries({ queryKey: ['currentUser'] });
+      toast.success(on ? 'Ce sera proposé à chaque consultation' : 'Plus rien ne sera proposé d\'office');
+    },
+    onError: () => toast.error("Le choix n'a pas pu être enregistré"),
+  });
+
+  return (
+    <div className="space-y-4">
+      <NomenSearch
+        selectedCodes={codes}
+        onSelect={(code) => !codes.some((c) => c.id === code.id) && setCodes([...codes, billingLine(code)])}
+      />
+
+      {codes.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Aucune prestation : aucune facture ne sera créée.</p>
+      ) : (
+        <>
+          <ul className="divide-y border-y">
+            {codes.map((code) => (
+              <ServiceRow
+                key={code.id} code={code} conventioned={conventioned} onRemove={() => remove(code.id)}
+                onChange={(changes) => setCodes(codes.map((c) => (c.id === code.id ? { ...c, ...changes } : c)))}
+              />
+            ))}
+          </ul>
+          {notices.length > 0 && (
+            <ul role="alert" className="space-y-1 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-950">
+              {notices.map((notice) => (
+                <li key={notice} className="flex gap-2"><TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /> {notice}</li>
+              ))}
+            </ul>
+          )}
+          <p className="flex flex-wrap items-baseline justify-between gap-x-4">
+            <span className="text-lg font-semibold">Le patient paie {formatCents(totals.patient)}</span>
+            {totals.insurance > 0 && <span className="text-sm text-muted-foreground">et la mutuelle {formatCents(totals.insurance)}</span>}
+          </p>
+
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label="Mode de paiement">
+            {PAYMENT_METHODS.map(({ value, label, icon: Icon }) => (
+              <Button key={value} variant={payment === value ? 'default' : 'outline'} aria-pressed={payment === value} onClick={() => setPayment(value)}>
+                <Icon /> {label}
+              </Button>
+            ))}
+          </div>
+          {payment === 'PAYCONIQ' && (
+            <PayconiqQR
+              amount={totals.patient} patientName={patientName} invoiceRef={paymentReference}
+              doctorIBAN={user?.iban || ''} doctorName={user?.full_name || 'Dr.'}
+              onPaymentConfirmed={() => setPayment('PAYCONIQ')}
+            />
+          )}
+
+          {services.length > 0 && (
+            <label className="flex cursor-pointer items-center gap-3 text-sm">
+              <Checkbox checked={isUsual} disabled={usual.isPending} onCheckedChange={(on) => usual.mutate(!!on)} />
+              Me proposer ceci d&apos;office à chaque consultation
+            </label>
+          )}
+        </>
+      )}
+
+      <details className="border-t pt-3 text-sm">
+        <summary className="cursor-pointer font-medium">Tarif libre, tiers payant, frais fixes</summary>
+        <div className="space-y-5 pt-4">
+          <label className="flex cursor-pointer items-center gap-3">
+            <Checkbox checked={!conventioned} onCheckedChange={(on) => setConventioned(!on)} />
+            Tarif libre (non conventionné) : le prix de chaque prestation devient modifiable
+          </label>
+          <BillingTypeSelector invoiceType={type} onTypeChange={setType} />
+          <MemoCodeSelector
+            selectedMemoCodes={codes.filter((c) => c.is_memo)}
+            onSelect={(memo) => !codes.some((c) => c.id === memo.id) && setCodes([...codes, memo])}
+            onRemove={remove}
+          />
+          {services.length > 0 && (
+            <ETarification
+              patient={patient}
+              // Toujours calculé depuis le tarif de départ : relancer le calcul cumulait les suppléments.
+              codes={services.map((c) => ({ ...c, ...c.etar_base }))}
+              isConventionne={conventioned}
+              onTariffResult={(results) => setCodes((prev) => applyTariffs(prev, results))}
+            />
+          )}
+        </div>
+      </details>
+
+      {type !== 'PAPER' && isSimulated('myCareNet') && codes.length > 0 && (
+        <p className="text-sm text-muted-foreground">
+          MyCareNet n&apos;est pas encore relié : remettez l&apos;attestation papier au patient.
+        </p>
+      )}
+    </div>
+  );
+}

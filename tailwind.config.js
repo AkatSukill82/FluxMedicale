@@ -1,36 +1,37 @@
-// Palette « doux et coloré ». Les noms de Tailwind sont conservés pour que tous les écrans
-// partagent les mêmes teintes : « blue » est le violet principal.
-const violet = {
-  50: '#F6F3FD', 100: '#EAE3FB', 200: '#D8CCF6', 300: '#BBA7EC', 400: '#967BDA', 500: '#7658C0',
-  600: '#5A3FA0', 700: '#4B3388', 800: '#3C296D', 900: '#2B2140', 950: '#1C142D',
+// Palette « encre et pastels ». Les noms de Tailwind sont conservés pour que tous les écrans
+// partagent les mêmes teintes : « blue » est l'encre des boutons, « purple » le lilas, « sky » l'aqua.
+// 600 et 700 : le bouton principal et son survol, identiques à `primary`.
+const encre = {
+  50: '#F5F4F9', 100: '#E9E7F1', 200: '#D3CFE1', 300: '#B2ACC8', 400: '#857DA3', 500: '#5C5479',
+  600: '#241F38', 700: '#373052', 800: '#241F38', 900: '#211D30', 950: '#15121F',
 };
-const ciel = {
-  50: '#F0F6FF', 100: '#DCEBFF', 200: '#BCD8FC', 300: '#90BDF5', 400: '#5D9AE6', 500: '#377AC9',
-  600: '#245FA3', 700: '#1E4D84', 800: '#1A3F6B', 900: '#173454', 950: '#0E2036',
+const aqua = {
+  50: '#EFF9FB', 100: '#D6F0F4', 200: '#B3E1E9', 300: '#7FCAD6', 400: '#3FA6B5', 500: '#1A8391',
+  600: '#0F6977', 700: '#0D5561', 800: '#0E454E', 900: '#0E3840', 950: '#07232A',
 };
 const neutre = {
-  50: '#F8F6FC', 100: '#F0ECF8', 200: '#E2DCEF', 300: '#CBC2DE', 400: '#857A9E', 500: '#62577A',
-  600: '#4F4566', 700: '#3D3452', 800: '#2B2140', 900: '#211833', 950: '#140E21',
+  50: '#F7F6F9', 100: '#F0EEF3', 200: '#E3E0E9', 300: '#CCC8D6', 400: '#8B8699', 500: '#645F73',
+  600: '#504B5F', 700: '#3C3849', 800: '#2B2738', 900: '#211D30', 950: '#15121F',
 };
 const menthe = {
-  50: '#EDF9F1', 100: '#D3F2DD', 200: '#A9E3BC', 300: '#74CC93', 400: '#41AB69', 500: '#25804D',
-  600: '#1C6C40', 700: '#185835', 800: '#15472C', 900: '#113923', 950: '#082013',
+  50: '#EFF9F3', 100: '#D8F1E1', 200: '#B2E2C4', 300: '#7ECB9B', 400: '#45A96E', 500: '#268050',
+  600: '#1D6B42', 700: '#195736', 800: '#16462D', 900: '#123924', 950: '#082013',
 };
-const soleil = {
-  50: '#FFF9E2', 100: '#FFEFB0', 200: '#FFE27A', 300: '#FBD04A', 400: '#EFB91F', 500: '#C78F0A',
-  600: '#8A5F06', 700: '#6E4B07', 800: '#573C0A', 900: '#45300B', 950: '#271A04',
+const creme = {
+  50: '#FFF9EC', 100: '#FFEFD0', 200: '#FFE0A6', 300: '#FBCB70', 400: '#EDAF3C', 500: '#C08411',
+  600: '#885B07', 700: '#6D4908', 800: '#563A0B', 900: '#452F0C', 950: '#271A04',
 };
 const peche = {
-  50: '#FFF4EE', 100: '#FFE6DA', 200: '#FFD0BA', 300: '#FFB08E', 400: '#E98055', 500: '#C4532A',
-  600: '#A8451E', 700: '#873717', 800: '#6B2D15', 900: '#552512', 950: '#301207',
+  50: '#FFF5EF', 100: '#FFE7DB', 200: '#FFD2BC', 300: '#FDB291', 400: '#E68257', 500: '#C1542C',
+  600: '#A54520', 700: '#853718', 800: '#6A2D16', 900: '#542512', 950: '#301207',
 };
 const corail = {
-  50: '#FFF0F1', 100: '#FFDDE0', 200: '#FFBCC2', 300: '#F98D97', 400: '#E85A69', 500: '#CF3347',
-  600: '#B3203A', 700: '#8F172D', 800: '#731526', 900: '#5C1420', 950: '#34070F',
+  50: '#FFF1F2', 100: '#FFE0E3', 200: '#FFC2C9', 300: '#F8959F', 400: '#E65D6C', 500: '#CD3549',
+  600: '#B0213A', 700: '#8E182D', 800: '#731526', 900: '#5C1420', 950: '#34070F',
 };
-const mauve = {
-  50: '#FBF1F9', 100: '#F7E0F2', 200: '#EDC3E4', 300: '#DE9CD0', 400: '#C46FB3', 500: '#A64C95',
-  600: '#8A3A7B', 700: '#702F64', 800: '#59274F', 900: '#45203E', 950: '#281023',
+const lilas = {
+  50: '#FAF6FF', 100: '#F0E5FE', 200: '#E2CFFB', 300: '#CAACF1', 400: '#A47DD6', 500: '#8055B4',
+  600: '#694197', 700: '#55347A', 800: '#432960', 900: '#33204A', 950: '#1F122E',
 };
 
 /** @type {import('tailwindcss').Config} */
@@ -46,10 +47,10 @@ module.exports = {
   		boxShadow: {
   			sm: 'none',
   			DEFAULT: 'none',
-  			md: '0 2px 8px -2px rgb(43 33 64 / 0.12)',
-  			lg: '0 10px 28px -10px rgb(43 33 64 / 0.28)',
-  			xl: '0 18px 44px -14px rgb(43 33 64 / 0.34)',
-  			'2xl': '0 24px 60px -18px rgb(43 33 64 / 0.4)'
+  			md: '0 2px 8px -2px rgb(33 29 48 / 0.12)',
+  			lg: '0 10px 28px -10px rgb(33 29 48 / 0.28)',
+  			xl: '0 18px 44px -14px rgb(33 29 48 / 0.34)',
+  			'2xl': '0 24px 60px -18px rgb(33 29 48 / 0.4)'
   		},
   		borderRadius: {
   			DEFAULT: '0.5rem',
@@ -60,24 +61,26 @@ module.exports = {
   			'2xl': '1.75rem',
   			'3xl': '2rem',
   		},
-  		// Un cran plus grand que Tailwind : lisible à bout de bras sur une tablette.
+  		// Base de 13 px sur ordinateur (voir ThemeProvider) : les petites tailles sont relevées pour rester lisibles.
   		fontSize: {
-  			xs: ['0.8125rem', '1.15rem'],
-  			sm: ['0.9375rem', '1.4rem'],
+  			xs: ['0.875rem', '1.2rem'],
+  			sm: ['0.9375rem', '1.35rem'],
   			base: ['1rem', '1.5rem'],
-  			lg: ['1.1875rem', '1.65rem'],
-  			xl: ['1.375rem', '1.8rem'],
-  			'2xl': ['1.75rem', '2.1rem'],
-  			'3xl': ['2.125rem', '2.5rem'],
+  			lg: ['1.125rem', '1.55rem'],
+  			xl: ['1.3125rem', '1.7rem'],
+  			'2xl': ['1.625rem', '2rem'],
+  			'3xl': ['2rem', '2.35rem'],
   		},
-  		fontWeight: { normal: '500', medium: '600', semibold: '700', bold: '800' },
+  		fontWeight: { normal: '400', medium: '500', semibold: '600', bold: '600', extrabold: '650' },
   		colors: {
-  			blue: violet, indigo: violet, sky: ciel, cyan: ciel,
+  			blue: encre, indigo: encre, sky: aqua, cyan: aqua,
   			slate: neutre, gray: neutre, zinc: neutre,
-  			green: menthe, emerald: menthe, teal: menthe,
-  			amber: soleil, yellow: soleil, orange: peche,
+  			green: menthe, emerald: menthe, teal: aqua,
+  			amber: creme, yellow: creme, orange: peche,
   			red: corail, rose: corail,
-  			purple: mauve, violet: mauve, pink: mauve,
+  			purple: lilas, violet: lilas, pink: corail,
+  			// Le rose de l'élément choisi : jamais utilisé pour une alerte.
+  			blush: { DEFAULT: '#FFC2C9', soft: '#FFECEE', deep: '#F59BA6' },
   			background: 'hsl(var(--background))',
   			foreground: 'hsl(var(--foreground))',
   			card: {

@@ -1,8 +1,8 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Clock, User, CheckCircle, XCircle } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { Loader2 } from 'lucide-react';
 import { format, startOfWeek, addDays } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { intervalleCreneau, intervalleRdv, seChevauchent } from './agendaUtils';
@@ -58,12 +58,7 @@ export default function DoctorAvailabilityView({ currentDate }) {
             !doctorAppointments.some(a => seChevauchent(s.plage, intervalleRdv(a)))
           ).length;
 
-          return {
-            date: day,
-            totalSlots: doctorSlots.length,
-            availableSlots,
-            isAvailable: availableSlots > 0
-          };
+          return { date: day, totalSlots: doctorSlots.length, availableSlots };
         });
 
         return {
@@ -74,105 +69,33 @@ export default function DoctorAvailabilityView({ currentDate }) {
     }
   });
 
-  if (isLoading) {
-    return (
-      <Card>
-        <CardContent className="p-5">
-          <div className="animate-pulse space-y-4">
-            <div className="h-8 bg-slate-200 rounded w-1/3"></div>
-            <div className="space-y-2">
-              {[1, 2, 3].map(i => (
-                <div key={i} className="h-16 bg-slate-200 rounded"></div>
-              ))}
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-    );
-  }
-
-  if (isError) {
-    return (
-      <Card>
-        <CardContent role="alert" className="p-6 text-sm text-red-600">
-          Impossible de charger les disponibilités.
-        </CardContent>
-      </Card>
-    );
-  }
+  if (isLoading) return <div className="flex justify-center p-6"><Loader2 className="animate-spin" /></div>;
+  if (isError) return <p role="alert" className="text-red-800">Les plages libres n&apos;ont pas pu être chargées.</p>;
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Clock className="w-5 h-5" />
-          Disponibilité des médecins
-        </CardTitle>
-        <p className="text-xs text-muted-foreground">
-          Nombre de créneaux libres par jour, d'après les créneaux créés dans l'agenda.
-        </p>
-      </CardHeader>
-      <CardContent>
-        <div className="space-y-4">
-          {availability?.map(({ doctor, dailyAvailability }) => (
-            <div key={doctor.email} className="border rounded-lg p-4">
-              <div className="flex items-center gap-3 mb-3">
-                <div className="w-10 h-10 shrink-0 bg-blue-100 rounded-full flex items-center justify-center">
-                  <User className="w-5 h-5 text-blue-600" />
-                </div>
-                <div>
-                  <p className="font-semibold text-slate-900">{doctor.full_name}</p>
-                  <p className="text-xs text-slate-600">{doctor.specialite || 'Médecin'}</p>
-                </div>
+    <div className="space-y-5">
+      <p className="text-muted-foreground">Semaine du {format(weekStart, 'd MMMM', { locale: fr })}, d&apos;après vos heures de consultation.</p>
+      {availability.length === 0 && <p>Aucune heure de consultation encodée.</p>}
+      {availability.map(({ doctor, dailyAvailability }) => (
+        <section key={doctor.email}>
+          <h3 className="mb-2 font-semibold">{doctor.full_name}</h3>
+          <div className="grid grid-cols-7 gap-1.5">
+            {dailyAvailability.map(({ date, totalSlots, availableSlots }) => (
+              <div
+                key={date.toISOString()}
+                title={totalSlots === 0 ? 'Pas de consultation ce jour-là' : `${availableSlots} libre(s) sur ${totalSlots}`}
+                className={cn(
+                  'rounded-2xl py-2 text-center text-sm',
+                  totalSlots === 0 ? 'bg-secondary text-muted-foreground' : availableSlots > 0 ? 'bg-green-100 text-green-950' : 'bg-orange-100 text-orange-950',
+                )}
+              >
+                <p>{format(date, 'EEE d', { locale: fr })}</p>
+                <p className="tabular text-lg font-semibold">{totalSlots === 0 ? '-' : availableSlots}</p>
               </div>
-
-              <div className="grid grid-cols-7 gap-2">
-                {dailyAvailability.map(({ date, totalSlots, availableSlots, isAvailable }, idx) => (
-                  <div
-                    key={idx}
-                    title={totalSlots === 0 ? 'Aucun créneau créé' : `${availableSlots} créneau(x) libre(s) sur ${totalSlots}`}
-                    className={`p-2 rounded text-center ${
-                      isAvailable 
-                        ? 'bg-green-50 border border-green-200' 
-                        : totalSlots === 0
-                          ? 'bg-slate-50 border border-slate-200'
-                          : 'bg-red-50 border border-red-200'
-                    }`}
-                  >
-                    <p className="text-xs font-semibold text-slate-700">
-                      {format(date, 'EEE', { locale: fr })}
-                    </p>
-                    <p className="text-xs text-slate-600 mt-1">
-                      {format(date, 'd')}
-                    </p>
-                    <div className="mt-2">
-                      {isAvailable ? (
-                        <div className="flex items-center justify-center gap-1">
-                          <CheckCircle className="w-3 h-3 text-green-600" />
-                          <span className="text-xs font-bold text-green-700">
-                            {availableSlots}
-                          </span>
-                        </div>
-                      ) : totalSlots === 0 ? (
-                        <span className="text-xs text-slate-400">-</span>
-                      ) : (
-                        <XCircle className="w-4 h-4 text-red-500 mx-auto" />
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ))}
-
-          {(!availability || availability.length === 0) && (
-            <div className="text-center py-8 text-slate-500">
-              <User className="w-12 h-12 mx-auto mb-3 opacity-30" />
-              <p className="text-sm">Aucun médecin configuré</p>
-            </div>
-          )}
-        </div>
-      </CardContent>
-    </Card>
+            ))}
+          </div>
+        </section>
+      ))}
+    </div>
   );
 }

@@ -1,18 +1,8 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQueryClient } from '@tanstack/react-query';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import {
-  AlertTriangle,
-  CheckCircle,
-  Clock,
-  FileText,
-  Loader2,
-  MinusCircle,
-  Sparkles
-} from 'lucide-react';
+import { AlertTriangle, CheckCircle, Circle, Loader2, MinusCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { addDays, format } from 'date-fns';
 import { recordAudit } from '@/lib/auditLog';
@@ -20,22 +10,23 @@ import { useCabinetFeatures } from '@/lib/cabinetFeatures';
 import { emailOf, emailPatient, emailRefusal } from '@/lib/patientEmail';
 import { escapeHtml } from '@/lib/sanitizeHtml';
 import { formatDate, getMaxDurationDays, toDate } from './drugSafety';
+import PrescriptionPDFGenerator from './PrescriptionPDFGenerator';
 import { invalidatePrescriptionQueries } from './usePatientSafetyData';
 import { getPatientFullName, NOT_SENT_MESSAGE, savePrescription } from './prescriptionService';
 
 const STEPS = [
-  { id: 'prescription', label: "1. Création de l'ordonnance", hint: 'Enregistrée dans FluxMed, sans transmission à Recip-e' },
-  { id: 'document', label: '2. Document au dossier', hint: 'Brouillon à relire et à signer' },
-  { id: 'email', label: '3. Information du patient', hint: "E-mail sans détail médical, si le patient l'accepte" },
-  { id: 'reminder', label: '4. Rappel de renouvellement', hint: 'Deux semaines avant la fin du traitement' }
+  { id: 'prescription', label: "Création de l'ordonnance", hint: 'Enregistrée dans FluxMed, sans transmission à Recip-e' },
+  { id: 'document', label: 'Document au dossier', hint: 'Brouillon à relire et à signer' },
+  { id: 'email', label: 'Information du patient', hint: "E-mail sans détail médical, si le patient l'accepte" },
+  { id: 'reminder', label: 'Rappel de renouvellement', hint: 'Deux semaines avant la fin du traitement' }
 ];
 
-const STEP_STYLES = {
-  waiting: { box: 'bg-muted', icon: <Clock className="w-5 h-5 text-muted-foreground" /> },
-  running: { box: 'bg-blue-50 border-blue-200', icon: <Loader2 className="w-5 h-5 animate-spin text-blue-600" /> },
-  done: { box: 'bg-green-50 border-green-200', icon: <CheckCircle className="w-5 h-5 text-green-600" /> },
-  skipped: { box: 'bg-muted', icon: <MinusCircle className="w-5 h-5 text-muted-foreground" /> },
-  error: { box: 'bg-red-50 border-red-200', icon: <AlertTriangle className="w-5 h-5 text-red-600" /> }
+const STEP_ICONS = {
+  waiting: <Circle className="h-5 w-5 shrink-0 text-input" />,
+  running: <Loader2 className="h-5 w-5 shrink-0 animate-spin" />,
+  done: <CheckCircle className="h-5 w-5 shrink-0 text-green-600" />,
+  skipped: <MinusCircle className="h-5 w-5 shrink-0 text-muted-foreground" />,
+  error: <AlertTriangle className="h-5 w-5 shrink-0 text-red-600" />,
 };
 
 // La demande de renouvellement et l'ordonnance n'ont pas les mêmes champs
@@ -62,7 +53,7 @@ const buildDocumentHtml = ({ prescription, patient, doctor }) => `
  * L'ordonnance est rattachée à la demande dès sa création : relancer après un
  * échec reprend les étapes manquantes sans jamais en créer une deuxième.
  */
-export default function AutomatedRenewalWorkflow({ renewalRequest, onClose }) {
+export default function AutomatedRenewalWorkflow({ renewalRequest, patient, autoStart = false, onClose }) {
   const queryClient = useQueryClient();
   const { config } = useCabinetFeatures();
   const [status, setStatus] = useState('IDLE');
@@ -199,76 +190,51 @@ export default function AutomatedRenewalWorkflow({ renewalRequest, onClose }) {
     else toast.success('Ordonnance renouvelée', { description: NOT_SENT_MESSAGE });
   };
 
+  // L'accord du médecin vaut création : pas de second bouton à toucher.
+  const hasStarted = useRef(false);
+  useEffect(() => {
+    if (!autoStart || hasStarted.current) return;
+    hasStarted.current = true;
+    executeWorkflow();
+  // Une seule fois, à l'ouverture.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   return (
-    <Card className="border-2 border-primary/20">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Sparkles className="w-5 h-5 text-primary" />
-          Suites du renouvellement
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="space-y-3" aria-live="polite">
-          {STEPS.map(step => {
-            const { state = 'waiting', note } = steps[step.id] || {};
-            return (
-              <div key={step.id} className={`flex items-center gap-3 p-3 rounded-lg border ${STEP_STYLES[state].box}`}>
-                {STEP_STYLES[state].icon}
-                <div className="flex-1">
-                  <p className="font-medium">{step.label}</p>
-                  <p className="text-xs text-muted-foreground">{note || step.hint}</p>
-                </div>
+    <div className="space-y-4">
+      <ul className="divide-y rounded-2xl border" aria-live="polite">
+        {STEPS.map(step => {
+          const { state = 'waiting', note } = steps[step.id] || {};
+          return (
+            <li key={step.id} className="flex items-center gap-3 px-4 py-2.5">
+              {STEP_ICONS[state]}
+              <div className="flex-1">
+                <p className="font-medium">{step.label}</p>
+                <p className="text-sm text-muted-foreground">{note || step.hint}</p>
               </div>
-            );
-          })}
-        </div>
+            </li>
+          );
+        })}
+      </ul>
 
+      {status === 'ERROR' && (
+        <p role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-red-800">
+          {prescription
+            ? "L'ordonnance est enregistrée, mais une étape a échoué. Reprendre ne créera pas de seconde ordonnance."
+            : `L'ordonnance n'a pas été créée. ${errorMessage}`}
+        </p>
+      )}
+      {status === 'COMPLETED' && (
+        <p className="rounded-2xl bg-green-50 px-4 py-3 text-green-900"><strong>Traitement renouvelé.</strong> {NOT_SENT_MESSAGE}</p>
+      )}
+
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>{status === 'COMPLETED' && prescription && <PrescriptionPDFGenerator prescription={prescription} patient={patient} />}</div>
         {(status === 'IDLE' || status === 'ERROR') && (
-          <Button onClick={executeWorkflow} className="w-full bg-primary hover:bg-primary/90">
-            <Sparkles className="w-4 h-4 mr-2" />
-            {status === 'ERROR' ? 'Reprendre les étapes manquantes' : "Créer l'ordonnance"}
-          </Button>
+          <Button onClick={executeWorkflow}>{status === 'ERROR' ? 'Reprendre' : "Créer l'ordonnance"}</Button>
         )}
-
-        {status === 'COMPLETED' && (
-          <Alert className="bg-green-50 border-green-200">
-            <CheckCircle className="w-4 h-4 text-green-600" />
-            <AlertDescription className="text-green-900">
-              <strong>Renouvellement enregistré.</strong> {NOT_SENT_MESSAGE}
-            </AlertDescription>
-          </Alert>
-        )}
-
-        {status === 'ERROR' && (
-          <Alert className="bg-red-50 border-red-200">
-            <AlertDescription className="text-red-900">
-              {prescription
-                ? "L'ordonnance est enregistrée, mais des étapes ont échoué. La reprise ne créera pas de seconde ordonnance."
-                : `L'ordonnance n'a pas été créée. ${errorMessage}`}
-            </AlertDescription>
-          </Alert>
-        )}
-
-        {prescription && (
-          <Card className="bg-blue-50 border-blue-200">
-            <CardContent className="p-4 text-sm space-y-1">
-              <p className="font-medium flex items-center gap-2">
-                <FileText className="w-4 h-4" />
-                Ordonnance du {formatDate(prescription.date_prescription)}
-              </p>
-              <ul className="text-xs list-disc list-inside">
-                {(prescription.medicaments || []).map((med, idx) => (
-                  <li key={idx}>{med.nom_produit} — {med.posologie}</li>
-                ))}
-              </ul>
-            </CardContent>
-          </Card>
-        )}
-
-        {onClose && status === 'COMPLETED' && (
-          <Button variant="outline" className="w-full" onClick={onClose}>Fermer</Button>
-        )}
-      </CardContent>
-    </Card>
+        {status === 'COMPLETED' && <Button variant="outline" size="sm" onClick={onClose}>Fermer</Button>}
+      </div>
+    </div>
   );
 }

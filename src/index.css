@@ -1,4 +1,4 @@
-@import '@fontsource-variable/nunito';
+@import '@fontsource-variable/figtree';
 
 @tailwind base;
 @tailwind components;
@@ -6,42 +6,42 @@
 @layer base {
   :root {
     --background: 0 0% 100%;
-    --foreground: 259 32% 19%;
+    --foreground: 253 25% 15%;
     --card: 0 0% 100%;
-    --card-foreground: 259 32% 19%;
+    --card-foreground: 253 25% 15%;
     --popover: 0 0% 100%;
-    --popover-foreground: 259 32% 19%;
-    --primary: 257 43% 44%;
+    --popover-foreground: 253 25% 15%;
+    --primary: 253 29% 17%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 258 68% 96%;
-    --secondary-foreground: 259 32% 19%;
-    --muted: 258 50% 97%;
-    --muted-foreground: 259 17% 41%;
-    --accent: 257 75% 94%;
-    --accent-foreground: 257 45% 30%;
-    --destructive: 350 70% 41%;
+    --secondary: 260 16% 95%;
+    --secondary-foreground: 253 25% 15%;
+    --muted: 260 16% 96%;
+    --muted-foreground: 255 10% 40%;
+    --accent: 354 100% 96%;
+    --accent-foreground: 253 25% 15%;
+    --destructive: 350 68% 41%;
     --destructive-foreground: 0 0% 100%;
-    --border: 258 38% 90%;
-    --input: 257 30% 70%;
-    --ring: 257 43% 55%;
-    --chart-1: 257 43% 44%;
-    --chart-2: 45 86% 53%;
-    --chart-3: 146 55% 32%;
-    --chart-4: 212 57% 50%;
-    --chart-5: 353 62% 50%;
+    --border: 260 16% 90%;
+    --input: 256 12% 76%;
+    --ring: 266 42% 58%;
+    --chart-1: 253 29% 32%;
+    --chart-2: 352 78% 72%;
+    --chart-3: 187 48% 44%;
+    --chart-4: 266 50% 66%;
+    --chart-5: 39 82% 58%;
     --radius: 1rem;
 
-    /* Menu : panneau lilas arrondi. */
-    --sidebar-background: 258 68% 96%;
-    --sidebar-foreground: 259 23% 32%;
-    --sidebar-primary: 257 43% 44%;
+    /* Fond des cartes et des petites touches : gris de brume. */
+    --sidebar-background: 260 16% 96%;
+    --sidebar-foreground: 253 16% 28%;
+    --sidebar-primary: 253 29% 17%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 257 70% 90%;
-    --sidebar-accent-foreground: 259 32% 19%;
-    --sidebar-border: 258 45% 87%;
-    --sidebar-ring: 257 43% 55%;
+    --sidebar-accent: 257 20% 91%;
+    --sidebar-accent-foreground: 253 25% 15%;
+    --sidebar-border: 260 16% 88%;
+    --sidebar-ring: 352 100% 83%;
 
-    --font-body: 'Nunito Variable', system-ui, sans-serif;
+    --font-body: 'Figtree Variable', system-ui, sans-serif;
     --font-heading: var(--font-body);
   }
 }
@@ -58,14 +58,14 @@
   body {
     @apply bg-background text-foreground;
     font-family: var(--font-body);
-    font-weight: 500;
+    font-weight: 400;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
   h1, h2, h3, h4, h5, h6 {
     font-family: var(--font-heading);
-    font-weight: 800;
-    letter-spacing: -0.01em;
+    font-weight: 600;
+    letter-spacing: -0.012em;
     text-wrap: balance;
   }
   /* Heures, montants et NISS s'alignent d'une ligne à l'autre. */
@@ -80,6 +80,7 @@
   /* Une icône garde sa taille quand le texte voisin manque de place. */
   .lucide {
     flex-shrink: 0;
+    stroke-width: 1.75;
   }
   button, [role='button'], [role='tab'] {
     touch-action: manipulation;
@@ -109,8 +110,8 @@ body [data-sonner-toaster] {
   font-family: var(--font-body);
 }
 body [data-sonner-toaster] [data-sonner-toast][data-styled='true'] {
-  padding: 1rem 1.25rem;
-  border-radius: 1.25rem;
+  padding: 0.875rem 1.125rem;
+  border-radius: 1.125rem;
   font-size: 1rem;
 }
 
@@ -124,15 +125,15 @@ input.pl-8, input.pl-9, input.pl-10 { padding-left: 2.75rem; }
 
 /* Onglets d'un onglet : plus clairs, pour distinguer les deux niveaux. */
 [role='tabpanel'] [role='tablist'] > [role='tab'][data-state='active']:not(.tuile) {
-  background: hsl(var(--sidebar-accent));
-  color: hsl(var(--accent-foreground));
+  background: #FFC2C9;
+  color: hsl(var(--foreground));
 }
 
 /* Zone tactile de 44 px autour des petites commandes, sans les déformer. */
 [role='switch'], [role='checkbox'], [role='radio'] { position: relative; }
 [role='switch']::after, [role='checkbox']::after, [role='radio']::after { content: ''; position: absolute; inset: -0.6rem; }
 
-/* Cartes lilas : ce qu'elles contiennent ressort en blanc. */
+/* Cartes grises : ce qu'elles contiennent ressort en blanc. */
 :where(.carte) .bg-sidebar\/70,
 :where(.carte) .bg-secondary,
 :where(.carte) .bg-muted,
@@ -147,8 +148,8 @@ input.pl-8, input.pl-9, input.pl-10 { padding-left: 2.75rem; }
 
 /* Cases à cocher natives : même taille et même couleur que les autres. */
 input[type='checkbox'], input[type='radio'] {
-  width: 1.5rem;
-  height: 1.5rem;
+  width: 1.25rem;
+  height: 1.25rem;
   flex-shrink: 0;
   accent-color: hsl(var(--primary));
 }
@@ -196,3 +197,11 @@ input[type='checkbox'], input[type='radio'] {
 .fiches > thead > tr > th:not(:has(button, input, [role='checkbox'])) { display: none; }
 .fiches > thead > tr > th:has(input, [role='checkbox']) { display: flex; align-items: center; gap: 0.5rem; }
 .fiches > thead > tr > th:has(input, [role='checkbox'])::after { content: 'Tout sélectionner'; }
+
+/* Fond derrière le grand panneau : bleu gris qui glisse vers le lilas. Fixe et sans flou, léger pour une tablette. */
+.fond-app {
+  background:
+    radial-gradient(60% 70% at 100% 85%, #C9A9D8 0%, transparent 70%),
+    radial-gradient(45% 55% at 0% 100%, #EFE6DC 0%, transparent 70%),
+    linear-gradient(160deg, #C3CEDF 0%, #CBCFE2 45%, #D6C8E2 100%);
+}

@@ -1,194 +1,237 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { addMonths, format, startOfMonth } from 'date-fns';
+import { fr } from 'date-fns/locale';
+import { ChevronLeft, ChevronRight, Download, Ellipsis, Loader2, Search } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { PlusCircle, Euro, Download, AlertTriangle } from 'lucide-react';
-
-import PendingInvoicesQueue from '../components/facturation/PendingInvoicesQueue';
-import SentBatchesPanel from '../components/facturation/SentBatchesPanel';
-import InvoiceSearchPanel from '../components/facturation/InvoiceSearchPanel';
-import RevenueOverview from '../components/facturation/RevenueOverview';
-import RecurringInvoiceManager from '../components/facturation/RecurringInvoiceManager';
-import TarifManager from '../components/facturation/TarifManager';
-import PaymentReminderSystem from '../components/facturation/PaymentReminderSystem';
-import PaymentTracker from '../components/facturation/PaymentTracker';
-import InvoiceCreator from '../components/facturation/InvoiceCreator';
-import PaymentRecorder from '../components/facturation/PaymentRecorder';
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Input } from '@/components/ui/input';
+import PageHeader from '../components/PageHeader';
+import { Task, TaskList, ToolPage } from '../components/TaskList';
 import AccountingExport from '../components/facturation/AccountingExport';
 import ErrorInvoicesPanel from '../components/facturation/ErrorInvoicesPanel';
-import { getPatientName, isInsuranceError, useBillingAccess } from '../components/facturation/invoiceUtils';
+import InvoiceCreator from '../components/facturation/InvoiceCreator';
+import InvoiceList from '../components/facturation/InvoiceList';
+import PaymentReminderSystem from '../components/facturation/PaymentReminderSystem';
+import PendingInvoicesQueue from '../components/facturation/PendingInvoicesQueue';
+import RecurringInvoiceManager from '../components/facturation/RecurringInvoiceManager';
+import RevenueOverview from '../components/facturation/RevenueOverview';
+import SentBatchesPanel from '../components/facturation/SentBatchesPanel';
+import TarifManager from '../components/facturation/TarifManager';
+import {
+  formatCents, getBalance, getCollected, getPatientDue, getPatientName, isAwaitingTransmission, isBillable, isInsuranceError,
+  isOverdue, useBillingAccess,
+} from '../components/facturation/invoiceUtils';
 import { useI18n } from '../components/i18n/i18nContext';
-import TiersPayantDashboard from '@/components/tierspayant/TiersPayantDashboard';
-import MyCareNetManager from '@/components/mycarenet/MyCareNetManager';
 import ExportComptablePanel from '@/components/accounting/ExportComptablePanel';
+import MyCareNetManager from '@/components/mycarenet/MyCareNetManager';
+import TiersPayantDashboard from '@/components/tierspayant/TiersPayantDashboard';
+import { isSimulated } from '@/lib/integrationStatus';
+
+const LIMIT = 1000;
+const RECENT = 25;
+const plural = (count, one, many) => `${count} ${count > 1 ? many : one}`;
+
+/** Ce dont un médecin se sert rarement, ou jamais : hors de la vue de tous les jours. */
+const TOOLS = [
+  { id: 'revenue', label: "Chiffre d'affaires en détail" },
+  { id: 'reminders', label: 'Rappels de paiement', needs: 'canCreate' },
+  { id: 'recurring', label: 'Factures répétées', needs: 'canCreate' },
+  { id: 'tariffs', label: 'Tarifs', needs: 'canCreate' },
+  { id: 'pending', label: 'Envois aux mutuelles', group: true },
+  { id: 'batches', label: 'Envois déjà faits' },
+  { id: 'thirdparty', label: 'Tiers payant' },
+  { id: 'mycarenet', label: 'MyCareNet' },
+  { id: 'exports', label: 'Export pour un logiciel comptable', needs: 'canExport', group: true },
+];
 
 export default function FacturationPage() {
   const { t } = useI18n();
-  const [showInvoiceCreator, setShowInvoiceCreator] = useState(false);
-  const [showNewPayment, setShowNewPayment] = useState(false);
-  const [showAccountingExport, setShowAccountingExport] = useState(false);
-
-  const { canCreate, canExport } = useBillingAccess();
+  const access = useBillingAccess();
+  const [tool, setTool] = useState(null);
+  const [month, setMonth] = useState(() => startOfMonth(new Date()));
+  const [search, setSearch] = useState('');
+  const [onlyUnpaid, setOnlyUnpaid] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
+  const [isCreating, setIsCreating] = useState(false);
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['facturation_data'],
     queryFn: async () => {
       const [user, invoices, patients] = await Promise.all([
         base44.auth.me(),
-        base44.entities.Invoice.list('-invoice_date', 1000),
+        base44.entities.Invoice.list('-invoice_date', LIMIT),
         base44.entities.Patient.list('-created_date', 500),
       ]);
-
-      // Enrich invoices with patient names
-      const patientsById = new Map(patients.map(p => [p.id, p]));
-      const enriched = invoices.map(inv => {
-        const patient = patientsById.get(inv.patient_id);
-        if (!patient) return inv;
+      const patientsById = new Map(patients.map((p) => [p.id, p]));
+      const enriched = invoices.map((invoice) => {
+        const patient = patientsById.get(invoice.patient_id);
+        if (!patient) return invoice;
         return {
-          ...inv,
-          patient_name: inv.patient_name || getPatientName(patient),
-          oa_name: inv.oa_name || patient.mutuelle || '',
+          ...invoice,
+          patient_name: invoice.patient_name || getPatientName(patient),
+          oa_name: invoice.oa_name || patient.mutuelle || '',
         };
       });
-
       return { user, invoices: enriched, patients };
-    }
+    },
   });
+  const invoices = useMemo(() => data?.invoices || [], [data]);
+  const patients = data?.patients || [];
 
-  const invoices = data?.invoices || [];
-  const pendingCount = invoices.filter(i => i.status === 'PENDING').length;
-  const errorCount = invoices.filter(isInsuranceError).length;
+  const refused = invoices.filter(isInsuranceError);
+  const waiting = invoices.filter(isAwaitingTransmission);
+  const late = invoices.filter((invoice) => isOverdue(invoice) && getPatientDue(invoice) > 0);
+  const toReceive = invoices.filter(isBillable).reduce((sum, invoice) => sum + getBalance(invoice), 0);
+
+  const monthKey = format(month, 'yyyy-MM');
+  const received = invoices.filter((invoice) => isBillable(invoice) && (invoice.paid_at || invoice.invoice_date || '').startsWith(monthKey))
+    .reduce((sum, invoice) => sum + getCollected(invoice), 0);
+  // Au-delà de la dernière facture lue, le mois serait compté à moitié.
+  const oldest = invoices.length >= LIMIT ? invoices[invoices.length - 1].invoice_date?.slice(0, 7) : '';
+  const isCurrentMonth = monthKey === format(new Date(), 'yyyy-MM');
+
+  const words = search.trim().toLowerCase();
+  const visible = useMemo(() => {
+    const matches = (invoice) => `${invoice.patient_name || ''} ${invoice.invoice_number || ''}`.toLowerCase().includes(words);
+    return invoices
+      .filter((invoice) => (words ? matches(invoice) : onlyUnpaid || (invoice.invoice_date || '').startsWith(monthKey)))
+      .filter((invoice) => !onlyUnpaid || getPatientDue(invoice) > 0);
+  }, [invoices, words, onlyUnpaid, monthKey]);
+
+  if (tool) {
+    return (
+      <ToolPage
+        title={tool === 'refused' ? 'Attestations refusées' : TOOLS.find(({ id }) => id === tool).label}
+        backLabel="Retour à la facturation" onBack={() => setTool(null)}
+      >
+        {tool === 'refused' && <ErrorInvoicesPanel invoices={invoices} patients={patients} isLoading={isLoading} />}
+        {tool === 'pending' && <PendingInvoicesQueue invoices={invoices} isLoading={isLoading} />}
+        {tool === 'batches' && <SentBatchesPanel />}
+        {tool === 'thirdparty' && <TiersPayantDashboard />}
+        {tool === 'mycarenet' && <MyCareNetManager />}
+        {tool === 'revenue' && <RevenueOverview />}
+        {tool === 'reminders' && <PaymentReminderSystem />}
+        {tool === 'recurring' && <RecurringInvoiceManager />}
+        {tool === 'tariffs' && <TarifManager />}
+        {tool === 'exports' && <ExportComptablePanel />}
+      </ToolPage>
+    );
+  }
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 px-4 pb-6 pt-2 lg:px-8">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-extrabold leading-tight md:text-3xl">{t('billing.invoicing')}</h1>
-          <p className="text-sm text-slate-500 mt-0.5">{t('billing.management')}</p>
+    <div className="mx-auto max-w-5xl space-y-6 px-4 pb-6 pt-2 lg:px-8">
+      <PageHeader title={t('billing.invoicing')}>
+        {access.canExport && <Button variant="outline" onClick={() => setIsExporting(true)}><Download /> Pour le comptable</Button>}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="icon" aria-label="Autres outils de facturation"><Ellipsis /></Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {access.canCreate && <DropdownMenuItem onSelect={() => setIsCreating(true)}>Nouvelle facture libre</DropdownMenuItem>}
+            {TOOLS.filter(({ needs }) => !needs || access[needs]).map(({ id, label, group }) => (
+              <React.Fragment key={id}>
+                {group && <DropdownMenuSeparator />}
+                <DropdownMenuItem onSelect={() => setTool(id)}>{label}</DropdownMenuItem>
+              </React.Fragment>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </PageHeader>
+
+      {isError ? (
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-red-50 px-4 py-3 text-red-800">
+          <p className="flex-1">Les factures n&apos;ont pas pu être chargées.</p>
+          <Button size="sm" variant="outline" onClick={() => refetch()}>Réessayer</Button>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {canCreate && (
-            <>
-              <Button size="sm" onClick={() => setShowInvoiceCreator(true)} className="bg-blue-600 hover:bg-blue-700">
-                <PlusCircle className="w-4 h-4 mr-2" />
-                {t('billing.newInvoice')}
-              </Button>
-              <Button variant="outline" size="sm" onClick={() => setShowNewPayment(true)}>
-                <Euro className="w-4 h-4 mr-2" />
-                {t('billing.payment')}
-              </Button>
-            </>
-          )}
-          {canExport && (
-            <Button variant="outline" size="sm" onClick={() => setShowAccountingExport(true)}>
-              <Download className="w-4 h-4 mr-2" />
-              {t('billing.export')}
-            </Button>
-          )}
-        </div>
-      </div>
+      ) : isLoading ? (
+        <div className="flex justify-center p-10"><Loader2 className="animate-spin" /></div>
+      ) : (
+        <>
+          <section aria-label="Résumé" className="grid gap-3 sm:grid-cols-2">
+            <div className="rounded-3xl bg-secondary px-5 py-4">
+              <div className="flex min-h-11 items-center justify-between gap-2">
+                <h2 className="text-muted-foreground">Reçu en {format(month, 'MMMM yyyy', { locale: fr })}</h2>
+                <div className="-mr-2 flex">
+                  <Button
+                    variant="ghost" size="icon" aria-label="Mois précédent" onClick={() => setMonth(addMonths(month, -1))}
+                    disabled={!!oldest && format(addMonths(month, -1), 'yyyy-MM') <= oldest}
+                  ><ChevronLeft /></Button>
+                  <Button variant="ghost" size="icon" aria-label="Mois suivant" onClick={() => setMonth(addMonths(month, 1))} disabled={isCurrentMonth}><ChevronRight /></Button>
+                </div>
+              </div>
+              <p className="tabular text-3xl font-semibold">{formatCents(received)}</p>
+            </div>
+            <div className="rounded-3xl bg-secondary px-5 py-4">
+              <div className="flex min-h-11 items-center justify-between gap-2">
+                <h2 className="text-muted-foreground">Pas encore reçu</h2>
+                {toReceive > 0 && (
+                  <Button variant="outline" size="sm" aria-pressed={onlyUnpaid} onClick={() => { setOnlyUnpaid(!onlyUnpaid); setSearch(''); }}>
+                    {onlyUnpaid ? 'Tout voir' : 'Voir qui'}
+                  </Button>
+                )}
+              </div>
+              <p className="tabular text-3xl font-semibold">{formatCents(toReceive)}</p>
+            </div>
+          </section>
 
-      {isError && (
-        <Alert variant="destructive">
-          <AlertTriangle className="w-4 h-4" />
-          <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-            Impossible de charger les factures.
-            <Button size="sm" variant="outline" onClick={() => refetch()}>Réessayer</Button>
-          </AlertDescription>
-        </Alert>
+          <section className="space-y-2.5">
+            <h2 className="text-lg font-semibold">À faire</h2>
+            <TaskList empty="Rien à faire, tout est en ordre.">
+              {refused.length > 0 && (
+                <Task
+                  title={plural(refused.length, 'attestation refusée par la mutuelle', 'attestations refusées par la mutuelle')}
+                  detail="La raison et la correction sont expliquées." action="Corriger" onAction={() => setTool('refused')}
+                />
+              )}
+              {waiting.length > 0 && (isSimulated('myCareNet') ? (
+                <Task
+                  title={plural(waiting.length, 'attestation pas envoyée à la mutuelle', 'attestations pas envoyées aux mutuelles')}
+                  detail="MyCareNet n'est pas encore relié : remettez l'attestation papier au patient." action="Voir" onAction={() => setTool('pending')}
+                />
+              ) : (
+                <Task
+                  title={plural(waiting.length, 'attestation prête pour la mutuelle', 'attestations prêtes pour les mutuelles')}
+                  action="Envoyer" onAction={() => setTool('pending')}
+                />
+              ))}
+              {late.length > 0 && (
+                <Task
+                  title={plural(late.length, 'paiement en retard', 'paiements en retard')}
+                  detail={formatCents(late.reduce((sum, invoice) => sum + getPatientDue(invoice), 0))}
+                  action="Voir qui" onAction={() => { setOnlyUnpaid(true); setSearch(''); }}
+                />
+              )}
+            </TaskList>
+          </section>
+
+          <section className="space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-lg font-semibold">
+                {words ? 'Attestations trouvées' : onlyUnpaid ? 'Pas encore payées' : `Attestations de ${format(month, 'MMMM', { locale: fr })}`}
+              </h2>
+              <div className="relative w-full sm:w-72">
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Nom du patient"
+                  aria-label="Chercher une attestation" className="rounded-full border-0 bg-secondary pl-10"
+                />
+              </div>
+            </div>
+            {visible.length === 0
+              ? <p className="text-muted-foreground">{words ? 'Aucune attestation à ce nom.' : onlyUnpaid ? 'Tous les patients ont payé.' : 'Aucune attestation ce mois-ci.'}</p>
+              : <InvoiceList withPatient invoices={showAll ? visible : visible.slice(0, RECENT)} getPatient={(id) => patients.find((p) => p.id === id)} />}
+            {!showAll && visible.length > RECENT && <Button variant="outline" onClick={() => setShowAll(true)}>Voir les {visible.length} attestations</Button>}
+          </section>
+        </>
       )}
 
-      {/* Main tabs */}
-      <Tabs defaultValue="pending">
-        <TabsList>
-          <TabsTrigger value="pending" className="relative">
-            {t('billing.pendingTab')}
-            {pendingCount > 0 && (
-              <Badge className="ml-1.5 bg-blue-500 text-white text-xs px-1.5 py-0">{pendingCount}</Badge>
-            )}
-          </TabsTrigger>
-          <TabsTrigger value="errors" className="relative">
-            {t('billing.errorsTab')}
-            {errorCount > 0 && (
-              <Badge className="ml-1.5 bg-red-500 text-white text-xs px-1.5 py-0">{errorCount}</Badge>
-            )}
-          </TabsTrigger>
-          <TabsTrigger value="batches">{t('billing.sentBatches')}</TabsTrigger>
-          <TabsTrigger value="search">{t('billing.searchTab')}</TabsTrigger>
-          <TabsTrigger value="dashboard">{t('billing.revenue')}</TabsTrigger>
-          <TabsTrigger value="payments">{t('billing.paymentsTab')}</TabsTrigger>
-          <TabsTrigger value="tierspayant">Tiers payant</TabsTrigger>
-          <TabsTrigger value="mycarenet">MyCareNet</TabsTrigger>
-          {canExport && <TabsTrigger value="comptable">Export comptable</TabsTrigger>}
-          {canCreate && <TabsTrigger value="settings">{t('billing.config')}</TabsTrigger>}
-        </TabsList>
-
-        <TabsContent value="pending">
-          <PendingInvoicesQueue invoices={invoices} isLoading={isLoading} />
-        </TabsContent>
-
-        <TabsContent value="errors">
-          <ErrorInvoicesPanel invoices={invoices} patients={data?.patients || []} isLoading={isLoading} />
-        </TabsContent>
-
-        <TabsContent value="batches">
-          <SentBatchesPanel />
-        </TabsContent>
-
-        <TabsContent value="search">
-          <InvoiceSearchPanel invoices={invoices} patients={data?.patients || []} isLoading={isLoading} />
-        </TabsContent>
-
-        <TabsContent value="dashboard">
-          <RevenueOverview />
-        </TabsContent>
-
-        <TabsContent value="payments">
-          <PaymentTracker />
-        </TabsContent>
-
-        <TabsContent value="tierspayant">
-          <TiersPayantDashboard />
-        </TabsContent>
-
-        <TabsContent value="mycarenet">
-          <MyCareNetManager />
-        </TabsContent>
-
-        {canExport && (
-          <TabsContent value="comptable">
-            <ExportComptablePanel />
-          </TabsContent>
-        )}
-
-        {canCreate && <TabsContent value="settings">
-          <Tabs defaultValue="tarifs">
-            <TabsList>
-              <TabsTrigger value="tarifs">{t('billing.tariffs')}</TabsTrigger>
-              <TabsTrigger value="recurring">{t('billing.recurring')}</TabsTrigger>
-              <TabsTrigger value="reminders">{t('billing.reminders')}</TabsTrigger>
-            </TabsList>
-            <TabsContent value="tarifs"><TarifManager /></TabsContent>
-            <TabsContent value="recurring"><RecurringInvoiceManager /></TabsContent>
-            <TabsContent value="reminders"><PaymentReminderSystem /></TabsContent>
-          </Tabs>
-        </TabsContent>}
-      </Tabs>
-
-      {/* Modals */}
-      {showInvoiceCreator && (
-        <InvoiceCreator isOpen={showInvoiceCreator} onClose={() => setShowInvoiceCreator(false)} onCreated={() => setShowInvoiceCreator(false)} />
-      )}
-      {showNewPayment && (
-        <PaymentRecorder isOpen={showNewPayment} onClose={() => setShowNewPayment(false)} onRecorded={() => setShowNewPayment(false)} />
-      )}
-      {showAccountingExport && (
-        <AccountingExport isOpen={showAccountingExport} onClose={() => setShowAccountingExport(false)} />
-      )}
+      {isExporting && <AccountingExport isOpen onClose={() => setIsExporting(false)} />}
+      {isCreating && <InvoiceCreator isOpen onClose={() => setIsCreating(false)} onCreated={() => setIsCreating(false)} />}
     </div>
   );
 }

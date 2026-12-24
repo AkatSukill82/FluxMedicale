@@ -6,7 +6,7 @@ import { Cadre, TitrePage } from '../elements';
 /** Fonctions propres au site : elles ne passent par aucun service extérieur. */
 const HORS_REGISTRE = [{
   key: 'eid', nom: 'Carte eID', role: 'lecture de l\'identité', status: STATUS.PARTIAL,
-  detail: 'Sur ordinateur, avec un lecteur et le logiciel Web eID. L\'adresse n\'est pas lue, et la lecture ne marche pas sur tablette. Encore à confirmer avec de vraies cartes.',
+  detail: 'Sur un ordinateur Windows, avec un lecteur et un petit programme de FluxMed, ou avec le logiciel Web eID, qui ne donne pas l\'adresse. La lecture ne marche pas sur tablette. Essayée avec une seule vraie carte pour l\'instant.',
 }];
 
 /** Ce que la situation change pour le cabinet, dit à un visiteur et non au médecin devant l'écran. */

@@ -149,31 +149,14 @@ export default function DocumentsTab({ patient }) {
   };
 
   return (
-    <div className="space-y-8">
-      {/* Actions rapides documents */}
-      {canEdit && (
-        <div className="flex justify-end">
-          <Button onClick={() => setShowScanner(true)} variant="outline" className="gap-2">
-            <ScanLine className="w-4 h-4" />
-            {t('docs.scanDocument')}
-          </Button>
-        </div>
-      )}
-
-      {/* Section fichiers uploadés */}
-      <PatientDocumentsManager patient={patient} />
-
-      {/* Séparateur */}
-      <div className="space-y-4 border-t pt-6">
+    <div className="space-y-6">
+      <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-xl font-semibold text-slate-900">{t('docs.generatedDocs')}</h2>
-        {canEdit && (
-          <Button onClick={() => setShowTemplateSelector(true)} className="bg-blue-600 hover:bg-blue-700">
-            <Plus className="w-4 h-4 mr-2" />
-            {t('docs.newDocument')}
-          </Button>
-        )}
-      </div>
+          <h2 className="text-lg font-semibold">{t('docs.generatedDocs')}</h2>
+          {canEdit && (
+            <Button size="sm" onClick={() => setShowTemplateSelector(true)}><Plus /> {t('docs.newDocument')}</Button>
+          )}
+        </div>
 
       {/* Liste des documents */}
       {isLoading ? (
@@ -184,21 +167,7 @@ export default function DocumentsTab({ patient }) {
       ) : isError ? (
         <p className="text-sm text-red-600 text-center py-12">Impossible de charger les documents.</p>
       ) : documents.length === 0 ? (
-        <Card>
-          <CardContent className="p-12 text-center">
-            <FileText className="w-16 h-16 mx-auto text-slate-300 mb-4" />
-            <h3 className="text-lg font-semibold text-slate-700 mb-2">{t('docs.noDocuments')}</h3>
-            <p className="text-slate-500 mb-4">
-              {t('docs.noDocsCreated')}
-            </p>
-            {canEdit && (
-              <Button onClick={() => setShowTemplateSelector(true)}>
-                <Plus className="w-4 h-4 mr-2" />
-                {t('docs.createFirst')}
-              </Button>
-            )}
-          </CardContent>
-        </Card>
+        <p className="text-muted-foreground">{t('docs.noDocsCreated')}</p>
       ) : (
         <div className="space-y-3">
           {documents.map(doc => (
@@ -317,6 +286,13 @@ export default function DocumentsTab({ patient }) {
         </div>
       )}
 
+      </section>
+
+      <PatientDocumentsManager
+        patient={patient}
+        actions={canEdit && <Button size="sm" variant="outline" onClick={() => setShowScanner(true)}><ScanLine /> {t('docs.scanDocument')}</Button>}
+      />
+
       {/* Sélecteur de template */}
       {showTemplateSelector && (
         <div className="fixed inset-0 bg-blue-950/60 z-50 flex items-center justify-center p-6">
@@ -401,7 +377,6 @@ export default function DocumentsTab({ patient }) {
           onSaved={handleDocumentSaved}
         />
       )}
-      </div>
     </div>
   );
 }

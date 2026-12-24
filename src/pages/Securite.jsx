@@ -214,23 +214,23 @@ export default function SecuritePage() {
               <h4 className="font-semibold text-foreground mb-4">Bonnes pratiques de sécurité</h4>
               <ul className="space-y-2 text-sm text-foreground">
                 <li className="flex items-start gap-2">
-                  <CheckCircle className="w-4 h-4 text-green-600 mt-0.5" />
+                  <CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-green-600" />
                   <span>Utilisez une application d'authentification conforme (Google Authenticator, Microsoft Authenticator, FreeOTP, Yubico Authenticator)</span>
                 </li>
                 <li className="flex items-start gap-2">
-                  <CheckCircle className="w-4 h-4 text-green-600 mt-0.5" />
+                  <CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-green-600" />
                   <span>Sauvegardez vos codes de secours dans un endroit sûr (hors ligne de préférence)</span>
                 </li>
                 <li className="flex items-start gap-2">
-                  <CheckCircle className="w-4 h-4 text-green-600 mt-0.5" />
+                  <CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-green-600" />
                   <span>Ne partagez jamais vos codes TOTP ou vos codes de secours</span>
                 </li>
                 <li className="flex items-start gap-2">
-                  <CheckCircle className="w-4 h-4 text-green-600 mt-0.5" />
+                  <CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-green-600" />
                   <span>Si vous changez de téléphone, remplacez votre appareil d'authentification avant de vous défaire de l'ancien</span>
                 </li>
                 <li className="flex items-start gap-2">
-                  <CheckCircle className="w-4 h-4 text-green-600 mt-0.5" />
+                  <CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-green-600" />
                   <span>Assurez-vous que l'heure de votre appareil est synchronisée (NTP)</span>
                 </li>
               </ul>

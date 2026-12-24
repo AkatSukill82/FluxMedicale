@@ -1,37 +1,25 @@
 import React, { useState, useMemo } from 'react';
-import { base44 } from '@/api/base44Client';
-import { useQuery } from '@tanstack/react-query';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Search, FileText, Plus, Loader2 } from 'lucide-react';
-import { format } from 'date-fns';
 import { useI18n } from '../i18n/i18nContext';
+import { isCodeValid, useNomenclature } from './useNomenclature';
 
 export default function NomenSearch({ onSelect, selectedCodes = [] }) {
   const { locale } = useI18n();
   const [searchTerm, setSearchTerm] = useState('');
   const [showResults, setShowResults] = useState(false);
 
-  const { data: codes = [], isLoading, isError } = useQuery({
-    queryKey: ['nomenclature'],
-    // Limite explicite : sans elle, l'API tronque la liste et des codes sont introuvables.
-    queryFn: () => base44.entities.NomenCode.list('code', 5000),
-    staleTime: 1000 * 60 * 30 // 30 minutes cache
-  });
+  const { data: codes = [], isLoading, isError } = useNomenclature();
 
   const filteredCodes = useMemo(() => {
     if (searchTerm.length < 2) return [];
     
     const term = searchTerm.toLowerCase();
-    const today = format(new Date(), 'yyyy-MM-dd');
-
     return codes
-      .filter(c => c.is_current !== false)
-      // Bornes incluses : un code reste valable son dernier jour.
-      .filter(c => !(c.valid_from && today < c.valid_from.slice(0, 10))
-        && !(c.valid_to && today > c.valid_to.slice(0, 10)))
+      .filter(c => isCodeValid(c))
       .filter(c => 
         c.code?.toLowerCase().includes(term) ||
         c.title_fr?.toLowerCase().includes(term) ||
@@ -57,7 +45,8 @@ export default function NomenSearch({ onSelect, selectedCodes = [] }) {
       <div className="relative">
         <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
         <Input
-          placeholder="Rechercher un code nomenclature..."
+          aria-label="Ajouter une prestation"
+          placeholder="Ajouter une prestation : nom ou code INAMI"
           value={searchTerm}
           onChange={(e) => {
             setSearchTerm(e.target.value);

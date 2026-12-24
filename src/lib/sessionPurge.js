@@ -23,10 +23,9 @@ import {
 const PRESERVED_KEYS = new Set([
   'fluxmed_locale',
   'app-accessibility',
-  'dashboard-widgets-config',
   'pwa_install_dismissed',
   'offline_auto_sync',
-  'eid_auto_open_enabled',
+  'fluxmed_eid_auto',
   'drug_favorites',
   'medical_app_backup_config',
 ]);

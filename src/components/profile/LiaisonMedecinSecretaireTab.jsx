@@ -177,10 +177,7 @@ export default function LiaisonMedecinSecretaireTab({ user }) {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h3 className="text-lg font-semibold">Équipe & Stagiaires</h3>
-          <p className="text-sm text-muted-foreground">Gérez vos secrétaires et stagiaires</p>
-        </div>
+        <h2 className="text-lg font-semibold">Secrétaires et stagiaires</h2>
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogTrigger asChild>
             <Button className="bg-blue-600 hover:bg-blue-700">

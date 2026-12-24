@@ -1,27 +1,15 @@
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { 
-  RefreshCw, 
-  Clock, 
-  AlertTriangle, 
-  CheckCircle, 
-  Pill, 
-  Calendar,
-
-  Loader2,
-  Bell,
-  FileText
-} from 'lucide-react';
+import { AlertTriangle, Ellipsis, Loader2, RefreshCw } from 'lucide-react';
 import { format, differenceInCalendarDays, addMonths } from 'date-fns';
 import { toast } from 'sonner';
+import PrescriptionPDFGenerator from './PrescriptionPDFGenerator';
 import RealTimeInteractionAlert from './RealTimeInteractionAlert';
 import { invalidatePrescriptionQueries, usePatientSafetyData } from './usePatientSafetyData';
-import { confirmPrescriptionSafety, excludeSameDrugs, formatDate, toDate } from './drugSafety';
+import { checkPrescriptionSafety, confirmPrescriptionSafety, excludeSameDrugs, formatDate, toDate } from './drugSafety';
 import { NOT_SENT_MESSAGE, savePrescription } from './prescriptionService';
 
 const FREQUENCIES = {
@@ -37,9 +25,59 @@ const daysUntilRenewal = (prescription) => {
   return date ? differenceInCalendarDays(date, new Date()) : null;
 };
 
-export default function PrescriptionRenewalPanel({ patient }) {
+const STATUS_LABELS = { COMPLETED: 'Terminée', DISCONTINUED: 'Arrêtée', ON_HOLD: 'Suspendue' };
+const RECENT = 8;
+
+/** Une ordonnance : ce qui est prescrit, quand, et de quoi la renouveler ou l'imprimer. */
+function PrescriptionRow({ prescription, patient, due, onRenew, isRenewing, isBusy }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const isCancelled = prescription.statut_recip_e === 'Annulé';
+  const state = isCancelled ? 'Annulée' : STATUS_LABELS[prescription.tracking_status];
+  return (
+    <li className="rounded-2xl border bg-card">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+        <div className="min-w-0 flex-1 basis-60">
+          {(prescription.medicaments || []).map((med, index) => (
+            <p key={index} className="break-words">
+              <span className="font-semibold">{med.nom_produit || 'Médicament sans nom'}</span>
+              {med.posologie && <span className="text-muted-foreground">, {med.posologie}</span>}
+            </p>
+          ))}
+          <p className="text-sm text-muted-foreground">
+            {[`Du ${formatDate(prescription.date_prescription, 'dd/MM/yyyy', 'date inconnue')}`, prescription.chronic_condition,
+              state && state.toLowerCase(), !due && onRenew && prescription.next_renewal_date && `à renouveler le ${formatDate(prescription.next_renewal_date)}`,
+            ].filter(Boolean).join(', ')}
+          </p>
+        </div>
+        {due && <Badge className={due.color}>{due.label}</Badge>}
+        {onRenew && (
+          <Button size="sm" variant={due ? 'default' : 'outline'} onClick={onRenew} disabled={isBusy}>
+            {isRenewing ? <Loader2 className="animate-spin" /> : <RefreshCw />} Renouveler
+          </Button>
+        )}
+        {!isCancelled && (
+          <Button
+            size="icon" variant="ghost" aria-expanded={isOpen} aria-label="Imprimer, télécharger ou prévenir le patient"
+            onClick={() => setIsOpen(!isOpen)}
+          >
+            <Ellipsis />
+          </Button>
+        )}
+      </div>
+      {isOpen && <div className="border-t px-4 py-3"><PrescriptionPDFGenerator prescription={prescription} patient={patient} /></div>}
+    </li>
+  );
+}
+
+/**
+ * Toutes les ordonnances du patient, celles à renouveler en tête.
+ *
+ * @param {boolean} canRenew
+ */
+export default function PrescriptionRenewalPanel({ patient, canRenew }) {
   const queryClient = useQueryClient();
   const [renewingId, setRenewingId] = useState(null);
+  const [showAll, setShowAll] = useState(false);
 
   const { data: prescriptions = [], isLoading, isPending, refetch } = useQuery({
     queryKey: ['patientPrescriptions', patient.id],
@@ -67,9 +105,6 @@ export default function PrescriptionRenewalPanel({ patient }) {
       return days !== null && days <= 14;
     })
     .sort((a, b) => daysUntilRenewal(a) - daysUntilRenewal(b));
-
-  // Prescriptions en retard
-  const overdueRenewals = needsRenewal.filter(p => daysUntilRenewal(p) < 0);
 
   const renewMutation = useMutation({
     mutationFn: async (prescription) => {
@@ -139,250 +174,77 @@ export default function PrescriptionRenewalPanel({ patient }) {
     renewMutation.mutate(prescription);
   };
 
-  const getRenewalStatus = (prescription) => {
-    const nextDate = toDate(prescription.next_renewal_date);
-    if (!nextDate) return null;
-    const daysUntil = daysUntilRenewal(prescription);
-
-    if (daysUntil < 0) {
-      return { status: 'overdue', label: `En retard de ${Math.abs(daysUntil)} jour${daysUntil < -1 ? 's' : ''}`, color: 'bg-red-100 text-red-800' };
-    } else if (daysUntil === 0) {
-      return { status: 'urgent', label: "Aujourd'hui", color: 'bg-orange-100 text-orange-800' };
-    } else if (daysUntil <= 7) {
-      return { status: 'urgent', label: `Dans ${daysUntil} jours`, color: 'bg-orange-100 text-orange-800' };
-    } else if (daysUntil <= 14) {
-      return { status: 'soon', label: `Dans ${daysUntil} jours`, color: 'bg-yellow-100 text-yellow-800' };
-    }
-    return { status: 'ok', label: format(nextDate, 'dd/MM/yyyy'), color: 'bg-green-100 text-green-800' };
+  const getDue = (prescription) => {
+    const days = daysUntilRenewal(prescription);
+    if (days < 0) return { label: `En retard de ${-days} jour${days < -1 ? 's' : ''}`, color: 'bg-red-100 text-red-800' };
+    if (days === 0) return { label: "Aujourd'hui", color: 'bg-orange-100 text-orange-800' };
+    return { label: `Dans ${days} jour${days > 1 ? 's' : ''}`, color: days <= 7 ? 'bg-orange-100 text-orange-800' : 'bg-yellow-100 text-yellow-800' };
   };
 
   // Collecter tous les médicaments des prescriptions actives pour vérifier les interactions
   const allActiveMedications = recurringPrescriptions.flatMap(p => p.medicaments || []);
 
-  const completedPrescriptions = prescriptions.filter(p => p.tracking_status === 'COMPLETED' || p.archived).slice(0, 10);
+  // Rien à signaler : rien à l'écran. Le contrôle est refait à chaque renouvellement.
+  const otherMeds = excludeSameDrugs(currentMeds, allActiveMedications);
+  const found = checkPrescriptionSafety({ prescribed: allActiveMedications, current: otherMeds, allergies });
+  const hasAlert = isSafetyError || found.interactions.length + found.allergyAlerts.length + found.duplicates.length > 0;
 
-  if (isLoading) {
-    return (
-      <Card>
-        <CardContent className="p-5 flex items-center justify-center">
-          <Loader2 className="w-6 h-6 animate-spin" />
-        </CardContent>
-      </Card>
-    );
-  }
+  const others = prescriptions.filter((p) => !needsRenewal.includes(p));
+  const visible = showAll ? others : others.slice(0, RECENT);
+
+  if (isLoading) return <div className="flex justify-center p-6"><Loader2 className="animate-spin" /></div>;
 
   // En erreur, ou en pause sans connexion : dans les deux cas, rien n'a été lu.
   if (isPending) {
     return (
-      <Card>
-        <CardContent className="p-5 text-center space-y-3">
-          <AlertTriangle className="w-8 h-8 mx-auto text-red-500" />
-          <p>Les ordonnances du patient n'ont pas pu être chargées.</p>
-          <Button variant="outline" size="sm" onClick={() => refetch()}>Réessayer</Button>
-        </CardContent>
-      </Card>
+      <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-red-50 px-4 py-3 text-red-800">
+        <AlertTriangle className="h-5 w-5" />
+        <p className="flex-1">Les ordonnances du patient n&apos;ont pas pu être chargées.</p>
+        <Button variant="outline" size="sm" onClick={() => refetch()}>Réessayer</Button>
+      </div>
     );
   }
 
+  const row = (prescription, due) => (
+    <PrescriptionRow
+      key={prescription.id}
+      prescription={prescription}
+      patient={patient}
+      due={due}
+      onRenew={canRenew && recurringPrescriptions.includes(prescription) ? () => handleRenew(prescription) : undefined}
+      isRenewing={renewingId === prescription.id}
+      isBusy={renewMutation.isPending}
+    />
+  );
+
   return (
-    <Card>
-      <CardHeader className="pb-3">
-        <div className="flex items-center justify-between gap-3">
-          <CardTitle className="text-lg flex items-center gap-2">
-            <RefreshCw className="w-5 h-5 text-purple-600" />
-            Traitements chroniques & Renouvellements
-          </CardTitle>
-          <div className="flex gap-2">
-            {needsRenewal.length > 0 && (
-              <Badge className="bg-orange-100 text-orange-800 gap-1">
-                <Bell className="w-3 h-3" />
-                {needsRenewal.length} à renouveler
-              </Badge>
-            )}
-            {overdueRenewals.length > 0 && (
-              <Badge className="bg-red-100 text-red-800 gap-1">
-                <AlertTriangle className="w-3 h-3" />
-                {overdueRenewals.length} en retard
-              </Badge>
-            )}
-          </div>
-        </div>
-      </CardHeader>
+    <div className="space-y-5">
+      {allActiveMedications.length > 0 && hasAlert && (
+        <RealTimeInteractionAlert
+          prescribedDrugs={allActiveMedications}
+          patientCurrentMeds={otherMeds}
+          patientAllergies={allergies}
+          isLoading={isSafetyLoading}
+          isError={isSafetyError}
+        />
+      )}
 
-      <CardContent className="space-y-4">
-        {/* Alertes interactions pour tous les médicaments chroniques */}
-        {allActiveMedications.length > 0 && (
-          <RealTimeInteractionAlert
-            prescribedDrugs={allActiveMedications}
-            patientCurrentMeds={excludeSameDrugs(currentMeds, allActiveMedications)}
-            patientAllergies={allergies}
-            isLoading={isSafetyLoading}
-            isError={isSafetyError}
-          />
+      {needsRenewal.length > 0 && (
+        <section className="space-y-2.5">
+          <h2 className="text-lg font-semibold">À renouveler</h2>
+          <ul className="space-y-2.5">{needsRenewal.map((p) => row(p, getDue(p)))}</ul>
+        </section>
+      )}
+
+      <section className="space-y-2.5">
+        <h2 className="text-lg font-semibold">{needsRenewal.length > 0 ? 'Autres ordonnances' : 'Ordonnances'}</h2>
+        {others.length === 0
+          ? <p className="text-muted-foreground">{prescriptions.length === 0 ? 'Aucune ordonnance pour ce patient.' : 'Aucune autre ordonnance.'}</p>
+          : <ul className="space-y-2.5">{visible.map((p) => row(p))}</ul>}
+        {visible.length < others.length && (
+          <Button variant="outline" onClick={() => setShowAll(true)}>Voir les {others.length} ordonnances</Button>
         )}
-
-        <Tabs defaultValue="to-renew">
-          <TabsList>
-            <TabsTrigger value="to-renew" className="gap-1">
-              <Clock className="w-3 h-3" />
-              À renouveler ({needsRenewal.length})
-            </TabsTrigger>
-            <TabsTrigger value="active" className="gap-1">
-              <CheckCircle className="w-3 h-3" />
-              Actifs ({recurringPrescriptions.length})
-            </TabsTrigger>
-            <TabsTrigger value="history" className="gap-1">
-              <FileText className="w-3 h-3" />
-              Historique
-            </TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="to-renew" className="space-y-3 mt-4">
-            {needsRenewal.length === 0 ? (
-              <div className="text-center py-8 text-muted-foreground">
-                <CheckCircle className="w-12 h-12 mx-auto mb-3 text-green-500" />
-                <p>Aucun renouvellement à prévoir dans les 14 prochains jours</p>
-              </div>
-            ) : (
-              needsRenewal.map(prescription => {
-                const status = getRenewalStatus(prescription);
-                return (
-                  <Card key={prescription.id} className={`border-l-4 ${status?.status === 'overdue' ? 'border-l-red-500' : 'border-l-orange-500'}`}>
-                    <CardContent className="p-4">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex-1">
-                          <div className="flex items-center gap-2 mb-2">
-                            <Badge className={status?.color}>
-                              {status?.label}
-                            </Badge>
-                            {prescription.chronic_condition && (
-                              <Badge variant="outline">{prescription.chronic_condition}</Badge>
-                            )}
-                          </div>
-                          <div className="space-y-1">
-                            {prescription.medicaments?.map((med, idx) => (
-                              <div key={idx} className="flex items-center gap-2 text-sm">
-                                <Pill className="w-3 h-3 text-blue-600" />
-                                <span className="font-medium">{med.nom_produit}</span>
-                                <span className="text-muted-foreground">- {med.posologie}</span>
-                              </div>
-                            ))}
-                          </div>
-                          <div className="text-xs text-muted-foreground mt-2">
-                            Renouvellement {prescription.renewal_count || 0}/{prescription.max_renewals || '∞'}
-                          </div>
-                        </div>
-                        <Button 
-                          size="sm"
-                          onClick={() => handleRenew(prescription)}
-                          disabled={renewMutation.isPending}
-                          className="gap-1"
-                        >
-                          {renewingId === prescription.id ? (
-                            <Loader2 className="w-4 h-4 animate-spin" />
-                          ) : (
-                            <RefreshCw className="w-4 h-4" />
-                          )}
-                          Renouveler
-                        </Button>
-                      </div>
-                    </CardContent>
-                  </Card>
-                );
-              })
-            )}
-          </TabsContent>
-
-          <TabsContent value="active" className="space-y-3 mt-4">
-            {recurringPrescriptions.length === 0 ? (
-              <div className="text-center py-8 text-muted-foreground">
-                <Pill className="w-12 h-12 mx-auto mb-3 opacity-30" />
-                <p>Aucun traitement chronique actif</p>
-              </div>
-            ) : (
-              recurringPrescriptions.map(prescription => {
-                const status = getRenewalStatus(prescription);
-                return (
-                  <Card key={prescription.id}>
-                    <CardContent className="p-4">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex-1">
-                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-2">
-                            <Badge variant="outline" className="bg-purple-50 gap-1">
-                              <RefreshCw className="w-3 h-3" />
-                              {FREQUENCIES[prescription.recurring_frequency]?.label || 'Récurrente'}
-                            </Badge>
-                            {prescription.chronic_condition && (
-                              <Badge variant="secondary">{prescription.chronic_condition}</Badge>
-                            )}
-                            {status && (
-                              <Badge className={status.color}>
-                                <Calendar className="w-3 h-3 mr-1" />
-                                {status.label}
-                              </Badge>
-                            )}
-                          </div>
-                          <div className="space-y-1">
-                            {prescription.medicaments?.map((med, idx) => (
-                              <div key={idx} className="flex items-center gap-2 text-sm">
-                                <Pill className="w-3 h-3 text-blue-600" />
-                                <span className="font-medium">{med.nom_produit}</span>
-                                <span className="text-muted-foreground">- {med.posologie}</span>
-                              </div>
-                            ))}
-                          </div>
-                          <div className="flex items-center gap-4 text-xs text-muted-foreground mt-2">
-                            <span>Depuis: {formatDate(prescription.date_prescription, 'dd/MM/yyyy', 'date inconnue')}</span>
-                            <span>Renouvellements: {prescription.renewal_count || 0}/{prescription.max_renewals || '∞'}</span>
-                          </div>
-                        </div>
-                        <div className="flex flex-col gap-2">
-                          <Button 
-                            variant="outline" 
-                            size="sm"
-                            onClick={() => handleRenew(prescription)}
-                            disabled={renewMutation.isPending}
-                            className="gap-1"
-                          >
-                            {renewingId === prescription.id
-                              ? <Loader2 className="w-3 h-3 animate-spin" />
-                              : <RefreshCw className="w-3 h-3" />}
-                            Renouveler
-                          </Button>
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                );
-              })
-            )}
-          </TabsContent>
-
-          <TabsContent value="history" className="space-y-3 mt-4">
-            {completedPrescriptions.length === 0 && (
-              <p className="text-center py-8 text-muted-foreground">Aucune ordonnance terminée</p>
-            )}
-            {completedPrescriptions.map(prescription => (
-              <Card key={prescription.id} className="opacity-75">
-                <CardContent className="p-3">
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <div className="text-sm font-medium">
-                        {prescription.medicaments?.map(m => m.nom_produit).join(', ')}
-                      </div>
-                      <div className="text-xs text-muted-foreground">
-                        {formatDate(prescription.date_prescription, 'dd/MM/yyyy', 'Date inconnue')}
-                        {prescription.chronic_condition && ` • ${prescription.chronic_condition}`}
-                      </div>
-                    </div>
-                    <Badge variant="outline">Terminée</Badge>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </TabsContent>
-        </Tabs>
-      </CardContent>
-    </Card>
+      </section>
+    </div>
   );
 }

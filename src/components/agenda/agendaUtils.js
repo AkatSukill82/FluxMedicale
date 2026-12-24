@@ -41,6 +41,40 @@ export function dureeRdv(rdv) {
   return Number(rdv?.duree_estimee) > 0 ? Number(rdv.duree_estimee) : DUREE_PAR_DEFAUT;
 }
 
+/** Un rendez-vous de 5 ou 10 minutes doit rester touchable au doigt. */
+const DUREE_VISIBLE = 20;
+
+/**
+ * Place les rendez-vous d'une journée : ceux qui se chevauchent se partagent la largeur.
+ *
+ * @returns {{ rdv: object, debut: number, fin: number, colonne: number, nbColonnes: number }[]}  minutes depuis minuit
+ */
+export function placerRdv(rendezVous) {
+  const places = rendezVous
+    .map((rdv) => ({ rdv, debut: heureEnMinutes(rdv.heure_debut) }))
+    .filter(({ debut }) => debut !== null)
+    .map(({ rdv, debut }) => ({ rdv, debut, fin: Math.min(24 * 60, debut + Math.max(dureeRdv(rdv), DUREE_VISIBLE)) }))
+    .sort((a, b) => a.debut - b.debut || b.fin - a.fin);
+
+  let groupe = [];
+  let finGroupe = -1;
+  const fermer = () => {
+    const nbColonnes = Math.max(0, ...groupe.map(({ colonne }) => colonne + 1));
+    groupe.forEach((place) => { place.nbColonnes = nbColonnes; });
+    groupe = [];
+  };
+  for (const place of places) {
+    if (place.debut >= finGroupe) fermer();
+    const occupees = groupe.filter((autre) => autre.fin > place.debut).map(({ colonne }) => colonne);
+    place.colonne = 0;
+    while (occupees.includes(place.colonne)) place.colonne += 1;
+    groupe.push(place);
+    finGroupe = Math.max(finGroupe, place.fin);
+  }
+  fermer();
+  return places;
+}
+
 /** Nom affichable d'un patient, quel que soit l'usage déclaré du nom. */
 export function getPatientDisplayName(patient) {
   const name = patient?.name?.find(n => n?.use === 'official') || patient?.name?.[0];

@@ -1,0 +1,95 @@
+import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { CalendarX, Check, FolderOpen, Move, Pencil, RotateCcw, Stethoscope } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { cn } from '@/lib/utils';
+import { createPageUrl } from '@/utils';
+
+const COULEURS = {
+  Consultation: 'bg-purple-200 text-purple-950',
+  'Contrôle': 'bg-green-200 text-green-950',
+  Vaccination: 'bg-amber-200 text-amber-950',
+  Bilan: 'bg-orange-200 text-orange-950',
+  'Téléconsultation': 'bg-sky-200 text-sky-950',
+  Urgence: 'bg-red-600 text-white',
+};
+
+const couleur = (rdv) => {
+  if (['Annulé', 'Report'].includes(rdv.statut)) return 'border border-dashed border-input bg-card text-muted-foreground line-through';
+  if (rdv.statut === 'Terminé') return 'bg-secondary text-muted-foreground';
+  return COULEURS[rdv.type_consultation] || COULEURS.Consultation;
+};
+
+/**
+ * Un rendez-vous de la grille. Le toucher montre ce qu'on peut faire.
+ *
+ * @param {boolean} court    trop peu de hauteur pour plus d'une ligne
+ * @param {boolean} detaille vue du jour : le type et le motif suivent le nom
+ */
+export default function AgendaEvent({ rdv, nom, court, detaille, canConsult, onEdit, onCancel, onRestore, onStartMove, onDragStart, onDragEnd }) {
+  const [ouvert, setOuvert] = useState(false);
+  const estAnnule = ['Annulé', 'Report'].includes(rdv.statut);
+  const heures = rdv.heure_fin ? `${rdv.heure_debut} - ${rdv.heure_fin}` : rdv.heure_debut;
+  const statut = rdv.statut === 'Report' ? 'Reporté' : rdv.statut || 'Planifié';
+  const puis = (action) => () => { setOuvert(false); action(rdv); };
+
+  return (
+    <Popover open={ouvert} onOpenChange={setOuvert}>
+      <PopoverTrigger asChild>
+        <button
+          type="button" draggable={!estAnnule}
+          onDragStart={(event) => { setOuvert(false); onDragStart(event, rdv); }} onDragEnd={onDragEnd}
+          aria-label={`${rdv.heure_debut}, ${nom}, ${rdv.type_consultation}, ${statut}`}
+          className={cn(
+            'flex h-full min-h-0 w-full items-start gap-1 overflow-hidden rounded-md px-2 text-left text-xs leading-[1.15rem] transition-shadow hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            court ? 'items-center py-0' : 'py-1',
+            couleur(rdv), rdv.statut === 'En cours' && 'ring-2 ring-primary',
+          )}
+        >
+          {rdv.statut === 'Terminé' && <Check className={cn('h-3.5 w-3.5 shrink-0', !court && 'mt-0.5')} />}
+          <span className={cn('min-w-0', court ? 'truncate' : 'line-clamp-2 [overflow-wrap:anywhere]')}>
+            {/* Colonnes étroites : la grille donne déjà l'heure, la place va au nom. */}
+            <span className={cn('tabular', !detaille && 'max-lg:hidden')}>{rdv.heure_debut} </span>
+            <strong className="font-semibold">{nom}</strong>
+            {detaille && `, ${[rdv.type_consultation.toLowerCase(), rdv.motif].filter(Boolean).join(' : ')}`}
+          </span>
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="w-72 space-y-3 text-sm" side={detaille ? 'bottom' : 'right'} align="start" collisionPadding={12}>
+        <div>
+          <h3 className="text-lg font-semibold">{nom}</h3>
+          <p className="tabular text-muted-foreground">{heures}, {rdv.type_consultation.toLowerCase()}, {statut.toLowerCase()}</p>
+          {rdv.motif && <p className="mt-1">{rdv.motif}</p>}
+          {rdv.medecin_assigne && <p className="mt-1 text-muted-foreground">Avec {rdv.medecin_assigne.split('@')[0]}</p>}
+          {!rdv.patient_id && (
+            <p className="mt-1 text-muted-foreground">
+              {rdv.patient_telephone && `Tél. ${rdv.patient_telephone}. `}Réservation sans dossier : choisissez le patient avec « Modifier ».
+            </p>
+          )}
+        </div>
+        <div className="grid gap-2">
+          {rdv.patient_id && canConsult && !estAnnule && (
+            <Button asChild>
+              <Link to={createPageUrl(`Patients?patient=${rdv.patient_id}&action=consultation`)}><Stethoscope /> Commencer la consultation</Link>
+            </Button>
+          )}
+          {rdv.patient_id && (
+            <Button asChild variant="outline">
+              <Link to={createPageUrl(`Patients?patient=${rdv.patient_id}`)}><FolderOpen /> Ouvrir le dossier</Link>
+            </Button>
+          )}
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="outline" onClick={puis(onEdit)}><Pencil /> Modifier</Button>
+            {estAnnule
+              ? <Button variant="outline" onClick={puis(onRestore)}><RotateCcw /> Rétablir</Button>
+              : <Button variant="outline" onClick={puis(onStartMove)}><Move /> Déplacer</Button>}
+          </div>
+          {!estAnnule && (
+            <Button variant="ghost" className="text-red-700" onClick={puis(onCancel)}><CalendarX /> Annuler le rendez-vous</Button>
+          )}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}

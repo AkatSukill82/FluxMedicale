@@ -1,35 +1,40 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
-  Activity, BarChart3, BookOpen, Bot, Calendar, ChevronsLeft, ChevronsRight, Cloud, CreditCard, Home,
-  LayoutDashboard, LogOut, Menu, MessageSquare, Package, Phone, Pill, Shield, UserCog, UserRound, Users, WifiOff,
+  Activity, BarChart3, BookOpen, Bot, Calendar, Cloud, CreditCard, Ellipsis, Home, LayoutDashboard, LogOut,
+  MessageSquare, Package, Phone, Pill, Settings, Shield, UserCog, Users, WifiOff,
 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import { useCabinetFeatures } from '@/lib/cabinetFeatures';
 import { cn } from '@/lib/utils';
 import { createPageUrl } from '@/utils';
+import { PERMISSIONS, usePermissions } from './auth/RBACGuard';
 import { Button } from '@/components/ui/button';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { useI18n } from './i18n/i18nContext';
-import LanguageSelector from './i18n/LanguageSelector';
 import MedicalAssistant from './agent/MedicalAssistant';
 import CommandPalette from './CommandPalette';
+import CardWatcher from './eid/CardWatcher';
 import NotificationBell from './notifications/NotificationBell';
 import ThinLogoutCollector from './thin/ThinLogoutCollector';
 import OfflineModePanel from './offline/OfflineModePanel';
+import PatientSearch from './patients/PatientSearch';
+import TextSizeControl from './settings/TextSizeControl';
 import { useSyncManager } from './offline/useSyncManager';
 
-const COLLAPSED_KEY = 'fluxmed_menu_replie';
-
-const NAV_ITEMS = [
+/** Ce dont le médecin se sert chaque jour. Le reste est derrière « Plus ». */
+const MAIN_ITEMS = [
   { label: 'nav.home', path: 'Dashboard', icon: LayoutDashboard },
-  { label: 'nav.agenda', path: 'Agenda', icon: Calendar },
   { label: 'nav.patients', path: 'Patients', icon: Users },
-  { label: 'dashboard.prescriptions', path: 'Prescriptions', icon: Pill },
-  { label: 'nav.messaging', path: 'Inbox', icon: MessageSquare },
-  { label: 'nav.guard', path: 'Garde', icon: Phone },
+  { label: 'nav.agenda', path: 'Agenda', icon: Calendar },
+  { label: 'nav.prescriptions', path: 'Prescriptions', icon: Pill },
   { label: 'nav.billing', path: 'Facturation', icon: CreditCard },
+  { label: 'nav.messaging', path: 'Inbox', icon: MessageSquare },
+];
+const MORE_ITEMS = [
+  { label: 'nav.guard', path: 'Garde', icon: Phone },
   { label: 'nav.stocks', path: 'Stock', icon: Package },
   { label: 'nav.statistics', path: 'Statistiques', icon: BarChart3 },
   { label: 'nav.users', path: 'Utilisateurs', icon: UserCog, adminOnly: true },
@@ -37,143 +42,209 @@ const NAV_ITEMS = [
   { label: 'nav.security', path: 'Securite', icon: Shield },
   { label: 'nav.documentation', path: 'Documentation', icon: BookOpen },
 ];
-// Toujours sous le pouce sur téléphone ; le reste est dans « Menu ».
-const PHONE_ITEMS = NAV_ITEMS.slice(0, 4);
+// Toujours sous le pouce sur téléphone.
+const PHONE_ITEMS = MAIN_ITEMS.slice(0, 4);
+
+const LANGUAGES = [['fr', 'Français'], ['nl', 'Nederlands'], ['en', 'English']];
 
 const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring';
 
 const getInitials = (name) =>
   (name || '').split(/\s+/).map((word) => word[0]).filter(Boolean).slice(0, 2).join('').toUpperCase();
 
-function useNavigation(user) {
+function useIsActive() {
   const { pathname } = useLocation();
-  // « / » affiche le tableau de bord.
-  const isActive = (path) => pathname === createPageUrl(path) || (path === 'Dashboard' && pathname === '/');
-  return { isActive, items: NAV_ITEMS.filter((item) => user?.role === 'admin' || !item.adminOnly) };
+  // « / » affiche l'accueil.
+  return (path) => pathname === createPageUrl(path) || (path === 'Dashboard' && pathname === '/');
 }
 
 function Logo({ className }) {
   return (
     <svg viewBox="0 0 34 34" className={className} aria-hidden="true">
-      <rect width="34" height="34" rx="12" className="fill-primary" />
-      <path className="fill-orange-200" d="M13.500 8h7v5.500H26v7h-5.500V26h-7v-5.500H8v-7h5.500z" />
+      <circle cx="17" cy="17" r="17" className="fill-primary" />
+      <path className="fill-blush" d="M13.750 7.500h6.500v6.250h6.250v6.500h-6.250v6.250h-6.500v-6.250H7.500v-6.500h6.250z" />
     </svg>
   );
 }
 
-/**
- * Menu de côté. Tablette (ou menu replié) : grande icône et son nom dessous.
- * Grand écran : icône et nom côte à côte. Les lignes se resserrent pour que
- * toutes les pages restent visibles, même sur un écran peu haut.
- */
-function SideMenu({ user, collapsed, onLogout }) {
+/** Le menu s'ouvre vers la page affichée : l'encre s'écarte autour de la pastille rose. */
+function ActiveNotch() {
+  return (
+    <svg viewBox="0 0 56 112" className="pointer-events-none absolute -bottom-2.5 -right-px h-[7rem] w-[3.5rem]" aria-hidden="true">
+      <path className="fill-background" d="M56 0C56 13 45 18 25 25A33 33 0 0 0 25 87C45 94 56 99 56 112Z" />
+    </svg>
+  );
+}
+
+const railItem = cn(
+  'relative z-10 flex w-full flex-col items-center justify-center gap-1 rounded-2xl text-[0.8125rem] leading-none text-white/75 transition-colors hover:text-white',
+  FOCUS
+);
+
+/** Menu de côté : une icône et son nom, six pages, puis « Plus » et le compte. */
+function SideRail({ user, more, account }) {
   const { t } = useI18n();
-  const { isActive, items } = useNavigation(user);
-  const role = { admin: 'common.admin', editor: 'common.editor' }[user?.role] || 'common.reader';
-  const wide = !collapsed;
+  const isActive = useIsActive();
+  const [open, setOpen] = useState(null); // 'more' ou 'account'
+  const panel = (name) => ({ open: open === name, onOpenChange: (next) => setOpen(next ? name : null) });
+  const closeOnLink = (event) => event.target.closest('a') && setOpen(null);
 
   return (
-    <div className={cn('flex h-full w-[6.75rem] flex-col rounded-3xl bg-sidebar p-2 text-sidebar-foreground', wide && 'xl:w-60 xl:p-3')}>
-      <div className={cn('flex shrink-0 items-center justify-center gap-3 py-2 [@media(max-height:760px)]:hidden', wide && 'xl:justify-start xl:px-3')}>
-        <Logo className="h-9 w-9 shrink-0" />
-        {wide && <span className="hidden text-xl font-extrabold text-foreground xl:inline">FluxMed</span>}
-      </div>
-
-      <nav aria-label="FluxMed" className="no-scrollbar min-h-0 flex-1 overflow-y-auto">
-        <ul className="flex min-h-full flex-col gap-0.5">
-          {items.map(({ label, path, icon: Icon }) => (
-            <li key={path} className={cn('flex max-h-[4.75rem] min-h-[2.75rem] flex-1', wide && 'xl:max-h-[3.25rem] xl:min-h-[2.25rem]')}>
-              <Link
-                to={createPageUrl(path)}
-                aria-current={isActive(path) ? 'page' : undefined}
-                className={cn(
-                  'flex w-full flex-col items-center justify-center gap-1 rounded-lg text-center text-[0.8rem] font-semibold leading-none transition-colors hover:bg-sidebar-accent',
-                  FOCUS,
-                  wide && 'xl:flex-row xl:justify-start xl:gap-3.5 xl:px-4 xl:text-base',
-                  isActive(path) && 'bg-primary font-bold text-primary-foreground hover:bg-primary'
-                )}
-              >
-                <Icon className="h-6 w-6 shrink-0" />
-                <span>{t(label)}</span>
-              </Link>
+    <div className="flex h-full w-[7rem] flex-col items-center gap-2.5 py-4 pl-3">
+      <Logo className="h-12 w-12 shrink-0 [@media(max-height:560px)]:hidden" />
+      <div className="flex min-h-0 w-[5.75rem] flex-1 flex-col rounded-[2.875rem] bg-primary pb-4 pt-6">
+        <nav aria-label="FluxMed" className="min-h-0 flex-1">
+          <ul className="flex h-full flex-col">
+            {MAIN_ITEMS.map(({ label, path, icon: Icon }) => {
+              const active = isActive(path);
+              return (
+                <li key={path} className={cn('relative flex min-h-[2.75rem]', active ? 'h-[5.75rem] shrink-0' : 'max-h-[4.5rem] flex-1')}>
+                  {active && <ActiveNotch />}
+                  <Link to={createPageUrl(path)} aria-current={active ? 'page' : undefined} aria-label={t(label)} className={railItem}>
+                    {active ? (
+                      <span className="absolute -right-1.5 top-1/2 grid h-[3.25rem] w-[3.25rem] -translate-y-1/2 place-items-center rounded-full bg-blush text-blue-900">
+                        <Icon className="h-5 w-5" />
+                      </span>
+                    ) : (
+                      <>
+                        <Icon className="h-5 w-5" />
+                        <span>{t(label)}</span>
+                      </>
+                    )}
+                  </Link>
+                </li>
+              );
+            })}
+            <li className="flex max-h-[4.5rem] min-h-[2.75rem] flex-1">
+              <Popover {...panel('more')}>
+                <PopoverTrigger className={cn(railItem, MORE_ITEMS.some(({ path }) => isActive(path)) && 'text-blush hover:text-blush')}>
+                  <Ellipsis className="h-5 w-5" />
+                  <span>{t('nav.more')}</span>
+                </PopoverTrigger>
+                <PopoverContent side="right" align="center" className="w-80 rounded-2xl p-3" onClick={closeOnLink}>{more}</PopoverContent>
+              </Popover>
             </li>
-          ))}
-        </ul>
-      </nav>
+          </ul>
+        </nav>
 
-      {user && (
-        <div className="flex shrink-0 items-center justify-between pt-2">
-          <Link
-            to={createPageUrl('ProfilMedecin')}
-            title={t('nav.profile')}
-            aria-label={`${t('nav.profile')} : ${user.full_name || ''}`}
-            aria-current={isActive('ProfilMedecin') ? 'page' : undefined}
-            className={cn('flex min-w-0 items-center gap-3 rounded-full hover:bg-sidebar-accent', FOCUS, wide && 'xl:flex-1')}
-          >
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-orange-200 text-sm font-extrabold text-foreground">
+        {user && (
+          <Popover {...panel('account')}>
+            <PopoverTrigger
+              aria-label={`${t('nav.settings')} : ${user.full_name || ''}`}
+              className={cn('mx-auto mt-2 grid h-11 w-11 shrink-0 place-items-center rounded-full bg-blush text-sm font-semibold text-blue-900', FOCUS)}
+            >
               {getInitials(user.full_name)}
-            </span>
-            {wide && (
-              <span className="hidden min-w-0 leading-tight xl:block">
-                <span className="block break-words text-sm font-bold text-foreground">{user.full_name}</span>
-                <span className="block text-xs">{t(role)}</span>
-              </span>
-            )}
-          </Link>
-          <button
-            type="button"
-            onClick={onLogout}
-            title={t('nav.logout')}
-            aria-label={t('nav.logout')}
-            className={cn('grid h-10 w-10 shrink-0 place-items-center rounded-full hover:bg-sidebar-accent', FOCUS)}
-          >
-            <LogOut className="h-6 w-6" />
-          </button>
-        </div>
-      )}
+            </PopoverTrigger>
+            <PopoverContent side="right" align="end" className="w-80 rounded-2xl p-4" onClick={closeOnLink}>{account}</PopoverContent>
+          </Popover>
+        )}
+      </div>
     </div>
   );
 }
 
-/** Téléphone : quatre pages au pouce, et toutes les autres en grandes touches dans « Menu ». */
-function PhoneBar({ user, onHomeVisit, onLogout }) {
+function PageTiles({ items }) {
   const { t } = useI18n();
-  const { isActive, items } = useNavigation(user);
+  const isActive = useIsActive();
+  return (
+    <div className="grid grid-cols-3 gap-2">
+      {items.map(({ label, path, icon: Icon }) => (
+        <Link
+          key={path}
+          to={createPageUrl(path)}
+          aria-current={isActive(path) ? 'page' : undefined}
+          className={cn(
+            'flex min-h-[5rem] flex-col items-center justify-center gap-2 rounded-xl bg-secondary px-1 text-center text-sm leading-tight transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            isActive(path) && 'bg-blush hover:bg-blush'
+          )}
+        >
+          <Icon className="h-5 w-5" /> {t(label)}
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+/** Compte, taille des lettres, langue, visite à domicile et déconnexion. */
+function AccountPanel({ user, onHomeVisit, onLogout }) {
+  const { t, locale, setLocale } = useI18n();
+  const role = { admin: 'common.admin', editor: 'common.editor' }[user?.role] || 'common.reader';
+
+  return (
+    <div className="space-y-4">
+      <div className="leading-tight">
+        <p className="break-words text-lg font-semibold">{user?.full_name}</p>
+        <p className="text-sm text-muted-foreground">{t(role)}</p>
+      </div>
+      <div>
+        <p className="mb-1.5 text-sm text-muted-foreground">{t('nav.textSize')}</p>
+        <TextSizeControl />
+      </div>
+      <div>
+        <p className="mb-1.5 text-sm text-muted-foreground">{t('nav.language')}</p>
+        <div role="group" aria-label={t('nav.language')} className="flex gap-1 rounded-full bg-secondary p-1">
+          {LANGUAGES.map(([code, name]) => (
+            <button
+              key={code}
+              type="button"
+              aria-pressed={locale === code}
+              onClick={() => setLocale(code)}
+              className={cn('min-h-10 flex-1 rounded-full px-1 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', locale === code && 'bg-card font-medium')}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="grid gap-2">
+        <Button asChild variant="secondary" className="justify-start">
+          <Link to={createPageUrl('ProfilMedecin')}><Settings /> {t('nav.settings')}</Link>
+        </Button>
+        <Button variant="secondary" className="justify-start" onClick={onHomeVisit}><Home /> {t('common.homeVisit')}</Button>
+        <Button variant="secondary" className="justify-start" onClick={onLogout}><LogOut /> {t('nav.logout')}</Button>
+      </div>
+    </div>
+  );
+}
+
+/** Téléphone : quatre pages au pouce, les autres et le compte dans « Plus ». */
+function PhoneBar({ more, account }) {
+  const { t } = useI18n();
+  const isActive = useIsActive();
   const [open, setOpen] = useState(false);
   const inBar = PHONE_ITEMS.some(({ path }) => isActive(path));
-  const cell = (active) => cn('flex min-h-14 flex-col items-center justify-center gap-1 rounded-lg text-[0.75rem] font-bold leading-none', FOCUS, active && 'bg-primary text-primary-foreground');
-  const tile = (active) => cn('flex min-h-[5.500rem] flex-col items-center justify-center gap-2 rounded-xl bg-secondary px-1 text-center text-sm font-bold leading-tight', FOCUS, active && 'bg-primary text-primary-foreground');
+  const cell = (active) => cn(
+    'flex min-h-[3.25rem] flex-col items-center justify-center gap-1 rounded-full text-[0.6875rem] leading-none text-white/75',
+    FOCUS,
+    active && 'bg-blush font-medium text-blue-900'
+  );
 
   return (
     <>
-      <nav aria-label="FluxMed" className="no-print grid shrink-0 grid-cols-[1fr_1fr_1fr_1.3fr_1fr] gap-0.5 bg-sidebar px-1.5 pt-1.5 text-sidebar-foreground [padding-bottom:max(0.375rem,env(safe-area-inset-bottom))] md:hidden">
-        {PHONE_ITEMS.map(({ label, path, icon: Icon }) => (
-          <Link key={path} to={createPageUrl(path)} aria-current={isActive(path) ? 'page' : undefined} className={cell(isActive(path))}>
-            <Icon className="h-6 w-6" />
-            <span>{t(label)}</span>
-          </Link>
-        ))}
-        <button type="button" onClick={() => setOpen(true)} aria-label={t('nav.open')} className={cell(!inBar)}>
-          <Menu className="h-6 w-6" />
-          <span>Menu</span>
-        </button>
+      <nav aria-label="FluxMed" className="no-print shrink-0 px-2 pt-1 [padding-bottom:max(0.5rem,env(safe-area-inset-bottom))] md:hidden">
+        <div className="grid grid-cols-[1fr_1fr_1fr_1.35fr_1fr] gap-0.5 rounded-full bg-primary p-1">
+          {PHONE_ITEMS.map(({ label, path, icon: Icon }) => (
+            <Link key={path} to={createPageUrl(path)} aria-current={isActive(path) ? 'page' : undefined} className={cell(isActive(path))}>
+              <Icon className="h-5 w-5" />
+              <span>{t(label)}</span>
+            </Link>
+          ))}
+          <button type="button" onClick={() => setOpen(true)} aria-label={t('nav.open')} className={cell(!inBar)}>
+            <Ellipsis className="h-5 w-5" />
+            <span>{t('nav.more')}</span>
+          </button>
+        </div>
       </nav>
 
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side="bottom" className="max-h-[92dvh] overflow-y-auto rounded-t-3xl border-0 p-4 pb-8 md:hidden">
-          <SheetTitle className="flex h-9 items-center gap-3 text-xl font-extrabold"><Logo className="h-9 w-9" /> FluxMed</SheetTitle>
+          <SheetTitle className="flex h-9 items-center gap-3 text-xl"><Logo className="h-9 w-9" /> FluxMed</SheetTitle>
           <SheetDescription className="sr-only">{t('nav.open')}</SheetDescription>
-          <div className="mt-5 grid grid-cols-3 gap-2.5" onClick={() => setOpen(false)}>
-            {items.map(({ label, path, icon: Icon }) => (
-              <Link key={path} to={createPageUrl(path)} aria-current={isActive(path) ? 'page' : undefined} className={tile(isActive(path))}>
-                <Icon className="h-6 w-6" /> {t(label)}
-              </Link>
-            ))}
-            <Link to={createPageUrl('ProfilMedecin')} className={tile(isActive('ProfilMedecin'))}><UserRound className="h-6 w-6" /> {t('nav.profile')}</Link>
-            <button type="button" onClick={onHomeVisit} className={tile()}><Home className="h-6 w-6" /> {t('common.homeVisit')}</button>
-            <button type="button" onClick={onLogout} className={tile()}><LogOut className="h-6 w-6" /> {t('nav.logout')}</button>
+          {/* Un lien ferme le panneau ; la taille des lettres et la langue le laissent ouvert. */}
+          <div className="mt-4 space-y-5" onClick={(event) => event.target.closest('a') && setOpen(false)}>
+            {more}
+            {account}
           </div>
-          <div className="mt-4 flex justify-center"><LanguageSelector /></div>
         </SheetContent>
       </Sheet>
     </>
@@ -183,10 +254,11 @@ function PhoneBar({ user, onHomeVisit, onLogout }) {
 export default function AppShell({ children }) {
   const { t } = useI18n();
   const { logout } = useAuth();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  const isActive = useIsActive();
+  const isPatientList = isActive('Patients') && !new URLSearchParams(search).has('patient');
   const { isOnline, pendingCount, isSyncing } = useSyncManager();
   const [user, setUser] = useState(null);
-  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSED_KEY) === 'true');
   const { features } = useCabinetFeatures();
   const [showLogout, setShowLogout] = useState(false);
   // La question des statistiques n'a de sens que si le cabinet les a activées.
@@ -211,71 +283,64 @@ export default function AppShell({ children }) {
   // Une nouvelle page commence en haut, pas à la position de la précédente.
   useEffect(() => { mainRef.current?.scrollTo(0, 0); }, [pathname]);
 
-  const toggleCollapsed = () => {
-    localStorage.setItem(COLLAPSED_KEY, String(!collapsed));
-    setCollapsed(!collapsed);
-  };
-  const ConnectionIcon = !isOnline ? WifiOff : isSyncing ? Cloud : Home;
+  const { hasPermission } = usePermissions(user);
+  const canSearch = !!user && hasPermission(PERMISSIONS.VIEW_PATIENTS);
+  const openOffline = () => setShowOfflinePanel(true);
+  const account = <AccountPanel user={user} onHomeVisit={openOffline} onLogout={askLogout} />;
+  const moreItems = MORE_ITEMS.filter((item) => user?.role === 'admin' || !item.adminOnly);
 
   return (
-    <div className="flex h-dvh w-full bg-background">
-      <aside className="no-print hidden shrink-0 py-2 pl-2 md:block xl:py-4 xl:pl-4">
-        <SideMenu user={user} collapsed={collapsed} onLogout={askLogout} />
-      </aside>
+    <div className="fond-app flex h-dvh w-full md:p-2.5 lg:p-4">
+      <div className="flex min-w-0 flex-1 overflow-hidden bg-background md:rounded-[2rem]">
+        <aside className="no-print hidden shrink-0 md:block">
+          <SideRail user={user} more={<PageTiles items={moreItems} />} account={account} />
+        </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="no-print flex h-16 shrink-0 items-center gap-2 px-4 lg:px-6">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="hidden text-muted-foreground xl:inline-flex"
-            onClick={toggleCollapsed}
-            aria-label={t(collapsed ? 'nav.expand' : 'nav.collapse')}
-            aria-expanded={!collapsed}
-          >
-            {collapsed ? <ChevronsRight /> : <ChevronsLeft />}
-          </Button>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <header className="no-print flex h-[3.75rem] shrink-0 items-center gap-2 px-4 pt-1 lg:px-6">
+            {/* L'accueil et la liste des patients ont déjà leur recherche. */}
+            {canSearch && !isActive('Dashboard') && !isPatientList && <PatientSearch className="w-full max-w-sm" />}
 
-          {user && <CommandPalette />}
-
-          <div className="ml-auto flex items-center gap-1 [&_svg]:!size-6">
-            <Button
-              variant={isOnline ? 'ghost' : 'destructive'}
-              // Téléphone : dans « Menu », sauf hors connexion ou s'il reste des données à envoyer.
-              className={cn(isOnline && pendingCount === 0 && 'hidden md:inline-flex')}
-              onClick={() => setShowOfflinePanel(true)}
-              aria-label={t(isOnline ? 'common.homeVisit' : 'common.offline')}
-            >
-              <ConnectionIcon />
-              <span className="hidden md:inline">{t(isOnline ? 'common.homeVisit' : 'common.offline')}</span>
-              {pendingCount > 0 && (
-                <span className="tabular rounded-full bg-amber-300 px-2 text-xs font-bold text-amber-950">{pendingCount}</span>
+            <div className="ml-auto flex items-center gap-1">
+              {(!isOnline || pendingCount > 0) && (
+                <Button
+                  variant={isOnline ? 'secondary' : 'destructive'}
+                  onClick={openOffline}
+                  aria-label={t(isOnline ? 'common.homeVisit' : 'common.offline')}
+                >
+                  {isOnline ? <Cloud className={cn(isSyncing && 'animate-pulse')} /> : <WifiOff />}
+                  <span className="hidden sm:inline">{t(isOnline ? 'common.homeVisit' : 'common.offline')}</span>
+                  {pendingCount > 0 && (
+                    <span className="tabular rounded-full bg-amber-200 px-2 text-xs font-medium text-amber-950">{pendingCount}</span>
+                  )}
+                </Button>
               )}
-            </Button>
-            {features.ai_text_enabled && (
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setShowAssistant(!showAssistant)}
-                aria-label="Assistant FluxMed"
-                title="Assistant FluxMed"
-                aria-pressed={showAssistant}
-              >
-                <Bot />
-              </Button>
-            )}
-            {user && <NotificationBell />}
-            <span className="hidden md:inline-flex"><LanguageSelector /></span>
-          </div>
-        </header>
+              {features.ai_text_enabled && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => setShowAssistant(!showAssistant)}
+                  aria-label="Assistant FluxMed"
+                  title="Assistant FluxMed"
+                  aria-pressed={showAssistant}
+                >
+                  <Bot />
+                </Button>
+              )}
+              {user && <NotificationBell />}
+            </div>
+          </header>
 
-        <main ref={mainRef} className="min-h-0 flex-1 overflow-y-auto">
-          {children}
-        </main>
+          <main ref={mainRef} className="min-h-0 flex-1 overflow-y-auto">
+            {children}
+          </main>
 
-        <PhoneBar user={user} onHomeVisit={() => setShowOfflinePanel(true)} onLogout={askLogout} />
+          <PhoneBar more={<PageTiles items={[...MAIN_ITEMS.slice(PHONE_ITEMS.length), ...moreItems]} />} account={account} />
+        </div>
       </div>
 
+      {user && <CommandPalette />}
+      {canSearch && hasPermission(PERMISSIONS.CREATE_PATIENTS) && <CardWatcher />}
       <MedicalAssistant isOpen={showAssistant && features.ai_text_enabled} onClose={() => setShowAssistant(false)} />
 
       {showLogout && <ThinLogoutCollector isOpen onClose={() => setShowLogout(false)} onLogout={logout} />}

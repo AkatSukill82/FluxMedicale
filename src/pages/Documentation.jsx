@@ -50,16 +50,15 @@ export default function DocumentationPage() {
 
   const modules = [
     {
-      title: "Tableau de bord",
+      title: "Accueil",
       icon: Activity,
       color: "bg-blue-100 text-blue-700",
-      description: "Vue d'ensemble de votre activité médicale",
+      description: "Trouver ou créer un patient",
       features: [
-        "Chiffres du cabinet (patients, rendez-vous, factures)",
-        "Widgets personnalisables (glisser-déposer)",
-        "Raccourcis rapides (lecture eID, nouveau patient, agenda)",
-        "Alertes et notifications dans l'application",
-        "Recherche rapide de patients"
+        "Recherche d'un patient par son nom ou son NISS",
+        "Lecture de la carte eID, qui ouvre le dossier",
+        "Création d'un patient à la main",
+        "Alertes derrière la cloche, en haut à droite"
       ]
     },
     {
@@ -68,10 +67,10 @@ export default function DocumentationPage() {
       color: "bg-green-100 text-green-700",
       description: "Dossier patient",
       features: [
-        "Création d'une fiche avec la carte eID, par Web eID sur ordinateur",
+        "Consultation sur un écran : ordonnance, Chapitre IV, certificat et attestation au même endroit",
         "Antécédents, allergies et traitements",
         "Historique des consultations et prescriptions",
-        "Documents et résultats de laboratoire",
+        "Documents reçus et rédigés",
         "Suivi des vaccinations",
         "Enregistrement des choix du patient (réseaux de santé, e-mail, recherche)",
         "Demandes du patient, copie du dossier et historique des accès",
@@ -84,7 +83,7 @@ export default function DocumentationPage() {
       color: "bg-purple-100 text-purple-700",
       description: "Planification et gestion des consultations",
       features: [
-        "Vue hebdomadaire interactive (glisser-déposer)",
+        "Semaine ou jour, un rendez-vous se déplace en le glissant",
         "Envoi vers Google Agenda, éteint par défaut : date et heure seulement",
         "Rappels aux patients préparés par FluxMed, envoyés par vous",
         "Gestion des créneaux récurrents",
@@ -178,8 +177,8 @@ export default function DocumentationPage() {
   ];
 
   const novelties = [
-    { title: "Affichage pour la tablette", text: "Style doux et coloré, grandes icônes et grands boutons." },
-    { title: "Carte eID par Web eID", text: "Sur ordinateur, avec un lecteur de cartes, le logiciel et l'extension Web eID. Aucun code PIN n'est demandé. L'adresse et la photo s'importent depuis un fichier .eid ou s'encodent à la main." },
+    { title: "Taille des lettres", text: "Dans Paramètres, onglet Affichage : lettres, icônes et boutons grandissent ou rapetissent ensemble, sur cet appareil seulement." },
+    { title: "Carte eID lue dès qu'elle est insérée", text: "Sur un ordinateur Windows avec un lecteur. Le petit programme à installer une fois se trouve dans Paramètres, onglet Affichage. Le dossier s'ouvre, ou FluxMed propose de le créer. Aucun code PIN n'est demandé. Sans ce programme, le bouton « Lire la carte eID » fonctionne avec Web eID, qui ne donne pas l'adresse." },
     { title: "Services externes éteints par défaut", text: "Assistance IA, Google Agenda et statistiques épidémiologiques ne fonctionnent que si l'administrateur les active dans Utilisateurs, onglet « Services externes »." },
     { title: "Droits du patient", text: "Dans la fiche administrative : enregistrement d'une demande avec son échéance, copie du dossier, limitation, opposition et, pour l'administrateur, liste des accès au dossier." },
     { title: "Registres", text: "Page Audit, onglet « Registres », pour l'administrateur : traitements, incidents avec l'échéance de 72 heures et demandes des patients. Le cabinet les complète lui-même." },
@@ -193,7 +192,7 @@ export default function DocumentationPage() {
     { name: "RSW / Vitalink / CoZo", description: `Réseaux santé régionaux${statusSuffix('hub')}` },
     { name: "SAM v2", description: `Base de données médicaments AFMPS${statusSuffix('sam')}` },
     { name: "Google Agenda", description: "Envoi de la date et de l'heure des rendez-vous (éteint par défaut)" },
-    { name: "eID", description: "Lecture de la carte d'identité par Web eID, sur ordinateur" },
+    { name: "eID", description: "Lecture de la carte d'identité, sur ordinateur Windows" },
     { name: "itsme", description: `Authentification et signature${statusSuffix('itsme')}` }
   ];
 

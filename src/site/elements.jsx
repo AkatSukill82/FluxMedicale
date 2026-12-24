@@ -4,8 +4,8 @@ import { appParams } from '@/lib/app-params';
 
 export const Logo = ({ className }) => (
   <svg viewBox="0 0 34 34" className={className} aria-hidden="true">
-    <rect width="34" height="34" rx="12" className="fill-primary" />
-    <path className="fill-orange-200" d="M13.500 8h7v5.500H26v7h-5.500V26h-7v-5.500H8v-7h5.500z" />
+    <rect width="34" height="34" rx="17" className="fill-primary" />
+    <path className="fill-blush" d="M13.500 8h7v5.500H26v7h-5.500V26h-7v-5.500H8v-7h5.500z" />
   </svg>
 );
 
@@ -36,8 +36,8 @@ export function Tablette({ src, telephone, alt, className, priority = false }) {
       <img
         src={src}
         alt={alt}
-        width={1180}
-        height={820}
+        width={1100}
+        height={764}
         loading={priority ? 'eager' : 'lazy'}
         fetchpriority={priority ? 'high' : undefined}
         decoding="async"

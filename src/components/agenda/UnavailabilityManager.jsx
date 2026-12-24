@@ -3,8 +3,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Badge } from '@/components/ui/badge';
-import { Calendar, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { handleError } from '../utils/ErrorHandler';
@@ -45,7 +44,7 @@ export default function UnavailabilityManager() {
     },
     onSuccess: () => {
       rafraichir();
-      toast.success('Indisponibilité ajoutée');
+      toast.success('Absence ajoutée');
       setShowForm(false);
       setFormData(FORMULAIRE_VIDE);
     },
@@ -56,7 +55,7 @@ export default function UnavailabilityManager() {
     mutationFn: (id) => base44.entities.CalendarSlot.delete(id),
     onSuccess: () => {
       rafraichir();
-      toast.success('Indisponibilité supprimée');
+      toast.success('Absence supprimée');
     },
     onError: (error) => handleError(error, 'Suppression')
   });
@@ -68,16 +67,16 @@ export default function UnavailabilityManager() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold">Indisponibilités</h2>
-        <Button onClick={() => setShowForm(!showForm)} size="sm">
-          {showForm ? 'Annuler' : 'Ajouter une indisponibilité'}
+        <p className="flex-1 basis-64 text-muted-foreground">Congés, formations, visites : personne ne peut réserver pendant ce temps.</p>
+        <Button onClick={() => setShowForm(!showForm)} variant={showForm ? 'outline' : 'default'} size="sm">
+          {showForm ? 'Ne rien ajouter' : 'Ajouter une absence'}
         </Button>
       </div>
 
       {showForm && (
-        <Card className="border-blue-200 bg-blue-50">
+        <Card className="border-0 bg-secondary">
           <CardContent className="pt-5 space-y-4">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <Label htmlFor="indispo-debut">Date de début</Label>
                 <Input
@@ -128,7 +127,7 @@ export default function UnavailabilityManager() {
               disabled={!complet || ordreInvalide || createMutation.isPending}
               className="w-full"
             >
-              Enregistrer l'indisponibilité
+              Enregistrer l'absence
             </Button>
           </CardContent>
         </Card>
@@ -136,41 +135,34 @@ export default function UnavailabilityManager() {
 
       <div className="space-y-2">
         {isLoading && <p className="text-sm text-muted-foreground">Chargement...</p>}
-        {isError && <p role="alert" className="text-sm text-red-600">Impossible de charger les indisponibilités.</p>}
+        {isError && <p role="alert" className="text-sm text-red-600">Les absences n'ont pas pu être chargées.</p>}
         {!isLoading && !isError && unavailabilities.length === 0 && (
-          <p className="text-sm text-muted-foreground">Aucune indisponibilité enregistrée.</p>
+          <p className="text-muted-foreground">Aucune absence prévue.</p>
         )}
         {unavailabilities.map(unavail => {
           const plage = intervalleCreneau(unavail);
           return (
-            <Card key={unavail.id} className="border-orange-200 bg-orange-50">
-              <CardContent className="py-3 flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <Calendar className="w-5 h-5 text-orange-600" />
-                  <div>
-                    <p className="font-medium">
-                      {plage
-                        ? `${format(plage.debut, 'dd/MM/yyyy HH:mm', { locale: fr })} → ${format(plage.fin, 'dd/MM/yyyy HH:mm', { locale: fr })}`
-                        : 'Dates invalides'}
-                    </p>
-                    <Badge variant="outline" className="text-xs mt-1">
-                      Indisponible{unavail.medecin_email ? ` : ${unavail.medecin_email.split('@')[0]}` : ''}
-                    </Badge>
-                  </div>
+            <div key={unavail.id} className="flex items-center justify-between gap-3 rounded-2xl border px-4 py-2">
+                <div>
+                  <p className="tabular font-medium">
+                    {plage
+                      ? `Du ${format(plage.debut, "dd/MM/yyyy 'à' HH:mm", { locale: fr })} au ${format(plage.fin, "dd/MM/yyyy 'à' HH:mm", { locale: fr })}`
+                      : 'Dates invalides'}
+                  </p>
+                  {unavail.medecin_email && <p className="text-sm text-muted-foreground">{unavail.medecin_email.split('@')[0]}</p>}
                 </div>
                 <Button
                   variant="ghost"
                   size="icon"
                   onClick={() => {
-                    if (confirm('Supprimer cette indisponibilité ?')) deleteMutation.mutate(unavail.id);
+                    if (confirm('Supprimer cette absence ?')) deleteMutation.mutate(unavail.id);
                   }}
                   disabled={deleteMutation.isPending}
-                  aria-label="Supprimer l'indisponibilité"
+                  aria-label="Supprimer l'absence"
                 >
                   <X className="w-4 h-4" />
                 </Button>
-              </CardContent>
-            </Card>
+            </div>
           );
         })}
       </div>

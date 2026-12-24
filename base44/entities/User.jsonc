@@ -109,6 +109,23 @@
       "default": true,
       "description": "Medecin conventionne. Lu par la facturation."
     },
+    "prestations_habituelles": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Codes INAMI proposes d'office a chaque consultation"
+    },
+    "mode_paiement_habituel": {
+      "type": "string",
+      "enum": [
+        "CARD",
+        "CASH",
+        "BANK",
+        "PAYCONIQ"
+      ],
+      "description": "Mode de paiement propose d'office"
+    },
     "conventionnement": {
       "type": "string",
       "enum": [

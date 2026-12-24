@@ -4,38 +4,18 @@ import { base44 } from '@/api/base44Client';
 import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import { Badge } from '@/components/ui/badge';
-import { Card } from '@/components/ui/card';
-import { Checkbox } from '@/components/ui/checkbox';
-import { 
-  Stethoscope, 
-  FileText, 
-  Euro, 
-  ArrowRight, 
-  ArrowLeft,
-  Banknote,
-  CreditCard,
-  Landmark,
-  QrCode,
-  Save,
-  X,
-  Pencil,
-  Sparkles,
-  Check,
-  Loader2
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import {
+  Activity, BookOpen, CalendarPlus, Camera, Check, ClipboardList, Ellipsis, FileText, Loader2, Pencil, Pill, Receipt,
+  Send, Shield, Sparkles, Syringe, TestTubes, X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
-import NomenSearch from '../nomenclature/NomenSearch';
-import ETarification from '../facturation/ETarification';
-import PayconiqQR, { generateStructuredComm } from '../facturation/PayconiqQR';
-import MemoCodeSelector from '../facturation/MemoCodeSelector';
-import BillingTypeSelector from '../facturation/BillingTypeSelector';
+import ActionTile from '../ActionTile';
+import { generateStructuredComm } from '../facturation/PayconiqQR';
 import VitalSignsInput from './VitalSignsInput';
-import DiagnosisCodeSearch from './DiagnosisCodeSearch';
 import VoiceDictation from './VoiceDictation';
 import ImageAttachments from './ImageAttachments';
 import ConsultationTemplates from './ConsultationTemplates';
@@ -43,17 +23,24 @@ import ConsultationReportGenerator from './ConsultationReportGenerator';
 import AIConsultationAssistant from './AIConsultationAssistant';
 import ProtocolSelector from '../protocols/ProtocolSelector';
 import ProtocolViewer from '../protocols/ProtocolViewer';
-import CarePlanStep from './CarePlanStep';
+import ChapterIVRequestForm from '../chapterIV/ChapterIVRequestForm';
+import QuickVaccination from '../vaccinations/QuickVaccination';
+import AllergyPill from '../patients/AllergyPill';
+import MedicalSummary from '../patients/MedicalSummary';
+import { PERMISSIONS, usePermissions } from '../auth/RBACGuard';
+import BillingSection, { PAYMENT_METHODS } from './BillingSection';
+import CarePlanSection, { PLAN_FIELDS, addDrug } from './CarePlanSections';
+import CodingFields from './CodingFields';
 import useConsultationDraft from './useConsultationDraft';
 import DraftRecoveryBanner from './DraftRecoveryBanner';
 import ConsultationSaved from './ConsultationSaved';
+import { useUsualBilling } from './usualBilling';
 import { aiMention } from '@/components/ai/AiGate';
-import { searchICPC2, ICPC2_CHAPTERS } from '@/lib/icpc2Data';
 import { useCabinetFeatures } from '@/lib/cabinetFeatures';
 import { isSimulated } from '@/lib/integrationStatus';
 import { uploadPrivateFile } from '@/lib/privateFiles';
 import { isSessionOver } from '@/lib/sessionPurge';
-import { confirmPrescriptionSafety, formatDate } from '../prescriptions/drugSafety';
+import { confirmPrescriptionSafety, describeAllergies, formatDate } from '../prescriptions/drugSafety';
 import { usePrescriptionSafety } from '../prescriptions/usePatientSafetyData';
 import { defaultInvoiceType, formatCents as formatAmount, generateInvoiceNumber } from '../facturation/invoiceUtils';
 import { buildCertificatePdf, CERTIFICATE_LABELS } from './certificatePdf';
@@ -69,20 +56,20 @@ import {
   vitalsText,
 } from './consultationPayload';
 
-// Étapes du workflow
-const STEPS = [
-  { id: 'motif', label: 'Motif' },
-  { id: 'examen', label: 'Examen' },
-  { id: 'plan', label: 'Plan de soins' },
-  { id: 'facturation', label: 'Facturation' },
-  { id: 'resume', label: 'Résumé' }
-];
-
-const PAYMENT_METHODS = [
-  { value: 'CARD', label: 'Bancontact', icon: CreditCard },
-  { value: 'CASH', label: 'Espèces', icon: Banknote },
-  { value: 'BANK', label: 'Virement', icon: Landmark },
-  { value: 'PAYCONIQ', label: 'QR de virement', icon: QrCode },
+/**
+ * Ce que le médecin peut ajouter à la note, dans l'ordre où cela s'affiche. Rien n'est
+ * ouvert d'office. `action` ouvre une fenêtre au lieu d'une partie de la page.
+ */
+const ADDITIONS = [
+  { id: 'vitals', label: 'Paramètres', icon: Activity },
+  { id: 'medications', label: 'Ordonnance', icon: Pill },
+  { id: 'chapter4', label: 'Chapitre IV', icon: Shield, action: true },
+  { id: 'certificates', label: 'Certificat', icon: FileText },
+  { id: 'lab_orders', label: 'Examens', icon: TestTubes },
+  { id: 'referral', label: 'Renvoi', icon: Send },
+  { id: 'followup', label: 'Suivi', icon: CalendarPlus },
+  { id: 'photos', label: 'Photo', icon: Camera },
+  { id: 'vaccine', label: 'Vaccin', icon: Syringe, action: true },
 ];
 
 /** Copie du brouillon dans le dossier : celle du poste disparaît à la déconnexion. */
@@ -137,7 +124,11 @@ export default function ConsultationWorkflow({ isOpen, ...props }) {
 
 function ConsultationDialog({ patient, isOpen, onClose, resume }) {
   const queryClient = useQueryClient();
-  const [currentStep, setCurrentStep] = useState(0);
+  const [openSections, setOpenSections] = useState([]); // parties ouvertes, même encore vides
+  const [goTo, setGoTo] = useState(null); // partie à montrer : { id }, un nouvel objet à chaque demande
+  const [isBillingOpen, setIsBillingOpen] = useState(false);
+  const [chapterIV, setChapterIV] = useState(null); // { medication } : demande en cours
+  const [showVaccine, setShowVaccine] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [finished, setFinished] = useState(null); // ce qui a été créé, une fois tout enregistré
   const [keptAt, setKeptAt] = useState(null); // heure de la dernière copie dans le dossier
@@ -169,26 +160,6 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
     notes: '',
   });
 
-  // Recherche ICPC-2
-  const [icpc2Query, setIcpc2Query] = useState('');
-  const [icpc2Results, setIcpc2Results] = useState([]);
-
-  const handleIcpc2Search = (q) => {
-    setIcpc2Query(q);
-    setIcpc2Results(q.length >= 2 ? searchICPC2(q) : []);
-  };
-
-  const selectIcpc2 = (item) => {
-    setConsultationData((prev) => ({
-      ...prev,
-      icpc2_code: item.code,
-      icpc2_label: item.label,
-      motif: prev.motif || item.label,
-    }));
-    setIcpc2Query(`${item.code} – ${item.label}`);
-    setIcpc2Results([]);
-  };
-  
   const [vitalSigns, setVitalSigns] = useState({});
   const [diagnosisCodes, setDiagnosisCodes] = useState([]);
   const [attachedImages, setAttachedImages] = useState(
@@ -219,7 +190,6 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
   });
   const [selectedCodes, setSelectedCodes] = useState([]);
   const [isConventionne, setIsConventionne] = useState(true);
-  const [editingCodeId, setEditingCodeId] = useState(null);
   const [paymentMethod, setPaymentMethod] = useState('CARD');
   const [invoiceType, setInvoiceType] = useState(() => defaultInvoiceType());
   const [paymentReference, setPaymentReference] = useState(() => Date.now().toString().slice(-10));
@@ -250,19 +220,20 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
     if (kept.vitalSigns) setVitalSigns(kept.vitalSigns);
     if (kept.diagnosisCodes) setDiagnosisCodes(kept.diagnosisCodes);
     if (kept.selectedMedications) setSelectedMedications(kept.selectedMedications);
-    if (kept.carePlanData) setCarePlanData(kept.carePlanData);
+    if (kept.carePlanData) {
+      // L'ancienne rubrique « traitement non médicamenteux » a rejoint le texte libre.
+      const advice = kept.carePlanData.non_drug_treatment;
+      setCarePlanData({ ...kept.carePlanData, non_drug_treatment: '' });
+      if (advice) setConsultationData((prev) => ({ ...prev, traitement: addText(prev.traitement, advice) }));
+    }
     if (kept.selectedCodes) setSelectedCodes(kept.selectedCodes);
     if (kept.attachedImages) setAttachedImages(kept.attachedImages);
     if (typeof kept.isConventionne === 'boolean') setIsConventionne(kept.isConventionne);
     if (kept.paymentMethod) setPaymentMethod(kept.paymentMethod);
     if (kept.invoiceType) setInvoiceType(kept.invoiceType);
     if (kept.paymentReference) setPaymentReference(kept.paymentReference);
-    if (typeof kept.currentStep === 'number') setCurrentStep(kept.currentStep);
+    if (kept.openSections) setOpenSections(kept.openSections);
   };
-
-  useEffect(() => {
-    if (fullDraft) applySnapshot(fullDraft);
-  }, [fullDraft]);
 
   /**
    * La consultation a-t-elle changé dans le dossier depuis notre dernière copie ? Sans
@@ -314,14 +285,29 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
     }
   }, [draftData]);
 
+  const [proposedBilling, setProposedBilling] = useState(null);
   const written = JSON.stringify([
     consultationData, vitalSigns, diagnosisCodes, selectedMedications, carePlanData, selectedCodes, attachedImages,
   ]);
-  const [opened] = useState(written);
+  const [opened, setOpened] = useState(written);
+  // Un brouillon rouvert sert de point de départ : sans changement, il n'est pas réécrit.
+  const isReopening = useRef(false);
+  useEffect(() => {
+    if (!isReopening.current) return;
+    isReopening.current = false;
+    setOpened(written);
+  });
+  useEffect(() => {
+    if (!fullDraft) return;
+    isReopening.current = true;
+    applySnapshot(fullDraft);
+  }, [fullDraft]);
+  // La prestation proposée d'office n'est pas une saisie : seule, elle ne fait pas un brouillon.
+  const isBillingProposed = proposedBilling !== null && JSON.stringify(selectedCodes) === proposedBilling;
   // Une consultation ouverte puis refermée telle quelle ne laisse pas de brouillon.
   const hasContent = written !== opened && ([...Object.values(consultationData), ...Object.values(carePlanData), ...Object.values(vitalSigns)]
     .some((value) => (typeof value === 'string' ? value.trim() !== '' : typeof value === 'number' && value > 0))
-    || [diagnosisCodes, selectedMedications, selectedCodes, attachedImages].some((list) => list.length > 0));
+    || [diagnosisCodes, selectedMedications, isBillingProposed ? [] : selectedCodes, attachedImages].some((list) => list.length > 0));
 
   const snapshot = () => ({
     consultationData,
@@ -335,7 +321,7 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
     paymentMethod,
     invoiceType,
     paymentReference,
-    currentStep,
+    openSections,
     saved: saved.current,
   });
 
@@ -415,7 +401,7 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
     const timer = setTimeout(keepInRecord, Math.max(0, wait));
     return () => clearTimeout(timer);
   }, [consultationData, vitalSigns, diagnosisCodes, selectedMedications, carePlanData, selectedCodes, attachedImages,
-    isConventionne, paymentMethod, invoiceType, currentStep, finished, isSaving, hasDraft, conflict, hasContent, saveDraft]);
+    isConventionne, paymentMethod, invoiceType, openSections, finished, isSaving, hasDraft, conflict, hasContent, saveDraft]);
 
   /** Met tout de suite la saisie à l'abri. Renvoie null s'il n'y a rien de nouveau à garder. */
   const keepNow = () => {
@@ -487,6 +473,15 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
     }
   }, [currentUser]);
 
+  // Consultation neuve : la prestation habituelle du médecin est déjà là.
+  const usual = useUsualBilling(currentUser);
+  useEffect(() => {
+    if (resume || hasDraft || restored.current || proposedBilling !== null || !usual) return;
+    setSelectedCodes((current) => (current.length ? current : usual.codes));
+    setProposedBilling(JSON.stringify(usual.codes));
+    if (usual.payment) setPaymentMethod(usual.payment);
+  }, [usual, resume, hasDraft, proposedBilling]);
+
   // Récupérer NISS du patient
   const getNISS = (patient) => {
     return patient?.identifier?.find(id => id.system?.includes('ssin'))?.value || '';
@@ -498,27 +493,38 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
   // Jour de la visite : un brouillon peut être terminé un autre jour.
   const visitDay = visitDayOf(saved.current);
 
-  /** Renvoie l'étape à corriger et le message, ou null si tout est complet. */
+  /** Renvoie la partie à corriger et le message, ou null si tout est complet. */
   const findProblem = () => {
-    if (!consultationData.motif.trim()) return { step: 0, message: 'Le motif de consultation est requis' };
+    if (!consultationData.motif.trim()) return { id: 'note', message: 'Le motif de consultation est requis' };
     const incomplete = selectedMedications.find(m => !m.frequency?.trim());
-    if (incomplete) return { step: 2, message: `Indiquez la posologie de ${incomplete.product_name}` };
+    if (incomplete) return { id: 'medications', message: `Indiquez la posologie de ${incomplete.product_name}` };
     if (carePlanData.certificate_type === 'arret_travail') {
       const start = carePlanData.cert_start_date || visitDay;
-      if (!carePlanData.cert_end_date) return { step: 2, message: 'Indiquez la date de fin de l\'arrêt de travail' };
-      if (carePlanData.cert_end_date < start) return { step: 2, message: 'L\'arrêt de travail se termine avant de commencer' };
+      if (!carePlanData.cert_end_date) return { id: 'certificates', message: 'Indiquez la date de fin de l\'arrêt de travail' };
+      if (carePlanData.cert_end_date < start) return { id: 'certificates', message: 'L\'arrêt de travail se termine avant de commencer' };
     }
     if (carePlanData.certificate_type === 'personnalise' && !carePlanData.certificate_notes?.trim()) {
-      return { step: 2, message: 'Rédigez le contenu du certificat personnalisé' };
+      return { id: 'certificates', message: 'Rédigez le contenu du certificat personnalisé' };
     }
     return null;
   };
+
+  const showSection = (id) => {
+    if (id !== 'note') setOpenSections((prev) => (prev.includes(id) ? prev : [...prev, id]));
+    setGoTo({ id });
+  };
+  useEffect(() => {
+    if (!goTo) return;
+    const section = document.getElementById(`consultation-${goTo.id}`);
+    section?.scrollIntoView({ block: goTo.id === 'note' ? 'start' : 'nearest' });
+    section?.querySelector('input:not([type=file]), textarea')?.focus({ preventScroll: true });
+  }, [goTo]);
 
   const handleSave = () => {
     const problem = findProblem();
     if (problem) {
       toast.error(problem.message);
-      setCurrentStep(problem.step);
+      showSection(problem.id);
       return;
     }
     const gaps = templateGaps({ ...consultationData, ...carePlanData });
@@ -688,7 +694,7 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
         await keep(base44.entities.InvoiceLine, name, lines[name] || null);
       }
 
-      // 6. Tâches de suivi : elles apparaissent dans le dossier et au tableau de bord
+      // 6. Tâches de suivi : elles apparaissent dans le dossier et dans les notifications
       const tasks = followUpTasks(carePlanData, {
         patientId: patient.id,
         consultationId: done.consultationId,
@@ -730,7 +736,7 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
         toast.error('L\'enregistrement n\'est pas complet', {
           id: INCOMPLETE_TOAST,
           description: saved.current.complete
-            ? 'La consultation est enregistrée, mais pas toute la suite. Touchez à nouveau Enregistrer : rien ne sera créé en double.'
+            ? 'La consultation est enregistrée, mais pas toute la suite. Touchez à nouveau Terminer : rien ne sera créé en double.'
             : 'Votre saisie est conservée. Réessayez.',
         });
       }
@@ -741,21 +747,50 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
     }
   });
 
-  const goNext = () => {
-    if (currentStep < STEPS.length - 1) {
-      setCurrentStep(currentStep + 1);
-    }
-  };
-
-  const goBack = () => {
-    if (currentStep > 0) {
-      setCurrentStep(currentStep - 1);
-    }
-  };
-
   const totals = invoiceTotals(selectedCodes, { conventioned: isConventionne, type: invoiceType });
-  const totalFacturation = totals.total;
-  const isLastStep = currentStep === STEPS.length - 1;
+  const payment = PAYMENT_METHODS.find(({ value }) => value === paymentMethod);
+
+  const isFilled = {
+    vitals: !!vitalsText(vitalSigns),
+    medications: selectedMedications.length > 0,
+    photos: attachedImages.length > 0,
+    chapter4: selectedMedications.some((m) => m.chapter_iv_request_id),
+    ...Object.fromEntries(Object.entries(PLAN_FIELDS).map(([id, fields]) => [id, fields.some((field) => carePlanData[field])])),
+  };
+  const clearSection = (id) => {
+    if (isFilled[id] && !window.confirm('Retirer cette partie et ce qui y est écrit ?')) return;
+    if (id === 'vitals') setVitalSigns({});
+    else if (id === 'medications') setSelectedMedications([]);
+    else if (id === 'photos') setAttachedImages([]);
+    else setCarePlanData((prev) => ({ ...prev, ...Object.fromEntries(PLAN_FIELDS[id].map((field) => [field, ''])) }));
+    setOpenSections((prev) => prev.filter((open) => open !== id));
+  };
+  const openAddition = ({ id }) => {
+    if (id === 'vaccine') setShowVaccine(true);
+    else if (id === 'chapter4') {
+      // Un seul médicament sans demande : c'est de lui qu'il s'agit.
+      const waiting = selectedMedications.filter((m) => !m.chapter_iv_request_id);
+      setChapterIV({ medication: waiting.length === 1 ? waiting[0] : null });
+    } else showSection(id);
+  };
+  const canVaccinate = usePermissions(currentUser).hasPermission(PERMISSIONS.EDIT_MEDICAL_DATA);
+  const additions = ADDITIONS.filter(({ id }) => id !== 'vaccine' || canVaccinate);
+  const visibleSections = ADDITIONS.filter(({ id, action }) => !action && (isFilled[id] || openSections.includes(id)));
+
+  const planProps = {
+    patient, consultationData, selectedMedications, setSelectedMedications, carePlanData, setCarePlanData, prescriptionSafety, visitDay,
+    onChapterIV: (medication) => setChapterIV({ medication }),
+  };
+  const sectionContent = (id) => {
+    if (id === 'vitals') return <VitalSignsInput data={vitalSigns} onChange={setVitalSigns} patientBirthDate={patient?.birthDate} />;
+    if (id === 'photos') {
+      return (
+        <ImageAttachments images={attachedImages} onChange={setAttachedImages} isUploading={isAddingPhoto} onUploadingChange={setIsAddingPhoto} patient={patient} />
+      );
+    }
+    return <CarePlanSection id={id} {...planProps} />;
+  };
+  const setField = (field) => (event) => setConsultationData((prev) => ({ ...prev, [field]: event.target.value }));
 
   /** Texte dicté ou proposé : toujours à la suite de la saisie, jamais à sa place. */
   const appendTo = (field, text) => setConsultationData((prev) => ({ ...prev, [field]: addText(prev[field], text) }));
@@ -763,17 +798,33 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
   return (
     <Dialog open={isOpen} onOpenChange={(open) => { if (!open && !isSaving) handleClose(); }}>
       <DialogContent
-        className="flex h-[min(94dvh,900px)] max-w-6xl flex-col gap-0 overflow-hidden p-0"
+        className="flex h-[94dvh] max-w-[84rem] flex-col gap-0 overflow-hidden p-0 sm:p-0"
         onInteractOutside={(e) => e.preventDefault()}
       >
-        <DialogHeader className="shrink-0 space-y-0.5 px-6 pb-3 pt-5">
-          <DialogTitle className="text-xl">
-            {resume ? `Consultation du ${formatDate(resume.date_consultation)}` : 'Nouvelle consultation'}
-          </DialogTitle>
-          <p className="text-sm text-muted-foreground">
-            {patientName}
-            {keptAt && !finished && `, brouillon gardé dans le dossier à ${format(keptAt, 'HH:mm')}`}
-          </p>
+        <DialogHeader className="shrink-0 flex-row flex-wrap items-center gap-x-4 gap-y-2 space-y-0 px-4 pb-3 pr-14 pt-4 sm:px-6 sm:pr-16">
+          <div className="min-w-0 max-sm:flex-1">
+            <DialogTitle>{resume ? `Consultation du ${formatDate(resume.date_consultation)}` : 'Nouvelle consultation'}</DialogTitle>
+            <p className="text-sm text-muted-foreground">
+              {patientName}
+              {keptAt && !finished && `, brouillon gardé dans le dossier à ${format(keptAt, 'HH:mm')}`}
+            </p>
+          </div>
+          <AllergyPill className="max-sm:order-last" info={describeAllergies({ ...prescriptionSafety, freeText: patient?.allergies })} />
+          {!finished && !hasDraft && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="ml-auto" aria-label="Autres outils"><Ellipsis /></Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => setShowTemplates(true)}><ClipboardList /> Utiliser un modèle</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setShowProtocols(true)}><BookOpen /> Protocole de soins</DropdownMenuItem>
+                {features.ai_text_enabled && (
+                  <DropdownMenuItem onSelect={() => setShowAIAssistant(true)}><Sparkles /> Relire mes notes avec l&apos;IA</DropdownMenuItem>
+                )}
+                <DropdownMenuItem onSelect={() => setShowReportGenerator(true)}><FileText /> Rapport PDF</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </DialogHeader>
 
         {finished ? (
@@ -796,668 +847,149 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
             </p>
           </div>
         )}
-        {/* Étapes */}
-        <ol className="grid shrink-0 grid-cols-5 gap-1.5 px-3 pb-3 sm:px-4">
-          {STEPS.map((step, index) => {
-            const isActive = index === currentStep;
-            const isCompleted = index < currentStep;
-            return (
-              <li key={step.id}>
-                <button
-                  type="button"
-                  onClick={() => setCurrentStep(index)}
-                  aria-current={isActive ? 'step' : undefined}
-                  aria-label={step.label}
-                  className={cn(
-                    'flex h-full min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-secondary px-1 py-2 text-center text-base font-semibold leading-tight text-sidebar-foreground transition-colors hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                    isActive && 'bg-primary text-primary-foreground hover:bg-primary'
-                  )}
-                >
-                  <span className={cn(
-                    'grid h-7 w-7 shrink-0 place-items-center rounded-full bg-card text-sm font-bold text-primary',
-                    isCompleted && 'bg-green-100 text-green-800'
-                  )}>
-                    {isCompleted ? <Check className="h-4 w-4" aria-hidden="true" /> : index + 1}
-                  </span>
-                  {/* Cinq libellés ne tiennent pas sur un téléphone : l'étape en cours est nommée dessous. */}
-                  <span className="hidden sm:inline">{step.label}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ol>
-        <p className="px-4 pb-2 text-base font-bold sm:hidden">{STEPS[currentStep].label}</p>
+        <div className="grid min-h-0 flex-1 content-start gap-5 overflow-y-auto px-4 pb-5 pt-1 sm:px-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+          <div className="min-w-0 space-y-4">
+            {resume?.statut === 'Brouillon' && !fullDraft && (
+              <p className="rounded-2xl bg-orange-50 p-4 text-sm text-orange-900">
+                Brouillon repris en texte. Si des médicaments, un certificat ou des prestations étaient prévus, ajoutez-les à
+                nouveau ci-dessous pour les créer, puis effacez-les du texte « Traitement et conseils ».
+              </p>
+            )}
 
-        {/* Contenu */}
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6">
-          {resume?.statut === 'Brouillon' && !fullDraft && currentStep !== 1 && (
-            <p className="mx-auto mb-5 max-w-3xl rounded-2xl bg-orange-50 p-4 text-orange-900">
-              Brouillon repris en texte. Si des médicaments, un certificat ou des prestations étaient prévus, encodez-les à
-              nouveau à leur étape pour les créer, puis effacez-les du texte « Traitement et conseils ».
-            </p>
-          )}
-          {/* Étape 1: Motif */}
-          {currentStep === 0 && (
-            <div className="space-y-6 max-w-3xl mx-auto">
-              <div>
-                <Label htmlFor="consultation-motif" className="text-lg font-semibold mb-3 block">Motif de consultation</Label>
-                <Textarea
-                  id="consultation-motif"
-                  value={consultationData.motif}
-                  onChange={(e) => setConsultationData({...consultationData, motif: e.target.value})}
-                  placeholder="Ce qui amène le patient"
-                  className="text-lg h-24 resize-none"
-                  autoFocus
-                />
-              </div>
-
-              <div className="flex flex-wrap gap-2">
-                <Button variant="outline" onClick={() => setShowTemplates(true)}>
-                  <FileText />
-                  Utiliser un modèle
-                </Button>
-                <Button variant="outline" onClick={() => setShowProtocols(true)}>
-                  <Stethoscope />
-                  Protocole de soins
-                </Button>
-              </div>
-
-              {/* Code ICPC-2 */}
-              <div>
-                <Label htmlFor="consultation-icpc2" className="text-base font-semibold mb-2 block">
-                  Code ICPC-2 (facultatif)
-                </Label>
-                <div className="relative">
-                  <Input
-                    id="consultation-icpc2"
-                    value={icpc2Query}
-                    onChange={(e) => handleIcpc2Search(e.target.value)}
-                    placeholder="Rechercher par code ou libellé (ex: R05, toux…)"
-                    className="w-full"
+            <section id="consultation-note" className="scroll-mt-2 space-y-3">
+              {[
+                ['motif', 'Motif', 'Ce qui amène le patient', 1],
+                ['anamnese', 'Anamnèse', 'Histoire de la maladie, antécédents utiles', 3],
+                ['examen_clinique', 'Examen clinique', 'Ce que vous avez constaté', 3],
+                ['diagnostic', 'Diagnostic', 'Diagnostic posé', 1],
+                ['traitement', 'Traitement et conseils', 'Conduite à tenir, conseils remis au patient', 2],
+              ].map(([field, label, placeholder, rows]) => (
+                <div key={field} className="grid gap-1 sm:grid-cols-[8.5rem_minmax(0,1fr)] sm:gap-3">
+                  <Label htmlFor={`consultation-${field}`} className="sm:pt-2.5">{label}</Label>
+                  <Textarea
+                    id={`consultation-${field}`}
+                    value={consultationData[field]}
+                    onChange={setField(field)}
+                    placeholder={placeholder}
+                    rows={rows}
+                    autoFocus={field === 'motif'}
+                    className="min-h-0 resize-none [field-sizing:content]"
                   />
-                  {icpc2Results.length > 0 && (
-                    <div className="absolute z-50 w-full mt-1 bg-white border rounded-lg shadow-lg max-h-56 overflow-y-auto">
-                      {icpc2Results.map((item) => (
-                        <button
-                          key={item.code}
-                          type="button"
-                          className="w-full text-left px-3 py-2 hover:bg-slate-50 border-b last:border-0 flex items-center gap-3"
-                          onClick={() => selectIcpc2(item)}
-                        >
-                          <span className="font-mono text-sm font-bold text-blue-600 w-10 shrink-0">
-                            {item.code}
-                          </span>
-                          <div>
-                            <p>{item.label}</p>
-                            <p className="text-sm text-muted-foreground">{ICPC2_CHAPTERS[item.chapter]}</p>
-                          </div>
-                        </button>
-                      ))}
-                    </div>
-                  )}
                 </div>
-                {consultationData.icpc2_code && (
-                  <p className="text-sm text-blue-700 mt-1">
-                    Code retenu : <strong>{consultationData.icpc2_code}</strong>, {consultationData.icpc2_label}
-                  </p>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* Étape 2: Examen */}
-          {currentStep === 1 && (
-            <div className="space-y-6 max-w-3xl mx-auto">
-              {/* Constantes vitales */}
-              <VitalSignsInput
-                data={vitalSigns}
-                onChange={setVitalSigns}
-                patientBirthDate={patient?.birthDate}
+              ))}
+              <CodingFields
+                reason={consultationData}
+                onReason={(item) => setConsultationData((prev) => ({
+                  ...prev, icpc2_code: item.code, icpc2_label: item.label, motif: prev.motif || item.label,
+                }))}
+                diagnosisCodes={diagnosisCodes}
+                onDiagnosisCodes={setDiagnosisCodes}
               />
-
-              <div>
-                <Label htmlFor="consultation-anamnese" className="text-lg font-semibold mb-3 block">Anamnèse</Label>
-                <Textarea
-                  id="consultation-anamnese"
-                  value={consultationData.anamnese}
-                  onChange={(e) => setConsultationData({...consultationData, anamnese: e.target.value})}
-                  placeholder="Histoire de la maladie actuelle, antécédents pertinents"
-                  className="text-base h-32"
-                />
-              </div>
-              <div>
-                <Label htmlFor="consultation-examen" className="text-lg font-semibold mb-3 block">Examen clinique</Label>
-                <Textarea
-                  id="consultation-examen"
-                  value={consultationData.examen_clinique}
-                  onChange={(e) => setConsultationData({...consultationData, examen_clinique: e.target.value})}
-                  placeholder="Ce que vous avez constaté"
-                  className="text-base h-32"
-                />
-              </div>
-
-              {/* Dictée vocale */}
-              <div className="space-y-3">
-                {features.ai_media_enabled && (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold">Dicter dans :</span>
+              {features.ai_media_enabled && (
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center gap-2 text-sm">
+                    <span className="font-medium">Dicter dans :</span>
                     {[['anamnese', 'Anamnèse'], ['examen_clinique', 'Examen clinique']].map(([field, label]) => (
-                      <Button
-                        key={field}
-                        variant={voiceField === field ? 'default' : 'outline'}
-                        aria-pressed={voiceField === field}
-                        onClick={() => setVoiceField(field)}
-                      >
+                      <Button key={field} size="sm" variant={voiceField === field ? 'default' : 'outline'} aria-pressed={voiceField === field} onClick={() => setVoiceField(field)}>
                         {label}
                       </Button>
                     ))}
                   </div>
-                )}
-                <VoiceDictation
-                  patient={patient}
-                  targetField={voiceField === 'anamnese' ? 'Anamnèse' : 'Examen clinique'}
-                  // La transcription arrive après coup : on complète le texte actuel,
-                  // pas celui du début de l'enregistrement.
-                  onTranscript={(text) => appendTo(voiceField, text)}
-                />
-              </div>
-
-              <Button variant="outline" onClick={() => setShowAIAssistant(true)}>
-                <Sparkles />
-                Relire mes notes avec l&apos;IA
-              </Button>
-
-              {/* Images / Photos */}
-              <div>
-                <Label className="text-lg font-semibold mb-3 block">Photos / Images cliniques</Label>
-                <ImageAttachments
-                  images={attachedImages}
-                  onChange={setAttachedImages}
-                  isUploading={isAddingPhoto}
-                  onUploadingChange={setIsAddingPhoto}
-                  patient={patient}
-                />
-              </div>
-
-              {/* Diagnostic avec codes */}
-              <div>
-                <Label htmlFor="consultation-diagnostic" className="text-lg font-semibold mb-3 block">Diagnostic</Label>
-                <Textarea
-                  id="consultation-diagnostic"
-                  value={consultationData.diagnostic}
-                  onChange={(e) => setConsultationData({...consultationData, diagnostic: e.target.value})}
-                  placeholder="Diagnostic posé"
-                  className="text-base mb-3"
-                  rows={2}
-                />
-                <Label className="text-sm font-medium mb-2 block text-slate-600">Codes CISP-2 / ICD-10</Label>
-                <DiagnosisCodeSearch
-                  value={diagnosisCodes}
-                  onChange={setDiagnosisCodes}
-                  codeSystem="both"
-                />
-              </div>
-            </div>
-          )}
-
-          {/* Étape 3: Plan de soins */}
-          {currentStep === 2 && (
-            <div className="space-y-6">
-            <div className="max-w-4xl mx-auto">
-              <Label htmlFor="consultation-traitement" className="text-sm font-semibold mb-2 block">
-                Traitement et conseils (texte libre)
-              </Label>
-              <Textarea
-                id="consultation-traitement"
-                value={consultationData.traitement}
-                onChange={(e) => setConsultationData(prev => ({ ...prev, traitement: e.target.value }))}
-                placeholder="Conduite à tenir, conseils remis au patient…"
-                className="h-24"
-              />
-            </div>
-            <CarePlanStep
-              patient={patient}
-              consultationData={consultationData}
-              selectedMedications={selectedMedications}
-              setSelectedMedications={setSelectedMedications}
-              carePlanData={carePlanData}
-              setCarePlanData={setCarePlanData}
-              prescriptionSafety={prescriptionSafety}
-              visitDay={visitDay}
-            />
-            </div>
-          )}
-
-          {/* Étape 4: Facturation */}
-          {currentStep === 3 && (
-            <div className="space-y-6 max-w-4xl mx-auto">
-              {/* Choix tarif conventionné/non-conventionné */}
-              <Card className="p-4 bg-slate-50">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-4">
-                    <div className="flex items-center space-x-2">
-                      <Checkbox
-                        id="conventionne"
-                        checked={isConventionne}
-                        onCheckedChange={(checked) => setIsConventionne(checked)}
-                      />
-                      <label
-                        htmlFor="conventionne"
-                        className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer"
-                      >
-                        Prix conventionné
-                      </label>
-                    </div>
-                    <div className="flex items-center space-x-2">
-                      <Checkbox
-                        id="non-conventionne"
-                        checked={!isConventionne}
-                        onCheckedChange={(checked) => setIsConventionne(!checked)}
-                      />
-                      <label
-                        htmlFor="non-conventionne"
-                        className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer"
-                      >
-                        Prix personnel (non-conventionné)
-                      </label>
-                    </div>
-                  </div>
-                  {!isConventionne && (
-                    <Badge variant="outline" className="bg-orange-100 text-orange-800 border-orange-300">
-                      Tarif libre
-                    </Badge>
-                  )}
-                </div>
-                {currentUser?.is_conventionne === false && (
-                  <p className="text-xs text-slate-500 mt-2">
-                    Votre profil indique que vous êtes non-conventionné. Le tarif personnel est activé par défaut.
-                  </p>
-                )}
-              </Card>
-
-              {/* Sélecteur type de facturation eAttest / eFact */}
-              <BillingTypeSelector invoiceType={invoiceType} onTypeChange={setInvoiceType} />
-
-              <div>
-                <Label className="text-lg font-semibold mb-3 block">Codes INAMI</Label>
-                <NomenSearch 
-                  onSelect={(code) => {
-                    if (!selectedCodes.find(c => c.id === code.id)) {
-                      // Ajouter avec les prix originaux et personnalisés
-                      const honorarium = code.honorarium || 0;
-                      setSelectedCodes([...selectedCodes, {
-                        ...code,
-                        honorarium: honorarium,
-                        original_honorarium: honorarium,
-                        custom_honorarium: honorarium,
-                        is_custom_price: false
-                      }]);
-                    }
-                  }} 
-                  selectedCodes={selectedCodes}
-                />
-              </div>
-
-              {/* Codes mémo / frais fixes non-INAMI */}
-              <MemoCodeSelector
-                selectedMemoCodes={selectedCodes.filter(c => c.is_memo)}
-                onSelect={(memoItem) => {
-                  if (!selectedCodes.find(c => c.id === memoItem.id)) {
-                    setSelectedCodes([...selectedCodes, memoItem]);
-                  }
-                }}
-                onRemove={(id) => setSelectedCodes(selectedCodes.filter(c => c.id !== id))}
-              />
-
-              {/* eTarification */}
-              {selectedCodes.filter(c => !c.is_memo).length > 0 && (
-                <ETarification
-                  patient={patient}
-                  // Toujours calculé depuis le tarif de départ : relancer le calcul
-                  // cumulait les suppléments.
-                  codes={selectedCodes.filter(c => !c.is_memo).map(c => ({ ...c, ...c.etar_base }))}
-                  isConventionne={isConventionne}
-                  onTariffResult={(results) => {
-                    setSelectedCodes(prev => prev.map(code => {
-                      if (code.is_memo) return code;
-                      const tariff = results.find(r => r.code_id === code.id);
-                      if (tariff && (tariff.changed || code.etar_base)) {
-                        return {
-                          ...code,
-                          etar_base: code.etar_base || {
-                            honorarium: code.honorarium,
-                            original_honorarium: code.original_honorarium,
-                            reimbursed: code.reimbursed,
-                          },
-                          honorarium: tariff.tarif_honoraire,
-                          original_honorarium: tariff.tarif_honoraire,
-                          reimbursed: tariff.tarif_remboursement,
-                          etar_adjusted: true,
-                        };
-                      }
-                      return code;
-                    }));
-                  }}
-                />
-              )}
-
-              {selectedCodes.length > 0 && (
-                <div className="space-y-3">
-                  <Label className="text-lg font-semibold block">Prestations</Label>
-                  {selectedCodes.map(code => {
-                    const displayHonorarium = code.is_custom_price ? code.custom_honorarium : code.honorarium;
-                    const isEditing = editingCodeId === code.id;
-                    
-                    return (
-                      <Card key={code.id} className={`p-4 ${code.is_memo ? 'border-amber-300 bg-amber-50/50' : code.is_custom_price ? 'border-orange-300 bg-orange-50/50' : ''}`}>
-                        <div className="flex items-start justify-between gap-4">
-                          <div className="flex-1">
-                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-2">
-                              <Badge variant="outline" className={`font-mono text-base ${code.is_memo ? 'border-amber-400 text-amber-700' : ''}`}>
-                                {code.code}
-                              </Badge>
-                              {code.is_memo ? (
-                                <Badge className="bg-amber-100 text-amber-700 text-xs">Frais fixe</Badge>
-                              ) : (
-                                <Badge variant="secondary">{code.category}</Badge>
-                              )}
-                              {code.is_custom_price && (
-                                <Badge variant="outline" className="bg-orange-100 text-orange-700 border-orange-300 text-xs">
-                                  Prix modifié
-                                </Badge>
-                              )}
-                            </div>
-                            <p className="font-medium text-base">{code.title_fr}</p>
-                            
-                            {code.is_memo ? (
-                              <div className="flex items-center gap-6 mt-2 text-sm">
-                                <span className="text-slate-600">
-                                  Montant: <strong>{formatAmount(code.honorarium)}</strong>
-                                </span>
-                                <span className="text-amber-600">
-                                  Patient: <strong>{formatAmount(code.honorarium)}</strong> (non remboursable)
-                                </span>
-                              </div>
-                            ) : isEditing && !isConventionne ? (
-                              <div className="mt-3 p-3 bg-white rounded-lg border">
-                                <Label htmlFor={`honoraire-${code.id}`} className="text-sm mb-2 block">Honoraire en euros</Label>
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <Input
-                                    id={`honoraire-${code.id}`}
-                                    type="number"
-                                    inputMode="decimal"
-                                    min="0"
-                                    step="0.01"
-                                    autoFocus
-                                    defaultValue={((code.custom_honorarium || 0) / 100).toFixed(2)}
-                                    onChange={(e) => {
-                                      const newValue = Math.max(0, Math.round((Number.parseFloat(e.target.value) || 0) * 100));
-                                      setSelectedCodes(selectedCodes.map(c => 
-                                        c.id === code.id 
-                                          ? { ...c, custom_honorarium: newValue, is_custom_price: newValue !== c.original_honorarium }
-                                          : c
-                                      ));
-                                    }}
-                                    className="w-32"
-                                  />
-                                  <Button
-                                    variant="outline"
-                                    onClick={() => {
-                                      setSelectedCodes(selectedCodes.map(c => 
-                                        c.id === code.id 
-                                          ? { ...c, custom_honorarium: c.original_honorarium, is_custom_price: false }
-                                          : c
-                                      ));
-                                      setEditingCodeId(null);
-                                    }}
-                                  >
-                                    Réinitialiser
-                                  </Button>
-                                  <Button onClick={() => setEditingCodeId(null)}>
-                                    OK
-                                  </Button>
-                                </div>
-                                <p className="text-sm text-slate-600 mt-2">
-                                  Prix conventionné : {formatAmount(code.original_honorarium)}
-                                </p>
-                              </div>
-                            ) : (
-                              <div className="flex flex-wrap items-center gap-x-6 gap-y-1 mt-2 text-sm">
-                                <span className="text-slate-600">
-                                  Honoraire : <strong className={!isConventionne && code.is_custom_price ? 'text-orange-600' : ''}>{formatAmount(isConventionne ? code.original_honorarium : displayHonorarium)}</strong>
-                                </span>
-                                <span className="text-green-600">
-                                  Remboursé : <strong>{formatAmount(code.reimbursed)}</strong>
-                                </span>
-                                <span className="text-orange-600">
-                                  Patient : <strong>{formatAmount(Math.max(0, (isConventionne ? code.original_honorarium : displayHonorarium) - (code.reimbursed || 0)))}</strong>
-                                </span>
-                                {!isConventionne && (
-                                  <Button variant="ghost" onClick={() => setEditingCodeId(code.id)}>
-                                    <Pencil />
-                                    Modifier
-                                  </Button>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label={`Retirer ${code.code}`}
-                            onClick={() => setSelectedCodes(selectedCodes.filter(c => c.id !== code.id))}
-                            className="text-red-500 hover:bg-red-50"
-                          >
-                            <X className="w-5 h-5" />
-                          </Button>
-                        </div>
-                      </Card>
-                    );
-                  })}
-                  <Card className="p-4 bg-blue-50 border-blue-200">
-                    <div className="flex items-center justify-between gap-3">
-                      <div>
-                        <span className="text-lg font-semibold text-blue-900">Total des honoraires</span>
-                        {!isConventionne && (
-                          <p className="text-xs text-blue-700">Tarif personnel appliqué</p>
-                        )}
-                      </div>
-                      <span className="text-2xl font-bold text-blue-900">{formatAmount(totalFacturation)}</span>
-                    </div>
-                    <p className="text-sm text-blue-800 mt-2">
-                      À charge du patient : <strong>{formatAmount(totals.patient)}</strong>
-                      {totals.insurance > 0 && <>, mutuelle : <strong>{formatAmount(totals.insurance)}</strong></>}
-                    </p>
-                  </Card>
+                  <VoiceDictation
+                    patient={patient}
+                    targetField={voiceField === 'anamnese' ? 'Anamnèse' : 'Examen clinique'}
+                    // La transcription arrive après coup : on complète le texte actuel,
+                    // pas celui du début de l'enregistrement.
+                    onTranscript={(text) => appendTo(voiceField, text)}
+                  />
                 </div>
               )}
+            </section>
 
-              {/* Mode de paiement */}
-              {(selectedCodes.length > 0) && (
-                <div className="space-y-3">
-                  <Label className="text-lg font-semibold block">Mode de paiement</Label>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    {PAYMENT_METHODS.map(({ value, label, icon: Icon }) => (
-                      <Button
-                        key={value}
-                        variant={paymentMethod === value ? 'default' : 'outline'}
-                        aria-pressed={paymentMethod === value}
-                        onClick={() => setPaymentMethod(value)}
-                        className="h-auto min-h-16 flex-col gap-1 whitespace-normal py-2 [&_svg]:size-6"
-                      >
-                        <Icon />
-                        {label}
-                      </Button>
-                    ))}
-                  </div>
+            <section aria-label="Ajouter à la consultation" className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-9">
+              {additions.map((addition) => (
+                <ActionTile
+                  key={addition.id} compact icon={isFilled[addition.id] ? Check : addition.icon} label={addition.label}
+                  ready={!!isFilled[addition.id]} onClick={() => openAddition(addition)}
+                />
+              ))}
+            </section>
 
-                  {paymentMethod === 'PAYCONIQ' && (
-                    <PayconiqQR
-                      amount={totals.patient}
-                      patientName={patientName}
-                      invoiceRef={paymentReference}
-                      doctorIBAN={currentUser?.iban || ''}
-                      doctorName={currentUser?.full_name || 'Dr.'}
-                      onPaymentConfirmed={() => {
-                        setPaymentMethod('PAYCONIQ');
-                      }}
-                    />
-                  )}
+            {visibleSections.map(({ id, label }) => (
+              <section key={id} id={`consultation-${id}`} aria-label={label} className="scroll-mt-2 rounded-2xl border bg-card p-4">
+                <div className="mb-3 flex items-center justify-between gap-3">
+                  <h3 className="text-lg font-semibold">{label}</h3>
+                  <Button variant="ghost" size="icon" aria-label={`Retirer : ${label}`} onClick={() => clearSection(id)}><X /></Button>
                 </div>
-              )}
+                {sectionContent(id)}
+              </section>
+            ))}
+          </div>
 
-              {selectedCodes.length === 0 && (
-                <p className="rounded-2xl bg-secondary p-5 text-center text-muted-foreground">
-                  Aucune prestation encodée : aucune facture ne sera créée.
-                </p>
-              )}
-            </div>
-          )}
-
-          {/* Étape 5: Résumé */}
-          {currentStep === 4 && (
-            <div className="space-y-6 max-w-4xl mx-auto">
-              <Card className="p-5">
-                <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
-                  <FileText className="w-6 h-6 text-primary" />
-                  À vérifier avant d&apos;enregistrer
-                </h2>
-                <div className="space-y-3 text-base">
-                  {[
-                    ['Motif', consultationData.motif || 'À compléter'],
-                    ['Anamnèse', consultationData.anamnese],
-                    ['Constantes', vitalsText(vitalSigns)],
-                    ['Examen clinique', consultationData.examen_clinique],
-                    ['Photos', attachedImages.length > 0 && String(attachedImages.length)],
-                    ['Diagnostic', [consultationData.diagnostic, ...diagnosisCodes.map((c) => [c.code, c.label || c.description].filter(Boolean).join(' '))].filter(Boolean).join(', ')],
-                  ].filter(([, value]) => value).map(([label, value]) => (
-                    <div key={label}>
-                      <span className="font-semibold text-slate-700">{label}</span>
-                      <p className="whitespace-pre-wrap break-words">{value}</p>
-                    </div>
-                  ))}
-                </div>
-              </Card>
-
-              {/* Plan de soins */}
-              {(selectedMedications.length > 0 || consultationData.traitement || carePlanData.non_drug_treatment || carePlanData.lab_orders || carePlanData.certificate_type || carePlanData.followup_notes || carePlanData.followup_delay || carePlanData.referral_specialty || carePlanData.referral_notes) && (
-                <Card className="p-5">
-                  <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
-                    <FileText className="w-5 h-5" />
-                    Plan de soins
-                  </h3>
-                  <div className="space-y-4">
-                    {selectedMedications.length > 0 && (
-                      <div>
-                        <p className="font-semibold text-sm text-slate-600 mb-2">Prescriptions ({selectedMedications.length})</p>
-                        {selectedMedications.map(med => (
-                          <div key={med.id} className="p-3 bg-slate-50 rounded-lg mb-1">
-                            <p className="font-semibold">{med.product_name}</p>
-                            <p className="text-sm text-slate-600">
-                              {[med.dosage_prescribed, med.frequency || 'posologie à compléter', med.duration].filter(Boolean).join(', ')}
-                            </p>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                    {consultationData.traitement && (
-                      <div>
-                        <p className="font-semibold text-sm text-slate-600 mb-1">Traitement et conseils</p>
-                        <p className="text-sm whitespace-pre-wrap bg-slate-50 p-3 rounded-lg">{consultationData.traitement}</p>
-                      </div>
-                    )}
-                    {carePlanData.non_drug_treatment && (
-                      <div>
-                        <p className="font-semibold text-sm text-slate-600 mb-1">Traitement non-médicamenteux</p>
-                        <p className="text-sm whitespace-pre-wrap bg-slate-50 p-3 rounded-lg">{carePlanData.non_drug_treatment}</p>
-                      </div>
-                    )}
-                    {carePlanData.lab_orders && (
-                      <div>
-                        <p className="font-semibold text-sm text-slate-600 mb-1">Examens complémentaires</p>
-                        <p className="text-sm whitespace-pre-wrap bg-slate-50 p-3 rounded-lg">{carePlanData.lab_orders}</p>
-                      </div>
-                    )}
-                    {carePlanData.certificate_type && (
-                      <div>
-                        <p className="font-semibold text-sm text-slate-600 mb-1">
-                          {CERTIFICATE_LABELS[carePlanData.certificate_type]}
-                          {carePlanData.certificate_type === 'arret_travail' && carePlanData.cert_end_date && `, jusqu'au ${formatDate(carePlanData.cert_end_date)} inclus`}
-                        </p>
-                        {carePlanData.certificate_notes && <p className="text-sm bg-slate-50 p-3 rounded-lg">{carePlanData.certificate_notes}</p>}
-                      </div>
-                    )}
-                    {(carePlanData.followup_delay || carePlanData.followup_notes) && (
-                      <div>
-                        <p className="font-semibold text-sm text-slate-600 mb-1">Suivi : {carePlanData.followup_delay || 'consignes'}</p>
-                        {carePlanData.followup_notes && <p className="text-sm bg-slate-50 p-3 rounded-lg">{carePlanData.followup_notes}</p>}
-                      </div>
-                    )}
-                    {(carePlanData.referral_specialty || carePlanData.referral_notes) && (
-                      <div>
-                        <p className="font-semibold text-sm text-slate-600 mb-1">Renvoi : {carePlanData.referral_specialty || 'spécialiste'}</p>
-                        {carePlanData.referral_notes && <p className="text-sm bg-slate-50 p-3 rounded-lg">{carePlanData.referral_notes}</p>}
-                      </div>
-                    )}
-                  </div>
-                </Card>
-              )}
-
-              {selectedCodes.length > 0 && (
-                <Card className="p-5">
-                  <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
-                    <Euro className="w-5 h-5" />
-                    Facturation ({selectedCodes.length} {selectedCodes.length > 1 ? 'prestations' : 'prestation'})
-                  </h3>
-                  <div className="space-y-2">
-                    {selectedCodes.map(code => (
-                      <div key={code.id} className="flex justify-between items-center p-3 bg-slate-50 rounded-lg">
-                        <div>
-                          <Badge variant="outline" className="mr-2">{code.code}</Badge>
-                          <span className="font-medium">{code.title_fr}</span>
-                        </div>
-                        <span className="font-bold">{formatAmount(lineAmount(code, isConventionne))}</span>
-                      </div>
-                    ))}
-                    <div className="flex justify-between items-center p-4 bg-blue-100 rounded-lg border-2 border-blue-300">
-                      <span className="text-lg font-bold text-blue-900">Total</span>
-                      <span className="text-2xl font-bold text-blue-900">{formatAmount(totalFacturation)}</span>
-                    </div>
-                  </div>
-                </Card>
-              )}
-            </div>
-          )}
+          <aside aria-label="Rappel du dossier" className="min-w-0">
+            <MedicalSummary patientId={patient.id} safetyData={prescriptionSafety} />
+          </aside>
         </div>
 
-        {/* Footer avec navigation */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t px-3 py-3 sm:px-6">
-          <Button variant="outline" size="lg" onClick={goBack} disabled={currentStep === 0} aria-label="Précédent">
-            <ArrowLeft />
-            <span className="hidden sm:inline">Précédent</span>
-          </Button>
-
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            {isLastStep && (
-              <Button variant="outline" size="lg" onClick={() => setShowReportGenerator(true)}>
-                <FileText /> Rapport PDF
-              </Button>
-            )}
-            {/* À chaque étape : une visite simple n'oblige pas à passer par les cinq. */}
-            <Button variant={isLastStep ? 'default' : 'outline'} size="lg" onClick={handleSave} disabled={isSaving || isAddingPhoto || !!conflict}>
-              {isSaving || isAddingPhoto ? <Loader2 className="animate-spin" /> : <Save />}
-              {isSaving ? 'Enregistrement' : isAddingPhoto ? 'Ajout de la photo' : 'Enregistrer'}
+        {/* L'attestation est prête d'avance : un seul bouton pour finir. */}
+        <div className="shrink-0 border-t">
+          {isBillingOpen && (
+            <section id="consultation-billing" aria-label="Attestation" className="max-h-[55dvh] overflow-y-auto border-b px-4 py-4 sm:px-6">
+              <BillingSection
+                patient={patient} patientName={patientName} user={currentUser}
+                codes={selectedCodes} setCodes={setSelectedCodes}
+                conventioned={isConventionne} setConventioned={setIsConventionne}
+                type={invoiceType} setType={setInvoiceType}
+                payment={paymentMethod} setPayment={setPaymentMethod} paymentReference={paymentReference}
+              />
+            </section>
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 sm:px-6">
+            <button
+              type="button"
+              aria-expanded={isBillingOpen}
+              onClick={() => setIsBillingOpen(!isBillingOpen)}
+              className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl px-2 py-1.5 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <span className={cn('grid h-10 w-10 shrink-0 place-items-center rounded-full bg-secondary', isBillingOpen && 'bg-blush')}><Receipt className="h-5 w-5" /></span>
+              <span className="min-w-0">
+                <span className="block truncate font-medium">
+                  {selectedCodes.length === 0 ? 'Sans attestation'
+                    : selectedCodes.length === 1 ? selectedCodes[0].title_fr : `${selectedCodes.length} prestations`}
+                </span>
+                <span className="tabular block text-sm text-muted-foreground">
+                  {selectedCodes.length === 0 ? 'Ajouter' : `${formatAmount(totals.patient)}, ${payment?.label || ''}`}
+                </span>
+              </span>
+              <Pencil className="h-4 w-4 shrink-0 text-muted-foreground max-sm:hidden" />
+            </button>
+            <Button size="lg" onClick={handleSave} disabled={isSaving || isAddingPhoto || !!conflict}>
+              {isSaving || isAddingPhoto ? <Loader2 className="animate-spin" /> : <Check />}
+              {isSaving ? 'Enregistrement' : isAddingPhoto ? 'Ajout de la photo' : 'Terminer'}
             </Button>
-            {!isLastStep && (
-              <Button size="lg" onClick={goNext} disabled={isSaving}>
-                Suivant
-                <ArrowRight />
-              </Button>
-            )}
           </div>
         </div>
         </>
         )}
+      {chapterIV && (
+        <ChapterIVRequestForm
+          isOpen
+          onClose={() => setChapterIV(null)}
+          patient={patient}
+          medication={chapterIV.medication}
+          // La demande et l'ordonnance vont ensemble : le médicament s'y ajoute s'il n'y est pas.
+          onSuccess={(request) => {
+            const link = (list) => list.map((m) => ((chapterIV.medication?.id ? m.id === chapterIV.medication.id : m.product_name === request.medication_name)
+              ? { ...m, chapter_iv_request_id: request.id } : m));
+            setSelectedMedications((prev) => link(chapterIV.medication?.id
+              ? prev : addDrug(prev, { product_name: request.medication_name, cnk: request.medication_cnk })));
+            showSection('medications');
+          }}
+        />
+      )}
+
+      {showVaccine && <QuickVaccination patient={patient} isOpen onClose={() => setShowVaccine(false)} />}
+
       {/* Modal Générateur de rapport */}
       {showReportGenerator && (
         <ConsultationReportGenerator

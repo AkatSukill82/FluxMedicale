@@ -43,7 +43,6 @@ import {
   FileIcon,
   X,
   Loader2,
-  FolderOpen,
   Stethoscope,
   Receipt,
   Mail,
@@ -97,7 +96,7 @@ const formatFileSize = (bytes) => {
 const isImageFile = (fileType) => fileType?.startsWith('image/');
 const isPdfFile = (fileType) => fileType === 'application/pdf';
 
-export default function PatientDocumentsManager({ patient, consultationId = null, showLinkToConsultation = true }) {
+export default function PatientDocumentsManager({ patient, consultationId = null, showLinkToConsultation = true, actions = null }) {
   const queryClient = useQueryClient();
   const [viewMode, setViewMode] = useState('grid');
   const [searchQuery, setSearchQuery] = useState('');
@@ -185,23 +184,18 @@ export default function PatientDocumentsManager({ patient, consultationId = null
 
   return (
     <div className="space-y-4">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <FolderOpen className="w-5 h-5 text-blue-600" />
-          <h3 className="text-lg font-semibold">Documents</h3>
-          <Badge variant="outline">{documents.length}</Badge>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-lg font-semibold">Fichiers reçus</h2>
+        <div className="flex flex-wrap gap-2">
+          {actions}
+          {canEdit && (
+            <Button variant="outline" size="sm" onClick={() => setShowUploadModal(true)}><Upload /> Ajouter un document</Button>
+          )}
         </div>
-        {canEdit && (
-          <Button onClick={() => setShowUploadModal(true)}>
-            <Upload className="w-4 h-4 mr-2" />
-            Ajouter un document
-          </Button>
-        )}
       </div>
 
-      {/* Barre de recherche et filtres */}
-      <div className="flex flex-wrap gap-3">
+      {/* La recherche n'apparaît que lorsqu'il y a de quoi chercher */}
+      {documents.length > 6 && <div className="flex flex-wrap gap-3">
         <div className="relative min-w-[16rem] flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <Input
@@ -260,7 +254,7 @@ export default function PatientDocumentsManager({ patient, consultationId = null
             </Button>
           </div>
         </div>
-      </div>
+      </div>}
 
       {/* Contenu */}
       {isLoading ? (
@@ -270,20 +264,9 @@ export default function PatientDocumentsManager({ patient, consultationId = null
       ) : isError ? (
         <p className="text-sm text-red-600 text-center py-12">Impossible de charger les documents.</p>
       ) : filteredDocuments.length === 0 ? (
-        <div className="text-center py-12 border-2 border-dashed rounded-lg">
-          <FolderOpen className="w-12 h-12 mx-auto mb-3 text-muted-foreground opacity-50" />
-          <p className="text-muted-foreground">
-            {documents.length > 0
-              ? 'Aucun document ne correspond aux critères' 
-              : 'Aucun document pour ce patient'}
-          </p>
-          {canEdit && documents.length === 0 && (
-            <Button variant="outline" className="mt-4" onClick={() => setShowUploadModal(true)}>
-              <Upload className="w-4 h-4 mr-2" />
-              Ajouter le premier document
-            </Button>
-          )}
-        </div>
+        <p className="text-muted-foreground">
+          {documents.length > 0 ? 'Aucun document ne correspond aux critères.' : 'Aucun fichier reçu pour ce patient.'}
+        </p>
       ) : viewMode === 'grid' ? (
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
           {filteredDocuments.map(doc => (

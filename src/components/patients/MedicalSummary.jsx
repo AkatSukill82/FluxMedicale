@@ -1,8 +1,8 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { HeartPulse, Pill } from 'lucide-react';
-import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
+import { base44 } from '@/api/base44Client';
 import { getDrugName } from '../prescriptions/drugSafety';
 
 const describeDrug = (drug) => [
@@ -27,10 +27,13 @@ function describeTreatment(drugs) {
 }
 
 /** Une rubrique du résumé : ce qu'on sait, ou pourquoi on ne sait pas. */
-function Section({ title, icon: Icon, items, isLoading, isError, empty }) {
+function Section({ title, icon: Icon, items, isLoading, isError, empty, onOpen }) {
   return (
-    <section className="min-w-0 rounded-2xl bg-secondary p-4">
-      <h3 className="mb-1 flex items-center gap-2 font-bold"><Icon className="h-6 w-6 text-primary" /> {title}</h3>
+    <section className="min-w-0 rounded-2xl bg-secondary p-4 text-sm">
+      <div className="mb-1 flex min-h-8 items-center justify-between gap-2">
+        <h3 className="flex items-center gap-2 text-base font-semibold"><Icon className="h-5 w-5" /> {title}</h3>
+        {onOpen && <Button variant="ghost" size="sm" className="-mr-2" aria-label={`Modifier : ${title}`} onClick={onOpen}>Modifier</Button>}
+      </div>
       {isError ? <p className="text-orange-900">Lecture impossible : à vérifier dans le dossier.</p>
         : isLoading ? <p className="text-muted-foreground">Chargement…</p>
           : items.length === 0 ? <p className="text-muted-foreground">{empty}</p>
@@ -40,9 +43,10 @@ function Section({ title, icon: Icon, items, isLoading, isError, empty }) {
 }
 
 /**
- * Antécédents actifs et traitement en cours, en tête de la consultation.
+ * Antécédents actifs et traitement en cours, l'un sous l'autre.
  *
  * @param {object} safetyData  résultat de usePatientSafetyData : traitement déclaré et ordonnances récentes
+ * @param {() => void} [onOpen]  ouvre les antécédents ; sans lui, simple rappel
  */
 export default function MedicalSummary({ patientId, safetyData, onOpen }) {
   const { data: records = [], isLoading, isPending } = useQuery({
@@ -55,16 +59,13 @@ export default function MedicalSummary({ patientId, safetyData, onOpen }) {
   const drugs = describeTreatment(safetyData.ongoingMeds);
 
   return (
-    <div className="space-y-3">
-      <div className="grid gap-3 md:grid-cols-2">
-        <Section title="Antécédents" icon={HeartPulse} isLoading={isLoading} isError={isPending && !isLoading}
-          items={[...new Set(histories.map((r) => (r.type === 'antecedent_familial' ? `${r.title} (famille)` : r.title)))]}
-          empty="Aucun antécédent encodé." />
-        <Section title="Traitement en cours" icon={Pill} isLoading={safetyData.isLoading} isError={safetyData.dataUnavailable && !safetyData.isLoading}
-          items={[...new Set(drugs)]}
-          empty="Aucun traitement encodé." />
-      </div>
-      <Button variant="outline" className="h-auto min-h-11 whitespace-normal py-2" onClick={onOpen}>Compléter les antécédents et traitements</Button>
+    <div className="grid gap-3">
+      <Section title="Antécédents" icon={HeartPulse} onOpen={onOpen} isLoading={isLoading} isError={isPending && !isLoading}
+        items={[...new Set(histories.map((r) => (r.type === 'antecedent_familial' ? `${r.title} (famille)` : r.title)))]}
+        empty="Aucun antécédent encodé." />
+      <Section title="Traitement en cours" icon={Pill} onOpen={onOpen} isLoading={safetyData.isLoading} isError={safetyData.dataUnavailable && !safetyData.isLoading}
+        items={[...new Set(drugs)]}
+        empty="Aucun traitement encodé." />
     </div>
   );
 }
