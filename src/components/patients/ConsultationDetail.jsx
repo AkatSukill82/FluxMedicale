@@ -6,21 +6,10 @@ import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { openPatientFile, fileOf } from '../documents/fileAddress';
+import { vitalLines } from '../measures/vitalLines';
 import { formatDate, toDate } from '../prescriptions/drugSafety';
 import { usePractice } from '../cabinet/usePractice';
 import { getDoctorLabel } from '../prescriptions/prescriptionService';
-
-const VITALS = [
-  ['Tension', (v) => (v.systolic_bp || v.diastolic_bp) && `${v.systolic_bp ?? '?'}/${v.diastolic_bp ?? '?'} mmHg`],
-  ['Pouls', (v) => v.heart_rate && `${v.heart_rate} bpm`],
-  ['Température', (v) => v.temperature && `${v.temperature} °C`],
-  ['Saturation', (v) => v.oxygen_saturation && `${v.oxygen_saturation} %`],
-  ['Fréquence respiratoire', (v) => v.respiratory_rate && `${v.respiratory_rate} /min`],
-  ['Poids', (v) => v.weight && `${v.weight} kg`],
-  ['Taille', (v) => v.height && `${v.height} cm`],
-  ['IMC', (v) => v.bmi],
-  ['Autres', (v) => v.notes],
-];
 
 function Field({ title, children }) {
   if (!children) return null;
@@ -75,8 +64,7 @@ export default function ConsultationDetail({ consultation, patientId, currentUse
         {isError && <p className="text-orange-900">Les constantes n&apos;ont pas pu être lues.</p>}
         {vitals.map((vital) => (
           <Field key={vital.id} title="Constantes">
-            {VITALS.map(([label, read]) => [label, read(vital)]).filter(([, value]) => value)
-              .map(([label, value]) => `${label} : ${value}`).join('\n')}
+            {vitalLines(vital).map(([label, value]) => `${label} : ${value}`).join('\n')}
           </Field>
         ))}
         <Field title="Examen clinique">{consultation.examen_clinique}</Field>

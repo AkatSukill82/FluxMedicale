@@ -18,6 +18,10 @@
       "format": "date",
       "description": "Date de la mesure"
     },
+    "creation_ref": {
+      "type": "string",
+      "description": "Référence unique posée à la création, pour ne pas créer deux fois après une coupure"
+    },
     "age_mois": {
       "type": "number",
       "description": "Âge en mois au moment de la mesure"

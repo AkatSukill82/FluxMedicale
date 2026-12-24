@@ -35,6 +35,10 @@
       "type": "string",
       "description": "Titre du document"
     },
+    "creation_ref": {
+      "type": "string",
+      "description": "Référence unique posée à la création, pour ne pas créer deux fois après une coupure"
+    },
     "status": {
       "type": "string",
       "enum": [

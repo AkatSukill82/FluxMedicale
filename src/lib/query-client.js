@@ -1,7 +1,11 @@
-import { QueryClient } from '@tanstack/react-query';
+import { MutationCache, QueryClient } from '@tanstack/react-query';
 
 
 export const queryClientInstance = new QueryClient({
+	// Tout enregistrement peut changer une analyse : elle se relit à la prochaine ouverture.
+	mutationCache: new MutationCache({
+		onSuccess: () => { queryClientInstance.invalidateQueries({ queryKey: ['analysis'], refetchType: 'none' }); },
+	}),
 	defaultOptions: {
 		queries: {
 			refetchOnWindowFocus: false,

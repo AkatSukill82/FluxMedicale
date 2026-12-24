@@ -20,6 +20,7 @@ import PrescriptionPDFGenerator from '../prescriptions/PrescriptionPDFGenerator'
 import { usePractice } from '../cabinet/usePractice';
 import { getDoctorLabel } from '../prescriptions/prescriptionService';
 import { formatCents, invoiceTypeLabel } from '../facturation/invoiceUtils';
+import { vitalLines } from '../measures/vitalLines';
 
 // Formate une date en tolérant les valeurs absentes ou invalides
 const safeFormat = (value, pattern, options) => {
@@ -368,33 +369,7 @@ export default function MedicalHistory({ patient, onOpenConsultations }) {
                     <p className="text-xs text-slate-500">
                       {safeFormat(vital.measured_at, 'dd/MM/yyyy HH:mm', { locale: dateLocale })}
                     </p>
-                    {(vital.systolic_bp || vital.diastolic_bp) && (
-                      <p className="text-sm mt-1"><strong>TA:</strong> {vital.systolic_bp ?? '?'}/{vital.diastolic_bp ?? '?'} mmHg</p>
-                    )}
-                    {vital.heart_rate && (
-                      <p className="text-sm"><strong>FC:</strong> {vital.heart_rate} bpm</p>
-                    )}
-                    {vital.temperature && (
-                      <p className="text-sm"><strong>T°:</strong> {vital.temperature}°C</p>
-                    )}
-                    {vital.oxygen_saturation && (
-                      <p className="text-sm"><strong>SpO₂:</strong> {vital.oxygen_saturation} %</p>
-                    )}
-                    {vital.respiratory_rate && (
-                      <p className="text-sm"><strong>FR:</strong> {vital.respiratory_rate} /min</p>
-                    )}
-                    {vital.weight && (
-                      <p className="text-sm"><strong>Poids:</strong> {vital.weight} kg</p>
-                    )}
-                    {vital.height && (
-                      <p className="text-sm"><strong>Taille:</strong> {vital.height} cm</p>
-                    )}
-                    {vital.bmi && (
-                      <p className="text-sm"><strong>IMC:</strong> {vital.bmi}</p>
-                    )}
-                    {vital.notes && (
-                      <p className="text-xs text-slate-500 mt-1">{vital.notes}</p>
-                    )}
+                    {vitalLines(vital).map(([label, value]) => <p key={label} className="mt-1 text-sm"><strong>{label} :</strong> {value}</p>)}
                   </CardContent>
                 </Card>
               ))}

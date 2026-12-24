@@ -1,5 +1,19 @@
 [
   {
+    "number": "0.11",
+    "date": "2026-12-24",
+    "title": "Vos mesures, vos calculs et l'analyse de vos patients",
+    "items": [
+      { "id": "0.11-1", "kind": "nouveau", "text": "Créez vos propres mesures et vos propres calculs dans Paramètres. Vous écrivez la formule, FluxMed calcule pendant la consultation." },
+      { "id": "0.11-2", "kind": "nouveau", "text": "Chaque mesure a sa courbe dans le dossier du patient, avec une comparaison avant et après une date et un bilan en PDF." },
+      { "id": "0.11-3", "kind": "nouveau", "text": "Dans Statistiques, comptez vos patients selon l'âge, les vaccins, les maladies, les médicaments, le labo, les mesures et les dépistages." },
+      { "id": "0.11-4", "kind": "nouveau", "text": "Depuis une analyse, créez les rappels, imprimez un résumé sans nom ou téléchargez la liste." },
+      { "id": "0.11-5", "kind": "mieux", "text": "Dans un dossier, un traitement terminé n'est plus compté comme en cours, même s'il a été prescrit avec un traitement plus long." },
+      { "id": "0.11-6", "kind": "corrige", "text": "Un vaccin enregistré pendant une coupure n'est plus créé deux fois." },
+      { "id": "0.11-7", "kind": "corrige", "text": "L'app explique mieux quand une ordonnance sur papier est encore permise." }
+    ]
+  },
+  {
     "number": "0.10",
     "date": "2026-12-24",
     "title": "Quand quelque chose ne marche pas",

@@ -39,6 +39,10 @@
       "format": "date",
       "description": "Date de vaccination"
     },
+    "creation_ref": {
+      "type": "string",
+      "description": "Référence unique posée à la création, pour ne pas créer deux fois après une coupure"
+    },
     "lot_number": {
       "type": "string",
       "description": "Numéro de lot"

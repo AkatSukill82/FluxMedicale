@@ -72,6 +72,16 @@ test('le journal refuse les fausses traces', async () => {
   assert.doesNotMatch(tables.AuditLog[0].timestamp, /^1999/);
 });
 
+test('une liste exportée laisse une trace dans chaque dossier', async () => {
+  const { tables } = setUp();
+  const send = (patient_ids) => call('auditLog', { action: 'ANALYSIS_EXPORT_CSV', access_action: 'EXPORT', resource_type: 'Liste de patients', patient_ids });
+  assert.equal((await send(['a', 'b', 'a', null])).data.written, 1);
+  assert.equal(tables.AuditLog.length, 1);
+  assert.deepEqual(tables.DataAccessLog.map((l) => [l.patient_id, l.action, l.user_email, l.resource_type]).sort(), [['a', 'EXPORT', DOCTOR.email, 'Liste de patients'], ['b', 'EXPORT', DOCTOR.email, 'Liste de patients']]);
+  assert.equal((await send(Array.from({ length: 501 }, (_, i) => `p${i}`))).status, 400);
+  assert.equal(tables.DataAccessLog.length, 2);
+});
+
 test('recherche d’un patient par numéro national', async () => {
   setUp({ Patient: [{ id: 'p', identifier: [{ system: 'https://www.ehealth.fgov.be/standards/fhir/core/NamingSystem/ssin', value: '85.07.30-033.28' }] }] });
   assert.equal((await call('patientLookup', { action: 'by_niss', niss: '85073003328' })).data.total, 1);

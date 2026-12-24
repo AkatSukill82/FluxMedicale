@@ -8,7 +8,7 @@ import { practiceStamp } from '../../shared/practice.ts';
 // SIMULÉ : aucun échange avec le serveur Recip-e n'est câblé (voir
 // src/lib/integrationStatus.js). La prescription est enregistrée dans FluxMed
 // comme brouillon, sans RID ni code-barres : un numéro inventé imprimé sur une
-// ordonnance serait refusé en pharmacie. Seul le papier fait foi.
+// ordonnance serait refusé en pharmacie.
 // Documentation: https://recip-e.be
 
 export default async function (req: Request): Promise<Response> {

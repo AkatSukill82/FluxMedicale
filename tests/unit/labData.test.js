@@ -5,7 +5,7 @@ import * as lab from '../../src/components/lab/labData.js';
 test('graduations rondes, et toutes les valeurs dedans', () => {
   assert.deepEqual(lab.scaleFor([4.2, 5.6, 3.5, 5.1]), [3, 4, 5, 6]);
   assert.deepEqual(lab.scaleFor([0.31, 0.62]), [0.3, 0.4, 0.5, 0.6, 0.7]);
-  assert.deepEqual(lab.scaleFor([140, 140]), [100, 150]);
+  assert.deepEqual(lab.scaleFor([140, 140]), [140, 145], 'une valeur constante garde un axe proche');
   assert.deepEqual(lab.scaleFor([0, 0]).at(0), 0);
   for (const values of [[1200, 45000], [-3, 4], [0.002, 0.0071], [99.9, 100.1]]) {
     const ticks = lab.scaleFor(values);

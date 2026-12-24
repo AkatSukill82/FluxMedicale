@@ -47,3 +47,7 @@ La page « État des services » lit l'état publié par eHealth sur status.ehea
 - `scripts/tarifs/` : tarifs INAMI, chaque mois de janvier
 - `scripts/interactions/` : interactions entre médicaments (thésaurus de l'ANSM)
 - `scripts/insurer-errors/` : codes de refus des mutuelles (liste de l'INAMI)
+
+## Reconnaissance officielle
+
+`docs/reconnaissance-officielle.md` décrit les démarches pour que FluxMed soit reconnu en Belgique, et ce qui manque encore dans l'app.

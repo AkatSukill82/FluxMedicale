@@ -119,6 +119,13 @@
     "cancelled_reason": {
       "type": "string"
     },
+    "source": {
+      "type": "string",
+      "enum": [
+        "ANALYSE"
+      ],
+      "description": "Rappel créé depuis une analyse de patients : il disparaît si le patient refuse ensuite les rappels"
+    },
     "creation_ref": {
       "type": "string",
       "description": "Référence unique posée à la création, pour ne pas créer deux fois après une coupure"

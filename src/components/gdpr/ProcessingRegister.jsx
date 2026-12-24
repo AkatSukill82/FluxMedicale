@@ -43,9 +43,16 @@ const STARTERS = [
   },
   {
     name: 'Rappels et dépistages',
-    purpose: 'Rappeler les patients pour un contrôle, un vaccin ou un dépistage proposé selon l\'âge et le sexe',
+    purpose: "Rappeler les patients pour un contrôle, un vaccin ou un dépistage, proposé selon l'âge et le sexe ou choisi par le médecin après une analyse de ses patients",
     data_categories: ['Identité et coordonnées', 'Vaccins, dépistages et tâches de suivi'],
     data_subjects: ['Patients'],
+  },
+  {
+    name: 'Analyse des patients',
+    purpose: 'Compter et retrouver des patients selon des critères choisis par le médecin, pour suivre la qualité des soins et proposer un contrôle, un vaccin ou un dépistage. Ni recherche scientifique, ni envoi à un tiers',
+    data_categories: ['Identité, âge, sexe, commune et mutuelle', 'Vaccins, antécédents, diagnostics, médicaments, allergies, résultats de laboratoire, mesures et dépistages', 'Statut BIM et dossier médical global', 'Liste avec les noms, si le médecin la télécharge'],
+    data_subjects: ["Patients, sauf ceux qui s'y opposent ou dont le dossier est limité"],
+    retention: "Résultat : non gardé, recalculé à chaque ouverture. Critères : jusqu'à leur suppression par le médecin. Rappels : avec le dossier. Liste téléchargée : à effacer après usage",
   },
   {
     name: 'Reprise de dossiers d\'un autre logiciel',

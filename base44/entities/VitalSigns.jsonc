@@ -58,6 +58,47 @@
       "type": "number",
       "description": "IMC calculé automatiquement"
     },
+    "glycemia": {
+      "type": "number",
+      "description": "Glycemie au doigt (mg/dL)"
+    },
+    "pain_score": {
+      "type": "number",
+      "description": "Douleur, de 0 a 10. 0 : pas de douleur ; vide : pas demande"
+    },
+    "own_values": {
+      "type": "array",
+      "description": "Mesures et calculs crees par le medecin (User.mes_mesures), tels qu ils etaient ce jour-la",
+      "items": {
+        "type": "object",
+        "properties": {
+          "measure_id": {
+            "type": "string",
+            "description": "Mesure d origine"
+          },
+          "name": {
+            "type": "string",
+            "description": "Nom ce jour-la"
+          },
+          "unit": {
+            "type": "string",
+            "description": "Unite"
+          },
+          "value": {
+            "type": "number",
+            "description": "Valeur encodee ou calculee"
+          },
+          "text": {
+            "type": "string",
+            "description": "Reponse choisie dans une liste"
+          },
+          "formula": {
+            "type": "string",
+            "description": "Formule utilisee, en clair. Vide : valeur encodee"
+          }
+        }
+      }
+    },
     "notes": {
       "type": "string",
       "description": "Notes sur les mesures"

@@ -11,10 +11,10 @@ const HORS_REGISTRE = [{
 
 /** Ce que la situation change pour le cabinet, dit à un visiteur et non au médecin devant l'écran. */
 const PRECISIONS = {
-  recipE: 'FluxMed n\'envoie aucune ordonnance électronique. Seule l\'ordonnance imprimée et signée est valable.',
+  recipE: 'FluxMed n\'envoie aucune ordonnance électronique. Au cabinet, elle est obligatoire, sauf exceptions : il faut encore la faire dans PARIS ou dans un logiciel enregistré.',
   ehealthBox: 'Aucun message ne part ni n\'arrive par eHealthBox. La messagerie de FluxMed reste entre membres du cabinet.',
-  medex: 'Le certificat s\'imprime. Il faut encore l\'envoyer au Medex vous-même.',
-  myCareNet: 'Les factures ne partent pas vers les mutualités et l\'assurabilité n\'est pas vérifiée.',
+  medex: 'Le certificat s\'imprime, sans envoi électronique. Pour une incapacité de plus de 14 jours, un généraliste doit l\'envoyer à la mutualité par Mult-eMediatt, dans un autre logiciel.',
+  myCareNet: 'Les factures ne partent pas vers les mutualités et l\'assurabilité n\'est pas vérifiée. La facturation électronique est obligatoire depuis le 1er septembre 2025 : il faut encore un logiciel agréé.',
   chapterIV: 'La demande d\'accord se prépare dans FluxMed, mais n\'arrive pas au médecin-conseil.',
   consultRN: 'L\'identité vient de la carte eID ou de la saisie, pas du Registre national.',
   idSupport: 'La validité de la carte n\'est pas contrôlée auprès du service officiel.',

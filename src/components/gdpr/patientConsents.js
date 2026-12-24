@@ -21,7 +21,7 @@ export const CONSENTS = [
   {
     key: 'research_consent',
     label: 'Recherche et statistiques',
-    description: "Utiliser des données du dossier, sans le nom, pour des statistiques de santé.",
+    description: "Utiliser des données du dossier, sans le nom, pour des statistiques de santé. Sans cet accord, le médecin peut encore compter ses patients pour organiser les soins ; le patient peut s'y opposer.",
   },
   {
     key: 'ai_media_consent',
@@ -31,7 +31,7 @@ export const CONSENTS = [
 ];
 
 /** Version du texte présenté au patient : à changer si CONSENTS change. */
-export const CONSENT_VERSION = '3.1';
+export const CONSENT_VERSION = '3.2';
 
 const isPast = (value) => Boolean(value) && new Date(value) < new Date();
 

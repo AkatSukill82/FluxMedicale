@@ -26,6 +26,8 @@ import { fr } from 'date-fns/locale';
 import jsPDF from 'jspdf';
 import { toast } from 'sonner';
 import autoTable from 'jspdf-autotable';
+import { showNumber } from '../measures/measures';
+import { vitalsText } from './consultationPayload';
 
 const REPORT_SECTIONS = [
   { id: 'motif', label: 'Motif de consultation', icon: FileText },
@@ -241,7 +243,7 @@ export default function ConsultationReportGenerator({
       }
 
       // Constantes vitales
-      if (selectedSections.includes('vitals') && vitalSigns && Object.keys(vitalSigns).some(k => vitalSigns[k])) {
+      if (selectedSections.includes('vitals') && vitalSigns && vitalsText(vitalSigns)) {
         if (yPos > pageHeight - 60) {
           doc.addPage();
           yPos = margin;
@@ -272,6 +274,7 @@ export default function ConsultationReportGenerator({
           vitalsData.push(['Douleur (EVA)', `${vitalSigns.pain_score}/10`]);
         }
         if (vitalSigns.glycemia) vitalsData.push(['Glycémie', `${vitalSigns.glycemia} mg/dL`]);
+        (vitalSigns.own_values || []).forEach((own) => vitalsData.push([own.name, own.text || `${showNumber(own.value)} ${own.unit}`.trim()]));
 
         if (vitalsData.length > 0) {
           autoTable(doc, {

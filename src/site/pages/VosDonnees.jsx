@@ -9,13 +9,14 @@ const EN_PLACE = [
   ['Une session oubliée se ferme', 'Après 15 minutes sans activité, la session prend fin et les données gardées sur l\'appareil sont effacées. Une session laissée ouverte la veille ne se rouvre pas.'],
   ['Un second code à la connexion', 'Chaque personne peut ajouter un code à usage unique, donné par une application sur son téléphone.'],
   ['Un journal des accès', 'L\'ouverture d\'un dossier, l\'impression et l\'export laissent une trace que personne ne peut modifier depuis l\'application. Il ne couvre pas encore chaque geste.'],
+  ['Le médecin peut compter ses patients', 'Il cherche par exemple qui n\'a pas reçu un vaccin. Dans un cabinet, il peut inclure les patients de ses collègues, sauf ceux qui refusent le partage. Le calcul se fait dans son navigateur, rien n\'est envoyé à un tiers. L\'accord de chaque patient n\'est pas demandé, mais chacun peut s\'y opposer : il n\'est alors plus compté. Les noms ne s\'affichent qu\'à la demande, et c\'est noté. Le médecin peut télécharger une liste avec les noms : elle sort alors de FluxMed, sous sa responsabilité.'],
   ['Rien ne se perd par erreur', 'Un antécédent ou un document retiré du dossier est archivé avec un motif, pas effacé.'],
 ];
 
 const ETEINT = [
   ['Intelligence artificielle', 'Éteinte par défaut. Si le cabinet l\'allume, le nom, le numéro national et les coordonnées notés dans la fiche sont retirés du texte avant l\'envoi, autant que possible : un surnom ou une faute de frappe peut passer. Une photo, une voix ou un scan ne peuvent pas être rendus anonymes : ils ont leur propre réglage.'],
   ['Google Agenda', 'Éteint par défaut. S\'il est allumé, Google reçoit la date et l\'heure, sous le titre « Rendez-vous ».'],
-  ['Statistiques du cabinet', 'Éteintes par défaut, et seulement pour les patients qui ont accepté l\'usage de leurs données pour la recherche.'],
+  ['Statistiques épidémiologiques', 'Éteintes par défaut. Si le cabinet les allume, le médecin peut y ajouter ses consultations du jour, seulement pour les patients qui ont accepté l\'usage de leurs données pour la recherche. Sont repris la tranche d\'âge, le sexe, des symptômes d\'une liste fermée, la semaine et, si elle est notée, la région. Ni nom, ni numéro national. Dans une petite patientèle, une personne peut rester reconnaissable.'],
   ['E-mails aux patients', 'Envoyés avec l\'accord du patient. Ils ne disent ni pourquoi il consulte, ni ce que contient un document.'],
 ];
 

@@ -22,6 +22,8 @@ import { clientIp, serverError, sessionUser } from '../../shared/auth.ts';
  */
 
 const MAX_ENTRIES_PER_CALL = 50;
+/** Patients d'une même liste exportée : une ligne chacun dans le registre des accès. */
+const MAX_PATIENTS_PER_ENTRY = 500;
 const MAX_DETAILS_LENGTH = 4000;
 
 function truncate(value: unknown, max: number): string | undefined {
@@ -105,16 +107,23 @@ export default async function (req: Request): Promise<Response> {
 
       // Un accès rattaché à un patient alimente en plus le registre RGPD des
       // accès aux données de santé.
-      if (entry?.patient_id) {
-        await base44.asServiceRole.entities.DataAccessLog.create({
+      const isList = Array.isArray(entry?.patient_ids);
+      if (isList && entry.patient_ids.length > MAX_PATIENTS_PER_ENTRY) {
+        return Response.json({ error: `Maximum ${MAX_PATIENTS_PER_ENTRY} patients par entrée` }, { status: 400 });
+      }
+      const patientIds: string[] = isList
+        ? [...new Set<string>(entry.patient_ids.filter((id: unknown) => typeof id === 'string' && id))]
+        : [entry?.patient_id].filter(Boolean);
+      if (patientIds.length) {
+        const access = patientIds.map((patientId) => ({
           user_email: user.email,
-          patient_id: entry.patient_id,
+          patient_id: patientId,
           action: accessAction(entry?.access_action, action),
           resource_type: truncate(entry?.resource_type, 100)
             || truncate(entry?.target_entity, 100),
           resource_id: truncate(entry?.resource_id, 200)
             || truncate(entry?.target_id, 200)
-            || entry.patient_id,
+            || patientId,
           timestamp,
           justification: truncate(entry?.justification, 1000) || '',
           data_fields_accessed: Array.isArray(entry?.data_fields_accessed)
@@ -123,7 +132,10 @@ export default async function (req: Request): Promise<Response> {
           ip_address: ip,
           user_agent: userAgent,
           session_id: truncate(entry?.session_id, 100),
-        });
+        }));
+        const log = base44.asServiceRole.entities.DataAccessLog;
+        if (isList) await log.bulkCreate(access);
+        else await log.create(access[0]);
       }
     }
 

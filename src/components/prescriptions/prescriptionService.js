@@ -11,9 +11,12 @@ export const getPatientFullName = (patient) => {
   return name ? `${(name.given || []).join(' ')} ${name.family || ''}`.trim() || 'Patient' : 'Patient';
 };
 
-/** Seule affirmation exacte tant que Recip-e n'est pas connecté. */
+/**
+ * Seule affirmation exacte tant que Recip-e n'est pas connecté. Obligation et exceptions : INAMI,
+ * « Obligation de prescrire les médicaments de façon électronique » (lu le 24/12/2026).
+ */
 export const NOT_SENT_MESSAGE =
-  "Recip-e n'est pas connecté : imprimez et signez l'ordonnance, seul le papier fait foi.";
+  "Rien n'est envoyé à la pharmacie. Au cabinet, l'ordonnance électronique est obligatoire : faites-la dans PARIS. Le papier signé reste permis en visite à domicile, en maison de repos ou en cas de force majeure.";
 
 /** Ne garde que les champs du schéma Prescription.medicaments. */
 export function toMedicament(med) {

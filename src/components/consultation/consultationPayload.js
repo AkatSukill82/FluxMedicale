@@ -5,6 +5,7 @@
  * correspondance est regroupée ici, sans dépendance à l'écran, pour rester vérifiable.
  */
 import { add, format, parseISO } from 'date-fns';
+import { ownText } from '../measures/measures.js';
 
 export const CERTIFICATE_LABELS = {
   arret_travail: 'Certificat d\'incapacité de travail',
@@ -40,23 +41,22 @@ export function vitalSignsPayload(vitals, { patientId, consultationId, measuredB
     oxygen_saturation: num(vitals.spo2),
     weight: num(vitals.weight),
     height: num(vitals.height),
+    glycemia: num(vitals.glycemia),
+    // 0 est une vraie réponse ; vide veut dire « pas demandé ».
+    pain_score: num(vitals.pain_score),
   };
   if (measures.weight && measures.height) {
     measures.bmi = Number((measures.weight / (measures.height / 100) ** 2).toFixed(1));
   }
 
-  // Le schéma n'a pas de champ pour la douleur ni la glycémie.
-  const notes = join([
-    // 0/10 est une vraie réponse ; vide veut dire « pas demandé ».
-    vitals.pain_score !== '' && vitals.pain_score != null ? `Douleur (EVA) : ${vitals.pain_score}/10` : '',
-    vitals.glycemia ? `Glycémie : ${vitals.glycemia} mg/dL` : '',
-    vitals.notes,
-  ], '\n');
+  const notes = String(vitals.notes || '').trim();
+  const own = vitals.own_values || [];
 
   const present = Object.fromEntries(
     Object.entries(measures).filter(([, value]) => value !== undefined),
   );
-  if (Object.keys(present).length === 0 && !notes) return null;
+  // Un calcul seul (fréquence maximale selon l'âge) n'est pas une mesure : rien n'a été encodé.
+  if (Object.keys(present).length === 0 && !notes && own.every((value) => value.formula)) return null;
 
   return {
     patient_id: patientId,
@@ -64,6 +64,7 @@ export function vitalSignsPayload(vitals, { patientId, consultationId, measuredB
     measured_at: at,
     measured_by: measuredBy,
     ...present,
+    ...(own.length ? { own_values: own } : {}),
     ...(notes ? { notes } : {}),
   };
 }
@@ -107,6 +108,8 @@ const VITAL_LABELS = {
   oxygen_saturation: ['saturation', '%'],
   weight: ['poids', 'kg'],
   height: ['taille', 'cm'],
+  glycemia: ['glycémie', 'mg/dL'],
+  pain_score: ['douleur', 'sur 10'],
 };
 
 /** Constantes mesurées, en une ligne de texte ; vide s'il n'y en a pas. */
@@ -117,6 +120,7 @@ export function vitalsText(vitals) {
     ...Object.entries(VITAL_LABELS)
       .filter(([field]) => values[field] !== undefined)
       .map(([field, [label, unit]]) => `${label} ${String(values[field]).replace('.', ',')} ${unit}`),
+    ...(values.own_values || []).map((own) => ownText(own)),
     values.notes?.replace(/\n/g, ', '),
   ], ', ');
 }

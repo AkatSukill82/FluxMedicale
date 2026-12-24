@@ -13,7 +13,7 @@ export const SIZES = {
 };
 const PLATFORM = 'https://base44.app';
 /** Bruits du navigateur sans rapport avec l'application. */
-const NOISE = /favicon|net::ERR_|Failed to load resource|websocket|TransportError/i;
+const NOISE = /favicon|net::ERR_|Failed to load resource|websocket|TransportError|connect_error|^error Error: timeout/i;
 
 /** Edge ou Chrome déjà installé ; `BROWSER_PATH` pour en choisir un autre. */
 async function launch() {

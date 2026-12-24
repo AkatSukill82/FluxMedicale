@@ -11,6 +11,7 @@ import { isSimulated } from '@/lib/integrationStatus';
 import { printHtml } from '@/lib/printHtml';
 import { createPageUrl } from '@/utils';
 import { formatDate } from '../prescriptions/drugSafety';
+import { NOT_SENT_MESSAGE } from '../prescriptions/prescriptionService';
 import { formatCents, isPatientPaid } from '../facturation/invoiceUtils';
 import { recordPayment, toPaymentMethod } from '../facturation/recordPayment';
 import { buildPrescriptionPdf } from '../prescriptions/prescriptionPdf';
@@ -132,7 +133,7 @@ export default function ConsultationSaved({ patient, result, onClose }) {
 
         {prescription && isSimulated('recipE') && (
           <p className="rounded-2xl bg-orange-50 p-4 text-orange-900">
-            Recip-e n&apos;est pas connecté : rien n&apos;est envoyé à la pharmacie. Remettez au patient l&apos;ordonnance papier signée.
+            {NOT_SENT_MESSAGE}
           </p>
         )}
 

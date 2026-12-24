@@ -711,6 +711,13 @@ export const isTreatmentOver = (prescription, now = new Date()) => {
   return days !== null && days < 0;
 };
 
+/**
+ * Médicaments d'une ordonnance encore pris ce jour-là. Chacun suit sa propre durée : un antibiotique
+ * de 7 jours n'arrête pas l'anticoagulant prescrit avec lui, et inversement.
+ */
+export const ongoingMedicines = (prescription, now = new Date()) => (isPrescriptionCurrent(prescription, now)
+  ? (prescription.medicaments || []).filter((medicine) => !isTreatmentOver({ ...prescription, medicaments: [medicine] }, now)) : []);
+
 /** Date affichable, ou `fallback` si elle est absente ou invalide. */
 export function formatDate(value, pattern = 'dd/MM/yyyy', fallback = '') {
   const date = toDate(value);

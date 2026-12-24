@@ -316,7 +316,7 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
   // La prestation proposée d'office n'est pas une saisie : seule, elle ne fait pas un brouillon.
   const isBillingProposed = proposedBilling !== null && JSON.stringify(selectedCodes) === proposedBilling;
   // Une consultation ouverte puis refermée telle quelle ne laisse pas de brouillon.
-  const hasContent = written !== opened && ([...Object.values(consultationData), ...Object.values(carePlanData), ...Object.values(vitalSigns)]
+  const hasContent = written !== opened && ([...Object.values(consultationData), ...Object.values(carePlanData), ...Object.values(vitalSigns), ...Object.values(vitalSigns.own || {})]
     .some((value) => (typeof value === 'string' ? value.trim() !== '' : typeof value === 'number' && value > 0))
     || [diagnosisCodes, selectedMedications, isBillingProposed ? [] : selectedCodes, attachedImages].some((list) => list.length > 0));
 
@@ -817,7 +817,7 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
     onChapterIV: (medication) => setChapterIV({ medication }),
   };
   const sectionContent = (id) => {
-    if (id === 'vitals') return <VitalSignsInput data={vitalSigns} onChange={setVitalSigns} patientBirthDate={patient?.birthDate} />;
+    if (id === 'vitals') return <VitalSignsInput data={vitalSigns} onChange={setVitalSigns} patientBirthDate={patient?.birthDate} patientGender={patient?.gender} />;
     if (id === 'photos') {
       return (
         <ImageAttachments images={attachedImages} onChange={setAttachedImages} isUploading={isAddingPhoto} onUploadingChange={setIsAddingPhoto} patient={patient} />

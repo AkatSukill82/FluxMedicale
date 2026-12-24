@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Loader2, Syringe } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label';
 import { ask } from '@/components/ask';
 import { escapeHtml } from '@/lib/sanitizeHtml';
 import { plainError } from '@/lib/plainError';
+import { keepRecord, newAttempt } from '@/components/consultation/keepRecord';
 import { generateInvoiceNumber } from '@/components/facturation/invoiceUtils';
 import { getPatientFullName } from '@/components/prescriptions/prescriptionService';
 
@@ -49,104 +50,108 @@ const COMMON_VACCINES = [
   }
 ];
 
+/**
+ * Tentatives sans réponse, par patient, vaccin et jour. Gardées même si la fenêtre est fermée :
+ * rouvrir puis toucher le même vaccin complète la première, sans doublon.
+ */
+const pendingAttempts = new Map();
+
 export default function QuickVaccination({ patient, isOpen, onClose }) {
   const [selectedVaccine, setSelectedVaccine] = useState(null);
   const [lotNumber, setLotNumber] = useState('');
   // Le code et le montant ne sont que des valeurs de départ : la facture se demande.
   const [createInvoice, setCreateInvoice] = useState(false);
-  // Ce qui est déjà enregistré : une nouvelle tentative ne crée que le reste
-  const saved = useRef({});
+  const keyOf = (vaccine) => `${patient.id}/${vaccine.code}/${format(new Date(), 'yyyy-MM-dd')}`;
   const queryClient = useQueryClient();
 
   const vaccinationMutation = useMutation({
     mutationFn: async (vaccine) => {
       const currentUser = await base44.auth.me();
-      const today = format(new Date(), 'yyyy-MM-dd');
-      if (saved.current.code !== vaccine.code) saved.current = { code: vaccine.code };
-      const done = saved.current;
+      const author = currentUser.full_name || currentUser.email;
+      const now = new Date();
+      const key = keyOf(vaccine);
+      if (!pendingAttempts.has(key)) pendingAttempts.set(key, { ...newAttempt(), today: format(now, 'yyyy-MM-dd'), printedDay: format(now, 'dd/MM/yyyy'), invoiceNumber: generateInvoiceNumber('VAC') });
+      const attempt = pendingAttempts.get(key);
+      const keep = (entity, name, values) => keepRecord(base44.entities[entity], attempt.records, name, values, { ref: `${attempt.ref}/${name}` });
+      const lot = lotNumber.trim();
 
-      if (!done.vaccination) {
-        done.vaccination = await base44.entities.Vaccination.create({
-          patient_id: patient.id,
-          vaccine_name: vaccine.name,
-          vaccine_type: vaccine.type,
-          vaccination_date: today,
-          administered_by: currentUser.full_name || currentUser.email,
-          ...(lotNumber.trim() ? { lot_number: lotNumber.trim() } : {})
-        });
-      }
+      await keep('Vaccination', 'vaccination', {
+        patient_id: patient.id,
+        vaccine_name: vaccine.name,
+        vaccine_type: vaccine.type,
+        vaccination_date: attempt.today,
+        administered_by: author,
+        ...(lot ? { lot_number: lot } : {})
+      });
 
       // Attestation à relire et à signer : rien n'a encore été signé
-      if (!done.document) {
-        done.document = await base44.entities.Document.create({
-          patient_id: patient.id,
-          type: 'CERTIFICATE',
-          subtype: vaccine.name,
-          title: `Attestation de vaccination - ${vaccine.name}`,
-          status: 'DRAFT',
-          content_html: `
+      await keep('Document', 'document', {
+        patient_id: patient.id,
+        type: 'CERTIFICATE',
+        subtype: vaccine.name,
+        title: `Attestation de vaccination - ${vaccine.name}`,
+        status: 'DRAFT',
+        content_html: `
           <h2>Attestation de vaccination</h2>
           <p><strong>Patient :</strong> ${escapeHtml(getPatientFullName(patient))}</p>
           <p><strong>Vaccin :</strong> ${escapeHtml(vaccine.name)}</p>
-          <p><strong>Lot :</strong> ${escapeHtml(lotNumber.trim() || 'non renseigné')}</p>
-          <p><strong>Date :</strong> ${format(new Date(), 'dd/MM/yyyy')}</p>
-          <p><strong>Médecin :</strong> Dr ${escapeHtml(currentUser.full_name || currentUser.email)}</p>
+          <p><strong>Lot :</strong> ${escapeHtml(lot || 'non renseigné')}</p>
+          <p><strong>Date :</strong> ${attempt.printedDay}</p>
+          <p><strong>Médecin :</strong> Dr ${escapeHtml(author)}</p>
           <p><strong>INAMI :</strong> ${escapeHtml(currentUser.numero_inami || 'N/A')}</p>
         `,
-          created_by: currentUser.email
-        });
-      }
+        created_by: currentUser.email
+      });
 
       if (!createInvoice) return;
 
       // Brouillon : ni payé ni transmis tant que le médecin ne l'a pas vérifié
-      if (!done.invoice) {
-        done.invoice = await base44.entities.Invoice.create({
-          invoice_number: generateInvoiceNumber('VAC'),
-          patient_id: patient.id,
-          patient_name: getPatientFullName(patient),
-          provider_id: currentUser.email,
-          type: 'EATTEST',
-          payment_method: 'CARD',
-          status: 'DRAFT',
-          invoice_lines: [{
-            description: vaccine.name,
-            nomenclature_code: vaccine.code,
-            quantity: 1,
-            unit_price: PRICE_CENTS,
-            amount: PRICE_CENTS
-          }],
-          subtotal: PRICE_CENTS,
-          total_amount: PRICE_CENTS,
-          amount_due: PRICE_CENTS,
-          patient_contribution: PRICE_CENTS,
-          insurance_contribution: 0,
-          invoice_date: today
-        });
-      }
-      if (!done.line) {
-        done.line = await base44.entities.InvoiceLine.create({
-          invoice_id: done.invoice.id,
+      const invoice = await keep('Invoice', 'invoice', {
+        invoice_number: attempt.invoiceNumber,
+        patient_id: patient.id,
+        patient_name: getPatientFullName(patient),
+        provider_id: currentUser.email,
+        type: 'EATTEST',
+        payment_method: 'CARD',
+        status: 'DRAFT',
+        invoice_lines: [{
+          description: vaccine.name,
           nomenclature_code: vaccine.code,
-          nomenclature_label: vaccine.name,
           quantity: 1,
           unit_price: PRICE_CENTS,
-          amount: PRICE_CENTS,
-          date_prestation: today
-        });
-      }
+          amount: PRICE_CENTS
+        }],
+        subtotal: PRICE_CENTS,
+        total_amount: PRICE_CENTS,
+        amount_due: PRICE_CENTS,
+        patient_contribution: PRICE_CENTS,
+        insurance_contribution: 0,
+        invoice_date: attempt.today
+      });
+      await keep('InvoiceLine', 'line', {
+        invoice_id: invoice.id,
+        nomenclature_code: vaccine.code,
+        nomenclature_label: vaccine.name,
+        quantity: 1,
+        unit_price: PRICE_CENTS,
+        amount: PRICE_CENTS,
+        date_prestation: attempt.today
+      });
     },
-    onSuccess: () => {
+    onSuccess: (_, vaccine) => {
+      pendingAttempts.delete(keyOf(vaccine));
       toast.success('Vaccination enregistrée', {
         description: `Attestation à signer dans les documents${createInvoice ? ', facture en brouillon à vérifier' : ''}. Non déclarée à Vaccinnet+ / e-vax.`
       });
       onClose();
     },
-    onError: (error) => {
-      console.error('Erreur vaccination:', error);
-      toast.error(saved.current.vaccination
-        ? "La vaccination est enregistrée, mais pas l'attestation ou la facture. Cliquez à nouveau sur le même vaccin pour compléter, sans doublon."
-        : "La vaccination n'a pas été enregistrée", { description: plainError(error), duration: 10000 });
+    onError: (error, vaccine) => {
+      const vaccination = pendingAttempts.get(keyOf(vaccine))?.records.vaccination;
+      toast.error(vaccination?.id
+        ? "La vaccination est enregistrée, mais pas l'attestation ou la facture. Touchez à nouveau le même vaccin pour compléter, sans doublon."
+        : vaccination
+          ? "La réponse n'est pas arrivée. Touchez à nouveau le même vaccin : il ne sera pas enregistré deux fois."
+          : "La vaccination n'a pas été enregistrée", { description: plainError(error), duration: 10000 });
     },
     onSettled: () => {
       ['vaccinations', 'vaccinations_overview', 'documents', 'invoices'].forEach(key =>
@@ -156,8 +161,7 @@ export default function QuickVaccination({ patient, isOpen, onClose }) {
 
   const handleVaccinate = async (vaccine) => {
     if (vaccinationMutation.isPending) return;
-    const isRetry = saved.current.vaccination && saved.current.code === vaccine.code;
-    if (!isRetry && !await ask({
+    if (!pendingAttempts.get(keyOf(vaccine))?.records.vaccination && !await ask({
       title: `Enregistrer le vaccin « ${vaccine.name} » ?`,
       text: `Administré aujourd'hui à ${getPatientFullName(patient)}.${lotNumber.trim() ? '' : '\nAucun numéro de lot n\'est indiqué.'}`,
       confirm: 'Enregistrer',

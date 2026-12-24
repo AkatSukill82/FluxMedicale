@@ -1,12 +1,15 @@
-import React, { useId } from 'react';
-import { AlertTriangle } from 'lucide-react';
+import React, { useEffect, useId, useState } from 'react';
+import { AlertTriangle, Plus } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { differenceInYears } from 'date-fns';
 import { toDate } from '../prescriptions/drugSafety';
+import { ownResults } from '../measures/measures';
+import MeasureEditor from '../measures/MeasureEditor';
+import OwnMeasureFields from '../measures/OwnMeasureFields';
+import { useMyMeasures } from '../measures/useMyMeasures';
 
 // Valeurs normales pour adultes : pas appliquées à un enfant
 const NORMAL_RANGES = {
@@ -21,7 +24,7 @@ const FIELDS = [
   { key: 'systolic', label: 'Tension, maximum', unit: 'mmHg', placeholder: '120' },
   { key: 'diastolic', label: 'Tension, minimum', unit: 'mmHg', placeholder: '80' },
   { key: 'heart_rate', label: 'Pouls', unit: '/min', placeholder: '75' },
-  { key: 'temperature', label: 'Température', unit: '°C', placeholder: '37.0', step: '0.1' },
+  { key: 'temperature', label: 'Température', unit: '°C', placeholder: '37', step: '0.1' },
   { key: 'spo2', label: 'Saturation', unit: '%', placeholder: '98' },
   { key: 'weight', label: 'Poids', unit: 'kg', placeholder: '70', step: '0.1' },
   { key: 'height', label: 'Taille', unit: 'cm', placeholder: '175' },
@@ -45,8 +48,10 @@ const statusColor = (value, field, isAdult) => {
   return 'bg-green-100 text-green-700 border-green-300';
 };
 
-export default function VitalSignsInput({ data, onChange, patientBirthDate }) {
+export default function VitalSignsInput({ data, onChange, patientBirthDate, patientGender, at }) {
   const id = useId();
+  const { measures } = useMyMeasures();
+  const [isCreating, setIsCreating] = useState(false);
   // Âge inconnu : traité comme un adulte, ce que sont la plupart des patients.
   const birthDate = toDate(patientBirthDate);
   const isAdult = !birthDate || differenceInYears(new Date(), birthDate) >= 18;
@@ -62,8 +67,10 @@ export default function VitalSignsInput({ data, onChange, patientBirthDate }) {
     height: data?.height || '',
     pain_score: data?.pain_score ?? '', // vide : pas demandé, 0 : pas de douleur
     glycemia: data?.glycemia || '',
-    notes: data?.notes || ''
+    notes: data?.notes || '',
+    own: data?.own || {}, // mesures créées par le médecin : { identifiant: texte encodé }
   };
+  const contextFor = (values) => ({ typed: { ...values, ...values.own }, birthDate: patientBirthDate, gender: patientGender, ...(at && { at }) });
 
   // Calculer IMC
   const calculateBMI = () => {
@@ -75,21 +82,21 @@ export default function VitalSignsInput({ data, onChange, patientBirthDate }) {
     return null;
   };
 
-  const getBMICategory = (bmi) => {
-    if (!bmi) return null;
-    const value = parseFloat(bmi);
-    if (value < 18.5) return { label: 'Insuffisance', color: 'bg-blue-100 text-blue-700' };
-    if (value < 25) return { label: 'Normal', color: 'bg-green-100 text-green-700' };
-    if (value < 30) return { label: 'Surpoids', color: 'bg-orange-100 text-orange-700' };
-    return { label: 'Obésité', color: 'bg-red-100 text-red-700' };
+  // Les calculs du médecin suivent chaque valeur encodée.
+  const handleChange = (field, value) => {
+    const next = { ...vitals, [field]: value };
+    onChange({ ...next, own_values: ownResults(measures, contextFor(next)) });
   };
 
-  const handleChange = (field, value) => {
-    onChange({ ...vitals, [field]: value });
-  };
+  // Une mesure créée, ou un autre jour choisi (l'âge change) : ce qui sera enregistré reste ce qui est à l'écran.
+  const day = at && !Number.isNaN(new Date(at).getTime()) ? new Date(at).toDateString() : '';
+  useEffect(() => {
+    if (!data || !Object.keys(data).length) return;
+    const results = ownResults(measures, contextFor(vitals));
+    if (JSON.stringify(results) !== JSON.stringify(data.own_values || [])) onChange({ ...vitals, own_values: results });
+  }, [measures, day]);
 
   const bmi = calculateBMI();
-  const bmiCategory = isAdult ? getBMICategory(bmi) : null;
 
   // Détecter les alertes
   const alerts = [];
@@ -104,7 +111,7 @@ export default function VitalSignsInput({ data, onChange, patientBirthDate }) {
     <div className="space-y-4">
       {!isAdult && (
         <p className="text-sm text-muted-foreground">
-          Enfant : les repères de tension, de pouls et d&apos;IMC de l&apos;adulte ne sont pas affichés.
+          Enfant : les repères de tension et de pouls de l&apos;adulte ne sont pas affichés.
         </p>
       )}
       {alerts.length > 0 && (
@@ -134,11 +141,9 @@ export default function VitalSignsInput({ data, onChange, patientBirthDate }) {
         ))}
         {bmi && (
           <div className="space-y-1">
-            <p className="text-sm font-medium">IMC</p>
-            <p className="flex min-h-9 flex-wrap items-center gap-2">
-              <span className="tabular text-lg font-semibold">{bmi}</span>
-              {bmiCategory && <Badge className={bmiCategory.color}>{bmiCategory.label}</Badge>}
-            </p>
+            <p><span className="text-sm font-medium leading-none">IMC</span></p>
+            {/* Le chiffre seul : chez une personne très musclée, « surpoids » serait faux. */}
+            <p className="flex min-h-11 items-center gap-2"><span className="tabular text-lg font-semibold">{bmi.replace('.', ',')}</span> <span className="text-sm text-muted-foreground">kg/m²</span></p>
           </div>
         )}
       </div>
@@ -162,6 +167,10 @@ export default function VitalSignsInput({ data, onChange, patientBirthDate }) {
           ))}
         </div>
       </div>
+
+      <OwnMeasureFields measures={measures} typed={vitals.own} context={contextFor(vitals)} onChange={(own) => handleChange('own', own)} />
+      <Button type="button" variant="ghost" size="sm" className="-ml-3" onClick={() => setIsCreating(true)}><Plus /> Créer ma propre mesure</Button>
+      {isCreating && <MeasureEditor onClose={() => setIsCreating(false)} />}
     </div>
   );
 }

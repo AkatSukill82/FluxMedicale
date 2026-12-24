@@ -20,6 +20,8 @@ import LiaisonMedecinSecretaireTab from '../components/profile/LiaisonMedecinSec
 import AutoReadSetup from '../components/eid/AutoReadSetup';
 import PageHeader from '../components/PageHeader';
 import AccessibilitySettings from '../components/settings/AccessibilitySettings';
+import MyMeasuresSettings from '../components/measures/MyMeasuresSettings';
+import { PERMISSIONS, usePermissions } from '../components/auth/RBACGuard';
 import { recordAudit } from '@/lib/auditLog';
 import { getIntegration, STATUS } from '@/lib/integrationStatus';
 import { createPageUrl } from '@/utils';
@@ -38,6 +40,7 @@ const MAX_LOGO_SIZE = 500 * 1024;
 /** Les onglets, dans l'ordre où on les cherche. La clé sert aussi d'adresse (`?onglet=`). */
 const TABS = [
   ['affichage', 'Affichage'],
+  ['mesures', 'Mes mesures'],
   ['profil', 'Mon profil'],
   ['cabinet', 'Cabinet'],
   ['facturation', 'Facturation'],
@@ -66,6 +69,7 @@ export default function ProfilMedecinPage() {
   const [searchParams] = useSearchParams();
   const [tab, setTab] = useState(() => (TABS.some(([value]) => value === searchParams.get('onglet')) ? searchParams.get('onglet') : TABS[0][0]));
   const [currentUser, setCurrentUser] = useState(null);
+  const { hasPermission } = usePermissions(currentUser);
   const [formData, setFormData] = useState(null);
   const [originalData, setOriginalData] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -337,6 +341,8 @@ export default function ProfilMedecinPage() {
     toast.info('Modifications annulées');
   };
 
+  // Les mesures servent en consultation : le secrétariat n'en a pas.
+  const tabs = TABS.filter(([value]) => value !== 'mesures' || hasPermission(PERMISSIONS.EDIT_MEDICAL_DATA));
   const isAdmin = currentUser?.role === 'admin';
   const canEditIdentity = isAdmin;
 
@@ -352,9 +358,9 @@ export default function ProfilMedecinPage() {
     <div className="mx-auto max-w-4xl space-y-5 px-4 pb-6 pt-2 lg:px-8">
       <PageHeader title="Paramètres" />
 
-      <Tabs value={tab} onValueChange={setTab} className="w-full">
+      <Tabs value={tabs.some(([value]) => value === tab) ? tab : tabs[0][0]} onValueChange={setTab} className="w-full">
         <TabsList>
-          {TABS.map(([value, label]) => <TabsTrigger key={value} value={value}>{label}</TabsTrigger>)}
+          {tabs.map(([value, label]) => <TabsTrigger key={value} value={value}>{label}</TabsTrigger>)}
         </TabsList>
 
         <TabsContent value="affichage" className="space-y-5">
@@ -364,6 +370,8 @@ export default function ProfilMedecinPage() {
             <CardContent><AutoReadSetup /></CardContent>
           </Card>
         </TabsContent>
+
+        <TabsContent value="mesures"><MyMeasuresSettings /></TabsContent>
 
         <TabsContent value="profil" className="space-y-5">
           <Card>

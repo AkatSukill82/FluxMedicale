@@ -57,3 +57,28 @@ test('une facture faite à la main', async (t) => {
   const created = await eventually(() => server.tables.Invoice.filter(isNew), 'facture créée');
   assert.deepEqual(created.map((i) => i.total_amount), [3000]);
 });
+
+test('un vaccin, son attestation et sa facture', async (t) => {
+  const { open, server } = await startApp(t, { faults: { lost: ['POST Vaccination', 'POST Invoice'] } });
+  const page = await open('tom', 'Patients?patient=marc&tab=antecedents');
+  await page.getByRole('button', { name: 'Encoder un vaccin' }).click();
+  const form = page.getByRole('dialog', { name: 'Vaccination rapide' });
+  await form.getByLabel('Numéro de lot').fill('LOT-1');
+  await form.getByLabel(/Préparer une facture/).click();
+  const vaccine = form.getByRole('button', { name: 'Grippe (Influenza)' });
+  await vaccine.click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Enregistrer' }).click();
+  await page.getByText(/il ne sera pas enregistré deux fois/).waitFor();
+  await vaccine.click();
+  await page.getByText(/La vaccination est enregistrée, mais pas/).waitFor();
+  // Fermer puis rouvrir la fenêtre ne fait pas oublier ce qui est déjà enregistré.
+  await page.keyboard.press('Escape');
+  await form.waitFor({ state: 'hidden' });
+  await page.getByRole('button', { name: 'Encoder un vaccin' }).click();
+  await form.getByLabel('Numéro de lot').fill('LOT-1');
+  await form.getByLabel(/Préparer une facture/).click();
+  await vaccine.click();
+  await form.waitFor({ state: 'hidden' });
+  const count = (entity) => (server.tables[entity] || []).filter(isNew).length;
+  assert.deepEqual(['Vaccination', 'Document', 'Invoice', 'InvoiceLine'].map(count), [1, 1, 1, 1]);
+});

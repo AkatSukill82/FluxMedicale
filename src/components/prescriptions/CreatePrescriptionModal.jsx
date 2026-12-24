@@ -55,7 +55,7 @@ import RealTimeInteractionAlert from './RealTimeInteractionAlert';
 import { confirmPrescriptionSafety, invalidatePrescriptionQueries, usePrescriptionSafety } from './usePatientSafetyData';
 import { formatDate, formatDuration, getMaxDurationDays, normalizeText, toDate } from './drugSafety';
 import { newAttempt } from '../consultation/keepRecord';
-import { getPatientFullName, getPatientNISS, savePrescription } from './prescriptionService';
+import { getPatientFullName, getPatientNISS, NOT_SENT_MESSAGE, savePrescription } from './prescriptionService';
 
 const EMPTY_MED = { nom_produit: '', posologie: '', duree_traitement: '', quantite: 1, isCustom: false };
 let nextMedId = 0;
@@ -185,7 +185,7 @@ export default function CreatePrescriptionModal({ isOpen, onClose, onSuccess, pr
         toast.warning(`Ordonnance enregistrée, mais ${failures.join(' et ')}`, { duration: 10000 });
       } else {
         toast.success('Ordonnance enregistrée', {
-          description: `${sendToPatient ? 'Son détail a été envoyé au patient par messagerie. ' : ''}Imprimez-la et signez-la : seul le papier fait foi en pharmacie.`
+          description: `${sendToPatient ? 'Son détail a été envoyé au patient par messagerie. ' : ''}${NOT_SENT_MESSAGE}`, duration: 10000
         });
       }
       onClose();

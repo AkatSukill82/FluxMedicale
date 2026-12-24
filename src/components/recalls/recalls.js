@@ -53,7 +53,7 @@ export function dueScreenings(patient, records = [], today = new Date()) {
   });
 }
 
-const sameVaccine = (a, b) => (a.vaccine_code && a.vaccine_code === b.vaccine_code)
+export const sameVaccine = (a, b) => (a.vaccine_code && a.vaccine_code === b.vaccine_code)
   || (a.vaccine_name || '').trim().toLowerCase() === (b.vaccine_name || '').trim().toLowerCase()
   || (a.vaccine_type && a.vaccine_type !== 'AUTRE' && a.vaccine_type === b.vaccine_type);
 
@@ -78,7 +78,8 @@ export function groupByPatient(items, patients) {
   items.forEach((item) => {
     const patient = byId.get(item.patientId);
     // Une tâche notée par un médecin est un soin : elle reste, même pour un patient inactif.
-    if (!patient || patient.statut === 'Décédé' || (item.kind !== 'task' && !canSuggest(patient))) return;
+    const isCare = item.kind === 'task' && item.task?.source !== 'ANALYSE';
+    if (!patient || patient.statut === 'Décédé' || (!isCare && !canSuggest(patient))) return;
     if (!groups.has(patient.id)) groups.set(patient.id, { patient, items: [] });
     groups.get(patient.id).items.push(item);
   });

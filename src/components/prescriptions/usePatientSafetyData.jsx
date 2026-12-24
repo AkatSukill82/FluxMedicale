@@ -6,8 +6,8 @@ import {
   checkPrescriptionSafety,
   getDrugName,
   isPrescriptionCurrent,
-  isTreatmentOver,
   normalizeText,
+  ongoingMedicines,
   mergeAllergies,
   safetyWarnings,
   toDrugList
@@ -93,7 +93,7 @@ export function usePatientSafetyData(patient) {
 
   /** À afficher : le traitement réellement en cours, sans les cures terminées. */
   const ongoingMeds = useMemo(
-    () => collectCurrentMeds(freeTextMeds, data?.prescriptions?.filter((p) => !isTreatmentOver(p))),
+    () => collectCurrentMeds(freeTextMeds, data?.prescriptions?.map((p) => ({ ...p, medicaments: ongoingMedicines(p) }))),
     [freeTextMeds, data]
   );
 

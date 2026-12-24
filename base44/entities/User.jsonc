@@ -104,6 +104,20 @@
       },
       "description": "Modeles de consultation personnels"
     },
+    "mes_mesures": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "description": "Mesures et calculs crees par le medecin (src/components/measures/measures.js)"
+    },
+    "mes_analyses": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "description": "Analyses de patients enregistrees : criteres seulement, aucun patient (src/components/analysis/criteria.js)"
+    },
     "is_conventionne": {
       "type": "boolean",
       "default": true,

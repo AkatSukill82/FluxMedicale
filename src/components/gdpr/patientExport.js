@@ -5,6 +5,7 @@ import { paragraphs, fields, table } from './printDoc';
 import { showDate } from './rightsRequests';
 import { getPatientNISS } from '@/components/prescriptions/prescriptionService';
 import { isPrivatePatient } from '@/lib/practice';
+import { showNumber } from '@/components/measures/measures';
 
 const medicines = (list, name, duration) => (list || [])
   .map((m) => [m[name], m.posologie, m[duration] && `pendant ${m[duration]}`].filter(Boolean).join(', '))
@@ -48,10 +49,11 @@ const SECTIONS = [
     ['Titre', r.title], ['Contenu', r.content],
   ] },
   { entity: 'VitalSigns', label: 'Paramètres mesurés', date: 'measured_at', rows: (r) => [
-    ['Tension', r.systolic_bp && r.diastolic_bp && `${r.systolic_bp}/${r.diastolic_bp} mmHg`], ['Pouls', r.heart_rate], ['Température (°C)', r.temperature], ['Saturation (%)', r.oxygen_saturation], ['Poids (kg)', r.weight], ['Taille (cm)', r.height], ['Notes', r.notes],
+    ['Tension', r.systolic_bp && r.diastolic_bp && `${r.systolic_bp}/${r.diastolic_bp} mmHg`], ['Pouls', r.heart_rate], ['Température (°C)', r.temperature], ['Saturation (%)', r.oxygen_saturation], ['Poids (kg)', r.weight], ['Taille (cm)', r.height], ['IMC', r.bmi && showNumber(r.bmi)], ['Respiration (/min)', r.respiratory_rate], ['Glycémie (mg/dL)', r.glycemia], ['Douleur', r.pain_score != null && `${r.pain_score} sur 10`],
+    ...(r.own_values || []).map((own) => [own.unit ? `${own.name} (${own.unit})` : own.name, [own.text || showNumber(own.value), own.formula && `(${own.formula})`].filter(Boolean).join(' ')]), ['Notes', r.notes],
   ] },
   { entity: 'GrowthMeasurement', label: 'Croissance', date: 'date_mesure', rows: (r) => [
-    ['Poids (kg)', r.poids_kg], ['Taille (cm)', r.taille_cm], ['Périmètre crânien (cm)', r.perimetre_cranien_cm], ['Notes', r.notes],
+    ['Poids (kg)', r.poids_kg], ['Taille (cm)', r.taille_cm], ['Périmètre crânien (cm)', r.perimetre_cranien_cm], ['IMC', r.imc && showNumber(r.imc)], ['Tension', r.tension_systolique && r.tension_diastolique && `${r.tension_systolique}/${r.tension_diastolique} mmHg`], ['Pouls', r.frequence_cardiaque], ['Température (°C)', r.temperature], ['Notes', r.notes],
   ] },
   { entity: 'Prescription', label: 'Ordonnances', date: 'date_prescription', rows: (r) => [
     ['Médecin', r.medecin_email], ['Médicaments', medicines(r.medicaments, 'nom_produit', 'duree_traitement')],

@@ -33,7 +33,8 @@ export const INTEGRATIONS = {
     label: 'RecipE — prescription électronique',
     status: STATUS.SIMULATED,
     impact: "L'ordonnance n'est pas transmise au serveur RecipE. Elle n'est "
-      + 'récupérable par aucune pharmacie ; seul le papier fait foi.',
+      + 'récupérable par aucune pharmacie. Au cabinet, l\'ordonnance électronique est obligatoire : '
+      + 'il faut encore la faire dans PARIS ou dans un logiciel enregistré.',
     remaining: 'Webservice wsPrescriberService via backend, avec certificat eHealth.',
   },
   ehealthBox: {
@@ -52,7 +53,8 @@ export const INTEGRATIONS = {
     label: 'MyCareNet — facturation et assurabilité',
     status: STATUS.SIMULATED,
     impact: "Les lots de facturation ne partent pas vers les mutuelles. "
-      + "L'assurabilité affichée n'est pas vérifiée auprès de l'OA.",
+      + "L'assurabilité affichée n'est pas vérifiée auprès de l'OA. Depuis le 1er septembre 2025, "
+      + "un médecin doit facturer par voie électronique : il faut encore un logiciel agréé.",
     remaining: 'Connecteur SOAP MyCareNet (eAttest, eFact, ConsultInsurability).',
   },
   chapterIV: {

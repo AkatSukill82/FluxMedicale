@@ -72,6 +72,10 @@ test('ni vaccin ni dépistage proposé à qui s’y oppose ou est parti, mais un
   assert.deepEqual(kinds({ processing_restricted: true }), ['task']);
   assert.deepEqual(kinds({ objections: [{ subject: 'Rappels de vaccins et de dépistages' }] }), ['task']);
   assert.deepEqual(kinds({ statut: 'Décédé' }), []);
+  // Un rappel né d'une analyse n'est pas une tâche de soin : un refus noté ensuite l'enlève.
+  const fromAnalysis = (patient) => groupByPatient([{ kind: 'task', id: 't', patientId: 'p', due: '', task: { source: 'ANALYSE' } }], [{ id: 'p', ...patient }]).length;
+  assert.equal(fromAnalysis({}), 1);
+  assert.equal(fromAnalysis({ objections: [{ subject: 'Rappels de vaccins et de dépistages' }] }), 0);
 });
 
 test('« mes patients » n’oublie personne', () => {

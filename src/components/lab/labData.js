@@ -18,7 +18,7 @@ export const COMMON_ANALYSES = [
   ['PSA total', 'µg/L', '2857-1'], ['INR', '', '6301-6'], ['Microalbuminurie', 'mg/L', '14957-5'], ['Rapport albumine/créatinine', 'mg/g', '9318-7'],
 ].map(([name, unit, code]) => ({ name, unit, code }));
 
-const plain = (text) => String(text ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+export const plain = (text) => String(text ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 
 export const FLAGS = {
   normal: 'Dans les normes',
@@ -56,7 +56,7 @@ export function describeRange({ reference_low: low, reference_high: high, refere
 }
 
 /** Une même analyse dans deux unités ne se compare pas : ce sont deux courbes. */
-const seriesKey = (result) => `${plain(result.name)}|${String(result.unit || '').replace(/\s/g, '').toLowerCase()}`;
+export const seriesKey = (result) => `${plain(result.name)}|${String(result.unit || '').replace(/\s/g, '').toLowerCase()}`;
 
 /**
  * Regroupe les rapports par analyse, de la plus ancienne valeur à la plus récente.
@@ -143,7 +143,8 @@ export function findMistake(rows) {
 /** Graduations rondes (1, 2 ou 5 × 10ⁿ) qui entourent toutes les valeurs. */
 export function scaleFor(values, count = 4) {
   const [min, max] = [Math.min(...values), Math.max(...values)];
-  const spread = max - min || Math.abs(max) || 1;
+  // Une valeur qui ne bouge pas : l'axe reste proche d'elle.
+  const spread = max - min || Math.abs(max) / 10 || 1;
   const unit = 10 ** Math.floor(Math.log10(spread / count));
   const step = unit * [1, 2, 5, 10].find((factor) => spread / (factor * unit) <= count);
   const ticks = [];

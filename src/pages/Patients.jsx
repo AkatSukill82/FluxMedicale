@@ -35,7 +35,7 @@ import MedicalHistory from '../components/patients/MedicalHistory';
 import MedicalHistoryPanel from '../components/patients/MedicalHistoryPanel';
 import MedicationManager from '../components/patients/MedicationManager';
 import AllergyPill from '../components/patients/AllergyPill';
-import GrowthChart from '../components/patients/GrowthChart';
+import MeasuresPanel from '../components/measures/MeasuresPanel';
 import CareGoalsPanel from '../components/clinical/CareGoalsPanel';
 import PediatricGrowthCharts from '../components/clinical/PediatricGrowthCharts';
 import TherapeuticGoalsPanel from '../components/clinical/TherapeuticGoalsPanel';
@@ -512,7 +512,7 @@ export default function Patients() {
       case 'labo': return <LabResultsManager patientId={patient.id} />;
       case 'suivi': return (
         <div className="space-y-6">
-          <GrowthChart patient={patient} />
+          <MeasuresPanel patient={patient} />
           {age !== null && age < 18 && <PediatricGrowthCharts patient={patient} />}
           <TherapeuticGoalsPanel patient={patient} />
           <CareGoalsPanel patientId={patient.id} />

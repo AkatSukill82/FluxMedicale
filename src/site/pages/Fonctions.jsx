@@ -22,7 +22,7 @@ const MOMENTS = [
     points: [
       ['Dossier du patient', 'Allergies en rouge sous le nom, antécédents, traitement en cours, derniers résultats de laboratoire et consultations. Partagé entre les médecins du cabinet.'],
       ['Consultation sur un écran', 'Tout se note au même endroit et s\'enregistre à tout moment. La saisie en cours est gardée si la connexion tombe.'],
-      ['Ordonnances et certificats', 'Rédigés avec vos modèles, puis imprimés. Le papier signé fait foi. Les interactions connues avec le traitement en cours et les allergies notées sont signalées ; un médicament non reconnu est indiqué comme non vérifié.'],
+      ['Ordonnances et certificats', 'Rédigés avec vos modèles, puis imprimés. L\'ordonnance électronique, obligatoire au cabinet, n\'est pas encore reliée. Les interactions connues avec le traitement en cours et les allergies notées sont signalées ; un médicament non reconnu est indiqué comme non vérifié.'],
       ['Laboratoire', 'Les résultats s\'encodent à la main, avec la courbe de chaque analyse. Leur réception automatique n\'est pas encore reliée.'],
       ['Vaccins et documents', 'Suivi des doses et classement des documents reçus.'],
     ],
