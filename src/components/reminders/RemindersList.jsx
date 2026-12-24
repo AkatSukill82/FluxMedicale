@@ -31,7 +31,7 @@ import { fr } from 'date-fns/locale';
 import { toast } from 'sonner';
 import { ask } from '@/components/ask';
 import { plainError } from '@/lib/plainError';
-import { emailPatient } from '@/lib/patientEmail';
+import { emailAppointmentReminder, emailPatient } from '@/lib/patientEmail';
 import { useCabinetFeatures } from '@/lib/cabinetFeatures';
 import { useEmailRefusals } from '../communication/useEmailRefusals';
 import { intervalleRdv } from '../agenda/agendaUtils';
@@ -77,22 +77,17 @@ const rendezVousDuRappel = async (reminder) => {
   const candidats = await base44.entities.RendezVous.filter(reminder.related_entity_id
     ? { id: reminder.related_entity_id }
     : { patient_id: reminder.patient_id });
-  const debut = candidats
-    .filter(rdv => ['Planifié', 'Confirmé'].includes(rdv.statut || 'Planifié'))
-    .map(rdv => intervalleRdv(rdv)?.debut)
-    .filter(date => date && date > new Date())
-    .sort((a, b) => a - b)[0];
-  if (!debut) throw new Error("Aucun rendez-vous à venir n'est lié à ce rappel.");
-  return debut;
+  const [prochain] = candidats
+    .filter(rdv => ['Planifié', 'Confirmé'].includes(rdv.statut || 'Planifié') && intervalleRdv(rdv)?.debut > new Date())
+    .sort((a, b) => intervalleRdv(a).debut - intervalleRdv(b).debut);
+  if (!prochain) throw new Error("Aucun rendez-vous à venir n'est lié à ce rappel.");
+  return prochain;
 };
 
-/** Texte neutre correspondant au rappel : ni son titre ni son message ne partent. */
-const contenuEmail = async (reminder) => {
-  if (reminder.type === 'rdv') {
-    const debut = await rendezVousDuRappel(reminder);
-    return { kind: 'rendezvous', details: [`Date : ${format(debut, "EEEE d MMMM yyyy 'à' HH:mm", { locale: fr })}`] };
-  }
-  return { kind: reminder.type === 'resultat' ? 'document' : 'rappel', details: [] };
+/** Envoie le texte neutre correspondant au rappel : ni son titre ni son message ne partent. */
+const envoyerRappel = async (reminder, envoi) => {
+  if (reminder.type === 'rdv') return emailAppointmentReminder({ ...envoi, rdv: await rendezVousDuRappel(reminder) });
+  return emailPatient({ ...envoi, kind: reminder.type === 'resultat' ? 'document' : 'rappel' });
 };
 
 const CANAL_CONFIG = {
@@ -117,12 +112,7 @@ export default function RemindersList({ reminders, onRefresh, showActions = fals
       try {
         const [patient] = await base44.entities.Patient.filter({ id: reminder.patient_id });
         if (!patient) throw new Error("La fiche du patient n'est pas accessible.");
-        await emailPatient({
-          patient,
-          ...(await contenuEmail(reminder)),
-          cabinet: config?.cabinet_name,
-          phone: config?.contact?.phone
-        });
+        await envoyerRappel(reminder, { patient, cabinet: config?.cabinet_name, phone: config?.contact?.phone });
       } catch (error) {
         await base44.entities.PatientReminder.update(reminder.id, {
           statut: 'echec',

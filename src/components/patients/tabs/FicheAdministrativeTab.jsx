@@ -8,6 +8,7 @@ import { ask } from '@/components/ask';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { recordAudit } from '@/lib/auditLog';
+import { LANGUAGES } from '@/lib/patientEmailText';
 import { findPatientsByNiss } from '@/lib/patientLookup';
 import { plainError, statusOf } from '@/lib/plainError';
 import { isMember } from '@/lib/practice';
@@ -79,7 +80,10 @@ function Reading({ patient, canSeeMedical, onAdd }) {
           <Row label="GSM" {...row('mobile')}>{phoneLink(form.mobile)}</Row>
           <Row label="Fixe ou autre" {...row('phone')}>{phoneLink(form.phone)}</Row>
           {others.length > 0 && <Row label="Aussi noté" value={others.join('\n')} />}
-          <Row label="E-mail" {...row('email')}><a href={`mailto:${form.email}`} className={contactLink}>{form.email}</a></Row>
+          <Row label="E-mail" {...row('email')}>
+            <a href={`mailto:${form.email}`} className={contactLink}>{form.email}</a>
+            {form.langue !== 'fr' && <span className="block text-muted-foreground">{`Écrire en ${LANGUAGES.find(([code]) => code === form.langue)[1].toLowerCase()}`}</span>}
+          </Row>
           <Row label="Adresse" field="street" value={addressText(form)} onAdd={onAdd} />
         </Rows>
       </Block>
@@ -128,7 +132,10 @@ function Editing({ form, errors, canEditMedical, onChange, onSubmit, onCancel, i
           <div className="grid gap-4 sm:grid-cols-2">
             <TextField label="GSM" type="tel" {...field('mobile')} />
             <TextField label="Fixe ou autre numéro" type="tel" {...field('phone')} />
-            <TextField label="E-mail" type="email" className="sm:col-span-2" {...field('email')} />
+            <div className="grid gap-4 sm:col-span-2 sm:grid-cols-[minmax(0,1fr)_9rem]">
+              <TextField label="E-mail" type="email" {...field('email')} />
+              <ChoiceField label="Langue" options={LANGUAGES} {...field('langue')} />
+            </div>
             <TextField label="Rue et numéro" className="sm:col-span-2" {...field('street')} />
             <div className="grid grid-cols-[7rem_minmax(0,1fr)] gap-4 sm:col-span-2 sm:grid-cols-[7rem_minmax(0,1.4fr)_minmax(0,1fr)]">
               <TextField label="Code postal" {...field('postalCode')} />

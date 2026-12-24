@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { remindPatients } from '../../shared/appointmentReminders.ts';
 import { serverError } from '../../shared/auth.ts';
 import { markRemindersDone } from '../../shared/automation.ts';
 import { addDays, brusselsDate, daysBetween } from '../../shared/brussels.ts';
@@ -6,7 +7,8 @@ import { canOpenPatient, canOpenRecord } from '../../shared/practice.ts';
 import { completeOldRecords } from '../../shared/reprise.ts';
 
 // Génère les notifications automatiques : rappels RDV, prescriptions à
-// renouveler, résultats labo non lus, prochaines doses de vaccin.
+// renouveler, résultats labo non lus, prochaines doses de vaccin. Rappelle aussi
+// leur rendez-vous de demain aux patients qui l'acceptent.
 
 const patientName = (p) =>
   p ? `${p.name?.[0]?.given?.[0] || ''} ${p.name?.[0]?.family || ''}`.trim() || 'Patient' : 'Patient';
@@ -142,7 +144,12 @@ export default async function (req) {
 
     // Les rappels sont créés : ne pas noter le passage ne doit pas le faire passer pour un échec.
     await markRemindersDone(db).catch((e) => console.error('Passage non noté :', e?.message));
-    return Response.json({ success: true, message: 'Notifications générées', results, completed });
+    // En dernier : l'envoi est lent, et son échec ne prive aucun médecin de ses notifications.
+    const patientReminders = await remindPatients(base44).catch((e) => {
+      console.error('Rappels aux patients interrompus :', e?.message);
+      return null;
+    });
+    return Response.json({ success: true, message: 'Notifications générées', results: { ...results, patientReminders }, completed });
   } catch (error) {
     return serverError('notificationScheduler', error);
   }

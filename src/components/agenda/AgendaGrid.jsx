@@ -178,7 +178,7 @@ export default function AgendaGrid({
                     }}
                   >
                     <AgendaEvent
-                      rdv={rdv} nom={getRdvPatientName(rdv, patients)} court={fin - debut < 30} detaille={jours.length === 1}
+                      rdv={rdv} nom={getRdvPatientName(rdv, patients)} patients={patients} court={fin - debut < 30} detaille={jours.length === 1}
                       canConsult={canConsult} onEdit={onEdit} onCancel={onCancel} onRestore={onRestore} onArrival={onArrival} onStartMove={onStartMove}
                       onDragStart={commencerGlisse} onDragEnd={() => { glisse.current = null; effacer(); }}
                     />

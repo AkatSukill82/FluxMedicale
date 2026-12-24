@@ -24,7 +24,8 @@ import { toast } from 'sonner';
 import { plainError } from '@/lib/plainError';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
-import { emailOf, emailPatient, emailRefusal } from '@/lib/patientEmail';
+import { emailAppointmentReminder, emailOf, emailPatient, emailRefusal } from '@/lib/patientEmail';
+import { detailLines, LANGUAGES, languageOf, slotOf } from '@/lib/patientEmailText';
 import { useCabinetFeatures } from '@/lib/cabinetFeatures';
 import { handleError } from '../utils/ErrorHandler';
 import { parseLocalDate } from '../agenda/agendaUtils';
@@ -36,7 +37,7 @@ const formatDateRdv = (valeur, modele) => {
 
 /** E-mails possibles : le texte est fixe et ne dit rien de la santé du patient. */
 const EMAILS = {
-  rendezvous: {
+  rappel_rendezvous: {
     label: 'Rappel de rendez-vous',
     category: 'rappel_rdv',
     summary: "L'e-mail donne la date et l'heure du rendez-vous, sans le motif.",
@@ -74,6 +75,8 @@ export default function SendMessageModal({
   const [selectedRdvId, setSelectedRdvId] = useState('');
   const { config } = useCabinetFeatures();
   const refusal = emailRefusal(patient);
+  const isReminder = kind === 'rappel_rendezvous';
+  const langue = languageOf(patient);
 
   // Charger les RDV à venir pour les rappels
   const { data: upcomingRdv = [] } = useQuery({
@@ -85,7 +88,7 @@ export default function SendMessageModal({
         .filter(r => r.date >= aujourdhui && ['Planifié', 'Confirmé'].includes(r.statut || 'Planifié'))
         .sort((a, b) => `${a.date}${a.heure_debut}`.localeCompare(`${b.date}${b.heure_debut}`));
     },
-    enabled: isOpen && kind === 'rendezvous'
+    enabled: isOpen && isReminder
   });
 
   const { data: currentUser } = useQuery({
@@ -120,27 +123,20 @@ export default function SendMessageModal({
         });
       }
 
-      const details = kind === 'rendezvous'
-        ? [`Date : ${formatDateRdv(selectedRdv.date, 'EEEE d MMMM yyyy')} à ${selectedRdv.heure_debut}`]
-        : [];
       const communication = await base44.entities.PatientCommunication.create({
         ...base,
         type: 'email',
         category: EMAILS[kind].category,
         subject: EMAILS[kind].label,
-        content: [EMAILS[kind].summary, ...details].join('\n'),
+        content: [EMAILS[kind].summary, ...(isReminder ? detailLines({ slot: slotOf(selectedRdv) }) : [])].join('\n'),
         recipient_email: emailOf(patient),
-        ...(kind === 'rendezvous' && { related_rdv_id: selectedRdv.id })
+        ...(isReminder && { related_rdv_id: selectedRdv.id })
       });
 
       try {
-        await emailPatient({
-          patient,
-          kind,
-          details,
-          cabinet: config?.cabinet_name,
-          phone: config?.contact?.phone || currentUser?.telephone_cabinet
-        });
+        const mail = { patient, cabinet: config?.cabinet_name, phone: config?.contact?.phone || currentUser?.telephone_cabinet };
+        if (isReminder) await emailAppointmentReminder({ ...mail, rdv: selectedRdv });
+        else await emailPatient({ ...mail, kind });
       } catch (error) {
         await base44.entities.PatientCommunication.update(communication.id, {
           status: 'failed',
@@ -165,7 +161,7 @@ export default function SendMessageModal({
   });
 
   const ready = type === 'email'
-    ? !refusal && (kind !== 'rendezvous' || Boolean(selectedRdv))
+    ? !refusal && (!isReminder || Boolean(selectedRdv))
     : Boolean(patientPhone && note.trim());
 
   return (
@@ -195,7 +191,10 @@ export default function SendMessageModal({
               {refusal ? (
                 <p role="alert" className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-900">{refusal}</p>
               ) : (
-                <p className="text-sm">Destinataire : <strong className="break-all">{emailOf(patient)}</strong></p>
+                <p className="text-sm">
+                  Destinataire : <strong className="break-all">{emailOf(patient)}</strong>
+                  {langue !== 'fr' && <span className="block text-muted-foreground">{`Langue de l'e-mail : ${LANGUAGES.find(([code]) => code === langue)[1].toLowerCase()}.`}</span>}
+                </p>
               )}
 
               <div className="space-y-2">
@@ -210,10 +209,10 @@ export default function SendMessageModal({
                 </Select>
               </div>
 
-              {kind === 'rendezvous' && upcomingRdv.length === 0 && (
+              {isReminder && upcomingRdv.length === 0 && (
                 <p className="text-sm text-muted-foreground">Aucun rendez-vous à venir pour ce patient.</p>
               )}
-              {kind === 'rendezvous' && upcomingRdv.length > 0 && (
+              {isReminder && upcomingRdv.length > 0 && (
                 <div className="space-y-2">
                   <Label htmlFor="com-rdv">Rendez-vous concerné</Label>
                   <Select value={selectedRdvId} onValueChange={setSelectedRdvId}>

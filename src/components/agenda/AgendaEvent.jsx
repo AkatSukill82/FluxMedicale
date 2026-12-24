@@ -6,6 +6,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { cn } from '@/lib/utils';
 import { createPageUrl } from '@/utils';
 import { enAttente, peutArriver } from './agendaUtils';
+import ReminderLine from './ReminderLine';
 
 const COULEURS = {
   Consultation: 'bg-purple-200 text-purple-950',
@@ -28,7 +29,7 @@ const couleur = (rdv) => {
  * @param {boolean} court    trop peu de hauteur pour plus d'une ligne
  * @param {boolean} detaille vue du jour : le type et le motif suivent le nom
  */
-export default function AgendaEvent({ rdv, nom, court, detaille, canConsult, onEdit, onCancel, onRestore, onArrival, onStartMove, onDragStart, onDragEnd }) {
+export default function AgendaEvent({ rdv, nom, patients, court, detaille, canConsult, onEdit, onCancel, onRestore, onArrival, onStartMove, onDragStart, onDragEnd }) {
   const [ouvert, setOuvert] = useState(false);
   const estAnnule = ['Annulé', 'Report'].includes(rdv.statut);
   const heures = rdv.heure_fin ? `${rdv.heure_debut} - ${rdv.heure_fin}` : rdv.heure_debut;
@@ -70,6 +71,7 @@ export default function AgendaEvent({ rdv, nom, court, detaille, canConsult, onE
               {rdv.patient_telephone && `Tél. ${rdv.patient_telephone}. `}Réservation sans dossier : choisissez le patient avec « Modifier ».
             </p>
           )}
+          <ReminderLine rdv={rdv} patients={patients} />
         </div>
         <div className="grid gap-2">
           {peutArriver(rdv) && (

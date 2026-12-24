@@ -6,6 +6,9 @@ import { queryClientInstance } from '@/lib/query-client';
  * Services qui font sortir des données du dossier. Tous sont éteints tant que
  * l'administrateur du cabinet ne les a pas activés : ils supposent un contrat
  * avec le prestataire et une information des patients.
+ *
+ * `limit` : ce qui empêcherait le service de marcher, dit avant de l'allumer.
+ * `register` : sa ligne au registre des traitements, à la place de la description.
  */
 export const EXTERNAL_SERVICES = {
   ai_text_enabled: {
@@ -15,6 +18,16 @@ export const EXTERNAL_SERVICES = {
   ai_media_enabled: {
     label: 'Assistance IA sur photo, voix et document scanné',
     description: "Une photo, une voix ou un scan ne peut pas être rendu anonyme : l'identité du patient part avec le fichier. La voix et les scans envoyés restent dans le stockage privé de Base44.",
+  },
+  appointment_reminder_enabled: {
+    label: 'Rappel de rendez-vous par e-mail',
+    description: "La veille, entre 9 h et 19 h, un e-mail part tout seul au patient qui a donné son accord. Il donne la date, l'heure, le nom et le téléphone du cabinet. Ni motif ni spécialité : un nom de cabinet qui la dirait n'est pas écrit. Un e-mail n'est pas chiffré.",
+    limit: "À régler d'abord dans Base44 : une formule payante et un nom de domaine relié à l'app. Sans cela, Base44 refuse d'écrire aux patients. Chaque e-mail coûte 1 crédit, ou 2 avec un nom de domaine.",
+    register: {
+      purpose: 'Rappeler au patient son rendez-vous du lendemain, pour éviter les oublis',
+      data_categories: ['Adresse e-mail et langue du patient', 'Date et heure du rendez-vous', 'Nom et téléphone du cabinet', 'Accord du patient, date et heure du rappel envoyé'],
+      retention: 'Date du rappel : avec le rendez-vous. Copie chez Base44 : à fixer avec lui',
+    },
   },
   google_calendar_enabled: {
     label: 'Envoi des rendez-vous vers Google Agenda',
@@ -35,10 +48,10 @@ const QUERY = {
 const flags = (config) => Object.fromEntries(
   Object.keys(EXTERNAL_SERVICES).map((key) => [key, config?.[key] === true]));
 
-/** Pour les écrans : `{ features, config, isLoading }`. Tout est faux tant que rien n'est chargé. */
+/** Pour les écrans. Tout est faux tant que rien n'est chargé ; `isReady` dit que la réponse est connue. */
 export function useCabinetFeatures() {
   const { data, isLoading } = useQuery(QUERY);
-  return { features: flags(data), config: data || null, isLoading };
+  return { features: flags(data), config: data || null, isLoading, isReady: data !== undefined };
 }
 
 /** Pour le code hors composant. Une configuration illisible laisse tout éteint. */

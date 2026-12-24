@@ -12,6 +12,7 @@ import { toast } from 'sonner';
 import { ask } from '@/components/ask';
 import { plainError } from '@/lib/plainError';
 import { emailPatient } from '@/lib/patientEmail';
+import { detailLines, languageOf } from '@/lib/patientEmailText';
 import { useCabinetFeatures } from '@/lib/cabinetFeatures';
 import { useEmailRefusals } from '../communication/useEmailRefusals';
 import {
@@ -82,11 +83,11 @@ export default function PaymentReminderSystem() {
 
       const daysOverdue = getDaysOverdue(invoice);
       // Ni prestation ni code : le motif de la consultation ne sort pas du cabinet.
-      const details = [
-        `Facture : ${getInvoiceLabel(invoice)}`,
-        `Reste à payer : ${formatCents(getBalance(invoice))}`,
-        `Échéance : ${formatDateSafe(getDueDate(invoice))}`
-      ];
+      const details = {
+        invoice: getInvoiceLabel(invoice),
+        amount: formatCents(getBalance(invoice)),
+        due: formatDateSafe(getDueDate(invoice))
+      };
       await emailPatient({
         patient,
         kind: 'paiement',
@@ -104,7 +105,7 @@ export default function PaymentReminderSystem() {
         sent_date: new Date().toISOString(),
         status: 'SENT',
         email_subject: 'Rappel de paiement',
-        email_body: details.join('\n'),
+        email_body: detailLines(details, languageOf(patient)).join('\n'),
         days_overdue: daysOverdue,
         amount_due: getBalance(invoice)
       };

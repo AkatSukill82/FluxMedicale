@@ -20,6 +20,7 @@ import { ask } from '@/components/ask';
 import { format, addMinutes, addHours, isValid } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { emailPatient, emailRefusal } from '@/lib/patientEmail';
+import { slotOf } from '@/lib/patientEmailText';
 import { useCabinetFeatures } from '@/lib/cabinetFeatures';
 import { handleError } from '../utils/ErrorHandler';
 import { decrireConflits, getPatientDisplayName, trouverConflits } from '../agenda/agendaUtils';
@@ -99,10 +100,7 @@ export default function TeleconsultationScheduler({ isOpen, onClose, preSelected
         emailStatut = await emailPatient({
           patient,
           kind: 'rendezvous',
-          details: [
-            `Date : ${format(scheduledStart, "EEEE d MMMM yyyy 'à' HH:mm", { locale: fr })}`,
-            'Il a lieu à distance. Le cabinet vous dira comment le rejoindre.'
-          ],
+          details: { slot: slotOf(rendezVous), isRemote: true },
           cabinet: config?.cabinet_name,
           phone: config?.contact?.phone || currentUser.telephone_cabinet
         }).then(() => 'envoye', () => 'echec');

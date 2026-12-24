@@ -80,6 +80,15 @@
       },
       "description": "Contacts (FHIR)"
     },
+    "langue": {
+      "type": "string",
+      "enum": [
+        "fr",
+        "nl",
+        "en"
+      ],
+      "description": "Langue des e-mails au patient. Vide : français."
+    },
     "gender": {
       "type": "string",
       "enum": [

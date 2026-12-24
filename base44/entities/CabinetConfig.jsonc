@@ -103,6 +103,15 @@
       "default": false,
       "description": "Statistiques \u00e9pid\u00e9miologiques, avec accord du patient pour la recherche"
     },
+    "appointment_reminder_enabled": {
+      "type": "boolean",
+      "default": false,
+      "description": "Rappel de rendez-vous par e-mail la veille, avec accord du patient"
+    },
+    "appointment_reminder_blocked_at": {
+      "type": "string",
+      "description": "Moment o\u00f9 Base44 a refus\u00e9 d'\u00e9crire aux patients. Vide : les rappels partent."
+    },
     "online_booking_enabled": {
       "type": "boolean",
       "default": false,

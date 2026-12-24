@@ -4,6 +4,7 @@ import { fr } from 'date-fns/locale';
 import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
+import { useCabinetFeatures } from '@/lib/cabinetFeatures';
 import { openPanel } from '@/lib/panels';
 import { plainError } from '@/lib/plainError';
 import { createPageUrl } from '@/utils';
@@ -46,6 +47,7 @@ export function useToFix() {
   const queryClient = useQueryClient();
   const { blockedCount } = useSyncManager();
   const { data: status } = useServiceStatus();
+  const { features, config } = useCabinetFeatures();
   const sees = {
     invoices: hasPermission(PERMISSIONS.VIEW_INVOICES),
     calendar: hasPermission(PERMISSIONS.VIEW_CALENDAR),
@@ -78,8 +80,16 @@ export function useToFix() {
     user?.role === 'admin' && status?.reminders?.isLate && {
       id: 'automation',
       title: 'Les rappels automatiques sont arrêtés',
-      detail: 'Ordonnances à renouveler, labos non lus et vaccins ne sont plus signalés.',
+      detail: features.appointment_reminder_enabled
+        ? 'Ordonnances à renouveler, labos non lus et vaccins ne sont plus signalés. Les patients ne reçoivent plus leur rappel.'
+        : 'Ordonnances à renouveler, labos non lus et vaccins ne sont plus signalés.',
       action: 'Relancer', onAction: () => restart.mutate(), disabled: restart.isPending,
+    },
+    user?.role === 'admin' && features.appointment_reminder_enabled && config?.appointment_reminder_blocked_at && {
+      id: 'patient-emails',
+      title: 'Les rappels de rendez-vous ne partent pas',
+      detail: 'Base44 n\'accepte pas les e-mails aux patients. Il faut une formule payante, un nom de domaine relié et des crédits restants.',
+      action: 'Voir', to: createPageUrl('Utilisateurs?onglet=services'),
     },
     blockedCount > 0 && {
       id: 'offline',

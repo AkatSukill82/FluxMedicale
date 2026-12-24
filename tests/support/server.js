@@ -11,13 +11,16 @@ const ALL_ON = { ai_text_enabled: true, google_calendar_enabled: true, epi_colle
  *
  * @param {Record<string, object[]>} [data]
  * @param {object | null} [user]  personne connectée ; null : visiteur
+ * @returns `emails` : ceux qu'une fonction a envoyés ; pour un refus, remplacer `backend.sendEmail`
  */
 export function setUp(data = {}, user = DOCTOR) {
   const database = createDatabase({ data: { CabinetConfig: [{ id: 'cfg', ...ALL_ON }], User: [DOCTOR, SECRETARY], ...data } });
   backend.database = database;
+  const emails = [];
+  backend.sendEmail = async (mail) => { emails.push(mail); return { success: true }; };
   const signIn = (person) => { backend.userOf = () => person && database.tables.User.find((u) => u.id === person.id); };
   signIn(user);
-  return { tables: database.tables, database, signIn };
+  return { tables: database.tables, database, signIn, emails };
 }
 
 /** Appelle une fonction serveur comme le ferait l'application. */
