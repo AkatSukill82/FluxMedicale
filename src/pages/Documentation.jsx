@@ -6,6 +6,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Stethoscope,
   Users,
+  UserRound,
+  Mail,
   Calendar,
   CreditCard,
   MessageSquare,
@@ -44,7 +46,7 @@ const SHORTCUTS = [
 
 const ICONS = {
   patients: Users, consultation: Stethoscope, ordonnances: Pill, labo: FlaskConical, agenda: Calendar,
-  rappels: Bell, facturation: CreditCard, cabinet: MessageSquare, aide: LifeBuoy, confidentialite: ShieldCheck,
+  medecins: UserRound, rappels: Bell, facturation: CreditCard, lettres: Mail, cabinet: MessageSquare, aide: LifeBuoy, confidentialite: ShieldCheck,
 };
 
 export default function DocumentationPage() {
@@ -119,7 +121,7 @@ export default function DocumentationPage() {
       yPos = addText('Bienvenue dans FluxMed', margin, yPos, 18, 'bold');
       yPos += 5;
       yPos = addText(
-        'FluxMed est un logiciel de gestion de cabinet pour les médecins généralistes belges. ' +
+        'FluxMed est un logiciel de gestion de cabinet pour les médecins belges, généralistes et spécialistes. ' +
         'Il réunit la gestion des patients, l\'agenda, la facturation, les prescriptions et les documents.',
         margin, yPos, 11
       );
@@ -324,7 +326,7 @@ export default function DocumentationPage() {
               <div>
                 <CardTitle className="text-xl">Bienvenue dans FluxMed</CardTitle>
                 <CardDescription>
-                  Gestion de cabinet pour les médecins généralistes belges
+                  Gestion de cabinet pour les médecins belges, généralistes et spécialistes
                 </CardDescription>
               </div>
             </div>

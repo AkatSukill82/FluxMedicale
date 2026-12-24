@@ -4,8 +4,8 @@
  */
 export const SITE_PAGES = {
   '/': {
-    title: 'FluxMed, dossier médical pour généralistes belges',
-    description: "Dossier, agenda, ordonnances et factures d'un cabinet de médecine générale belge, pensés d'abord pour la tablette. Version de démonstration.",
+    title: 'FluxMed, dossier médical pour médecins belges',
+    description: "Dossier, agenda, ordonnances et factures d'un cabinet médical belge, pensés d'abord pour la tablette. Version de démonstration.",
   },
   '/fonctions': {
     title: 'Fonctions de FluxMed',

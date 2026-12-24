@@ -1,6 +1,7 @@
 import { format, parseISO } from 'date-fns';
 import { escapeHtml } from '@/lib/sanitizeHtml';
 import { formatCents as euros } from '@/lib/money';
+import { findSpecialty } from '../../data/specialites';
 import { isPatientPaid } from '../facturation/invoiceUtils';
 import { invoiceTotals, lineAmount } from './consultationPayload';
 
@@ -53,7 +54,7 @@ export function receiptHtml({ invoice, codes, conventioned, doctor, patientName,
 <body>
   <div class="header">
     <h1>${escapeHtml(doctor?.full_name || 'Médecin')}</h1>
-    <p>${escapeHtml(doctor?.specialite || 'Médecin généraliste')}</p>
+    <p>${escapeHtml(findSpecialty(doctor?.specialite)?.label || doctor?.specialite || 'Médecin')}</p>
     ${doctor?.numero_inami ? `<p class="code">N° INAMI : ${escapeHtml(doctor.numero_inami)}</p>` : ''}
   </div>
   <div class="title">

@@ -1,6 +1,6 @@
 # FluxMed
 
-Logiciel pour cabinets de médecine générale en Belgique : React (Vite) sur Base44. Il contient des dossiers médicaux. Le `README.md` décrit les dossiers et les commandes.
+Logiciel pour cabinets médicaux en Belgique, généralistes et spécialistes : React (Vite) sur Base44. Il contient des dossiers médicaux. Le `README.md` décrit les dossiers et les commandes.
 
 - Répondre et écrire l'interface en français simple. Phrases courtes, pas de jargon : les médecins ne sont ni informaticiens ni comptables.
 - Très peu de boutons. L'action rare va sous « ⋯ ». Tout est compact, exactement aligné et utilisable sur tablette et téléphone.

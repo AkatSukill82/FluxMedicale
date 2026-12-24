@@ -7,6 +7,14 @@
  */
 export const CONTENTS = [
   {
+    id: 'medecins', title: 'Pour chaque médecin',
+    items: [
+      { id: 'debut', text: 'Première utilisation guidée : le numéro INAMI donne la spécialité, les tarifs et les lettres suivent' },
+      { id: 'specialites', text: 'Généralistes et 41 spécialités, avec le code de consultation de chacune, accrédité ou non' },
+      { id: 'rapport', text: 'Rapport au médecin traitant, déjà rempli avec la consultation' },
+    ],
+  },
+  {
     id: 'patients', title: 'Patients',
     items: [
       { id: 'recherche', text: 'Recherche par nom ou NISS, création à la main' },
@@ -28,7 +36,7 @@ export const CONTENTS = [
       { id: 'brouillon', text: "Brouillon gardé en cas de coupure ou d'interruption" },
       { id: 'mesures', text: 'Tension, poids… et les mesures ou les calculs que le médecin crée lui-même' },
       { id: 'domicile', text: 'Visite à domicile, sans connexion' },
-      { id: 'modeles', text: 'Modèles de consultation et de documents' },
+      { id: 'modeles', text: 'Modèles de consultation et de documents, ceux de votre spécialité en premier' },
     ],
   },
   {
@@ -68,7 +76,8 @@ export const CONTENTS = [
   {
     id: 'facturation', title: 'Facturation',
     items: [
-      { id: 'tarifs', text: 'Prestations habituelles proposées, tarifs officiels et part du patient selon le statut BIM' },
+      { id: 'tarifs', text: 'Prestations habituelles proposées, tarifs officiels des généralistes et des spécialistes, part du patient selon le statut BIM, le DMG et l\'âge' },
+      { id: 'codes', text: 'Recherche parmi plus de 2 700 codes INAMI, ceux de votre spécialité en premier' },
       { id: 'suivi', text: 'Ce qui est reçu et ce qui manque, avec un bouton « Payé »' },
       { id: 'refus', text: 'Codes de refus des mutuelles expliqués' },
       { id: 'mycarenet', text: 'Envoi à la mutuelle et assurabilité (MyCareNet)', service: 'myCareNet' },

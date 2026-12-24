@@ -113,7 +113,7 @@ function PiedDePage() {
         <div>
           <p className="flex items-center gap-2.5 text-xl font-black text-white"><Logo className="h-9 w-9" />FluxMed</p>
           <p className="mt-4 max-w-[38ch] leading-relaxed">
-            Logiciel en développement pour la médecine générale en Belgique. Ce site ne donne pas
+            Logiciel en développement pour les médecins de Belgique. Ce site ne donne pas
             de conseil médical. En cas d&apos;urgence, appelez le 112.
           </p>
         </div>

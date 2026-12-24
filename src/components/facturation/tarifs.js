@@ -1,6 +1,7 @@
 /**
  * Ce que la mutuelle rembourse et ce qui reste au patient, d'après les tarifs officiels de
- * l'INAMI à la date de la prestation (src/data/tarifs/officiel.js).
+ * l'INAMI à la date de la prestation. Les codes du généraliste (src/data/tarifs/officiel.js) sont
+ * toujours là ; ceux des autres médecins, bien plus nombreux, arrivent avec specialistRates.js.
  *
  * Module sans écran ni réseau. Tous les montants sont en centimes.
  *
@@ -11,6 +12,30 @@
  */
 import { READ_ON, SOURCES, TARIFFS, VALID_UNTIL } from '../../data/tarifs/officiel.js';
 
+/** Codes des autres médecins, une fois chargés : même forme que TARIFFS, avec `competences`. */
+let specialists = {};
+let specialistSources = [];
+let shared = {};
+
+/** Range le fichier des spécialistes (src/data/tarifs/specialistes.js), appelé par specialistRates.js. */
+export function addSpecialistRates({ TARIFFS: rows, GROUPS, SHARED, SOURCES: sources }) {
+  specialists = Object.fromEntries(Object.entries(rows).map(([code, [fr, nl, category, group, periods]]) => (
+    [code, { fr, nl, category, periods, competences: GROUPS[group].split(' ') }]
+  )));
+  specialistSources = sources;
+  shared = SHARED;
+}
+
+const tariffOf = (code) => TARIFFS[code] || specialists[code];
+
+/**
+ * Qui peut attester ce code, d'après l'INAMI : noms de compétences, avec MEDECIN pour « tout
+ * médecin » et GENERALISTE. Null pour un code personnel, ou tant que le fichier n'est pas chargé.
+ */
+export const competencesOf = (code) => (TARIFFS[code]
+  ? ['GENERALISTE', ...(shared[code]?.split(' ') || [])]
+  : specialists[code]?.competences || null);
+
 const pad = (n) => String(n).padStart(2, '0');
 /** AAAA-MM-JJ, à l'heure du cabinet pour une date sans texte. */
 const dayOf = (value) => (typeof value === 'string'
@@ -19,25 +44,38 @@ const dayOf = (value) => (typeof value === 'string'
 
 const showDay = (day) => day.split('-').reverse().join('/');
 
-const ageOn = (birthDate, day) => (birthDate
-  ? Number(day.slice(0, 4)) - Number(birthDate.slice(0, 4)) - (day.slice(5) < birthDate.slice(5, 10) ? 1 : 0)
+/** Âge ce jour-là, ou null sans date de naissance. */
+export function ageOn(birthDate, date = new Date()) {
+  if (!birthDate) return null;
+  const day = dayOf(date);
+  return Number(day.slice(0, 4)) - Number(birthDate.slice(0, 4)) - (day.slice(5) < birthDate.slice(5, 10) ? 1 : 0);
+}
+
+const monthsOn = (birthDate, day) => (birthDate
+  ? (Number(day.slice(0, 4)) - Number(birthDate.slice(0, 4))) * 12 + Number(day.slice(5, 7)) - Number(birthDate.slice(5, 7))
+    - (day.slice(8) < birthDate.slice(8, 10) ? 1 : 0)
   : null);
 
 /** Période de tarif d'un code ce jour-là, ou null si le code n'est pas couvert. */
 const periodOf = (code, day) => {
-  const period = TARIFFS[code]?.periods.findLast(([from]) => from <= day);
+  const period = tariffOf(code)?.periods.findLast(([from]) => from <= day);
   if (!period || (day > period[1] && period[1] < VALID_UNTIL)) return null;
   return period;
 };
 
 /** Tarifs à essayer dans l'ordre, du plus précis au plus général. */
-function situationsFor(variants, { age, preferential, hasDmg, careTrajectory, chronic, palliative }) {
+function situationsFor(variants, { age, months, preferential, hasDmg, careTrajectory, chronic, palliative, referred }) {
   const names = [];
   if (palliative) names.push('palliatif');
   if (careTrajectory) names.push('trajet');
+  if (months !== null && months < 6) names.push('moins6mois');
+  if (age !== null && age < 5) names.push('moins5');
   if (age !== null && age < 7) names.push('moins7');
   if (!variants.sansDmg) {
-    if (hasDmg && age !== null && age < 25) names.push('jeuneDmg');
+    const isYoung = hasDmg && age !== null && age < 25;
+    // Jusqu'à 24 ans avec un DMG, un patient BIM ne paie rien : c'est mieux que d'avoir été envoyé.
+    if (referred && !(isYoung && preferential)) names.push('envoi');
+    if (isYoung) names.push('jeuneDmg');
     if (hasDmg) names.push('dmg');
     return [...names, 'base'];
   }
@@ -52,7 +90,7 @@ function situationsFor(variants, { age, preferential, hasDmg, careTrajectory, ch
 
 const DMG_VARIANTS = ['dmg', 'jeuneDmg', 'sansDmg'];
 const AGE_LABELS = {
-  moins7: 'moins de 7 ans', enfant: 'moins de 10 ans', enfantDmg: 'moins de 10 ans', dixAns: 'moins de 25 ans', jeuneDmg: 'moins de 25 ans',
+  moins6mois: 'moins de 6 mois', moins5: 'moins de 5 ans', moins7: 'moins de 7 ans', enfant: 'moins de 10 ans', enfantDmg: 'moins de 10 ans', dixAns: 'moins de 25 ans', jeuneDmg: 'moins de 25 ans',
 };
 
 /** Pourquoi ce montant, en quelques mots. */
@@ -60,11 +98,12 @@ function explain(variants, name, { age, preferential, hasDmg, chronic }) {
   const [fee, bim, std] = variants[name];
   if (fee === 0) return "Honoraire fixé à 0 € par l'INAMI";
   if (Object.keys(variants).length === 1 && bim === fee && std === fee) return 'Entièrement remboursé, pour tous les patients';
-  const dependsOnDmg = !['palliatif', 'trajet', 'moins7'].includes(name) && DMG_VARIANTS.some((variant) => variants[variant]);
+  const dependsOnDmg = !['palliatif', 'trajet', 'moins7', 'envoi'].includes(name) && DMG_VARIANTS.some((variant) => variants[variant]);
   return [
     preferential ? 'Tarif BIM' : 'Tarif normal',
     name === 'palliatif' && 'soins palliatifs',
     name === 'trajet' && 'trajet de soins',
+    name === 'envoi' && 'envoyé par son généraliste',
     dependsOnDmg && (hasDmg ? 'avec DMG' : 'sans DMG'),
     AGE_LABELS[name],
     ['adulte', 'fragileDmg'].includes(name) && (chronic ? 'affection chronique' : age >= 75 && '75 ans ou plus'),
@@ -79,10 +118,13 @@ function explain(variants, name, { age, preferential, hasDmg, chronic }) {
  * @param {string|Date} [options.date]      jour de la prestation (aujourd'hui par défaut)
  * @param {boolean} [options.preferential]  patient BIM (intervention majorée)
  * @param {boolean} [options.hasDmg]        DMG chez ce médecin ou dans son cabinet
+ * @param {boolean} [options.hasGpDmg]      DMG chez n'importe quel généraliste : c'est ce qui compte pour un
+ *   code de spécialiste
  * @param {string} [options.birthDate]      AAAA-MM-JJ
  * @param {boolean} [options.careTrajectory] trajet de soins, conditions remplies
  * @param {boolean} [options.chronic]       statut d'affection chronique (visites)
  * @param {boolean} [options.palliative]    patient palliatif à domicile (AR du 16/02/2009)
+ * @param {boolean} [options.referred]      envoyé chez ce spécialiste par son généraliste
  * @returns {null | { honorarium: number, reimbursed: number, patient: number, reason: string,
  *   aVerifier: string|null, isOutdated: boolean, validFrom: string, validTo: string,
  *   source: { title: string, url: string } }}
@@ -95,7 +137,8 @@ export function getOfficialRate(code, { date = new Date(), birthDate, ...patient
   if (!period) return null;
   const [validFrom, validTo, source, variants] = period;
   const age = ageOn(birthDate, day);
-  const situation = { ...patient, age };
+  const hasDmg = TARIFFS[code] ? patient.hasDmg : patient.hasDmg || patient.hasGpDmg;
+  const situation = { ...patient, hasDmg, age, months: monthsOn(birthDate, day) };
 
   const column = patient.preferential ? 1 : 2;
   const name = situationsFor(variants, situation).find((variant) => Number.isInteger(variants[variant]?.[column]));
@@ -104,7 +147,7 @@ export function getOfficialRate(code, { date = new Date(), birthDate, ...patient
   const reimbursed = variants[name][column];
 
   const isOutdated = day > validTo;
-  const needsAge = age === null && (variants.enfant || variants.moins7 || (patient.hasDmg && patient.preferential && variants.jeuneDmg));
+  const needsAge = age === null && (variants.enfant || variants.moins7 || variants.moins5 || variants.moins6mois || (hasDmg && patient.preferential && variants.jeuneDmg));
   return {
     honorarium,
     reimbursed,
@@ -117,15 +160,20 @@ export function getOfficialRate(code, { date = new Date(), birthDate, ...patient
     isOutdated,
     validFrom,
     validTo,
-    source: SOURCES[source],
+    source: (TARIFFS[code] ? SOURCES : specialistSources)[source],
   };
 }
 
-/** Ce qui change le tarif de ces codes : 'dmg', 'careTrajectory', 'chronic', 'palliative'. */
+/** Ce qui change le tarif de ces codes : 'dmg', 'gpDmg', 'referred', 'careTrajectory', 'chronic', 'palliative'. */
 export function rateFactors(codes, date = new Date()) {
-  const variants = new Set(codes.flatMap((code) => Object.keys(periodOf(code, dayOf(date))?.[3] || {})));
+  const variantsOf = (list) => new Set(list.flatMap((code) => Object.keys(periodOf(code, dayOf(date))?.[3] || {})));
+  const variants = variantsOf(codes);
+  const hasDmgVariant = (list) => { const names = variantsOf(list); return DMG_VARIANTS.some((name) => names.has(name)); };
   return [
-    DMG_VARIANTS.some((name) => variants.has(name)) && 'dmg',
+    hasDmgVariant(codes.filter((code) => TARIFFS[code])) && 'dmg',
+    // Chez un spécialiste, le DMG ne compte que jusqu'à 24 ans.
+    hasDmgVariant(codes.filter((code) => !TARIFFS[code])) && 'gpDmg',
+    variants.has('envoi') && 'referred',
     variants.has('trajet') && 'careTrajectory',
     variants.has('sansDmg') && 'chronic',
     variants.has('palliatif') && 'palliative',
@@ -143,11 +191,13 @@ const digits = (value) => String(value || '').replace(/\D/g, '').slice(0, 8);
  *
  * @param {object} known
  * @param {object} [known.insured]  dernière fiche Assurabilite
- * @param {object} [known.patient]  ce que le médecin a noté dans la fiche (bim, bim_note_le, dmg_au_cabinet)
+ * @param {object} [known.patient]  ce que le médecin a noté dans la fiche (bim, bim_note_le,
+ *   dmg_au_cabinet, dmg_generaliste)
  * @param {object[]} [known.dmgs]   fiches DMG du patient
  * @param {string} [known.doctorInami]  sans correspondance, un DMG tenu ailleurs ne compte pas
  * @param {string|Date} [known.date]
- * @returns {{ preferential: boolean|null, hasDmg: boolean|null, checkedOn: string|null, isOld: boolean }}
+ * @returns {{ preferential: boolean|null, hasDmg: boolean|null, hasGpDmg: boolean|null, checkedOn: string|null, isOld: boolean }}
+ *   `hasGpDmg` : DMG chez n'importe quel généraliste
  */
 export function patientStatus({ insured, patient, dmgs = [], doctorInami, date = new Date() }) {
   const day = dayOf(date);
@@ -165,6 +215,7 @@ export function patientStatus({ insured, patient, dmgs = [], doctorInami, date =
   return {
     preferential: isNoted ? patient.bim : insured ? (insured.special_rights || []).some((right) => PREFERENTIAL.test(right)) : null,
     hasDmg,
+    hasGpDmg: active.length > 0 || hasDmg ? true : patient?.dmg_generaliste ?? (dmgs.length > 0 ? false : null),
     checkedOn,
     isOld: (isNoted || !!insured) && (!checkedOn || checkedOn.slice(0, 4) < day.slice(0, 4)
       || (!isNoted && !!insured.insurance_period_end && insured.insurance_period_end.slice(0, 10) < day)),
@@ -203,7 +254,7 @@ export function withOfficialRates(rows, date = new Date()) {
   const day = dayOf(date);
   const byCode = new Map();
   for (const row of rows) byCode.set(row.code, [...(byCode.get(row.code) || []), row]);
-  for (const [code, { fr, nl, category }] of Object.entries(TARIFFS)) {
+  for (const [code, { fr, nl, category }] of Object.entries({ ...specialists, ...TARIFFS })) {
     const rate = getOfficialRate(code, { date: day });
     const known = byCode.get(code) || [];
     if (!rate || known.some((row) => isMoreRecent(row, rate, day))) continue;
@@ -233,7 +284,7 @@ export function withOfficialRates(rows, date = new Date()) {
  * change plus rien.
  *
  * @param {object} line       voir billingLine (usualBilling.js)
- * @param {object} situation  { preferential, hasDmg, careTrajectory, chronic, palliative, isManual }
+ * @param {object} situation  { preferential, hasDmg, hasGpDmg, referred, careTrajectory, chronic, palliative, isManual }
  */
 export function priceLine(line, situation, { date = new Date(), birthDate } = {}) {
   if (line.is_memo) return line;
@@ -266,8 +317,18 @@ export function priceLine(line, situation, { date = new Date(), birthDate } = {}
  * Le tiers payant est obligatoire chez le généraliste pour la consultation d'un patient BIM, pas
  * pour une visite. https://www.inami.fgov.be/fr/professionnels/professionnels-de-la-sante/medecins/exercice-du-metier/regime-du-tiers-payant-pour-medecins-generalistes
  */
-const CONSULTATIONS = new Set(['101010', '101032', '101076', '101673', '101710', '107435', '107472']);
-export const mustUseThirdParty = (lines) => lines.some((line) => line.situation?.preferential && CONSULTATIONS.has(line.code));
+const GP_CONSULTATIONS = new Set(['101010', '101032', '101076', '101673', '101710', '107435', '107472']);
+/**
+ * Pour tous les médecins et tous les patients, une consultation à distance passe aussi par le tiers
+ * payant depuis le 1er août 2022. https://www.inami.fgov.be/fr/professionnels/info-pour-tous/appliquer-le-tiers-payant
+ */
+const REMOTE_CONSULTATIONS = new Set(['101673', '101695', '101710', '107472']);
+
+/** Pourquoi le tiers payant est obligatoire : 'distance', 'bim', ou null s'il ne l'est pas. */
+export function thirdPartyReason(lines) {
+  if (lines.some(({ code }) => REMOTE_CONSULTATIONS.has(code))) return 'distance';
+  return lines.some(({ code, situation }) => situation?.preferential && GP_CONSULTATIONS.has(code)) ? 'bim' : null;
+}
 
 /**
  * Depuis le 1er janvier 2026, aucun supplément pour un patient BIM en ambulatoire, que le médecin
@@ -290,7 +351,7 @@ export function insuranceAfterEdit(before, after, insurance, date) {
     return sum + Math.min(line.amount || 0, (line.quantity || 1) * rate.reimbursed);
   }, 0);
   const results = new Set([true, false]
-    .flatMap((preferential) => [true, false].map((hasDmg) => ({ preferential, hasDmg })))
+    .flatMap((preferential) => [true, false].flatMap((hasDmg) => [true, false].map((referred) => ({ preferential, hasDmg, referred }))))
     .filter((situation) => shareOf(before, situation) === insurance)
     .map((situation) => shareOf(after, situation)));
   return results.size === 1 ? [...results][0] : null;

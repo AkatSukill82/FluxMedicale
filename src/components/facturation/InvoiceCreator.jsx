@@ -48,6 +48,7 @@ import { plainError } from '@/lib/plainError';
 import { useI18n } from '../i18n/i18nContext';
 import { keepRecord, newAttempt } from '../consultation/keepRecord';
 import SituationChoices from './SituationChoices';
+import { useSpecialistRates } from './specialistRates';
 import { getOfficialRate, rateFactors } from './tarifs';
 import { usePatientStatus } from './usePatientStatus';
 import {
@@ -195,9 +196,10 @@ export default function InvoiceCreator({ isOpen, onClose, patient, onCreated }) 
     }));
   };
 
+  useSpecialistRates();
   const { status } = usePatientStatus(selectedPatient, { date: invoiceData.invoice_date });
   const situation = chosen?.patientId === selectedPatient?.id && chosen?.situation
-    || { preferential: status.preferential, hasDmg: status.hasDmg };
+    || { preferential: status.preferential, hasDmg: status.hasDmg, hasGpDmg: status.hasGpDmg };
   const rateOf = (line) => (line.nomenclature_code && invoiceData.invoice_date
     ? getOfficialRate(line.nomenclature_code, { ...situation, date: invoiceData.invoice_date, birthDate: selectedPatient?.birthDate })
     : null);

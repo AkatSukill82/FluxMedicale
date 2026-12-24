@@ -1,5 +1,20 @@
 [
   {
+    "number": "0.13",
+    "date": "2026-12-24",
+    "title": "Pour tous les médecins",
+    "items": [
+      { "id": "0.13-1", "kind": "nouveau", "text": "L'app s'adapte à votre métier : votre numéro INAMI donne votre spécialité, parmi 41 et la médecine générale." },
+      { "id": "0.13-2", "kind": "nouveau", "text": "« Pour commencer », sur l'accueil : quelques lignes à remplir une seule fois, et vos factures se préparent seules." },
+      { "id": "0.13-3", "kind": "nouveau", "text": "Codes et tarifs INAMI des spécialistes, avec le tarif accrédité et celui du patient envoyé par son généraliste." },
+      { "id": "0.13-4", "kind": "nouveau", "text": "Rapport au médecin traitant : une lettre déjà remplie avec la consultation, à relire puis à imprimer." },
+      { "id": "0.13-5", "kind": "mieux", "text": "La recherche d'un acte et les modèles de consultation montrent d'abord ceux de votre spécialité." },
+      { "id": "0.13-6", "kind": "mieux", "text": "Tarifs des consultations de 2027 déjà prêts : ils changent seuls le 1er janvier." },
+      { "id": "0.13-7", "kind": "mieux", "text": "Inviter une personne propose d'abord le rôle « Médecin », et l'administrateur peut corriger un numéro INAMI." },
+      { "id": "0.13-8", "kind": "corrige", "text": "Le tiers payant n'est plus annoncé comme obligatoire pour un patient BIM chez un spécialiste." }
+    ]
+  },
+  {
     "number": "0.12",
     "date": "2026-12-24",
     "title": "Lettres, famille et comptable",

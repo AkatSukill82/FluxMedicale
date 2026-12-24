@@ -1,10 +1,14 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { isToday } from 'date-fns';
-import { ArrowLeft, Paperclip, Pencil } from 'lucide-react';
+import { ArrowLeft, FileText, Paperclip, Pencil } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { createPageUrl } from '@/utils';
+import { isSpecialist } from '../../data/specialites';
+import { reportPage } from '../letters/reportLink';
 import { openPatientFile, fileOf } from '../documents/fileAddress';
 import { vitalLines } from '../measures/vitalLines';
 import { formatDate, toDate } from '../prescriptions/drugSafety';
@@ -41,6 +45,7 @@ export default function ConsultationDetail({ consultation, patientId, currentUse
     queryFn: () => base44.entities.VitalSigns.filter({ consultation_id: consultation.id }, '-measured_at', 5),
   });
   const files = consultation.fichiers_joints || [];
+  const canReport = isSpecialist(currentUser) && consultation.medecin_email === currentUser.email && consultation.statut !== 'Brouillon' && !consultation.isOffline;
 
   return (
     <Card>
@@ -54,6 +59,7 @@ export default function ConsultationDetail({ consultation, patientId, currentUse
               {consultation.statut === 'Brouillon' && ', brouillon à compléter'}
             </p>
           </div>
+          {canReport && <Button asChild variant="outline"><Link to={createPageUrl(reportPage(patientId, consultation.id))}><FileText /> Écrire au médecin traitant</Link></Button>}
           {onResume && canResume(consultation, currentUser) && (
             <Button onClick={() => onResume(consultation)}>
               <Pencil /> {consultation.statut === 'Brouillon' ? 'Reprendre' : 'Compléter'}

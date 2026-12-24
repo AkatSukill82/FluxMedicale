@@ -97,14 +97,17 @@ describe('tarifs officiels', () => {
   it('change au 1er janvier, le jour même', () => {
     assert.equal(getOfficialRate('101032', { date: '2025-12-31' }).honorarium, 2650);
     assert.equal(getOfficialRate('101032', { date: '2026-01-01' }).honorarium, 2350);
+    assert.equal(getOfficialRate('101032', { date: '2026-12-31' }).honorarium, 2350);
+    assert.equal(getOfficialRate('101032', { date: '2027-01-01' }).honorarium, 2415);
+    assert.match(getOfficialRate('101032', { date: '2027-01-01' }).source.url, /partie01_20270101/);
     assert.equal(getOfficialRate('114133', { date: '2026-12-31' }).honorarium, 1582);
     assert.equal(getOfficialRate('114133', { date: '2027-01-01' }).honorarium, 1626);
     assert.match(getOfficialRate('114133', { date: '2027-01-01' }).source.url, /partie07_20270101/);
   });
 
   it("garde le tarif de 2026 et le dit, quand celui de 2027 n'est pas publié", () => {
-    const rate = getOfficialRate('101032', { ...BIM, date: '2027-01-05' });
-    assert.deepEqual([rate.honorarium, rate.reimbursed], [2350, 2200]);
+    const rate = getOfficialRate('400374', { ...BIM, date: '2027-01-05' });
+    assert.deepEqual([rate.honorarium, rate.reimbursed], [2645, 2645]);
     assert.equal(rate.isOutdated, true);
     assert.match(rate.aVerifier, /Tarif de 2026 : celui de 2027 n'était pas encore publié/);
   });

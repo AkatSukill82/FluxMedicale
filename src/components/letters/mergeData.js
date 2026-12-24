@@ -80,6 +80,14 @@ const READERS = {
       };
     };
   },
+  async consultation(ids) {
+    const of = groupBy(await readFor('Consultation', ids));
+    return (patient) => {
+      const [consultation] = of(patient.id).filter((c) => c.statut !== 'Brouillon')
+        .sort((a, b) => String(b.date_consultation).localeCompare(String(a.date_consultation)));
+      return { consultation };
+    };
+  },
 };
 
 /** Données en plus du patient, pour les macros placées dans la lettre. */

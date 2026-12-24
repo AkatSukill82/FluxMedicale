@@ -16,7 +16,7 @@ export const billingLine = (code) => {
 };
 
 /** Situation enregistrée au dossier, tant que le médecin n'a rien changé. */
-export const knownSituation = ({ preferential, hasDmg }) => ({ preferential, hasDmg });
+export const knownSituation = ({ preferential, hasDmg, hasGpDmg }) => ({ preferential, hasDmg, hasGpDmg });
 
 /**
  * Prestations que le médecin a choisi de proposer à chaque consultation. Seuls les codes

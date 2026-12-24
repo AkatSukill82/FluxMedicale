@@ -749,6 +749,7 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
       }
 
       return {
+        consultationId: done.consultationId,
         doctor,
         prescription,
         certificate,
@@ -1044,6 +1045,7 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
           isOpen={showAIAssistant}
           onClose={() => setShowAIAssistant(false)}
           patient={patient}
+          doctor={currentUser}
           currentData={consultationData}
           vitals={vitalsText(vitalSigns)}
           safetyData={prescriptionSafety}

@@ -23,6 +23,7 @@ import { plainError } from '@/lib/plainError';
 import TemplatePreview from '@/components/consultation-templates/TemplatePreview';
 import TemplateFormDialog from '@/components/consultation-templates/TemplateFormDialog';
 import { DEFAULT_CONSULTATION_TEMPLATES } from '@/components/consultation-templates/defaultTemplates';
+import { categoryOf, ownFirst } from '@/components/consultation-templates/order';
 
 export default function ModelesConsultation() {
   const queryClient = useQueryClient();
@@ -33,6 +34,7 @@ export default function ModelesConsultation() {
   const [editingTemplate, setEditingTemplate] = useState(null);
   const [expandedCategories, setExpandedCategories] = useState({});
 
+  const { data: currentUser } = useQuery({ queryKey: ['currentUser'], queryFn: () => base44.auth.me() });
   const { data: userTemplates = [], isSuccess: isLoaded, isError } = useQuery({
     queryKey: ['consultationTemplates'],
     queryFn: async () => {
@@ -93,7 +95,7 @@ export default function ModelesConsultation() {
 
   // Un modèle sans catégorie reste visible, sous « Autre »
   const getCategory = (t) => t.category || 'Autre';
-  const categories = [...new Set(allTemplates.map(getCategory))];
+  const categories = ownFirst(new Set(allTemplates.map(getCategory)), currentUser?.specialite);
 
   const filteredTemplates = allTemplates.filter(t => {
     const matchSearch = (t.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -235,6 +237,7 @@ export default function ModelesConsultation() {
       {showEditor && (
         <TemplateFormDialog
           template={editingTemplate}
+          category={categoryOf(currentUser?.specialite)}
           onSave={handleSave}
           isEditing={userTemplates.includes(editingTemplate)}
           isSaving={saveMutation.isPending}

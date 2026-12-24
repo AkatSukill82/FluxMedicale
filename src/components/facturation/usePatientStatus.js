@@ -31,14 +31,15 @@ export function usePatientStatus(patient, { doctorInami, date } = {}) {
  * Retient dans la fiche ce que le médecin vient de cocher : il ne le refait pas à la
  * prochaine attestation.
  *
- * @returns {(changes: { preferential?: boolean, hasDmg?: boolean }) => Promise<void>}
+ * @returns {(changes: { preferential?: boolean, hasDmg?: boolean, hasGpDmg?: boolean }) => Promise<void>}
  */
 export function useRememberStatus(patient) {
   const queryClient = useQueryClient();
-  return async ({ preferential, hasDmg }) => {
+  return async ({ preferential, hasDmg, hasGpDmg }) => {
     const noted = {
       ...(preferential !== undefined && { bim: preferential, bim_note_le: format(new Date(), 'yyyy-MM-dd') }),
       ...(hasDmg !== undefined && { dmg_au_cabinet: hasDmg }),
+      ...(hasGpDmg !== undefined && { dmg_generaliste: hasGpDmg }),
     };
     if (!patient?.id || Object.keys(noted).length === 0) return;
     try {

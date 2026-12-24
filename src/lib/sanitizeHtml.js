@@ -81,16 +81,4 @@ export function sanitizeInline(html) {
   });
 }
 
-/**
- * Pour les fenêtres d'impression construites par concaténation de chaînes
- * (`printWindow.document.write`) : échappe une valeur destinée à du texte.
- */
-export function escapeHtml(value) {
-  if (value === null || value === undefined) return '';
-  return String(value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
+export { escapeHtml } from './escapeHtml.js';

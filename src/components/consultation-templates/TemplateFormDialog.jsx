@@ -12,10 +12,10 @@ const CATEGORIES = [
   'Gastro-entérologie', 'Médecine générale', 'Administratif', 'Autre'
 ];
 
-export default function TemplateFormDialog({ template, onSave, onClose, isEditing = !!template?.id, isSaving = false }) {
+export default function TemplateFormDialog({ template, category = 'Médecine générale', onSave, onClose, isEditing = !!template?.id, isSaving = false }) {
   const [formData, setFormData] = useState({
     name: template?.name || '',
-    category: template?.category || 'Médecine générale',
+    category: template?.category || category,
     content: {
       motif: '',
       anamnese: '',
@@ -62,7 +62,7 @@ export default function TemplateFormDialog({ template, onSave, onClose, isEditin
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {CATEGORIES.map(cat => (
+                  {[...new Set([...CATEGORIES, category, formData.category])].map(cat => (
                     <SelectItem key={cat} value={cat}>{cat}</SelectItem>
                   ))}
                 </SelectContent>

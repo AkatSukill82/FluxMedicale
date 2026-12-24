@@ -57,6 +57,7 @@ import LiaisonPanel from '@/components/liaison/LiaisonPanel';
 import ReferentialImportPanel from '@/components/referential/ReferentialImportPanel';
 import ExternalServicesPanel from '@/components/gdpr/ExternalServicesPanel';
 import { validateEmail } from '@/components/utils/validators';
+import DoctorNumber from '../components/profile/DoctorNumber';
 import StatStrip from '../components/StatStrip';
 
 export default function Utilisateurs() {
@@ -69,7 +70,7 @@ export default function Utilisateurs() {
   const [editRole, setEditRole] = useState('');
   const [inviteForm, setInviteForm] = useState({
     email: "",
-    role: "user"
+    role: ROLES.EDITOR
   });
 
   const queryClient = useQueryClient();
@@ -108,21 +109,20 @@ export default function Utilisateurs() {
       queryClient.invalidateQueries({ queryKey: ['users'] });
       toast.success('Invitation envoyée avec succès');
       setShowInviteDialog(false);
-      setInviteForm({ email: '', role: 'user' });
+      setInviteForm({ email: '', role: ROLES.EDITOR });
     },
     onError: (err) => {
       toast.error("L'invitation n'a pas été envoyée", { description: plainError(err) });
     }
   });
 
-  // Vérification des permissions - seuls les admin (médecins) peuvent accéder
   if (currentUser && currentUser.role !== 'admin') {
     return (
       <div className="flex items-center justify-center h-64">
         <div className="text-center">
           <Shield className="w-16 h-16 mx-auto text-red-400 mb-4" />
           <h3 className="text-lg font-semibold text-foreground mb-2">Accès restreint</h3>
-          <p className="text-muted-foreground">Seuls les médecins peuvent gérer les utilisateurs.</p>
+          <p className="text-muted-foreground">Seul l'administrateur peut gérer les utilisateurs.</p>
         </div>
       </div>
     );
@@ -232,7 +232,7 @@ export default function Utilisateurs() {
           <div className="relative">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400 w-5 h-5" />
             <Input
-              placeholder="Rechercher par nom, email ou spécialité..."
+              placeholder="Rechercher par nom, e-mail ou spécialité"
               aria-label="Rechercher un utilisateur"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
@@ -394,16 +394,16 @@ export default function Utilisateurs() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="admin">
-                    <div className="flex items-center gap-2">
-                      <Crown className="w-4 h-4 text-red-600" />
-                      Administrateur : tous les accès
-                    </div>
-                  </SelectItem>
                   <SelectItem value="editor">
                     <div className="flex items-center gap-2">
                       <Pencil className="w-4 h-4 text-blue-600" />
                       Médecin : consultations, ordonnances, factures
+                    </div>
+                  </SelectItem>
+                  <SelectItem value="admin">
+                    <div className="flex items-center gap-2">
+                      <Crown className="w-4 h-4 text-red-600" />
+                      Administrateur : tous les accès
                     </div>
                   </SelectItem>
                   <SelectItem value="user">
@@ -480,11 +480,8 @@ export default function Utilisateurs() {
               </div>
             )}
 
-            <div className="p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
-              <p className="text-sm text-yellow-800">
-                Cette action modifiera immédiatement les permissions d'accès de l'utilisateur.
-              </p>
-            </div>
+            <p className="text-sm text-muted-foreground">Le nouveau rôle s'applique tout de suite.</p>
+            {[ROLES.ADMIN, ROLES.EDITOR].includes(selectedUser?.role) && <DoctorNumber key={selectedUser.id} user={selectedUser} />}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowEditDialog(false)}>

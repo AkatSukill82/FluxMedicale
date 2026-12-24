@@ -9,8 +9,8 @@ const born = (age) => format(addDays(addYears(today, -age), -40), 'yyyy-MM-dd');
 
 const OAK = { cabinet_id: 'oak', cabinet_membre: 'oui' };
 export const people = {
-  claire: { id: 'claire', email: 'claire.fontaine@example.be', full_name: 'Claire Fontaine', role: 'admin', numero_inami: '10000000001', ...OAK },
-  tom: { id: 'tom', email: 'tom.maes@example.be', full_name: 'Tom Maes', role: 'editor', numero_inami: '10000000002', ...OAK },
+  claire: { id: 'claire', email: 'claire.fontaine@example.be', full_name: 'Claire Fontaine', role: 'admin', numero_inami: '10000000001', specialite: 'Médecine Générale', ...OAK },
+  tom: { id: 'tom', email: 'tom.maes@example.be', full_name: 'Tom Maes', role: 'editor', numero_inami: '10000000002', specialite: 'Médecine Générale', ...OAK },
   sofia: { id: 'sofia', email: 'accueil@example.be', full_name: 'Sofia Rossi', role: 'user', ...OAK },
   lena: { id: 'lena', email: 'lena.vos@example.be', full_name: 'Lena Vos', role: 'editor', numero_inami: '10000000003' },
 };

@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRight, CircleAlert } from 'lucide-react';
 import { createPageUrl } from '@/utils';
+import StartNotice from '../profile/StartNotice';
 import { SERVICES } from './serviceGuide';
 import ServiceNotice from './ServiceNotice';
 import { useToFix } from './useToFix';
@@ -15,6 +16,7 @@ export default function HomeNotices() {
     // Hauteur nulle : ce qui arrive après le chargement ne déplace pas les boutons sous le doigt.
     <div className="h-0">
       <div className="space-y-3 pb-4 pt-4">
+        <StartNotice />
         {items.length > 0 && (
           <Link
             to={createPageUrl('Services')}

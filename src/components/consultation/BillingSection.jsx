@@ -13,12 +13,18 @@ import MemoCodeSelector from '../facturation/MemoCodeSelector';
 import PayconiqQR from '../facturation/PayconiqQR';
 import SituationChoices from '../facturation/SituationChoices';
 import { formatCents } from '../facturation/invoiceUtils';
-import { hasForbiddenSupplement, mustUseThirdParty, priceLine, rateFactors } from '../facturation/tarifs';
+import { useSpecialistRates } from '../facturation/specialistRates';
+import { hasForbiddenSupplement, priceLine, rateFactors, thirdPartyReason } from '../facturation/tarifs';
 import { usePatientStatus } from '../facturation/usePatientStatus';
 import { validateAllActs } from '../nomenclature/ActCompatibilityRules';
 import NomenSearch from '../nomenclature/NomenSearch';
 import { invoiceTotals, lineAmount } from './consultationPayload';
 import { billingLine, knownSituation } from './usualBilling';
+
+const THIRD_PARTY = {
+  bim: 'Patient BIM : pour une consultation, le tiers payant est obligatoire.',
+  distance: 'Consultation à distance : le tiers payant est obligatoire.',
+};
 
 export const PAYMENT_METHODS = [
   { value: 'CARD', label: 'Bancontact', icon: CreditCard },
@@ -86,7 +92,9 @@ export default function BillingSection({
   const remove = (id) => setCodes(codes.filter((c) => c.id !== id));
 
   // Le statut enregistré donne le tarif ; le choix du médecin, gardé avec les prestations, l'emporte.
-  const { status, isReady } = usePatientStatus(patient, { doctorInami: user?.numero_inami, date });
+  const { status, isReady: isStatusReady } = usePatientStatus(patient, { doctorInami: user?.numero_inami, date });
+  const { isReady: areRatesReady } = useSpecialistRates();
+  const isReady = isStatusReady && areRatesReady;
   const situation = services.find((c) => c.situation?.isManual)?.situation || knownSituation(status);
   const price = (line, forSituation = situation) => priceLine(line, forSituation, { date, birthDate: patient?.birthDate });
   useEffect(() => {
@@ -100,7 +108,7 @@ export default function BillingSection({
   if (services.some((c) => hasForbiddenSupplement(c, lineAmount(c, conventioned), date))) {
     notices.push('Patient BIM : aucun supplément n\'est permis au cabinet, même sans convention. Gardez le tarif officiel.');
   }
-  const thirdPartyMissing = type !== 'EFACT' && mustUseThirdParty(services);
+  const thirdPartyMissing = type !== 'EFACT' && thirdPartyReason(services);
   const balance = totals.total - totals.reimbursed;
 
   const current = services.map((c) => c.code);
@@ -161,7 +169,7 @@ export default function BillingSection({
             )}
             {thirdPartyMissing && (
               <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-secondary px-4 py-3 text-sm">
-                <span className="min-w-0 flex-1 basis-60">Patient BIM : pour une consultation, le tiers payant est obligatoire. Il vous paie {formatCents(balance)}, la mutuelle le reste.</span>
+                <span className="min-w-0 flex-1 basis-60">{THIRD_PARTY[thirdPartyMissing]} Le patient vous paie {formatCents(balance)}, la mutuelle le reste.</span>
                 <Button variant="outline" onClick={() => setType('EFACT')}>Appliquer</Button>
               </p>
             )}

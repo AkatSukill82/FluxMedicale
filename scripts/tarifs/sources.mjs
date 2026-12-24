@@ -13,7 +13,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 const BASE = 'https://www.inami.fgov.be/SiteCollectionDocuments';
-const TABLES = ['NOMEN_CODE_FEE_LIM_HIST', 'NOMEN_FEECODES_EXT', 'NOMEN_SUMMARY_LIM', 'NOMEN_ATTRIB_CODE_LIM'];
+const TABLES = ['NOMEN_CODE_FEE_LIM_HIST', 'NOMEN_FEECODES_EXT', 'NOMEN_SUMMARY_LIM', 'NOMEN_ATTRIB_CODE_LIM', 'NOMEN_ATTRIB_DET'];
 
 const latin1 = (file) => new TextDecoder('windows-1252').decode(readFileSync(file));
 

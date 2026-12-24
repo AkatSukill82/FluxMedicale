@@ -206,6 +206,7 @@ const identityHtml = (patient, name) => {
     ['Mutuelle', [patient.mutuelle, patient.numero_mutuelle].filter(Boolean).join(', ')],
     ['Intervention majorée (BIM)', patient.bim === undefined || patient.bim === null ? '' : `${yesNo(patient.bim)}${patient.bim_note_le ? `, noté le ${showDate(patient.bim_note_le)}` : ''}`],
     ['Dossier médical global au cabinet', yesNo(patient.dmg_au_cabinet)],
+    ['Dossier médical global chez un généraliste', yesNo(patient.dmg_generaliste)],
     ['Médecin traitant', patient.attending_physician],
     ['Groupe sanguin', patient.groupe_sanguin],
     ['Allergies notées', patient.allergies],

@@ -252,6 +252,25 @@
           ]
         }
       }
+    },    "dmg_generaliste": {
+      "type": "boolean",
+      "description": "DMG tenu par un généraliste, noté par un spécialiste",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            }
+          ]
+        }
+      }
     },
     "antecedents_medicaux": {
       "type": "string",

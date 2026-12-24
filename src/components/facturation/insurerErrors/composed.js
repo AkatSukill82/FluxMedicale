@@ -155,7 +155,7 @@ export function compose({ code, removed, fr }, twin) {
   if (reader) {
     parts.pourquoi += ` Ce code vise surtout ${reader}.`;
     if (!technical) {
-      parts.quoiFaire = 'Un médecin généraliste ne devrait pas le recevoir pour une consultation. Envoyez-le au support du logiciel.';
+      parts.quoiFaire = 'Un médecin ne devrait pas le recevoir pour une consultation au cabinet. Envoyez-le au support du logiciel.';
       parts.qui = 'L';
     }
   }

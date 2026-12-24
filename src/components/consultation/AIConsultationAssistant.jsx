@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { askAi } from '@/lib/ai';
+import { findSpecialty } from '../../data/specialites';
 import { describeAllergies, getDrugName, toDate } from '../prescriptions/drugSafety';
 
 const SCHEMA = {
@@ -31,14 +32,15 @@ const SECTIONS = [
 
 const SEXES = { male: 'homme', female: 'femme' };
 
-function buildPrompt({ patient, notes, currentData, vitals, safetyData }) {
+function buildPrompt({ patient, doctor, notes, currentData, vitals, safetyData }) {
   const birth = toDate(patient.birthDate);
+  const specialty = findSpecialty(doctor?.specialite);
   const { label: allergies } = describeAllergies({ ...safetyData, freeText: patient.allergies });
   const treatments = safetyData.dataUnavailable
     ? 'non lus'
     : safetyData.currentMeds.map(getDrugName).join(', ') || 'non renseignés';
 
-  return `Tu aides un médecin généraliste belge à relire ses notes de consultation. Il décide seul.
+  return `Tu aides un médecin belge${specialty ? ` (${specialty.label.toLowerCase()})` : ''} à relire ses notes de consultation. Il décide seul.
 
 Patient : ${birth ? `${differenceInYears(new Date(), birth)} ans` : 'âge non précisé'}, ${SEXES[patient.gender] || 'sexe non précisé'}
 Allergies : ${allergies}
@@ -71,7 +73,7 @@ Si les notes ne suffisent pas pour une rubrique, laisse-la vide.`;
  * @param {string} vitals  constantes notées, en texte
  * @param {object} safetyData  allergies et traitement en cours (usePrescriptionSafety)
  */
-export default function AIConsultationAssistant({ isOpen, onClose, patient, currentData, vitals, safetyData, onApply }) {
+export default function AIConsultationAssistant({ isOpen, onClose, patient, doctor, currentData, vitals, safetyData, onApply }) {
   const [notes, setNotes] = useState('');
   const [proposal, setProposal] = useState(null);
   const [applied, setApplied] = useState([]);
@@ -86,7 +88,7 @@ export default function AIConsultationAssistant({ isOpen, onClose, patient, curr
       setProposal(await askAi({
         purpose: 'relecture de consultation',
         patient,
-        prompt: buildPrompt({ patient, notes, currentData, vitals, safetyData }),
+        prompt: buildPrompt({ patient, doctor, notes, currentData, vitals, safetyData }),
         schema: SCHEMA,
       }));
     } catch (error) {

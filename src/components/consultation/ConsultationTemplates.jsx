@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { DEFAULT_CONSULTATION_TEMPLATES } from '@/components/consultation-templates/defaultTemplates';
+import { categoryOf, ownFirst } from '@/components/consultation-templates/order';
 
 const DEFAULT_TEMPLATES = DEFAULT_CONSULTATION_TEMPLATES;
 
@@ -26,6 +27,8 @@ export default function ConsultationTemplates({ isOpen, onClose, onSelectTemplat
   const [showEditor, setShowEditor] = useState(false);
   const [editingTemplate, setEditingTemplate] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
+
+  const { data: currentUser } = useQuery({ queryKey: ['currentUser'], queryFn: () => base44.auth.me() });
 
   // Charger les templates personnalisés depuis le user
   const { data: userTemplates = [], isLoading } = useQuery({
@@ -83,7 +86,7 @@ export default function ConsultationTemplates({ isOpen, onClose, onSelectTemplat
     t.category?.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  const categories = [...new Set(allTemplates.map(t => t.category).filter(Boolean))];
+  const categories = ownFirst(new Set(allTemplates.map(t => t.category).filter(Boolean)), currentUser?.specialite);
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -98,6 +101,7 @@ export default function ConsultationTemplates({ isOpen, onClose, onSelectTemplat
         {showEditor ? (
           <TemplateEditor
             template={editingTemplate}
+            category={categoryOf(currentUser?.specialite)}
             onSave={handleSaveTemplate}
             onCancel={() => {
               setShowEditor(false);
@@ -214,10 +218,10 @@ export default function ConsultationTemplates({ isOpen, onClose, onSelectTemplat
   );
 }
 
-function TemplateEditor({ template, onSave, onCancel }) {
+function TemplateEditor({ template, category = 'Général', onSave, onCancel }) {
   const [formData, setFormData] = useState({
     name: template?.name || '',
-    category: template?.category || 'Général',
+    category: template?.category || category,
     content: template?.content || {
       motif: '',
       anamnese: '',

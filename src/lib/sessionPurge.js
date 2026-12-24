@@ -27,6 +27,7 @@ const PRESERVED_KEYS = new Set([
   'offline_auto_sync',
   'fluxmed_eid_auto',
   'fluxmed_version_vue',
+  'fluxmed_debut_masque',
   'drug_favorites',
   'medical_app_backup_config',
 ]);

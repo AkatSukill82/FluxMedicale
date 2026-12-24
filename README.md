@@ -1,6 +1,6 @@
 # FluxMed
 
-Logiciel pour cabinets de médecine générale en Belgique : application React (Vite) sur Base44.
+Logiciel pour cabinets médicaux en Belgique, généralistes et spécialistes : application React (Vite) sur Base44.
 
 - `src/` : l'application et le site public (`src/site`)
 - `base44/entities/` : les données et leurs règles d'accès

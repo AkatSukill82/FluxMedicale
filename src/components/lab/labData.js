@@ -5,7 +5,7 @@
  * l'âge et le sexe. On ne compare une valeur qu'aux limites imprimées par le labo.
  */
 
-/** Analyses courantes en médecine générale : nom, unité la plus fréquente en Belgique, code LOINC. */
+/** Analyses courantes : nom, unité la plus fréquente en Belgique, code LOINC. */
 export const COMMON_ANALYSES = [
   ['Glycémie à jeun', 'mg/dL', '1558-6'], ['HbA1c', '%', '4548-4'],
   ['Cholestérol total', 'mg/dL', '2093-3'], ['Cholestérol LDL', 'mg/dL', '2089-1'], ['Cholestérol HDL', 'mg/dL', '2085-9'], ['Triglycérides', 'mg/dL', '2571-8'],

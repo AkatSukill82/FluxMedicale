@@ -27,6 +27,10 @@
         }
       }
     },
+    "accredite": {
+      "type": "boolean",
+      "description": "Médecin accrédité par l'INAMI : ses codes de consultation sont différents"
+    },
     "telephone_cabinet": {
       "type": "string",
       "description": "T\u00e9l\u00e9phone du cabinet"

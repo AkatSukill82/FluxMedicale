@@ -1,6 +1,8 @@
 import { addDays, differenceInYears, format, isValid, parseISO } from 'date-fns';
 import { fr } from 'date-fns/locale';
+import { formatInami } from '../../lib/inami.js';
 import { formatCents } from '../../lib/money.js';
+import { findSpecialty } from '../../data/specialites.js';
 
 /**
  * Les macros : des champs que chaque lettre remplit seule, avec les données du patient
@@ -49,10 +51,6 @@ const doctorName = (doctor) => {
   return !name || /^(dr|docteur)\b/i.test(name) ? name : `Dr ${name}`;
 };
 const iban = (value) => (value || '').replace(/\s/g, '').toUpperCase().replace(/(.{4})(?=.)/g, '$1 ');
-const inami = (value) => {
-  const digits = (value || '').replace(/\D/g, '');
-  return digits.length === 11 ? digits.replace(/^(\d)(\d{5})(\d{2})(\d{3})$/, '$1-$2-$3-$4') : value || '';
-};
 const niss = (value) => {
   const digits = (value || '').replace(/\D/g, '');
   return digits.length === 11 ? digits.replace(/^(\d{2})(\d{2})(\d{2})(\d{3})(\d{2})$/, '$1.$2.$3-$4.$5') : value || '';
@@ -79,10 +77,11 @@ export const MACROS = {
   'patient.email': { group: 'Patient', label: 'E-mail', value: (c) => (c.patient?.telecom || []).find((t) => t.system === 'email' && t.value)?.value || '' },
   'patient.mutuelle': { group: 'Patient', label: 'Mutuelle', value: (c) => c.patient?.mutuelle || '' },
   'patient.affiliation': { group: 'Patient', label: 'Numéro d’affiliation', value: (c) => c.patient?.numero_mutuelle || '' },
+  'patient.medecin_traitant': { group: 'Patient', label: 'Médecin traitant', hint: 'Le généraliste noté dans la fiche', value: (c) => c.patient?.attending_physician || '' },
 
   'medecin.nom': { group: 'Médecin', label: 'Nom du médecin', value: (c) => doctorName(c.doctor) },
-  'medecin.specialite': { group: 'Médecin', label: 'Spécialité', value: (c) => c.doctor?.specialite || '' },
-  'medecin.inami': { group: 'Médecin', label: 'Numéro INAMI', value: (c) => inami(c.doctor?.numero_inami) },
+  'medecin.specialite': { group: 'Médecin', label: 'Spécialité', value: (c) => findSpecialty(c.doctor?.specialite)?.label || c.doctor?.specialite || '' },
+  'medecin.inami': { group: 'Médecin', label: 'Numéro INAMI', value: (c) => formatInami(c.doctor?.numero_inami) },
   'medecin.adresse': { group: 'Médecin', label: 'Adresse du cabinet', value: (c) => (c.doctor?.adresse_cabinet || '').trim() },
   'medecin.ville': { group: 'Médecin', label: 'Commune du cabinet', hint: 'Pour « Namur, le 24 décembre 2026 »', value: (c) => townOf(c.doctor?.adresse_cabinet) },
   'medecin.telephone': { group: 'Médecin', label: 'Téléphone du cabinet', value: (c) => c.doctor?.telephone_cabinet || '' },
@@ -105,6 +104,13 @@ export const MACROS = {
   'dossier.problemes': { group: 'Dossier médical', label: 'Antécédents et problèmes', needs: 'medical', level: 'medical', value: (c) => lines(...(c.data?.problems || [])) },
   'dossier.traitements': { group: 'Dossier médical', label: 'Traitements en cours', needs: 'medical', level: 'medical', value: (c) => lines(...(c.data?.treatments || [])) },
   'dossier.allergies': { group: 'Dossier médical', label: 'Allergies', needs: 'medical', level: 'medical', value: (c) => c.data?.allergies || '' },
+
+  'consultation.date': { group: 'Dernière consultation', label: 'Date de la consultation', needs: 'consultation', level: 'medical', value: (c) => long(c.data?.consultation?.date_consultation) },
+  'consultation.motif': { group: 'Dernière consultation', label: 'Motif', needs: 'consultation', level: 'medical', value: (c) => c.data?.consultation?.motif || '' },
+  'consultation.anamnese': { group: 'Dernière consultation', label: 'Anamnèse', needs: 'consultation', level: 'medical', value: (c) => c.data?.consultation?.anamnese || '' },
+  'consultation.examen': { group: 'Dernière consultation', label: 'Examen', needs: 'consultation', level: 'medical', value: (c) => c.data?.consultation?.examen_clinique || '' },
+  'consultation.diagnostic': { group: 'Dernière consultation', label: 'Diagnostic', needs: 'consultation', level: 'medical', value: (c) => c.data?.consultation?.diagnostic || '' },
+  'consultation.traitement': { group: 'Dernière consultation', label: 'Traitement et suivi', needs: 'consultation', level: 'medical', value: (c) => c.data?.consultation?.prescriptions || '' },
 };
 
 export const OWN = 'perso.';
@@ -172,4 +178,4 @@ export const missingValues = (macros, letters) => macros
   .map(({ key, label }) => ({ key, label, letters: letters.filter(({ context }) => !valueOf(key, context)).map(({ id }) => id) }))
   .filter(({ letters: list }) => list.length);
 
-export { doctorName, fullName as patientFullName, iban as formatIban, inami as formatInami };
+export { doctorName, fullName as patientFullName, iban as formatIban, formatInami };

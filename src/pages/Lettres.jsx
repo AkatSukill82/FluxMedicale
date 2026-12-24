@@ -8,10 +8,11 @@ import { base44 } from '@/api/base44Client';
 import { ask } from '@/components/ask';
 import { PERMISSIONS, usePermissions } from '@/components/auth/RBACGuard';
 import { importWord } from '@/components/letters/importWord';
-import { modelOf, modelsFor } from '@/components/letters/models';
+import { modelOf, modelsFor, reportOf } from '@/components/letters/models';
 import { keepRecipients, keptRecipients } from '@/components/letters/recipients';
 import { useLetterList, useMyMacros, useSenders } from '@/components/letters/useLetters';
 import PageHeader from '@/components/PageHeader';
+import { vitalLines } from '@/components/measures/vitalLines';
 import { useOfflinePatients } from '@/components/offline/useOfflineData';
 import PatientPicker from '@/components/communication/PatientPicker';
 import { Button } from '@/components/ui/button';
@@ -138,8 +139,19 @@ function LettersHome({ user, rights, open }) {
   );
 }
 
+/** Une consultation terminée, écrite dans le rapport. Null si elle ne peut pas être lue par cette personne. */
+async function readReport(id, patientId) {
+  const [[consultation], vitals] = await Promise.all([
+    base44.entities.Consultation.filter({ id, patient_id: patientId }),
+    base44.entities.VitalSigns.filter({ consultation_id: id, patient_id: patientId }, '-measured_at', 1),
+  ]);
+  if (!consultation || consultation.statut === 'Brouillon') return null;
+  recordPatientAccess({ patientId, action: 'VIEW', resourceType: 'Consultation', resourceId: id });
+  return reportOf(consultation, vitals.flatMap(vitalLines).map(([label, value]) => `${label} : ${value}`).join('\n'));
+}
+
 /** Ce que l'adresse de la page demande d'ouvrir. */
-async function readSource({ lettre, copie, document, patient, modele }, { user, doctors, rights }) {
+async function readSource({ lettre, copie, document, patient, modele, consultation }, { user, doctors, rights }) {
   if (lettre || copie) {
     const [record] = await base44.entities.Letter.filter({ id: lettre || copie });
     if (!record) return null;
@@ -157,7 +169,10 @@ async function readSource({ lettre, copie, document, patient, modele }, { user, 
     };
   }
   const model = modelOf(modele);
-  if (patient && rights.records) return { kind: 'document', record: null, patientId: patient, title: model.title, html: model.html, settings: { medecin: doctors[0]?.id } };
+  if (patient && rights.records) {
+    const html = consultation && rights.medical ? await readReport(consultation, patient) : model.html;
+    return html && { kind: 'document', record: null, patientId: patient, title: model.title, html, settings: { medecin: doctors[0]?.id } };
+  }
   return { kind: 'letter', record: null, title: model.title, html: model.html, settings: {} };
 }
 
@@ -198,7 +213,7 @@ export default function Lettres() {
   const same = useRef(null);
   if (!user) return <Waiting />;
 
-  const wanted = Object.fromEntries(['lettre', 'copie', 'document', 'patient', 'modele'].map((name) => [name, params.get(name)]).filter(([, value]) => value));
+  const wanted = Object.fromEntries(['lettre', 'copie', 'document', 'patient', 'modele', 'consultation'].map((name) => [name, params.get(name)]).filter(([, value]) => value));
   const address = JSON.stringify(wanted);
   const rights = {
     medical: hasPermission(PERMISSIONS.VIEW_MEDICAL_DATA), billing: hasPermission(PERMISSIONS.VIEW_INVOICES), exports: hasPermission(PERMISSIONS.EXPORT_DATA),

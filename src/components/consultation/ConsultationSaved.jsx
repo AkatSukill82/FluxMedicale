@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { jsPDF } from 'jspdf';
 import { Link } from 'react-router-dom';
-import { CalendarPlus, CheckCircle, Loader2, Printer, Receipt, Wallet } from 'lucide-react';
+import { CalendarPlus, CheckCircle, FileText, Loader2, Printer, Receipt, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
@@ -10,6 +10,8 @@ import { recordPatientAccess } from '@/lib/auditLog';
 import { isSimulated } from '@/lib/integrationStatus';
 import { printHtml } from '@/lib/printHtml';
 import { createPageUrl } from '@/utils';
+import { isSpecialist } from '../../data/specialites';
+import { codesWithReport, reportPage } from '../letters/reportLink';
 import { formatDate } from '../prescriptions/drugSafety';
 import { NOT_SENT_MESSAGE } from '../prescriptions/prescriptionService';
 import { formatCents, isPatientPaid } from '../facturation/invoiceUtils';
@@ -41,7 +43,7 @@ async function buildPapers({ patient, doctor, prescription, certificate }) {
 /**
  * Fin de la consultation : ce qui a été créé, et les papiers à remettre.
  *
- * @param {object} result  { doctor, prescription, certificate, invoice, tasks, receipt }, où
+ * @param {object} result  { consultationId, doctor, prescription, certificate, invoice, tasks, receipt }, où
  *   `receipt` rassemble ce que receiptHtml demande en plus de la facture
  */
 export default function ConsultationSaved({ patient, result, onClose }) {
@@ -68,6 +70,7 @@ export default function ConsultationSaved({ patient, result, onClose }) {
       toast.error("Le paiement n'a pas été enregistré. Réessayez, ou notez-le dans Facturation.");
     },
   });
+  const reportCodes = codesWithReport(receipt.codes);
   const nextVisit = tasks.find((task) => task.task_type === 'SCHEDULE_APPOINTMENT');
   const papers = [prescription && "l'ordonnance", certificate && 'le certificat'].filter(Boolean).join(' et ');
 
@@ -123,6 +126,17 @@ export default function ConsultationSaved({ patient, result, onClose }) {
           </Button>
         )}
 
+        {(isSpecialist(doctor) || reportCodes.length > 0) && (
+          <div>
+            <Button asChild variant="outline" size="lg" className="w-full">
+              <Link to={createPageUrl(reportPage(patient.id, result.consultationId))}><FileText /> Écrire au médecin traitant</Link>
+            </Button>
+            <p className="mt-1.5 text-center text-sm text-muted-foreground">
+              {reportCodes.length > 0 && `Rapport obligatoire pour le code ${reportCodes.join(', ')}. `}
+              Déjà rempli avec cette consultation. Le patient peut refuser cet envoi.
+            </p>
+          </div>
+        )}
         {nextVisit && (
           <Button asChild variant="outline" size="lg" className="w-full">
             <Link to={createPageUrl(`Agenda?patient=${patient.id}&date=${nextVisit.due_date}`)}>

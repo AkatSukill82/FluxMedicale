@@ -1,3 +1,4 @@
+import { escapeHtml } from '../../lib/escapeHtml.js';
 import { MACROS } from './macros.js';
 
 const m = (key) => `<span data-macro="${key}" data-nom="${MACROS[key].label}">${MACROS[key].label}</span>`;
@@ -12,6 +13,16 @@ const HELLO = p(`${m('patient.appel')},`);
 const SIGNATURE = p() + p() + p(m('medecin.nom'));
 const OPENING = ADDRESS + p() + DATE;
 const subject = (text) => p(`<strong>${text}</strong>`);
+const CONCERNS = subject(`Concerne : ${m('patient.nom_complet')}, ${m('patient.ne')} le ${m('patient.naissance')}`);
+
+const SECTIONS = [['motif', 'Motif'], ['anamnese', 'Anamnèse'], ['constantes', 'Constantes'], ['examen', 'Examen'], ['diagnostic', 'Diagnostic'], ['traitement', 'Traitement et suivi']];
+/** Rapport d'un spécialiste. `parts` : le HTML de chaque rubrique ; une rubrique vide n'est pas écrite. */
+const report = (parts) => p(m('patient.medecin_traitant'), 'margin-left: 8.75cm') + p() + DATE + CONCERNS
+  + p('Cher confrère, chère consœur,')
+  + p(`J’ai reçu ${m('patient.nom_complet')} en consultation le ${parts.date}.`)
+  + SECTIONS.filter(([key]) => parts[key]).map(([key, title]) => p(`<strong>${title}</strong><br>${parts[key]}`)).join('')
+  + p('Je reste à votre disposition et vous prie d’agréer mes salutations confraternelles.')
+  + p() + p() + p(`${m('medecin.nom')}<br>${m('medecin.specialite')}`);
 
 /**
  * Lettres prêtes à compléter. `needs` : droits nécessaires pour ses macros.
@@ -58,13 +69,30 @@ export const MODELS = [
   {
     key: 'confrere', name: 'Lettre à un confrère', hint: 'Antécédents, traitements et allergies repris du dossier', title: 'Lettre à un confrère', needs: 'medical',
     html: p('Dr …<br>Service …<br>Adresse …', 'margin-left: 8.75cm') + p() + DATE
-      + subject(`Concerne : ${m('patient.nom_complet')}, ${m('patient.ne')} le ${m('patient.naissance')}`)
+      + CONCERNS
       + p('Cher confrère, chère consœur,')
       + p('Je vous adresse ce patient pour : …')
       + table([row(['Antécédents', m('dossier.problemes')]), row(['Traitements en cours', m('dossier.traitements')]), row(['Allergies', m('dossier.allergies')])])
       + p('Histoire et examen : …') + p('Je vous remercie de votre avis et vous prie d’agréer mes salutations confraternelles.') + SIGNATURE,
   },
+  {
+    key: 'rapport', name: 'Rapport au médecin traitant', hint: 'Rempli avec la dernière consultation du patient', title: 'Rapport au médecin traitant', needs: 'medical',
+    html: report(Object.fromEntries(['date', 'motif', 'anamnese', 'examen', 'diagnostic', 'traitement'].map((key) => [key, m(`consultation.${key}`)]))),
+  },
 ];
+
+const written = (text) => escapeHtml((text || '').trim()).replace(/\r?\n/g, '<br>');
+/**
+ * Le même rapport, avec le texte d'une consultation précise : le médecin peut le corriger avant de l'envoyer.
+ *
+ * @param {object} consultation
+ * @param {string} constantes  mesures de la consultation, une par ligne
+ */
+export const reportOf = (consultation, constantes = '') => report({
+  date: written(MACROS['consultation.date'].value({ data: { consultation } })),
+  motif: written(consultation.motif), anamnese: written(consultation.anamnese), constantes: written(constantes),
+  examen: written(consultation.examen_clinique), diagnostic: written(consultation.diagnostic), traitement: written(consultation.prescriptions),
+});
 
 export const modelOf = (key) => MODELS.find((model) => model.key === key) || MODELS[0];
 /** Modèles que cette personne peut remplir. */

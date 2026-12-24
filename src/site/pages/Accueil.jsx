@@ -109,7 +109,7 @@ export default function Accueil() {
               Le dossier du patient sous les yeux, pas dans les menus.
             </h1>
             <p className="mt-6 max-w-[46ch] text-lg leading-relaxed text-slate-700 sm:text-xl">
-              Dossier, agenda, ordonnances et factures d&apos;un cabinet de médecine générale belge,
+              Dossier, agenda, ordonnances et factures d&apos;un cabinet médical belge, pour généralistes et spécialistes,
               dessinés d&apos;abord pour la tablette.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">

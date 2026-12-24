@@ -8,6 +8,8 @@ import { ATTACH_ORDER, familyHome, isMember, keeperOf, NAMED_FIELDS, PATIENT_REC
  * Actions :
  *  - members        : collègues de l'appelant (nom, e-mail, rôle)
  *  - letterheads    : en-tête et numéro de compte des médecins du cabinet, pour écrire en leur nom
+ *  - set_inami      : enregistre le numéro INAMI d'un médecin. Il encode le sien une première
+ *                     fois ; ensuite seul l'administrateur le corrige, car il signe ses ordonnances
  *  - set_members    : administrateur, choisit les personnes du cabinet et confirme que les
  *                     patients sont informés du partage
  *  - attach         : administrateur, partage les fiches encodées avant ; à rappeler avec
@@ -84,6 +86,8 @@ async function moveFamilyLinks(db: any, query: Record<string, unknown>, upcoming
   }
 }
 
+const digitsOf = (value: unknown) => String(value ?? '').replace(/\D/g, '');
+
 const familyOf = (ids: string[]) => ({ $or: [{ patient_id: { $in: ids } }, { related_patient_id: { $in: ids } }] });
 
 type Person = { id: string; email: string; full_name?: string; role?: string; cabinet_id?: string; cabinet_membre?: string };
@@ -116,6 +120,32 @@ export default async function (req: Request): Promise<Response> {
         return Response.json({
           doctors: people.filter(isDoctor).map((person: Record<string, unknown>) => Object.fromEntries(LETTERHEAD.map((field) => [field, person[field] ?? '']))),
         });
+      }
+
+      case 'set_inami': {
+        if (!isDoctor(user)) return forbidden();
+        const targetId = String(body.user_id || user.id);
+        if (targetId !== user.id && user.role !== 'admin') return forbidden("Réservé à l'administrateur");
+        const digits = digitsOf(body.numero_inami);
+        if (!/^1\d{10}$/.test(digits)) return bad("Le numéro INAMI d'un médecin compte 11 chiffres et commence par 1.");
+
+        const users = await db.User.list('email', 1000);
+        const target = users.find((u: { id: string }) => u.id === targetId);
+        if (!target) return bad('Compte introuvable', 404);
+        const number = digits.replace(/^(\d)(\d{5})(\d{2})(\d{3})$/, '$1-$2-$3-$4');
+        const before = digitsOf(target.numero_inami);
+        if (before === digits) return Response.json({ numero_inami: number });
+        if (before && user.role !== 'admin') return forbidden("Votre numéro INAMI est déjà enregistré. Seul l'administrateur peut le corriger.");
+        // Les huit premiers chiffres désignent la personne, les trois derniers sa qualification.
+        const taken = users.some((u: { id: string; numero_inami?: string }) => u.id !== targetId && digitsOf(u.numero_inami).slice(0, 8) === digits.slice(0, 8));
+        if (taken) return bad("Ce numéro INAMI est déjà utilisé par un autre compte. Vérifiez-le, ou parlez-en à l'administrateur.", 409);
+
+        await db.User.update(targetId, { numero_inami: number });
+        await db.AuditLog.create({
+          user_email: user.email, action: 'INAMI_NUMBER_SET', target_entity: 'User', target_id: targetId,
+          details: JSON.stringify({ avant: before || null, apres: digits }), timestamp: new Date().toISOString(),
+        });
+        return Response.json({ numero_inami: number });
       }
 
       case 'set_members': {

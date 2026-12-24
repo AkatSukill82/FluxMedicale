@@ -11,6 +11,7 @@ import { base44 } from '@/api/base44Client';
 import { PERMISSIONS, usePermissions } from '@/components/auth/RBACGuard';
 import { isSimulated } from '@/lib/integrationStatus';
 import { getCollected } from './invoiceRules';
+import { loadSpecialistRates } from './specialistRates';
 import { insuranceAfterEdit } from './tarifs';
 
 export * from './invoiceRules';
@@ -203,6 +204,8 @@ export const createInvoiceLines = async (invoiceId, lines, date) => {
  */
 export const saveInvoiceWithLines = async ({ invoice, lines, previousLines = [], changes = {} }) => {
   const total = lines.reduce((sum, l) => sum + l.amount, 0);
+  // Sans les tarifs des spécialistes, leur part reste simplement au prorata.
+  if (invoice.insurance_contribution > 0) await loadSpecialistRates().catch(() => {});
   const officialInsurance = invoice.insurance_contribution > 0
     ? insuranceAfterEdit(
       resolveInvoiceLines(previousLines, invoice), lines, invoice.insurance_contribution,

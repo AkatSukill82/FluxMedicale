@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-  hasForbiddenSupplement, insuranceAfterEdit, mustUseThirdParty, patientStatus, priceLine, statusNote, withOfficialRates,
+  hasForbiddenSupplement, insuranceAfterEdit, patientStatus, priceLine, statusNote, thirdPartyReason, withOfficialRates,
 } from '../../src/components/facturation/tarifs.js';
 import { invoiceTotals, lineAmount } from '../../src/components/consultation/consultationPayload.js';
 import { validateAllActs } from '../../src/components/nomenclature/ActCompatibilityRules.js';
@@ -30,7 +30,7 @@ describe('statut du patient', () => {
 
   it("signale une vérification d'une autre année", () => {
     const noted = { bim: true, bim_note_le: '2026-06-01', dmg_au_cabinet: true };
-    assert.deepEqual(patientStatus({ patient: noted, date }), { preferential: true, hasDmg: true, checkedOn: '2026-06-01', isOld: false });
+    assert.deepEqual(patientStatus({ patient: noted, date }), { preferential: true, hasDmg: true, hasGpDmg: true, checkedOn: '2026-06-01', isOld: false });
     assert.equal(patientStatus({ patient: { bim: false, bim_note_le: '2026-06-01' }, insured, date }).preferential, false, 'le plus récent l\'emporte');
     assert.equal(patientStatus({ patient: { bim: false, bim_note_le: '2025-06-01' }, insured, date }).preferential, true);
     assert.equal(patientStatus({ patient: noted, date: '2027-01-04' }).isOld, true, 'à revérifier chaque année');
@@ -96,9 +96,9 @@ describe('prestation au tarif du patient', () => {
   });
 
   it('rappelle le tiers payant pour une consultation BIM, pas pour une visite', () => {
-    assert.equal(mustUseThirdParty([bim]), true);
-    assert.equal(mustUseThirdParty([priced('103132', { preferential: true })]), false);
-    assert.equal(mustUseThirdParty([priced('101032', { preferential: false })]), false);
+    assert.equal(thirdPartyReason([bim]), 'bim');
+    assert.equal(thirdPartyReason([priced('103132', { preferential: true })]), null);
+    assert.equal(thirdPartyReason([priced('101032', { preferential: false })]), null);
   });
 });
 
@@ -122,13 +122,13 @@ describe('nomenclature de la base', () => {
   });
 
   it('laisse un tarif plus récent de la base', () => {
-    const next = { id: 'n', code: '101032', honorarium: 2415, reimbursed: 1815, valid_from: '2027-01-01' };
-    assert.equal(find([next], '101032', '2027-01-02')[0].honorarium, 2415);
-    assert.equal(find([next], '101032', '2026-12-31')[0].honorarium, 2350);
+    const next = { id: 'n', code: '400374', honorarium: 2720, reimbursed: 2720, valid_from: '2027-01-01' };
+    assert.equal(find([next], '400374', '2027-01-02')[0].honorarium, 2720);
+    assert.equal(find([next], '400374', '2026-12-31')[0].honorarium, 2645);
     // Une date récente ne suffit pas : l'INAMI a déjà publié ce tarif de 2027.
     assert.equal(find([{ ...next, code: '145530' }], '145530', '2027-01-02')[0].honorarium, 3252);
-    const line2027 = priceLine({ ...line('101032'), ...next }, { preferential: true }, { date: '2027-01-02' });
-    assert.equal(line2027.honorarium, 2415);
+    const line2027 = priceLine({ ...line('400374'), ...next }, { preferential: true }, { date: '2027-01-02' });
+    assert.equal(line2027.honorarium, 2720);
     assert.match(line2027.rate_check, /pas de tarif BIM connu/);
   });
 });
