@@ -32,7 +32,8 @@ export default function Confidentialite() {
         <section className="max-w-3xl">
           <Titre>Ce que ce site enregistre</Titre>
           <p className="mt-4">
-            Le site n&apos;a ni formulaire, ni compte à créer, ni mesure d&apos;audience. Comme pour tout site, l&apos;hébergeur
+            Le site n&apos;a ni formulaire, ni compte à créer, ni mesure d&apos;audience. Le questionnaire que le patient
+            remplit au cabinet est une page à part, qui dit elle-même à quoi servent les réponses. Comme pour tout site, l&apos;hébergeur
             reçoit votre adresse IP, la date et la page demandée, pour faire fonctionner le site et le protéger
             (intérêt légitime, article 6, § 1, f du RGPD). Durée de conservation : à confirmer avec l&apos;hébergeur.
           </p>

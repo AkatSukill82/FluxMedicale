@@ -1,7 +1,8 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { isEntryPage } from '@/connexion/paths'
-import { appParams, frameContext } from '@/lib/app-params'
+import { appParams, frameContext, storedToken } from '@/lib/app-params'
+import { isQuestionnairePage } from '@/questionnaire/path'
 import { sitePageOf } from '@/site/paths'
 import '@/index.css'
 
@@ -16,10 +17,23 @@ const onSite = window.location.pathname === '/'
   ? !appParams.token && frameContext !== 'editeur'
   : Boolean(sitePageOf(window.location.pathname));
 
+const onQuestionnaire = isQuestionnairePage(window.location.pathname);
+
 const loadRoot = () => {
   if (onSite) return import('@/site/Site');
+  if (onQuestionnaire) return import('@/questionnaire/Questionnaire');
   return isEntryPage(window.location.pathname) ? import('@/connexion/Connexion') : import('@/App');
 };
+
+/**
+ * « Précédent » peut rendre une page telle qu'elle était à l'écran : un dossier alors que la
+ * session est fermée, ou les réponses du patient d'avant. Elle est alors rechargée.
+ */
+window.addEventListener('pageshow', (event) => {
+  if (!event.persisted || (!onQuestionnaire && storedToken() === appParams.token)) return;
+  document.body.hidden = true;
+  window.location.reload();
+});
 
 /** Affichée dans la page d'un tiers, l'application lui livrerait des clics et des données. */
 const FrameRefusal = () => (

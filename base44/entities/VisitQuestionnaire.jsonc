@@ -1,0 +1,184 @@
+{
+  "name": "VisitQuestionnaire",
+  "type": "object",
+  "properties": {
+    "patient_id": {
+      "type": "string",
+      "description": "ID du patient",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "avant_visite",
+        "premiere_visite",
+        "sport"
+      ],
+      "description": "Questionnaire choisi par le cabinet"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "en_attente",
+        "rempli",
+        "annule"
+      ],
+      "description": "En attente du patient, rempli par lui, ou annulé par le cabinet"
+    },
+    "language": {
+      "type": "string",
+      "enum": [
+        "fr",
+        "nl",
+        "en"
+      ],
+      "description": "Langue choisie par le patient"
+    },
+    "answers": {
+      "type": "array",
+      "description": "Réponses déclarées par le patient, à vérifier. Texte simple.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Question, voir src/data/questionnaires.js"
+          },
+          "value": {
+            "type": "string",
+            "description": "Texte libre, ou choix proposé"
+          }
+        }
+      }
+    },
+    "submitted_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Envoi par le patient"
+    },
+    "opened_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Première ouverture avec le bon code et la bonne date de naissance"
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Fin de validité du code"
+    },
+    "code_hash": {
+      "type": "string",
+      "description": "Empreinte du code donné au patient, vidée après usage. Jamais lisible depuis l'application.",
+      "rls": {
+        "read": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        },
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
+    },
+    "attempts": {
+      "type": "number",
+      "description": "Dates de naissance fausses à la suite. À cinq, le code est bloqué."
+    },
+    "submission_ref": {
+      "type": "string",
+      "description": "Référence posée par la page du patient, pour ne pas enregistrer deux fois le même envoi",
+      "rls": {
+        "read": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        },
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
+    },
+    "cabinet_id": {
+      "type": "string",
+      "description": "Cabinet qui partage la fiche, ou identifiant du médecin qui travaille seul. Vide : le patient refuse le partage.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
+    }
+  },
+  "required": [
+    "patient_id",
+    "kind",
+    "status",
+    "expires_at"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.cabinet_membre": "oui"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            },
+            {
+              "data.cabinet_id": "{{user.data.cabinet_id}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            },
+            {
+              "data.cabinet_id": "{{user.id}}"
+            }
+          ]
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "systeme"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

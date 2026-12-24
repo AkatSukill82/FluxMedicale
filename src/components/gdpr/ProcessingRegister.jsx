@@ -87,6 +87,14 @@ const STARTERS = [
     data_subjects: ['Patients'],
   },
   {
+    name: 'Questionnaire avant la visite',
+    purpose: "Préparer la visite avec ce que le patient déclare lui-même, sur une tablette du cabinet. Aucun tri, aucun score",
+    legal_basis: 'RGPD, art. 6.1.c et 9.2.h',
+    data_categories: ['Motif, antécédents, médicaments, allergies, habitudes et maladies dans la famille, selon le questionnaire', 'Personne à prévenir', "Date de naissance, pour vérifier que c'est le bon patient", 'Le secrétariat voit seulement si le questionnaire est rempli'],
+    data_subjects: ['Patients', 'Proches des patients'],
+    retention: "Réponses : avec le dossier. Questionnaire jamais rempli : effacé peu après la fin du code. Rien n'est gardé dans la tablette",
+  },
+  {
     name: 'Messagerie interne',
     purpose: "Échanger des informations entre les membres du cabinet",
     data_categories: ['Messages et pièces jointes, avec parfois des données de santé'],

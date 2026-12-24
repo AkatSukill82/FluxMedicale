@@ -25,6 +25,8 @@ import RecurringSlotManager from '../components/agenda/RecurringSlotManager';
 import UnavailabilityManager from '../components/agenda/UnavailabilityManager';
 import WaitingRoom from '../components/agenda/WaitingRoom';
 import { usePractice } from '../components/cabinet/usePractice';
+import QuestionnaireDialog from '../components/questionnaire/QuestionnaireDialog';
+import { useQuestionnaireStatus } from '../components/questionnaire/useQuestionnaires';
 import {
   decrireConflits, dureeRdv, enAttente, genererCreneaux, getRdvPatientName, heureEnMinutes, minutesEnHeure, parseLocalDate, trouverConflits,
 } from '../components/agenda/agendaUtils';
@@ -71,6 +73,7 @@ export default function Agenda() {
   const vue = isPhone ? 'jour' : vueChoisie;
   const [formulaire, setFormulaire] = useState(null); // { rdv } à modifier, ou { creneau } à créer
   const [enDeplacement, setEnDeplacement] = useState(null);
+  const [questionnairePour, setQuestionnairePour] = useState(null); // { id, name } du patient
   // Clé de PANNEAUX, 'video' ou 'google'. Le lien de « À régler » ouvre les rappels.
   const [panneau, setPanneau] = useState(() => (searchParams.get('vue') === 'rappels' ? 'rappels' : null));
   const [filterPraticien, setFilterPraticien] = useState('all');
@@ -223,6 +226,11 @@ export default function Agenda() {
     [agendaData, filterPraticien],
   );
 
+  const aujourdhui = format(new Date(), 'yyyy-MM-dd');
+  const { data: questionnaires = {} } = useQuestionnaireStatus(
+    rendezVous.filter((rdv) => rdv.date === aujourdhui && rdv.patient_id).map((rdv) => rdv.patient_id), { enabled: isOnline },
+  );
+
   const cleJour = format(currentDate, 'yyyy-MM-dd');
   const semaine = useMemo(() => {
     const lundi = startOfWeek(parseLocalDate(cleJour), { weekStartsOn: 1 });
@@ -293,7 +301,7 @@ export default function Agenda() {
         </DropdownMenu>
       </div>
 
-      <WaitingRoom rendezVous={rendezVous} patients={agendaData?.patients} canConsult={canConsult} />
+      <WaitingRoom rendezVous={rendezVous} patients={agendaData?.patients} canConsult={canConsult} questionnaires={questionnaires} />
 
       {isPhone && (
         <div className="grid shrink-0 grid-cols-7" role="group" aria-label="Jour affiché">
@@ -336,10 +344,11 @@ export default function Agenda() {
         ) : (
           <AgendaGrid
             jours={jours} rendezVous={rendezVous} patients={agendaData.patients} slots={slots}
-            enDeplacement={enDeplacement} canConsult={canConsult}
+            enDeplacement={enDeplacement} canConsult={canConsult} questionnaires={questionnaires}
             onPick={(date, time) => setFormulaire({ creneau: { date, time } })} onMove={deplacer}
             onSelectDay={(jour) => { setCurrentDate(jour); choisirVue('jour'); }}
             onEdit={(rdv) => setFormulaire({ rdv })} onCancel={annuler} onRestore={retablir} onArrival={noterArrivee} onStartMove={setEnDeplacement}
+            onQuestionnaire={(rdv) => setQuestionnairePour({ id: rdv.patient_id, name: getRdvPatientName(rdv, agendaData.patients) })}
           />
         )}
       </div>
@@ -374,6 +383,7 @@ export default function Agenda() {
           </DialogContent>
         </Dialog>
       )}
+      {questionnairePour && <QuestionnaireDialog patient={questionnairePour} onClose={() => setQuestionnairePour(null)} />}
       {panneau === 'video' && <TeleconsultationScheduler isOpen onClose={() => setPanneau(null)} />}
       {panneau === 'google' && <GoogleCalendarSync isOpen onClose={() => setPanneau(null)} />}
     </div>

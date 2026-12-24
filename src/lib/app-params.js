@@ -89,6 +89,9 @@ const takeFromUrl = (names) => {
   return values;
 };
 
+/** Jeton gardé dans ce navigateur en ce moment : un autre onglet a pu ouvrir ou fermer la session. */
+export const storedToken = () => read(localStorage, 'base44_access_token') || read(localStorage, 'token');
+
 /**
  * À appeler juste avant de partir vers la page de connexion. Le chemin demandé
  * reste dans cet onglet : il peut contenir l'identifiant d'un patient et n'a pas

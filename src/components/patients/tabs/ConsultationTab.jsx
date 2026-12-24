@@ -9,6 +9,7 @@ import { useI18n } from '../../i18n/i18nContext';
 import ConsultationDetail from '../ConsultationDetail';
 import MedicalSummary from '../MedicalSummary';
 import PatientTasks from '../PatientTasks';
+import QuestionnaireList from '../../questionnaire/QuestionnaireList';
 import { usePractice } from '../../cabinet/usePractice';
 import { getDoctorLabel } from '../../prescriptions/prescriptionService';
 import { useOfflineConsultations } from '../../offline/useOfflineData';
@@ -104,6 +105,7 @@ export default function ConsultationTab({ patient, safetyData, currentUser, onOp
             Voir les {consultations.length} consultations
           </Button>
         )}
+        <QuestionnaireList patientId={patient.id} />
       </section>
 
     </div>

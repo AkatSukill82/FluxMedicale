@@ -3,6 +3,7 @@ import { serverError } from '../../shared/auth.ts';
 import { markRemindersDone } from '../../shared/automation.ts';
 import { addDays, brusselsDate, daysBetween } from '../../shared/brussels.ts';
 import { canOpenPatient, canOpenRecord } from '../../shared/practice.ts';
+import { purgeQuestionnaires } from '../../shared/questionnaires.ts';
 import { completeOldRecords } from '../../shared/reprise.ts';
 
 // Génère les notifications automatiques : rappels RDV, prescriptions à
@@ -26,6 +27,7 @@ export default async function (req) {
       console.error('Anciens enregistrements non complétés :', e?.message);
       return 0;
     });
+    await purgeQuestionnaires(db).catch((e) => console.error('Questionnaires expirés non effacés :', e?.message));
     // Dates du cabinet : à 0 h 30 en Belgique, le serveur UTC est encore la veille.
     const todayStr = brusselsDate();
     const tomorrowStr = addDays(todayStr, 1);

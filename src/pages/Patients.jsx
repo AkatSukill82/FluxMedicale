@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { ask } from '@/components/ask';
 import {
-  ArrowLeft, ChevronDown, CreditCard, Ellipsis, FileText, Pencil, Pill, Plus, Search, Syringe, UserPlus,
+  ArrowLeft, ChevronDown, ClipboardList, CreditCard, Ellipsis, FileText, Pencil, Pill, Plus, Search, Syringe, UserPlus,
 } from 'lucide-react';
 import { differenceInYears } from 'date-fns';
 import { useI18n } from '../components/i18n/i18nContext';
@@ -57,6 +57,7 @@ import RecallList from '../components/recalls/RecallList';
 import { useRecalls } from '../components/recalls/useRecalls';
 import MedicalDocumentGenerator from '../components/documents/MedicalDocumentGenerator';
 import NewPatientDialog from '../components/patients/NewPatientDialog';
+import QuestionnaireDialog from '../components/questionnaire/QuestionnaireDialog';
 import LabResultsManager from '@/components/lab/LabResultsManager';
 import FollowUpDashboard from '@/components/followup/FollowUpDashboard';
 
@@ -147,6 +148,7 @@ export default function Patients() {
   const [showSumehrEditor, setShowSumehrEditor] = useState(false);
   const [showDocumentGenerator, setShowDocumentGenerator] = useState(false);
   const [showNewPatientDialog, setShowNewPatientDialog] = useState(false);
+  const [showQuestionnaire, setShowQuestionnaire] = useState(false);
   const [addAllergy, setAddAllergy] = useState(false);
   const [editIdentity, setEditIdentity] = useState(false);
   const endEditRequest = useCallback(() => setEditIdentity(false), []);
@@ -169,6 +171,7 @@ export default function Patients() {
     setShowQuickVaccination(false);
     setShowDocumentGenerator(false);
     setShowSumehrEditor(false);
+    setShowQuestionnaire(false);
     setAddAllergy(false);
     setEditIdentity(false);
     setConsultation(null);
@@ -178,6 +181,7 @@ export default function Patients() {
   const canPrescribe = permissions.hasPermission(PERMISSIONS.CREATE_PRESCRIPTIONS);
   const canEditMedical = permissions.hasPermission(PERMISSIONS.EDIT_MEDICAL_DATA);
   const canConsult = permissions.hasPermission(PERMISSIONS.CREATE_CONSULTATIONS);
+  const canPrepareVisit = permissions.hasPermission(PERMISSIONS.CREATE_APPOINTMENTS);
   const canCreatePatient = permissions.hasPermission(PERMISSIONS.CREATE_PATIENTS);
   const canEditPatient = permissions.hasPermission(PERMISSIONS.EDIT_PATIENTS);
   const canSeeMedical = permissions.hasPermission(PERMISSIONS.VIEW_MEDICAL_DATA);
@@ -592,13 +596,14 @@ export default function Patients() {
               <Button size="lg" variant="outline" className="max-sm:flex-1 max-sm:px-3" onClick={() => setShowQuickPrescription(true)}><Pill /> Ordonnance</Button>
             )}
             {canSeeMedical && <Button size="lg" variant="outline" className="max-sm:flex-1 max-sm:px-3" onClick={() => setShowDocumentGenerator(true)}><FileText /> Document</Button>}
-            {(canBill || canEditMedical) && (
+            {(canBill || canEditMedical || canPrepareVisit) && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button size="lg" variant="outline" className="px-3" aria-label="Autres actions"><Ellipsis /></Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   {canEditMedical && <DropdownMenuItem onSelect={() => setShowQuickVaccination(true)}><Syringe /> Vaccin</DropdownMenuItem>}
+                  {canPrepareVisit && <DropdownMenuItem onSelect={() => setShowQuestionnaire(true)}><ClipboardList /> Questionnaire avant la visite</DropdownMenuItem>}
                   {canBill && <DropdownMenuItem onSelect={() => setShowQuickBilling(true)}><CreditCard /> Attestation sans consultation</DropdownMenuItem>}
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -676,6 +681,8 @@ export default function Patients() {
           onClose={() => setShowSumehrEditor(false)}
         />
       )}
+
+      {showQuestionnaire && <QuestionnaireDialog patient={{ id: patient.id, name: fullName }} onClose={() => setShowQuestionnaire(false)} />}
 
       {showDocumentGenerator && (
         <MedicalDocumentGenerator
