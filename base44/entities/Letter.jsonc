@@ -1,0 +1,121 @@
+{
+  "name": "Letter",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "description": "Nom de la lettre. Une lettre au sujet d'un patient est un Document, dans son dossier"
+    },
+    "content_html": {
+      "type": "string",
+      "description": "Texte, avec les macros à remplir pour chaque destinataire. Aucun patient n'y est enregistré"
+    },
+    "settings": {
+      "type": "object",
+      "description": "Mise en page : margins, landscape, header, footer (src/components/letters/letterStyle.js)"
+    },
+    "is_shared": {
+      "type": "boolean",
+      "default": false,
+      "description": "Les collègues du cabinet peuvent la lire et la recopier"
+    },
+    "creation_ref": {
+      "type": "string",
+      "description": "Référence unique posée à la création, pour ne pas créer deux fois après une coupure"
+    },
+    "cabinet_id": {
+      "type": "string",
+      "description": "Cabinet de l'auteur, ou identifiant de l'auteur qui travaille seul",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
+    }
+  },
+  "required": [
+    "title"
+  ],
+  "rls": {
+    "create": {
+      "$and": [
+        {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user"
+              }
+            }
+          ]
+        },
+        {
+          "$or": [
+            {
+              "data.cabinet_id": "{{user.data.cabinet_id}}"
+            },
+            {
+              "data.cabinet_id": "{{user.id}}"
+            }
+          ]
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "created_by": "{{user.email}}"
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.cabinet_membre": "oui"
+              }
+            },
+            {
+              "data.is_shared": true
+            },
+            {
+              "data.cabinet_id": "{{user.data.cabinet_id}}"
+            }
+          ]
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "created_by": "{{user.email}}"
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "created_by": "{{user.email}}"
+        }
+      ]
+    }
+  }
+}

@@ -425,7 +425,7 @@ const isOwn = (patient, user) => (!!patient.created_by && patient.created_by ===
  * Ceux de son cabinet. L'administrateur lit tous les dossiers de l'app : ni les autres cabinets,
  * ni les patients qui refusent le partage n'entrent dans son analyse.
  */
-const isPractice = (patient, user) => isOwn(patient, user)
+export const isInPractice = (patient, user) => isOwn(patient, user)
   || (isPrivatePatient(patient) ? keeperOf(patient) === user.id
     : [user.id, isMember(user) && user.cabinet_id].includes(patient.cabinet_id));
 
@@ -444,7 +444,7 @@ export function runAnalysis(analysis, patients, index, { user = {}, doctors, at 
   let population = [];
   patients.forEach((patient) => {
     if (patient.statut === 'Décédé') return;
-    if (!isPractice(patient, user)) { left.elsewhere += 1; return; }
+    if (!isInPractice(patient, user)) { left.elsewhere += 1; return; }
     if (analysis.scope === 'mine' && !isOwn(patient, user)) {
       if (doctors && !doctors.includes(patient.created_by)) left.noDoctor += 1;
       return;

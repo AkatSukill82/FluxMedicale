@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -30,13 +31,18 @@ import DocumentScanner from '../../documents/DocumentScanner';
 import { fileOf, openPatientFile } from '../../documents/fileAddress';
 import { usePermissions, PERMISSIONS } from '../../auth/RBACGuard';
 import { recordPatientAccess } from '@/lib/auditLog';
+import { createPageUrl } from '@/utils';
 
 const safeFormat = (value, pattern, options) => {
   const date = value ? new Date(value) : null;
   return date && !isNaN(date.getTime()) ? format(date, pattern, options) : '';
 };
 
+/** Lettre écrite dans la page Lettres : elle s'y rouvre, avec sa mise en page. */
+const isLetter = (doc) => doc.type === 'LETTER' && (doc.tags || []).includes('lettre');
+
 export default function DocumentsTab({ patient }) {
+  const navigate = useNavigate();
   const { t, locale } = useI18n();
   const dateLocale = locale === 'nl' ? nl : locale === 'en' ? enUS : fr;
   const [showTemplateSelector, setShowTemplateSelector] = useState(false);
@@ -154,7 +160,10 @@ export default function DocumentsTab({ patient }) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-semibold">{t('docs.generatedDocs')}</h2>
           {canEdit && (
-            <Button size="sm" onClick={() => setShowTemplateSelector(true)}><Plus /> {t('docs.newDocument')}</Button>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="outline" onClick={() => setShowTemplateSelector(true)}>{t('docs.newDocument')}</Button>
+              <Button size="sm" onClick={() => navigate(createPageUrl(`Lettres?patient=${patient.id}&modele=simple`))}><Plus /> Écrire une lettre</Button>
+            </div>
           )}
         </div>
 
@@ -235,6 +244,7 @@ export default function DocumentsTab({ patient }) {
                         variant="outline" 
                         size="sm"
                         onClick={() => {
+                          if (isLetter(doc)) { navigate(createPageUrl(`Lettres?document=${doc.id}&patient=${patient.id}`)); return; }
                           setSelectedTemplate(doc);
                           setShowEditor(true);
                           recordPatientAccess({ patientId: patient.id, action: 'VIEW', resourceType: 'Document', resourceId: doc.id });

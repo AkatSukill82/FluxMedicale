@@ -113,6 +113,8 @@ test('le fichier du comptable, sans les noms puis avec', async (t) => {
 
   const journal = server.tables.AuditLog.filter(({ action }) => action === 'EXPORT_COMPTABLE').map(({ details }) => JSON.parse(details)).sort((a, b) => a.factures - b.factures);
   assert.deepEqual(journal.map(({ factures, noms }) => [factures, noms]), [[3, false], [4, true]]);
+  const traces = server.tables.AuditLog.filter(({ action }) => action === 'EXPORT_COMPTABLE_NOMS');
+  assert.ok(traces.length > 0 && traces.every(({ access_action }) => access_action === 'EXPORT'), 'avec les noms, une trace dans chaque dossier');
   assert.deepEqual(server.tables.AccountingExportLog.map((log) => [log.export_type, log.invoice_count, log.total_amount]).sort((a, b) => a[1] - b[1]), [['EXCEL', 3, 10711], ['EXCEL', 4, 14711]]);
   assert.deepEqual([...problems, ...serverProblems()], []);
 });

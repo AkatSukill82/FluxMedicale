@@ -7,6 +7,7 @@ import { ATTACH_ORDER, isMember, keeperOf, NAMED_FIELDS, PATIENT_ENTITIES, pract
  *
  * Actions :
  *  - members        : collègues de l'appelant (nom, e-mail, rôle)
+ *  - letterheads    : en-tête et numéro de compte des médecins du cabinet, pour écrire en leur nom
  *  - set_members    : administrateur, choisit les personnes du cabinet et confirme que les
  *                     patients sont informés du partage
  *  - attach         : administrateur, partage les fiches encodées avant ; à rappeler avec
@@ -17,6 +18,9 @@ import { ATTACH_ORDER, isMember, keeperOf, NAMED_FIELDS, PATIENT_ENTITIES, pract
 
 const BATCH_MS = 15_000; // un appel reste bien sous la limite de durée d'une fonction
 const PAGE = 5000;
+
+/** Ce qui figure sur le papier à lettres d'un médecin, et rien d'autre de son compte. */
+const LETTERHEAD = ['id', 'full_name', 'email', 'specialite', 'numero_inami', 'adresse_cabinet', 'telephone_cabinet', 'site_web', 'iban', 'bic', 'logo_url'];
 
 const bad = (error: string, status = 400) => Response.json({ error }, { status });
 
@@ -64,6 +68,14 @@ export default async function (req: Request): Promise<Response> {
         const colleagues = await db.User.filter({ cabinet_id: user.cabinet_id, cabinet_membre: 'oui' }, 'full_name', 200);
         return Response.json({
           members: colleagues.map(({ id, email, full_name, role }: Record<string, string>) => ({ id, email, full_name, role })),
+        });
+      }
+
+      case 'letterheads': {
+        if (!isMember(user)) return Response.json({ doctors: [] });
+        const people = await db.User.filter({ cabinet_id: user.cabinet_id, cabinet_membre: 'oui' }, 'full_name', 200);
+        return Response.json({
+          doctors: people.filter(isDoctor).map((person: Record<string, unknown>) => Object.fromEntries(LETTERHEAD.map((field) => [field, person[field] ?? '']))),
         });
       }
 

@@ -54,6 +54,7 @@ import Documentation from './pages/Documentation';
 import Facturation from './pages/Facturation';
 import Garde from './pages/Garde';
 import Inbox from './pages/Inbox';
+import Lettres from './pages/Lettres';
 import Nouveautes from './pages/Nouveautes';
 import Patients from './pages/Patients';
 import Prescriptions from './pages/Prescriptions';
@@ -74,6 +75,7 @@ export const PAGES = {
     "Facturation": Facturation,
     "Garde": Garde,
     "Inbox": Inbox,
+    "Lettres": Lettres,
     "Nouveautes": Nouveautes,
     "Patients": Patients,
     "Prescriptions": Prescriptions,

@@ -381,3 +381,28 @@ test('une sauvegarde restaurée rend chaque dossier à son médecin, sans rouvri
   assert.deepEqual([await s.see(ben, 'Patient'), (await s.see(ben, 'Allergy')).length], [[own.id], 1]);
   assert.deepEqual(await s.see(anne, 'Patient'), [own.id, refusedOne.id].sort());
 });
+
+test('une lettre reste à son auteur tant qu’il ne la partage pas', async () => {
+  const letters = [by(anne, 'mine', { title: 'Brouillon', cabinet_id: 'oak' }), by(anne, 'team', { title: 'Fermeture', cabinet_id: 'oak', is_shared: true }), by(solo, 'alone', { title: 'Seul', cabinet_id: 'solo', is_shared: true })];
+  const { database } = setUp({ User: PEOPLE, Letter: letters });
+  assert.deepEqual(await ids(database, anne, 'Letter'), ['mine', 'team']);
+  for (const colleague of [ben, desk]) assert.deepEqual(await ids(database, colleague, 'Letter'), ['team'], colleague.id);
+  for (const outsider of [admin, elm, leaver, deskSolo]) assert.deepEqual(await ids(database, outsider, 'Letter'), [], outsider.id);
+  await refused(database.entity('Letter', ben).update('team', { title: 'Changée' }));
+  await refused(database.entity('Letter', ben).delete('team'));
+  await refused(database.entity('Letter', elm).create({ title: 'Ailleurs', cabinet_id: 'oak' }));
+  await database.entity('Letter', desk).create({ title: 'Accueil', cabinet_id: 'oak' });
+});
+
+test('l’en-tête des médecins : au cabinet seulement, et rien d’autre de leur compte', async () => {
+  const secrets = { iban: 'BE68539007547034', telephone_cabinet: '081 00 00 00', mfa_secret: 'x', google_calendar_id: 'x' };
+  const people = PEOPLE.map((p) => (p.id === 'anne' ? { ...p, ...secrets } : p));
+  setUp({ User: people }, desk);
+  const { data } = await call('cabinet', { action: 'letterheads' });
+  assert.deepEqual(data.doctors.map((d) => d.id).sort(), ['anne', 'ben']);
+  const card = data.doctors.find((d) => d.id === 'anne');
+  assert.equal(card.iban, secrets.iban);
+  assert.deepEqual(Object.keys(card).sort(), ['adresse_cabinet', 'bic', 'email', 'full_name', 'iban', 'id', 'logo_url', 'numero_inami', 'site_web', 'specialite', 'telephone_cabinet']);
+  setUp({ User: people }, solo);
+  assert.deepEqual((await call('cabinet', { action: 'letterheads' })).data.doctors, []);
+});

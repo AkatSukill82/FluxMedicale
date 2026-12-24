@@ -118,6 +118,13 @@
       },
       "description": "Analyses de patients enregistrees : criteres seulement, aucun patient (src/components/analysis/criteria.js)"
     },
+    "mes_macros": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "description": "Textes prets a placer dans une lettre : id, name, text. Sans texte, la reponse est demandee a l'impression (src/components/letters/macros.js)"
+    },
     "is_conventionne": {
       "type": "boolean",
       "default": true,

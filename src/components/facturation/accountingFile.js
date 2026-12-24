@@ -256,6 +256,9 @@ export function buildAccounting({ invoices, payments, thirdParty = [], period, d
   };
 }
 
+/** Patients présents dans le fichier, chacun une fois. */
+export const accountingPatients = ({ bills, cancellations, receipts, thirdParty }) => [...new Set([bills, cancellations, receipts, thirdParty].flat().map(({ patient }) => patient))];
+
 // --- Feuilles ---------------------------------------------------------------
 
 const TYPE_LABELS = { EFACT: 'Tiers payant', EATTEST: 'Attestation', PAPER: 'Attestation papier', STANDARD: 'Facture' };

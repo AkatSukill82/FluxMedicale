@@ -12,12 +12,12 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { recordAudit } from '@/lib/auditLog';
+import { recordAudit, recordPatientsExport } from '@/lib/auditLog';
 import { formatCents } from '@/lib/money';
 import { plainError } from '@/lib/plainError';
 import { cn } from '@/lib/utils';
 import { writeXlsx } from '@/lib/xlsx';
-import { accountingSheets, buildAccounting, doctorFinder, periodDays, PERIODS } from './accountingFile';
+import { accountingPatients, accountingSheets, buildAccounting, doctorFinder, periodDays, PERIODS } from './accountingFile';
 import { downloadFile } from './exportUtils';
 import { getPatientName } from './invoiceRules';
 
@@ -93,7 +93,10 @@ export default function AccountingExport({ onClose }) {
         target_entity: 'Invoice',
         details: JSON.stringify({ format: 'EXCEL', du: start, au: end, factures: totals.count, noms: withNames }),
       });
-      if (!logged) throw new Error("Le journal n'a pas répondu. Aucun fichier n'a été créé.");
+      // Un fichier avec les noms se voit aussi dans l'historique de chaque dossier.
+      const patients = names ? accountingPatients(accounting).filter((id) => names.has(id)) : [];
+      const traced = !patients.length || await recordPatientsExport(patients, { action: 'EXPORT_COMPTABLE_NOMS', details: `Fichier du comptable, du ${start} au ${end}` });
+      if (!logged || !traced) throw new Error("Le journal n'a pas répondu. Aucun fichier n'a été créé.");
 
       downloadFile([bytes], `comptable_${start}_${end}_${withNames ? 'avec' : 'sans'}-noms.xlsx`, EXCEL);
       // Le fichier est déjà là : l'historique ne doit pas faire croire le contraire.

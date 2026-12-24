@@ -20,7 +20,7 @@ export const PATIENT_ENTITIES = [
   'FollowUpTask', 'PatientReminder', 'DMG', 'Assurabilite',
   'CareGoal', 'TherapeuticGoal', 'TreatmentPlan', 'TreatmentProgress', 'PatientPathwayEnrollment',
 ];
-export const TEAM_ENTITIES = ['RendezVous', 'CalendarSlot', 'ChatMessage'];
+export const TEAM_ENTITIES = ['RendezVous', 'CalendarSlot', 'ChatMessage', 'Letter'];
 const AGENDA = new Set(['RendezVous', 'CalendarSlot']);
 
 const PATIENT_BOUND = new Set(PATIENT_ENTITIES);

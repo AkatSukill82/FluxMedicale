@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
-  Activity, BarChart3, BookOpen, Bot, Calendar, Cloud, CreditCard, Ellipsis, HeartPulse, Home, LayoutDashboard, LogOut,
+  Activity, BarChart3, BookOpen, Bot, Calendar, Cloud, CreditCard, Ellipsis, HeartPulse, Home, LayoutDashboard, LogOut, Mail,
   MessageSquare, MessageSquarePlus, Package, Phone, Pill, Settings, Shield, UserCog, Users, WifiOff,
 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
@@ -37,6 +37,7 @@ const MAIN_ITEMS = [
   { label: 'nav.agenda', path: 'Agenda', icon: Calendar },
   { label: 'nav.prescriptions', path: 'Prescriptions', icon: Pill },
   { label: 'nav.billing', path: 'Facturation', icon: CreditCard },
+  { label: 'nav.letters', path: 'Lettres', icon: Mail },
   { label: 'nav.messaging', path: 'Inbox', icon: MessageSquare },
 ];
 const MORE_ITEMS = [

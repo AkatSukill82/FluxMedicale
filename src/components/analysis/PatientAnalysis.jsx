@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Ellipsis, Loader2, Plus, X } from 'lucide-react';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
@@ -11,7 +12,9 @@ import { Label } from '@/components/ui/label';
 import { recordAudit, recordPatientsExport } from '@/lib/auditLog';
 import { plainError } from '@/lib/plainError';
 import { cn } from '@/lib/utils';
+import { createPageUrl } from '@/utils';
 import { getPatientFullName } from '../prescriptions/prescriptionService';
+import { keepRecipients, writable } from '../letters/recipients';
 import { downloadCsv } from '../utils/csv';
 import { PERMISSIONS, usePermissions } from '../auth/RBACGuard';
 import AnalysisResult from './AnalysisResult';
@@ -101,6 +104,14 @@ function Workbench({ initial, onBack }) {
   const canExport = usePermissions(user).hasPermission(PERMISSIONS.EXPORT_DATA);
   const [analysis, setAnalysis] = useState(initial);
   const [dialog, setDialog] = useState(null); // { half, line, position, criterion? }, 'name' ou { recall }
+  const navigate = useNavigate();
+  const writeTo = (list) => {
+    const { patients, left } = writable(list.map(({ patient }) => patient), user);
+    if (left.length) toast.info(`Pas repris : ${left.join(', ')}.`);
+    if (!patients.length) return;
+    keepRecipients('new', patients.map((p) => p.id));
+    navigate(createPageUrl('Lettres'));
+  };
   const [at] = useState(today);
   const { data, isError, isRefreshing, refetch } = useAnalysisData(entitiesFor(analysis));
   const scope = withScope(analysis, hasColleagues).scope;
@@ -200,6 +211,7 @@ function Workbench({ initial, onBack }) {
               analysis={analysis} result={result} index={data.index} at={at} isRefreshing={isRefreshing} isAdmin={user.role === 'admin'}
               onShow={() => recordAudit({ action: 'ANALYSIS_PATIENTS_VIEW', target_entity: 'Patient', details: `${result.population.length} patients : ${question}`.slice(0, 500) })}
               onRecall={(list) => setDialog({ recall: list })}
+              onWrite={writeTo}
             />
           )}
 

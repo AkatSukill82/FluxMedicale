@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BellPlus, ChevronRight } from 'lucide-react';
+import { BellPlus, ChevronRight, Mail } from 'lucide-react';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { differenceInYears, format, parseISO } from 'date-fns';
 import { fr } from 'date-fns/locale';
@@ -110,7 +110,7 @@ function Trend({ analysis, result, index, at }) {
 const byName = (a, b) => getPatientFullName(a.patient).localeCompare(getPatientFullName(b.patient), 'fr');
 
 /** Les noms ne s'affichent qu'à la demande, et leur lecture est notée dans le journal. */
-function PatientList({ result, at, isRefreshing, onShow, onRecall }) {
+function PatientList({ result, at, isRefreshing, onShow, onRecall, onWrite }) {
   const [isOpen, setIsOpen] = useState(false);
   const [side, setSide] = useState('yes');
   const [limit, setLimit] = useState(FIRST);
@@ -126,6 +126,7 @@ function PatientList({ result, at, isRefreshing, onShow, onRecall }) {
           <div className="flex max-w-full flex-wrap items-center gap-2">
             {result.hasIndicator && <Tabs label="Quels patients" value={side} onChange={(next) => { setSide(next); setLimit(FIRST); }} options={[['yes', `Oui (${result.yes.length})`], ['no', `Non (${result.no.length})`]]} />}
             {list.length > 0 && <Button variant="outline" disabled={isRefreshing} onClick={() => onRecall(list)}><BellPlus /> À rappeler</Button>}
+            {list.length > 0 && <Button variant="outline" disabled={isRefreshing} onClick={() => onWrite(list)}><Mail /> Écrire</Button>}
           </div>
         )}
       </div>
@@ -152,7 +153,7 @@ function PatientList({ result, at, isRefreshing, onShow, onRecall }) {
 
 const HAS_THRESHOLD = (c) => ['above', 'below', 'between', 'abnormal'].includes(c.op);
 
-export default function AnalysisResult({ analysis, result, index, at, isRefreshing, isAdmin, onShow, onRecall }) {
+export default function AnalysisResult({ analysis, result, index, at, isRefreshing, isAdmin, onShow, onRecall, onWrite }) {
   const { population, yes, no, left, hasIndicator } = result;
   const total = population.length;
   const withoutValue = analysis.indicator.flat().some(HAS_THRESHOLD) ? no.filter((x) => x.missing).length : 0;
@@ -186,7 +187,7 @@ export default function AnalysisResult({ analysis, result, index, at, isRefreshi
           {isRefreshing && ' Mise à jour en cours…'}
         </p>
       </section>
-      <PatientList key={JSON.stringify([analysis.population, analysis.indicator, analysis.scope])} result={result} at={at} isRefreshing={isRefreshing} onShow={onShow} onRecall={onRecall} />
+      <PatientList key={JSON.stringify([analysis.population, analysis.indicator, analysis.scope])} result={result} at={at} isRefreshing={isRefreshing} onShow={onShow} onRecall={onRecall} onWrite={onWrite} />
       {total > 0 && <Breakdown result={result} at={at} />}
       {total > 0 && canShowTrend(analysis) && <Trend analysis={analysis} result={result} index={index} at={at} />}
     </div>

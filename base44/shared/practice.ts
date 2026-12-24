@@ -23,7 +23,7 @@ export const PATIENT_ENTITIES = [
 ];
 
 /** L'agenda et le chat appartiennent au cabinet, quel que soit le choix du patient pour son dossier. */
-export const TEAM_ENTITIES = ['RendezVous', 'CalendarSlot', 'ChatMessage'];
+export const TEAM_ENTITIES = ['RendezVous', 'CalendarSlot', 'ChatMessage', 'Letter'];
 
 /**
  * Champs qui désignent une personne et lui ouvrent la fiche, tant que celle-ci est dans son cabinet.

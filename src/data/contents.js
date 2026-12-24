@@ -11,6 +11,8 @@ export const CONTENTS = [
     items: [
       { id: 'recherche', text: 'Recherche par nom ou NISS, création à la main' },
       { id: 'eid', text: "Lecture de la carte eID : le dossier s'ouvre, ou se crée" },
+      { id: 'coordonnees', text: 'Adresse, téléphone, e-mail et identité modifiables depuis le dossier' },
+      { id: 'famille', text: 'Famille : parents, enfants, conjoint et autres proches reliés entre eux' },
       { id: 'resume', text: 'Résumé du dossier : allergies, antécédents, traitements en cours' },
       { id: 'documents', text: 'Documents reçus et rédigés' },
       { id: 'vaccins', text: 'Vaccinations encodées dans FluxMed' },
@@ -70,7 +72,17 @@ export const CONTENTS = [
       { id: 'suivi', text: 'Ce qui est reçu et ce qui manque, avec un bouton « Payé »' },
       { id: 'refus', text: 'Codes de refus des mutuelles expliqués' },
       { id: 'mycarenet', text: 'Envoi à la mutuelle et assurabilité (MyCareNet)', service: 'myCareNet' },
-      { id: 'export', text: 'Export pour le comptable' },
+      { id: 'export', text: 'Fichier Excel complet pour le comptable, avec ou sans le nom des patients' },
+    ],
+  },
+  {
+    id: 'lettres', title: 'Lettres',
+    items: [
+      { id: 'editeur', text: 'Texte mis en page comme dans Word : styles, tableaux, images, en-tête du cabinet, pages A4' },
+      { id: 'macros', text: 'Macros : nom du patient, adresse, médecin, numéro de compte… et celles que le médecin crée' },
+      { id: 'publipostage', text: 'Une même lettre pour un groupe de patients : chacun reçoit la sienne, copie possible dans chaque dossier' },
+      { id: 'word', text: 'Ouverture et téléchargement de fichiers Word, impression et PDF' },
+      { id: 'partage', text: 'Modèles prêts à l\'emploi et lettres partagées avec le cabinet' },
     ],
   },
   {

@@ -8,7 +8,7 @@
  * des fonctions ci-dessous.
  *
  * Trois profils, du plus permissif au plus strict :
- *  - sanitizeRichText : documents et modèles rédigés dans l'app (react-quill)
+ *  - sanitizeRichText : documents et modèles rédigés dans l'app
  *  - sanitizeMessage  : contenu d'origine externe (eHealthBox, portail patient)
  *  - sanitizeInline   : chaînes de traduction contenant un peu de balisage
  */
@@ -48,7 +48,7 @@ export function sanitizeRichText(html) {
     ALLOWED_ATTR: [
       'href', 'title', 'target', 'rel',
       'src', 'alt', 'width', 'height',
-      'colspan', 'rowspan', 'align', 'class', 'style',
+      'colspan', 'rowspan', 'align', 'class', 'style', 'start',
     ],
     ALLOW_DATA_ATTR: false,
   });
