@@ -4,6 +4,7 @@ import { fetchAll } from './fetchAll';
 import { paragraphs, fields, table } from './printDoc';
 import { showDate } from './rightsRequests';
 import { getPatientNISS } from '@/components/prescriptions/prescriptionService';
+import { isReminded, LANGUAGES } from '@/lib/patientEmailText';
 import { isPrivatePatient } from '@/lib/practice';
 import { showNumber } from '@/components/measures/measures';
 import { relationLabel } from '@/components/patients/family';
@@ -95,7 +96,7 @@ const SECTIONS = [
   { entity: 'PatientDocument', label: 'Documents reçus', date: 'document_date', list: true, name: (r) => r.title || r.file_name, type: (r) => r.document_type },
   { entity: 'SecureDocument', label: 'Fichiers privés', date: 'document_date', list: true, name: (r) => r.file_name, type: (r) => r.document_type },
   { entity: 'RendezVous', label: 'Rendez-vous', date: 'date', rows: (r) => [
-    ['Heure', r.heure_debut], ['Arrivée', r.arrive_a && new Date(r.arrive_a).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' })], ['Médecin', r.medecin_assigne], ['Type', r.type_consultation], ['Motif', r.motif], ['Notes', r.notes_rdv], ['État', r.statut],
+    ['Heure', r.heure_debut], ['Arrivée', r.arrive_a && new Date(r.arrive_a).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' })], ['Médecin', r.medecin_assigne], ['Type', r.type_consultation], ['Motif', r.motif], ['Notes', r.notes_rdv], ['État', r.statut], ['Rappel envoyé', isReminded(r) && showDate(r.rappel_envoye_le)],
   ] },
   { entity: 'PatientCommunication', label: 'Messages au patient', date: 'sent_at', rows: (r) => [
     ['Objet', r.subject], ['Contenu', r.content], ['État', r.status],
@@ -208,6 +209,7 @@ const identityHtml = (patient, name) => {
     ['Date de naissance', showDate(patient.birthDate)],
     ['Adresse', address && [(address.line || []).join(' '), address.postalCode, address.city].filter(Boolean).join(', ')],
     ['Coordonnées', (patient.telecom || []).map((t) => t?.value).filter(Boolean).join(', ')],
+    ['Langue des e-mails', LANGUAGES.find(([code]) => code === patient.langue)?.[1]],
     ['Numéro national', getPatientNISS(patient)],
     ['Mutuelle', [patient.mutuelle, patient.numero_mutuelle].filter(Boolean).join(', ')],
     ['Intervention majorée (BIM)', patient.bim === undefined || patient.bim === null ? '' : `${yesNo(patient.bim)}${patient.bim_note_le ? `, noté le ${showDate(patient.bim_note_le)}` : ''}`],

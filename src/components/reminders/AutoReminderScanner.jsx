@@ -25,6 +25,7 @@ import { toast } from 'sonner';
 import { plainError } from '@/lib/plainError';
 import { format, addDays, addMonths, addWeeks, addYears, isAfter, isValid, subDays } from 'date-fns';
 import { atTime, dateLocale } from '@/i18n/dateLocale';
+import { isReminded } from '@/lib/patientEmailText';
 import { getPatientDisplayName, intervalleRdv } from '../agenda/agendaUtils';
 
 /**
@@ -121,7 +122,7 @@ export default function AutoReminderScanner({ isOpen, onClose, onSuccess }) {
     // Scanner les RDV
     if (config.scanRdv) {
       const futureRdvs = rdvs.filter(rdv => {
-        if (!['Planifié', 'Confirmé'].includes(rdv.statut || 'Planifié') || rdv.rappel_envoye) return false;
+        if (!['Planifié', 'Confirmé'].includes(rdv.statut || 'Planifié') || isReminded(rdv)) return false;
         const rdvDate = intervalleRdv(rdv)?.debut;
         return !!rdvDate && isAfter(subDays(rdvDate, config.rdvDelai), now);
       });

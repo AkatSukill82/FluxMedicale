@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -61,6 +62,8 @@ import DoctorNumber from '../components/profile/DoctorNumber';
 import StatStrip from '../components/StatStrip';
 
 export default function Utilisateurs() {
+  // « À régler » mène droit aux services externes.
+  const [searchParams] = useSearchParams();
   const [searchTerm, setSearchTerm] = useState("");
   const [showInviteDialog, setShowInviteDialog] = useState(false);
   const [showEditDialog, setShowEditDialog] = useState(false);
@@ -199,7 +202,7 @@ export default function Utilisateurs() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 px-4 pb-6 pt-2 lg:px-8">
-      <Tabs defaultValue="main">
+      <Tabs defaultValue={searchParams.get('onglet') || 'main'}>
         <TabsList>
           <TabsTrigger value="main">Utilisateurs</TabsTrigger>
           <TabsTrigger value="cabinets">Cabinets</TabsTrigger>

@@ -11,7 +11,7 @@ export function useEmailRefusals(enabled = true) {
   const { data, isError } = useQuery({
     queryKey: ['patients', 'email-consents'],
     queryFn: async () => {
-      const patients = await base44.entities.Patient.list('-created_date', 5000, 0, ['id', 'telecom', 'gdpr_consent']);
+      const patients = await base44.entities.Patient.list('-created_date', 5000, 0, ['id', 'telecom', 'gdpr_consent', 'objections', 'processing_restricted']);
       return new Map(patients.map((patient) => [patient.id, emailRefusal(patient)]));
     },
     enabled,

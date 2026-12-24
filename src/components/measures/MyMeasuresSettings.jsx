@@ -9,6 +9,7 @@ import { fold, showFormula } from './formula';
 import MeasureEditor from './MeasureEditor';
 import { addReadyGroup, nameFrom, READY_GROUPS, usedBy } from './measures';
 import { useMyMeasures } from './useMyMeasures';
+import { tr } from '@/i18n/translate';
 
 /** Paramètres : les mesures et les calculs que le médecin ajoute à la consultation. */
 export default function MyMeasuresSettings() {
@@ -75,7 +76,7 @@ export default function MyMeasuresSettings() {
             <ul className="divide-y">
               {ready.map((group) => (
                 <li key={group.group} className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0">
-                  <div className="min-w-0"><p className="font-medium">{group.group}</p><p className="text-sm text-muted-foreground">{group.about}</p></div>
+                  <div className="min-w-0"><p className="font-medium">{group.group}</p><p className="text-sm text-muted-foreground">{group.measures.map(({ name }) => tr(name)).join(', ')}</p></div>
                   <Button variant="outline" onClick={() => addGroup(group)} disabled={!isReady || save.isPending} aria-label={`Ajouter le groupe ${group.group}`}>Ajouter</Button>
                 </li>
               ))}

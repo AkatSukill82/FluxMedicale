@@ -3,6 +3,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { AlertTriangle, FlaskConical, CheckCircle2 } from 'lucide-react';
 import { getIntegration, STATUS } from '@/lib/integrationStatus';
+import { tr } from '@/i18n/translate';
 
 /**
  * Signale l'état réel d'une intégration externe sur l'écran qui la déclenche.
@@ -48,7 +49,7 @@ export default function IntegrationStatusBanner({ service, compact = false }) {
         : <CheckCircle2 className="w-4 h-4 text-amber-600" />}
       <AlertDescription className={simulated ? 'text-orange-900' : 'text-amber-900'}>
         <strong>
-          {integration.label.replace(' — ', ', ')} : {simulated ? 'non connecté' : 'connecté avec repli'}
+          {tr(integration.label).replace(' — ', ', ')} : {simulated ? 'non connecté' : 'connecté avec repli'}
         </strong>
         <span className="block mt-1">{integration.impact}</span>
       </AlertDescription>

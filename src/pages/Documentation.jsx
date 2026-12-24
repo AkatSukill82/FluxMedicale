@@ -34,6 +34,7 @@ import VERSIONS from '@/data/versions.json';
 import { statusSuffix } from '@/lib/integrationStatus';
 import { createPageUrl } from '@/utils';
 import { LOCALE } from '@/i18n/language';
+import { tr } from '@/i18n/translate';
 
 /** Raccourcis réellement gérés par l'application (palette et page Patients). */
 const SHORTCUTS = [
@@ -57,20 +58,20 @@ export default function DocumentationPage() {
   const { edits } = useReleaseEdits();
   const visible = (lines) => lines.filter((line) => !line.isHidden);
   const modules = contentsWithEdits(CONTENTS, edits).map(({ id, title, items }) => ({
-    title, icon: ICONS[id] || CheckCircle, features: visible(items).map((line) => line.text + statusSuffix(line.service)),
+    title, icon: ICONS[id] || CheckCircle, features: visible(items).map((line) => tr(line.text) + statusSuffix(line.service)),
   }));
   const latest = withEdits(VERSIONS, edits).find((version) => !version.isHidden);
   const novelties = latest ? visible(latest.items).map((line) => line.text) : [];
 
   const integrations = [
-    { name: "MyCareNet", description: `Facturation électronique INAMI${statusSuffix('myCareNet')}` },
-    { name: "Recip-e", description: `Prescription électronique${statusSuffix('recipE')}` },
-    { name: "eHealthBox", description: `Messagerie entre prestataires${statusSuffix('ehealthBox')}` },
-    { name: "RSW / Vitalink / CoZo", description: `Réseaux santé régionaux${statusSuffix('hub')}` },
-    { name: "SAM v2", description: `Base de données médicaments AFMPS${statusSuffix('sam')}` },
+    { name: "MyCareNet", description: `${tr('Facturation électronique INAMI')}${statusSuffix('myCareNet')}` },
+    { name: "Recip-e", description: `${tr('Prescription électronique')}${statusSuffix('recipE')}` },
+    { name: "eHealthBox", description: `${tr('Messagerie entre prestataires')}${statusSuffix('ehealthBox')}` },
+    { name: "RSW / Vitalink / CoZo", description: `${tr('Réseaux santé régionaux')}${statusSuffix('hub')}` },
+    { name: "SAM v2", description: `${tr('Base de données médicaments AFMPS')}${statusSuffix('sam')}` },
     { name: "Google Agenda", description: "Envoi de la date et de l'heure des rendez-vous (éteint par défaut)" },
     { name: "eID", description: "Lecture de la carte d'identité, sur ordinateur Windows" },
-    { name: "itsme", description: `Authentification et signature${statusSuffix('itsme')}` }
+    { name: "itsme", description: `${tr('Authentification et signature')}${statusSuffix('itsme')}` }
   ];
 
   const generatePDF = async () => {

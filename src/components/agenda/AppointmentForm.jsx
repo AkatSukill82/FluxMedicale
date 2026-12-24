@@ -110,6 +110,8 @@ export default function AppointmentForm({
     const data = { ...formData, heure_fin: minutesEnHeure(finMinutes) };
     if (!data.patient_id) delete data.patient_id;
     if (!data.medecin_assigne) delete data.medecin_assigne;
+    // Un autre patient n'a pas reçu le rappel envoyé au premier.
+    if (appointment?.rappel_pour && data.patient_id !== appointment.patient_id) Object.assign(data, { rappel_pour: '', rappel_envoye: false });
     setIsSaving(true);
     try {
       await onSave(data);

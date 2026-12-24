@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { format } from 'date-fns';
+import { atTime, dateLocale } from '@/i18n/dateLocale';
 import { recordAudit } from '@/lib/auditLog';
 import { EXTERNAL_SERVICES, setCabinetFeature, useCabinetFeatures } from '@/lib/cabinetFeatures';
 import { Button } from '@/components/ui/button';
@@ -26,6 +28,7 @@ function ConfirmDialog({ service, pending, onConfirm, onClose }) {
           <DialogTitle>Allumer « {service.label} » ?</DialogTitle>
           <DialogDescription>{service.description}</DialogDescription>
         </DialogHeader>
+        {service.limit && <p className="rounded-2xl bg-secondary px-4 py-3 text-sm">{service.limit}</p>}
         <div className="space-y-2">
           <p className="text-sm font-semibold">Avant d'allumer, confirmez :</p>
           {CONDITIONS.map(({ key, label }) => (
@@ -54,7 +57,7 @@ function ConfirmDialog({ service, pending, onConfirm, onClose }) {
 /** Services qui font sortir des données du cabinet : tous éteints tant que l'administrateur ne les allume pas. */
 export default function ExternalServicesPanel() {
   const queryClient = useQueryClient();
-  const { features, isLoading } = useCabinetFeatures();
+  const { features, config, isLoading } = useCabinetFeatures();
   const [confirming, setConfirming] = useState(null);
   // Sans cette lecture, un interrupteur « éteint » pourrait cacher un service allumé.
   const unreadable = !isLoading && queryClient.getQueryState(['cabinetConfig'])?.status === 'error';
@@ -99,11 +102,17 @@ export default function ExternalServicesPanel() {
         </div>
       ) : (
         <ul className="space-y-3">
-          {Object.entries(EXTERNAL_SERVICES).map(([key, { label, description }]) => (
+          {Object.entries(EXTERNAL_SERVICES).map(([key, { label, description, limit }]) => (
             <li key={key} className="flex items-center justify-between gap-4 rounded-2xl border bg-card p-5">
               <div className="min-w-0">
                 <Label htmlFor={key} className="cursor-pointer text-base">{label}</Label>
                 <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+                {key === 'appointment_reminder_enabled' && features[key] && config?.appointment_reminder_blocked_at && (
+                  <p role="alert" className="mt-2 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                    {`Base44 n'accepte plus les e-mails aux patients depuis le ${format(new Date(config.appointment_reminder_blocked_at), atTime('d MMMM'), { locale: dateLocale })}. Un nouvel essai a lieu chaque heure, de 9 h à 19 h.`}
+                  </p>
+                )}
+                {limit && <p className="mt-1 text-sm text-muted-foreground">{limit}</p>}
               </div>
               <div className="flex shrink-0 items-center gap-2 py-2">
                 <span className="text-sm font-semibold">{features[key] ? 'Allumé' : 'Éteint'}</span>

@@ -120,10 +120,11 @@ const STARTERS = [
   },
 ];
 
-const starterFor = ({ label, description }) => ({
+const starterFor = ({ label, description, register }) => ({
   name: `Service externe : ${label}`,
   purpose: description,
   data_subjects: ['Patients'],
+  ...register,
 });
 
 const TEXT_FIELDS = [

@@ -8,6 +8,8 @@ import { cn } from '@/lib/utils';
 import { createPageUrl } from '@/utils';
 import { describeStatus } from '../questionnaire/answers';
 import { enAttente, peutArriver } from './agendaUtils';
+import ReminderLine from './ReminderLine';
+import { tr } from '@/i18n/translate';
 
 const COULEURS = {
   Consultation: 'bg-purple-200 text-purple-950',
@@ -31,7 +33,7 @@ const couleur = (rdv) => {
  * @param {boolean} detaille vue du jour : le type et le motif suivent le nom
  * @param {object} [questionnaire] questionnaire du jour de ce patient, sans ses réponses
  */
-export default function AgendaEvent({ rdv, nom, court, detaille, canConsult, onEdit, onCancel, onRestore, onArrival, onStartMove, questionnaire, onQuestionnaire, onDragStart, onDragEnd }) {
+export default function AgendaEvent({ rdv, nom, patients, court, detaille, canConsult, onEdit, onCancel, onRestore, onArrival, onStartMove, questionnaire, onQuestionnaire, onDragStart, onDragEnd }) {
   const [ouvert, setOuvert] = useState(false);
   const estAnnule = ['Annulé', 'Report'].includes(rdv.statut);
   const heures = rdv.heure_fin ? `${rdv.heure_debut} - ${rdv.heure_fin}` : rdv.heure_debut;
@@ -45,7 +47,7 @@ export default function AgendaEvent({ rdv, nom, court, detaille, canConsult, onE
         <button
           type="button" draggable={!estAnnule}
           onDragStart={(event) => { setOuvert(false); onDragStart(event, rdv); }} onDragEnd={onDragEnd}
-          aria-label={`${rdv.heure_debut}, ${nom}, ${rdv.type_consultation}, ${attend ? `arrivé à ${rdv.arrive_a}` : statut}`}
+          aria-label={`${rdv.heure_debut}, ${nom}, ${tr(rdv.type_consultation)}, ${attend ? `arrivé à ${rdv.arrive_a}` : tr(statut)}`}
           className={cn(
             'flex h-full min-h-0 w-full items-start gap-1 overflow-hidden rounded-md px-2 text-left text-xs leading-[1.15rem] transition-shadow hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
             court ? 'items-center py-0' : 'py-1',
@@ -86,6 +88,7 @@ export default function AgendaEvent({ rdv, nom, court, detaille, canConsult, onE
               {rdv.patient_telephone && `Tél. ${rdv.patient_telephone}. `}Réservation sans dossier : choisissez le patient avec « Modifier ».
             </p>
           )}
+          <ReminderLine rdv={rdv} patients={patients} />
         </div>
         <div className="grid gap-2">
           {peutArriver(rdv) && (

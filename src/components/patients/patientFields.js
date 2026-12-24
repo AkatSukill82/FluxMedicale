@@ -1,3 +1,4 @@
+import { languageOf } from '../../lib/patientEmailText.js';
 import { nissValidator } from '../eid/nissValidator.js';
 import { validateEmail, validatePhone } from '../utils/validators.js';
 import { LANG } from '../../i18n/language.js';
@@ -12,7 +13,7 @@ export const SSIN_SYSTEM = 'https://www.ehealth.fgov.be/standards/fhir/core/Nami
 export const EMPTY_FORM = {
   family: '', given: '', birthDate: '', gender: 'unknown', niss: '',
   street: '', postalCode: '', city: '', country: 'BE',
-  mobile: '', phone: '', email: '',
+  mobile: '', phone: '', email: '', langue: 'fr',
   mutuelle: '', numero_mutuelle: '', attending_physician: '',
   trusted_name: '', trusted_relation: '', trusted_phone: '',
   care_wishes: '', allergies: '',
@@ -54,6 +55,7 @@ export function formFromPatient(patient) {
     mobile: contacts.mobile?.value || '',
     phone: contacts.phone?.value || '',
     email: contacts.email?.value || '',
+    langue: languageOf(patient),
     mutuelle: patient.mutuelle || '',
     numero_mutuelle: patient.numero_mutuelle || '',
     attending_physician: patient.attending_physician || '',
@@ -130,6 +132,7 @@ const TARGETS = {
   identifier: [['niss'], identifierValue],
   address: [['street', 'postalCode', 'city', 'country'], addressValue],
   telecom: [['mobile', 'phone', 'email'], contactValue],
+  langue: [['langue'], (_, form) => form.langue],
   mutuelle: [['mutuelle'], (_, form) => form.mutuelle],
   numero_mutuelle: [['numero_mutuelle'], (_, form) => form.numero_mutuelle],
   attending_physician: [['attending_physician'], (_, form) => form.attending_physician],

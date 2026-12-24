@@ -57,6 +57,14 @@ test('une nouvelle fiche ne contient que ce qui est rempli', () => {
   });
 });
 
+test('langue des e-mails : français par défaut, enregistrée seulement si elle change', () => {
+  assert.equal(before.langue, 'fr');
+  assert.deepEqual(change({ langue: 'nl' }), { langue: 'nl' });
+  const dutch = { ...patient, langue: 'nl' };
+  assert.equal(formFromPatient(dutch).langue, 'nl');
+  assert.deepEqual(patientChanges(dutch, { ...formFromPatient(dutch), family: 'Dupont' }, formFromPatient(dutch)).langue, undefined);
+});
+
 test('ce qui est refusé, et une ancienne erreur qui ne bloque pas le reste', () => {
   const errors = (values, old = before) => Object.keys(checkPatientForm({ ...old, ...values }, old, new Date('2026-12-24'))).sort();
   assert.deepEqual(errors({}), []);

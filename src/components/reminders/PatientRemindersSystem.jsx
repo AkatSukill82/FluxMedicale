@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
+import { useCabinetFeatures } from '@/lib/cabinetFeatures';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -23,6 +24,7 @@ import AutoReminderScanner from './AutoReminderScanner';
 
 export default function PatientRemindersSystem() {
   const queryClient = useQueryClient();
+  const { features } = useCabinetFeatures();
   const [chosenTab, setActiveTab] = useState(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showScanner, setShowScanner] = useState(false);
@@ -82,8 +84,11 @@ export default function PatientRemindersSystem() {
             Rappels patients
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Préparez vos rappels puis envoyez-les par e-mail, un par un. Rien ne part tout seul et aucun service
-            SMS n'est configuré. Le texte de l'e-mail est fixe et ne dit rien de la santé du patient.
+            Préparez vos rappels puis envoyez-les par e-mail, un par un.{' '}
+            {features.appointment_reminder_enabled
+              ? 'Seul le rappel d\'un rendez-vous part tout seul, la veille, si le patient a donné son accord.'
+              : 'Rien ne part tout seul.'}{' '}
+            Aucun service SMS n'est configuré. Le texte de l'e-mail est fixe et ne dit rien de la santé du patient.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

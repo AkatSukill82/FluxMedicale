@@ -39,7 +39,7 @@ export const READY_GROUPS = [
   ['Sport', [['Pli biceps', 'mm'], ['Pli triceps', 'mm'], ['Pli sous-scapulaire', 'mm'], ['Pli supra-iliaque', 'mm'], ['Masse grasse', '%'], ['Fréquence maximale mesurée', '/min'], ['VO2max', 'ml/min/kg']]],
   ['Tours', [['Tour de taille', 'cm'], ['Tour de hanches', 'cm'], ['Tour de mollet', 'cm']]],
   ['Souffle', [['Débit de pointe', 'L/min'], ['VEMS', 'L'], ['CVF', 'L']]],
-].map(([group, list]) => ({ group, about: list.map(([name]) => name).join(', '), measures: list.map(([name, unit]) => ({ name, unit })) }));
+].map(([group, list]) => ({ group, measures: list.map(([name, unit]) => ({ name, unit })) }));
 
 export const decimalsOf = (measure) => measure.decimals ?? 1;
 const number = (value) => {

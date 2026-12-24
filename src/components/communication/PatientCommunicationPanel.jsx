@@ -35,7 +35,7 @@ const CATEGORY_CONFIG = {
 };
 
 const QUICK_EMAILS = [
-  { kind: 'rendezvous', label: 'Rappel de rendez-vous', icon: Calendar },
+  { kind: 'rappel_rendezvous', label: 'Rappel de rendez-vous', icon: Calendar },
   { kind: 'document', label: 'Document prêt', icon: FileText },
   { kind: 'renouvellement', label: 'Réponse à une demande', icon: Pill },
   { kind: 'rappel', label: 'Reprendre rendez-vous', icon: User }

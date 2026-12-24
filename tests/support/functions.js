@@ -7,7 +7,8 @@ import { ApiError } from './database.js';
  */
 
 const SECRETS = { MFA_ENCRYPTION_KEY: 'ab'.repeat(32), TURNSTILE_SECRET_KEY: 'essai', BOOKING_IP_SALT: 'essai', FEEDBACK_AGENT_KEY: 'cle-de-l-agent-pour-les-essais-1234567890' };
-export const backend = { database: null, userOf: () => null };
+/** `sendEmail` : ce que Base44 répond à un envoi fait par une fonction serveur. */
+export const backend = { database: null, userOf: () => null, sendEmail: async () => ({ success: true }) };
 
 globalThis.fluxmedTestPlatform = {
   createClientFromRequest(request) {
@@ -24,7 +25,11 @@ globalThis.fluxmedTestPlatform = {
         // Chacun peut modifier son compte, sauf les champs que les règles réservent à l'administrateur.
         updateMe: (values) => database.updateSelf(user, values),
       },
-      asServiceRole: { entities: service, connectors: { getAccessToken: async () => 'jeton-essai' } },
+      asServiceRole: {
+        entities: service,
+        connectors: { getAccessToken: async () => 'jeton-essai' },
+        integrations: { Core: { SendEmail: (mail) => backend.sendEmail(mail) } },
+      },
     };
   },
   secrets: { get: (name) => SECRETS[name] },

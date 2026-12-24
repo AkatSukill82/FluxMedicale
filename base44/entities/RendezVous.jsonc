@@ -64,6 +64,14 @@
       "default": false,
       "description": "Rappel envoy\u00e9 au patient"
     },
+    "rappel_pour": {
+      "type": "string",
+      "description": "Date et heure rappel\u00e9es (AAAA-MM-JJ HH:MM), not\u00e9es avant l'envoi. Un rendez-vous d\u00e9plac\u00e9 en demande un nouveau."
+    },
+    "rappel_envoye_le": {
+      "type": "string",
+      "description": "Moment o\u00f9 le dernier rappel est parti"
+    },
     "duree_estimee": {
       "type": "number",
       "description": "Dur\u00e9e estim\u00e9e en minutes",

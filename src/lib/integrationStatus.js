@@ -12,6 +12,7 @@
  * Faire passer une intégration en LIVE se fait ICI, une fois le connecteur
  * réellement câblé — jamais en retirant la bannière côté écran.
  */
+import { tr } from '../i18n/translate.js';
 
 export const STATUS = {
   /** Aucun échange réel. Les réponses sont fabriquées localement. */
@@ -146,8 +147,8 @@ export function getIntegration(key) {
 /** Mention affichée tant qu'un connecteur n'échange pas réellement de données. */
 export function statusSuffix(key) {
   const status = getIntegration(key)?.status;
-  if (status === STATUS.SIMULATED) return " (simulé, rien n'est transmis)";
-  return status === STATUS.PARTIAL ? ' (partiel)' : '';
+  if (status === STATUS.SIMULATED) return ` ${tr("(simulé, rien n'est transmis)")}`;
+  return status === STATUS.PARTIAL ? ` ${tr('(partiel)')}` : '';
 }
 
 export function isSimulated(key) {
