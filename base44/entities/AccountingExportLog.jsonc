@@ -9,7 +9,8 @@
         "HORUS",
         "OCTOPUS",
         "WINBOOKS",
-        "CSV_GENERIC"
+        "CSV_GENERIC",
+        "EXCEL"
       ],
       "description": "Logiciel comptable cible"
     },

@@ -239,7 +239,7 @@ export default function FacturationPage() {
         </>
       )}
 
-      {isExporting && <AccountingExport isOpen onClose={() => setIsExporting(false)} />}
+      {isExporting && <AccountingExport onClose={() => setIsExporting(false)} />}
       {isCreating && <InvoiceCreator isOpen onClose={() => setIsCreating(false)} onCreated={() => setIsCreating(false)} />}
     </div>
   );

@@ -6,14 +6,15 @@
  * conversion se fait uniquement ici, à la saisie et à l'affichage.
  */
 import { useQuery } from '@tanstack/react-query';
-import { addDays, format, isValid, parseISO } from 'date-fns';
+import { format } from 'date-fns';
 import { base44 } from '@/api/base44Client';
 import { PERMISSIONS, usePermissions } from '@/components/auth/RBACGuard';
 import { isSimulated } from '@/lib/integrationStatus';
+import { getCollected } from './invoiceRules';
 import { insuranceAfterEdit } from './tarifs';
 
-/** Statuts qui ne représentent pas une créance : ni facturés, ni dus. */
-const NON_BILLABLE = ['DRAFT', 'CANCELLED', 'CREDIT_NOTE'];
+export * from './invoiceRules';
+
 /** Statuts liés à la transmission : ils pilotent la file d'envoi. */
 const TRANSMISSION_STATUSES = ['PENDING', 'NOT_SENT', 'ERROR', 'ERROR_CORRECTED', 'REJECTED'];
 const ELECTRONIC_TYPES = ['EFACT', 'EATTEST'];
@@ -58,39 +59,15 @@ export const eurosToCents = (value) => {
 /** Centimes → valeur de champ de saisie en euros (« 25.50 »). */
 export const centsToInput = (cents) => ((Number(cents) || 0) / 100).toFixed(2);
 
-/** Montant encaissé : une facture PAID sans amount_paid est réputée réglée. */
-export const getCollected = (invoice) => {
-  const total = invoice?.total_amount || 0;
-  if (invoice?.status === 'PAID') return total;
-  return Math.min(invoice?.amount_paid || 0, Math.max(total, 0));
-};
-
-/** Reste à payer, jamais négatif. */
-export const getBalance = (invoice) =>
-  Math.max(0, (invoice?.total_amount || 0) - getCollected(invoice));
-
 /** Le patient a-t-il réglé sa part ? Une facture gratuite n'a rien à prouver. */
 export const isPatientPaid = (invoice) => {
   const share = invoice?.patient_contribution ?? invoice?.total_amount ?? 0;
   return share > 0 && getCollected(invoice) >= share;
 };
 
-/**
- * Ce que le patient doit encore. En tiers payant, la part de la mutuelle ne lui est pas réclamée.
- */
-export const getPatientDue = (invoice) => {
-  if (!invoice || NON_BILLABLE.includes(invoice.status)) return 0;
-  const share = invoice.type === 'EFACT' ? invoice.patient_contribution ?? invoice.total_amount ?? 0 : invoice.total_amount || 0;
-  return Math.min(getBalance(invoice), Math.max(0, share - getCollected(invoice)));
-};
-
 /** Attestation électronique qui attend son envoi à la mutuelle. */
 export const isAwaitingTransmission = (invoice) =>
   invoice?.status === 'PENDING' && ELECTRONIC_TYPES.includes(invoice.type);
-
-export const isBillable = (invoice) => !NON_BILLABLE.includes(invoice?.status);
-
-export const isUnpaid = (invoice) => isBillable(invoice) && getBalance(invoice) > 0;
 
 /**
  * Répartit un nouveau total entre mutuelle et patient en conservant la
@@ -107,34 +84,6 @@ export const splitShares = (invoice, newTotal, officialInsurance = null) => {
   const ratio = total > 0 ? Math.min(1, Math.max(0, insurance / total)) : 0;
   const insurance_contribution = Math.round(newTotal * ratio);
   return { insurance_contribution, patient_contribution: newTotal - insurance_contribution };
-};
-
-// --- Échéances --------------------------------------------------------------
-
-const toDate = (value) => {
-  if (!value) return null;
-  const date = value instanceof Date ? value : parseISO(String(value));
-  return isValid(date) ? date : null;
-};
-
-/** format() qui ne lève pas d'exception sur une date absente ou invalide. */
-export const formatDateSafe = (value, pattern = 'dd/MM/yyyy', options) => {
-  const date = toDate(value);
-  return date ? format(date, pattern, options) : '-';
-};
-
-/** Échéance : due_date si elle existe, sinon date de facture + 30 jours. */
-export const getDueDate = (invoice) => {
-  const due = toDate(invoice?.due_date);
-  if (due) return due;
-  const issued = toDate(invoice?.invoice_date);
-  return issued ? addDays(issued, 30) : null;
-};
-
-export const isOverdue = (invoice, now = new Date()) => {
-  if (!isUnpaid(invoice)) return false;
-  const due = getDueDate(invoice);
-  return !!due && format(due, 'yyyy-MM-dd') < format(now, 'yyyy-MM-dd');
 };
 
 // --- Statuts ----------------------------------------------------------------
@@ -164,16 +113,7 @@ export const statusAfterPayment = (invoice, balance) => {
   return balance <= 0 ? 'PAID' : 'PARTIAL';
 };
 
-// --- Identité ---------------------------------------------------------------
-
-export const getPatientName = (patient, fallback = '') => {
-  const name = patient?.name?.find?.((n) => n.use === 'official') || patient?.name?.[0];
-  if (!name) return fallback;
-  return `${(name.given || []).join(' ')} ${name.family || ''}`.trim() || fallback;
-};
-
-export const getInvoiceLabel = (invoice) =>
-  invoice?.invoice_number || invoice?.id?.slice(0, 8) || '-';
+// --- Numéros ----------------------------------------------------------------
 
 /** Suffixe unique : horodatage à la milliseconde + aléa cryptographique. */
 const uniqueSuffix = () => {

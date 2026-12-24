@@ -1,4 +1,4 @@
-/** Aides communes aux exports comptables (AccountingExport et ExportComptablePanel). */
+/** Aides communes aux exports et aux fichiers téléchargés. */
 
 /**
  * Cellule CSV : guillemets doublés, et texte commençant par = + - @ neutralisé
@@ -46,9 +46,7 @@ export const prorate = (amount, weights) => {
 };
 
 /** Télécharge un fichier généré dans le navigateur, sans passer par le réseau. */
-export const downloadTextFile = (content, filename, mimeType) => {
-  // Le BOM indique l'UTF-8 à Excel, mais il rend un fichier JSON illisible.
-  const parts = mimeType.includes('json') ? [content] : ['\ufeff', content];
+export const downloadFile = (parts, filename, mimeType) => {
   const url = URL.createObjectURL(new Blob(parts, { type: mimeType }));
   const link = document.createElement('a');
   link.href = url;
@@ -59,3 +57,7 @@ export const downloadTextFile = (content, filename, mimeType) => {
   // Laisser au navigateur le temps de démarrer le téléchargement.
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 };
+
+/** Le BOM indique l'UTF-8 à Excel, mais il rend un fichier JSON illisible. */
+export const downloadTextFile = (content, filename, mimeType) =>
+  downloadFile(mimeType.includes('json') ? [content] : ['\ufeff', content], filename, mimeType);

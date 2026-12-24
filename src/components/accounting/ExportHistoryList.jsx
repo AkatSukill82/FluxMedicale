@@ -37,7 +37,7 @@ export default function ExportHistoryList({ history, onReuse }) {
               <div className="flex items-center gap-3">
                 <StatusIcon className={`w-5 h-5 ${exp.status === 'generating' ? 'animate-spin text-blue-500' : exp.status === 'error' ? 'text-red-500' : 'text-green-500'}`} />
                 <div>
-                  <p className="font-medium text-sm">{exp.export_type}</p>
+                  <p className="font-medium text-sm">{exp.export_type === 'EXCEL' ? 'Fichier Excel' : exp.export_type}</p>
                   <p className="text-xs text-muted-foreground">
                     {exp.period_start} → {exp.period_end} • {exp.invoice_count} facture(s) • {formatCents(exp.total_amount)}
                   </p>
@@ -60,7 +60,8 @@ export default function ExportHistoryList({ history, onReuse }) {
                     <Download className="w-4 h-4" />
                   </Button>
                 )}
-                {onReuse && (
+                {/* Le fichier Excel se refait avec « Pour le comptable », pas ici. */}
+                {onReuse && exp.export_type !== 'EXCEL' && (
                   <Button
                     variant="ghost"
                     size="sm"

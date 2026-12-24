@@ -1,340 +1,224 @@
-import React, { useState } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import React, { useMemo, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { format, parseISO } from 'date-fns';
+import { fr } from 'date-fns/locale';
+import { Download, Loader2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { base44 } from '@/api/base44Client';
+import { usePractice } from '@/components/cabinet/usePractice';
+import { fetchAll } from '@/components/gdpr/fetchAll';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Calendar } from '@/components/ui/calendar';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Card, CardContent } from '@/components/ui/card';
-import { 
-  Download, 
-  FileSpreadsheet, 
-  Calendar as CalendarIcon,
-  Loader2,
-  CheckCircle2,
-  FileText
-} from 'lucide-react';
-import { format, startOfMonth, endOfMonth, subMonths } from 'date-fns';
-import { fr, enUS, nl } from 'date-fns/locale';
-import { toast } from 'sonner';
-import { plainError } from '@/lib/plainError';
 import { recordAudit } from '@/lib/auditLog';
-import { fetchAll } from '../gdpr/fetchAll';
-import { useI18n } from '../i18n/i18nContext';
-import { formatDateSafe, getInvoiceLabel, getPatientName } from './invoiceUtils';
-import { csvCell, downloadTextFile, inPeriod, plainField, selectExportable } from './exportUtils';
-import { formatEuros } from '@/lib/money';
+import { formatCents } from '@/lib/money';
+import { plainError } from '@/lib/plainError';
+import { cn } from '@/lib/utils';
+import { writeXlsx } from '@/lib/xlsx';
+import { accountingSheets, buildAccounting, doctorFinder, periodDays, PERIODS } from './accountingFile';
+import { downloadFile } from './exportUtils';
+import { getPatientName } from './invoiceRules';
 
-export default function AccountingExport({ isOpen, onClose }) {
-  const { t, locale } = useI18n();
-  const dateLocale = locale === 'nl' ? nl : locale === 'en' ? enUS : fr;
+const EXCEL = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const EVERYONE = 'tous';
+const CHOICES = [[false, 'Sans les noms'], [true, 'Avec les noms']];
 
-const EXPORT_FORMATS = [
-  { id: 'csv', label: 'CSV (Excel)', icon: FileSpreadsheet, description: 'Compatible Excel, Numbers, Google Sheets' },
-  { id: 'bob50', label: 'BOB 50', icon: FileText, description: 'Fichier texte simplifié pour BOB' },
-  { id: 'winbooks', label: 'Winbooks', icon: FileText, description: 'CSV à associer dans l\'import Winbooks' }
-];
+const readDay = (day) => format(parseISO(day), 'd MMMM yyyy', { locale: fr });
+const isPeriod = ({ start, end }) => start >= '2000-01-01' && end <= '2100-01-01' && start <= end;
 
-const PERIOD_PRESETS = [
-  { id: 'current_month', label: t('billing.currentMonth') },
-  { id: 'last_month', label: t('billing.lastMonth') },
-  { id: 'last_quarter', label: t('billing.lastQuarter') },
-  { id: 'custom', label: t('billing.customPeriod') }
-];
-  const [exportFormat, setExportFormat] = useState('csv');
-  const [periodPreset, setPeriodPreset] = useState('last_month');
-  const [startDate, setStartDate] = useState(startOfMonth(subMonths(new Date(), 1)));
-  const [endDate, setEndDate] = useState(endOfMonth(subMonths(new Date(), 1)));
-  const [isExporting, setIsExporting] = useState(false);
-  const [exportResult, setExportResult] = useState(null);
+/** Tout, ou rien : un fichier incomplet donnerait de faux totaux. */
+const readEverything = async (entity) => {
+  const { records, complete } = await fetchAll(entity, {});
+  if (!complete) throw new Error("Tout n'a pas pu être lu.");
+  return records;
+};
+
+/** « Pour le comptable » : une période, avec ou sans les noms, et un fichier Excel. */
+export default function AccountingExport({ onClose }) {
+  const queryClient = useQueryClient();
+  const { user, nameOf } = usePractice();
+  const [preset, setPreset] = useState(PERIODS[0].id);
+  const [dates, setDates] = useState(() => periodDays(PERIODS[0].id));
+  const [choice, setChoice] = useState(null);
   const [withNames, setWithNames] = useState(false);
 
-  const handlePeriodChange = (preset) => {
-    setPeriodPreset(preset);
-    const now = new Date();
-    
-    switch (preset) {
-      case 'current_month':
-        setStartDate(startOfMonth(now));
-        setEndDate(endOfMonth(now));
-        break;
-      case 'last_month':
-        setStartDate(startOfMonth(subMonths(now, 1)));
-        setEndDate(endOfMonth(subMonths(now, 1)));
-        break;
-      case 'last_quarter':
-        setStartDate(startOfMonth(subMonths(now, 3)));
-        setEndDate(endOfMonth(subMonths(now, 1)));
-        break;
-      default:
-        break;
-    }
-  };
-
-  // Une ligne par facture, sans numéro national ni prestation : le comptable
-  // n'en a pas besoin et elles disent pourquoi la personne a consulté.
-  const generateCSV = (invoices, names) => {
-    const headers = [
-      'Date', 'N° Facture', ...(names ? ['Patient'] : []), 'Montant HT', 'Part Mutuelle', 'Part Patient',
-      'Mode Paiement', 'Statut'
-    ];
-
-    // Virgule décimale : c'est ce qu'Excel attend avec le séparateur « ; »
-    const euros = (cents) => ((cents || 0) / 100).toFixed(2).replace('.', ',');
-
-    const rows = invoices.map(inv => {
-      const total = inv.total_amount || 0;
-      const insurance = inv.insurance_contribution || 0;
-      return [
-        inv.invoice_date, getInvoiceLabel(inv), ...(names ? [names.get(inv.patient_id) || inv.patient_name || ''] : []),
-        euros(total), euros(insurance), euros(total - insurance),
-        inv.payment_method, inv.status
-      ];
-    });
-
-    const csvContent = [
-      headers.map(csvCell).join(';'),
-      ...rows.map(row => row.map(csvCell).join(';'))
-    ].join('\r\n');
-
-    return csvContent;
-  };
-
-  const generateBOB50 = (invoices) => {
-    // Format BOB 50 simplifié
-    const lines = invoices.map((inv, idx) => {
-      const docNum = `VE${formatDateSafe(inv.invoice_date, 'yyyyMM')}${String(idx + 1).padStart(4, '0')}`;
-      return [
-        docNum,
-        formatDateSafe(inv.invoice_date),
-        '70000000', // Compte ventes
-        '', // Contrepartie
-        ((inv.total_amount || 0) / 100).toFixed(2),
-        'D',
-        plainField(getInvoiceLabel(inv))
-      ].join('\t');
-    });
-
-    return lines.join('\r\n');
-  };
-
-  const handleExport = async () => {
-    setIsExporting(true);
-    setExportResult(null);
-
-    try {
-      const startDay = format(startDate, 'yyyy-MM-dd');
-      const endDay = format(endDate, 'yyyy-MM-dd');
-      if (startDay > endDay) throw new Error('La date de début est postérieure à la date de fin.');
-
-      const includeNames = withNames && exportFormat !== 'bob50';
-      const [allInvoices, patients] = await Promise.all([
-        fetchAll('Invoice', {}, '-invoice_date'),
-        includeNames ? fetchAll('Patient', {}) : null
+  // Lu à chaque ouverture : les chiffres montrés sont ceux du fichier.
+  const { data, isError, refetch } = useQuery({
+    queryKey: ['payments-export', user?.email],
+    enabled: !!user,
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    queryFn: async () => {
+      const [invoices, payments, thirdParty, users] = await Promise.all([
+        readEverything('Invoice'), readEverything('Payment'), readEverything('TiersPayantFacture'),
+        user.role === 'admin' ? base44.entities.User.list().catch(() => []) : [],
       ]);
-      if (!allInvoices.complete) throw new Error('Toutes les factures n\'ont pas pu être lues. Réessayez.');
+      const people = [user, ...users.filter(({ id }) => id !== user.id)];
+      const doctorOf = doctorFinder(people);
+      return { invoices, payments, thirdParty, people, doctorOf, addresses: [...new Set(invoices.map(doctorOf))].filter(Boolean) };
+    },
+  });
 
-      // Récupérer les factures de la période, dans l'ordre chronologique
-      const invoices = selectExportable(allInvoices.records)
-        .filter(inv => inPeriod(inv, startDay, endDay))
-        .sort((a, b) => a.invoice_date.localeCompare(b.invoice_date));
+  const identity = (email) => {
+    const person = data?.people.find((someone) => someone.email?.toLowerCase() === email);
+    return { email, name: person?.full_name || nameOf(email) || email, inami: person?.numero_inami, iban: person?.iban };
+  };
+  const doctors = (data?.addresses || []).map(identity).sort((a, b) => a.name.localeCompare(b.name));
+  const own = user?.email?.toLowerCase();
+  const selected = choice || (data?.addresses.includes(own) ? own : EVERYONE);
+  const doctor = doctors.length > 1 && selected !== EVERYONE ? selected : null;
 
-      if (invoices.length === 0) throw new Error('Aucune facture à exporter sur cette période.');
+  const period = preset === 'custom' ? dates : periodDays(preset);
+  const isValid = isPeriod(period);
+  const { start, end } = period;
+  const accounting = useMemo(
+    () => (data && isValid ? buildAccounting({ ...data, period: { start, end }, doctor }) : null),
+    [data, isValid, start, end, doctor],
+  );
 
-      const names = patients && new Map(patients.records.map(p => [p.id, getPatientName(p)]));
-
-      // Générer le fichier selon le format
-      let content, filename, mimeType;
-
-      switch (exportFormat) {
-        case 'bob50':
-          content = generateBOB50(invoices);
-          filename = `bob50_${format(startDate, 'yyyyMM')}.txt`;
-          mimeType = 'text/plain;charset=utf-8';
-          break;
-        case 'winbooks':
-          content = generateCSV(invoices, names); // Simplifié
-          filename = `winbooks_${format(startDate, 'yyyyMM')}.csv`;
-          mimeType = 'text/csv;charset=utf-8';
-          break;
-        default:
-          content = generateCSV(invoices, names);
-          filename = `export_comptable_${format(startDate, 'yyyy-MM')}_${format(endDate, 'yyyy-MM')}.csv`;
-          mimeType = 'text/csv;charset=utf-8';
-      }
-
+  const creation = useMutation({
+    mutationFn: async () => {
+      const { totals } = accounting;
+      const names = withNames ? new Map((await fetchAll('Patient', {})).records.map((patient) => [patient.id, getPatientName(patient)])) : null;
+      const included = doctor ? [doctor] : accounting.doctors;
+      const bytes = writeXlsx({
+        title: 'Pour le comptable',
+        sheets: accountingSheets(accounting, { names, doctors: (included.length ? included : [own]).map(identity) }),
+      });
       const logged = await recordAudit({
         action: 'EXPORT_COMPTABLE',
         target_entity: 'Invoice',
-        details: JSON.stringify({ format: exportFormat, du: startDay, au: endDay, factures: invoices.length, noms: includeNames })
+        details: JSON.stringify({ format: 'EXCEL', du: start, au: end, factures: totals.count, noms: withNames }),
       });
-      if (!logged) throw new Error('L\'export n\'a pas pu être inscrit au journal. Réessayez.');
+      if (!logged) throw new Error("Le journal n'a pas répondu. Aucun fichier n'a été créé.");
 
-      // Télécharger
-      downloadTextFile(content, filename, mimeType);
+      downloadFile([bytes], `comptable_${start}_${end}_${withNames ? 'avec' : 'sans'}-noms.xlsx`, EXCEL);
+      // Le fichier est déjà là : l'historique ne doit pas faire croire le contraire.
+      await base44.entities.AccountingExportLog.create({
+        export_type: 'EXCEL', period_start: start, period_end: end, invoice_count: totals.count,
+        total_amount: totals.billed + totals.cancelled, status: 'completed', exported_by: user.email,
+      }).catch((error) => console.warn("Historique de l'export non enregistré :", error));
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['export-history'] });
+      toast.success('Fichier Excel créé', { description: 'Il est dans vos téléchargements.' });
+      onClose();
+    },
+    onError: (error) => toast.error("Le fichier n'a pas été créé", { description: plainError(error) }),
+  });
 
-      setExportResult({
-        success: true,
-        invoiceCount: invoices.length,
-        total: invoices.reduce((sum, i) => sum + (i.total_amount || 0), 0) / 100
-      });
-
-      toast.success(t('billing.exportSuccessCount', { count: invoices.length }));
-    } catch (error) {
-      console.error('Export error:', error);
-      toast.error(t('billing.exportError'), { description: plainError(error) });
-      setExportResult({ success: false, error: plainError(error) });
-    } finally {
-      setIsExporting(false);
-    }
+  const changePreset = (id) => {
+    // « Autres dates » part de la période affichée.
+    if (id === 'custom') setDates({ start, end });
+    setPreset(id);
   };
 
+  const figures = accounting && [
+    ['Factures', accounting.totals.count.toLocaleString('fr-BE')],
+    ['Facturé', formatCents(accounting.totals.billed)],
+    ['Reçu', formatCents(accounting.totals.received)],
+    ['Reste à recevoir', formatCents(accounting.totals.due)],
+  ];
+  const { toCheck = 0 } = accounting?.totals || {};
+  const aside = accounting?.thirdParty.length || 0;
+
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-2xl">
+    <Dialog open onOpenChange={(open) => { if (!open && !creation.isPending) onClose(); }}>
+      <DialogContent className="max-w-xl">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <FileSpreadsheet className="h-5 w-5" />
-            {t('billing.accountingExport')}
-          </DialogTitle>
+          <DialogTitle>Pour le comptable</DialogTitle>
+          <DialogDescription>Un fichier Excel, prêt à lui envoyer.</DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-6">
-          {/* Format d'export */}
-          <div className="space-y-2">
-            <Label>{t('billing.exportFormat')}</Label>
-            <div className="grid gap-2 sm:grid-cols-3">
-              {EXPORT_FORMATS.map(fmt => (
-                <button
-                  key={fmt.id}
-                  onClick={() => setExportFormat(fmt.id)}
-                  className={`p-3 border rounded-lg text-left transition-all ${
-                    exportFormat === fmt.id 
-                      ? 'border-blush bg-blush' 
-                      : 'hover:border-gray-300'
-                  }`}
-                >
-                  <div className="flex items-center gap-2">
-                    <fmt.icon className={`w-5 h-5 ${exportFormat === fmt.id ? 'text-foreground' : 'text-gray-400'}`} />
-                    <span className="font-medium">{fmt.label}</span>
-                  </div>
-                  <p className="text-xs text-muted-foreground mt-1">{fmt.description}</p>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Période */}
-          <div className="space-y-2">
-            <Label>{t('billing.period')}</Label>
-            <Select value={periodPreset} onValueChange={handlePeriodChange}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className={cn(doctors.length <= 1 && 'sm:col-span-2')}>
+            <Label htmlFor="accounting-period" className="mb-2 block">Période</Label>
+            <Select value={preset} onValueChange={changePreset}>
+              <SelectTrigger id="accounting-period"><SelectValue /></SelectTrigger>
               <SelectContent>
-                {PERIOD_PRESETS.map(preset => (
-                  <SelectItem key={preset.id} value={preset.id}>{preset.label}</SelectItem>
-                ))}
+                {PERIODS.map(({ id, label }) => <SelectItem key={id} value={id}>{label}</SelectItem>)}
+                <SelectItem value="custom">Autres dates</SelectItem>
               </SelectContent>
             </Select>
-
-            {periodPreset === 'custom' && (
-              <div className="flex gap-4 mt-3">
-                <div className="flex-1">
-                  <Label className="text-xs">{t('billing.from')}</Label>
-                  <Popover>
-                    <PopoverTrigger asChild>
-                      <Button variant="outline" className="w-full justify-start">
-                        <CalendarIcon className="w-4 h-4 mr-2" />
-                        {format(startDate, 'dd/MM/yyyy')}
-                      </Button>
-                    </PopoverTrigger>
-                    <PopoverContent className="w-auto p-0">
-                      <Calendar mode="single" selected={startDate} onSelect={(d) => d && setStartDate(d)} />
-                    </PopoverContent>
-                  </Popover>
-                </div>
-                <div className="flex-1">
-                  <Label className="text-xs">{t('billing.to')}</Label>
-                  <Popover>
-                    <PopoverTrigger asChild>
-                      <Button variant="outline" className="w-full justify-start">
-                        <CalendarIcon className="w-4 h-4 mr-2" />
-                        {format(endDate, 'dd/MM/yyyy')}
-                      </Button>
-                    </PopoverTrigger>
-                    <PopoverContent className="w-auto p-0">
-                      <Calendar mode="single" selected={endDate} onSelect={(d) => d && setEndDate(d)} />
-                    </PopoverContent>
-                  </Popover>
-                </div>
-              </div>
-            )}
-
-            <p className="text-sm text-muted-foreground">
-              {t('billing.periodFromTo', { from: format(startDate, 'd MMMM yyyy', { locale: dateLocale }), to: format(endDate, 'd MMMM yyyy', { locale: dateLocale }) })}
-            </p>
           </div>
+          {doctors.length > 1 && (
+            <div>
+              <Label htmlFor="accounting-doctor" className="mb-2 block">Médecin</Label>
+              <Select value={selected} onValueChange={setChoice}>
+                <SelectTrigger id="accounting-doctor"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {doctors.map(({ email, name }) => <SelectItem key={email} value={email}>{name}</SelectItem>)}
+                  <SelectItem value={EVERYONE}>Tous les médecins</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+          {preset === 'custom' && (
+            <div className="grid grid-cols-2 gap-4 sm:col-span-2">
+              {[['start', 'Du'], ['end', 'Au']].map(([key, label]) => (
+                <div key={key}>
+                  <Label htmlFor={`accounting-${key}`} className="mb-2 block">{label}</Label>
+                  <Input id={`accounting-${key}`} type="date" value={dates[key]} onChange={(e) => setDates({ ...dates, [key]: e.target.value })} />
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
 
-          {/* Contenu */}
-          <div className="space-y-3 rounded-2xl bg-muted p-4">
-            <p className="text-sm">
-              Le fichier contient le numéro de facture, la date, les montants et le mode de paiement.
-              Il ne contient ni numéro national, ni code, ni libellé de prestation.
-            </p>
-            {exportFormat !== 'bob50' && (
+        <div className="space-y-2.5">
+          <div role="group" aria-label="Noms des patients" className="grid grid-cols-2 gap-1 rounded-full bg-secondary p-1">
+            {CHOICES.map(([value, label]) => (
+              <button
+                key={label} type="button" aria-pressed={withNames === value} onClick={() => setWithNames(value)}
+                className={cn('min-h-11 rounded-full px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring', withNames === value && 'bg-card font-medium')}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <p className="text-sm text-muted-foreground">
+            Le fichier contient les factures et les paiements, jamais les soins ni le numéro national.{' '}
+            {withNames
+              ? 'Il montre aussi qui est soigné ici : envoyez-le seulement si votre comptable a besoin des noms.'
+              : 'Chaque personne y devient «\u00a0Patient\u00a01\u00a0», «\u00a0Patient\u00a02\u00a0»… Avec le numéro de facture, vous seul pouvez la retrouver.'}
+          </p>
+        </div>
+
+        {isError ? (
+          <div role="alert" className="flex flex-wrap items-center gap-3 rounded-2xl bg-red-50 px-4 py-3 text-red-800">
+            <p className="flex-1">Les factures n&apos;ont pas pu être lues en entier.</p>
+            <Button size="sm" variant="outline" onClick={() => refetch()}>Réessayer</Button>
+          </div>
+        ) : !isValid ? (
+          <p role="alert" className="rounded-2xl bg-secondary px-4 py-3">La première date doit venir avant la dernière.</p>
+        ) : (
+          <section aria-label="Ce que contient le fichier" className="rounded-2xl bg-secondary px-4 py-3">
+            <h3 className="text-sm text-muted-foreground">Du {readDay(start)} au {readDay(end)}</h3>
+            {!accounting ? <Loader2 aria-label="Lecture des factures" className="my-3 animate-spin" /> : accounting.isEmpty ? (
+              <p className="mt-1">Rien à envoyer pour cette période.</p>
+            ) : (
               <>
-                <Label htmlFor="export-names" className="flex min-h-11 cursor-pointer items-center gap-3">
-                  <Checkbox id="export-names" checked={withNames} onCheckedChange={(c) => setWithNames(c === true)} />
-                  Ajouter le nom des patients
-                </Label>
-                <p className="text-sm text-muted-foreground">
-                  Le nom révèle que la personne est soignée ici. Ajoutez-le seulement si votre comptable en a besoin.
-                </p>
+                <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-[auto_1fr_1fr_1fr]">
+                  {figures.map(([label, value]) => (
+                    <div key={label} className="min-w-0">
+                      <dt className="text-sm text-muted-foreground">{label}</dt>
+                      <dd className="tabular whitespace-nowrap text-lg font-semibold">{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+                {toCheck > 0 && <p className="mt-3 text-sm">{toCheck > 1 ? `${toCheck} paiements sont marqués` : 'Un paiement est marqué'} « À vérifier » dans le fichier.</p>}
+                {aside > 0 && <p className="mt-3 text-sm">{aside > 1 ? `${aside} factures « Tiers payant » sont` : 'Une facture « Tiers payant » est'} à part, dans sa propre feuille.</p>}
               </>
             )}
-          </div>
+          </section>
+        )}
 
-          {/* Résultat */}
-          {exportResult && (
-            <Card className={exportResult.success ? 'border-green-200 bg-green-50' : 'border-red-200 bg-red-50'}>
-              <CardContent className="p-4">
-                {exportResult.success ? (
-                  <div className="flex items-center gap-3">
-                    <CheckCircle2 className="w-8 h-8 text-green-600" />
-                    <div>
-                      <p className="font-semibold text-green-800">{t('billing.exportSuccess')}</p>
-                      <p className="text-sm text-green-700">
-                        {exportResult.invoiceCount} factures • Total: {formatEuros(exportResult.total)}
-                      </p>
-                    </div>
-                  </div>
-                ) : (
-                  <p className="text-red-700">{exportResult.error}</p>
-                )}
-              </CardContent>
-            </Card>
-          )}
-
-          {/* Actions */}
-          <div className="flex justify-end gap-3">
-            <Button variant="outline" onClick={onClose}>{t('actions.close')}</Button>
-            <Button onClick={handleExport} disabled={isExporting}>
-              {isExporting ? (
-                <>
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  {t('billing.exporting')}
-                </>
-              ) : (
-                <>
-                  <Download className="w-4 h-4 mr-2" />
-                  {t('billing.exportBtn')}
-                </>
-              )}
-            </Button>
-          </div>
-        </div>
+        <Button size="lg" className="w-full" onClick={() => creation.mutate()} disabled={!accounting || accounting.isEmpty || isError || creation.isPending}>
+          {creation.isPending ? <Loader2 className="animate-spin" /> : <Download />} Créer le fichier Excel
+        </Button>
       </DialogContent>
     </Dialog>
   );
