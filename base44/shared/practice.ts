@@ -19,8 +19,11 @@ export const PATIENT_ENTITIES = [
   'Consultation', 'MedicalReport', 'MedexCertificate', 'Annexe82', 'GeneratedReport', 'FollowUpReport',
   'Document', 'PatientDocument', 'Sumehr', 'TimelineEvent',
   'FollowUpTask', 'PatientReminder', 'DMG', 'Assurabilite',
-  'CareGoal', 'TherapeuticGoal', 'TreatmentPlan', 'TreatmentProgress', 'PatientPathwayEnrollment',
+  'CareGoal', 'TherapeuticGoal', 'TreatmentPlan', 'TreatmentProgress', 'PatientPathwayEnrollment', 'FamilyLink',
 ];
+
+/** Fiches qui suivent leur patient. Un lien de parenté en a deux : voir `familyHome`. */
+export const PATIENT_RECORDS = PATIENT_ENTITIES.filter((name) => name !== 'FamilyLink');
 
 /** L'agenda et le chat appartiennent au cabinet, quel que soit le choix du patient pour son dossier. */
 export const TEAM_ENTITIES = ['RendezVous', 'CalendarSlot', 'ChatMessage', 'Letter'];
@@ -46,7 +49,7 @@ export const NAMED_FIELDS: Record<string, string[]> = {
  * Ordre du rattachement : la fiche du patient en dernier. Un collègue ne doit jamais
  * voir un patient dont les allergies ne sont pas encore partagées.
  */
-export const ATTACH_ORDER = [...TEAM_ENTITIES, ...PATIENT_ENTITIES, 'Patient'];
+export const ATTACH_ORDER = [...TEAM_ENTITIES, ...PATIENT_RECORDS, 'Patient'];
 
 type User = { id?: string; email?: string; role?: string; cabinet_id?: string; cabinet_membre?: string } | null;
 
@@ -57,6 +60,17 @@ export const keeperOf = (patient: { created_by_id?: string; partage_medecin_id?:
   patient.partage_medecin_id || patient.created_by_id || '';
 
 type Shared = { cabinet_id?: string | null; created_by_id?: string; created_by?: string; partage_medecin_id?: string };
+
+/**
+ * `cabinet_id` d'un lien entre deux patients : il suit le plus fermé des deux dossiers, pour ne pas
+ * trahir auprès des collègues celui qui refuse le partage. Vide si aucun médecin ne suit les deux.
+ */
+export const familyHome = (one: Shared, other: Shared): string => {
+  const [first, second] = [one, other].map((patient) => patient.cabinet_id || keeperOf(patient));
+  if (first === second) return first;
+  if (!one.cabinet_id === !other.cabinet_id) return '';
+  return one.cabinet_id ? second : first;
+};
 
 /** Peut-elle ouvrir cette fiche ? Un rappel ne dit jamais plus que ce que la personne a le droit de lire. */
 export const canOpenRecord = (user: User, record: Shared): boolean =>

@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { forbidden, isDoctor, serverError, sessionUser } from '../../shared/auth.ts';
-import { ATTACH_ORDER, isMember, keeperOf, NAMED_FIELDS, PATIENT_ENTITIES, practiceStamp, TEAM_ENTITIES } from '../../shared/practice.ts';
+import { ATTACH_ORDER, familyHome, isMember, keeperOf, NAMED_FIELDS, PATIENT_RECORDS, practiceStamp, TEAM_ENTITIES } from '../../shared/practice.ts';
 
 /**
  * Le cabinet : qui y travaille, et quels dossiers y sont partagés.
@@ -46,6 +46,45 @@ async function allIds(entity: any, query: Record<string, unknown>): Promise<stri
     if (page.length < PAGE) return [...ids];
   }
 }
+
+/** Tous les éléments par paquets de 500, la limite d'une mise à jour. */
+const batches = <T,>(list: T[]): T[][] => Array.from({ length: Math.ceil(list.length / 500) }, (_, i) => list.slice(i * 500, (i + 1) * 500));
+
+/**
+ * Recalcule qui voit les liens de parenté trouvés, d'après leurs deux dossiers.
+ * `upcoming` : un dossier dont le changement s'écrit juste après.
+ */
+// deno-lint-ignore no-explicit-any
+async function moveFamilyLinks(db: any, query: Record<string, unknown>, upcoming?: { id: string }): Promise<void> {
+  // deno-lint-ignore no-explicit-any
+  const links = new Map<string, any>();
+  for (let skip = 0; ; skip += PAGE) {
+    const page = await db.FamilyLink.filter(query, 'created_date', PAGE, skip);
+    page.forEach((link: { id: string }) => links.set(link.id, link));
+    if (page.length < PAGE) break;
+  }
+  // Une personne sans dossier : le lien suit le seul patient concerné.
+  const endsOf = (link: { patient_id: string; related_patient_id?: string }) => [link.patient_id, link.related_patient_id || link.patient_id];
+  // deno-lint-ignore no-explicit-any
+  const patients = new Map<string, any>();
+  for (const ids of batches([...new Set([...links.values()].flatMap(endsOf))])) {
+    (await db.Patient.filter({ id: { $in: ids } }, 'created_date', ids.length)).forEach((p: { id: string }) => patients.set(p.id, p));
+  }
+  if (upcoming) patients.set(upcoming.id, upcoming);
+
+  const moves = new Map<string, string[]>();
+  for (const link of links.values()) {
+    // Un dossier supprimé ne s'ouvre plus à personne.
+    const [one, other] = endsOf(link).map((id) => patients.get(id) || { cabinet_id: '' });
+    const home = familyHome(one, other);
+    if (home !== link.cabinet_id) moves.set(home, [...(moves.get(home) || []), link.id]);
+  }
+  for (const [home, ids] of moves) {
+    for (const batch of batches(ids)) await updateAll(db.FamilyLink, { id: { $in: batch } }, { cabinet_id: home });
+  }
+}
+
+const familyOf = (ids: string[]) => ({ $or: [{ patient_id: { $in: ids } }, { related_patient_id: { $in: ids } }] });
 
 type Person = { id: string; email: string; full_name?: string; role?: string; cabinet_id?: string; cabinet_membre?: string };
 
@@ -103,10 +142,11 @@ export default async function (req: Request): Promise<Response> {
           const legacy = { $and: [{ cabinet_id: null }, { created_by_id: u.id }] };
           const theirs = await allIds(db.Patient, { $or: [{ cabinet_id: u.id }, legacy] });
           if (theirs.length) {
-            for (const entity of PATIENT_ENTITIES) {
+            for (const entity of PATIENT_RECORDS) {
               await updateAll(db[entity], { patient_id: { $in: theirs }, cabinet_id: { $in: [null, cabinet.id] } }, { cabinet_id: u.id });
             }
             await updateAll(db.Patient, legacy, { cabinet_id: u.id });
+            await moveFamilyLinks(db, familyOf(theirs));
           }
           await db.User.update(u.id, { cabinet_id: '', cabinet_membre: '' });
         }
@@ -149,7 +189,7 @@ export default async function (req: Request): Promise<Response> {
         while (step < steps.length && Date.now() - start < BATCH_MS) {
           const { entity, person } = steps[step];
           const named = NAMED_FIELDS[entity] || [];
-          const isMedical = PATIENT_ENTITIES.includes(entity);
+          const isMedical = PATIENT_RECORDS.includes(entity);
           const notOutsiders = outsiders.length ? named.map((field) => ({ [field]: { $nin: outsiders } })) : [];
           attached += await updateAll(db[entity], {
             $and: [
@@ -171,9 +211,11 @@ export default async function (req: Request): Promise<Response> {
         const known = new Set(closed);
         for (const id of (await allIds(db.Patient, { cabinet_id: '' })).filter((patientId) => !known.has(patientId))) {
           const keeperId = keeperOf(await db.Patient.get(id));
-          for (const entity of PATIENT_ENTITIES) await updateAll(db[entity], { patient_id: id, cabinet_id: cabinetId }, { cabinet_id: keeperId });
+          for (const entity of PATIENT_RECORDS) await updateAll(db[entity], { patient_id: id, cabinet_id: cabinetId }, { cabinet_id: keeperId });
         }
         const next = step < steps.length ? step : null;
+        // Les liens de parenté en dernier : ils dépendent du choix de deux patients.
+        if (next === null) await moveFamilyLinks(db, { cabinet_id: { $in: [...unattached, '', cabinetId] } });
         if (next === null) await journal('CABINET_RECORDS_SHARED', cabinetId, { termine: true });
         return Response.json({ attached, next, total: steps.length });
       }
@@ -238,7 +280,7 @@ export default async function (req: Request): Promise<Response> {
           ? (await db.User.filter({ cabinet_membre: 'oui' }, 'email', 1000)).filter((u: Person) => u.cabinet_id !== target).map((u: Person) => u.id)
           : [];
         let kept = 0;
-        for (const entity of PATIENT_ENTITIES) {
+        for (const entity of PATIENT_RECORDS) {
           if (elsewhere.length) kept += (await allIds(db[entity], { patient_id: patient.id, cabinet_id: keeperId, created_by_id: { $in: elsewhere } })).length;
           await updateAll(db[entity], {
             patient_id: patient.id, cabinet_id: { $in: belongs }, ...(elsewhere.length && { created_by_id: { $nin: elsewhere } }),
@@ -250,7 +292,9 @@ export default async function (req: Request): Promise<Response> {
             patient_id: patient.id, cabinet_id: keeperId, assigned_to: { $nin: [null, '', keeper.email] },
           }, { assigned_to: keeper.email });
         }
-        await db.Patient.update(patient.id, { partage_en_cours: false, ...(wantsShared && { cabinet_id: target, partage_medecin_id: '', partage_cabinet_id: '' }) });
+        const choice = wantsShared ? { cabinet_id: target, partage_medecin_id: '', partage_cabinet_id: '' } : { cabinet_id: '', partage_medecin_id: keeperId };
+        await moveFamilyLinks(db, familyOf([patient.id]), { ...patient, ...choice });
+        await db.Patient.update(patient.id, { partage_en_cours: false, ...(wantsShared && choice) });
 
         await journal(wantsShared ? 'PATIENT_SHARED' : 'PATIENT_UNSHARED', target || patient.cabinet_id || '', { patient_id: patient.id });
         await db.DataAccessLog.create({

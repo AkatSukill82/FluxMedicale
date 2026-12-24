@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useState, useEffect, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { plainError } from '@/lib/plainError';
@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { ask } from '@/components/ask';
 import {
-  ArrowLeft, ChevronDown, CreditCard, Ellipsis, FileText, Pill, Plus, Search, Syringe, UserPlus,
+  ArrowLeft, ChevronDown, CreditCard, Ellipsis, FileText, Pencil, Pill, Plus, Search, Syringe, UserPlus,
 } from 'lucide-react';
 import { differenceInYears } from 'date-fns';
 import { useI18n } from '../components/i18n/i18nContext';
@@ -148,6 +148,11 @@ export default function Patients() {
   const [showDocumentGenerator, setShowDocumentGenerator] = useState(false);
   const [showNewPatientDialog, setShowNewPatientDialog] = useState(false);
   const [addAllergy, setAddAllergy] = useState(false);
+  const [editIdentity, setEditIdentity] = useState(false);
+  const endEditRequest = useCallback(() => setEditIdentity(false), []);
+  // La fiche d'identité contient des changements pas encore enregistrés.
+  const hasUnsaved = useRef(false);
+  const noteUnsaved = useCallback((isDirty) => { hasUnsaved.current = isDirty; }, []);
   // Fenêtre de consultation : { patientId, resume } — jamais reportée sur un autre patient.
   const [consultation, setConsultation] = useState(null);
   
@@ -165,6 +170,7 @@ export default function Patients() {
     setShowDocumentGenerator(false);
     setShowSumehrEditor(false);
     setAddAllergy(false);
+    setEditIdentity(false);
     setConsultation(null);
   }, [patientId, requestedTab]);
 
@@ -173,6 +179,7 @@ export default function Patients() {
   const canEditMedical = permissions.hasPermission(PERMISSIONS.EDIT_MEDICAL_DATA);
   const canConsult = permissions.hasPermission(PERMISSIONS.CREATE_CONSULTATIONS);
   const canCreatePatient = permissions.hasPermission(PERMISSIONS.CREATE_PATIENTS);
+  const canEditPatient = permissions.hasPermission(PERMISSIONS.EDIT_PATIENTS);
   const canSeeMedical = permissions.hasPermission(PERMISSIONS.VIEW_MEDICAL_DATA);
 
   const { data: patient, isLoading } = useOfflinePatient(patientId);
@@ -476,7 +483,16 @@ export default function Patients() {
   // Onglet non autorisé pour ce rôle : on affiche le premier disponible.
   const currentTab = [...mainTabs, ...moreTabs].some((tab) => tab.key === activeTab) ? activeTab : mainTabs[0].key;
   const openMore = moreTabs.find((tab) => tab.key === currentTab && tab.key !== 'admin');
+  // Sur téléphone, « Identité » se trouve dans ce menu.
+  const isIdentityInMore = canSeeMedical && currentTab === 'admin';
   const openConsultation = (resume) => setConsultation({ patientId: patient.id, resume });
+  /** Change d'onglet, après avoir demandé si une saisie serait perdue. Rend `false` si la personne reste. */
+  const openTab = async (key) => {
+    if (key !== currentTab && hasUnsaved.current
+      && !await ask({ title: 'Quitter sans enregistrer ?', text: 'Vos changements dans la fiche seront perdus.', confirm: 'Quitter', cancel: 'Continuer' })) return false;
+    setActiveTab(key);
+    return true;
+  };
 
   const renderContent = () => {
     switch (currentTab) {
@@ -519,7 +535,7 @@ export default function Patients() {
           <FollowUpDashboard patient={patient} />
         </div>
       );
-      case 'admin': return <FicheAdministrativeTab patient={patient} />;
+      case 'admin': return <FicheAdministrativeTab patient={patient} startEditing={editIdentity} onStarted={endEditRequest} onDirtyChange={noteUnsaved} />;
       default: return null;
     }
   };
@@ -539,7 +555,14 @@ export default function Patients() {
           <Button variant="ghost" size="icon" asChild className="-ml-2 text-muted-foreground">
             <Link to={createPageUrl('Patients')} aria-label="Retour à la liste des patients"><ArrowLeft /></Link>
           </Button>
-          <h1 className="text-2xl font-semibold leading-tight">{fullName}</h1>
+          <div className="flex min-w-0 items-center gap-1">
+            <h1 className="min-w-0 text-2xl font-semibold leading-tight [overflow-wrap:anywhere]">{fullName}</h1>
+            {canEditPatient && currentTab !== 'admin' && (
+              <Button variant="ghost" className="shrink-0 px-3 text-muted-foreground max-sm:w-11 max-sm:px-0" aria-label="Modifier la fiche" onClick={() => { setActiveTab('admin'); setEditIdentity(true); }}>
+                <Pencil /> <span className="max-sm:hidden">Modifier</span>
+              </Button>
+            )}
+          </div>
           <div className="col-start-2 space-y-2.5">
             <p className="tabular text-muted-foreground">
               {identity}{identity && niss && ', '}
@@ -553,7 +576,7 @@ export default function Patients() {
                 <Button
                   size="sm" variant={allergyInfo.status === 'known' ? 'ghost' : 'outline'}
                   className={cn(allergyInfo.status === 'known' && '-mr-2 text-white hover:bg-white/15 hover:text-white')}
-                  onClick={() => { setActiveTab('antecedents'); setAddAllergy(true); }}
+                  onClick={async () => { if (await openTab('antecedents')) setAddAllergy(true); }}
                 >
                   <Plus /> <span className={cn(allergyInfo.status === 'known' && 'max-sm:sr-only')}>Allergie</span>
                 </Button>
@@ -593,19 +616,19 @@ export default function Patients() {
           {mainTabs.map(({ key, label, className }) => (
             <Button
               key={key} variant={currentTab === key ? 'default' : 'secondary'} className={cn('max-sm:px-2.5', className)}
-              aria-current={currentTab === key ? 'page' : undefined} onClick={() => setActiveTab(key)}
+              aria-current={currentTab === key ? 'page' : undefined} onClick={() => openTab(key)}
             >
               {label}
             </Button>
           ))}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant={openMore ? 'default' : 'secondary'} className="max-sm:px-2.5">
+              <Button variant={openMore ? 'default' : 'secondary'} className={cn('max-sm:px-2.5', isIdentityInMore && 'max-sm:bg-primary max-sm:text-primary-foreground max-sm:hover:bg-primary/90')}>
                 {openMore ? openMore.label : t('nav.more')} <ChevronDown />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">
-              {moreTabs.map(({ key, label, className }) => <DropdownMenuItem key={key} className={className} onSelect={() => setActiveTab(key)}>{label}</DropdownMenuItem>)}
+              {moreTabs.map(({ key, label, className }) => <DropdownMenuItem key={key} className={className} onSelect={() => openTab(key)}>{label}</DropdownMenuItem>)}
             </DropdownMenuContent>
           </DropdownMenu>
         </nav>}

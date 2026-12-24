@@ -59,7 +59,8 @@ test('le secrétariat ne reçoit aucun champ médical', async () => {
 });
 
 test('fiches médicales : collègues oui, secrétariat, autre cabinet et médecin seul non', async () => {
-  for (const name of PATIENT_ENTITIES) {
+  // Un lien de parenté se lit comme la fiche d'identité : voir family.test.js.
+  for (const name of PATIENT_ENTITIES.filter((entity) => entity !== 'FamilyLink')) {
     const { database } = setUp({
       User: PEOPLE,
       [name]: [

@@ -54,6 +54,7 @@ function loadConfig() {
  */
 const BACKUP_ENTITIES = [
   'Patient',
+  'FamilyLink',
   'Allergy',
   'MedicalHistory',
   'RendezVous',

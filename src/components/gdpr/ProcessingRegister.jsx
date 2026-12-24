@@ -31,14 +31,14 @@ const STARTERS = [
     name: 'Dossier patient',
     purpose: 'Soigner le patient et assurer la continuité des soins',
     legal_basis: 'RGPD, art. 6.1.c et 9.2.h',
-    data_categories: ['Identité et coordonnées', 'Numéro national', 'Données de santé'],
-    data_subjects: ['Patients'],
+    data_categories: ['Identité et coordonnées', 'Numéro national', 'Liens de famille, personne de confiance', 'Données de santé'],
+    data_subjects: ['Patients', 'Proches des patients'],
     retention: 'Au moins 30 ans et au plus 50 ans après le dernier contact (loi du 22 avril 2019, art. 35)',
   },
   {
     name: 'Partage des dossiers dans le cabinet',
     purpose: 'Soigner le patient à plusieurs médecins ; le secrétariat gère les rendez-vous',
-    data_categories: ['Dossier patient, pour les médecins du cabinet', 'Identité, coordonnées et rendez-vous avec leur motif, pour le secrétariat', "Choix du patient, date et personne qui l'a noté"],
+    data_categories: ['Dossier patient, pour les médecins du cabinet', 'Identité, coordonnées, famille et rendez-vous avec leur motif, pour le secrétariat', "Choix du patient, date et personne qui l'a noté"],
     data_subjects: ['Patients'],
   },
   {

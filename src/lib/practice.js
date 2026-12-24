@@ -18,7 +18,7 @@ export const PATIENT_ENTITIES = [
   'Consultation', 'MedicalReport', 'MedexCertificate', 'Annexe82', 'GeneratedReport', 'FollowUpReport',
   'Document', 'PatientDocument', 'Sumehr', 'TimelineEvent',
   'FollowUpTask', 'PatientReminder', 'DMG', 'Assurabilite',
-  'CareGoal', 'TherapeuticGoal', 'TreatmentPlan', 'TreatmentProgress', 'PatientPathwayEnrollment',
+  'CareGoal', 'TherapeuticGoal', 'TreatmentPlan', 'TreatmentProgress', 'PatientPathwayEnrollment', 'FamilyLink',
 ];
 export const TEAM_ENTITIES = ['RendezVous', 'CalendarSlot', 'ChatMessage', 'Letter'];
 const AGENDA = new Set(['RendezVous', 'CalendarSlot']);
@@ -53,6 +53,17 @@ export const practiceStamp = (user, patient) => {
   if (!isMember(user)) return { cabinet_id: user?.id || '' };
   const elsewhere = patient?.cabinet_id && ![user.cabinet_id, user.id].includes(patient.cabinet_id);
   return { cabinet_id: elsewhere ? '' : user.cabinet_id };
+};
+
+/**
+ * `cabinet_id` d'un lien entre deux patients : il suit le plus fermé des deux dossiers, pour ne pas
+ * trahir auprès des collègues celui qui refuse le partage. Vide si aucun médecin ne suit les deux.
+ */
+export const familyHome = (one, other) => {
+  const [first, second] = [one, other].map((patient) => patient.cabinet_id || keeperOf(patient));
+  if (first === second) return first;
+  if (!one.cabinet_id === !other.cabinet_id) return '';
+  return one.cabinet_id ? second : first;
 };
 
 /** Une consultation terminée ne se corrige que par son auteur, tant qu'il suit encore ce dossier. */
@@ -129,6 +140,7 @@ export function sharePracticeRecords(client) {
     // Un médecin seul n'a pas de partage à vérifier.
     const needsPatient = (isMember(user) || user?.role === 'admin') && PATIENT_BOUND.has(name) && record?.patient_id;
     const patient = needsPatient ? await patientOf(record.patient_id) : null;
+    if (patient && record.related_patient_id) return { ...record, cabinet_id: familyHome(patient, await patientOf(record.related_patient_id)) };
     return { ...record, ...practiceStamp(user, patient) };
   };
 
@@ -141,7 +153,7 @@ export function sharePracticeRecords(client) {
         create: async (record) => entity.create(await stamp(name, record)),
         bulkCreate: async (records) => entity.bulkCreate(await Promise.all(records.map((r) => stamp(name, r)))),
         // Une fiche médicale ne change jamais de patient ; le champ est aussi verrouillé côté serveur.
-        ...(PATIENT_BOUND.has(name) && { update: (id, { patient_id: _, ...values }) => entity.update(id, values) }),
+        ...(PATIENT_BOUND.has(name) && { update: (id, { patient_id: _, related_patient_id: __, ...values }) => entity.update(id, values) }),
       };
     },
   });

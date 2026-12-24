@@ -227,9 +227,12 @@ export default function PatientRightsPanel({ patient }) {
       const name = getPatientDisplayName(content.patient) || 'Patient';
       if (format === 'json') downloadTextFile(toJson(content), `dossier-patient-${today()}.json`, 'application/json');
       else printDoc({ title: `Dossier de ${name}`, body: toHtml(content, name) });
-      return content.incomplete;
+      return content;
     },
-    onSuccess: (incomplete) => {
+    onSuccess: ({ incomplete, relatives }) => {
+      if (relatives) {
+        toast.info('Les liens avec d\'autres patients ne sont pas dans la copie', { description: 'Ils diraient que ces personnes sont aussi suivies ici.', duration: 12000 });
+      }
       if (incomplete.length) {
         toast.warning('Export incomplet', { description: `Non lu en entier : ${incomplete.join(', ')}.`, duration: 15000 });
       }
