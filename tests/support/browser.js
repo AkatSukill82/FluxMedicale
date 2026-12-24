@@ -5,7 +5,7 @@ import data from '../e2e/data.js';
 import { startServer } from '../e2e/server.js';
 import { officialSite, onlyOfficialSite } from '../fixtures/ehealthPages.js';
 
-const DIST = fileURLToPath(new URL('../../node_modules/.cache/fluxmed-e2e/', import.meta.url));
+const DIST = fileURLToPath(new URL(`../../${process.env.E2E_BUILD || 'node_modules/.cache/fluxmed-e2e'}/`, import.meta.url));
 export const SIZES = {
   computer: { viewport: { width: 1366, height: 768 } },
   tablet: { viewport: { width: 1180, height: 820 }, hasTouch: true, isMobile: true },
