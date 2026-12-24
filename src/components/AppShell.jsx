@@ -2,13 +2,14 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   Activity, BarChart3, BookOpen, Bot, Calendar, Cloud, CreditCard, Ellipsis, Home, LayoutDashboard, LogOut,
-  MessageSquare, Package, Phone, Pill, Settings, Shield, UserCog, Users, WifiOff,
+  MessageSquare, MessageSquarePlus, Package, Phone, Pill, Settings, Shield, UserCog, Users, WifiOff,
 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import { useCabinetFeatures } from '@/lib/cabinetFeatures';
 import { glide } from '@/lib/motion';
 import { cn } from '@/lib/utils';
+import { APP_VERSION, isVersionSeen } from '@/lib/version';
 import { createPageUrl } from '@/utils';
 import { canOpenPage } from '@/lib/routePermissions';
 import { PERMISSIONS, usePermissions } from './auth/RBACGuard';
@@ -20,6 +21,7 @@ import MedicalAssistant from './agent/MedicalAssistant';
 import CommandPalette from './CommandPalette';
 import Logo from './Logo';
 import CardWatcher from './eid/CardWatcher';
+import FeedbackDialog from './feedback/FeedbackDialog';
 import NotificationBell from './notifications/NotificationBell';
 import ThinLogoutCollector from './thin/ThinLogoutCollector';
 import OfflineModePanel from './offline/OfflineModePanel';
@@ -119,7 +121,28 @@ const railItem = (active) => cn(
 /** L'icône et le nom restent au-dessus de la pastille, même quand elle passe. */
 const ABOVE_PILL = 'relative z-10';
 
-/** Menu de côté : une icône et son nom, six pages, puis « Plus » et le compte. */
+/** Numéro de version. La pastille reste tant que ses nouveautés n'ont pas été ouvertes sur cet appareil. */
+function VersionLink({ className, children }) {
+  const { t } = useI18n();
+  const isHere = useIsActive()('Nouveautes');
+  const isNew = !isHere && !isVersionSeen();
+  return (
+    <Link
+      to={createPageUrl('Nouveautes')}
+      aria-current={isHere ? 'page' : undefined}
+      aria-label={`${t('nav.version')} ${APP_VERSION}, ${t(isNew ? 'nav.unread' : 'nav.whatsNew')}`}
+      className={cn('tabular flex h-10 items-center justify-center', FOCUS, className)}
+    >
+      <span className="relative">
+        {children} {APP_VERSION}
+        {/* À côté du texte, sans le décentrer. */}
+        {isNew && <span aria-hidden="true" className="absolute -right-3 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-blush-deep" />}
+      </span>
+    </Link>
+  );
+}
+
+/** Menu de côté : une icône et son nom, six pages, puis « Plus », le compte et la version. */
 function SideRail({ user, items, more, account }) {
   const { t } = useI18n();
   const isActive = useIsActive();
@@ -164,13 +187,14 @@ function SideRail({ user, items, more, account }) {
           <Popover {...panel('account')}>
             <PopoverTrigger
               aria-label={`${t('nav.settings')} : ${user.full_name || ''}`}
-              className={cn('mx-auto mb-1 mt-2 grid h-11 w-11 shrink-0 place-items-center rounded-full bg-blush text-sm font-semibold text-blue-900', FOCUS)}
+              className={cn('mx-auto mt-2 grid h-11 w-11 shrink-0 place-items-center rounded-full bg-blush text-sm font-semibold text-blue-900', FOCUS)}
             >
               {getInitials(user.full_name)}
             </PopoverTrigger>
             <PopoverContent side="right" align="end" className="w-80 rounded-2xl p-4" onClick={closeOnLink}>{account}</PopoverContent>
           </Popover>
         )}
+        <VersionLink className="shrink-0 rounded-full text-[0.8125rem] text-white/75 hover:text-white">v</VersionLink>
       </div>
     </div>
   );
@@ -236,6 +260,7 @@ function AccountPanel({ user, onHomeVisit, onLogout }) {
         <Button variant="secondary" className="justify-start" onClick={onHomeVisit}><Home /> {t('common.homeVisit')}</Button>
         <Button variant="secondary" className="justify-start" onClick={onLogout}><LogOut /> {t('nav.logout')}</Button>
       </div>
+      <VersionLink className="rounded-full text-sm text-muted-foreground hover:text-foreground">FluxMed, {t('nav.version').toLowerCase()}</VersionLink>
     </div>
   );
 }
@@ -301,6 +326,7 @@ export default function AppShell({ children }) {
   const askLogout = () => (features.epi_collection_enabled && user?.role !== 'user' ? setShowLogout(true) : logout());
   const [showOfflinePanel, setShowOfflinePanel] = useState(false);
   const [showAssistant, setShowAssistant] = useState(false);
+  const [showFeedback, setShowFeedback] = useState(false);
   const mainRef = useRef(null);
 
   useEffect(() => {
@@ -367,6 +393,11 @@ export default function AppShell({ children }) {
                   <Bot />
                 </Button>
               )}
+              {user && (
+                <Button variant="ghost" className="px-3" onClick={() => setShowFeedback(true)} aria-label={t('nav.feedback')}>
+                  <MessageSquarePlus /> <span className="hidden sm:inline">{t('nav.feedback')}</span>
+                </Button>
+              )}
               {user && <NotificationBell />}
             </div>
           </header>
@@ -380,6 +411,7 @@ export default function AppShell({ children }) {
       </div>
 
       {user && <CommandPalette />}
+      {user && <FeedbackDialog user={user} open={showFeedback} onOpenChange={setShowFeedback} />}
       {canSearch && hasPermission(PERMISSIONS.CREATE_PATIENTS) && <CardWatcher />}
       <MedicalAssistant isOpen={showAssistant && features.ai_text_enabled} onClose={() => setShowAssistant(false)} />
 

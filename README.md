@@ -14,9 +14,27 @@ Logiciel pour cabinets de médecine générale en Belgique : application React (
 | `npm test` | Les calculs, les règles d'accès et les fonctions du serveur, en quelques secondes |
 | `npm run test:e2e` | Des parcours complets dans un navigateur, avec un serveur simulé. `npm run test:e2e -- lab agenda` n'en lance que certains |
 | `npm run lint` | La qualité du code |
+| `npm run capture -- tom:tablet:Agenda` | Des captures d'écran, avec les mêmes patients inventés |
 | `npm run demo` | L'application avec des patients inventés, sans toucher à Base44 |
 
 Aucun essai ne touche à l'application en ligne. À relancer avant chaque envoi.
+
+## Versions
+
+`npm run release -- "Titre" "nouveau: …" "corrige: …"` ajoute une version. Le numéro s'affiche en bas du menu et ouvre la page des nouveautés, où l'administrateur peut corriger chaque ligne.
+Sur un nouvel ordinateur, lancer une fois `git config core.hooksPath .githooks` : un envoi sur `main` sans nouvelle version est alors refusé.
+
+## Retours des médecins
+
+Le bouton « Feedback » envoie un problème ou une idée. L'administrateur les lit dans la page des versions, onglet « Retours reçus ». Dans Claude Code, `/retours` lance l'agent qui traite les plus urgents.
+
+À faire une fois :
+
+1. Publier l'app dans Base44.
+2. `npm run retours -- cle <adresse de l'app dans Base44>` crée `.env.retours`, qui reste sur l'ordinateur.
+3. Copier la valeur de `FEEDBACK_AGENT_KEY` dans les secrets de Base44, sous le même nom.
+
+La clé n'ouvre que les retours, sans le nom de leur auteur, jamais les dossiers. Pour couper l'accès, supprimer le secret dans Base44.
 
 ## Listes officielles à mettre à jour
 

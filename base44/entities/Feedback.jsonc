@@ -1,0 +1,53 @@
+{
+  "name": "Feedback",
+  "type": "object",
+  "properties": {
+    "author_id": { "type": "string", "description": "Personne qui a envoyé le retour" },
+    "author_email": { "type": "string" },
+    "author_name": { "type": "string" },
+    "kind": { "type": "string", "enum": ["probleme", "idee"] },
+    "impact": { "type": "string", "enum": ["bloque", "gene", "detail"], "description": "Gêne ressentie, pour un problème" },
+    "text": { "type": "string", "description": "Texte du retour, sans identité de patient. Ne change plus après l'envoi." },
+    "page": { "type": "string", "description": "Page ouverte au moment de l'envoi, sans le patient" },
+    "app_version": { "type": "string" },
+    "screen": { "type": "string", "description": "Taille de la fenêtre" },
+    "browser": { "type": "string" },
+    "status": {
+      "type": "string",
+      "enum": ["recu", "a_valider", "valide", "fait", "refuse"],
+      "default": "recu",
+      "description": "a_valider : l'agent demande l'accord de l'administrateur. valide : accord donné, seulement depuis l'application."
+    },
+    "priority": { "type": "integer", "description": "1 urgent, 2 important, 3 normal" },
+    "proposal": {
+      "type": "string",
+      "description": "Ce que l'agent propose de faire, pour l'administrateur",
+      "rls": { "read": { "user_condition": { "role": "admin" } } }
+    },
+    "proposal_id": {
+      "type": "string",
+      "description": "Change avec chaque proposition : l'accord vaut pour celle qui était affichée",
+      "rls": { "read": { "user_condition": { "role": "admin" } } }
+    },
+    "files": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Fichiers sensibles que l'agent demande à changer",
+      "rls": { "read": { "user_condition": { "role": "admin" } } }
+    },
+    "reply": { "type": "string", "description": "Réponse à la personne" },
+    "fixed_in": { "type": "string", "description": "Version qui contient la modification" }
+  },
+  "required": ["author_id", "kind", "text", "status", "priority"],
+  "rls": {
+    "create": { "user_condition": { "role": "systeme" } },
+    "read": {
+      "$or": [
+        { "data.author_id": "{{user.id}}" },
+        { "user_condition": { "role": "admin" } }
+      ]
+    },
+    "update": { "user_condition": { "role": "systeme" } },
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}

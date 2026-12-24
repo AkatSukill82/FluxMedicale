@@ -1,0 +1,24 @@
+{
+  "name": "ReleaseEdit",
+  "type": "object",
+  "properties": {
+    "place": { "type": "string", "description": "Où se trouve la ligne : « titre:0.9 », « version:0.9 » ou « contenu:patients »" },
+    "target": { "type": "string", "description": "Ligne d'origine corrigée ou cachée. Absent : ligne ajoutée." },
+    "kind": { "type": "string", "enum": ["nouveau", "mieux", "corrige"] },
+    "text": { "type": "string" },
+    "hidden": { "type": "boolean" }
+  },
+  "required": ["place"],
+  "rls": {
+    "create": { "user_condition": { "role": "admin" } },
+    "read": {
+      "$or": [
+        { "user_condition": { "role": "admin" } },
+        { "user_condition": { "role": "editor" } },
+        { "user_condition": { "role": "user" } }
+      ]
+    },
+    "update": { "user_condition": { "role": "admin" } },
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}

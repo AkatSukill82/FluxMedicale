@@ -46,6 +46,8 @@ export async function startApp(t, { changes = {}, faults } = {}) {
       if (!address.startsWith(PLATFORM)) return route.abort();
       return route.fulfill({ response: await route.fetch({ url: address.replace(PLATFORM, server.url) }) });
     });
+    // Les connexions en temps réel ne passent pas par la règle précédente : aucune n'est ouverte.
+    await context.routeWebSocket(/.*/, (socket) => socket.close());
     const page = await context.newPage();
     page.setDefaultTimeout(8000);
     page.on('pageerror', (error) => problems.push(`${path} : ${error.message}`));

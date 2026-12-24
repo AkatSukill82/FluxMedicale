@@ -1,0 +1,101 @@
+/**
+ * Ce que fait FluxMed, par domaine. Affiché dans « Nouveautés » et dans la documentation.
+ * À compléter dans le même envoi que la fonction décrite.
+ *
+ * `id` : fixe. Les corrections faites dans l'application par l'administrateur y sont rattachées.
+ * `service` : liaison dont l'état (simulé, partiel) est ajouté au texte (src/lib/integrationStatus.js).
+ */
+export const CONTENTS = [
+  {
+    id: 'patients', title: 'Patients',
+    items: [
+      { id: 'recherche', text: 'Recherche par nom ou NISS, création à la main' },
+      { id: 'eid', text: "Lecture de la carte eID : le dossier s'ouvre, ou se crée" },
+      { id: 'resume', text: 'Résumé du dossier : allergies, antécédents, traitements en cours' },
+      { id: 'documents', text: 'Documents reçus et rédigés' },
+      { id: 'vaccins', text: "Vaccinations, poids et taille de l'enfant" },
+      { id: 'choix', text: 'Choix du patient : réseaux de santé, e-mail, partage dans le cabinet' },
+      { id: 'reprise', text: "Reprise des patients d'un autre logiciel (KMEHR, CSV, ZIP)" },
+    ],
+  },
+  {
+    id: 'consultation', title: 'Consultation',
+    items: [
+      { id: 'ecran', text: 'Un seul écran : ordonnance, Chapitre IV, certificat et attestation' },
+      { id: 'brouillon', text: "Brouillon gardé en cas de coupure ou d'interruption" },
+      { id: 'domicile', text: 'Visite à domicile, sans connexion' },
+      { id: 'modeles', text: 'Modèles de consultation et de documents' },
+    ],
+  },
+  {
+    id: 'ordonnances', title: 'Ordonnances',
+    items: [
+      { id: 'pdf', text: 'Ordonnance en PDF, à imprimer et à signer' },
+      { id: 'interactions', text: 'Alertes : interactions (liste officielle française), allergies et doublons. Certains médicaments ne sont pas vérifiés' },
+      { id: 'sam', text: 'Recherche de médicaments dans SAM v2', service: 'sam' },
+      { id: 'recipe', text: 'Envoi électronique Recip-e', service: 'recipE' },
+      { id: 'chroniques', text: 'Traitements chroniques à renouveler' },
+    ],
+  },
+  {
+    id: 'labo', title: 'Laboratoire',
+    items: [
+      { id: 'encoder', text: "Bilans encodés à la main, avec l'unité et les normes" },
+      { id: 'courbes', text: 'Courbes, et valeurs hors normes dans le résumé' },
+    ],
+  },
+  {
+    id: 'agenda', title: 'Agenda',
+    items: [
+      { id: 'semaine', text: "Semaine ou jour. Un rendez-vous se crée en touchant l'heure et se déplace en le glissant" },
+      { id: 'arrive', text: "« Patient arrivé » et salle d'attente" },
+      { id: 'conges', text: 'Indisponibilités et congés' },
+      { id: 'google', text: 'Google Agenda, éteint par défaut : date et heure seulement' },
+      { id: 'garde', text: 'Gardes et appels' },
+    ],
+  },
+  {
+    id: 'rappels', title: 'À rappeler',
+    items: [
+      { id: 'liste', text: 'Contrôles, vaccins et dépistages, pour ses patients ou tout le cabinet' },
+      { id: 'taches', text: 'Rappels ajoutés à la main' },
+    ],
+  },
+  {
+    id: 'facturation', title: 'Facturation',
+    items: [
+      { id: 'tarifs', text: 'Prestations habituelles proposées, tarifs officiels et part du patient selon le statut BIM' },
+      { id: 'suivi', text: 'Ce qui est reçu et ce qui manque, avec un bouton « Payé »' },
+      { id: 'refus', text: 'Codes de refus des mutuelles expliqués' },
+      { id: 'mycarenet', text: 'Envoi à la mutuelle et assurabilité (MyCareNet)', service: 'myCareNet' },
+      { id: 'export', text: 'Export pour le comptable' },
+    ],
+  },
+  {
+    id: 'cabinet', title: 'Cabinet',
+    items: [
+      { id: 'partage', text: 'Dossiers partagés entre médecins, accès limité pour le secrétariat' },
+      { id: 'messages', text: 'Messagerie interne avec pièces jointes' },
+      { id: 'ehealthbox', text: 'eHealthBox', service: 'ehealthBox' },
+      { id: 'stock', text: 'Stock, péremptions et commandes' },
+      { id: 'statistiques', text: "Statistiques d'activité, export en CSV" },
+    ],
+  },
+  {
+    id: 'aide', title: 'Aide',
+    items: [
+      { id: 'feedback', text: 'Bouton « Feedback » : signaler un problème ou proposer une idée, et suivre la réponse' },
+      { id: 'versions', text: 'Nouveautés de chaque version' },
+      { id: 'documentation', text: 'Documentation à lire, imprimer ou télécharger' },
+    ],
+  },
+  {
+    id: 'confidentialite', title: 'Sécurité et vie privée',
+    items: [
+      { id: 'mfa', text: 'Double authentification et déconnexion après 15 minutes sans activité' },
+      { id: 'journal', text: 'Historique des accès à chaque dossier' },
+      { id: 'rgpd', text: 'Registre RGPD, demandes des patients et copie du dossier' },
+      { id: 'externes', text: 'Services externes (IA, Google) éteints par défaut' },
+    ],
+  },
+];

@@ -6,7 +6,7 @@ import { ApiError } from './database.js';
  * Leurs deux imports propres à Base44 sont remplacés par ce module.
  */
 
-const SECRETS = { MFA_ENCRYPTION_KEY: 'ab'.repeat(32), TURNSTILE_SECRET_KEY: 'essai', BOOKING_IP_SALT: 'essai' };
+const SECRETS = { MFA_ENCRYPTION_KEY: 'ab'.repeat(32), TURNSTILE_SECRET_KEY: 'essai', BOOKING_IP_SALT: 'essai', FEEDBACK_AGENT_KEY: 'cle-de-l-agent-pour-les-essais-1234567890' };
 export const backend = { database: null, userOf: () => null };
 
 globalThis.fluxmedTestPlatform = {

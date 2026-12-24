@@ -29,7 +29,7 @@ const depuis = (valeur) => {
 
 /** Pages qu'une notification peut ouvrir. */
 const PAGES = [
-  'Agenda', 'Audit', 'Dashboard', 'Documentation', 'Facturation', 'Garde', 'Inbox', 'Patients',
+  'Agenda', 'Audit', 'Dashboard', 'Documentation', 'Facturation', 'Garde', 'Inbox', 'Nouveautes', 'Patients',
   'Prescriptions', 'ProfilMedecin', 'Securite', 'Statistiques', 'Stock', 'Utilisateurs'
 ];
 

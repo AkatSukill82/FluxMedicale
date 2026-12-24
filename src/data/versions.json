@@ -1,0 +1,94 @@
+[
+  {
+    "number": "0.9",
+    "date": "2026-12-24",
+    "title": "Vos retours et les versions",
+    "items": [
+      { "id": "0.9-1", "kind": "nouveau", "text": "Bouton « Feedback » en haut de chaque page : signalez un problème ou proposez une idée, et suivez ce qu'on en fait." },
+      { "id": "0.9-2", "kind": "nouveau", "text": "Le numéro de version, en bas du menu, ouvre la liste des nouveautés et de tout ce que fait FluxMed." },
+      { "id": "0.9-3", "kind": "mieux", "text": "La documentation décrit toutes les fonctions actuelles." }
+    ]
+  },
+  {
+    "number": "0.8",
+    "date": "2026-12-24",
+    "title": "Labo, dossier partagé et rappels",
+    "items": [
+      { "id": "0.8-1", "kind": "nouveau", "text": "Résultats de laboratoire à encoder, avec courbes et valeurs hors normes dans le résumé du patient." },
+      { "id": "0.8-2", "kind": "nouveau", "text": "Dossiers partagés entre les médecins d'un cabinet. Le secrétariat voit l'identité, les coordonnées et les rendez-vous. Le patient peut refuser." },
+      { "id": "0.8-3", "kind": "nouveau", "text": "Reprise des patients d'un autre logiciel, à partir d'un fichier KMEHR, CSV ou ZIP." },
+      { "id": "0.8-4", "kind": "nouveau", "text": "Liste « À rappeler » : contrôles, vaccins et dépistages." },
+      { "id": "0.8-5", "kind": "nouveau", "text": "« Patient arrivé » dans l'agenda." },
+      { "id": "0.8-6", "kind": "nouveau", "text": "« Comprendre un refus » explique les codes de refus des mutuelles." },
+      { "id": "0.8-7", "kind": "mieux", "text": "1 623 interactions entre médicaments, tirées de la liste officielle française, au lieu de 25." },
+      { "id": "0.8-8", "kind": "mieux", "text": "La part du patient suit son statut BIM et les tarifs officiels." },
+      { "id": "0.8-9", "kind": "corrige", "text": "Un résultat de labo inhabituel n'empêche plus d'ouvrir le dossier." }
+    ]
+  },
+  {
+    "number": "0.7",
+    "date": "2026-12-24",
+    "title": "Connexion et animations",
+    "items": [
+      { "id": "0.7-1", "kind": "nouveau", "text": "Page de connexion propre à FluxMed." },
+      { "id": "0.7-2", "kind": "mieux", "text": "Les pages glissent en douceur quand on en change. Cela se coupe dans Paramètres, onglet Affichage." },
+      { "id": "0.7-3", "kind": "corrige", "text": "Icônes, titres et boutons mal centrés." }
+    ]
+  },
+  {
+    "number": "0.6",
+    "date": "2026-12-24",
+    "title": "Une app plus simple",
+    "items": [
+      { "id": "0.6-1", "kind": "nouveau", "text": "Le dossier s'ouvre dès que la carte eID est insérée, sur un ordinateur Windows." },
+      { "id": "0.6-2", "kind": "nouveau", "text": "Taille des lettres au choix." },
+      { "id": "0.6-3", "kind": "mieux", "text": "Accueil, fiche patient et facturation réduits à l'essentiel." },
+      { "id": "0.6-4", "kind": "mieux", "text": "Ordonnance, Chapitre IV et certificat au même endroit, pendant la consultation." },
+      { "id": "0.6-5", "kind": "corrige", "text": "Un traitement comme « Bisoprolol 2,5 mg » n'est plus coupé en deux." }
+    ]
+  },
+  {
+    "number": "0.5",
+    "date": "2026-12-24",
+    "title": "Site public et vie privée",
+    "items": [
+      { "id": "0.5-1", "kind": "nouveau", "text": "Site internet avec un bouton « Se connecter »." },
+      { "id": "0.5-2", "kind": "nouveau", "text": "Outils RGPD : registre, demandes des patients, copie du dossier et historique des accès." },
+      { "id": "0.5-3", "kind": "mieux", "text": "Une coupure de connexion ne fait plus perdre la consultation en cours." }
+    ]
+  },
+  {
+    "number": "0.4",
+    "date": "2026-12-24",
+    "title": "Pensée pour la tablette",
+    "items": [
+      { "id": "0.4-1", "kind": "mieux", "text": "Nouveau style, plus doux, adapté à la tablette et au téléphone." }
+    ]
+  },
+  {
+    "number": "0.3",
+    "date": "2026-12-23",
+    "title": "Marges et espacements",
+    "items": [
+      { "id": "0.3-1", "kind": "corrige", "text": "Marges doublées, textes qui débordent et champs écrasés sur téléphone." }
+    ]
+  },
+  {
+    "number": "0.2",
+    "date": "2026-12-23",
+    "title": "Refonte et carte eID",
+    "items": [
+      { "id": "0.2-1", "kind": "nouveau", "text": "Lecture de la carte eID avec Web eID." },
+      { "id": "0.2-2", "kind": "mieux", "text": "Interface entièrement redessinée." }
+    ]
+  },
+  {
+    "number": "0.1",
+    "date": "2026-12-23",
+    "title": "Grande vérification",
+    "items": [
+      { "id": "0.1-1", "kind": "corrige", "text": "Erreurs de sécurité, de consultation, de prescription et de facturation." },
+      { "id": "0.1-2", "kind": "corrige", "text": "Données inventées et envois annoncés mais jamais faits : retirés." }
+    ]
+  }
+]

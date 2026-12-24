@@ -6,3 +6,5 @@ __pycache__/ export-ignore
 .turbo/ export-ignore
 coverage/ export-ignore
 .nyc_output/ export-ignore
+# Un script lancé par git ne supporte pas les fins de ligne de Windows.
+.githooks/* text eol=lf

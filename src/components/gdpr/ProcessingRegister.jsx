@@ -72,6 +72,12 @@ const STARTERS = [
     data_subjects: ['Patients', 'Membres du cabinet'],
   },
   {
+    name: 'Retours des utilisateurs',
+    purpose: "Corriger et améliorer l'application à partir des problèmes et des idées signalés. Un agent IA (Claude, d'Anthropic) lit les textes, sans le nom de la personne",
+    data_categories: ['Nom et adresse de la personne qui écrit', 'Texte du retour, page, version, taille de fenêtre et navigateur', 'Aucun nom de patient demandé ; numéro national, e-mail et téléphone retirés avant l\'envoi'],
+    data_subjects: ['Membres du cabinet'],
+  },
+  {
     name: 'Journal des accès',
     purpose: "Savoir qui a fait quoi dans l'application et protéger les dossiers",
     data_categories: ['Adresse de connexion', 'Adresse IP', 'Date, heure et action'],

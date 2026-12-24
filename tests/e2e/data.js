@@ -28,6 +28,11 @@ const { claire, tom, lena } = people;
 
 export default {
   User: Object.values(people),
+  Feedback: [
+    by(tom, 'fb-bug', { author_id: 'tom', author_email: tom.email, author_name: tom.full_name, kind: 'probleme', impact: 'bloque', text: 'Le bouton Payé ne répond pas sur ma tablette.', page: 'Facturation', app_version: '0.8', screen: '1180x820', browser: 'Safari 18', status: 'recu', priority: 1 }),
+    by(tom, 'fb-idea', { author_id: 'tom', author_email: tom.email, author_name: tom.full_name, kind: 'idee', text: 'Imprimer la liste des patients à rappeler.', page: 'Patients', app_version: '0.8', status: 'a_valider', priority: 3, proposal: 'Ajouter un bouton « Imprimer » dans la liste. Le papier contiendrait des noms de patients.', proposal_id: 'p1', files: ['src/components/recalls/recalls.js'] }),
+    by(claire, 'fb-done', { author_id: 'claire', author_email: claire.email, author_name: claire.full_name, kind: 'idee', text: 'Agrandir les lettres.', page: 'Dashboard', app_version: '0.5', status: 'fait', priority: 3, fixed_in: '0.6', reply: 'Dans Paramètres, onglet Affichage.' }),
+  ],
   Cabinet: [{ id: 'oak', created_by: claire.email, created_date: at(-300), nom: 'Cabinet du Chêne', adresse: 'Rue du Chêne 2', ville: 'Namur' }],
   CabinetConfig: [{ id: 'cfg', created_by: claire.email, created_date: at(-300), cabinet_name: 'Cabinet du Chêne' }],
   Patient: [

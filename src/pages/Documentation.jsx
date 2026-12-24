@@ -8,11 +8,11 @@ import {
   Users,
   Calendar,
   CreditCard,
-  Phone,
-  Package,
-  BarChart3,
   MessageSquare,
-  Activity,
+  Bell,
+  FlaskConical,
+  LifeBuoy,
+  ShieldCheck,
   Pill,
   CheckCircle,
   Printer,
@@ -24,7 +24,13 @@ import ModelesConsultationPanel from '@/components/automation/ModelesConsultatio
 import RapportsMedicauxPanel from '@/components/reports/RapportsMedicauxPanel';
 import ParcoursPatientPanel from '@/components/pathway/ParcoursPatientPanel';
 import { toast } from 'sonner';
-import { getIntegration, STATUS } from '@/lib/integrationStatus';
+import { Link } from 'react-router-dom';
+import { contentsWithEdits, withEdits } from '@/components/releases/releases';
+import { useReleaseEdits } from '@/components/releases/useReleaseEdits';
+import { CONTENTS } from '@/data/contents';
+import VERSIONS from '@/data/versions.json';
+import { statusSuffix } from '@/lib/integrationStatus';
+import { createPageUrl } from '@/utils';
 
 /** Raccourcis réellement gérés par l'application (palette et page Patients). */
 const SHORTCUTS = [
@@ -36,154 +42,22 @@ const SHORTCUTS = [
   { key: 'Echap', action: 'Fermer les fenêtres de dialogue' }
 ];
 
-/** Mention affichée tant qu'un connecteur n'échange pas réellement de données. */
-const statusSuffix = (service) => {
-  const status = getIntegration(service)?.status;
-  if (status === STATUS.SIMULATED) return ' (simulé, rien n\'est transmis)';
-  if (status === STATUS.PARTIAL) return ' (partiel)';
-  return '';
+const ICONS = {
+  patients: Users, consultation: Stethoscope, ordonnances: Pill, labo: FlaskConical, agenda: Calendar,
+  rappels: Bell, facturation: CreditCard, cabinet: MessageSquare, aide: LifeBuoy, confidentialite: ShieldCheck,
 };
 
 export default function DocumentationPage() {
   const [generating, setGenerating] = useState(false);
   const contentRef = useRef(null);
 
-  const modules = [
-    {
-      title: "Accueil",
-      icon: Activity,
-      color: "bg-blue-100 text-blue-700",
-      description: "Trouver ou créer un patient",
-      features: [
-        "Recherche d'un patient par son nom ou son NISS",
-        "Lecture de la carte eID, qui ouvre le dossier",
-        "Création d'un patient à la main",
-        "Alertes derrière la cloche, en haut à droite"
-      ]
-    },
-    {
-      title: "Gestion des Patients",
-      icon: Users,
-      color: "bg-green-100 text-green-700",
-      description: "Dossier patient",
-      features: [
-        "Consultation sur un écran : ordonnance, Chapitre IV, certificat et attestation au même endroit",
-        "Antécédents, allergies et traitements",
-        "Historique des consultations et prescriptions",
-        "Documents reçus et rédigés",
-        "Suivi des vaccinations",
-        "Enregistrement des choix du patient (réseaux de santé, e-mail, recherche)",
-        "Demandes du patient, copie du dossier et historique des accès",
-        "Suivi du poids et de la taille de l'enfant"
-      ]
-    },
-    {
-      title: "Agenda & Rendez-vous",
-      icon: Calendar,
-      color: "bg-purple-100 text-purple-700",
-      description: "Planification et gestion des consultations",
-      features: [
-        "Semaine ou jour, un rendez-vous se déplace en le glissant",
-        "Envoi vers Google Agenda, éteint par défaut : date et heure seulement",
-        "Rappels aux patients préparés par FluxMed, envoyés par vous",
-        "Gestion des créneaux récurrents",
-        "Indisponibilités et congés"
-      ]
-    },
-    {
-      title: "Facturation & Tarification",
-      icon: CreditCard,
-      color: "bg-yellow-100 text-yellow-700",
-      description: "Facturation et nomenclature INAMI",
-      features: [
-        "Nomenclature INAMI intégrée",
-        `Facturation eFact / eAttest (MyCareNet)${statusSuffix('myCareNet')}`,
-        `Vérification de l'assurabilité${statusSuffix('myCareNet')}`,
-        "Gestion tiers-payant",
-        "Attestations de soins",
-        "Suivi des paiements",
-        "Export comptable",
-        "Rappels de paiement envoyés par vous, sans détail des soins"
-      ]
-    },
-    {
-      title: "Prescriptions",
-      icon: Pill,
-      color: "bg-red-100 text-red-700",
-      description: "Rédaction et impression des prescriptions",
-      features: [
-        `Recherche de médicaments dans SAM v2${statusSuffix('sam')}`,
-        `Envoi électronique Recip-e${statusSuffix('recipE')}`,
-        "Signalement d'une liste limitée d'interactions : à vérifier sur cbip.be",
-        "Modèles de prescription personnalisables",
-        "Suivi des traitements chroniques à renouveler",
-        "Recherche de génériques",
-        "Historique des prescriptions",
-        "Ordonnance en PDF, à imprimer et à signer"
-      ]
-    },
-    {
-      title: "Service de Garde",
-      icon: Phone,
-      color: "bg-orange-100 text-orange-700",
-      description: "Gestion des gardes et appels d'urgence",
-      features: [
-        "Calendrier interactif des gardes",
-        "Enregistrement des appels avec niveau d'urgence",
-        "Statistiques détaillées (appels, visites, consultations)",
-        "Suivi des gardes 1733",
-        "Historique avec filtres et recherche",
-        "Zone et cercle de garde"
-      ]
-    },
-    {
-      title: "Messagerie interne",
-      icon: MessageSquare,
-      color: "bg-indigo-100 text-indigo-700",
-      description: "Échanges entre les membres du cabinet",
-      features: [
-        "Messages internes",
-        "Pièces jointes",
-        `eHealthBox${statusSuffix('ehealthBox')}`
-      ]
-    },
-    {
-      title: "Gestion des Stocks",
-      icon: Package,
-      color: "bg-teal-100 text-teal-700",
-      description: "Inventaire du matériel médical",
-      features: [
-        "Suivi des quantités",
-        "Alertes de rupture de stock",
-        "Historique des mouvements",
-        "Suivi des commandes",
-        "Gestion des péremptions"
-      ]
-    },
-    {
-      title: "Statistiques & Rapports",
-      icon: BarChart3,
-      color: "bg-pink-100 text-pink-700",
-      description: "Analyse de votre activité médicale",
-      features: [
-        "Tableaux de bord analytiques",
-        "Rapports financiers",
-        "Statistiques de consultation",
-        "Graphiques",
-        "Choix de la période",
-        "Export CSV des chiffres"
-      ]
-    }
-  ];
-
-  const novelties = [
-    { title: "Taille des lettres", text: "Dans Paramètres, onglet Affichage : lettres, icônes et boutons grandissent ou rapetissent ensemble, sur cet appareil seulement." },
-    { title: "Carte eID lue dès qu'elle est insérée", text: "Sur un ordinateur Windows avec un lecteur. Le petit programme à installer une fois se trouve dans Paramètres, onglet Affichage. Le dossier s'ouvre, ou FluxMed propose de le créer. Aucun code PIN n'est demandé. Sans ce programme, le bouton « Lire la carte eID » fonctionne avec Web eID, qui ne donne pas l'adresse." },
-    { title: "Services externes éteints par défaut", text: "Assistance IA, Google Agenda et statistiques épidémiologiques ne fonctionnent que si l'administrateur les active dans Utilisateurs, onglet « Services externes »." },
-    { title: "Droits du patient", text: "Dans la fiche administrative : enregistrement d'une demande avec son échéance, copie du dossier, limitation, opposition et, pour l'administrateur, liste des accès au dossier." },
-    { title: "Registres", text: "Page Audit, onglet « Registres », pour l'administrateur : traitements, incidents avec l'échéance de 72 heures et demandes des patients. Le cabinet les complète lui-même." },
-    { title: "E-mails neutres", text: "Un e-mail au patient ne contient aucune donnée de santé et ne part que si le patient a accepté ce moyen de contact." }
-  ];
+  const { edits } = useReleaseEdits();
+  const visible = (lines) => lines.filter((line) => !line.isHidden);
+  const modules = contentsWithEdits(CONTENTS, edits).map(({ id, title, items }) => ({
+    title, icon: ICONS[id] || CheckCircle, features: visible(items).map((line) => line.text + statusSuffix(line.service)),
+  }));
+  const latest = withEdits(VERSIONS, edits).find((version) => !version.isHidden);
+  const novelties = latest ? visible(latest.items).map((line) => line.text) : [];
 
   const integrations = [
     { name: "MyCareNet", description: `Facturation électronique INAMI${statusSuffix('myCareNet')}` },
@@ -288,14 +162,6 @@ export default function DocumentationPage() {
         doc.text(`${index + 1}. ${module.title}`, margin + 3, yPos + 2);
         yPos += 10;
 
-        // Description
-        doc.setFontSize(10);
-        doc.setFont('helvetica', 'italic');
-        doc.setTextColor(100, 100, 100);
-        yPos = addText(module.description, margin, yPos, 10);
-        doc.setTextColor(0, 0, 0);
-        yPos += 3;
-
         // Fonctionnalités
         doc.setFont('helvetica', 'normal');
         module.features.forEach(feature => {
@@ -308,11 +174,10 @@ export default function DocumentationPage() {
 
       // === NOUVEAUTÉS ===
       checkNewPage(80);
-      yPos = addText('Nouveautés', margin, yPos, 14, 'bold') + 3;
-      novelties.forEach(({ title, text }) => {
-        checkNewPage(22);
-        yPos = addText(title, margin, yPos, 11, 'bold') + 1;
-        yPos = addText(text, margin, yPos, 10) + 4;
+      yPos = addText(`Nouveautés de la version ${latest?.number || ''}`, margin, yPos, 14, 'bold') + 3;
+      novelties.forEach((text) => {
+        checkNewPage(16);
+        yPos = addText(`• ${text}`, margin, yPos, 10) + 2;
       });
       yPos += 6;
 
@@ -481,17 +346,15 @@ export default function DocumentationPage() {
 
         <Card className="mb-6">
           <CardHeader>
-            <CardTitle className="text-lg">Nouveautés</CardTitle>
+            <CardTitle className="text-lg">Nouveautés de la version {latest?.number}</CardTitle>
           </CardHeader>
           <CardContent>
-            <ul className="grid gap-3 md:grid-cols-2">
-              {novelties.map(({ title, text }) => (
-                <li key={title} className="rounded-2xl bg-secondary p-4 text-sm">
-                  <p className="font-semibold">{title}</p>
-                  <p className="mt-1">{text}</p>
-                </li>
-              ))}
+            <ul className="space-y-2">
+              {novelties.map((text) => <li key={text} className="max-w-[75ch]">{text}</li>)}
             </ul>
+            <Button asChild variant="secondary" className="no-print mt-4">
+              <Link to={createPageUrl('Nouveautes')}>Toutes les versions</Link>
+            </Button>
           </CardContent>
         </Card>
 
@@ -502,12 +365,11 @@ export default function DocumentationPage() {
             <Card key={index} className="hover:shadow-md transition-shadow">
               <CardHeader className="pb-2">
                 <div className="flex items-center gap-3">
-                  <div className={`p-2 rounded-lg ${module.color}`}>
+                  <div className="rounded-full bg-secondary p-2">
                     <module.icon className="w-5 h-5" />
                   </div>
                   <CardTitle className="text-base">{module.title}</CardTitle>
                 </div>
-                <CardDescription>{module.description}</CardDescription>
               </CardHeader>
               <CardContent>
                 <ul className="text-sm space-y-1">

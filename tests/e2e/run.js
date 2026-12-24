@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-/** Compile l'application pour les essais, puis les lance. `npm run test:e2e -- lab agenda` : seulement ceux-là. */
+/** Compile l'application pour les essais, puis les lance. `npm run test:e2e -- lab agenda` : seulement ceux-là ; `--build` : sans essai. */
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const run = (args, env) => spawnSync(process.execPath, args, { cwd: root, stdio: 'inherit', env: { ...process.env, ...env } }).status;
 
@@ -10,7 +10,7 @@ const build = run(
   ['node_modules/vite/bin/vite.js', 'build', '--outDir', 'node_modules/.cache/fluxmed-e2e', '--emptyOutDir', '--minify', 'false', '--logLevel', 'error'],
   { VITE_BASE44_APP_ID: 'test' },
 );
-if (build) process.exit(build);
+if (build || process.argv.includes('--build')) process.exit(build);
 
 const wanted = process.argv.slice(2);
 const files = readdirSync(new URL('.', import.meta.url))

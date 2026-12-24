@@ -141,6 +141,13 @@ export function getIntegration(key) {
   return INTEGRATIONS[key] || null;
 }
 
+/** Mention affichée tant qu'un connecteur n'échange pas réellement de données. */
+export function statusSuffix(key) {
+  const status = getIntegration(key)?.status;
+  if (status === STATUS.SIMULATED) return " (simulé, rien n'est transmis)";
+  return status === STATUS.PARTIAL ? ' (partiel)' : '';
+}
+
 export function isSimulated(key) {
   return INTEGRATIONS[key]?.status === STATUS.SIMULATED;
 }
