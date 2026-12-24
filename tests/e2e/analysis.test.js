@@ -59,7 +59,14 @@ test('compter les vaccins chez les 65 ans et plus, garder l’analyse et rappele
   assert.deepEqual(tasks(), ['helene', 'jeanne']);
 
   await page.getByRole('button', { name: 'Toutes les analyses' }).click();
-  await page.getByRole('button', { name: /Pneumocoque du cabinet.*1 sur 3/ }).waitFor();
+  // Les mêmes patients deviennent les destinataires d'une lettre.
+  await page.getByRole('button', { name: /Pneumocoque du cabinet.*1 sur 3/ }).click();
+  await page.getByRole('button', { name: 'Voir les patients' }).click();
+  await page.getByRole('button', { name: 'Non (2)' }).click();
+  await page.getByRole('button', { name: 'Écrire', exact: true }).click();
+  await page.getByText('Lettre pour 2 patients.').waitFor();
+  await page.getByRole('button', { name: /^Lettre à un patient/ }).click();
+  await page.getByRole('button', { name: 'Destinataires : 2' }).waitFor();
   assert.deepEqual([...problems, ...serverProblems()], []);
 });
 

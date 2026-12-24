@@ -20,7 +20,7 @@ const MOMENTS = [
   {
     titre: 'Pendant la consultation',
     points: [
-      ['Dossier du patient', 'Allergies en rouge sous le nom, antécédents, traitement en cours, derniers résultats de laboratoire et consultations. Partagé entre les médecins du cabinet.'],
+      ['Dossier du patient', 'Allergies en rouge sous le nom, antécédents, traitement en cours, derniers résultats de laboratoire et consultations. Les membres d\'une famille sont reliés entre eux. Partagé entre les médecins du cabinet.'],
       ['Consultation sur un écran', 'Tout se note au même endroit et s\'enregistre à tout moment. La saisie en cours est gardée si la connexion tombe.'],
       ['Ordonnances et certificats', 'Rédigés avec vos modèles, puis imprimés. L\'ordonnance électronique, obligatoire au cabinet, n\'est pas encore reliée. Les interactions connues avec le traitement en cours et les allergies notées sont signalées ; un médicament non reconnu est indiqué comme non vérifié.'],
       ['Laboratoire', 'Les résultats s\'encodent à la main, avec la courbe de chaque analyse. Leur réception automatique n\'est pas encore reliée.'],
@@ -32,7 +32,8 @@ const MOMENTS = [
     image: facturation, telephone: facturationTel, alt: 'Écran de facturation de FluxMed, factures fictives',
     points: [
       ['Demandes de médicaments', 'Une liste courte à traiter. Vous acceptez ou vous refusez, dans une seule fenêtre.'],
-      ['Factures', 'L\'attestation se prépare pendant la consultation. La part du patient tient compte du tarif BIM et du dossier médical global. Il reste à noter qui a payé. L\'export pour le comptable est sans donnée de santé par défaut.'],
+      ['Factures', 'L\'attestation se prépare pendant la consultation. La part du patient tient compte du tarif BIM et du dossier médical global. Il reste à noter qui a payé. Le comptable reçoit un fichier Excel, avec ou sans les noms des patients, jamais les soins.'],
+      ['Lettres', 'Un texte mis en page comme dans Word, avec tableaux et images. Pour un groupe, chaque patient reçoit sa lettre, avec son nom et votre numéro de compte déjà remplis. Elles s\'impriment ou se téléchargent en fichier Word.'],
       ['Refus de la mutuelle', 'Entrez le code reçu : FluxMed explique la raison du refus et ce qu\'il faut corriger. La liste officielle des codes de l\'INAMI est comprise.'],
       ['Patients à rappeler', 'Une liste, pour vos patients ou pour tout le cabinet : contrôles prévus, vaccins à compléter et dépistages des cancers.'],
       ['Garde et stock', 'Les services de garde, les produits du cabinet et ce qui va manquer.'],

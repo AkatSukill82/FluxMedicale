@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { DOMSerializer } from '@tiptap/pm/model';
 import { pageBox, SHEET_GAP } from './letterStyle';
 import { findBreaks, positionOf } from './paginate';
-import { headHeight, keepEmptyLines, openBench } from './render';
+import { fitImages, headHeight, keepEmptyLines, openBench } from './render';
 
 const DELAY = 60;
 const NONE = { count: 1, head: 0 };
@@ -42,6 +42,7 @@ export function usePages({ editor, settings, doctor, show, isPaper }) {
       const head = headHeight(bench, now.settings, now.doctor);
       bench.body.append(DOMSerializer.fromSchema(schema).serializeFragment(doc.content));
       bench.body.querySelectorAll('[data-macro]').forEach((chip) => { chip.textContent = now.show(chip.dataset.macro, chip.dataset.nom).text; });
+      fitImages(bench.body, box);
       keepEmptyLines(bench.body);
       const heightOf = (page) => box.innerHeight - (page === 0 ? head : 0);
       const breaks = findBreaks(bench.body, heightOf);

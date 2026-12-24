@@ -124,9 +124,19 @@ const Picture = Node.create({
         img.draggable = false;
         if (width) img.width = width;
         if (height) img.height = height;
+        // Jamais plus haute que la feuille, comme sur papier (voir fitImages).
+        img.style.maxWidth = width && height ? `min(100%, calc(var(--haut-page, 1000px) * ${width / height}))` : '';
         dom.dataset.place = place;
       };
       refresh();
+      // Une image collée sans dimensions : les siennes, sinon les pages se calculeraient sans elle.
+      img.addEventListener('load', () => {
+        const position = getPos();
+        if ((current.attrs.width && current.attrs.height) || !editor.isEditable || typeof position !== 'number') return;
+        const width = Math.min(img.naturalWidth, dom.parentElement?.clientWidth || img.naturalWidth);
+        const height = Math.round((width * img.naturalHeight) / img.naturalWidth);
+        editor.view.dispatch(editor.state.tr.setNodeMarkup(position, null, { ...current.attrs, width, height }).setMeta('addToHistory', false));
+      });
       grip.addEventListener('pointerdown', (event) => {
         event.preventDefault();
         event.stopPropagation();
@@ -146,7 +156,7 @@ const Picture = Node.create({
         const end = () => {
           grip.removeEventListener('pointermove', move);
           const position = getPos();
-          if (typeof position === 'number') editor.view.dispatch(editor.state.tr.setNodeMarkup(position, null, { ...current.attrs, width: img.width, height: img.height }));
+          if (typeof position === 'number') editor.view.dispatch(editor.state.tr.setNodeMarkup(position, null, { ...current.attrs, width: img.offsetWidth, height: Math.round(img.offsetWidth * ratio) }));
         };
         grip.addEventListener('pointermove', move);
         grip.addEventListener('pointerup', end, { once: true });

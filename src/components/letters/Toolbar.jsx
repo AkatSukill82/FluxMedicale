@@ -9,7 +9,7 @@ import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMe
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
 import { DEFAULT_LINE_HEIGHT, LINE_HEIGHTS } from './extensions';
-import { DEFAULT_FONT, DEFAULT_SIZE, FONTS, SIZES } from './letterStyle';
+import { DEFAULT_FONT, DEFAULT_SIZE, FONTS, SIZES, widestImage } from './letterStyle';
 
 const STYLES = [['p', 'Normal'], ['1', 'Titre'], ['2', 'Sous-titre'], ['3', 'Intertitre'], ['quote', 'Citation']];
 const HEADING_SIZES = { 1: 18, 2: 14, 3: 12 };
@@ -159,7 +159,7 @@ const read = ({ editor }) => {
 };
 
 /** Même ordre et mêmes gestes que dans un traitement de texte. Les outils de tableau et d'image n'apparaissent qu'au besoin. */
-export default function Toolbar({ editor, maxWidth, onPicture, onSearch, children }) {
+export default function Toolbar({ editor, box, onPicture, onSearch, children }) {
   const s = useEditorState({ editor, selector: read });
   const file = useRef(null);
   if (!editor || !s) return null;
@@ -178,8 +178,9 @@ export default function Toolbar({ editor, maxWidth, onPicture, onSearch, childre
     else chain.indentBy(way).run();
   };
   const resize = (share) => {
-    const width = Math.round(maxWidth * share);
-    editor.chain().focus().updateAttributes('image', { width, height: Math.round((width * s.picture.height) / s.picture.width) }).run();
+    const { width: known, height } = s.picture;
+    const width = Math.min(Math.round(box.innerWidth * share), widestImage(known, height, box));
+    editor.chain().focus().updateAttributes('image', { width, height: Math.round((width * height) / known) }).run();
   };
 
   return (

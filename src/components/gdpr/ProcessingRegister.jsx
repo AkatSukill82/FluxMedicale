@@ -67,6 +67,20 @@ const STARTERS = [
     data_subjects: ['Patients'],
   },
   {
+    name: 'Fichier pour le comptable',
+    purpose: 'Tenir la comptabilité du médecin',
+    data_categories: ['Factures, paiements, dates et montants', 'Nom du patient, seulement si le médecin le choisit', 'Ni prestation, ni diagnostic, ni numéro national'],
+    data_subjects: ['Patients'],
+    retention: 'Fichier téléchargé : à effacer de l\'appareil après l\'envoi. Copie du comptable : à fixer avec lui',
+  },
+  {
+    name: 'Lettres aux patients',
+    purpose: 'Écrire à un patient, ou la même lettre à un groupe de patients choisis par le cabinet',
+    data_categories: ['Identité et coordonnées', 'Rendez-vous, factures ou données de santé, seulement si la lettre les demande et si la personne qui écrit peut les lire', 'Nom, numéro INAMI et numéro de compte du médecin'],
+    data_subjects: ['Patients', 'Médecins du cabinet'],
+    retention: 'Lettre type : jusqu\'à sa suppression. Copie dans un dossier : avec le dossier. Fichier téléchargé : à effacer après usage',
+  },
+  {
     name: 'Agenda',
     purpose: 'Fixer et suivre les rendez-vous',
     data_categories: ['Identité et coordonnées', 'Date, heure et motif du rendez-vous'],

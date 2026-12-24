@@ -17,6 +17,7 @@ const ETEINT = [
   ['Intelligence artificielle', 'Éteinte par défaut. Si le cabinet l\'allume, le nom, le numéro national et les coordonnées notés dans la fiche sont retirés du texte avant l\'envoi, autant que possible : un surnom ou une faute de frappe peut passer. Une photo, une voix ou un scan ne peuvent pas être rendus anonymes : ils ont leur propre réglage.'],
   ['Google Agenda', 'Éteint par défaut. S\'il est allumé, Google reçoit la date et l\'heure, sous le titre « Rendez-vous ».'],
   ['Statistiques épidémiologiques', 'Éteintes par défaut. Si le cabinet les allume, le médecin peut y ajouter ses consultations du jour, seulement pour les patients qui ont accepté l\'usage de leurs données pour la recherche. Sont repris la tranche d\'âge, le sexe, des symptômes d\'une liste fermée, la semaine et, si elle est notée, la région. Ni nom, ni numéro national. Dans une petite patientèle, une personne peut rester reconnaissable.'],
+  ['Lettres et fichier du comptable', 'Créés sur votre appareil, à votre demande. Le comptable ne voit les noms des patients que si vous le choisissez. Une sortie avec des noms est notée dans l\'historique de chaque dossier concerné.'],
   ['E-mails aux patients', 'Envoyés avec l\'accord du patient. Ils ne disent ni pourquoi il consulte, ni ce que contient un document.'],
 ];
 

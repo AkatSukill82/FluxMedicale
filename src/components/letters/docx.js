@@ -1,4 +1,4 @@
-import { DEFAULT_FONT, DEFAULT_SIZE, MARGINS, MM, PAGE } from './letterStyle.js';
+import { DEFAULT_FONT, DEFAULT_SIZE, MARGINS, MM, PAGE, pageBox, widestImage } from './letterStyle.js';
 import { doctorName, formatInami, needsPatient, valueOf } from './macros.js';
 
 /** Unités de Word : un vingtième de point. */
@@ -92,10 +92,13 @@ export function letterDocument({ json, contexts, settings, title }, docx) {
   const picture = ({ attrs }) => {
     const [, type, body] = /^data:image\/(png|jpe?g|gif);base64,(.*)$/s.exec(attrs.src || '') || [];
     if (!type) return [];
+    const wanted = attrs.width || 200;
+    const tall = attrs.height || 200;
+    const width = Math.min(wanted, widestImage(wanted, tall, pageBox(settings)));
     return [new Paragraph({
       alignment: { center: AlignmentType.CENTER, right: AlignmentType.RIGHT }[attrs.place],
       spacing: { after: pt(7) },
-      children: [new ImageRun({ type: type === 'jpeg' ? 'jpg' : type, data: Uint8Array.from(atob(body), (c) => c.charCodeAt(0)), transformation: { width: attrs.width || 200, height: attrs.height || 200 } })],
+      children: [new ImageRun({ type: type === 'jpeg' ? 'jpg' : type, data: Uint8Array.from(atob(body), (c) => c.charCodeAt(0)), transformation: { width, height: Math.round((width * tall) / wanted) } })],
     })];
   };
 

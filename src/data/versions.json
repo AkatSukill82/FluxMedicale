@@ -1,5 +1,20 @@
 [
   {
+    "number": "0.12",
+    "date": "2026-12-24",
+    "title": "Lettres, famille et comptable",
+    "items": [
+      { "id": "0.12-1", "kind": "nouveau", "text": "La page « Lettres » : écrire comme dans Word, avec styles, tableaux et images, à partir de modèles ou d'un fichier Word." },
+      { "id": "0.12-2", "kind": "nouveau", "text": "Les macros se remplissent seules : nom et adresse du patient, médecin, numéro de compte… Vous pouvez créer les vôtres." },
+      { "id": "0.12-3", "kind": "nouveau", "text": "Une même lettre pour tout un groupe : chaque patient reçoit la sienne, avec une copie dans son dossier si vous le voulez." },
+      { "id": "0.12-4", "kind": "nouveau", "text": "Famille : liez parents, enfants, conjoint et autres proches, et passez d'un dossier à l'autre." },
+      { "id": "0.12-5", "kind": "nouveau", "text": "Un fichier Excel complet pour votre comptable, avec ou sans les noms des patients." },
+      { "id": "0.12-6", "kind": "mieux", "text": "Le bouton « Modifier », à côté du nom, ouvre la fiche : téléphone, e-mail, adresse, mutuelle." },
+      { "id": "0.12-7", "kind": "mieux", "text": "Un nouveau dossier contient aussi l'adresse." },
+      { "id": "0.12-8", "kind": "mieux", "text": "Les formats BOB et WinBooks sont maintenant dans « ⋯ », Export pour un logiciel comptable." }
+    ]
+  },
+  {
     "number": "0.11",
     "date": "2026-12-24",
     "title": "Vos mesures, vos calculs et l'analyse de vos patients",

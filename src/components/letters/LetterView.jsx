@@ -135,7 +135,7 @@ export default function LetterView({ source, user, doctors, rights, myMacros, on
 
   const addPicture = async (editor, file, position) => {
     try {
-      const attrs = await pictureFrom(file, pageBox(latest.current.settings).innerWidth);
+      const attrs = await pictureFrom(file, pageBox(latest.current.settings));
       const chain = editor.chain().focus();
       (typeof position === 'number' ? chain.insertContentAt(position, { type: 'image', attrs }) : chain.insertPicture(attrs)).run();
     } catch (error) {
@@ -245,7 +245,7 @@ export default function LetterView({ source, user, doctors, rights, myMacros, on
         />
         <span role="status" title={autosave.error} className={cn('hidden shrink-0 px-1 text-sm sm:inline', ['error', 'conflict'].includes(autosave.status) ? 'font-medium text-destructive' : 'text-muted-foreground')}>{isLocked ? 'Lecture seule' : STATUS[autosave.status]}</span>
         {isDocument
-          ? patient && <Link to={createPageUrl(`Patients?patient=${patient.id}`)} className="max-w-48 truncate rounded-xl px-3 py-2 text-sm font-medium hover:bg-accent">{patientFullName(patient)}</Link>
+          ? patient && <Link to={createPageUrl(`Patients?patient=${patient.id}`)} className="max-w-48 truncate rounded-xl px-3 py-2 text-sm font-medium hover:bg-accent max-sm:order-last max-sm:ml-12 max-sm:max-w-[calc(100%-3.5rem)]">{patientFullName(patient)}</Link>
           : <Button type="button" variant="outline" size="sm" className="shrink-0" aria-label={ids.length ? `Destinataires : ${ids.length}` : 'Destinataires'} onClick={() => setPanel('recipients')}><Users /> <span className={cn('tabular sm:hidden', !ids.length && 'hidden')}>{ids.length}</span><span className="hidden sm:inline">{ids.length === 0 ? 'Destinataires' : ids.length === 1 ? '1 destinataire' : `${ids.length} destinataires`}</span></Button>}
         <Button type="button" size="sm" className="shrink-0" aria-label="Imprimer" disabled={!isReady} onClick={openPrint}><Printer /> <span className="hidden sm:inline">Imprimer</span></Button>
         <DropdownMenu>
@@ -277,7 +277,7 @@ export default function LetterView({ source, user, doctors, rights, myMacros, on
       {patients.isError && panel !== 'recipients' && <p role="alert" className="border-b bg-red-50 px-4 py-2 text-sm text-red-900">Les destinataires n&apos;ont pas pu être lus. <button type="button" className="font-medium underline" onClick={() => patients.refetch()}>Réessayer</button></p>}
 
       {!isLocked && (
-        <Toolbar editor={editor} maxWidth={pageBox(settings).innerWidth} onPicture={(file) => addPicture(editor, file)} onSearch={() => setPanel('search')}>
+        <Toolbar editor={editor} box={pageBox(settings)} onPicture={(file) => addPicture(editor, file)} onSearch={() => setPanel('search')}>
           <MacroMenu editor={editor} rights={rights} own={own} onSaveOwn={saveOwn} context={context} />
         </Toolbar>
       )}

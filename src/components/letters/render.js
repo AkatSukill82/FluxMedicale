@@ -1,5 +1,5 @@
 import { escapeHtml, sanitizeRichText } from '../../lib/sanitizeHtml';
-import { LETTER_CSS, pageBox } from './letterStyle';
+import { LETTER_CSS, pageBox, widestImage } from './letterStyle';
 import { doctorName, formatInami, valueOf } from './macros';
 import { findBreaks, splitPages } from './paginate';
 
@@ -27,6 +27,13 @@ export function keepEmptyLines(root) {
     const br = root.ownerDocument.createElement('br');
     br.dataset.ajout = '1';
     block.append(br);
+  });
+}
+
+/** Une image plus haute que la feuille, après un changement de marges ou de sens, est réduite en entier. */
+export function fitImages(root, box) {
+  root.querySelectorAll('img[width][height]').forEach((img) => {
+    img.style.maxWidth = `${widestImage(Number(img.getAttribute('width')), Number(img.getAttribute('height')), box)}px`;
   });
 }
 
@@ -88,6 +95,7 @@ export function letterPages({ html, context, settings, bench, finish = (filled) 
   const box = pageBox(settings);
   const head = headHeight(bench, settings, context.doctor);
   bench.body.innerHTML = finish(filledHtml(html, context));
+  fitImages(bench.body, box);
   keepEmptyLines(bench.body);
   const breaks = findBreaks(bench.body, (page) => box.innerHeight - (page === 0 ? head : 0));
   const pages = splitPages(bench.body, breaks);

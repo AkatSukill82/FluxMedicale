@@ -128,7 +128,8 @@ async function ask(body) {
   const { FEEDBACK_AGENT_KEY: key, FLUXMED_APP_ID: appId } = { ...readEnv(), ...process.env };
   if (!key || !appId) fail('Clé absente. Lancez une fois : npm run retours -- cle <adresse de l\'app dans Base44>');
   const response = await fetch(`${SERVER}/api/apps/${appId}/functions/feedback`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json', 'X-App-Id': appId }, body: JSON.stringify({ ...body, key }),
+    // Les vérifications durent plusieurs minutes : une connexion gardée ouverte serait déjà coupée.
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'X-App-Id': appId, Connection: 'close' }, body: JSON.stringify({ ...body, key }),
   });
   const data = await response.json().catch(() => ({}));
   if (response.ok) return data;

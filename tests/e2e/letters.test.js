@@ -189,3 +189,60 @@ test('le secrétariat écrit et ouvre une lettre partagée, sans données médic
   assert.equal(server.tables.Letter.find((l) => l.id === 'shared').content_html, shared.content_html);
   assert.deepEqual([...problems, ...serverProblems()], []);
 });
+
+test('une photo en hauteur tient dans la feuille, à l’écran, sur papier et dans Word', async (t) => {
+  const { open, server, problems, serverProblems } = await startApp(t, { changes: { User } });
+  const page = await open('claire', 'Lettres?modele=vierge');
+  await catchPrint(page);
+  await text(page).click();
+  await page.keyboard.type('Avant.');
+  await page.keyboard.press('Enter');
+  await page.locator('input[type="file"][accept^="image"]').setInputFiles('src/site/images/agenda-tel.webp');
+  const picture = text(page).locator('.image-lettre img');
+  await picture.click();
+  await page.getByRole('toolbar', { name: 'Image' }).getByRole('button', { name: '100 %' }).click();
+  await page.getByRole('button', { name: 'Autres actions' }).click();
+  await page.getByRole('menuitem', { name: 'Mise en page' }).click();
+  await page.getByLabel('Feuille').click();
+  await page.getByRole('option', { name: 'Couchée' }).click();
+  await page.getByRole('button', { name: 'Terminer' }).click();
+  // Feuille couchée, marges normales : 210 - 20 - 22 mm de haut.
+  const room = ((210 - 42) * 96) / 25.4;
+  const measure = () => picture.evaluate((img) => ({ height: img.offsetHeight, shape: img.offsetWidth / img.offsetHeight, natural: img.naturalWidth / img.naturalHeight }));
+  await eventually(async () => (await measure()).height <= room, 'l’image tient dans la feuille couchée');
+  const { height, shape, natural } = await measure();
+  assert.ok(height > room * 0.9, `presque toute la hauteur : ${height} sur ${room}`);
+  assert.ok(Math.abs(shape - natural) < 0.01, 'proportions gardées');
+
+  await page.getByRole('button', { name: 'Imprimer', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Imprimer', exact: true }).click();
+  // Mesurée dans la même page : les images de l'impression n'existent que là.
+  const pictures = await page.evaluate(async (html) => {
+    const frame = Object.assign(document.createElement('iframe'), { srcdoc: html, width: 1200, height: 900 });
+    const loaded = new Promise((done) => { frame.onload = done; });
+    document.body.append(frame);
+    await loaded;
+    const found = [...frame.contentDocument.querySelectorAll('.page')].flatMap((sheet) => [...sheet.querySelectorAll('.lettre img')].map((img) => {
+      const [box, paper] = [img, sheet].map((el) => el.getBoundingClientRect());
+      return { isLoaded: img.naturalWidth > 0, height: box.height, left: paper.bottom - box.bottom };
+    }));
+    frame.remove();
+    return found;
+  }, await printed(page));
+  assert.equal(pictures.length, 1);
+  assert.ok(pictures[0].isLoaded && Math.abs(pictures[0].height - height) <= 2, `même taille que sur l’écran : ${JSON.stringify(pictures)}`);
+  assert.ok(pictures[0].left > 0, 'l’image n’est pas coupée en bas de la feuille');
+  await page.getByRole('dialog').getByRole('button', { name: 'Fermer' }).first().click();
+
+  await page.getByRole('button', { name: 'Autres actions' }).click();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: 'Télécharger en Word' }).click()]);
+  const word = await download.path();
+  const again = await open('claire', 'Lettres');
+  await again.locator('input[type="file"][accept=".docx"]').setInputFiles({ name: 'photo.docx', mimeType: 'application/octet-stream', buffer: readFileSync(word) });
+  const back = text(again).locator('.image-lettre img');
+  await back.waitFor();
+  const [sent, received] = await Promise.all([picture, back].map((img) => img.evaluate((el) => el.offsetWidth)));
+  assert.ok(Math.abs(sent - received) <= 2, `taille gardée par Word : ${sent}, ${received}`);
+  assert.ok(server.tables.Letter.some(({ title }) => title === 'photo'));
+  assert.deepEqual([...problems, ...serverProblems()], []);
+});

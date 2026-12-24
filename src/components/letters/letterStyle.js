@@ -25,6 +25,9 @@ export function pageBox({ margins = 'normal', landscape = false } = {}) {
   };
 }
 
+/** Largeur la plus grande d'une image de ces proportions : une feuille coupe ce qui la dépasse. */
+export const widestImage = (width, height, { innerWidth, innerHeight }) => Math.floor(Math.min(innerWidth, ((innerHeight - 1) * width) / height));
+
 /** Polices présentes sur Windows, Mac et iPad, avec leur remplaçante. */
 export const FONTS = [
   ['Arial', 'Arial, Helvetica, sans-serif'],
