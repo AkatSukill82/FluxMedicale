@@ -181,7 +181,7 @@ export default function ManualNISSLookup({ isOpen, onClose, onPatientFound, onPa
           {searchResult && searchResult !== 'not_found' && (
             <div className="p-4 bg-green-50 border border-green-200 rounded-lg">
               <p className="text-sm font-semibold text-green-800 mb-1">Patient trouvé</p>
-              <p className="text-green-700">
+              <p translate="no" className="text-green-700">
                 {(searchResult.name?.[0]?.given || []).join(' ')} {searchResult.name?.[0]?.family}
               </p>
               {searchResult.birthDate && (

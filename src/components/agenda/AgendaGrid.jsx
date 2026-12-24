@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { format, isToday } from 'date-fns';
-import { dateLocale } from '@/i18n/dateLocale';
+import { dateLocale, SHORT_DAY } from '@/i18n/dateLocale';
 import { cn } from '@/lib/utils';
 import AgendaEvent from './AgendaEvent';
 import { dureeRdv, getRdvPatientName, heureEnMinutes, intervalleCreneau, minutesEnHeure, placerRdv } from './agendaUtils';
@@ -99,7 +99,7 @@ export default function AgendaGrid({
                 aria-label={`Voir le ${format(jour, 'EEEE d MMMM', { locale: dateLocale })}`}
                 className="mx-auto flex items-center gap-1.5 rounded-full px-2 text-muted-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                {format(jour, 'EEE', { locale: dateLocale })}
+                {format(jour, SHORT_DAY, { locale: dateLocale })}
                 <span className={cn('tabular grid h-8 min-w-8 place-items-center rounded-full px-1 text-lg font-semibold text-foreground', isToday(jour) && 'bg-blush')}>
                   {format(jour, 'd')}
                 </span>

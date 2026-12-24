@@ -34,7 +34,7 @@ import {
   X
 } from 'lucide-react';
 import { format, isToday, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, isSameDay, addMonths, subDays, subMonths, getDay, startOfDay, endOfDay, isValid } from 'date-fns';
-import { dateLocale } from '@/i18n/dateLocale';
+import { dateLocale, SHORT_DAY } from '@/i18n/dateLocale';
 import { toast } from 'sonner';
 import { ask } from '@/components/ask';
 import { handleError } from '../utils/ErrorHandler';
@@ -561,7 +561,7 @@ export default function GardeManager() {
                             </span>
                           </div>
                           <div className="text-xs mt-1">
-                            {formatDate(garde.date_debut, 'EEE d MMM, HH:mm')}
+                            {formatDate(garde.date_debut, `${SHORT_DAY} d MMM, HH:mm`)}
                           </div>
                         </button>
                       ))}

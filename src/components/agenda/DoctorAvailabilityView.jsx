@@ -4,7 +4,7 @@ import { base44 } from '@/api/base44Client';
 import { cn } from '@/lib/utils';
 import { Loader2 } from 'lucide-react';
 import { format, startOfWeek, addDays } from 'date-fns';
-import { dateLocale } from '@/i18n/dateLocale';
+import { dateLocale, SHORT_DAY } from '@/i18n/dateLocale';
 import { intervalleCreneau, intervalleRdv, seChevauchent } from './agendaUtils';
 
 export default function DoctorAvailabilityView({ currentDate }) {
@@ -89,7 +89,7 @@ export default function DoctorAvailabilityView({ currentDate }) {
                   totalSlots === 0 ? 'bg-secondary text-muted-foreground' : availableSlots > 0 ? 'bg-green-100 text-green-950' : 'bg-orange-100 text-orange-950',
                 )}
               >
-                <p>{format(date, 'EEE d', { locale: dateLocale })}</p>
+                <p>{format(date, `${SHORT_DAY} d`, { locale: dateLocale })}</p>
                 <p className="tabular text-lg font-semibold">{totalSlots === 0 ? '-' : availableSlots}</p>
               </div>
             ))}

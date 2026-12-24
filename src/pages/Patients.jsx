@@ -617,10 +617,10 @@ export default function Patients() {
           </p>
         )}
 
-        {moreTabs.length > 0 && <nav aria-label="Dossier du patient" className="flex flex-wrap gap-1.5">
+        {moreTabs.length > 0 && <nav aria-label="Dossier du patient" className="flex flex-wrap gap-1.5 max-sm:gap-1">
           {mainTabs.map(({ key, label, className }) => (
             <Button
-              key={key} variant={currentTab === key ? 'default' : 'secondary'} className={cn('max-sm:px-2.5', className)}
+              key={key} variant={currentTab === key ? 'default' : 'secondary'} className={cn('max-sm:px-2', className)}
               aria-current={currentTab === key ? 'page' : undefined} onClick={() => openTab(key)}
             >
               {label}
@@ -628,7 +628,7 @@ export default function Patients() {
           ))}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant={openMore ? 'default' : 'secondary'} className={cn('max-sm:px-2.5', isIdentityInMore && 'max-sm:bg-primary max-sm:text-primary-foreground max-sm:hover:bg-primary/90')}>
+              <Button variant={openMore ? 'default' : 'secondary'} className={cn('max-sm:gap-1 max-sm:px-2', isIdentityInMore && 'max-sm:bg-primary max-sm:text-primary-foreground max-sm:hover:bg-primary/90')}>
                 {openMore ? openMore.label : t('nav.more')} <ChevronDown />
               </Button>
             </DropdownMenuTrigger>

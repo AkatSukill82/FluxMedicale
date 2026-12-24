@@ -17,6 +17,7 @@ import { parseLocalDate } from "../agenda/agendaUtils";
 import { handleError } from "../utils/ErrorHandler";
 import { recordPatientAccess } from "@/lib/auditLog";
 import { tr } from '@/i18n/translate';
+import { COLON } from '@/i18n/language';
 
 // Pas de « Dr. Dr. » quand le nom du profil contient déjà le titre.
 const avecTitre = (nom) => (nom ? `Dr. ${nom.replace(/^(dr\.?|docteur)\s+/i, "")}` : "");
@@ -149,7 +150,7 @@ export default function MedicalReportPDF({ report, onClose }) {
         doc.setFontSize(10);
         doc.setTextColor(60);
         report.custom_fields.forEach((field) => {
-          doc.splitTextToSize(`${field.label || ""} : ${field.value || ""}`, contentWidth).forEach((l) => {
+          doc.splitTextToSize(`${tr(field.label || "")}${COLON}${field.value || ""}`, contentWidth).forEach((l) => {
             if (y > 280) {
               doc.addPage();
               y = 20;

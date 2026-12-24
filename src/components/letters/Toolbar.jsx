@@ -10,7 +10,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { cn } from '@/lib/utils';
 import { DEFAULT_LINE_HEIGHT, LINE_HEIGHTS } from './extensions';
 import { DEFAULT_FONT, DEFAULT_SIZE, FONTS, SIZES, widestImage } from './letterStyle';
-import { LOCALE } from '@/i18n/language';
+import { LOCALE, COLON } from '@/i18n/language';
+import { tr } from '@/i18n/translate';
 
 const STYLES = [['p', 'Normal'], ['1', 'Titre'], ['2', 'Sous-titre'], ['3', 'Intertitre'], ['quote', 'Citation']];
 const HEADING_SIZES = { 1: 18, 2: 14, 3: 12 };
@@ -39,7 +40,7 @@ function Choice({ label, value, options, onChoose, className }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button type="button" aria-label={`${label} : ${value}`} title={label} className={cn(TOOL, 'justify-between border border-input px-2.5', className)}>
+        <button type="button" aria-label={`${tr(label)}${COLON}${tr(value)}`} title={label} className={cn(TOOL, 'justify-between border border-input px-2.5', className)}>
           <span className="truncate">{value}</span><ChevronDown className="!h-4 !w-4 text-muted-foreground" />
         </button>
       </DropdownMenuTrigger>

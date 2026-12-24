@@ -1,5 +1,14 @@
 import React from 'react';
 
+/** Pages qui n'ont pas pu se charger : React garde l'échec, il faut les remettre à neuf. */
+const failed = new Set();
+
+/** À appeler avant de réafficher une page qui n'a pas pu se charger. */
+export function retryPages() {
+  failed.forEach((reset) => reset());
+  failed.clear();
+}
+
 /**
  * Page chargée quand on l'ouvre, pour que l'application s'ouvre vite.
  *
@@ -17,7 +26,10 @@ export function lazyPage(load) {
     return loading;
   };
   // Une coupure d'une seconde ne doit pas faire échouer l'ouverture d'une page.
-  const Waiting = React.lazy(() => preload().catch(() => new Promise((done) => { setTimeout(done, 1200); }).then(preload)));
+  const attempt = () => preload().catch(() => new Promise((done) => { setTimeout(done, 1200); }).then(preload));
+  const waiting = () => React.lazy(() => attempt().catch((error) => { failed.add(reset); throw error; }));
+  let Waiting = waiting();
+  const reset = () => { Waiting = waiting(); };
   const Page = (props) => (Loaded ? <Loaded {...props} /> : <Waiting {...props} />);
   Page.preload = preload;
   return Page;

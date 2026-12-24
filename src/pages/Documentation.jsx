@@ -37,6 +37,13 @@ import { LOCALE } from '@/i18n/language';
 import { tr } from '@/i18n/translate';
 
 /** Raccourcis réellement gérés par l'application (palette et page Patients). */
+/** Ce qui ne se devine pas à l'écran, en quelques phrases. */
+const HOW_TO = [
+  { title: 'Utiliser un modèle de consultation', text: 'Dans une consultation, ouvrez ⋯ puis « Utiliser un modèle ». Vous voyez vos modèles, puis ceux de votre spécialité. La recherche passe par toutes les spécialités. Pour adapter un modèle : ⋯ à côté de son nom, puis « Copier et adapter ».' },
+  { title: 'Faire remplir un questionnaire', text: 'Ouvrez ⋯ sur le rendez-vous ou la fiche du patient, choisissez le questionnaire et donnez le code au patient. Il répond sur une tablette qui n\'est pas connectée à FluxMed. Le code vaut deux heures, une seule fois. Vous lisez ses réponses dans la consultation. Elles sont à vérifier : rien ne change seul dans les allergies ou les traitements.' },
+  { title: 'Envoyer un rappel la veille du rendez-vous', text: 'L\'administrateur allume ce rappel dans Utilisateurs, onglet « Services externes ». Il faut d\'abord, dans Base44, une formule payante et un nom de domaine relié. L\'agenda dit ensuite si le rappel est parti, ou pourquoi il ne partira pas.' },
+  { title: 'Changer la langue', text: 'Touchez vos initiales en bas du menu (sur téléphone, « Plus »), puis choisissez la langue. Les prochaines lettres et notes sont écrites dans cette langue. Ce qui est déjà dans un dossier ne change pas.' },
+];
 const SHORTCUTS = [
   { key: 'Ctrl + K', action: 'Ouvrir la palette de commandes' },
   { key: 'Alt + E', action: 'Lire la carte eID (page Patients)' },
@@ -132,7 +139,7 @@ export default function DocumentationPage() {
       yPos = addText('Sécurité et état des services', margin, yPos, 14, 'bold');
       yPos += 3;
       const conformityItems = [
-        '• Accès limité selon le rôle (administrateur, éditeur, lecteur)',
+        '• Accès limité selon le rôle (administrateur, médecin, secrétariat)',
         '• Double authentification par application (TOTP)',
         '• Journal d\'audit, et registres à compléter par le cabinet (page Audit)',
         '• Services eHealth (MyCareNet, Recip-e, eHealthBox, hubs) : simulés à ce stade, rien n\'est transmis'
@@ -184,6 +191,16 @@ export default function DocumentationPage() {
         yPos = addText(`• ${text}`, margin, yPos, 10) + 2;
       });
       yPos += 6;
+
+      // === COMMENT FAIRE ===
+      checkNewPage(80);
+      yPos = addText('Comment faire', margin, yPos, 14, 'bold') + 3;
+      HOW_TO.forEach(({ title, text }) => {
+        checkNewPage(32);
+        yPos = addText(title, margin, yPos, 11, 'bold') + 1;
+        yPos = addText(text, margin, yPos, 10) + 4;
+      });
+      yPos += 2;
 
       // === INTÉGRATIONS ===
       checkNewPage(80);
@@ -359,6 +376,22 @@ export default function DocumentationPage() {
             <Button asChild variant="secondary" className="no-print mt-4">
               <Link to={createPageUrl('Nouveautes')}>Toutes les versions</Link>
             </Button>
+          </CardContent>
+        </Card>
+
+        <Card className="mb-6">
+          <CardHeader>
+            <CardTitle className="text-lg">Comment faire</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <dl className="max-w-[75ch] space-y-4">
+              {HOW_TO.map(({ title, text }) => (
+                <div key={title}>
+                  <dt className="font-semibold">{title}</dt>
+                  <dd>{text}</dd>
+                </div>
+              ))}
+            </dl>
           </CardContent>
         </Card>
 

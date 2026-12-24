@@ -3,6 +3,8 @@ import { Eye, EyeOff, Pencil, Plus, Trash2, Undo2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
+import { tr } from '@/i18n/translate';
+import { COLON } from '@/i18n/language';
 
 function LineForm({ label, initial = '', submitLabel, isSaving, onSave, onCancel }) {
   const [text, setText] = useState(initial);
@@ -49,7 +51,7 @@ export default function EditableLine({ line, place, suffix = '', isEditing, isSa
         : (
           <>
             <Tool
-              label={`${line.isHidden ? 'Afficher' : 'Cacher'} : ${short}`} icon={line.isHidden ? Eye : EyeOff} disabled={isSaving}
+              label={`${tr(line.isHidden ? 'Afficher' : 'Cacher')}${COLON}${short}`} icon={line.isHidden ? Eye : EyeOff} disabled={isSaving}
               onClick={() => edit({ action: 'change', place, line, values: { hidden: !line.isHidden } }).catch(() => {})}
             />
             {line.editId && <Tool label={`Texte d'origine : ${short}`} icon={Undo2} disabled={isSaving} onClick={() => edit({ action: 'remove', line }).catch(() => {})} />}

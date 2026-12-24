@@ -4,6 +4,7 @@ import Logo from '@/components/Logo';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { LANGUAGES, QUESTIONNAIRES } from '@/data/questionnaires';
+import { LANG } from '@/i18n/language';
 import { storedToken } from '@/lib/app-params';
 import { cn } from '@/lib/utils';
 import Questions, { Problem } from './Questions';
@@ -11,6 +12,8 @@ import { callServer, newReference } from './send';
 import { TEXTS } from './texts';
 import { useIdle } from './useIdle';
 
+/** Langue de la tablette au départ, et après chaque patient. Le patient en choisit une autre d'un geste. */
+const START = TEXTS[LANG] ? LANG : 'fr';
 const THANKS_MS = 60_000;
 const BIG = 'h-16 w-full rounded-2xl text-xl';
 
@@ -131,13 +134,13 @@ function Thanks({ texts, onNext }) {
  * date, ni les réponses ne sont écrits dans l'appareil, et tout disparaît d'un patient à l'autre.
  */
 export default function Questionnaire() {
-  const [language, setLanguage] = useState('fr');
+  const [language, setLanguage] = useState(START);
   const [visit, setVisit] = useState({ number: 0, step: 'code' });
   const [isSignedIn, setIsSignedIn] = useState(() => Boolean(storedToken()));
   const texts = TEXTS[language];
 
   const restart = useCallback(() => {
-    setLanguage('fr');
+    setLanguage(START);
     setVisit(({ number }) => ({ number: number + 1, step: 'code' }));
     window.scrollTo(0, 0);
   }, []);

@@ -10,6 +10,8 @@ import { plainError } from '../../lib/plainError.js';
 import { UNFINISHED, nissOf } from './matching.js';
 import { newReport, readPatients } from './parse/index.js';
 import { SSIN_SYSTEM, addIgnored, hash, plain } from './parse/values.js';
+import { tr } from '../../i18n/translate.js';
+import { COLON } from '../../i18n/language.js';
 
 const WORKERS = 3;
 const BULK = 50;
@@ -113,7 +115,7 @@ export function completion(existing, patient) {
   const field = (name, label, value, current = existing[name]) => {
     if (!value || plain(String(current)) === plain(value)) return;
     if (!current) updates[name] = value;
-    else differences.push(`${label} : ${value}`);
+    else differences.push(`${tr(label)}${COLON}${value}`);
   };
   field('mutuelle', 'Mutuelle', identity.mutuelle);
   field('numero_mutuelle', "Numéro d'affiliation", identity.numero_mutuelle);

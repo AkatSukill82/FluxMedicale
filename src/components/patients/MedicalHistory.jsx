@@ -189,19 +189,19 @@ export default function MedicalHistory({ patient, onOpenConsultations }) {
                         
                         {consult.motif && (
                           <p className="text-sm text-slate-600 mb-2">
-                            <strong>{t('consultation.reason')}:</strong> {consult.motif}
+                            <strong>{t('consultation.reason')}:</strong> <span translate="no">{consult.motif}</span>
                           </p>
                         )}
                         
                         {consult.diagnostic && (
                           <p className="text-sm text-slate-700 mb-2">
-                            <strong>{t('consultation.diagnostic')}:</strong> {consult.diagnostic}
+                            <strong>{t('consultation.diagnostic')}:</strong> <span translate="no">{consult.diagnostic}</span>
                           </p>
                         )}
                         
                         {consult.prescriptions && (
                           <p className="text-sm text-slate-600">
-                            <strong>{t('common.treatment')}:</strong> {consult.prescriptions}
+                            <strong>{t('common.treatment')}:</strong> <span translate="no">{consult.prescriptions}</span>
                           </p>
                         )}
                       </div>

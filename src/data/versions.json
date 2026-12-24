@@ -1,5 +1,25 @@
 [
   {
+    "number": "0.14",
+    "date": "2026-12-24",
+    "title": "Votre spécialité, votre langue, vos patients",
+    "items": [
+      { "id": "0.14-1", "kind": "nouveau", "text": "Des modèles de consultation pour la médecine générale et les 41 spécialités." },
+      { "id": "0.14-2", "kind": "nouveau", "text": "Le patient peut remplir un questionnaire sur une tablette avant la visite, en français, néerlandais ou anglais." },
+      { "id": "0.14-3", "kind": "nouveau", "text": "Ses réponses s'affichent dans la consultation. Un bouton les ajoute à l'anamnèse." },
+      { "id": "0.14-4", "kind": "nouveau", "text": "Le patient peut recevoir un e-mail la veille de son rendez-vous, s'il a donné son accord. L'administrateur doit d'abord allumer ce service." },
+      { "id": "0.14-5", "kind": "nouveau", "text": "FluxMed existe aussi en néerlandais. La langue se choisit en touchant vos initiales, en bas du menu. Le texte officiel des interactions entre médicaments reste en français." },
+      { "id": "0.14-6", "kind": "nouveau", "text": "Les e-mails partent dans la langue du patient : français, néerlandais ou anglais." },
+      { "id": "0.14-7", "kind": "mieux", "text": "FluxMed s'ouvre plus vite, surtout sur une tablette ou un Wi-Fi lent." },
+      { "id": "0.14-8", "kind": "mieux", "text": "Vos modèles et ceux de votre spécialité viennent en premier. La recherche trouve tous les autres." },
+      { "id": "0.14-9", "kind": "mieux", "text": "L'agenda dit si le rappel est parti, ou pourquoi il ne partira pas." },
+      { "id": "0.14-10", "kind": "mieux", "text": "Une page demandée pendant une coupure s'ouvre seule quand la connexion revient." },
+      { "id": "0.14-11", "kind": "mieux", "text": "Après une déconnexion, le bouton « précédent » ne montre plus un dossier." },
+      { "id": "0.14-12", "kind": "corrige", "text": "Supprimer un modèle pendant la consultation demande maintenant une confirmation." },
+      { "id": "0.14-13", "kind": "corrige", "text": "Les lignes des e-mails aux patients ne se collent plus." }
+    ]
+  },
+  {
     "number": "0.13",
     "date": "2026-12-24",
     "title": "Pour tous les médecins",

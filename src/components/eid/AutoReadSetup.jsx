@@ -63,8 +63,8 @@ export default function AutoReadSetup() {
     <div className="space-y-4">
       <ol className="list-decimal space-y-3 pl-5 text-sm marker:font-semibold">
         <li>
-          <a href={HELPER_DOWNLOAD} download className="inline-flex items-center gap-1.5 font-medium underline underline-offset-2">
-            <Download className="h-4 w-4" /> Téléchargez le programme de lecture
+          <a href={HELPER_DOWNLOAD} download className="font-medium underline underline-offset-2">
+            <Download className="mr-1.5 inline h-4 w-4 align-[-0.125em]" />Téléchargez le programme de lecture
           </a>
         </li>
         <li>

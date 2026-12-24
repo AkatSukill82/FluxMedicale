@@ -4,6 +4,7 @@ import { afterEach, test } from 'node:test';
 import { transformSync } from '@babel/core';
 import markPhrases from '../../scripts/i18n/plugin.mjs';
 import { collect, missing } from '../../scripts/traductions.mjs';
+import { keepNames } from '../../src/i18n/names.js';
 import { addPhrases, isTranslating, joinPhrases, localize, setDictionary, tpl, tr } from '../../src/i18n/translate.js';
 
 const { phrases, motifs } = JSON.parse(readFileSync(new URL('../../src/i18n/nl.json', import.meta.url), 'utf8'));
@@ -99,4 +100,31 @@ test('un nom de famille courant n’est pas un mot du dictionnaire', () => {
 test('chaque phrase du code est repérée une seule fois', () => {
   const list = collect().map(({ kind, text }) => `${kind}:${text}`);
   assert.equal(new Set(list).size, list.length);
+});
+
+test('un titre et son objet se traduisent ensemble, une note qui y ressemble reste entière', () => {
+  dutch({ Modifier: 'Wijzigen', 'Antécédents': 'Voorgeschiedenis' });
+  assert.equal(tr('Modifier : Antécédents'), 'Wijzigen: Voorgeschiedenis');
+  assert.equal(tr('Médecin : toux sèche'), 'Médecin : toux sèche');
+});
+
+test('un second dictionnaire garde les phrases déjà composées', () => {
+  dutch();
+  const text = tpl(['', ' sur ', ''], [3, 9], 'aa');
+  addPhrases([['Œil rouge', 'Rood oog']]);
+  assert.equal(tr(text), '3 van 9');
+  assert.equal(tr('Œil rouge'), 'Rood oog');
+});
+
+test('un patient qui s’appelle « Noir » garde son nom, partout', async () => {
+  dutch({ Noir: 'Zwart', Page: 'Pagina', Rouge: 'Rood' });
+  assert.equal(tr('Noir, Marc'), 'Noir, Marc');
+  assert.equal(tr('Noir'), 'Zwart', 'une couleur, tant qu’aucun patient ne porte ce nom');
+  const client = keepNames({ entities: { Patient: { filter: async () => [{ name: [{ family: 'Noir', given: ['Page'] }] }] }, Stock: { list: async () => [{ name: 'Rouge' }] } } });
+  await client.entities.Patient.filter({});
+  await client.entities.Stock.list();
+  assert.equal(tr('Noir'), 'Noir');
+  assert.equal(tr('Noir, Page'), 'Noir, Page');
+  assert.deepEqual(localize('td', { children: ['Page', ' ', 'Noir'] }).children, ['Page', ' ', 'Noir']);
+  assert.equal(tr('Rouge'), 'Rood');
 });

@@ -25,6 +25,7 @@ import PageHeader from '../components/PageHeader';
 import AccessibilitySettings from '../components/settings/AccessibilitySettings';
 import MyMeasuresSettings from '../components/measures/MyMeasuresSettings';
 import { PERMISSIONS, usePermissions } from '../components/auth/RBACGuard';
+import { useI18n } from '@/components/i18n/i18nContext';
 import { recordAudit } from '@/lib/auditLog';
 import { getIntegration, STATUS } from '@/lib/integrationStatus';
 import { createPageUrl } from '@/utils';
@@ -70,6 +71,7 @@ function IntegrationBadge({ service }) {
 }
 
 export default function ProfilMedecinPage() {
+  const { t } = useI18n();
   const [searchParams] = useSearchParams();
   const [tab, setTab] = useState(() => (TABS.some(([value]) => value === searchParams.get('onglet')) ? searchParams.get('onglet') : TABS[0][0]));
   const queryClient = useQueryClient();
@@ -361,7 +363,7 @@ export default function ProfilMedecinPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-5 px-4 pb-6 pt-2 lg:px-8">
-      <PageHeader title="Paramètres" />
+      <PageHeader title={t('nav.settings')} />
 
       <Tabs value={tabs.some(([value]) => value === tab) ? tab : tabs[0][0]} onValueChange={setTab} className="w-full">
         <TabsList>

@@ -160,13 +160,13 @@ export default function MedicalHistoryPanel({ patientId, recordHolder, addAllerg
                   className="gap-1"
                 >
                   <AlertTriangle className="w-3 h-3" />
-                  {a.title}
+                  <span translate="no">{a.title}</span>
                 </Badge>
               ))}
               {chronicConditions.map(c => (
                 <Badge key={c.id} className="bg-purple-600 gap-1">
                   <Heart className="w-3 h-3" />
-                  {c.title}
+                  <span translate="no">{c.title}</span>
                 </Badge>
               ))}
             </div>
@@ -230,7 +230,7 @@ export default function MedicalHistoryPanel({ patientId, recordHolder, addAllerg
                         <div className="flex-1 min-w-0">
                           <div className="flex items-start justify-between gap-2">
                             <div>
-                              <p className="font-semibold">{record.title}</p>
+                              <p translate="no" className="font-semibold">{record.title}</p>
                               <div className="flex flex-wrap items-center gap-2 mt-1">
                                 <Badge variant="outline" className="text-xs">{config?.label}</Badge>
                                 {record.severity && (
@@ -271,7 +271,7 @@ export default function MedicalHistoryPanel({ patientId, recordHolder, addAllerg
                           </div>
                           
                           {record.description && (
-                            <p className="text-sm text-muted-foreground mt-2">{record.description}</p>
+                            <p translate="no" className="text-sm text-muted-foreground mt-2">{record.description}</p>
                           )}
                           
                           {record.reaction && (

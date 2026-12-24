@@ -20,7 +20,7 @@ import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { useI18n } from './i18n/i18nContext';
-import { LANGUAGES } from '@/i18n/language';
+import { LANGUAGES, COLON } from '@/i18n/language';
 import CommandPalette from './CommandPalette';
 import Logo from './Logo';
 import CardWatcher from './eid/CardWatcher';
@@ -191,7 +191,7 @@ function SideRail({ user, items, more, account }) {
         {user && (
           <Popover {...panel('account')}>
             <PopoverTrigger
-              aria-label={`${t('nav.settings')} : ${user.full_name || ''}`}
+              aria-label={`${t('nav.settings')}${COLON}${user.full_name || ''}`}
               className={cn('mx-auto mt-2 grid h-11 w-11 shrink-0 place-items-center rounded-full bg-blush text-sm font-semibold text-blue-900', FOCUS)}
             >
               {getInitials(user.full_name)}

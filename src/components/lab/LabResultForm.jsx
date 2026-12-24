@@ -13,6 +13,8 @@ import { cn } from '@/lib/utils';
 import { plainError } from '@/lib/plainError';
 import { keepRecord, newAttempt } from '../consultation/keepRecord';
 import { COMMON_ANALYSES, emptyRow, findMistake, FLAGS, flagOf, isAbnormal, readNumber, suggestFor, toResults, toRow } from './labData';
+import { tr } from '@/i18n/translate';
+import { COLON } from '@/i18n/language';
 
 const MAX_FILE_MB = 10;
 const today = () => format(new Date(), 'yyyy-MM-dd');
@@ -139,7 +141,7 @@ export default function LabResultForm({ patientId, series, reports, report, onCl
                       {/* Sur ordinateur, l'en-tête du tableau suffit. */}
                       <span aria-hidden="true" className="mb-1 block text-sm text-muted-foreground first-letter:uppercase sm:hidden">{name}</span>
                       <Input
-                        value={row[key]} onChange={(e) => setRow(index, { [key]: e.target.value })} aria-label={`${label} : ${name}`}
+                        value={row[key]} onChange={(e) => setRow(index, { [key]: e.target.value })} aria-label={`${row.name || tr(label)}${COLON}${tr(name)}`}
                         className={className} autoComplete="off" inputMode={key === 'unit' ? undefined : 'decimal'}
                       />
                     </label>

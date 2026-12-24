@@ -82,3 +82,20 @@ test('un vaccin, son attestation et sa facture', async (t) => {
   const count = (entity) => (server.tables[entity] || []).filter(isNew).length;
   assert.deepEqual(['Vaccination', 'Document', 'Invoice', 'InvoiceLine'].map(count), [1, 1, 1, 1]);
 });
+
+test('une page demandée pendant une coupure s’ouvre seule au retour de la connexion', async (t) => {
+  const { open, problems } = await startApp(t);
+  const page = await open('tom', 'Patients');
+  const chunk = /\/assets\/Statistiques[^/]*\.js/;
+  await page.route(chunk, (route) => route.abort());
+  await page.getByRole('link', { name: 'Ordonnances' }).first().waitFor();
+  await page.context().setOffline(true);
+  await page.evaluate(() => { window.history.pushState({}, '', '/Statistiques'); window.dispatchEvent(new PopStateEvent('popstate')); });
+  await page.getByRole('heading', { name: 'Pas de connexion' }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Recharger la page' }).count(), 0, 'recharger hors connexion fermerait FluxMed');
+
+  await page.unroute(chunk);
+  await page.context().setOffline(false);
+  await page.getByRole('heading', { name: 'Statistiques', level: 1 }).waitFor();
+  assert.deepEqual(problems.filter((text) => !/dynamically imported|Erreur d'affichage/.test(text)), []);
+});

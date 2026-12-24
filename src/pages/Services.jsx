@@ -11,6 +11,7 @@ import { SERVICES, STATES, isTroubled, listed, mutualityNames, summaryOf } from 
 import { useServiceStatus } from '@/components/services/useServiceStatus';
 import { useToFix } from '@/components/services/useToFix';
 import { Button } from '@/components/ui/button';
+import { tr } from '@/i18n/translate';
 import { isSimulated } from '@/lib/integrationStatus';
 import { openPanel } from '@/lib/panels';
 import { cn } from '@/lib/utils';
@@ -138,7 +139,7 @@ export default function Services() {
   const { icon: Icon, banner } = LOOKS[summary.state];
   const repaired = incidents.filter(({ isOver, ...incident }) => isOver && topic(incident));
   const works = states ? data.works.filter(topic) : [];
-  const notConnected = SERVICES.filter(({ integration }) => integration && isSimulated(integration)).map(({ name }) => name);
+  const notConnected = SERVICES.filter(({ integration }) => integration && isSimulated(integration)).map(({ name }) => tr(name));
 
   return (
     <div className="mx-auto max-w-3xl space-y-7 px-4 pb-10 pt-2 lg:px-8">

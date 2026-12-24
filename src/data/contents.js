@@ -9,6 +9,7 @@ export const CONTENTS = [
   {
     id: 'medecins', title: 'Pour chaque médecin',
     items: [
+      { id: 'langue', text: 'App, lettres, notes et modèles en français ou en néerlandais. En anglais, une partie des menus seulement' },
       { id: 'debut', text: 'Première utilisation guidée : le numéro INAMI donne la spécialité, les tarifs et les lettres suivent' },
       { id: 'specialites', text: 'Généralistes et 41 spécialités, avec le code de consultation de chacune, accrédité ou non' },
       { id: 'rapport', text: 'Rapport au médecin traitant, déjà rempli avec la consultation' },
@@ -25,7 +26,7 @@ export const CONTENTS = [
       { id: 'documents', text: 'Documents reçus et rédigés' },
       { id: 'vaccins', text: 'Vaccinations encodées dans FluxMed' },
       { id: 'mesures', text: 'Courbe de chaque mesure, deux mesures comparées, avant et après une date, bilan en PDF' },
-      { id: 'choix', text: 'Choix du patient : réseaux de santé, e-mail, partage dans le cabinet' },
+      { id: 'choix', text: 'Choix du patient : réseaux de santé, e-mail et sa langue, partage dans le cabinet' },
       { id: 'reprise', text: "Reprise des patients d'un autre logiciel (KMEHR, CSV, ZIP)" },
     ],
   },
@@ -36,7 +37,8 @@ export const CONTENTS = [
       { id: 'brouillon', text: "Brouillon gardé en cas de coupure ou d'interruption" },
       { id: 'mesures', text: 'Tension, poids… et les mesures ou les calculs que le médecin crée lui-même' },
       { id: 'domicile', text: 'Visite à domicile, sans connexion' },
-      { id: 'modeles', text: 'Modèles de consultation et de documents, ceux de votre spécialité en premier' },
+      { id: 'modeles', text: 'Modèles de consultation pour chaque spécialité, les vôtres en premier, et modèles de documents' },
+      { id: 'questionnaire', text: 'Questionnaire que le patient remplit sur une tablette avant la visite, en français, néerlandais ou anglais' },
     ],
   },
   {
@@ -62,6 +64,7 @@ export const CONTENTS = [
       { id: 'semaine', text: "Semaine ou jour. Un rendez-vous se crée en touchant l'heure et se déplace en le glissant" },
       { id: 'arrive', text: "« Patient arrivé » et salle d'attente" },
       { id: 'conges', text: 'Indisponibilités et congés' },
+      { id: 'rappel-email', text: 'Rappel par e-mail la veille, éteint par défaut, si le patient a donné son accord' },
       { id: 'google', text: 'Google Agenda, éteint par défaut : date et heure seulement' },
       { id: 'garde', text: 'Gardes et appels' },
     ],
@@ -122,7 +125,7 @@ export const CONTENTS = [
       { id: 'mfa', text: 'Double authentification et déconnexion après 15 minutes sans activité' },
       { id: 'journal', text: 'Historique des accès à chaque dossier' },
       { id: 'rgpd', text: 'Registre RGPD, demandes des patients et copie du dossier' },
-      { id: 'externes', text: 'Services externes (IA, Google) éteints par défaut' },
+      { id: 'externes', text: 'Services externes (IA, Google, rappel par e-mail) éteints par défaut' },
     ],
   },
 ];

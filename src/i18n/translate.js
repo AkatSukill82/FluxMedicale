@@ -13,6 +13,8 @@ let motifs = [];
 /** Phrases composées par `tpl`, et recherches déjà faites. */
 const made = new Map();
 const seen = new Map();
+/** Noms propres qui sont aussi des mots du dictionnaire. Voir names.js. */
+const own = new Set();
 const LIMIT = 20000;
 
 const keep = (map, key, value) => {
@@ -31,6 +33,18 @@ export function setDictionary(dictionary) {
   }));
   made.clear();
   seen.clear();
+  own.clear();
+}
+
+/** Ces textes restent tels quels, partout. Seuls ceux que le dictionnaire connaît comptent. */
+export function keepAsWritten(texts) {
+  if (!phrases) return;
+  const before = own.size;
+  for (const text of texts) {
+    const name = typeof text === 'string' ? text.trim() : '';
+    if (name && (phrases.has(name) || phrases.has(flip(name)))) own.add(name);
+  }
+  if (own.size > before) seen.clear();
 }
 
 export const isTranslating = () => phrases !== null;
@@ -40,7 +54,6 @@ export function addPhrases(pairs) {
   if (!phrases) return;
   for (const [french, dutch] of pairs) if (dutch && !phrases.has(french)) phrases.set(french, dutch);
   // Un texte déjà cherché sans succès a peut-être sa traduction maintenant.
-  made.clear();
   seen.clear();
 }
 
@@ -61,9 +74,10 @@ function recase(text, isCapital) {
 }
 
 /** Traduit, ou identique dans les deux langues (« MyCareNet »). */
-const isKnown = (text) => phrases.has(text) || tr(text) !== text;
+const isKnown = (text) => phrases.has(text) || own.has(text) || tr(text) !== text;
 
 function find(text) {
+  if (own.has(text)) return text;
   const direct = phrases.get(text) ?? made.get(text);
   if (direct !== undefined) return direct;
   const other = flip(text);
@@ -90,9 +104,10 @@ function find(text) {
   // « Vaccins (partiel) », puis « Grippe, Tétanos » : chaque morceau est connu, sinon la phrase reste entière.
   const noted = /^([^()]+) (\([^()]+\))$/.exec(text);
   if (noted && noted.slice(1).every(isKnown)) return `${tr(noted[1])} ${tr(noted[2])}`;
-  if (text.includes(', ')) {
-    const parts = text.split(', ');
-    if (parts.every((part) => isKnown(part) || !/\p{L}{3}/u.test(part))) return parts.map(tr).join(', ');
+  // « Modifier : Antécédents » de même. « Motif : toux sèche » reste entier : c'est peut-être une note.
+  for (const [separator, written] of [[' : ', ': '], [', ', ', ']]) {
+    const parts = text.split(separator);
+    if (parts.length > 1 && parts.every((part) => isKnown(part) || !/\p{L}{3}/u.test(part))) return parts.map(tr).join(written);
   }
   return text;
 }

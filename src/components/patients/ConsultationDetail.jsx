@@ -15,13 +15,16 @@ import { formatDate, toDate } from '../prescriptions/drugSafety';
 import { usePractice } from '../cabinet/usePractice';
 import { getDoctorLabel } from '../prescriptions/prescriptionService';
 import { atTime } from '@/i18n/dateLocale';
+import { tr } from '@/i18n/translate';
+import { COLON } from '@/i18n/language';
 
 function Field({ title, children }) {
   if (!children) return null;
   return (
     <section>
       <h4 className="text-sm font-semibold text-muted-foreground">{title}</h4>
-      <div className="whitespace-pre-wrap break-words">{children}</div>
+      {/* Ce que le médecin a écrit ne se traduit pas. */}
+      <div translate="no" className="whitespace-pre-wrap break-words">{children}</div>
     </section>
   );
 }
@@ -54,7 +57,7 @@ export default function ConsultationDetail({ consultation, patientId, currentUse
         <div className="flex flex-wrap items-center gap-3">
           <Button variant="outline" onClick={onBack}><ArrowLeft /> Retour</Button>
           <div className="min-w-0 flex-1 basis-60">
-            <h3 className="text-xl font-bold">{consultation.motif || 'Consultation'}</h3>
+            <h3 translate={consultation.motif ? 'no' : undefined} className="text-xl font-bold">{consultation.motif || 'Consultation'}</h3>
             <p className="text-muted-foreground">
               {formatDate(consultation.date_consultation, atTime('d MMMM yyyy'), 'Date inconnue')}, {getDoctorLabel(consultation.medecin_email, currentUser, nameOf)}
               {consultation.statut === 'Brouillon' && ', brouillon à compléter'}
@@ -71,7 +74,7 @@ export default function ConsultationDetail({ consultation, patientId, currentUse
         {isError && <p className="text-orange-900">Les constantes n&apos;ont pas pu être lues.</p>}
         {vitals.map((vital) => (
           <Field key={vital.id} title="Constantes">
-            {vitalLines(vital).map(([label, value]) => `${label} : ${value}`).join('\n')}
+            {vitalLines(vital).map(([label, value]) => `${tr(label)}${COLON}${value}`).join('\n')}
           </Field>
         ))}
         <Field title="Examen clinique">{consultation.examen_clinique}</Field>

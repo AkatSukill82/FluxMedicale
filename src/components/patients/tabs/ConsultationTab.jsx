@@ -79,7 +79,7 @@ export default function ConsultationTab({ patient, safetyData, currentUser, onOp
               >
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-2 font-semibold">
-                    {consult.motif || t('consultation.general')}
+                    <span translate="no">{consult.motif || t('consultation.general')}</span>
                     {consult.statut === 'Brouillon' && <Badge variant="outline">Brouillon</Badge>}
                     {consult.isOffline && (
                       <Badge variant="outline" className="text-amber-700 border-amber-300">
@@ -87,7 +87,7 @@ export default function ConsultationTab({ patient, safetyData, currentUser, onOp
                       </Badge>
                     )}
                   </span>
-                  {consult.diagnostic && <span className="block break-words">{consult.diagnostic}</span>}
+                  {consult.diagnostic && <span translate="no" className="block break-words">{consult.diagnostic}</span>}
                   <span className="block text-sm text-muted-foreground">
                     {isValidDate
                       ? format(consultDate, 'd MMMM yyyy, HH:mm', { locale: dateLocale })

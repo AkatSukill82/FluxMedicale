@@ -2,6 +2,8 @@
  * PDF simple (en-tête, tableau, totaux) pour les écrans de facturation.
  * jsPDF est chargé à la demande : il pèse lourd et sert rarement.
  */
+import { tr } from '@/i18n/translate';
+import { COLON } from '@/i18n/language';
 export async function downloadBillingPdf({ filename, title, subtitle, info = [], head, body, totals = [] }) {
   const { autoTable, jsPDF } = await import('@/lib/pdf');
 
@@ -15,7 +17,7 @@ export async function downloadBillingPdf({ filename, title, subtitle, info = [],
     y += 8;
   }
   info.forEach(([label, value]) => {
-    doc.text(`${label} : ${value || '-'}`, 14, y);
+    doc.text(`${tr(label)}${COLON}${value || '-'}`, 14, y);
     y += 6;
   });
 
@@ -33,7 +35,7 @@ export async function downloadBillingPdf({ filename, title, subtitle, info = [],
       doc.addPage();
       y = 20;
     }
-    doc.text(`${label} : ${value}`, 196, y, { align: 'right' });
+    doc.text(`${tr(label)}${COLON}${value}`, 196, y, { align: 'right' });
     y += 6;
   });
 
