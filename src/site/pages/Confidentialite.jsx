@@ -8,6 +8,7 @@ const STOCKAGE = [
   ['fluxmed_last_activity', 'Fermer une session oubliée', 'Jusqu\'à la déconnexion', 'Application'],
   ['fluxmed_connexion, fluxmed_retour', 'Refuser une connexion que vous n\'avez pas demandée, et revenir à la bonne page', 'Fermeture de l\'onglet', 'Application'],
   ['Brouillon de consultation', 'Ne pas perdre une saisie en cours', 'Jusqu\'à l\'enregistrement ou la déconnexion', 'Application, par un médecin connecté'],
+  ['fluxmed_compte', 'Effacer les données de la personne précédente si une autre se connecte', 'Jusqu\'à la déconnexion', 'Application'],
   ['Copie des dossiers pour les visites', 'Lire les dossiers sans réseau, si le médecin prépare une visite', 'Jusqu\'à la déconnexion. Une consultation pas encore envoyée reste jusqu\'à la connexion suivante', 'Application, par un médecin connecté'],
   ['Coordonnées du médecin', 'Préremplir les documents', 'Jusqu\'à la déconnexion', 'Application, par un médecin connecté'],
   ['Langue, menu replié et réglages d\'affichage', 'Retenir vos préférences', 'Jusqu\'à l\'effacement par le navigateur', 'Application'],
@@ -47,7 +48,7 @@ export default function Confidentialite() {
           <p className="mt-4 max-w-3xl">
             Il n&apos;y a ni publicité, ni réseau social, ni traceur. Un visiteur du site ne laisse que la deuxième
             ligne du tableau. Les autres servent aux médecins connectés, pour le travail qu&apos;ils demandent à
-            l&apos;application. C&apos;est pourquoi aucun bandeau ne vous demande d&apos;accord. La page de connexion est fournie par Base44, qui peut y déposer ses propres cookies techniques.
+            l&apos;application. C&apos;est pourquoi aucun bandeau ne vous demande d&apos;accord. Votre adresse e-mail et votre mot de passe partent chez Base44, qui héberge FluxMed et garde les comptes. Si vous choisissez « Continuer avec Google », Google apprend que vous vous connectez à FluxMed.
           </p>
           <div className="mt-6 overflow-x-auto rounded-3xl bg-sidebar p-5 sm:p-7" tabIndex={0} role="region" aria-label="Éléments gardés dans le navigateur">
             <table className="w-full min-w-[42rem] text-left text-base">

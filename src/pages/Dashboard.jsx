@@ -42,9 +42,10 @@ export default function Dashboard() {
   const openPatient = (patient) => navigate(createPageUrl(`Patients?patient=${patient.id}`));
 
   return (
-    <div className="flex min-h-full flex-col px-4 pb-8 lg:px-8">
+    // Le bas compense la barre du haut : le bloc est au milieu du panneau, pas du reste.
+    <div className="flex min-h-full flex-col px-4 pb-[3.75rem] lg:px-8">
       <OfflineBanner />
-      <div className="mx-auto my-auto w-full max-w-[46rem] pb-[8vh] pt-4">
+      <div className="mx-auto my-auto w-full max-w-[46rem]">
         <p className="text-muted-foreground first-letter:uppercase">{today}</p>
         <h1 className="mt-1 text-3xl font-medium sm:text-[2.5rem] sm:leading-tight">
           {[greeting, user?.full_name].filter(Boolean).join(', ')}

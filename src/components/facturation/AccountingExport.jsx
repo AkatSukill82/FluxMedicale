@@ -194,7 +194,7 @@ const PERIOD_PRESETS = [
       <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <FileSpreadsheet className="w-5 h-5 text-green-600" />
+            <FileSpreadsheet className="h-5 w-5" />
             {t('billing.accountingExport')}
           </DialogTitle>
         </DialogHeader>
@@ -203,19 +203,19 @@ const PERIOD_PRESETS = [
           {/* Format d'export */}
           <div className="space-y-2">
             <Label>{t('billing.exportFormat')}</Label>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-2 sm:grid-cols-3">
               {EXPORT_FORMATS.map(fmt => (
                 <button
                   key={fmt.id}
                   onClick={() => setExportFormat(fmt.id)}
                   className={`p-3 border rounded-lg text-left transition-all ${
                     exportFormat === fmt.id 
-                      ? 'border-green-500 bg-green-50' 
+                      ? 'border-blush bg-blush' 
                       : 'hover:border-gray-300'
                   }`}
                 >
                   <div className="flex items-center gap-2">
-                    <fmt.icon className={`w-5 h-5 ${exportFormat === fmt.id ? 'text-green-600' : 'text-gray-400'}`} />
+                    <fmt.icon className={`w-5 h-5 ${exportFormat === fmt.id ? 'text-foreground' : 'text-gray-400'}`} />
                     <span className="font-medium">{fmt.label}</span>
                   </div>
                   <p className="text-xs text-muted-foreground mt-1">{fmt.description}</p>
@@ -319,7 +319,7 @@ const PERIOD_PRESETS = [
           {/* Actions */}
           <div className="flex justify-end gap-3">
             <Button variant="outline" onClick={onClose}>{t('actions.close')}</Button>
-            <Button onClick={handleExport} disabled={isExporting} className="bg-green-600 hover:bg-green-700">
+            <Button onClick={handleExport} disabled={isExporting}>
               {isExporting ? (
                 <>
                   <Loader2 className="w-4 h-4 mr-2 animate-spin" />

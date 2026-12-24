@@ -120,6 +120,8 @@ body [data-sonner-toaster] [data-sonner-toast][data-styled='true'] {
 .lucide.h-4.w-4 { width: 1.25rem; height: 1.25rem; }
 .lucide.h-5.w-5 { width: 1.5rem; height: 1.5rem; }
 .lucide.h-6.w-6 { width: 1.75rem; height: 1.75rem; }
+/* Ces décalages visaient les anciennes icônes : la première ligne du texte est déjà en face. */
+.items-start > .lucide:is(.mt-0\.5, .mt-1) { margin-top: 0; }
 /* La loupe agrandie garde son espace avant le texte. */
 input.pl-8, input.pl-9, input.pl-10 { padding-left: 2.75rem; }
 

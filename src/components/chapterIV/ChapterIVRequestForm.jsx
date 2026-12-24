@@ -7,6 +7,7 @@ import { formatDate, normalizeText } from '@/components/prescriptions/drugSafety
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -215,41 +216,45 @@ export default function ChapterIVRequestForm({
   return (
     <Dialog open={isOpen} onOpenChange={(open) => { if (!open && !submitMutation.isPending) onClose(); }}>
       <DialogContent className="max-w-3xl max-h-[92vh] overflow-y-auto">
-        <IntegrationStatusBanner service="chapterIV" />
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Shield className="w-5 h-5 text-purple-600" />
+            <Shield className="h-5 w-5" />
             Demande de remboursement Chapitre IV
           </DialogTitle>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-muted-foreground">
             Préparation de la demande au médecin-conseil de la mutualité du patient
           </p>
         </DialogHeader>
+        <IntegrationStatusBanner service="chapterIV" />
 
         {/* Stepper */}
-        <div className="flex items-center gap-1 mb-4">
+        <ol className="grid grid-cols-4 gap-2">
           {STEPS.map((step, idx) => (
-            <div key={step} className="flex items-center flex-1">
+            <li key={step} className="min-w-0">
               <button
+                type="button"
                 onClick={() => idx <= currentStep && setCurrentStep(idx)}
-                className={`flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-full transition-all w-full justify-center ${
-                  idx === currentStep ? 'bg-purple-600 text-white' 
-                  : idx < currentStep ? 'bg-purple-100 text-purple-700 cursor-pointer hover:bg-purple-200' 
-                  : 'bg-slate-100 text-slate-400'
-                }`}
+                disabled={idx > currentStep}
+                aria-current={idx === currentStep ? 'step' : undefined}
+                aria-label={`Étape ${idx + 1} : ${STEP_LABELS[step]}`}
+                className={cn(
+                  'flex h-full min-h-[2.75rem] w-full items-center justify-center rounded-2xl px-2 py-1.5 text-center text-xs font-medium leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  idx === currentStep ? 'bg-primary text-primary-foreground'
+                    : idx < currentStep ? 'bg-blush text-foreground hover:bg-blush-deep'
+                      : 'bg-secondary text-muted-foreground'
+                )}
               >
-                <span className="font-bold">{idx + 1}</span>
-                <span className="hidden sm:inline">{STEP_LABELS[step]}</span>
+                <span className="sm:hidden">{idx + 1}</span>
+                <span className="max-sm:hidden">{STEP_LABELS[step]}</span>
               </button>
-              {idx < STEPS.length - 1 && <ArrowRight className="w-3 h-3 text-slate-300 mx-1 flex-shrink-0" />}
-            </div>
+            </li>
           ))}
-        </div>
+        </ol>
 
         {/* Étape 1: Patient & Médicament */}
         {currentStep === 0 && (
           <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-3 sm:grid-cols-2">
               <Card>
                 <CardContent className="p-3">
                   <div className="flex items-center gap-2 mb-1.5">
@@ -281,7 +286,7 @@ export default function ChapterIVRequestForm({
                   {patient && (
                     <>
                       <p className="font-semibold text-sm">{getPatientName(patient)}</p>
-                      <p className="text-xs text-slate-500 font-mono">NISS: {getNISS(patient) || 'Non renseigné'}</p>
+                      <p className="tabular text-xs text-muted-foreground">NISS : {getNISS(patient) || 'non renseigné'}</p>
                       {!getNISS(patient) && (
                         <p className="text-xs text-red-600 mt-1">Le NISS est obligatoire : complétez la fiche du patient.</p>
                       )}
@@ -292,7 +297,7 @@ export default function ChapterIVRequestForm({
               <Card>
                 <CardContent className="p-3">
                   <div className="flex items-center gap-2 mb-1.5">
-                    <Pill className="w-4 h-4 text-purple-500" />
+                    <Pill className="w-4 h-4 text-slate-500" />
                     <span className="text-xs font-medium text-slate-500">Médicament</span>
                   </div>
                   {givenName ? (
@@ -329,7 +334,7 @@ export default function ChapterIVRequestForm({
                   type="button"
                   onClick={() => setFormData(prev => ({ ...prev, requestType: 'first', checkedConditions: {}, conditionValues: {} }))}
                   className={`p-3 rounded-lg border text-left transition-all ${
-                    formData.requestType === 'first' ? 'border-purple-500 bg-purple-50 ring-1 ring-purple-500' : 'border-slate-200 hover:border-slate-300'
+                    formData.requestType === 'first' ? 'border-blush bg-blush' : 'border-input hover:bg-accent'
                   }`}
                 >
                   <p className="font-medium text-sm">Première demande</p>
@@ -339,7 +344,7 @@ export default function ChapterIVRequestForm({
                   type="button"
                   onClick={() => setFormData(prev => ({ ...prev, requestType: 'renewal', checkedConditions: {}, conditionValues: {} }))}
                   className={`p-3 rounded-lg border text-left transition-all ${
-                    formData.requestType === 'renewal' ? 'border-purple-500 bg-purple-50 ring-1 ring-purple-500' : 'border-slate-200 hover:border-slate-300'
+                    formData.requestType === 'renewal' ? 'border-blush bg-blush' : 'border-input hover:bg-accent'
                   }`}
                 >
                   <p className="font-medium text-sm">Prolongation</p>
@@ -362,7 +367,7 @@ export default function ChapterIVRequestForm({
                   {Object.entries(PARAGRAPH_CONDITIONS).map(([code, config]) => (
                     <SelectItem key={code} value={code}>
                       <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs text-purple-600">§ {code}</span>
+                        <span className="tabular text-xs font-medium">§ {code}</span>
                         <span className="text-sm">{config.title}</span>
                       </div>
                     </SelectItem>
@@ -373,7 +378,7 @@ export default function ChapterIVRequestForm({
               {paragraphConfig && (
                 <div className="flex flex-wrap gap-2 mt-1">
                   <Badge variant="outline" className="text-xs">{paragraphConfig.category}</Badge>
-                  <Badge className="bg-purple-100 text-purple-800 text-xs">
+                  <Badge variant="secondary" className="text-xs">
                     {AUTH_MODELS[paragraphConfig.authModel]?.name}
                   </Badge>
                   <Badge variant="outline" className="text-xs">
@@ -411,9 +416,9 @@ export default function ChapterIVRequestForm({
         {/* Étape 2: Conditions de remboursement */}
         {currentStep === 1 && paragraphConfig && currentPhase && (
           <div className="space-y-4">
-            <Alert className="bg-purple-50 border-purple-200">
-              <Info className="w-4 h-4 text-purple-600" />
-              <AlertDescription className="text-purple-900 text-sm">
+            <Alert>
+              <Info className="w-4 h-4" />
+              <AlertDescription className="text-sm">
                 <strong>{currentPhase.label} — § {formData.paragraph}</strong><br />
                 Cochez les conditions de remboursement applicables à votre patient. 
                 Les conditions marquées d'un <span className="text-red-500">*</span> sont obligatoires.
@@ -481,7 +486,7 @@ export default function ChapterIVRequestForm({
             {/* Upload */}
             <div className="space-y-3">
               <Label>Joindre des fichiers (PDF, images)</Label>
-              <div className="border-2 border-dashed border-slate-300 rounded-lg p-6 text-center hover:border-purple-300 transition-colors">
+              <div className="border-2 border-dashed border-slate-300 rounded-lg p-6 text-center hover:border-ring transition-colors">
                 <Upload className="w-8 h-8 mx-auto text-slate-400 mb-2" />
                 <p className="text-sm text-slate-600 mb-2">
                   Glissez vos documents ici ou cliquez pour sélectionner
@@ -533,7 +538,7 @@ export default function ChapterIVRequestForm({
                   <div>
                     <p className="text-slate-500 text-xs">Patient</p>
                     <p className="font-medium">{getPatientName(patient)}</p>
-                    <p className="text-xs font-mono text-slate-500">NISS: {getNISS(patient)}</p>
+                    <p className="tabular text-xs text-muted-foreground">NISS : {getNISS(patient)}</p>
                   </div>
                   <div>
                     <p className="text-slate-500 text-xs">Médicament</p>
@@ -564,7 +569,7 @@ export default function ChapterIVRequestForm({
                           <CheckCircle className="w-3.5 h-3.5 text-green-600 mt-0.5 flex-shrink-0" />
                           <span>{c.text}
                             {c.needsValue && formData.conditionValues[c.id] && (
-                              <span className="text-purple-600 font-medium ml-1">({formData.conditionValues[c.id]})</span>
+                              <span className="font-medium ml-1">({formData.conditionValues[c.id]})</span>
                             )}
                           </span>
                         </div>
@@ -635,7 +640,6 @@ export default function ChapterIVRequestForm({
             <Button
               onClick={() => setCurrentStep(s => s + 1)}
               disabled={!canProceed(currentStep)}
-              className="bg-purple-600 hover:bg-purple-700"
             >
               Suivant
               <ArrowRight className="w-4 h-4 ml-1" />
@@ -644,7 +648,6 @@ export default function ChapterIVRequestForm({
             <Button
               onClick={() => submitMutation.mutate()}
               disabled={submitMutation.isPending}
-              className="bg-purple-600 hover:bg-purple-700"
             >
               {submitMutation.isPending ? (
                 <>

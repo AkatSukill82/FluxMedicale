@@ -15,6 +15,8 @@ import RouteGuard from '@/components/auth/RouteGuard';
 import IdleTimeout from '@/components/auth/IdleTimeout';
 import MFAGate from '@/components/auth/MFAGate';
 import ErrorBoundary from '@/components/ErrorBoundary';
+import AppLoader from '@/components/AppLoader';
+import EntryFrame from '@/components/auth/EntryFrame';
 import { Button } from '@/components/ui/button';
 
 
@@ -42,22 +44,10 @@ const LayoutWrapper = ({ children, currentPageName }) => {
     : guarded;
 };
 
-const AppLoader = () => (
-  <div role="status" className="fixed inset-0 flex items-center justify-center">
-    <div className="w-8 h-8 border-4 border-slate-200 border-t-slate-800 rounded-full animate-spin"></div>
-    <span className="sr-only">Chargement…</span>
-  </div>
-);
-
 const ConnectionError = ({ onRetry }) => (
-  <div role="alert" className="min-h-screen flex flex-col items-center justify-center text-center gap-4 p-6">
-    <h1 className="text-xl font-semibold">FluxMed est injoignable</h1>
-    <p className="text-sm text-muted-foreground max-w-md">
-      Le serveur n&apos;a pas répondu. Vérifiez la connexion internet du poste,
-      puis réessayez.
-    </p>
-    <Button onClick={onRetry}>Réessayer</Button>
-  </div>
+  <EntryFrame title="FluxMed est injoignable" intro="Vérifiez la connexion internet de cet appareil, puis réessayez.">
+    <Button size="lg" className="h-[3.375rem] w-full rounded-2xl text-lg" onClick={onRetry}>Réessayer</Button>
+  </EntryFrame>
 );
 
 const AuthenticatedApp = () => {

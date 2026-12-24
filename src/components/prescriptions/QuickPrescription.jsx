@@ -354,9 +354,9 @@ export default function QuickPrescription({ patient, isOpen, onClose, initialMed
               <Pill className="w-5 h-5" />
               Prescription rapide
             </DialogTitle>
-            <Button variant="ghost" size="sm" onClick={() => setShowSettings(true)}>
+            <Button variant="ghost" size="sm" className="-my-2" onClick={() => setShowSettings(true)}>
               <Settings className="w-4 h-4 mr-1" />
-              Modèle PDF
+              <span className="max-sm:sr-only">Modèle PDF</span>
             </Button>
           </div>
           <p className="text-sm text-muted-foreground">
@@ -396,7 +396,7 @@ export default function QuickPrescription({ patient, isOpen, onClose, initialMed
                     onClick={() => setSelectedTemplate(template)}
                   >
                     <CardContent className="p-4">
-                      <div className="flex items-start gap-4">
+                      <div className="flex items-center gap-4">
                         <div className={`w-12 h-12 shrink-0 rounded-lg flex items-center justify-center ${template.color}`}>
                           <Icon className="w-6 h-6" />
                         </div>

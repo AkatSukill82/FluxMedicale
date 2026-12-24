@@ -377,7 +377,7 @@ export default function MedicationManager({ patient }) {
                 key={med.id} 
                 className="p-3 bg-blue-50 rounded-lg border border-blue-100 hover:border-blue-300 transition-colors"
               >
-                <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center justify-between gap-3">
                   <div className="flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-semibold text-blue-900">{med.name}</span>
@@ -458,7 +458,7 @@ export default function MedicationManager({ patient }) {
                   key={med.id} 
                   className="p-3 bg-slate-100 rounded-lg border border-slate-200 opacity-75"
                 >
-                  <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center justify-between gap-3">
                     <div className="flex-1">
                       <div className="flex items-center gap-2">
                         <span className="font-medium text-slate-600 line-through">{med.name}</span>

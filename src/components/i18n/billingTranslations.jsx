@@ -133,7 +133,7 @@ export const billingTranslations = {
     'billing.customPeriod': 'Période personnalisée',
     'billing.from': 'Du',
     'billing.to': 'Au',
-    'billing.periodFromTo': 'Période: du {{from}} au {{to}}',
+    'billing.periodFromTo': 'Période : du {{from}} au {{to}}',
     'billing.exportSuccess': 'Export réussi',
     'billing.exportSuccessCount': 'Export réussi: {{count}} factures',
     'billing.exportError': 'Erreur lors de l\'export',

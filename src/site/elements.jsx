@@ -2,22 +2,14 @@ import React from 'react';
 import { cn } from '@/lib/utils';
 import { appParams } from '@/lib/app-params';
 
-export const Logo = ({ className }) => (
-  <svg viewBox="0 0 34 34" className={className} aria-hidden="true">
-    <rect width="34" height="34" rx="17" className="fill-primary" />
-    <path className="fill-blush" d="M13.500 8h7v5.500H26v7h-5.500V26h-7v-5.500H8v-7h5.500z" />
-  </svg>
-);
-
 /**
- * Entrée de l'application. Un lien ordinaire et non un appel au SDK : le site ne
- * charge aucun code du dossier médical, et la page Dashboard demande elle-même
- * la connexion.
+ * Entrée de l'application. Un lien ordinaire : le site ne charge aucun code du
+ * dossier médical.
  */
 export function SeConnecter({ className }) {
   return (
     <a
-      href="/Dashboard"
+      href={appParams.token ? '/Dashboard' : '/connexion'}
       className={cn('inline-flex min-h-12 items-center justify-center whitespace-nowrap rounded-full bg-primary px-6 text-base font-bold text-primary-foreground transition-[background-color,transform] duration-150 hover:bg-blue-700 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring/50', className)}
     >
       {appParams.token ? 'Ouvrir FluxMed' : 'Se connecter'}

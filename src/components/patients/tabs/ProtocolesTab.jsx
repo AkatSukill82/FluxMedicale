@@ -95,7 +95,7 @@ export default function ProtocolesTab({ patient }) {
               >
                 <CardContent className="p-4">
                   <div className="flex items-start gap-3">
-                    <span className="text-2xl">{protocol.icon}</span>
+                    <span className="text-2xl leading-5">{protocol.icon}</span>
                     <div className="flex-1 min-w-0">
                       <h4 className="font-semibold text-sm group-hover:text-indigo-700 transition-colors">
                         {protocol.name}

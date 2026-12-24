@@ -1159,7 +1159,7 @@ export default function ReferentialImport() {
             ) : (
               <>
                 <FileUp className="w-5 h-5 mr-2" />
-                Sélectionner le fichier SAMV2 (CSV/XML/Excel)
+                Choisir le fichier SAMV2
               </>
             )}
           </Button>
@@ -1174,7 +1174,7 @@ export default function ReferentialImport() {
       <Card className="bg-slate-50">
         <CardContent className="p-5">
           <div className="flex items-start gap-3">
-            <Download className="w-6 h-6 text-slate-600 flex-shrink-0" />
+            <Download className="w-5 h-5 text-slate-600 flex-shrink-0" />
             <div>
               <h3 className="font-semibold text-lg mb-2">À propos de SAMV2</h3>
               <p className="text-sm text-muted-foreground mb-3">

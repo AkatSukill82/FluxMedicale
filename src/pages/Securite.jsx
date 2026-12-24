@@ -172,7 +172,7 @@ export default function SecuritePage() {
                     <div className="w-12 h-12 shrink-0 bg-green-100 rounded-full flex items-center justify-center">
                       <CheckCircle className="w-6 h-6 text-green-600" />
                     </div>
-                    <div className="flex-1">
+                    <div className="flex-1 pt-3">
                       <h3 className="font-semibold text-green-900 text-lg mb-1">
                         Authentification à deux facteurs activée
                       </h3>
@@ -186,7 +186,7 @@ export default function SecuritePage() {
                     <div className="w-12 h-12 shrink-0 bg-orange-100 rounded-full flex items-center justify-center">
                       <AlertTriangle className="w-6 h-6 text-orange-600" />
                     </div>
-                    <div className="flex-1">
+                    <div className="flex-1 pt-3">
                       <h3 className="font-semibold text-orange-900 text-lg mb-1">
                         Authentification à deux facteurs désactivée
                       </h3>

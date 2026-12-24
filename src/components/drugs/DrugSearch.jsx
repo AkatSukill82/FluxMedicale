@@ -57,7 +57,7 @@ export default function DrugSearch({ onSelect, selectedDrugs = [] }) {
       </div>
 
       {showResults && searchTerm.length >= 2 && (
-        <Card className="absolute z-50 w-full mt-2 max-h-96 overflow-y-auto">
+        <Card className="absolute z-50 w-full rounded-2xl border bg-popover shadow-lg mt-2 max-h-96 overflow-y-auto">
           {isLoading ? (
             <div className="flex items-center justify-center p-4">
               <Loader2 className="w-5 h-5 animate-spin text-primary" />

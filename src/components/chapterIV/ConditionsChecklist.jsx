@@ -50,7 +50,7 @@ export default function ConditionsChecklist({
             checked={isChecked}
             disabled={isDisabled}
             onCheckedChange={(checked) => onToggleCondition(condition.id, checked === true)}
-            className="mt-0.5 data-[state=checked]:bg-purple-600 data-[state=checked]:border-purple-600"
+            className="mt-0.5"
           />
           <div className="flex-1">
             <Label htmlFor={condition.id} className={`text-sm cursor-pointer ${isDisabled ? 'text-slate-400' : ''}`}>

@@ -99,6 +99,13 @@ export function markLoginRequested(returnPath) {
   if (returnPath) write(sessionStorage, RETURN_PATH_KEY, returnPath);
 }
 
+/** Garde la session ouverte par notre page de connexion. Renvoie false si le navigateur refuse. */
+export function openSession(token) {
+  write(localStorage, 'token', null);
+  write(sessionStorage, LOGIN_PENDING_KEY, null);
+  return write(localStorage, 'base44_access_token', token);
+}
+
 /** Chemin interne demandé avant la connexion, rendu une seule fois. */
 export function takeReturnPath() {
   const path = read(sessionStorage, RETURN_PATH_KEY);

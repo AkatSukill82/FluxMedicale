@@ -273,8 +273,8 @@ export default function NotificationBell() {
                         <div className={cn("w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0", colorClass.bg)}>
                           <Icon className={cn("w-4 h-4", colorClass.text)} />
                         </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1 pt-1.5">
+                          <div className="flex items-center justify-between gap-2">
                             <p className={cn("text-sm line-clamp-1", !notification.read && "font-semibold")}>
                               {notification.title}
                             </p>

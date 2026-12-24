@@ -451,7 +451,7 @@ export default function PatientExportModal({ patient, isOpen, onClose }) {
                       
                       {/* Liste des résultats */}
                       {filteredDoctors.length > 0 && (
-                        <Card className="absolute z-10 w-full mt-1 max-h-48 overflow-y-auto">
+                        <Card className="absolute z-10 w-full rounded-2xl border bg-popover shadow-lg mt-1 max-h-48 overflow-y-auto">
                           <CardContent className="p-1">
                             {filteredDoctors.map(doctor => (
                               <button
@@ -476,7 +476,7 @@ export default function PatientExportModal({ patient, isOpen, onClose }) {
                       )}
 
                       {doctorSearch.length >= 2 && filteredDoctors.length === 0 && (
-                        <Card className="absolute z-10 w-full mt-1">
+                        <Card className="absolute z-10 w-full rounded-2xl border bg-popover shadow-lg mt-1">
                           <CardContent className="p-4 text-center">
                             <p className="text-sm text-muted-foreground mb-3">Aucun médecin trouvé</p>
                             <Button 

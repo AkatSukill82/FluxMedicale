@@ -30,7 +30,7 @@ export default function MediPrimaCheck({ patient, currentUser }) {
       <CardHeader>
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 shrink-0 bg-purple-600 rounded-full flex items-center justify-center">
+            <div className="w-10 h-10 shrink-0 bg-primary rounded-full flex items-center justify-center">
               <Shield className="w-5 h-5 text-white" />
             </div>
             <div>
@@ -52,7 +52,7 @@ export default function MediPrimaCheck({ patient, currentUser }) {
         <Button 
           onClick={handleCheck}
           disabled={isLoading}
-          className="w-full bg-purple-600 hover:bg-purple-700"
+          className="w-full"
         >
           {isLoading ? (
             <>

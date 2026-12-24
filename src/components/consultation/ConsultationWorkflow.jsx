@@ -801,15 +801,15 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
         className="flex h-[94dvh] max-w-[84rem] flex-col gap-0 overflow-hidden p-0 sm:p-0"
         onInteractOutside={(e) => e.preventDefault()}
       >
-        <DialogHeader className="shrink-0 flex-row flex-wrap items-center gap-x-4 gap-y-2 space-y-0 px-4 pb-3 pr-14 pt-4 sm:px-6 sm:pr-16">
-          <div className="min-w-0 max-sm:flex-1">
+        <DialogHeader className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 space-y-0 px-4 pb-3 pr-14 pt-1.5 sm:flex sm:flex-row sm:px-6 sm:pr-16 sm:pt-3.5">
+          <div className="min-w-0">
             <DialogTitle>{resume ? `Consultation du ${formatDate(resume.date_consultation)}` : 'Nouvelle consultation'}</DialogTitle>
             <p className="text-sm text-muted-foreground">
               {patientName}
               {keptAt && !finished && `, brouillon gardé dans le dossier à ${format(keptAt, 'HH:mm')}`}
             </p>
           </div>
-          <AllergyPill className="max-sm:order-last" info={describeAllergies({ ...prescriptionSafety, freeText: patient?.allergies })} />
+          <AllergyPill className="max-sm:order-last max-sm:col-span-2 max-sm:justify-self-start" info={describeAllergies({ ...prescriptionSafety, freeText: patient?.allergies })} />
           {!finished && !hasDraft && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -864,8 +864,8 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
                 ['diagnostic', 'Diagnostic', 'Diagnostic posé', 1],
                 ['traitement', 'Traitement et conseils', 'Conduite à tenir, conseils remis au patient', 2],
               ].map(([field, label, placeholder, rows]) => (
-                <div key={field} className="grid gap-1 sm:grid-cols-[8.5rem_minmax(0,1fr)] sm:gap-3">
-                  <Label htmlFor={`consultation-${field}`} className="sm:pt-2.5">{label}</Label>
+                <div key={field} className="grid gap-1 sm:grid-cols-[11.5rem_minmax(0,1fr)] sm:gap-3">
+                  <Label htmlFor={`consultation-${field}`} className="sm:pt-[calc(0.875rem+1px)] sm:leading-5">{label}</Label>
                   <Textarea
                     id={`consultation-${field}`}
                     value={consultationData[field]}
@@ -949,7 +949,7 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
               type="button"
               aria-expanded={isBillingOpen}
               onClick={() => setIsBillingOpen(!isBillingOpen)}
-              className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl px-2 py-1.5 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="-ml-2 flex min-w-0 flex-1 items-center gap-3 rounded-2xl px-2 py-0.5 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span className={cn('grid h-10 w-10 shrink-0 place-items-center rounded-full bg-secondary', isBillingOpen && 'bg-blush')}><Receipt className="h-5 w-5" /></span>
               <span className="min-w-0">

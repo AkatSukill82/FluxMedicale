@@ -116,7 +116,7 @@ export default function VaccinationsPanel({ patient, showVaccinetSync = false, o
                     <div className="w-12 h-12 shrink-0 bg-blue-100 rounded-lg flex items-center justify-center">
                       <Syringe className="w-6 h-6 text-blue-600" />
                     </div>
-                    <div className="min-w-0 flex-1">
+                    <div className="min-w-0 flex-1 pt-3">
                       <div className="mb-2 flex flex-wrap items-center gap-2">
                         <h4 className="font-semibold text-slate-900">{vaccin.vaccine_name}</h4>
                         {vaccin.dose_number && <Badge variant="outline">Dose {vaccin.dose_number}</Badge>}

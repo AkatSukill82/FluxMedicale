@@ -1,5 +1,5 @@
+import { ACCOUNT_KEY } from '@/lib/account';
 import {
-  ACCOUNT_KEY,
   clearAllCache,
   countUnsentActions,
   destroyOfflineDB,

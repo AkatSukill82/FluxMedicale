@@ -1,252 +1,94 @@
-/**
- * Vérification TOTP (Time-based One-Time Password) — RFC 6238
- *
- * SÉCURITÉ CRITIQUE : la vérification du code doit impérativement se faire
- * CÔTÉ SERVEUR (fonction backend sécurisée), jamais côté client.
- * Raisons :
- *  - Le secret TOTP ne doit jamais transiter vers le navigateur
- *  - La vérification client est contournable par inspection du JS
- *  - Le rate-limiting doit être appliqué côté serveur (pas seulement UI)
- */
-import React, { useState, useEffect } from 'react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Shield, AlertTriangle, Loader2, Key } from 'lucide-react';
+import React, { useRef, useState } from 'react';
 import { base44 } from '@/api/base44Client';
+import EntryFrame, { EntryNotice } from '@/components/auth/EntryFrame';
+import { CodeField, SubmitButton, TextButton, TextField } from '@/connexion/fields';
 
-const MAX_ATTEMPTS = 5;
-const LOCKOUT_MINUTES = 15;
+const MODES = {
+  totp: {
+    action: 'verify',
+    title: 'Code de vérification',
+    intro: "Ouvrez l'application d'authentification de votre téléphone.",
+    other: "Je n'ai pas mon téléphone",
+    empty: 'Entrez les 6 chiffres du code.',
+    isComplete: (code) => code.length === 6,
+  },
+  backup: {
+    action: 'verify_backup_code',
+    title: 'Code de secours',
+    intro: "Utilisez l'un des codes reçus en activant la double authentification. Chacun ne sert qu'une fois.",
+    other: 'Utiliser mon téléphone',
+    empty: 'Entrez un code de secours.',
+    isComplete: (code) => code.trim().length > 0,
+  },
+};
 
-export default function TOTPVerification({ userEmail, onSuccess, onCancel }) {
-  const [totpCode, setTotpCode] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
+const refusal = ({ remaining_attempts: left, error }) => {
+  if (Number.isFinite(left)) {
+    if (left === 0) return 'Trop de codes faux. Le compte est bloqué 15 minutes.';
+    return `Ce code n'est pas le bon. Encore ${left} essai${left > 1 ? 's' : ''}.`;
+  }
+  return error ? `${error}.`.replace(/\.\.$/, '.') : "Ce code n'est pas le bon.";
+};
+
+/**
+ * Second facteur. Le serveur seul vérifie le code, compte les essais et bloque le
+ * compte : rien ici ne pourrait l'accepter à sa place.
+ */
+export default function TOTPVerification({ onSuccess, onCancel }) {
+  const [mode, setMode] = useState('totp');
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
-  const [attempts, setAttempts] = useState(0);
-  const [showBackupCode, setShowBackupCode] = useState(false);
-  const [backupCode, setBackupCode] = useState('');
-  const [lockedUntil, setLockedUntil] = useState(null);
+  const fieldRef = useRef(null);
+  const { action, title, intro, other, empty, isComplete } = MODES[mode];
 
-  useEffect(() => {
-    if (attempts < MAX_ATTEMPTS) return undefined;
-    const until = new Date(Date.now() + LOCKOUT_MINUTES * 60 * 1000);
-    setLockedUntil(until);
-    setError(`Trop de tentatives. Compte bloqué jusqu'à ${until.toLocaleTimeString('fr-BE')}.`);
-
-    // À l'échéance, on rend la main sans exiger de recharger la page.
-    const timer = setTimeout(() => {
-      setAttempts(0);
-      setLockedUntil(null);
-      setError(null);
-    }, LOCKOUT_MINUTES * 60 * 1000);
-    return () => clearTimeout(timer);
-  }, [attempts]);
-
-  const isLocked = lockedUntil && new Date() < lockedUntil;
-
-  const handleVerify = async (e) => {
-    e.preventDefault();
-    if (isLocked || attempts >= MAX_ATTEMPTS) return;
-
-    setIsLoading(true);
+  const switchMode = () => {
+    setMode(mode === 'totp' ? 'backup' : 'totp');
+    setCode('');
     setError(null);
-
-    try {
-      // Le serveur fait autorité : tolérance d'horloge ±1 pas (30 s), blocage
-      // du rejeu d'un code déjà consommé, et verrouillage après échecs répétés.
-      // Le compteur local plus bas n'est qu'un confort d'affichage — il est
-      // remis à zéro par un rechargement de page, contrairement au verrou
-      // serveur.
-      let isValid = false;
-      let serverError = null;
-
-      try {
-        const res = await base44.functions.invoke('mfa', { action: 'verify', code: totpCode });
-        const result = res?.data ?? res;
-        isValid = result?.valid === true;
-        serverError = result?.error || null;
-      } catch (backendErr) {
-        // Service indisponible : on refuse. Jamais d'acceptation par défaut.
-        throw new Error(
-          backendErr?.response?.data?.error
-          || 'Service de vérification MFA indisponible. Contactez l\'administrateur.'
-        );
-      }
-
-      if (!isValid && serverError) {
-        throw new Error(serverError);
-      }
-
-      if (isValid) {
-        onSuccess();
-      } else {
-        const newAttempts = attempts + 1;
-        setAttempts(newAttempts);
-        setError(
-          newAttempts >= MAX_ATTEMPTS
-            ? `Compte bloqué après ${MAX_ATTEMPTS} tentatives (${LOCKOUT_MINUTES} min).`
-            : `Code invalide. Tentatives restantes : ${MAX_ATTEMPTS - newAttempts}.`
-        );
-        setTotpCode('');
-      }
-    } catch (err) {
-      setError(err.message || 'Erreur de vérification. Réessayez.');
-      setTotpCode('');
-    } finally {
-      setIsLoading(false);
-    }
   };
 
-  const handleBackupCodeVerify = async () => {
-    if (!backupCode.trim()) return;
-    setIsLoading(true);
-    setError(null);
-
-    try {
-      const res = await base44.functions.invoke('mfa', {
-        action: 'verify_backup_code',
-        code: backupCode.trim().toUpperCase(),
-      });
-      const result = res?.data ?? res;
-
-      if (result?.valid === true) {
-        onSuccess();
-      } else {
-        setError(result?.error || 'Code de secours invalide ou déjà utilisé.');
-        setBackupCode('');
-      }
-    } catch (err) {
-      setError(err?.response?.data?.error || err.message || 'Erreur de vérification du code de secours.');
-    } finally {
-      setIsLoading(false);
+  const submit = async (event) => {
+    event.preventDefault();
+    if (busy) return;
+    if (!isComplete(code)) {
+      setError(empty);
+      fieldRef.current?.focus();
+      return;
     }
+    setBusy(true);
+    setError(null);
+    let answer;
+    try {
+      const response = await base44.functions.invoke('mfa', { action, code: code.trim().toUpperCase() });
+      answer = response?.data ?? response;
+    } catch (failure) {
+      answer = failure?.response?.data ?? failure?.data;
+      if (!answer?.error) answer = { error: 'La vérification ne répond pas. Réessayez dans un instant' };
+    }
+    setBusy(false);
+    if (answer?.valid === true) {
+      onSuccess();
+      return;
+    }
+    setError(refusal(answer || {}));
+    setCode('');
+    fieldRef.current?.focus();
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <div className="w-16 h-16 shrink-0 bg-green-500 rounded-2xl flex items-center justify-center mx-auto mb-4">
-          <Shield className="w-8 h-8 text-white" />
-        </div>
-        <CardTitle className="text-2xl text-center">Authentification à deux facteurs</CardTitle>
-        <CardDescription className="text-center">
-          Entrez le code à 6 chiffres de votre application d'authentification
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        {!showBackupCode ? (
-          <form onSubmit={handleVerify} className="space-y-6">
-            <div className="text-center">
-              <Input
-                type="text"
-                inputMode="numeric"
-                pattern="[0-9]*"
-                maxLength={6}
-                value={totpCode}
-                onChange={(e) => setTotpCode(e.target.value.replace(/[^0-9]/g, ''))}
-                placeholder="000000"
-                aria-label="Code à 6 chiffres"
-                autoComplete="one-time-code"
-                className="text-center text-3xl font-mono tracking-widest"
-                autoFocus
-                disabled={isLocked}
-              />
-              <p className="text-xs text-slate-500 mt-2">
-                Le code change toutes les 30 secondes
-              </p>
-            </div>
-
-            {error && (
-              <Alert className="border-red-200 bg-red-50">
-                <AlertTriangle className="w-4 h-4 text-red-600" />
-                <AlertDescription className="text-red-800">{error}</AlertDescription>
-              </Alert>
-            )}
-
-            {attempts > 0 && !isLocked && (
-              <Alert className="border-orange-200 bg-orange-50">
-                <AlertDescription className="text-orange-800">
-                  Tentatives restantes : {MAX_ATTEMPTS - attempts}
-                </AlertDescription>
-              </Alert>
-            )}
-
-            <Button
-              type="submit"
-              className="w-full bg-green-600 hover:bg-green-700"
-              disabled={isLoading || totpCode.length !== 6 || isLocked}
-            >
-              {isLoading ? (
-                <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Vérification…</>
-              ) : (
-                <><Shield className="w-4 h-4 mr-2" />Vérifier le code</>
-              )}
-            </Button>
-
-            <div className="text-center">
-              <Button
-                type="button"
-                variant="link"
-                onClick={() => { setShowBackupCode(true); setError(null); }}
-                className="text-sm text-slate-600"
-              >
-                <Key className="w-3 h-3 mr-2" />
-                Utiliser un code de secours
-              </Button>
-            </div>
-
-            <Button type="button" variant="outline" onClick={onCancel} className="w-full">
-              Annuler
-            </Button>
-          </form>
-        ) : (
-          <div className="space-y-4">
-            <Alert className="bg-blue-50 border-blue-200">
-              <AlertDescription className="text-blue-900">
-                <strong>Code de secours</strong><br />
-                Entrez l'un de vos codes à usage unique. Il sera invalidé immédiatement après usage.
-              </AlertDescription>
-            </Alert>
-
-            <Input
-              type="text"
-              value={backupCode}
-              onChange={(e) => setBackupCode(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter' && !isLoading) handleBackupCodeVerify(); }}
-              aria-label="Code de secours"
-              placeholder="XXXX-XXXX-XXXX"
-              className="text-center font-mono"
-            />
-
-            {error && (
-              <Alert className="border-red-200 bg-red-50">
-                <AlertTriangle className="w-4 h-4 text-red-600" />
-                <AlertDescription className="text-red-800">{error}</AlertDescription>
-              </Alert>
-            )}
-
-            <Button
-              className="w-full bg-blue-600 hover:bg-blue-700"
-              onClick={handleBackupCodeVerify}
-              disabled={isLoading || !backupCode.trim()}
-            >
-              {isLoading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
-              Vérifier le code de secours
-            </Button>
-
-            <Button variant="outline" onClick={() => { setShowBackupCode(false); setError(null); }} className="w-full">
-              Retour au code TOTP
-            </Button>
-          </div>
-        )}
-
-        <div className="mt-6 p-4 bg-slate-50 rounded-lg">
-          <p className="text-sm text-slate-600 text-center">
-            Code à usage unique, vérifié par le serveur. Après {MAX_ATTEMPTS} essais faux, attendez {LOCKOUT_MINUTES} minutes.
-          </p>
-        </div>
-      </CardContent>
-    </Card>
+    <EntryFrame title={title} intro={intro}>
+      <EntryNotice tone="error">{error}</EntryNotice>
+      <form key={mode} onSubmit={submit} noValidate className="space-y-5">
+        {mode === 'totp'
+          ? <CodeField ref={fieldRef} value={code} onChange={setCode} autoFocus hint="Le code change toutes les 30 secondes." />
+          : <TextField ref={fieldRef} label="Code de secours" value={code} onChange={setCode} autoFocus autoComplete="off" autoCapitalize="characters" spellCheck={false} />}
+        <SubmitButton busy={busy}>Ouvrir FluxMed</SubmitButton>
+      </form>
+      <div className="mt-4 flex flex-wrap justify-between gap-x-6">
+        <TextButton onClick={switchMode}>{other}</TextButton>
+        <TextButton onClick={onCancel}>Se déconnecter</TextButton>
+      </div>
+    </EntryFrame>
   );
 }

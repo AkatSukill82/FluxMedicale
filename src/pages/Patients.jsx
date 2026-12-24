@@ -393,7 +393,7 @@ export default function Patients() {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center h-64">
+      <div key="chargement" className="flex items-center justify-center h-64">
         <p className="text-muted-foreground">{t('patient.loading')}</p>
       </div>
     );
@@ -489,14 +489,15 @@ export default function Patients() {
   ].filter(Boolean).join(', ');
 
   return (
-    <div className="flex flex-col md:h-full">
-      <header className="shrink-0 space-y-3 px-4 pb-3 pt-1 lg:px-6">
-        <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
+    <div key="dossier" className="flex flex-col duration-200 animate-in fade-in md:h-full">
+      <header className="shrink-0 space-y-4 px-4 pb-3 pt-2 lg:px-6">
+        {/* La flèche, le nom et les boutons partagent la même ligne, centrés sur le même axe. */}
+        <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 lg:grid-cols-[auto_minmax(0,1fr)_auto]">
           <Button variant="ghost" size="icon" asChild className="-ml-2 text-muted-foreground">
             <Link to={createPageUrl('Patients')} aria-label="Retour à la liste des patients"><ArrowLeft /></Link>
           </Button>
-          <div className="min-w-0 flex-1 basis-60 space-y-1.5">
-            <h1 className="text-2xl font-semibold leading-tight">{fullName}</h1>
+          <h1 className="text-2xl font-semibold leading-tight">{fullName}</h1>
+          <div className="col-start-2 space-y-2.5">
             <p className="tabular text-muted-foreground">
               {identity}{identity && niss && ', '}
               {niss && <span className="whitespace-nowrap">NISS {nissValidator.format(niss, true)}</span>}
@@ -517,7 +518,7 @@ export default function Patients() {
             </AllergyPill>
           </div>
 
-          <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+          <div className="col-span-2 mt-2 flex flex-wrap gap-2 lg:col-span-1 lg:col-start-3 lg:row-start-1 lg:mt-0">
             {canConsult && (
               <Button size="lg" className="max-sm:w-full" onClick={() => openConsultation()}><Plus /> {t('consultation.new')}</Button>
             )}
@@ -571,7 +572,7 @@ export default function Patients() {
         {/* Tout l'état d'un dossier disparaît avec lui : une consultation ouverte ne doit
             jamais se retrouver sous le nom du patient suivant. */}
         <React.Fragment key={patient.id}>
-          {renderContent()}
+          <div key={currentTab} className="duration-200 animate-in fade-in slide-in-from-bottom-1">{renderContent()}</div>
           {consultation?.patientId === patient.id && (
             <ConsultationWorkflow isOpen patient={patient} resume={consultation.resume} onClose={() => setConsultation(null)} />
           )}

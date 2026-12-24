@@ -7,7 +7,9 @@ import { EDITEUR } from '../editeur';
 const LienPage = (props) => <Link className="font-bold text-primary underline decoration-2 underline-offset-4 hover:decoration-4" {...props} />;
 
 const QUESTIONS = [
-  ['Comment se connecter ?', <>Cliquez sur « Se connecter » en haut de la page, puis utilisez l&apos;adresse e-mail à laquelle vous avez été invité. Si vous avez activé la double authentification, préparez le code de votre téléphone.</>],
+  ['Comment se connecter ?', <>Cliquez sur « Se connecter » en haut de la page, puis entrez votre adresse e-mail et votre mot de passe. Si vous avez activé la double authentification, préparez le code de votre téléphone.</>],
+  ['J\'ai reçu une invitation. Que faire ?', <>Ouvrez la page <LienTexte href="/premiere-connexion">Première connexion</LienTexte>, entrez l&apos;adresse qui a reçu l&apos;invitation et choisissez un mot de passe. Un code à 6 chiffres arrive par e-mail pour confirmer votre adresse.</>],
+  ['J\'ai oublié mon mot de passe.', <>Demandez un lien sur la page <LienTexte href="/mot-de-passe-oublie">Mot de passe oublié</LienTexte>. Il arrive par e-mail et ne fonctionne qu&apos;une fois.</>],
   ['Je n\'ai pas de compte. Comment en obtenir un ?', <>L&apos;administrateur de votre cabinet vous invite depuis FluxMed, à la page Utilisateurs. Il choisit votre rôle : médecin ou secrétariat.</>],
   ['Sur quels appareils FluxMed fonctionne-t-il ?', <>Dans un navigateur récent, sur tablette, ordinateur ou téléphone. Il n&apos;y a rien à installer, sauf pour lire une carte eID.</>],
   ['Que faut-il pour lire une carte eID ?', <>Un ordinateur Windows, un lecteur de cartes et un petit programme à télécharger une fois dans FluxMed, à la page Paramètres. Ensuite, il suffit d&apos;insérer la carte. Sans ce programme, le bouton « Lire la carte eID » fonctionne avec le logiciel <LienTexte href="https://web-eid.eu" rel="noopener noreferrer">Web eID</LienTexte> et son extension de navigateur. Sur tablette, encodez l&apos;identité à la main.</>],

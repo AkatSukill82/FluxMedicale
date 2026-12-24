@@ -504,7 +504,7 @@ function EPrescriptionFormDialog({ isOpen, onClose, prescription, user }) {
                     </div>
                   )}
                   {searchResults.length > 0 && (
-                    <Card className="absolute z-10 w-full mt-1 max-h-64 overflow-y-auto">
+                    <Card className="absolute z-10 w-full rounded-2xl border bg-popover shadow-lg mt-1 max-h-64 overflow-y-auto">
                       <CardContent className="p-2">
                         {searchResults.map((drug, idx) => (
                           <button

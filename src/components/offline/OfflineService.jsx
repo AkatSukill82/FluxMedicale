@@ -1,4 +1,6 @@
 // Service de gestion du mode hors-ligne avec IndexedDB
+import { currentAccount } from '@/lib/account';
+
 const DB_NAME = 'medical_app_offline_db';
 const DB_VERSION = 2;
 
@@ -17,17 +19,6 @@ const STORES = {
 };
 
 let db = null;
-
-/** Compte connecté, écrit par sessionPurge.rememberAccount(). */
-export const ACCOUNT_KEY = 'fluxmed_compte';
-
-const currentAccount = () => {
-  try {
-    return localStorage.getItem(ACCOUNT_KEY);
-  } catch {
-    return null;
-  }
-};
 
 /**
  * Une consultation non envoyée survit à la déconnexion de son auteur. Sur un

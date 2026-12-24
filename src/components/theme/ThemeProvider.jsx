@@ -98,7 +98,7 @@ export function ThemeProvider({ children }) {
 
         @media (pointer: coarse) {
           /* Interrupteurs et cases gardent leur forme : leur zone tactile est élargie dans index.css. */
-          :where(button:not([role="switch"], [role="checkbox"], [role="radio"], .cible-fine), [role="button"]) {
+          :where(button:not([role="switch"], [role="checkbox"], [role="radio"], .cible-fine), [role="button"], a[data-slot="button"]) {
             min-height: 44px;
           }
 

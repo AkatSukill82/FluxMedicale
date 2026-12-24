@@ -1,5 +1,6 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
+import { isEntryPage } from '@/connexion/paths'
 import { appParams, frameContext } from '@/lib/app-params'
 import { sitePageOf } from '@/site/paths'
 import '@/index.css'
@@ -14,6 +15,11 @@ const root = ReactDOM.createRoot(document.getElementById('root'));
 const onSite = window.location.pathname === '/'
   ? !appParams.token && frameContext !== 'editeur'
   : Boolean(sitePageOf(window.location.pathname));
+
+const loadRoot = () => {
+  if (onSite) return import('@/site/Site');
+  return isEntryPage(window.location.pathname) ? import('@/connexion/Connexion') : import('@/App');
+};
 
 /** Affichée dans la page d'un tiers, l'application lui livrerait des clics et des données. */
 const FrameRefusal = () => (
@@ -35,7 +41,7 @@ const LoadFailure = () => (
 if (frameContext === 'tiers' && !onSite) {
   root.render(<FrameRefusal />);
 } else {
-  (onSite ? import('@/site/Site') : import('@/App'))
+  loadRoot()
     .then(({ default: Root }) => root.render(<Root />))
     .catch((error) => {
       console.error('Chargement impossible:', error);

@@ -216,7 +216,7 @@ export default function Import() {
       <Card className="bg-green-50 border-green-200">
         <CardContent className="pt-5">
           <div className="flex items-start gap-3">
-            <Shield className="w-6 h-6 text-green-600 mt-1" />
+            <Shield className="w-5 h-5 shrink-0 text-green-600" />
             <div>
               <h3 className="font-bold text-green-900 mb-2">Ce que devient votre fichier</h3>
               <ul className="text-sm text-green-800 space-y-1">

@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Loader2, Syringe } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -18,38 +18,32 @@ const COMMON_VACCINES = [
   {
     name: 'Grippe (Influenza)',
     code: '102735',
-    type: 'GRIPPE',
-    color: 'bg-blue-100 text-blue-800 hover:bg-blue-200'
+    type: 'GRIPPE'
   },
   {
     name: 'COVID-19',
     code: '102736',
-    type: 'COVID',
-    color: 'bg-purple-100 text-purple-800 hover:bg-purple-200'
+    type: 'COVID'
   },
   {
     name: 'Tétanos',
     code: '102010',
-    type: 'TETANOS',
-    color: 'bg-green-100 text-green-800 hover:bg-green-200'
+    type: 'TETANOS'
   },
   {
     name: 'Hépatite B',
     code: '102015',
-    type: 'HEPATITE_B',
-    color: 'bg-yellow-100 text-yellow-800 hover:bg-yellow-200'
+    type: 'HEPATITE_B'
   },
   {
     name: 'Pneumocoque',
     code: '102020',
-    type: 'PNEUMOCOQUE',
-    color: 'bg-red-100 text-red-800 hover:bg-red-200'
+    type: 'PNEUMOCOQUE'
   },
   {
     name: 'Zona',
     code: '102025',
-    type: 'AUTRE',
-    color: 'bg-orange-100 text-orange-800 hover:bg-orange-200'
+    type: 'AUTRE'
   }
 ];
 
@@ -172,46 +166,38 @@ export default function QuickVaccination({ patient, isOpen, onClose }) {
     <Dialog open={isOpen} onOpenChange={(open) => { if (!open && !vaccinationMutation.isPending) onClose(); }}>
       <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-2xl">
-            <Syringe className="w-6 h-6" />
+          <DialogTitle className="flex items-center gap-2">
+            <Syringe className="h-5 w-5" />
             Vaccination rapide
           </DialogTitle>
+          <DialogDescription>
+            Notez le numéro de lot, puis touchez le vaccin administré aujourd&apos;hui.
+          </DialogDescription>
         </DialogHeader>
 
-        <div className="py-4">
-          <p className="text-sm text-muted-foreground mb-6">
-            Notez le numéro de lot, puis touchez le vaccin administré aujourd&apos;hui.
-          </p>
-
-          <div className="mb-6 space-y-2">
+        <div className="space-y-5">
+          <div className="space-y-2">
             <Label htmlFor="vaccin-lot">Numéro de lot</Label>
             <Input id="vaccin-lot" value={lotNumber} onChange={(e) => setLotNumber(e.target.value)} className="max-w-xs" />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {COMMON_VACCINES.map((vaccine) => (
               <button
                 key={vaccine.code}
                 onClick={() => handleVaccinate(vaccine)}
                 disabled={vaccinationMutation.isPending}
-                className={`p-6 border-2 rounded-xl transition-all ${vaccine.color} ${
-                  vaccinationMutation.isPending && selectedVaccine?.code === vaccine.code
-                    ? 'opacity-50 cursor-not-allowed'
-                    : 'hover:shadow-lg'
-                }`}
+                className="flex min-h-[5.5rem] flex-col items-center justify-center gap-2 rounded-2xl bg-secondary px-2 py-3 text-center text-sm font-medium leading-tight transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
               >
-                <div className="flex items-center gap-4">
-                  <Syringe className="h-8 w-8 shrink-0" />
-                  <h3 className="flex-1 text-left text-lg font-semibold">{vaccine.name}</h3>
-                  {vaccinationMutation.isPending && selectedVaccine?.code === vaccine.code && (
-                    <Loader2 className="w-5 h-5 animate-spin" />
-                  )}
-                </div>
+                {vaccinationMutation.isPending && selectedVaccine?.code === vaccine.code
+                  ? <Loader2 className="h-5 w-5 animate-spin" />
+                  : <Syringe className="h-5 w-5" />}
+                {vaccine.name}
               </button>
             ))}
           </div>
 
-          <div className="mt-6 p-4 bg-muted rounded-lg space-y-3">
+          <div className="space-y-2 rounded-2xl bg-muted p-4">
             <div className="flex items-center gap-2">
               <Checkbox
                 id="vaccin-facture"

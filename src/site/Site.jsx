@@ -1,10 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { BrowserRouter, Link, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
+import { glide } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 import { sitePageOf } from './paths';
 import { EDITEUR } from './editeur';
-import { Cadre, Logo, SeConnecter } from './elements';
+import Logo from '@/components/Logo';
+import { Cadre, SeConnecter } from './elements';
 import Accueil from './pages/Accueil';
 import Fonctions from './pages/Fonctions';
 import VosDonnees from './pages/VosDonnees';
@@ -29,6 +31,19 @@ function usePageMeta() {
     document.querySelector('meta[name="description"]')?.setAttribute('content', page.description);
     if (!hash) window.scrollTo(0, 0);
   }, [pathname, hash]);
+}
+
+/** La page suivante arrive par le bas. Rien ne bouge à la première ouverture du site. */
+function usePageMotion() {
+  const { pathname } = useLocation();
+  const main = useRef(null);
+  const previous = useRef(pathname);
+  useLayoutEffect(() => {
+    if (previous.current === pathname) return;
+    previous.current = pathname;
+    glide(main.current, { y: 16, fade: true });
+  }, [pathname]);
+  return main;
 }
 
 function Entete() {
@@ -121,6 +136,7 @@ function PiedDePage() {
 
 function Contenu() {
   usePageMeta();
+  const main = usePageMotion();
   return (
     <div className="min-h-dvh bg-white text-foreground">
       <a href="#contenu" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-primary focus:px-5 focus:py-3 focus:font-bold focus:text-white">
@@ -128,7 +144,7 @@ function Contenu() {
       </a>
       <Entete />
       <BandeauDemo />
-      <main id="contenu">
+      <main id="contenu" ref={main}>
         <Routes>
           <Route path="/fonctions" element={<Fonctions />} />
           <Route path="/vos-donnees" element={<VosDonnees />} />

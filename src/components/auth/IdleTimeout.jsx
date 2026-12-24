@@ -52,7 +52,7 @@ export default function IdleTimeout() {
     const end = () => {
       if (loggingOutRef.current) return;
       loggingOutRef.current = true;
-      logout();
+      logout(sessionEndedElsewhere() ? 'deconnexion' : 'inactivite');
     };
 
     // Pendant l'avertissement, l'activité ordinaire ne doit pas prolonger la

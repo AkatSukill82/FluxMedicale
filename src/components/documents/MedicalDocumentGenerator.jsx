@@ -397,13 +397,13 @@ export default function MedicalDocumentGenerator({ isOpen, onClose, patient }) {
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-4xl max-h-[90vh] gap-0 p-0 sm:p-0">
         <DialogHeader className="px-4 pt-4 sm:px-6 sm:pt-6 pb-4 pr-14 sm:pr-14 border-b">
-          <DialogTitle className="flex items-center gap-2 text-xl">
-            <FileText className="w-6 h-6 text-blue-600" />
-            Générateur de Documents Médicaux
+          <DialogTitle className="flex items-center gap-2">
+            <FileText className="h-5 w-5" />
+            Nouveau document
           </DialogTitle>
           {patient && (
             <p className="text-sm text-slate-600">
-              Patient: <strong>{getPatientName()}</strong>
+              Pour <strong>{getPatientName()}</strong>
             </p>
           )}
         </DialogHeader>

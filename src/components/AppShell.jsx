@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   Activity, BarChart3, BookOpen, Bot, Calendar, Cloud, CreditCard, Ellipsis, Home, LayoutDashboard, LogOut,
@@ -7,6 +7,7 @@ import {
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import { useCabinetFeatures } from '@/lib/cabinetFeatures';
+import { glide } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 import { createPageUrl } from '@/utils';
 import { PERMISSIONS, usePermissions } from './auth/RBACGuard';
@@ -16,6 +17,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/
 import { useI18n } from './i18n/i18nContext';
 import MedicalAssistant from './agent/MedicalAssistant';
 import CommandPalette from './CommandPalette';
+import Logo from './Logo';
 import CardWatcher from './eid/CardWatcher';
 import NotificationBell from './notifications/NotificationBell';
 import ThinLogoutCollector from './thin/ThinLogoutCollector';
@@ -58,28 +60,63 @@ function useIsActive() {
   return (path) => pathname === createPageUrl(path) || (path === 'Dashboard' && pathname === '/');
 }
 
-function Logo({ className }) {
-  return (
-    <svg viewBox="0 0 34 34" className={className} aria-hidden="true">
-      <circle cx="17" cy="17" r="17" className="fill-primary" />
-      <path className="fill-blush" d="M13.750 7.500h6.500v6.250h6.250v6.500h-6.250v6.250h-6.500v-6.250H7.500v-6.500h6.250z" />
-    </svg>
-  );
+/** Ordre du menu : la page suivante arrive d'en bas, la précédente d'en haut. */
+const PAGE_ORDER = [...MAIN_ITEMS, ...MORE_ITEMS].map(({ path }) => createPageUrl(path));
+const rankOf = (pathname) => {
+  if (pathname === '/') return 0;
+  const index = PAGE_ORDER.indexOf(pathname);
+  return index < 0 ? PAGE_ORDER.length : index;
+};
+
+/**
+ * Changement de page : le contenu glisse à sa place, dans le sens du menu (vertical à
+ * gauche de l'écran, horizontal en bas du téléphone). Un dossier s'ouvre vers la droite
+ * et se referme vers la gauche.
+ */
+function usePageMotion(ref) {
+  const { pathname, search } = useLocation();
+  const patient = new URLSearchParams(search).get('patient');
+  const previous = useRef(null);
+
+  useLayoutEffect(() => {
+    const from = previous.current;
+    const to = { rank: rankOf(pathname), patient };
+    previous.current = to;
+    if (!from) return;
+    if (from.rank !== to.rank) {
+      const distance = to.rank > from.rank ? 20 : -20;
+      const menuBelow = window.matchMedia('(max-width: 767px)').matches;
+      glide(ref.current, { [menuBelow ? 'x' : 'y']: distance, fade: true });
+    } else if (from.patient !== to.patient) {
+      glide(ref.current, { x: to.patient ? 24 : -24, fade: true });
+    }
+  }, [pathname, patient, ref]);
 }
 
-/** Le menu s'ouvre vers la page affichée : l'encre s'écarte autour de la pastille rose. */
-function ActiveNotch() {
-  return (
-    <svg viewBox="0 0 56 112" className="pointer-events-none absolute -bottom-2.5 -right-px h-[7rem] w-[3.5rem]" aria-hidden="true">
-      <path className="fill-background" d="M56 0C56 13 45 18 25 25A33 33 0 0 0 25 87C45 94 56 99 56 112Z" />
-    </svg>
-  );
+/**
+ * Pastille rose de la page affichée. Elle glisse depuis la page quittée. `memory`
+ * garde la place mesurée au départ : la taille des lettres ou de l'écran a pu changer entre-temps.
+ */
+function ActivePill({ memory, className }) {
+  const ref = useRef(null);
+  useLayoutEffect(() => {
+    const pill = ref.current;
+    const from = memory.current;
+    const to = pill.getBoundingClientRect();
+    // Largeur nulle : menu caché à cette taille d'écran.
+    if (from?.width && to.width) glide(pill, { x: from.left - to.left, y: from.top - to.top, duration: 320 });
+    return () => { memory.current = pill.getBoundingClientRect(); };
+  }, [memory]);
+  return <span ref={ref} aria-hidden="true" className={cn('absolute inset-0 bg-blush', className)} />;
 }
 
-const railItem = cn(
-  'relative z-10 flex w-full flex-col items-center justify-center gap-1 rounded-2xl text-[0.8125rem] leading-none text-white/75 transition-colors hover:text-white',
+const railItem = (active) => cn(
+  'relative flex w-full flex-col items-center justify-center gap-1 rounded-[1.375rem] text-[0.8125rem] leading-none transition-colors duration-150',
+  active ? 'font-medium text-blue-900' : 'text-white/75 hover:text-white',
   FOCUS
 );
+/** L'icône et le nom restent au-dessus de la pastille, même quand elle passe. */
+const ABOVE_PILL = 'relative z-10';
 
 /** Menu de côté : une icône et son nom, six pages, puis « Plus » et le compte. */
 function SideRail({ user, more, account }) {
@@ -88,40 +125,35 @@ function SideRail({ user, more, account }) {
   const [open, setOpen] = useState(null); // 'more' ou 'account'
   const panel = (name) => ({ open: open === name, onOpenChange: (next) => setOpen(next ? name : null) });
   const closeOnLink = (event) => event.target.closest('a') && setOpen(null);
+  const pill = useRef(null);
+  const inMore = MORE_ITEMS.some(({ path }) => isActive(path));
 
   return (
-    <div className="flex h-full w-[7rem] flex-col items-center gap-2.5 py-4 pl-3">
+    <div className="flex h-full w-[7.25rem] flex-col items-center gap-2.5 py-3 pl-3">
       <Logo className="h-12 w-12 shrink-0 [@media(max-height:560px)]:hidden" />
-      <div className="flex min-h-0 w-[5.75rem] flex-1 flex-col rounded-[2.875rem] bg-primary pb-4 pt-6">
+      <div className="flex min-h-0 w-full flex-1 flex-col rounded-[2rem] bg-primary p-2">
         <nav aria-label="FluxMed" className="min-h-0 flex-1">
-          <ul className="flex h-full flex-col">
+          <ul className="flex h-full flex-col gap-0.5">
             {MAIN_ITEMS.map(({ label, path, icon: Icon }) => {
               const active = isActive(path);
               return (
-                <li key={path} className={cn('relative flex min-h-[2.75rem]', active ? 'h-[5.75rem] shrink-0' : 'max-h-[4.5rem] flex-1')}>
-                  {active && <ActiveNotch />}
-                  <Link to={createPageUrl(path)} aria-current={active ? 'page' : undefined} aria-label={t(label)} className={railItem}>
-                    {active ? (
-                      <span className="absolute -right-1.5 top-1/2 grid h-[3.25rem] w-[3.25rem] -translate-y-1/2 place-items-center rounded-full bg-blush text-blue-900">
-                        <Icon className="h-5 w-5" />
-                      </span>
-                    ) : (
-                      <>
-                        <Icon className="h-5 w-5" />
-                        <span>{t(label)}</span>
-                      </>
-                    )}
+                <li key={path} className="flex max-h-[4.5rem] min-h-[2.75rem] flex-1">
+                  <Link to={createPageUrl(path)} aria-current={active ? 'page' : undefined} className={railItem(active)}>
+                    {active && <ActivePill memory={pill} className="rounded-[1.375rem]" />}
+                    <Icon className={cn('h-5 w-5', ABOVE_PILL)} />
+                    <span className={ABOVE_PILL}>{t(label)}</span>
                   </Link>
                 </li>
               );
             })}
             <li className="flex max-h-[4.5rem] min-h-[2.75rem] flex-1">
               <Popover {...panel('more')}>
-                <PopoverTrigger className={cn(railItem, MORE_ITEMS.some(({ path }) => isActive(path)) && 'text-blush hover:text-blush')}>
-                  <Ellipsis className="h-5 w-5" />
-                  <span>{t('nav.more')}</span>
+                <PopoverTrigger className={railItem(inMore)}>
+                  {inMore && <ActivePill memory={pill} className="rounded-[1.375rem]" />}
+                  <Ellipsis className={cn('h-5 w-5', ABOVE_PILL)} />
+                  <span className={ABOVE_PILL}>{t('nav.more')}</span>
                 </PopoverTrigger>
-                <PopoverContent side="right" align="center" className="w-80 rounded-2xl p-3" onClick={closeOnLink}>{more}</PopoverContent>
+                <PopoverContent side="right" align="center" className="w-96 rounded-2xl p-3" onClick={closeOnLink}>{more}</PopoverContent>
               </Popover>
             </li>
           </ul>
@@ -131,7 +163,7 @@ function SideRail({ user, more, account }) {
           <Popover {...panel('account')}>
             <PopoverTrigger
               aria-label={`${t('nav.settings')} : ${user.full_name || ''}`}
-              className={cn('mx-auto mt-2 grid h-11 w-11 shrink-0 place-items-center rounded-full bg-blush text-sm font-semibold text-blue-900', FOCUS)}
+              className={cn('mx-auto mb-1 mt-2 grid h-11 w-11 shrink-0 place-items-center rounded-full bg-blush text-sm font-semibold text-blue-900', FOCUS)}
             >
               {getInitials(user.full_name)}
             </PopoverTrigger>
@@ -212,11 +244,12 @@ function PhoneBar({ more, account }) {
   const { t } = useI18n();
   const isActive = useIsActive();
   const [open, setOpen] = useState(false);
+  const pill = useRef(null);
   const inBar = PHONE_ITEMS.some(({ path }) => isActive(path));
   const cell = (active) => cn(
-    'flex min-h-[3.25rem] flex-col items-center justify-center gap-1 rounded-full text-[0.6875rem] leading-none text-white/75',
+    'relative flex min-h-[3.25rem] flex-col items-center justify-center gap-1 rounded-full text-[0.6875rem] leading-none transition-colors duration-150',
     FOCUS,
-    active && 'bg-blush font-medium text-blue-900'
+    active ? 'font-medium text-blue-900' : 'text-white/75'
   );
 
   return (
@@ -225,13 +258,15 @@ function PhoneBar({ more, account }) {
         <div className="grid grid-cols-[1fr_1fr_1fr_1.35fr_1fr] gap-0.5 rounded-full bg-primary p-1">
           {PHONE_ITEMS.map(({ label, path, icon: Icon }) => (
             <Link key={path} to={createPageUrl(path)} aria-current={isActive(path) ? 'page' : undefined} className={cell(isActive(path))}>
-              <Icon className="h-5 w-5" />
-              <span>{t(label)}</span>
+              {isActive(path) && <ActivePill memory={pill} className="rounded-full" />}
+              <Icon className={cn('h-5 w-5', ABOVE_PILL)} />
+              <span className={ABOVE_PILL}>{t(label)}</span>
             </Link>
           ))}
           <button type="button" onClick={() => setOpen(true)} aria-label={t('nav.open')} className={cell(!inBar)}>
-            <Ellipsis className="h-5 w-5" />
-            <span>{t('nav.more')}</span>
+            {!inBar && <ActivePill memory={pill} className="rounded-full" />}
+            <Ellipsis className={cn('h-5 w-5', ABOVE_PILL)} />
+            <span className={ABOVE_PILL}>{t('nav.more')}</span>
           </button>
         </div>
       </nav>
@@ -282,6 +317,7 @@ export default function AppShell({ children }) {
 
   // Une nouvelle page commence en haut, pas à la position de la précédente.
   useEffect(() => { mainRef.current?.scrollTo(0, 0); }, [pathname]);
+  usePageMotion(mainRef);
 
   const { hasPermission } = usePermissions(user);
   const canSearch = !!user && hasPermission(PERMISSIONS.VIEW_PATIENTS);
