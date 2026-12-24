@@ -28,7 +28,7 @@ import {
   Settings,
 } from "lucide-react";
 import { format } from "date-fns";
-import { fr } from "date-fns/locale";
+import { dateLocale } from '@/i18n/dateLocale';
 import { parseLocalDate } from "@/components/agenda/agendaUtils";
 import { recordPatientAccess } from "@/lib/auditLog";
 
@@ -263,7 +263,7 @@ export default function RapportsMedicaux() {
                         <Calendar className="w-4 h-4" />
                         {parseLocalDate(report.date_rapport)
                           ? format(parseLocalDate(report.date_rapport), "dd/MM/yyyy", {
-                              locale: fr,
+                              locale: dateLocale,
                             })
                           : "-"}
                       </span>

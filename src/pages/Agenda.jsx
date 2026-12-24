@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { addDays, addWeeks, format, isSameDay, isSameMonth, isSameYear, isToday, isWeekend, startOfWeek } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { dateLocale } from '@/i18n/dateLocale';
 import { ChevronLeft, ChevronRight, Ellipsis, Loader2, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
@@ -43,10 +43,10 @@ const HORS_AGENDA = ['Annulé', 'Report'];
 const libellePeriode = (jours) => {
   const debut = jours[0];
   const fin = jours[jours.length - 1];
-  const fins = format(fin, 'd MMMM yyyy', { locale: fr });
-  if (jours.length === 1) return `${format(debut, 'EEEE', { locale: fr })} ${fins}`;
+  const fins = format(fin, 'd MMMM yyyy', { locale: dateLocale });
+  if (jours.length === 1) return `${format(debut, 'EEEE', { locale: dateLocale })} ${fins}`;
   if (isSameMonth(debut, fin)) return `${format(debut, 'd')} - ${fins}`;
-  return `${format(debut, isSameYear(debut, fin) ? 'd MMMM' : 'd MMMM yyyy', { locale: fr })} - ${fins}`;
+  return `${format(debut, isSameYear(debut, fin) ? 'd MMMM' : 'd MMMM yyyy', { locale: dateLocale })} - ${fins}`;
 };
 
 /** Réglages de l'agenda : utiles de temps en temps, donc rangés dans un menu. */
@@ -238,7 +238,6 @@ export default function Agenda() {
     setVueChoisie(choix);
     localStorage.setItem(CLE_VUE, choix);
   };
-  const unite = vue === 'jour' ? 'Jour' : 'Semaine';
 
   return (
     <div className="flex h-full flex-col gap-3 overflow-hidden px-4 pb-3 pt-2 lg:px-6">
@@ -248,11 +247,11 @@ export default function Agenda() {
       <div className="flex shrink-0 flex-wrap items-center gap-2">
         <h1 className="sr-only">Agenda</h1>
         <div className="mr-auto flex items-center gap-1">
-          <Button variant="ghost" size="icon" className="-ml-2" onClick={() => avancer(-1)} aria-label={`${unite} précédent${vue === 'jour' ? '' : 'e'}`}><ChevronLeft /></Button>
+          <Button variant="ghost" size="icon" className="-ml-2" onClick={() => avancer(-1)} aria-label={vue === 'jour' ? 'Jour précédent' : 'Semaine précédente'}><ChevronLeft /></Button>
           <p className="text-xl font-semibold first-letter:uppercase sm:text-2xl" aria-live="polite">
-            {isPhone ? format(currentDate, 'MMMM yyyy', { locale: fr }) : libellePeriode(jours)}
+            {isPhone ? format(currentDate, 'MMMM yyyy', { locale: dateLocale }) : libellePeriode(jours)}
           </p>
-          <Button variant="ghost" size="icon" onClick={() => avancer(1)} aria-label={`${unite} suivant${vue === 'jour' ? '' : 'e'}`}><ChevronRight /></Button>
+          <Button variant="ghost" size="icon" onClick={() => avancer(1)} aria-label={vue === 'jour' ? 'Jour suivant' : 'Semaine suivante'}><ChevronRight /></Button>
           {!jours.some(isToday) && <Button variant="outline" size="sm" onClick={() => setCurrentDate(new Date())}>Aujourd&apos;hui</Button>}
         </div>
 
@@ -303,10 +302,10 @@ export default function Agenda() {
             return (
               <button
                 key={jour.toISOString()} type="button" aria-pressed={choisi} onClick={() => setCurrentDate(jour)}
-                aria-label={`${format(jour, 'EEEE d MMMM', { locale: fr })}, ${nombre} rendez-vous`}
+                aria-label={`${format(jour, 'EEEE d MMMM', { locale: dateLocale })}, ${nombre} rendez-vous`}
                 className="flex flex-col items-center gap-0.5 text-sm text-muted-foreground"
               >
-                {format(jour, 'EEEEE', { locale: fr }).toUpperCase()}
+                {format(jour, 'EEEEE', { locale: dateLocale }).toUpperCase()}
                 <span className={cn(
                   'tabular grid h-10 w-10 place-items-center rounded-full text-lg font-semibold text-foreground',
                   isToday(jour) && 'bg-blush', choisi && 'bg-primary text-primary-foreground',

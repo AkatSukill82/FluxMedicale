@@ -16,7 +16,7 @@ import {
   Download
 } from 'lucide-react';
 import { format, isValid } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { dateLocale } from '@/i18n/dateLocale';
 import { downloadCsv } from '@/components/utils/csv';
 import { recordAudit } from '@/lib/auditLog';
 
@@ -26,7 +26,7 @@ const MAX_LOGS = 500;
 /** Date locale formatée, ou chaîne vide si l'horodatage est absent ou invalide. */
 const formatDate = (value, pattern) => {
   const date = value ? new Date(value) : null;
-  return date && isValid(date) ? format(date, pattern, { locale: fr }) : '';
+  return date && isValid(date) ? format(date, pattern, { locale: dateLocale }) : '';
 };
 
 export default function AuditSecurity() {

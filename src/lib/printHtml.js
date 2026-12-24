@@ -1,3 +1,5 @@
+import { translateHtml } from '@/i18n/translate';
+
 /**
  * Imprime un document HTML complet depuis un cadre masqué.
  *
@@ -24,6 +26,6 @@ export function printHtml(html) {
     setTimeout(remove, 5 * 60_000);
   };
 
-  frame.srcdoc = html;
+  frame.srcdoc = translateHtml(html);
   document.body.appendChild(frame);
 }

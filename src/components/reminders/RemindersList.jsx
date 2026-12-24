@@ -27,7 +27,7 @@ import {
   Syringe
 } from 'lucide-react';
 import { addDays, addMonths, addWeeks, format, isPast, isToday, isValid } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { atTime, dateLocale } from '@/i18n/dateLocale';
 import { toast } from 'sonner';
 import { ask } from '@/components/ask';
 import { plainError } from '@/lib/plainError';
@@ -47,7 +47,7 @@ const TYPE_CONFIG = {
 
 const formatDate = (value, motif) => {
   const date = new Date(value || NaN);
-  return isValid(date) ? format(date, motif, { locale: fr }) : 'Date invalide';
+  return isValid(date) ? format(date, motif, { locale: dateLocale }) : 'Date invalide';
 };
 
 const RECURRENCES = {
@@ -90,7 +90,7 @@ const rendezVousDuRappel = async (reminder) => {
 const contenuEmail = async (reminder) => {
   if (reminder.type === 'rdv') {
     const debut = await rendezVousDuRappel(reminder);
-    return { kind: 'rendezvous', details: [`Date : ${format(debut, "EEEE d MMMM yyyy 'à' HH:mm", { locale: fr })}`] };
+    return { kind: 'rendezvous', details: [`Date : ${format(debut, atTime('EEEE d MMMM yyyy'), { locale: dateLocale })}`] };
   }
   return { kind: reminder.type === 'resultat' ? 'document' : 'rappel', details: [] };
 };
@@ -277,7 +277,7 @@ export default function RemindersList({ reminders, onRefresh, showActions = fals
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2 text-sm text-muted-foreground">
                     <span className="flex items-center gap-1">
                       <Clock className="w-4 h-4" />
-                      {formatDate(reminder.date_rappel, 'EEEE d MMMM yyyy à HH:mm')}
+                      {formatDate(reminder.date_rappel, atTime('EEEE d MMMM yyyy'))}
                     </span>
                     {reminder.contact_email && (
                       <span className="flex items-center gap-1">
@@ -310,7 +310,7 @@ export default function RemindersList({ reminders, onRefresh, showActions = fals
                   {/* Date d'envoi */}
                   {reminder.date_envoi && (
                     <p className="text-xs text-green-600 mt-1">
-                      Envoyé le {formatDate(reminder.date_envoi, 'dd/MM/yyyy à HH:mm')}
+                      Envoyé le {formatDate(reminder.date_envoi, atTime('dd/MM/yyyy'))}
                     </p>
                   )}
                 </div>

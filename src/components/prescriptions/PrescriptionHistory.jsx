@@ -31,6 +31,7 @@ import { plainError } from '@/lib/plainError';
 import PrescriptionPDFGenerator from './PrescriptionPDFGenerator';
 import { formatDate, formatDuration, toDate } from './drugSafety';
 import { invalidatePrescriptionQueries } from './usePatientSafetyData';
+import { atTime } from '@/i18n/dateLocale';
 
 const STATUS_CONFIG = {
   'Brouillon': { label: 'Brouillon', color: 'bg-slate-100 text-slate-800', icon: FileText },
@@ -323,7 +324,7 @@ function PrescriptionCard({ prescription, patient, isExpanded, onToggle, onCopy,
                 )}
               </div>
               <p className="text-xs text-slate-500 mt-1">
-                {formatDate(prescription.date_prescription, "dd MMMM yyyy 'à' HH:mm", 'Date inconnue')}
+                {formatDate(prescription.date_prescription, atTime('dd MMMM yyyy'), 'Date inconnue')}
               </p>
             </div>
           </div>

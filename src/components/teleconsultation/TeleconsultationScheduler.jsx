@@ -18,7 +18,7 @@ import {
 import { toast } from 'sonner';
 import { ask } from '@/components/ask';
 import { format, addMinutes, addHours, isValid } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { atTime, dateLocale } from '@/i18n/dateLocale';
 import { emailPatient, emailRefusal } from '@/lib/patientEmail';
 import { useCabinetFeatures } from '@/lib/cabinetFeatures';
 import { handleError } from '../utils/ErrorHandler';
@@ -100,7 +100,7 @@ export default function TeleconsultationScheduler({ isOpen, onClose, preSelected
           patient,
           kind: 'rendezvous',
           details: [
-            `Date : ${format(scheduledStart, "EEEE d MMMM yyyy 'à' HH:mm", { locale: fr })}`,
+            `Date : ${format(scheduledStart, atTime('EEEE d MMMM yyyy'), { locale: dateLocale })}`,
             'Il a lieu à distance. Le cabinet vous dira comment le rejoindre.'
           ],
           cabinet: config?.cabinet_name,
@@ -287,7 +287,7 @@ export default function TeleconsultationScheduler({ isOpen, onClose, preSelected
               </div>
               <h3 className="font-semibold text-lg">Téléconsultation planifiée</h3>
               <p className="text-muted-foreground">
-                {format(new Date(createdSession.scheduled_start), "EEEE dd MMMM yyyy 'à' HH:mm", { locale: fr })}
+                {format(new Date(createdSession.scheduled_start), atTime('EEEE dd MMMM yyyy'), { locale: dateLocale })}
               </p>
             </div>
 

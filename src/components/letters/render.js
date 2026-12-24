@@ -1,3 +1,4 @@
+import { LANG } from '../../i18n/language.js';
 import { escapeHtml, sanitizeRichText } from '../../lib/sanitizeHtml';
 import { LETTER_CSS, pageBox, widestImage } from './letterStyle';
 import { doctorName, formatInami, valueOf } from './macros';
@@ -111,7 +112,7 @@ export function letterPages({ html, context, settings, bench, finish = (filled) 
 export function printDocument({ title, pages, settings }) {
   const { landscape } = pageBox(settings);
   const [width, height] = landscape ? [297, 209.8] : [210, 296.8];
-  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>
+  return `<!doctype html><html lang="${LANG === 'nl' ? 'nl' : 'fr'}" translate="no"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>
 @page { size: A4 ${landscape ? 'landscape' : 'portrait'}; margin: 0; }
 html, body { margin: 0; padding: 0; background: #fff; }
 .page { position: relative; box-sizing: border-box; width: ${width}mm; height: ${height}mm; overflow: hidden; break-after: page; page-break-after: always; }

@@ -6,6 +6,7 @@ import { base44 } from '@/api/base44Client';
 import { describeRange, flagLabel, isAbnormal } from '../lab/labData';
 import { useLabResults } from '../lab/useLabResults';
 import { getDrugName } from '../prescriptions/drugSafety';
+import { joinPhrases } from '@/i18n/translate';
 
 const describeDrug = (drug) => [
   getDrugName(drug), drug?.dosage, drug?.frequency || drug?.posologie,
@@ -39,11 +40,8 @@ function describeLab({ reports, series }) {
   const items = series.filter((s) => isAbnormal(s.latest)).map(({ name, unit, latest, values }) => {
     const previous = values.at(-2);
     const range = describeRange(latest);
-    return [
-      `${name} ${latest.value} ${unit}`.trim() + `, ${flagLabel(latest.flag).toLowerCase()}`,
-      range && ` (normes ${range})`,
-      previous && `, avant ${previous.value}`,
-    ].filter(Boolean).join('');
+    const flag = joinPhrases([flagLabel(latest.flag).toLowerCase(), range && `(normes ${range})`].filter(Boolean), ' ');
+    return joinPhrases([`${name} ${latest.value} ${unit}`.trim(), flag, previous && `avant ${previous.value}`].filter(Boolean), ', ');
   });
   return { items, note: date && `Dernier bilan le ${date}`, empty: 'Aucune valeur signalée hors normes.' };
 }

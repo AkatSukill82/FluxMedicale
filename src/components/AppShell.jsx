@@ -7,6 +7,7 @@ import {
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import { useCabinetFeatures } from '@/lib/cabinetFeatures';
+import { lazyPage, OnDemand, preloadPages } from '@/lib/lazyPage';
 import { glide } from '@/lib/motion';
 import { usePanelRequest } from '@/lib/panels';
 import { cn } from '@/lib/utils';
@@ -18,17 +19,19 @@ import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { useI18n } from './i18n/i18nContext';
-import MedicalAssistant from './agent/MedicalAssistant';
+import { LANGUAGES } from '@/i18n/language';
 import CommandPalette from './CommandPalette';
 import Logo from './Logo';
 import CardWatcher from './eid/CardWatcher';
-import FeedbackDialog from './feedback/FeedbackDialog';
 import NotificationBell from './notifications/NotificationBell';
-import ThinLogoutCollector from './thin/ThinLogoutCollector';
-import OfflineModePanel from './offline/OfflineModePanel';
 import PatientSearch from './patients/PatientSearch';
 import TextSizeControl from './settings/TextSizeControl';
 import { useSyncManager } from './offline/useSyncManager';
+
+const MedicalAssistant = lazyPage(() => import('./agent/MedicalAssistant'));
+const FeedbackDialog = lazyPage(() => import('./feedback/FeedbackDialog'));
+const OfflineModePanel = lazyPage(() => import('./offline/OfflineModePanel'));
+const ThinLogoutCollector = lazyPage(() => import('./thin/ThinLogoutCollector'));
 
 /** Ce dont le médecin se sert chaque jour. Le reste est derrière « Plus ». */
 const MAIN_ITEMS = [
@@ -52,8 +55,6 @@ const MORE_ITEMS = [
 ];
 // Toujours sous le pouce sur téléphone.
 const PHONE_COUNT = 4;
-
-const LANGUAGES = [['fr', 'Français'], ['nl', 'Nederlands'], ['en', 'English']];
 
 const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring';
 
@@ -247,6 +248,8 @@ function AccountPanel({ user, onHomeVisit, onLogout }) {
             <button
               key={code}
               type="button"
+              lang={code}
+              translate="no"
               aria-pressed={locale === code}
               onClick={() => setLocale(code)}
               className={cn('min-h-10 flex-1 rounded-full px-1 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', locale === code && 'bg-card font-medium')}
@@ -334,6 +337,9 @@ export default function AppShell({ children }) {
   usePanelRequest('domicile', setShowOfflinePanel);
   const mainRef = useRef(null);
 
+  // La visite à domicile sert justement quand le réseau manque : elle est chargée avant.
+  useEffect(() => preloadPages([OfflineModePanel, FeedbackDialog]), []);
+
   useEffect(() => {
     base44.auth.me().then((me) => {
       setUser(me);
@@ -416,12 +422,12 @@ export default function AppShell({ children }) {
       </div>
 
       {user && <CommandPalette />}
-      {user && <FeedbackDialog user={user} open={showFeedback} onOpenChange={setShowFeedback} />}
+      {user && <OnDemand panel={FeedbackDialog} isOpen={showFeedback} user={user} open={showFeedback} onOpenChange={setShowFeedback} />}
       {canSearch && hasPermission(PERMISSIONS.CREATE_PATIENTS) && <CardWatcher />}
-      <MedicalAssistant isOpen={showAssistant && features.ai_text_enabled} onClose={() => setShowAssistant(false)} />
+      <OnDemand panel={MedicalAssistant} isOpen={showAssistant && features.ai_text_enabled} onClose={() => setShowAssistant(false)} />
 
-      {showLogout && <ThinLogoutCollector isOpen onClose={() => setShowLogout(false)} onLogout={logout} />}
-      <OfflineModePanel isOpen={showOfflinePanel} onClose={() => setShowOfflinePanel(false)} />
+      {showLogout && <OnDemand panel={ThinLogoutCollector} isOpen onClose={() => setShowLogout(false)} onLogout={logout} />}
+      <OnDemand panel={OfflineModePanel} isOpen={showOfflinePanel} onClose={() => setShowOfflinePanel(false)} />
     </div>
   );
 }

@@ -38,8 +38,9 @@ export async function startApp(t, { changes = {}, faults, hasOutage = false } = 
   const browser = await launch();
   t.after(async () => { await browser.close(); await server.stop(); });
 
-  const open = async (person, path, { size = 'computer' } = {}) => {
-    const context = await browser.newContext({ ...SIZES[size], locale: 'fr-BE', timezoneId: 'Europe/Brussels' });
+  const open = async (person, path, { size = 'computer', language = 'fr' } = {}) => {
+    // Le premier affichage suit la langue du navigateur.
+    const context = await browser.newContext({ ...SIZES[size], locale: `${language}-BE`, timezoneId: 'Europe/Brussels' });
     // Une session ouverte la veille se ferme : celle-ci vient de commencer.
     await context.addInitScript(() => { try { sessionStorage.setItem('fluxmed_connexion', String(Date.now())); } catch { /* page vide */ } });
     // Rien ne sort de l'ordinateur pendant un essai ; l'adresse de Base44 mène au faux serveur.

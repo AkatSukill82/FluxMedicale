@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
-import { enUS, fr, nl } from 'date-fns/locale';
 import { UserPlus } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { createPageUrl } from '@/utils';
@@ -14,6 +13,7 @@ import EIDReaderButton from '../components/patients/EIDReaderButton';
 import NewPatientDialog from '../components/patients/NewPatientDialog';
 import PatientSearch from '../components/patients/PatientSearch';
 import HomeNotices from '../components/services/HomeNotices';
+import { dateLocale } from '@/i18n/dateLocale';
 
 const cachedUser = () => {
   try {
@@ -25,7 +25,7 @@ const cachedUser = () => {
 
 /** L'accueil ne sert qu'à une chose : arriver au dossier du patient. */
 export default function Dashboard() {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const navigate = useNavigate();
   const [showNewPatient, setShowNewPatient] = useState(false);
 
@@ -39,7 +39,7 @@ export default function Dashboard() {
   const now = new Date();
   const hour = now.getHours();
   const greeting = t(`dashboard.greeting.${hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening'}`);
-  const today = format(now, 'EEEE d MMMM', { locale: { nl, en: enUS }[locale] || fr });
+  const today = format(now, 'EEEE d MMMM', { locale: dateLocale });
   const openPatient = (patient) => navigate(createPageUrl(`Patients?patient=${patient.id}`));
 
   return (

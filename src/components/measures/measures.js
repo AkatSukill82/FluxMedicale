@@ -1,5 +1,6 @@
 import { differenceInYears, parseISO } from 'date-fns';
 import { calculate, fold, formulaUses, readFormula, RESERVED, showFormula } from './formula.js';
+import { LOCALE } from '../../i18n/language.js';
 
 /**
  * Mesures et calculs créés par le médecin (User.mes_mesures), et ce qu'ils donnent en consultation.
@@ -47,7 +48,7 @@ const number = (value) => {
 };
 /** Arrondi exact (1,005 donne 1,01). Un reste de calcul comme 5e-17 s'écrit déjà avec un exposant. */
 const round = (value, decimals) => (/e/.test(String(value)) ? Number(value.toFixed(decimals)) : Number(`${Math.round(Number(`${value}e${decimals}`))}e-${decimals}`));
-export const showNumber = (value) => (Number.isFinite(value) ? new Intl.NumberFormat('fr-BE', { maximumFractionDigits: 3 }).format(value) : '');
+export const showNumber = (value) => (Number.isFinite(value) ? new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 3 }).format(value) : '');
 
 /** Nouvel identifiant : il ne sert jamais deux fois, même si la mesure est supprimée puis recréée. */
 export const newMeasureId = () => `m_${crypto.randomUUID().slice(0, 12)}`;

@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/dialog";
 import AutomatedRenewalWorkflow from '@/components/prescriptions/AutomatedRenewalWorkflow';
 import { plainError } from '@/lib/plainError';
+import { atTime } from '@/i18n/dateLocale';
 
 // Contrôle local des interactions et allergies
 function RenewalSafetyCheck({ request, patient, onReady }) {
@@ -119,7 +120,7 @@ export default function RenewalReview({ request, patient, onClose }) {
         <DialogHeader>
           <DialogTitle>{isCreating ? 'Ordonnance renouvelée' : 'Renouveler ce traitement ?'}</DialogTitle>
           <DialogDescription>
-            {patientName}{request.requested_at && `, demandé le ${formatDate(request.requested_at, "d MMMM 'à' HH:mm", '(date inconnue)')}`}
+            {patientName}{request.requested_at && `, demandé le ${formatDate(request.requested_at, atTime('d MMMM'), '(date inconnue)')}`}
           </DialogDescription>
         </DialogHeader>
 

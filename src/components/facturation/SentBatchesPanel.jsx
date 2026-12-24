@@ -4,11 +4,11 @@ import { Badge } from '@/components/ui/badge';
 import { Send, CheckCircle, XCircle, Clock, Package, Loader2, AlertTriangle } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
-import { fr, enUS, nl } from 'date-fns/locale';
 import IntegrationStatusBanner from '@/components/integrations/IntegrationStatusBanner';
 import { useI18n } from '../i18n/i18nContext';
 import { formatDateSafe } from './invoiceUtils';
 import RefusalExplanation from './insurerErrors/RefusalExplanation';
+import { dateLocale } from '@/i18n/dateLocale';
 
 const formatAmount = (cents) => {
   if (!cents) return '0,00 €';
@@ -16,8 +16,7 @@ const formatAmount = (cents) => {
 };
 
 export default function SentBatchesPanel() {
-  const { t, locale } = useI18n();
-  const dateLocale = locale === 'nl' ? nl : locale === 'en' ? enUS : fr;
+  const { t } = useI18n();
 
 const BATCH_STATUS = {
   PENDING: { icon: Clock, label: t('billing.pending'), color: 'bg-slate-100 text-slate-700' },

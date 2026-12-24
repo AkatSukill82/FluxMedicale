@@ -1,5 +1,6 @@
 import { nissValidator } from '../eid/nissValidator.js';
 import { validateEmail, validatePhone } from '../utils/validators.js';
+import { LANG } from '../../i18n/language.js';
 
 /**
  * Entre la fiche Patient et le formulaire : ce qui s'affiche, ce qui est accepté, ce qui s'enregistre.
@@ -163,7 +164,7 @@ export const addressText = ({ street, postalCode, city, country }) => [
   street, [postalCode, city].filter(Boolean).join(' '), country && country !== 'BE' && (street || city) ? countryName(country) : '',
 ].filter(Boolean).join(', ');
 
-const NAMES = new Intl.DisplayNames(['fr'], { type: 'region' });
+const NAMES = new Intl.DisplayNames([LANG], { type: 'region' });
 const COUNTRY_CODES = ['BE', 'FR', 'LU', 'NL', 'DE', 'AT', 'BG', 'CH', 'CY', 'CZ', 'DK', 'EE', 'ES', 'FI', 'GB', 'GR', 'HR', 'HU', 'IE', 'IT', 'LT', 'LV', 'MA', 'MT', 'PL', 'PT', 'RO', 'SE', 'SI', 'SK', 'TR'];
 /** Un ancien dossier peut contenir le pays en toutes lettres. */
 export const countryName = (code) => (/^[A-Z]{2}$/.test(code) ? NAMES.of(code) : code);

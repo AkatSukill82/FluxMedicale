@@ -10,10 +10,11 @@ import { toast } from 'sonner';
 import { CONSENTS, hasConsent, setConsent } from './patientConsents';
 import PatientRightsPanel from './PatientRightsPanel';
 import PatientAccessHistory from './PatientAccessHistory';
+import { atTime } from '@/i18n/dateLocale';
 
 const formatDate = (value) => {
   const date = value ? new Date(value) : null;
-  return date && !isNaN(date.getTime()) ? format(date, 'dd/MM/yyyy à HH:mm') : 'date inconnue';
+  return date && !isNaN(date.getTime()) ? format(date, atTime('dd/MM/yyyy')) : 'date inconnue';
 };
 
 /** Accords du patient : chacun se donne et se retire du même geste. */

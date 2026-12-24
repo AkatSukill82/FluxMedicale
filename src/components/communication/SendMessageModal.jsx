@@ -23,7 +23,7 @@ import { Mail, MessageSquare, Send, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { plainError } from '@/lib/plainError';
 import { format } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { dateLocale } from '@/i18n/dateLocale';
 import { emailOf, emailPatient, emailRefusal } from '@/lib/patientEmail';
 import { useCabinetFeatures } from '@/lib/cabinetFeatures';
 import { handleError } from '../utils/ErrorHandler';
@@ -31,7 +31,7 @@ import { parseLocalDate } from '../agenda/agendaUtils';
 
 const formatDateRdv = (valeur, modele) => {
   const date = parseLocalDate(valeur);
-  return date ? format(date, modele, { locale: fr }) : '';
+  return date ? format(date, modele, { locale: dateLocale }) : '';
 };
 
 /** E-mails possibles : le texte est fixe et ne dit rien de la santé du patient. */

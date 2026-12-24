@@ -14,7 +14,7 @@
  */
 
 import { addDays, differenceInCalendarDays, format, isValid, parseISO } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { dateLocale } from '../../i18n/dateLocale.js';
 import { getInteractionBase, getInteractionBaseStatus } from './interactionBase.js';
 
 // ─── Texte ───
@@ -721,7 +721,7 @@ export const ongoingMedicines = (prescription, now = new Date()) => (isPrescript
 /** Date affichable, ou `fallback` si elle est absente ou invalide. */
 export function formatDate(value, pattern = 'dd/MM/yyyy', fallback = '') {
   const date = toDate(value);
-  return date ? format(date, pattern, { locale: fr }) : fallback;
+  return date ? format(date, pattern, { locale: dateLocale }) : fallback;
 }
 
 /** Éléments de `list` dont ni le nom ni la substance ne figurent dans `reference`. */

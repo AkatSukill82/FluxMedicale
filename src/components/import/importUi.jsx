@@ -5,8 +5,9 @@ import { createPageUrl } from '@/utils';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { frenchDay } from './parse/values.js';
+import { LOCALE } from '@/i18n/language';
 
-export const plural = (count, one, many) => `${count.toLocaleString('fr-BE')} ${count > 1 ? many : one}`;
+export const plural = (count, one, many) => `${count.toLocaleString(LOCALE)} ${count > 1 ? many : one}`;
 
 export function Notice({ tone = 'info', icon: Icon = Info, children }) {
   return (
@@ -35,7 +36,7 @@ export function LongList({ items, step = 20, children }) {
       <ul className="space-y-2">{items.slice(0, shown).map(children)}</ul>
       {items.length > shown && (
         <Button type="button" variant="ghost" onClick={() => setShown(shown + step * 5)}>
-          Voir la suite ({(items.length - shown).toLocaleString('fr-BE')})
+          Voir la suite ({(items.length - shown).toLocaleString(LOCALE)})
         </Button>
       )}
     </>

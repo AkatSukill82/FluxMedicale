@@ -11,7 +11,6 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { Upload, ExternalLink, FileText, Archive, Lock, File, Search } from 'lucide-react';
 import { format } from 'date-fns';
-import { fr, enUS, nl } from 'date-fns/locale';
 import { toast } from 'sonner';
 import { useI18n } from '../i18n/i18nContext';
 import { usePermissions, PERMISSIONS } from '../auth/RBACGuard';
@@ -19,10 +18,10 @@ import { recordPatientAccess } from '@/lib/auditLog';
 import { openFile, uploadPrivateFile } from '@/lib/privateFiles';
 import { plainError } from '@/lib/plainError';
 import ArchiveDialog from './ArchiveDialog';
+import { dateLocale } from '@/i18n/dateLocale';
 
 export default function SecureDocuments({ patient }) {
-  const { t, locale } = useI18n();
-  const dateLocale = locale === 'nl' ? nl : locale === 'en' ? enUS : fr;
+  const { t } = useI18n();
   const queryClient = useQueryClient();
   const [uploading, setUploading] = useState(false);
   const [selectedFile, setSelectedFile] = useState(null);

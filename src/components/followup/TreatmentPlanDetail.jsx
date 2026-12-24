@@ -19,7 +19,7 @@ import {
   Brain
 } from 'lucide-react';
 import { format } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { dateLocale } from '@/i18n/dateLocale';
 import { toast } from 'sonner';
 import TreatmentPlanForm from './TreatmentPlanForm';
 import ProgressEntryForm from './ProgressEntryForm';
@@ -38,7 +38,7 @@ const MOOD_LABELS = {
 
 const formatDate = (value) => {
   const date = value ? new Date(value) : null;
-  return date && !isNaN(date.getTime()) ? format(date, 'dd/MM/yyyy', { locale: fr }) : '-';
+  return date && !isNaN(date.getTime()) ? format(date, 'dd/MM/yyyy', { locale: dateLocale }) : '-';
 };
 
 const showUpdateError = (error) => toast.error("La modification n'a pas été enregistrée", { description: plainError(error) });

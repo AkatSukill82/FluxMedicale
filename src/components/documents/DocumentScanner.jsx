@@ -210,7 +210,7 @@ Si une partie est illisible, dis-le. N'écris ni le nom, ni l'adresse, ni le num
   };
 
   const processPages = async () => {
-    const { jsPDF } = await import('jspdf');
+    const { jsPDF } = await import('@/lib/pdf');
     const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
 
     for (let i = 0; i < pages.length; i++) {

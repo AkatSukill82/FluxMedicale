@@ -34,7 +34,7 @@ import {
   X
 } from 'lucide-react';
 import { format, isToday, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, isSameDay, addMonths, subDays, subMonths, getDay, startOfDay, endOfDay, isValid } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { dateLocale } from '@/i18n/dateLocale';
 import { toast } from 'sonner';
 import { ask } from '@/components/ask';
 import { handleError } from '../utils/ErrorHandler';
@@ -62,7 +62,7 @@ const estActive = (garde) => !['annulee', 'remplacee'].includes(garde.status);
 
 const formatDate = (valeur, modele) => {
   const date = new Date(valeur || NaN);
-  return isValid(date) ? format(date, modele, { locale: fr }) : '--';
+  return isValid(date) ? format(date, modele, { locale: dateLocale }) : '--';
 };
 
 /** Une garde de nuit ou de week-end couvre plusieurs jours du calendrier. */
@@ -393,7 +393,7 @@ export default function GardeManager() {
                       <ChevronLeft className="w-4 h-4" />
                     </Button>
                     <span className="font-medium min-w-[140px] text-center">
-                      {format(calendarMonth, 'MMMM yyyy', { locale: fr })}
+                      {format(calendarMonth, 'MMMM yyyy', { locale: dateLocale })}
                     </span>
                     <Button variant="outline" size="icon" aria-label="Mois suivant" onClick={() => setCalendarMonth(addMonths(calendarMonth, 1))}>
                       <ChevronRight className="w-4 h-4" />
@@ -425,7 +425,7 @@ export default function GardeManager() {
                         key={date.toISOString()}
                         onClick={() => setSelectedDate(date)}
                         aria-pressed={isSelected}
-                        aria-label={`${format(date, 'd MMMM yyyy', { locale: fr })}, ${dayGardes.length} garde(s)`}
+                        aria-label={`${format(date, 'd MMMM yyyy', { locale: dateLocale })}, ${dayGardes.length} garde(s)`}
                         className={`
                           relative flex min-h-[4.5rem] flex-col rounded-lg border p-1 text-left transition-colors md:min-h-[5.5rem] md:p-2
                           ${!isCurrentMonth ? 'opacity-40' : ''}
@@ -467,7 +467,7 @@ export default function GardeManager() {
               <Card>
                 <CardHeader className="pb-2">
                   <CardTitle className="text-base">
-                    {format(selectedDate, 'EEEE d MMMM', { locale: fr })}
+                    {format(selectedDate, 'EEEE d MMMM', { locale: dateLocale })}
                   </CardTitle>
                 </CardHeader>
                 <CardContent>

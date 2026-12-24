@@ -4,7 +4,7 @@ import { base44 } from '@/api/base44Client';
 import { cn } from '@/lib/utils';
 import { Loader2 } from 'lucide-react';
 import { format, startOfWeek, addDays } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { dateLocale } from '@/i18n/dateLocale';
 import { intervalleCreneau, intervalleRdv, seChevauchent } from './agendaUtils';
 
 export default function DoctorAvailabilityView({ currentDate }) {
@@ -74,7 +74,7 @@ export default function DoctorAvailabilityView({ currentDate }) {
 
   return (
     <div className="space-y-5">
-      <p className="text-muted-foreground">Semaine du {format(weekStart, 'd MMMM', { locale: fr })}, d&apos;après vos heures de consultation.</p>
+      <p className="text-muted-foreground">Semaine du {format(weekStart, 'd MMMM', { locale: dateLocale })}, d&apos;après vos heures de consultation.</p>
       {availability.length === 0 && <p>Aucune heure de consultation encodée.</p>}
       {availability.map(({ doctor, dailyAvailability }) => (
         <section key={doctor.email}>
@@ -89,7 +89,7 @@ export default function DoctorAvailabilityView({ currentDate }) {
                   totalSlots === 0 ? 'bg-secondary text-muted-foreground' : availableSlots > 0 ? 'bg-green-100 text-green-950' : 'bg-orange-100 text-orange-950',
                 )}
               >
-                <p>{format(date, 'EEE d', { locale: fr })}</p>
+                <p>{format(date, 'EEE d', { locale: dateLocale })}</p>
                 <p className="tabular text-lg font-semibold">{totalSlots === 0 ? '-' : availableSlots}</p>
               </div>
             ))}

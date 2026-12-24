@@ -1,10 +1,11 @@
 import { format, parseISO } from 'date-fns';
 import { scaleFor } from '../lab/labData.js';
+import { tr } from '../../i18n/translate.js';
 import { showNumber } from './measures.js';
 import { beforeAfter, entriesOf } from './measureSeries.js';
 
 /** Les polices standard du PDF n'ont pas tous les signes : on les remplace plutôt que de les perdre. */
-export const plainPdf = (text) => String(text ?? '').replace(/[\u202f\u00a0]/g, ' ').replace(/[−–]/g, '-').replace(/√/g, 'racine ').replace(/₂/g, '2').replace(/≥/g, 'au moins ').replace(/≤/g, 'au plus ');
+export const plainPdf = (text) => String(tr(text) ?? '').replace(/[\u202f\u00a0]/g, ' ').replace(/[−–]/g, '-').replace(/√/g, 'racine ').replace(/₂/g, '2').replace(/≥/g, 'au moins ').replace(/≤/g, 'au plus ');
 const day = (date) => format(parseISO(date), 'dd/MM/yyyy');
 const time = (date) => new Date(date).getTime();
 const INKS = [[45, 35, 66], [58, 153, 166]];
@@ -38,7 +39,7 @@ function drawCurve(doc, row, { x, y, width, height, mark }) {
 
 /** Bilan des mesures à remettre au patient. Des chiffres et des courbes ; la conclusion est celle du médecin. */
 export async function measureReport({ rows, mark, conclusion, patientName, birthDate, doctor }) {
-  const { jsPDF } = await import('jspdf');
+  const { jsPDF } = await import('@/lib/pdf');
   const doc = new jsPDF();
   const [left, right, bottom] = [18, 192, 280];
   let y = 20;

@@ -16,7 +16,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { formatDistanceToNow, isValid } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { dateLocale } from '@/i18n/dateLocale';
 import { useNavigate } from 'react-router-dom';
 import { createPageUrl } from '@/utils';
 import { cn } from '@/lib/utils';
@@ -24,7 +24,7 @@ import { toast } from 'sonner';
 
 const depuis = (valeur) => {
   const date = new Date(valeur || NaN);
-  return isValid(date) ? formatDistanceToNow(date, { addSuffix: true, locale: fr }) : '';
+  return isValid(date) ? formatDistanceToNow(date, { addSuffix: true, locale: dateLocale }) : '';
 };
 
 /** Pages qu'une notification peut ouvrir. */

@@ -13,7 +13,7 @@ import {
   Archive
 } from 'lucide-react';
 import { format, isValid } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { atTime, dateLocale } from '@/i18n/dateLocale';
 import { sanitizeMessage } from '@/lib/sanitizeHtml';
 import { getPatientDisplayName } from '../agenda/agendaUtils';
 import { estMessageSortant } from '../ehealth/ehealthBoxUtils';
@@ -31,7 +31,7 @@ const PRIORITES = { URGENT: 'Urgent', HIGH: 'Important', NORMAL: 'Normal', LOW: 
 
 const formatReception = (valeur) => {
   const date = new Date(valeur || NaN);
-  return isValid(date) ? format(date, 'dd MMMM yyyy à HH:mm', { locale: fr }) : 'Date inconnue';
+  return isValid(date) ? format(date, atTime('dd MMMM yyyy'), { locale: dateLocale }) : 'Date inconnue';
 };
 
 export default function MessageViewer({ message, patients, onAssignToPatient, onArchive }) {

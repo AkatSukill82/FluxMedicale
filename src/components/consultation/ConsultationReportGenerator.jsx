@@ -22,10 +22,9 @@ import {
   FileCode
 } from 'lucide-react';
 import { format } from 'date-fns';
-import { fr } from 'date-fns/locale';
-import jsPDF from 'jspdf';
+import { atTime, dateLocale } from '@/i18n/dateLocale';
+import { autoTable, jsPDF } from '@/lib/pdf';
 import { toast } from 'sonner';
-import autoTable from 'jspdf-autotable';
 import { showNumber } from '../measures/measures';
 import { vitalsText } from './consultationPayload';
 
@@ -173,8 +172,8 @@ export default function ConsultationReportGenerator({
       doc.setFontSize(11);
       doc.setFont('helvetica', 'normal');
       const consultDate = consultation?.date_consultation 
-        ? format(new Date(consultation.date_consultation), 'dd MMMM yyyy à HH:mm', { locale: fr })
-        : format(new Date(), 'dd MMMM yyyy à HH:mm', { locale: fr });
+        ? format(new Date(consultation.date_consultation), atTime('dd MMMM yyyy'), { locale: dateLocale })
+        : format(new Date(), atTime('dd MMMM yyyy'), { locale: dateLocale });
       doc.text(`Date: ${consultDate}`, pageWidth / 2, yPos, { align: 'center' });
       yPos += 15;
 
@@ -387,7 +386,7 @@ export default function ConsultationReportGenerator({
         
         const rightText = [];
         if (footerConfig.showDate) {
-          rightText.push(`Généré le ${format(new Date(), 'dd/MM/yyyy à HH:mm')}`);
+          rightText.push(`Généré le ${format(new Date(), atTime('dd/MM/yyyy'))}`);
         }
         if (footerConfig.showPageNumbers) {
           rightText.push(`Page ${i}/${totalPages}`);

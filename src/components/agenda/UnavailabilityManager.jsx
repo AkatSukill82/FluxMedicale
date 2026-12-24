@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { X } from 'lucide-react';
 import { format } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { atTime, dateLocale } from '@/i18n/dateLocale';
 import { handleError } from '../utils/ErrorHandler';
 import { intervalleCreneau } from './agendaUtils';
 import { toast } from 'sonner';
@@ -147,7 +147,7 @@ export default function UnavailabilityManager() {
                 <div>
                   <p className="tabular font-medium">
                     {plage
-                      ? `Du ${format(plage.debut, "dd/MM/yyyy 'à' HH:mm", { locale: fr })} au ${format(plage.fin, "dd/MM/yyyy 'à' HH:mm", { locale: fr })}`
+                      ? `Du ${format(plage.debut, atTime('dd/MM/yyyy'), { locale: dateLocale })} au ${format(plage.fin, atTime('dd/MM/yyyy'), { locale: dateLocale })}`
                       : 'Dates invalides'}
                   </p>
                   {unavail.medecin_email && <p className="text-sm text-muted-foreground">{unavail.medecin_email.split('@')[0]}</p>}

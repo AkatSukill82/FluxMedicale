@@ -17,7 +17,7 @@ import {
 } from 'recharts';
 import { TrendingUp, PieChart as PieChartIcon, BarChart3 } from 'lucide-react';
 import { format, startOfMonth, subMonths } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { dateLocale } from '@/i18n/dateLocale';
 import { STATUT_LABELS, formatEuros, getExpected, getReceived, getRemaining, isAwaitingPayment } from './tiersPayantUtils';
 
 const COLORS = ['#5A3FA0', '#25804D', '#C78F0A', '#CF3347', '#8A3A7B', '#C46FB3'];
@@ -68,7 +68,7 @@ export default function TiersPayantStats({ factures }) {
     const monthFactures = factures.filter(f => f.date_facturation?.startsWith(monthKey));
 
     monthlyData.push({
-      month: format(monthDate, 'MMM yy', { locale: fr }),
+      month: format(monthDate, 'MMM yy', { locale: dateLocale }),
       envoye: monthFactures.filter(f => f.statut !== 'brouillon').reduce((s, f) => s + getExpected(f), 0),
       recu: monthFactures.filter(hasReceipt).reduce((s, f) => s + getReceived(f), 0),
       count: monthFactures.length

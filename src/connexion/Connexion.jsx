@@ -3,6 +3,7 @@ import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import FirstLogin from './FirstLogin';
 import Login from './Login';
 import { ForgottenPassword, ResetPassword } from './Password';
+import { tr } from '@/i18n/translate';
 import { ENTRY_PATHS } from './paths';
 
 const PAGES = [
@@ -14,7 +15,7 @@ const PAGES = [
 
 function PageTitle({ title, children }) {
   const { pathname } = useLocation();
-  useEffect(() => { document.title = `${title}, FluxMed`; }, [title, pathname]);
+  useEffect(() => { document.title = `${tr(title)}, FluxMed`; }, [title, pathname]);
   return children;
 }
 

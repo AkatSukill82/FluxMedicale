@@ -14,9 +14,9 @@ import {
 } from 'lucide-react';
 import { format, differenceInYears } from 'date-fns';
 import { sanitizeInline } from '@/lib/sanitizeHtml';
-import { fr, nl, enUS } from 'date-fns/locale';
 import { nissValidator } from './nissValidator';
 import { useI18n } from '../i18n/i18nContext';
+import { dateLocale } from '@/i18n/dateLocale';
 
 export default function DuplicateResolutionDialog({ 
   isOpen, 
@@ -27,11 +27,10 @@ export default function DuplicateResolutionDialog({
   onMerge,
   onCancel 
 }) {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const [selectedPatient, setSelectedPatient] = useState(null);
   const eidBirthDate = eidData?.birthDate ? new Date(eidData.birthDate) : null;
   const hasEidBirthDate = eidBirthDate && !isNaN(eidBirthDate.getTime());
-  const locales = { fr, nl, en: enUS };
 
   const handleSelect = () => {
     if (selectedPatient) {
@@ -81,7 +80,7 @@ export default function DuplicateResolutionDialog({
                 <span className="text-primary/90">{t('eid.duplicates.birthDate')}:</span>{' '}
                 <span className="font-medium text-foreground">
                   {hasEidBirthDate
-                    ? format(eidBirthDate, 'dd/MM/yyyy', { locale: locales[locale] || fr })
+                    ? format(eidBirthDate, 'dd/MM/yyyy', { locale: dateLocale })
                     : 'Date non disponible'
                   }
                 </span>
@@ -156,7 +155,7 @@ export default function DuplicateResolutionDialog({
                             {isValidBirthDate && (
                               <span>
                                 {t('eid.duplicates.bornOn', { 
-                                  date: format(patientBirthDate, 'dd/MM/yyyy', { locale: locales[locale] || fr })
+                                  date: format(patientBirthDate, 'dd/MM/yyyy', { locale: dateLocale })
                                 })}
                               </span>
                             )}
@@ -173,7 +172,7 @@ export default function DuplicateResolutionDialog({
                             <div>
                               {t('eid.duplicates.createdOn')}: {
                                 isValidCreatedDate
-                                  ? format(createdDate, 'dd/MM/yyyy HH:mm', { locale: locales[locale] || fr })
+                                  ? format(createdDate, 'dd/MM/yyyy HH:mm', { locale: dateLocale })
                                   : 'Date non disponible'
                               }
                             </div>

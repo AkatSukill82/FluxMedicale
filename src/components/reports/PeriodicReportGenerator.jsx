@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { endOfDay, format, startOfDay, subMonths, startOfWeek, endOfWeek, startOfMonth, endOfMonth } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { dateLocale } from '@/i18n/dateLocale';
 import { handleError } from '../utils/ErrorHandler';
 import { getPatientDisplayName, parseLocalDate } from '../agenda/agendaUtils';
 import PatientPicker from '../communication/PatientPicker';
@@ -113,7 +113,7 @@ export default function PeriodicReportGenerator({ isOpen, onClose, patient = nul
     const now = new Date();
     switch (period) {
       case 'week':
-        return { start: startOfWeek(now, { locale: fr }), end: endOfWeek(now, { locale: fr }) };
+        return { start: startOfWeek(now, { locale: dateLocale }), end: endOfWeek(now, { locale: dateLocale }) };
       case 'month':
         return { start: startOfMonth(now), end: endOfMonth(now) };
       case 'quarter':

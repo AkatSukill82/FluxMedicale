@@ -27,7 +27,7 @@ export function headline(yes, total, hasIndicator) {
 
 /** Résumé d'une analyse, sans aucun nom : pour un rapport d'activité ou une réunion d'équipe. */
 export async function analysisPdf({ analysis, result, splits, author, scopeText, at }) {
-  const { jsPDF } = await import('jspdf');
+  const { jsPDF } = await import('@/lib/pdf');
   const doc = new jsPDF();
   const [left, right, bottom] = [18, 192, 278];
   let y = 22;

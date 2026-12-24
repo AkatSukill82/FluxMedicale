@@ -19,7 +19,7 @@ import {
   Zap
 } from 'lucide-react';
 import { format } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { atTime, dateLocale } from '@/i18n/dateLocale';
 import { toast } from 'sonner';
 import { plainError } from '@/lib/plainError';
 import { getRdvPatientName, parseLocalDate } from './agendaUtils';
@@ -311,7 +311,7 @@ export default function GoogleCalendarSync({ isOpen, onClose }) {
                           </p>
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                             <Clock className="w-3 h-3" />
-                            <span>{parseLocalDate(apt.date) ? format(parseLocalDate(apt.date), 'dd MMM', { locale: fr }) : 'Date invalide'}</span>
+                            <span>{parseLocalDate(apt.date) ? format(parseLocalDate(apt.date), 'dd MMM', { locale: dateLocale }) : 'Date invalide'}</span>
                             <span>•</span>
                             <span>{apt.heure_debut}</span>
                             <span className="hidden sm:inline">• {apt.type_consultation}</span>
@@ -379,7 +379,7 @@ export default function GoogleCalendarSync({ isOpen, onClose }) {
                         <p className="font-medium text-sm truncate">{event.summary}</p>
                         <p className="text-xs text-muted-foreground">
                           {event.start?.dateTime 
-                            ? format(new Date(event.start.dateTime), "dd MMM 'à' HH:mm", { locale: fr })
+                            ? format(new Date(event.start.dateTime), atTime('dd MMM'), { locale: dateLocale })
                             : event.start?.date}
                         </p>
                       </div>

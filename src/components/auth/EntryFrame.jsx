@@ -1,8 +1,9 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { format } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { dateLocale } from '@/i18n/dateLocale';
 import { ThemeProvider } from '@/components/theme/ThemeProvider';
 import Logo from '@/components/Logo';
+import OtherLanguage from '@/components/OtherLanguage';
 import { glide } from '@/lib/motion';
 
 /** Heure courante, mise à jour au changement de minute et au réveil de l'appareil. */
@@ -72,7 +73,7 @@ export default function EntryFrame({ title, intro, children }) {
   const now = useMinute();
   const step = useStepMotion(title);
   const time = format(now, 'HH:mm');
-  const day = format(now, 'EEEE d MMMM', { locale: fr });
+  const day = format(now, 'EEEE d MMMM', { locale: dateLocale });
 
   return (
     <ThemeProvider>
@@ -84,13 +85,16 @@ export default function EntryFrame({ title, intro, children }) {
 
         <div className="grid w-full flex-1 grid-rows-1 rounded-t-[2rem] bg-background md:min-h-[min(47rem,calc(100dvh-3rem))] md:max-w-[68rem] md:flex-none md:grid-cols-2 md:rounded-[2.25rem] md:p-3">
           <main className="flex min-w-0 flex-col px-6 pb-8 pt-9 sm:px-12 md:px-8 md:py-6 lg:px-14">
-            <div className="mx-auto hidden w-full max-w-[26rem] md:block"><Brand /></div>
+            <div className="mx-auto hidden w-full max-w-[26rem] items-center justify-between md:flex"><Brand /><OtherLanguage className="-mr-3" /></div>
             <div ref={step} className="mx-auto w-full max-w-[26rem] md:my-auto md:py-5">
               <h1 className="text-[2.125rem] font-semibold leading-tight">{title}</h1>
               {intro && <p className="mt-2 text-lg leading-snug text-muted-foreground">{intro}</p>}
               <div className="mt-7">{children}</div>
             </div>
-            <p className="mx-auto mt-auto w-full max-w-[26rem] pt-8 text-muted-foreground md:hidden">{DEMO_NOTICE}</p>
+            <div className="mx-auto mt-auto w-full max-w-[26rem] pt-8 text-muted-foreground md:hidden">
+              <p>{DEMO_NOTICE}</p>
+              <OtherLanguage className="-mx-3 mt-1" />
+            </div>
           </main>
 
           <aside className="hidden grid-rows-[1fr_auto_1fr] justify-items-center rounded-[1.5rem] bg-blush px-8 py-6 text-center text-blue-900 md:grid">

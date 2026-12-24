@@ -10,11 +10,12 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { cn } from '@/lib/utils';
 import { DEFAULT_LINE_HEIGHT, LINE_HEIGHTS } from './extensions';
 import { DEFAULT_FONT, DEFAULT_SIZE, FONTS, SIZES, widestImage } from './letterStyle';
+import { LOCALE } from '@/i18n/language';
 
 const STYLES = [['p', 'Normal'], ['1', 'Titre'], ['2', 'Sous-titre'], ['3', 'Intertitre'], ['quote', 'Citation']];
 const HEADING_SIZES = { 1: 18, 2: 14, 3: 12 };
 const INKS = [['Noir', null], ['Gris', '#5f5b66'], ['Rouge', '#b3202c'], ['Orange', '#b45309'], ['Vert', '#1f7a3d'], ['Bleu', '#1a4d99'], ['Violet', '#6b3fa0'], ['Bleu nuit', '#25203a']];
-const TINTS = [['Aucune', null], ['Jaune', '#fff2a8'], ['Vert', '#d3f2d3'], ['Bleu', '#d5e8fb'], ['Rose', '#ffdce1'], ['Lilas', '#e8def8'], ['Gris clair', '#efedf4'], ['Gris', '#d9d6e0']];
+const TINTS = [['Aucune', null], ['Jaune', '#fff2a8'], ['Vert', '#d3f2d3'], ['Bleu', '#d5e8fb'], ['Rose pâle', '#ffdce1'], ['Lilas', '#e8def8'], ['Gris clair', '#efedf4'], ['Gris', '#d9d6e0']];
 const TOOL = 'relative inline-flex h-9 min-w-8 shrink-0 items-center justify-center gap-0.5 rounded-lg px-1.5 text-sm [&_svg]:h-[1.125rem] [&_svg]:w-[1.125rem] [@media(pointer:coarse)]:[&_svg]:h-5 [@media(pointer:coarse)]:[&_svg]:w-5 transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:min-w-11';
 
 /** Un bouton de la barre. La sélection reste dans la lettre. */
@@ -220,7 +221,7 @@ export default function Toolbar({ editor, box, onPicture, onSearch, children }) 
         <DropdownMenu>
           <DropdownMenuTrigger asChild><button type="button" aria-label="Interligne" title="Interligne" className={TOOL}><UnfoldVertical /></button></DropdownMenuTrigger>
           <DropdownMenuContent align="start" onCloseAutoFocus={stay}>
-            {LINE_HEIGHTS.map((height) => <DropdownMenuCheckboxItem key={height} checked={s.lineHeight === height} onSelect={run((c) => c.setLineHeight(height === DEFAULT_LINE_HEIGHT ? null : height))}>{height === DEFAULT_LINE_HEIGHT ? 'Normal' : height.toLocaleString('fr-BE')}</DropdownMenuCheckboxItem>)}
+            {LINE_HEIGHTS.map((height) => <DropdownMenuCheckboxItem key={height} checked={s.lineHeight === height} onSelect={run((c) => c.setLineHeight(height === DEFAULT_LINE_HEIGHT ? null : height))}>{height === DEFAULT_LINE_HEIGHT ? 'Normal' : height.toLocaleString(LOCALE)}</DropdownMenuCheckboxItem>)}
             <DropdownMenuSeparator />
             <DropdownMenuCheckboxItem checked={!s.tight} onSelect={run((c) => c.setTight(!s.tight))}>Espace sous le paragraphe</DropdownMenuCheckboxItem>
           </DropdownMenuContent>

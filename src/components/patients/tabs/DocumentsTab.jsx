@@ -22,7 +22,6 @@ import {
   ScanLine
 } from 'lucide-react';
 import { format } from 'date-fns';
-import { fr, enUS, nl } from 'date-fns/locale';
 import DocumentEditor from '../../documents/DocumentEditor';
 import { useI18n } from '../../i18n/i18nContext';
 import AIDocumentAnalyzer from '../../documents/AIDocumentAnalyzer';
@@ -32,6 +31,7 @@ import { fileOf, openPatientFile } from '../../documents/fileAddress';
 import { usePermissions, PERMISSIONS } from '../../auth/RBACGuard';
 import { recordPatientAccess } from '@/lib/auditLog';
 import { createPageUrl } from '@/utils';
+import { dateLocale } from '@/i18n/dateLocale';
 
 const safeFormat = (value, pattern, options) => {
   const date = value ? new Date(value) : null;
@@ -43,8 +43,7 @@ const isLetter = (doc) => doc.type === 'LETTER' && (doc.tags || []).includes('le
 
 export default function DocumentsTab({ patient }) {
   const navigate = useNavigate();
-  const { t, locale } = useI18n();
-  const dateLocale = locale === 'nl' ? nl : locale === 'en' ? enUS : fr;
+  const { t } = useI18n();
   const [showTemplateSelector, setShowTemplateSelector] = useState(false);
   const [selectedTemplate, setSelectedTemplate] = useState(null);
   const [showEditor, setShowEditor] = useState(false);

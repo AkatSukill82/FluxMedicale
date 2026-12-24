@@ -4,7 +4,7 @@ import { base44 } from '@/api/base44Client';
 import { toast } from 'sonner';
 import { Calendar, Edit } from 'lucide-react';
 import { format } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { dateLocale } from '@/i18n/dateLocale';
 import { getRdvPatientName, parseLocalDate } from './agendaUtils';
 
 const CLE_AGENDA = ['agendaData', 'online'];
@@ -21,7 +21,7 @@ const notifier = (rdv, patients, estNouveau) => {
         </p>
         <p className="text-sm text-slate-600">
           {getRdvPatientName(rdv, patients)}
-          {date && ` • ${format(date, 'dd MMMM', { locale: fr })}`} à {rdv.heure_debut}
+          {date && ` • ${format(date, 'dd MMMM', { locale: dateLocale })}`} à {rdv.heure_debut}
         </p>
       </div>
     </div>,

@@ -1,9 +1,11 @@
-import jsPDF from 'jspdf';
+import { jsPDF } from '@/lib/pdf';
 import QRCode from 'qrcode';
+import { tr } from '@/i18n/translate';
 import { isSimulated } from '@/lib/integrationStatus';
 import { fileUrlOf } from '@/lib/privateFiles';
 import { formatDate, formatDuration } from './drugSafety';
 import { getPatientFullName, getPatientNISS } from './prescriptionService';
+import { atTime } from '@/i18n/dateLocale';
 
 const hexToRgb = (hex) => {
   const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex || '');
@@ -14,7 +16,7 @@ const hexToRgb = (hex) => {
 
 // Les polices intégrées à jsPDF ne connaissent que le jeu latin occidental :
 // un « ≥ » ou un « → » s'imprimerait en caractères illisibles.
-const pdfText = (value) => String(value ?? '')
+const pdfText = (value) => String(tr(value) ?? '')
   .replace(/≥/g, '>=').replace(/≤/g, '<=').replace(/→/g, '->').replace(/μ/g, 'µ')
   .replace(/[\u2018\u2019]/g, "'").replace(/\u202f/g, ' ');
 
@@ -225,7 +227,7 @@ export async function buildPrescriptionPdf({ prescription, patient, template, do
       doc.text(doc.splitTextToSize(pdfText(template.footer_text), contentWidth).slice(0, 2), pageWidth / 2, footerY - 5, { align: 'center' });
     }
     doc.text(
-      `Document généré le ${formatDate(new Date(), "dd/MM/yyyy 'à' HH:mm")}${pages > 1 ? ` - page ${page}/${pages}` : ''}`,
+      `Document généré le ${formatDate(new Date(), atTime('dd/MM/yyyy'))}${pages > 1 ? ` - page ${page}/${pages}` : ''}`,
       pageWidth / 2, footerY + 5, { align: 'center' }
     );
   }

@@ -17,10 +17,11 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { plainError } from '@/lib/plainError';
-import { jsPDF } from 'jspdf';
+import { jsPDF } from '@/lib/pdf';
 import { recordPatientAccess } from '@/lib/auditLog';
 import { describeAllergies } from '../prescriptions/drugSafety';
 import { usePatientSafetyData } from '../prescriptions/usePatientSafetyData';
+import { LOCALE } from '@/i18n/language';
 
 // Templates prédéfinis complets
 const DOCUMENT_TEMPLATES = {
@@ -202,7 +203,7 @@ export default function MedicalDocumentGenerator({ isOpen, onClose, patient }) {
 
   const formatDate = (date) => {
     if (!date) return '';
-    return new Date(date).toLocaleDateString('fr-BE', {
+    return new Date(date).toLocaleDateString(LOCALE, {
       day: '2-digit',
       month: '2-digit',
       year: 'numeric'

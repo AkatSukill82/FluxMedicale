@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { addMonths, format, startOfMonth } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { dateLocale } from '@/i18n/dateLocale';
 import { ChevronLeft, ChevronRight, Download, Ellipsis, Loader2, Search } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
@@ -164,7 +164,7 @@ export default function FacturationPage() {
           <section aria-label="Résumé" className="grid gap-3 sm:grid-cols-2">
             <div className="rounded-3xl bg-secondary px-5 py-4">
               <div className="flex min-h-11 items-center justify-between gap-2">
-                <h2 className="text-muted-foreground">Reçu en {format(month, 'MMMM yyyy', { locale: fr })}</h2>
+                <h2 className="text-muted-foreground">Reçu en {format(month, 'MMMM yyyy', { locale: dateLocale })}</h2>
                 <div className="-mr-2 flex">
                   <Button
                     variant="ghost" size="icon" aria-label="Mois précédent" onClick={() => setMonth(addMonths(month, -1))}
@@ -221,7 +221,7 @@ export default function FacturationPage() {
           <section className="space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-lg font-semibold">
-                {words ? 'Attestations trouvées' : onlyUnpaid ? 'Pas encore payées' : `Attestations de ${format(month, 'MMMM', { locale: fr })}`}
+                {words ? 'Attestations trouvées' : onlyUnpaid ? 'Pas encore payées' : `Attestations de ${format(month, 'MMMM', { locale: dateLocale })}`}
               </h2>
               <div className="relative w-full sm:w-72">
                 <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />

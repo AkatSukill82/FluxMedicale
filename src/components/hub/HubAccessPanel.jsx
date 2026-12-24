@@ -17,7 +17,7 @@ import {
   Lock
 } from 'lucide-react';
 import { format } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { dateLocale } from '@/i18n/dateLocale';
 import IntegrationStatusBanner from '@/components/integrations/IntegrationStatusBanner';
 import { isSimulated } from '@/lib/integrationStatus';
 
@@ -138,7 +138,7 @@ export default function HubAccessPanel({ patient }) {
                   <span className="text-sm text-green-600">Données récupérées</span>
                 </div>
                 <div className="text-xs text-muted-foreground">
-                  {format(new Date(hubData.timestamp), "dd/MM/yyyy HH:mm", { locale: fr })}
+                  {format(new Date(hubData.timestamp), "dd/MM/yyyy HH:mm", { locale: dateLocale })}
                 </div>
               </div>
 

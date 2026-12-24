@@ -8,7 +8,7 @@
  * Ni prestation, ni note, ni référence libre, ni numéro national n'entre dans ce module.
  */
 import { differenceInCalendarDays, eachMonthOfInterval, endOfMonth, endOfQuarter, endOfYear, format, isValid, parseISO, startOfMonth, startOfQuarter, startOfYear, subMonths, subQuarters, subYears } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { dateLocale } from '../../i18n/dateLocale.js';
 import { tableSheet } from '../../lib/xlsx.js';
 import { getBalance, getCollected, getDueDate, getInvoiceLabel, getPatientDue, isBillable } from './invoiceRules.js';
 
@@ -209,7 +209,7 @@ export function buildAccounting({ invoices, payments, thirdParty = [], period, d
   const months = eachMonthOfInterval({ start: parseISO(start), end: parseISO(end) }).map((date) => {
     const key = format(date, 'yyyy-MM');
     const issued = bills.filter(({ day }) => day.startsWith(key));
-    return { label: format(date, 'MMMM yyyy', { locale: fr }), count: issued.length, billed: sum(issued, 'total'), received: sum(inside.filter(({ day }) => day.startsWith(key)), 'amount') };
+    return { label: format(date, 'MMMM yyyy', { locale: dateLocale }), count: issued.length, billed: sum(issued, 'total'), received: sum(inside.filter(({ day }) => day.startsWith(key)), 'amount') };
   });
 
   const third = thirdParty.filter((record) => record.statut !== 'brouillon' && isWanted(String(record.medecin_email || record.created_by || '').toLowerCase()))

@@ -3,10 +3,7 @@
  * jsPDF est chargé à la demande : il pèse lourd et sert rarement.
  */
 export async function downloadBillingPdf({ filename, title, subtitle, info = [], head, body, totals = [] }) {
-  const [{ jsPDF }, { default: autoTable }] = await Promise.all([
-    import('jspdf'),
-    import('jspdf-autotable'),
-  ]);
+  const { autoTable, jsPDF } = await import('@/lib/pdf');
 
   const doc = new jsPDF();
   doc.setFontSize(16);

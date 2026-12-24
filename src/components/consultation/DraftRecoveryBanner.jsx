@@ -2,6 +2,7 @@ import React from 'react';
 import { RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { formatDate } from '../prescriptions/drugSafety';
+import { atTime } from '@/i18n/dateLocale';
 
 /**
  * Consultation non terminée trouvée sur ce poste. Le choix passe avant la saisie :
@@ -16,7 +17,7 @@ export default function DraftRecoveryBanner({ draftData, onRestore, onDiscard, d
       <div className="mx-auto max-w-2xl space-y-4 rounded-2xl bg-orange-50 p-5 text-orange-950">
         <h3 className="text-xl font-bold">Une consultation n&apos;est pas terminée</h3>
         <p>
-          Saisie du {formatDate(draftData._savedAt && new Date(draftData._savedAt), "dd/MM/yyyy 'à' HH:mm", 'date inconnue')}
+          Saisie du {formatDate(draftData._savedAt && new Date(draftData._savedAt), atTime('dd/MM/yyyy'), 'date inconnue')}
           {motif && <>, motif : « {motif} »</>}
         </p>
         <div className="flex flex-col gap-3 sm:flex-row">

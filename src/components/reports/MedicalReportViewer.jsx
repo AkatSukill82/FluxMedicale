@@ -12,7 +12,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Edit, Download, User, Calendar, FileText, Stethoscope } from "lucide-react";
 import { format } from "date-fns";
-import { fr } from "date-fns/locale";
+import { dateLocale } from '@/i18n/dateLocale';
 import { parseLocalDate } from "../agenda/agendaUtils";
 
 const REPORT_TYPES = {
@@ -79,7 +79,7 @@ export default function MedicalReportViewer({ isOpen, onClose, report, onEdit, o
                     <span className="text-gray-500">Date:</span>
                     <span className="font-medium">
                       {parseLocalDate(report.date_rapport)
-                        ? format(parseLocalDate(report.date_rapport), "dd MMMM yyyy", { locale: fr })
+                        ? format(parseLocalDate(report.date_rapport), "dd MMMM yyyy", { locale: dateLocale })
                         : "-"}
                     </span>
                   </div>

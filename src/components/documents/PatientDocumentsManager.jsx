@@ -53,7 +53,7 @@ import {
   Tag
 } from 'lucide-react';
 import { format } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { dateLocale } from '@/i18n/dateLocale';
 import { toast } from 'sonner';
 import { usePermissions, PERMISSIONS } from '../auth/RBACGuard';
 import { recordPatientAccess } from '@/lib/auditLog';
@@ -68,7 +68,7 @@ const MAX_FILE_SIZE = 10 * 1024 * 1024;
 // Première date exploitable parmi celles fournies
 const formatFirstDate = (values, pattern) => {
   const value = values.find(v => v && !isNaN(new Date(v).getTime()));
-  return value ? format(new Date(value), pattern, { locale: fr }) : 'Date inconnue';
+  return value ? format(new Date(value), pattern, { locale: dateLocale }) : 'Date inconnue';
 };
 
 const DOCUMENT_TYPES = {

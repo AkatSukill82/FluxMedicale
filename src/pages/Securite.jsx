@@ -24,14 +24,14 @@ import TOTPEnrollment from '../components/auth/TOTPEnrollment';
 import { toast } from 'sonner';
 import { plainError } from '@/lib/plainError';
 import { format, isValid } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { dateLocale } from '@/i18n/dateLocale';
 import EHealthCertificateManager from '@/components/ehealth/EHealthCertificateManager';
 import EIDDiagnostic from '../components/eid/EIDDiagnostic';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'; // New import
 
 const formatDate = (value, pattern) => {
   const date = value ? new Date(value) : null;
-  return date && isValid(date) ? format(date, pattern, { locale: fr }) : null;
+  return date && isValid(date) ? format(date, pattern, { locale: dateLocale }) : null;
 };
 
 /** Appelle la fonction `mfa`. Un refus du serveur est levé comme une erreur. */

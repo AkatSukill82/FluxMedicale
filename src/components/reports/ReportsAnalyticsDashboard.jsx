@@ -29,7 +29,7 @@ import {
   Activity
 } from 'lucide-react';
 import { format, subMonths, startOfMonth, endOfMonth, differenceInYears } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { dateLocale } from '@/i18n/dateLocale';
 import { parseLocalDate } from '../agenda/agendaUtils';
 
 const COLORS = ['#5A3FA0', '#25804D', '#C78F0A', '#CF3347', '#8A3A7B', '#C46FB3'];
@@ -99,7 +99,7 @@ export default function ReportsAnalyticsDashboard() {
       }).length;
 
       months.push({
-        month: format(monthStart, 'MMM yy', { locale: fr }),
+        month: format(monthStart, 'MMM yy', { locale: dateLocale }),
         consultations: monthConsults,
         prescriptions: monthPrescs
       });

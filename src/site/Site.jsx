@@ -1,11 +1,13 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { BrowserRouter, Link, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
+import { tr } from '@/i18n/translate';
 import { glide } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 import { sitePageOf } from './paths';
 import { EDITEUR } from './editeur';
 import Logo from '@/components/Logo';
+import OtherLanguage from '@/components/OtherLanguage';
 import { Cadre, SeConnecter } from './elements';
 import Accueil from './pages/Accueil';
 import Fonctions from './pages/Fonctions';
@@ -27,8 +29,8 @@ function usePageMeta() {
   const { pathname, hash } = useLocation();
   useEffect(() => {
     const page = sitePageOf(pathname) || sitePageOf('/');
-    document.title = page.title;
-    document.querySelector('meta[name="description"]')?.setAttribute('content', page.description);
+    document.title = tr(page.title);
+    document.querySelector('meta[name="description"]')?.setAttribute('content', tr(page.description));
     if (!hash) window.scrollTo(0, 0);
   }, [pathname, hash]);
 }
@@ -70,7 +72,8 @@ function Entete() {
             </NavLink>
           ))}
         </nav>
-        <SeConnecter className="px-5 lg:ml-3" />
+        <OtherLanguage short className="min-w-11 font-bold" />
+        <SeConnecter className="px-5" />
         <button
           type="button"
           className="grid h-12 w-12 place-items-center rounded-full hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"

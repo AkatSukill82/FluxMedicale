@@ -31,7 +31,7 @@ import {
 } from "@/components/ui/alert";
 import { toast } from "sonner";
 import { format, isValid } from "date-fns";
-import { fr } from "date-fns/locale";
+import { dateLocale } from '@/i18n/dateLocale';
 
 const PERMISSIONS = [
   { id: "hub_access", label: "Accès HUB patient", description: "Consulter les données du HUB santé via certificat eHealth" },
@@ -52,7 +52,7 @@ const ACTION_LABELS = {
 /** Date affichable, ou repli si la valeur est absente ou invalide (format() plante sinon). */
 const formatDate = (value, pattern) => {
   const date = value ? new Date(value) : null;
-  return date && isValid(date) ? format(date, pattern, { locale: fr }) : 'date inconnue';
+  return date && isValid(date) ? format(date, pattern, { locale: dateLocale }) : 'date inconnue';
 };
 
 export default function LiaisonMedecinSecretaire() {

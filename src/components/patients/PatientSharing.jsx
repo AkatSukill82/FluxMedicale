@@ -9,8 +9,9 @@ import { ask } from '@/components/ask';
 import { isPrivatePatient, keeperOf } from '@/lib/practice';
 import { plainError } from '@/lib/plainError';
 import { usePractice } from '../cabinet/usePractice';
+import { LOCALE } from '@/i18n/language';
 
-const day = (value) => new Date(value).toLocaleDateString('fr-BE');
+const day = (value) => new Date(value).toLocaleDateString(LOCALE);
 
 /** Choix du patient : son dossier est-il ouvert aux autres médecins du cabinet ? */
 export default function PatientSharing({ patient }) {

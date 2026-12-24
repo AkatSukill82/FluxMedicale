@@ -14,6 +14,7 @@ import { vitalLines } from '../measures/vitalLines';
 import { formatDate, toDate } from '../prescriptions/drugSafety';
 import { usePractice } from '../cabinet/usePractice';
 import { getDoctorLabel } from '../prescriptions/prescriptionService';
+import { atTime } from '@/i18n/dateLocale';
 
 function Field({ title, children }) {
   if (!children) return null;
@@ -55,7 +56,7 @@ export default function ConsultationDetail({ consultation, patientId, currentUse
           <div className="min-w-0 flex-1 basis-60">
             <h3 className="text-xl font-bold">{consultation.motif || 'Consultation'}</h3>
             <p className="text-muted-foreground">
-              {formatDate(consultation.date_consultation, "d MMMM yyyy 'à' HH:mm", 'Date inconnue')}, {getDoctorLabel(consultation.medecin_email, currentUser, nameOf)}
+              {formatDate(consultation.date_consultation, atTime('d MMMM yyyy'), 'Date inconnue')}, {getDoctorLabel(consultation.medecin_email, currentUser, nameOf)}
               {consultation.statut === 'Brouillon' && ', brouillon à compléter'}
             </p>
           </div>

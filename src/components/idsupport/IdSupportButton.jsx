@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { useIdSupport } from './useIdSupport';
 import { format } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { dateLocale } from '@/i18n/dateLocale';
 import IntegrationStatusBanner from '@/components/integrations/IntegrationStatusBanner';
 
 export default function IdSupportButton({ patient }) {
@@ -141,7 +141,7 @@ export default function IdSupportButton({ patient }) {
 
                 <div className="text-xs text-slate-500 mt-2">
                   {verificationResult.requestId && <>ID requête: {verificationResult.requestId}<br /></>}
-                  {format(new Date(verificationResult.timestamp), 'dd/MM/yyyy HH:mm:ss', { locale: fr })}
+                  {format(new Date(verificationResult.timestamp), 'dd/MM/yyyy HH:mm:ss', { locale: dateLocale })}
                 </div>
               </div>
             </div>

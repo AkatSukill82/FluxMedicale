@@ -1,5 +1,5 @@
 import './App.css'
-import { useEffect } from 'react'
+import { Suspense, useEffect } from 'react'
 import { appParams, takeReturnPath } from '@/lib/app-params'
 import { Toaster } from "@/components/ui/toaster"
 import { QueryClientProvider } from '@tanstack/react-query'
@@ -18,6 +18,8 @@ import MFAGate from '@/components/auth/MFAGate';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import AppLoader from '@/components/AppLoader';
 import AskDialog from '@/components/ask';
+import PageLoader from '@/components/PageLoader';
+import { preloadPages } from '@/lib/lazyPage';
 import EntryFrame from '@/components/auth/EntryFrame';
 import { Button } from '@/components/ui/button';
 
@@ -25,6 +27,11 @@ import { Button } from '@/components/ui/button';
 const { Pages, Layout, mainPage } = pagesConfig;
 const mainPageKey = mainPage ?? Object.keys(Pages)[0];
 const MainPage = mainPageKey ? Pages[mainPageKey] : <></>;
+
+// La page demandée se charge pendant que le compte est vérifié, pas après.
+const openingKey = window.location.pathname.split('/')[1];
+const OpeningPage = Pages[openingKey] || MainPage;
+OpeningPage.preload?.().catch(() => {});
 
 /**
  * Chaque route passe par RouteGuard. Le garde est placé à l'intérieur du Layout
@@ -38,7 +45,9 @@ const LayoutWrapper = ({ children, currentPageName }) => {
   const location = useLocation();
   const guarded = (
     <RouteGuard pageName={currentPageName}>
-      <ErrorBoundary resetKey={location.key}>{children}</ErrorBoundary>
+      <ErrorBoundary resetKey={location.key}>
+        <Suspense fallback={<PageLoader />}>{children}</Suspense>
+      </ErrorBoundary>
     </RouteGuard>
   );
   return Layout
@@ -72,6 +81,8 @@ const AuthenticatedApp = () => {
     const path = takeReturnPath();
     if (path) navigate(path, { replace: true });
   }, [isAuthenticated]);
+
+  useEffect(() => (isAuthenticated ? preloadPages(Object.values(Pages)) : undefined), [isAuthenticated]);
 
   // Show loading spinner while checking app public settings or auth
   if (isLoading || mustLogin) {

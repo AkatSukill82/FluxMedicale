@@ -7,7 +7,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { Send, Clock, CheckCircle, AlertTriangle } from 'lucide-react';
 import { format, differenceInDays } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { dateLocale } from '@/i18n/dateLocale';
 import { toast } from 'sonner';
 import { ask } from '@/components/ask';
 import { plainError } from '@/lib/plainError';
@@ -250,8 +250,8 @@ export default function PaymentReminderSystem() {
                     </p>
                     <p className="text-sm text-slate-600">
                       {reminder.sent_date 
-                        ? `Envoyée le ${formatDateSafe(reminder.sent_date, 'dd MMM yyyy HH:mm', { locale: fr })}`
-                        : `Préparée le ${formatDateSafe(reminder.scheduled_date, 'dd MMM yyyy', { locale: fr })}`
+                        ? `Envoyée le ${formatDateSafe(reminder.sent_date, 'dd MMM yyyy HH:mm', { locale: dateLocale })}`
+                        : `Préparée le ${formatDateSafe(reminder.scheduled_date, 'dd MMM yyyy', { locale: dateLocale })}`
                       }
                     </p>
                   </div>
@@ -297,7 +297,7 @@ export default function PaymentReminderSystem() {
                       <p className="text-sm text-slate-600">
                         {invoice.patient_name && `${invoice.patient_name} • `}
                         Reste dû: {formatCents(getBalance(invoice))} •
-                        Échéance: {formatDateSafe(getDueDate(invoice), 'dd MMM yyyy', { locale: fr })}
+                        Échéance: {formatDateSafe(getDueDate(invoice), 'dd MMM yyyy', { locale: dateLocale })}
                       </p>
                     </div>
                     {nextType ? (

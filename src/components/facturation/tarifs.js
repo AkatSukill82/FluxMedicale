@@ -11,6 +11,9 @@
  *    rembourse autant, et la différence reste au patient.
  */
 import { READ_ON, SOURCES, TARIFFS, VALID_UNTIL } from '../../data/tarifs/officiel.js';
+import { addPhrases } from '../../i18n/translate.js';
+
+addPhrases(Object.values(TARIFFS).map(({ fr, nl }) => [fr, nl]));
 
 /** Codes des autres médecins, une fois chargés : même forme que TARIFFS, avec `competences`. */
 let specialists = {};
@@ -22,6 +25,7 @@ export function addSpecialistRates({ TARIFFS: rows, GROUPS, SHARED, SOURCES: sou
   specialists = Object.fromEntries(Object.entries(rows).map(([code, [fr, nl, category, group, periods]]) => (
     [code, { fr, nl, category, periods, competences: GROUPS[group].split(' ') }]
   )));
+  addPhrases(Object.values(specialists).map(({ fr, nl }) => [fr, nl]));
   specialistSources = sources;
   shared = SHARED;
 }

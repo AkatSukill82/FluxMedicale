@@ -1,4 +1,6 @@
-const EUROS = new Intl.NumberFormat('fr-BE', { style: 'currency', currency: 'EUR' });
+import { LOCALE } from '../i18n/language.js';
+
+const EUROS = new Intl.NumberFormat(LOCALE, { style: 'currency', currency: 'EUR' });
 
 /** Montant en euros, écrit à la belge : 1 234,50 €. */
 // Le séparateur de milliers fin (U+202F) n'existe pas dans les polices des PDF.

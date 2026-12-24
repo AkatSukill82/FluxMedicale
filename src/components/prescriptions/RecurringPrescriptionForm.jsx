@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Calendar, RefreshCw, Info } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { addMonths, format } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { dateLocale } from '@/i18n/dateLocale';
 
 const FREQUENCY_OPTIONS = [
   { value: 'monthly', label: 'Mensuel', months: 1 },
@@ -180,7 +180,7 @@ export default function RecurringPrescriptionForm({
             <Info className="w-4 h-4 text-blue-600" />
             <AlertDescription className="text-sm text-blue-800">
               <div className="space-y-1">
-                <p><strong>Prochain renouvellement:</strong> {nextRenewalDate ? format(nextRenewalDate, 'dd MMMM yyyy', { locale: fr }) : '-'}</p>
+                <p><strong>Prochain renouvellement:</strong> {nextRenewalDate ? format(nextRenewalDate, 'dd MMMM yyyy', { locale: dateLocale }) : '-'}</p>
                 <p><strong>Durée totale:</strong> {maxRenewals ? `${totalDuration} mois (${maxRenewals} renouvellement${maxRenewals > 1 ? 's' : ''})` : 'sans limite fixée'}</p>
                 <p>Les renouvellements à venir s'affichent 14 jours avant l'échéance dans le dossier du patient. Chacun reste à valider par le médecin.</p>
               </div>

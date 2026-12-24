@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { format, parseISO } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { dateLocale } from '@/i18n/dateLocale';
 import { Download, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
@@ -20,12 +20,13 @@ import { writeXlsx } from '@/lib/xlsx';
 import { accountingPatients, accountingSheets, buildAccounting, doctorFinder, periodDays, PERIODS } from './accountingFile';
 import { downloadFile } from './exportUtils';
 import { getPatientName } from './invoiceRules';
+import { LOCALE } from '@/i18n/language';
 
 const EXCEL = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const EVERYONE = 'tous';
 const CHOICES = [[false, 'Sans les noms'], [true, 'Avec les noms']];
 
-const readDay = (day) => format(parseISO(day), 'd MMMM yyyy', { locale: fr });
+const readDay = (day) => format(parseISO(day), 'd MMMM yyyy', { locale: dateLocale });
 const isPeriod = ({ start, end }) => start >= '2000-01-01' && end <= '2100-01-01' && start <= end;
 
 /** Tout, ou rien : un fichier incomplet donnerait de faux totaux. */
@@ -120,7 +121,7 @@ export default function AccountingExport({ onClose }) {
   };
 
   const figures = accounting && [
-    ['Factures', accounting.totals.count.toLocaleString('fr-BE')],
+    ['Factures', accounting.totals.count.toLocaleString(LOCALE)],
     ['Facturé', formatCents(accounting.totals.billed)],
     ['Reçu', formatCents(accounting.totals.received)],
     ['Reste à recevoir', formatCents(accounting.totals.due)],

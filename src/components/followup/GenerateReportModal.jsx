@@ -12,7 +12,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Loader2, FileText, Download } from 'lucide-react';
 import { toast } from 'sonner';
 import { format, subMonths } from 'date-fns';
-import { jsPDF } from 'jspdf';
+import { jsPDF } from '@/lib/pdf';
 import { uploadPrivateFile } from '@/lib/privateFiles';
 import { plainError } from '@/lib/plainError';
 import { openPatientFile } from '../documents/fileAddress';

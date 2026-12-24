@@ -1,7 +1,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { format, isToday, isTomorrow, isYesterday } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { dateLocale } from '@/i18n/dateLocale';
 import { Check, ChevronDown, CircleHelp, CloudAlert, ExternalLink, Loader2, MessageSquarePlus, Minus, X } from 'lucide-react';
 import { useOnlineStatus } from '@/components/OfflineIndicator';
 import PageHeader from '@/components/PageHeader';
@@ -31,7 +31,7 @@ function dayOf(value) {
   if (isToday(date)) return 'aujourd\'hui';
   if (isYesterday(date)) return 'hier';
   if (isTomorrow(date)) return 'demain';
-  return format(date, 'EEEE d MMMM', { locale: fr });
+  return format(date, 'EEEE d MMMM', { locale: dateLocale });
 }
 const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 const nameOf = (id) => SERVICES.find((service) => service.id === id)?.name;

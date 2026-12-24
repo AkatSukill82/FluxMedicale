@@ -20,7 +20,7 @@ import {
   Printer,
   Download
 } from 'lucide-react';
-import { jsPDF } from 'jspdf';
+import { jsPDF } from '@/lib/pdf';
 import TemplatesPanel from '@/components/documents/TemplatesPanel';
 import ModelesConsultationPanel from '@/components/automation/ModelesConsultationPanel';
 import RapportsMedicauxPanel from '@/components/reports/RapportsMedicauxPanel';
@@ -33,6 +33,7 @@ import { CONTENTS } from '@/data/contents';
 import VERSIONS from '@/data/versions.json';
 import { statusSuffix } from '@/lib/integrationStatus';
 import { createPageUrl } from '@/utils';
+import { LOCALE } from '@/i18n/language';
 
 /** Raccourcis réellement gérés par l'application (palette et page Patients). */
 const SHORTCUTS = [
@@ -259,7 +260,7 @@ export default function DocumentationPage() {
         doc.setFontSize(8);
         doc.setTextColor(150, 150, 150);
         doc.text(
-          `FluxMed - Guide Utilisateur | Page ${i} / ${totalPages} | Généré le ${new Date().toLocaleDateString('fr-BE')}`,
+          `FluxMed - Guide Utilisateur | Page ${i} / ${totalPages} | Généré le ${new Date().toLocaleDateString(LOCALE)}`,
           pageWidth / 2,
           pageHeight - 10,
           { align: 'center' }

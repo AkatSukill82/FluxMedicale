@@ -103,7 +103,7 @@ export default function CabinetMembers({ cabinet }) {
 
           {leaving.length > 0 && (
             <p className="rounded-2xl bg-orange-100 px-4 py-2.5 text-orange-900">
-              {leaving.map((u) => u.full_name || u.email).join(', ')} n&apos;aur{leaving.length > 1 ? 'ont' : 'a'} plus accès au cabinet. Un médecin
+              {leaving.map((u) => u.full_name || u.email).join(', ')} {leaving.length > 1 ? "n'auront" : "n'aura"} plus accès au cabinet. Un médecin
               qui part peut encore relire ce qu&apos;il a écrit, sans le modifier.
             </p>
           )}

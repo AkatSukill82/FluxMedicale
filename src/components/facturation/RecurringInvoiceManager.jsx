@@ -10,7 +10,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { Plus, Play, Pause, Trash2, Calendar, RefreshCw, Pill } from 'lucide-react';
 import { format, addMonths, addWeeks, addYears, isValid } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { dateLocale } from '@/i18n/dateLocale';
 import { toast } from 'sonner';
 import { ask } from '@/components/ask';
 import { plainError } from '@/lib/plainError';
@@ -316,7 +316,7 @@ export default function RecurringInvoiceManager() {
                         <p className="font-medium flex items-center gap-1">
                           <Calendar className="w-4 h-4" />
                           {['ACTIVE', 'PAUSED'].includes(recurring.status)
-                            ? formatDateSafe(recurring.next_invoice_date, 'dd MMM yyyy', { locale: fr })
+                            ? formatDateSafe(recurring.next_invoice_date, 'dd MMM yyyy', { locale: dateLocale })
                             : '-'}
                         </p>
                       </div>

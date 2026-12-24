@@ -25,7 +25,7 @@ import {
   RefreshCw
 } from 'lucide-react';
 import { differenceInHours, format, formatDistanceToNow } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { dateLocale } from '@/i18n/dateLocale';
 import { toast } from 'sonner';
 import { ask } from '@/components/ask';
 import { plainError } from '@/lib/plainError';
@@ -361,7 +361,7 @@ export default function AutoBackupService({ user }) {
               </p>
               {lastBackupInfo && (
                 <p className="text-sm text-muted-foreground">
-                  {formatDistanceToNow(lastBackupDate, { addSuffix: true, locale: fr })}
+                  {formatDistanceToNow(lastBackupDate, { addSuffix: true, locale: dateLocale })}
                   {' • '}{lastBackupInfo.recordCount} enregistrements
                   {' • '}{(lastBackupInfo.size / 1024).toFixed(1)} Ko
                 </p>

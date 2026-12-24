@@ -1,3 +1,5 @@
+import { LOCALE } from '../../i18n/language.js';
+
 /**
  * Résultats de laboratoire : lecture des valeurs et évolution par analyse.
  *
@@ -46,7 +48,7 @@ export function flagOf(value, low, high) {
   return 'normal';
 }
 
-export const formatNumber = (value) => new Intl.NumberFormat('fr-BE', { maximumFractionDigits: 3 }).format(value);
+export const formatNumber = (value) => new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 3 }).format(value);
 
 export function describeRange({ reference_low: low, reference_high: high, reference_range: text } = {}) {
   if (low != null && high != null) return `${formatNumber(low)} à ${formatNumber(high)}`;

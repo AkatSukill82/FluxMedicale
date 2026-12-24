@@ -8,6 +8,8 @@ import { PROGRAMS, sameVaccine } from '../recalls/recalls.js';
 import { usageRefusal } from '../../lib/patientChoices.js';
 import { isMember, isPrivatePatient, keeperOf } from '../../lib/practice.js';
 import { DRUG_FAMILIES, drugKey, isDrug, isVaccine, problemFinder, VACCINES } from './vocabulary.js';
+import { LOCALE } from '../../i18n/language.js';
+import { joinPhrases } from '../../i18n/translate.js';
 
 /**
  * Analyse des patients : compter et retrouver ceux qui répondent à des critères choisis par
@@ -29,7 +31,6 @@ export const dayOf = (value) => {
   return isValid(date) ? iso(date) : '';
 };
 const showDay = (day) => (day ? format(parseISO(day), 'dd/MM/yyyy') : '');
-const plural = (count, one, many = `${one}s`) => (Math.abs(count) >= 2 ? many : one);
 
 // ─── Périodes ───
 
@@ -52,8 +53,8 @@ export function describePeriod(period, at) {
   switch (period?.when) {
     case 'last': {
       const { count, unit } = period;
-      const word = unit === 'years' ? plural(count, 'an') : 'mois';
-      return count === 1 ? `depuis 1 ${word}` : `depuis ${count} ${word}`;
+      if (unit === 'years') return count === 1 ? 'depuis 1 an' : `depuis ${count} ans`;
+      return count === 1 ? 'depuis 1 mois' : `depuis ${count} mois`;
     }
     case 'since': return `depuis le ${showDay(period.from)}`;
     case 'between': return `du ${showDay(period.from)} au ${showDay(period.to)}`;
@@ -117,13 +118,14 @@ function dated(records, read, period, at) {
   return { inside: past.filter(({ day }) => day >= from && day <= to), last: past[0] };
 }
 
+const withUnit = (value, unit) => [showNumber(value), unit].filter(Boolean).join(' ');
 const COMPARISONS = {
-  above: { label: 'au moins', test: (n, { value }) => n >= value },
-  below: { label: 'au plus', test: (n, { value }) => n <= value },
-  between: { label: 'entre', test: (n, { value, value2 }) => n >= value && n <= value2 },
+  above: { text: ({ value, unit }) => `au moins ${withUnit(value, unit)}`, test: (n, { value }) => n >= value },
+  below: { text: ({ value, unit }) => `au plus ${withUnit(value, unit)}`, test: (n, { value }) => n <= value },
+  between: { text: ({ value, value2, unit }) => `entre ${showNumber(value)} et ${withUnit(value2, unit)}`, test: (n, { value, value2 }) => n >= value && n <= value2 },
 };
-const comparisonText = ({ op, value, value2, unit }) => (COMPARISONS[op]
-  ? ` ${COMPARISONS[op].label} ${showNumber(value)}${op === 'between' ? ` et ${showNumber(value2)}` : ''}${unit ? ` ${unit}` : ''}` : '');
+/** « HbA1c au moins 7 % depuis 6 mois ». `done` : la valeur existe, quelle qu'elle soit. */
+const resultText = (c, at, done) => joinPhrases([c.name, c.op === 'abnormal' ? 'hors normes' : COMPARISONS[c.op]?.text(c) || done, describePeriod(c.period, at)].filter(Boolean), ' ');
 const isComparison = ({ op, value, value2 }) => !COMPARISONS[op] || (Number.isFinite(value) && (op !== 'between' || (Number.isFinite(value2) && value <= value2)));
 
 /** Une même analyse porte plusieurs noms selon le labo. */
@@ -169,6 +171,7 @@ function posedOnly(diagnosis) {
   }).join('\n');
 }
 const drugName = (drug) => (typeof drug === 'string' ? drug : drug.nom_produit || drug.name || '');
+const medicines = (n) => (n > 1 ? `${n} médicaments` : `${n} médicament`);
 const drugLabel = ({ family, text }) => (family === 'nom' ? text : DRUG_FAMILIES.find((f) => f.id === family)?.label);
 const nameOfVaccine = ({ vaccine, text }) => (vaccine === 'AUTRE' ? text : VACCINES.find((v) => v.id === vaccine)?.label);
 
@@ -281,10 +284,10 @@ export const CRITERIA = {
     label: 'Nombre de médicaments', reads: ['Prescription'], group: 'Santé',
     draft: { min: 5 },
     isValid: ({ min }) => Number.isInteger(min) && min > 0,
-    text: ({ min }) => `au moins ${min} ${plural(min, 'médicament')} en cours`, notText: ({ min }) => `moins de ${min} ${plural(min, 'médicament')} en cours`,
+    text: ({ min }) => `au moins ${medicines(min)} en cours`, notText: ({ min }) => `moins de ${medicines(min)} en cours`,
     test: ({ min }, patient, index, at) => {
       const drugs = currentDrugs(patient, index, at);
-      return { ok: drugs.length >= min, why: `${drugs.length} ${plural(drugs.length, 'médicament')}${drugs.length ? ` : ${drugs.map(drugName).join(', ')}` : ''}` };
+      return { ok: drugs.length >= min, why: medicines(drugs.length) + (drugs.length ? ` : ${drugs.map(drugName).join(', ')}` : '') };
     },
   },
   allergy: {
@@ -303,7 +306,7 @@ export const CRITERIA = {
     label: 'Résultat de labo', reads: ['LabResult'], isDated: true, group: 'Mesures',
     draft: { name: 'HbA1c', unit: '%', op: 'done', period: { when: 'last', count: 6, unit: 'months' } },
     isValid: (c) => !!c.name && isComparison(c) && isPeriod(c.period),
-    text: (c, at) => `${c.name}${c.op === 'abnormal' ? ' hors normes' : COMPARISONS[c.op] ? comparisonText(c) : ' faite'} ${describePeriod(c.period, at)}`,
+    text: (c, at) => resultText(c, at, 'faite'),
     notText: (c, at) => (c.op === 'done' ? `sans ${c.name} ${describePeriod(c.period, at)}` : `pas de ${CRITERIA.lab.text(c, at)}`),
     // « Au moins 7 % » porte sur la dernière valeur de la période, pas sur une ancienne.
     test: (c, patient, index, at) => {
@@ -320,7 +323,7 @@ export const CRITERIA = {
     label: 'Mesure (tension, poids, les vôtres)', reads: ['VitalSigns', 'GrowthMeasurement'], isDated: true, group: 'Mesures',
     draft: { key: baseKey('systolic'), name: BASE_MEASURES.find((m) => m.id === 'systolic').name, unit: 'mmHg', op: 'done', period: { when: 'last', count: 12, unit: 'months' } },
     isValid: (c) => !!c.key && isComparison(c) && isPeriod(c.period),
-    text: (c, at) => `${c.name}${COMPARISONS[c.op] ? comparisonText(c) : ' mesuré(e)'} ${describePeriod(c.period, at)}`,
+    text: (c, at) => resultText(c, at, 'mesuré(e)'),
     notText: (c, at) => (c.op === 'done' ? `sans mesure « ${c.name} » ${describePeriod(c.period, at)}` : `pas de ${CRITERIA.measure.text(c, at)}`),
     test: (c, patient, index, at) => {
       const { inside: [found], last } = dated(index.measuresOf(patient).filter((v) => v.key === c.key && v.number !== undefined), (v) => v.date, c.period, at);
@@ -382,7 +385,7 @@ export function describe(criterion, at = iso(new Date())) {
   const text = criterion.not ? (kind.notText || ((c) => `pas ${kind.text(c, at)}`))(criterion, at) : kind.text(criterion, at);
   return text.replace(/\s+/g, ' ').trim();
 }
-export const describeLines = (lines, at) => lines.map((line) => line.map((c) => describe(c, at)).join(' ou ')).join(', et ');
+export const describeLines = (lines, at) => joinPhrases(lines.map((line) => joinPhrases(line.map((c) => describe(c, at)), ' ou ')), ', et ');
 /** Majuscule de début de phrase, sans toucher au reste (« HbA1c »). */
 export const sentence = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -507,7 +510,7 @@ export function split({ population, yes }, by, at = iso(new Date())) {
 }
 
 export const percent = (count, total) => (total ? Math.round((count / total) * 1000) / 10 : 0);
-export const showPercent = (count, total) => `${percent(count, total).toLocaleString('fr-BE')} %`;
+export const showPercent = (count, total) => `${percent(count, total).toLocaleString(LOCALE)} %`;
 
 /** Analyses de labo et mesures présentes dans les dossiers, à proposer dans les listes. */
 export const labChoices = (reports = []) => {

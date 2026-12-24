@@ -24,7 +24,7 @@ import {
   Undo2,
   Loader2
 } from 'lucide-react';
-import { fr } from 'date-fns/locale';
+import { dateLocale } from '@/i18n/dateLocale';
 import { toast } from 'sonner';
 import { ask } from '@/components/ask';
 import { plainError } from '@/lib/plainError';
@@ -281,7 +281,7 @@ export default function InvoiceDetailsModal({ invoice, patient, isOpen, onClose 
                     <Calendar className="w-4 h-4 text-slate-500" />
                     <span className="text-slate-600">Date:</span>
                     <span className="font-semibold">
-                      {formatDateSafe(invoice.invoice_date, 'dd MMMM yyyy', { locale: fr })}
+                      {formatDateSafe(invoice.invoice_date, 'dd MMMM yyyy', { locale: dateLocale })}
                     </span>
                   </div>
                   <div className="flex items-center gap-2 text-sm">

@@ -1,5 +1,6 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
+import { startLanguage } from '@/i18n/start'
 import { isEntryPage } from '@/connexion/paths'
 import { appParams, frameContext } from '@/lib/app-params'
 import { sitePageOf } from '@/site/paths'
@@ -16,7 +17,8 @@ const onSite = window.location.pathname === '/'
   ? !appParams.token && frameContext !== 'editeur'
   : Boolean(sitePageOf(window.location.pathname));
 
-const loadRoot = () => {
+const loadRoot = async () => {
+  await startLanguage();
   if (onSite) return import('@/site/Site');
   return isEntryPage(window.location.pathname) ? import('@/connexion/Connexion') : import('@/App');
 };

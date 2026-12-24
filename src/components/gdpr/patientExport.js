@@ -7,6 +7,7 @@ import { getPatientNISS } from '@/components/prescriptions/prescriptionService';
 import { isPrivatePatient } from '@/lib/practice';
 import { showNumber } from '@/components/measures/measures';
 import { relationLabel } from '@/components/patients/family';
+import { LOCALE } from '@/i18n/language';
 
 const medicines = (list, name, duration) => (list || [])
   .map((m) => [m[name], m.posologie, m[duration] && `pendant ${m[duration]}`].filter(Boolean).join(', '))
@@ -89,7 +90,7 @@ const SECTIONS = [
   { entity: 'PatientDocument', label: 'Documents reçus', date: 'document_date', list: true, name: (r) => r.title || r.file_name, type: (r) => r.document_type },
   { entity: 'SecureDocument', label: 'Fichiers privés', date: 'document_date', list: true, name: (r) => r.file_name, type: (r) => r.document_type },
   { entity: 'RendezVous', label: 'Rendez-vous', date: 'date', rows: (r) => [
-    ['Heure', r.heure_debut], ['Arrivée', r.arrive_a && new Date(r.arrive_a).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' })], ['Médecin', r.medecin_assigne], ['Type', r.type_consultation], ['Motif', r.motif], ['Notes', r.notes_rdv], ['État', r.statut],
+    ['Heure', r.heure_debut], ['Arrivée', r.arrive_a && new Date(r.arrive_a).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' })], ['Médecin', r.medecin_assigne], ['Type', r.type_consultation], ['Motif', r.motif], ['Notes', r.notes_rdv], ['État', r.statut],
   ] },
   { entity: 'PatientCommunication', label: 'Messages au patient', date: 'sent_at', rows: (r) => [
     ['Objet', r.subject], ['Contenu', r.content], ['État', r.status],
@@ -220,7 +221,7 @@ const identityHtml = (patient, name) => {
 
 /** Corps HTML de la version imprimable ; chaque valeur est échappée. */
 export const toHtml = (data, name) => [
-  paragraphs([`Imprimé le ${new Date().toLocaleString('fr-BE')}`, ...exportWarnings(data)]),
+  paragraphs([`Imprimé le ${new Date().toLocaleString(LOCALE)}`, ...exportWarnings(data)]),
   '<h2>Identité</h2>',
   identityHtml(data.patient, name),
   ...data.sections.map(sectionHtml),

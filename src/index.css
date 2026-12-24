@@ -199,6 +199,11 @@ input[type='checkbox'], input[type='radio'] {
 .fiches > thead > tr > th:not(:has(button, input, [role='checkbox'])) { display: none; }
 .fiches > thead > tr > th:has(input, [role='checkbox']) { display: flex; align-items: center; gap: 0.5rem; }
 .fiches > thead > tr > th:has(input, [role='checkbox'])::after { content: 'Tout sélectionner'; }
+:lang(nl) > .fiches > thead > tr > th:has(input, [role='checkbox'])::after { content: 'Alles selecteren'; }
+
+/* Attente d'une page : rien pendant un instant, pour ne pas clignoter quand la page est presque là. */
+.page-loader { animation: page-loader 150ms ease-out 250ms backwards; }
+@keyframes page-loader { from { opacity: 0; } }
 
 /* Fond derrière le grand panneau : bleu gris qui glisse vers le lilas. Fixe et sans flou, léger pour une tablette. */
 .fond-app {

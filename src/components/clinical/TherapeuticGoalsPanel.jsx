@@ -34,7 +34,7 @@ import {
   Activity
 } from 'lucide-react';
 import { format } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { dateLocale } from '@/i18n/dateLocale';
 import { toast } from 'sonner';
 import { plainError } from '@/lib/plainError';
 import { usePermissions, PERMISSIONS } from '../auth/RBACGuard';
@@ -271,7 +271,7 @@ export default function TherapeuticGoalsPanel({ patient }) {
                   <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
                     <span>
                       {goal.last_measured_date 
-                        ? `Dernière mesure: ${format(new Date(goal.last_measured_date), 'dd MMM yyyy', { locale: fr })}`
+                        ? `Dernière mesure: ${format(new Date(goal.last_measured_date), 'dd MMM yyyy', { locale: dateLocale })}`
                         : 'Aucune mesure'
                       }
                     </span>

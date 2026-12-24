@@ -1,4 +1,4 @@
-import { jsPDF } from 'jspdf';
+import { jsPDF } from '@/lib/pdf';
 import { format, parseISO } from 'date-fns';
 import { CERTIFICATE_LABELS } from './consultationPayload';
 
@@ -7,13 +7,11 @@ export { CERTIFICATE_LABELS };
 const day = (value) => format(parseISO(value), 'dd/MM/yyyy');
 
 /** « ce jour », ou la date de la visite quand le certificat est établi plus tard. */
-const examDay = (examDate, today, on) => (
-  !examDate || examDate === format(new Date(), 'yyyy-MM-dd') ? today : `${on} ${day(examDate)}`
-);
+const isToday = (examDate) => !examDate || examDate === format(new Date(), 'yyyy-MM-dd');
 
 /** Constat du certificat. Le diagnostic n'y figure jamais (secret médical). */
 export function certificateStatement(type, { startDate, endDate, examDate } = {}) {
-  const exam = `À l'examen ${examDay(examDate, 'de ce jour', 'du')}`;
+  const exam = isToday(examDate) ? "À l'examen de ce jour" : `À l'examen du ${day(examDate)}`;
   switch (type) {
     case 'arret_travail':
       return `Son état de santé justifie une incapacité de travail du ${day(startDate)} au ${day(endDate)} inclus.`;
@@ -63,7 +61,7 @@ export function writeCertificate(doc, { type, startDate, endDate, examDate, note
 
   const today = format(new Date(), 'dd/MM/yyyy');
   const born = birthDate ? `, né(e) le ${day(birthDate.slice(0, 10))}` : '';
-  write(`Je soussigné(e), ${doctor?.full_name || 'médecin'}, certifie avoir examiné ${examDay(examDate, 'ce jour', 'le')} ${patientName}${born}.`);
+  write(`Je soussigné(e), ${doctor?.full_name || 'médecin'}, certifie avoir examiné ${isToday(examDate) ? 'ce jour' : `le ${day(examDate)}`} ${patientName}${born}.`);
   y += 4;
   write(certificateStatement(type, { startDate, endDate, examDate }));
   y += 4;

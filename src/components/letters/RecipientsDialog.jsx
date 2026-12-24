@@ -11,11 +11,12 @@ import { useAnalysisData, useMyAnalyses } from '../analysis/useAnalysisData';
 import { matchesPatient } from '../patients/patientMatch';
 import { byName, patientFullName, valueOf } from './macros';
 import { GROUPS, groupOf, writable } from './recipients';
+import { LOCALE } from '@/i18n/language';
 
 const RESULTS = 6;
 const ROWS = 100;
 const birth = (patient) => patient.birthDate?.split('-').reverse().join('/') || '';
-const count = (n) => `${n.toLocaleString('fr-BE')} ${n > 1 ? 'patients' : 'patient'}`;
+const count = (n) => `${n.toLocaleString(LOCALE)} ${n > 1 ? 'patients' : 'patient'}`;
 const VACCINES = MODELS.find(({ group }) => group === 'Vaccins')?.list || [];
 
 /** Patients d'une analyse. Quand elle a deux réponses, on choisit à qui écrire. */

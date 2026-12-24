@@ -6,11 +6,13 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { createPageUrl } from '@/utils';
+import { lazyPage, OnDemand } from '@/lib/lazyPage';
 import { plainError } from '@/lib/plainError';
 import { getPatientDisplayName } from '../agenda/agendaUtils';
-import DuplicateResolutionDialog from './DuplicateResolutionDialog';
 import { setAutoReadStatus, useAutoReadStatus, waitForCard } from './eidHelper';
 import { createPatientFromCard, openPatientFromCard } from './openPatientFromCard';
+
+const DuplicateResolutionDialog = lazyPage(() => import('./DuplicateResolutionDialog'));
 
 const RETRY_MS = 10000;
 const SOURCE = "dès l'insertion";
@@ -151,7 +153,8 @@ export default function CardWatcher() {
       </Dialog>
 
       {duplicates && (
-        <DuplicateResolutionDialog
+        <OnDemand
+          panel={DuplicateResolutionDialog}
           isOpen
           onCancel={() => setDuplicates(null)}
           duplicates={duplicates.patients}

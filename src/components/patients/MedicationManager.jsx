@@ -50,7 +50,7 @@ import {
 import { toast } from 'sonner';
 import { plainError } from '@/lib/plainError';
 import { format, isValid } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { dateLocale } from '@/i18n/dateLocale';
 import { cn } from '@/lib/utils';
 import DrugInteractionChecker from '../clinical/DrugInteractionChecker';
 import { getDrugName, toDrugList } from '../prescriptions/drugSafety';
@@ -330,7 +330,7 @@ export default function MedicationManager({ patient }) {
   const formatDate = (dateStr) => {
     if (!dateStr) return null;
     const date = new Date(dateStr);
-    return isValid(date) ? format(date, 'dd/MM/yyyy', { locale: fr }) : null;
+    return isValid(date) ? format(date, 'dd/MM/yyyy', { locale: dateLocale }) : null;
   };
 
   return (

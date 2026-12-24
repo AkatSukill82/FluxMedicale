@@ -9,6 +9,7 @@ import { resetJob, startImport } from './importJob';
 import { buildPlan, classify } from './matching.js';
 import { addIgnored } from './parse/values.js';
 import { LongList, Notice, PatientLink, personText, plural } from './importUi';
+import { LOCALE } from '@/i18n/language';
 
 const CHOICES = { create: 'Créer un dossier', complete: 'C\'est ce patient : compléter', skip: 'Laisser de côté' };
 
@@ -65,7 +66,7 @@ export default function ImportPreview({ job, queryClient }) {
         {figures.map(([label, value]) => (
           <div key={label} className="rounded-2xl bg-secondary px-4 py-3">
             <dt className="text-sm text-muted-foreground">{label}</dt>
-            <dd className="text-2xl font-semibold tabular-nums">{value.toLocaleString('fr-BE')}</dd>
+            <dd className="text-2xl font-semibold tabular-nums">{value.toLocaleString(LOCALE)}</dd>
           </div>
         ))}
       </dl>
@@ -116,7 +117,7 @@ export default function ImportPreview({ job, queryClient }) {
             <h3 className="font-medium">Ce qui ne le sera pas</h3>
             <ul className="space-y-1 text-sm">
               <li>Consentements et refus de partage : ils restent à demander à chaque patient</li>
-              {ignored.map((entry) => <li key={`${entry.label}${entry.reason}`}>{entry.label} ({entry.count.toLocaleString('fr-BE')}) : {entry.reason}</li>)}
+              {ignored.map((entry) => <li key={`${entry.label}${entry.reason}`}>{entry.label} ({entry.count.toLocaleString(LOCALE)}) : {entry.reason}</li>)}
               {elements('duplicates') > 0 && <li>{plural(elements('duplicates'), 'élément répété', 'éléments répétés')} dans le fichier</li>}
             </ul>
           </section>

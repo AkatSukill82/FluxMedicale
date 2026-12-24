@@ -48,7 +48,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { dateLocale } from '@/i18n/dateLocale';
 import { cn } from '@/lib/utils';
 import { recordAudit } from '@/lib/auditLog';
 import { uploadPrivateFile } from '@/lib/privateFiles';
@@ -238,7 +238,7 @@ export default function EHealthDocumentSender({ patient }) {
                   <div>
                     <p className="font-medium">{doc.subject}</p>
                     <p className="text-xs text-muted-foreground">
-                      À : {nomDestinataire(doc.recipient)} • {doc.received_date && format(new Date(doc.received_date), 'dd/MM/yyyy', { locale: fr })}
+                      À : {nomDestinataire(doc.recipient)} • {doc.received_date && format(new Date(doc.received_date), 'dd/MM/yyyy', { locale: dateLocale })}
                     </p>
                   </div>
                   <Badge variant="outline" className={simulation ? 'text-orange-700' : 'text-green-600'}>

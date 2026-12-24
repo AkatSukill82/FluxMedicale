@@ -26,7 +26,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { atTime, dateLocale } from '@/i18n/dateLocale';
 import { nissValidator } from '../eid/nissValidator';
 import { recordAudit } from '@/lib/auditLog';
 import { isSimulated } from '@/lib/integrationStatus';
@@ -260,7 +260,7 @@ export default function ConsultRNPanel({ patient, onUpdatePatient }) {
               </div>
 
               <p className="text-xs text-muted-foreground">
-                Consulté le {format(new Date(rnData.date_consultation), 'dd/MM/yyyy à HH:mm', { locale: fr })}
+                Consulté le {format(new Date(rnData.date_consultation), atTime('dd/MM/yyyy'), { locale: dateLocale })}
               </p>
             </div>
           )}

@@ -4,7 +4,6 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ChevronRight, Loader2, WifiOff } from 'lucide-react';
 import { format } from 'date-fns';
-import { fr, enUS, nl } from 'date-fns/locale';
 import { useI18n } from '../../i18n/i18nContext';
 import ConsultationDetail from '../ConsultationDetail';
 import MedicalSummary from '../MedicalSummary';
@@ -13,6 +12,7 @@ import { usePractice } from '../../cabinet/usePractice';
 import { getDoctorLabel } from '../../prescriptions/prescriptionService';
 import { useOfflineConsultations } from '../../offline/useOfflineData';
 import { base44 } from '@/api/base44Client';
+import { dateLocale } from '@/i18n/dateLocale';
 
 const RECENT = 6;
 
@@ -26,9 +26,8 @@ const RECENT = 6;
  * @param {(consultation: object) => void} [onResume]  absent si l'utilisateur ne peut pas consulter
  */
 export default function ConsultationTab({ patient, safetyData, currentUser, onOpenHistory, onOpenLab, onResume }) {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const { nameOf } = usePractice();
-  const dateLocale = locale === 'nl' ? nl : locale === 'en' ? enUS : fr;
   const [selectedConsultation, setSelectedConsultation] = useState(null);
   const [showAll, setShowAll] = useState(false);
 

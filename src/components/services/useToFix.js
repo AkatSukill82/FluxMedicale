@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { format, startOfDay, subDays } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { dateLocale } from '@/i18n/dateLocale';
 import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
@@ -102,7 +102,7 @@ export function useToFix() {
     ...drafts.slice(0, MAX_DRAFTS).map((draft) => ({
       id: draft.id,
       title: `Consultation de ${patientName(draft.patient)} pas terminée`,
-      detail: `Commencée le ${format(new Date(draft.date_consultation), 'd MMMM', { locale: fr })}. Votre texte est gardé.`,
+      detail: `Commencée le ${format(new Date(draft.date_consultation), 'd MMMM', { locale: dateLocale })}. Votre texte est gardé.`,
       action: 'Reprendre', to: createPageUrl(`Patients?patient=${draft.patient_id}&action=consultation&reprise=${draft.id}`),
     })),
     drafts.length > MAX_DRAFTS && {

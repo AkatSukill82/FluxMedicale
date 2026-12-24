@@ -45,7 +45,7 @@ import {
   discardAction
 } from './OfflineService';
 import { format } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { dateLocale } from '@/i18n/dateLocale';
 import { toast } from 'sonner';
 import { ask } from '@/components/ask';
 
@@ -223,7 +223,7 @@ export default function OfflineModePanel({ isOpen, onClose }) {
                   <div key={action.id} className="p-3 bg-white border border-red-100 rounded-lg text-sm space-y-2">
                     <p className="font-medium text-slate-800">
                       {action.entity === 'Prescription' ? 'Prescription' : action.entity === 'Patient' ? 'Fiche patient' : 'Consultation'}
-                      {action.timestamp && ` du ${format(new Date(action.timestamp), 'd MMM HH:mm', { locale: fr })}`}
+                      {action.timestamp && ` du ${format(new Date(action.timestamp), 'd MMM HH:mm', { locale: dateLocale })}`}
                     </p>
                     <p className="text-xs text-red-700 break-words">{action.lastError || 'Erreur inconnue'}</p>
                     <div className="flex gap-2">
@@ -388,7 +388,7 @@ export default function OfflineModePanel({ isOpen, onClose }) {
                   </div>
                   {lastSyncDate && (
                     <span className="text-xs text-slate-400">
-                      Sync: {format(new Date(lastSyncDate), "d MMM HH:mm", { locale: fr })}
+                      Sync: {format(new Date(lastSyncDate), "d MMM HH:mm", { locale: dateLocale })}
                     </span>
                   )}
                 </div>

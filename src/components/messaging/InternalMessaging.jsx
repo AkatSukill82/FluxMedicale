@@ -31,7 +31,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { format, formatDistanceToNow } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { dateLocale } from '@/i18n/dateLocale';
 import { toast } from 'sonner';
 import NewThreadDialog from './NewThreadDialog';
 import { handleError } from '../utils/ErrorHandler';
@@ -361,7 +361,7 @@ export default function InternalMessaging({ patientContext = null }) {
                         <p className="text-xs text-slate-400 mt-1">
                           {formatDistanceToNow(dateValide(thread.last_message_at), { 
                             addSuffix: true, 
-                            locale: fr 
+                            locale: dateLocale 
                           })}
                         </p>
                       )}

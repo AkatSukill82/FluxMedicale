@@ -3,17 +3,18 @@ import { Link } from 'react-router-dom';
 import { BellPlus, ChevronRight, Mail } from 'lucide-react';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { differenceInYears, format, parseISO } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { dateLocale } from '@/i18n/dateLocale';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { createPageUrl } from '@/utils';
 import { getPatientFullName } from '../prescriptions/prescriptionService';
 import { canShowTrend, CRITERIA, percent, showPercent, split, SPLITS, trendOf } from './criteria';
+import { LOCALE } from '@/i18n/language';
 
 /** Une courte liste d'abord : les graphiques restent à portée. */
 const FIRST = 10;
 const PAGE = 50;
-const plural = (count, one, many = `${one}s`) => `${count.toLocaleString('fr-BE')} ${count > 1 ? many : one}`;
+const plural = (count, one, many) => `${count.toLocaleString(LOCALE)} ${count > 1 ? many : one}`;
 
 function Tabs({ label, options, value, onChange }) {
   return (
@@ -73,7 +74,7 @@ function Breakdown({ result, at }) {
   );
 }
 
-const month = (day) => format(parseISO(day), 'MMM yy', { locale: fr });
+const month = (day) => format(parseISO(day), 'MMM yy', { locale: dateLocale });
 
 function MonthDetail({ active, payload }) {
   const point = active && payload?.[0]?.payload;
@@ -91,7 +92,7 @@ function Trend({ analysis, result, index, at }) {
   return (
     <section className="space-y-2">
       <h3 className="text-lg font-semibold">Évolution sur 12 mois</h3>
-      <p className="text-sm text-muted-foreground">Les mêmes {plural(result.population.length, 'patient')} qu&apos;aujourd&apos;hui, à la fin de chaque mois.</p>
+      <p className="text-sm text-muted-foreground">Les mêmes {plural(result.population.length, 'patient', 'patients')} qu&apos;aujourd&apos;hui, à la fin de chaque mois.</p>
       <div className="h-56" role="img" aria-label={`Évolution : de ${data[0].share} % à ${data.at(-1).share} % en 12 mois.`}>
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={data} margin={{ top: 12, right: 20, bottom: 0, left: 0 }}>
@@ -159,11 +160,11 @@ export default function AnalysisResult({ analysis, result, index, at, isRefreshi
   const withoutValue = analysis.indicator.flat().some(HAS_THRESHOLD) ? no.filter((x) => x.missing).length : 0;
   const uncounted = [
     left.inactive && plural(left.inactive, 'patient inactif', 'patients inactifs'),
-    left.objection && `${plural(left.objection, 'patient')} qui ${left.objection > 1 ? 'refusent' : 'refuse'} cet usage ou dont le dossier est limité`,
-    left.exempt && `${plural(left.exempt, 'patient')} « non ${left.exempt > 1 ? 'concernés' : 'concerné'} » par ce dépistage`,
-    left.noDoctor && `${plural(left.noDoctor, 'dossier')} qu'aucun médecin n'a ${left.noDoctor > 1 ? 'créés' : 'créé'} (voir « Tout le cabinet »)`,
-    isAdmin && left.elsewhere && `${plural(left.elsewhere, 'patient')} hors de votre cabinet`,
-    left.unknownAge && `${plural(left.unknownAge, 'patient')} sans date de naissance`,
+    left.objection && `${plural(left.objection, 'patient', 'patients')} qui ${left.objection > 1 ? 'refusent' : 'refuse'} cet usage ou dont le dossier est limité`,
+    left.exempt && `${plural(left.exempt, 'patient', 'patients')} « non ${left.exempt > 1 ? 'concernés' : 'concerné'} » par ce dépistage`,
+    left.noDoctor && `${plural(left.noDoctor, 'dossier', 'dossiers')} qu'aucun médecin n'a ${left.noDoctor > 1 ? 'créés' : 'créé'} (voir « Tout le cabinet »)`,
+    isAdmin && left.elsewhere && `${plural(left.elsewhere, 'patient', 'patients')} hors de votre cabinet`,
+    left.unknownAge && `${plural(left.unknownAge, 'patient', 'patients')} sans date de naissance`,
   ].filter(Boolean);
   const readsVaccines = [...analysis.population, ...analysis.indicator].flat().some((c) => CRITERIA[c.type]?.reads.includes('Vaccination'));
 
@@ -174,13 +175,13 @@ export default function AnalysisResult({ analysis, result, index, at, isRefreshi
           <>
             <p className="tabular flex flex-wrap items-baseline gap-x-4 gap-y-1">
               <span className="text-5xl font-extrabold leading-none tracking-tight">{total ? showPercent(yes.length, total) : '0'}</span>
-              <span className="text-lg">{yes.length.toLocaleString('fr-BE')} sur {plural(total, 'patient')}</span>
+              <span className="text-lg">{yes.length.toLocaleString(LOCALE)} sur {plural(total, 'patient', 'patients')}</span>
             </p>
             <Meter share={percent(yes.length, total)} className="h-3" />
           </>
-        ) : <p className="tabular text-5xl font-extrabold leading-none tracking-tight">{total.toLocaleString('fr-BE')} <span className="text-lg font-normal tracking-normal">{total > 1 ? 'patients' : 'patient'}</span></p>}
+        ) : <p className="tabular text-5xl font-extrabold leading-none tracking-tight">{total.toLocaleString(LOCALE)} <span className="text-lg font-normal tracking-normal">{total > 1 ? 'patients' : 'patient'}</span></p>}
         <p className="max-w-[75ch] text-pretty text-sm text-muted-foreground">
-          {withoutValue > 0 && `${plural(withoutValue, 'patient')} sans valeur sur cette période ${withoutValue > 1 ? 'sont comptés' : 'est compté'} dans « Non ». `}
+          {withoutValue > 0 && `${plural(withoutValue, 'patient', 'patients')} sans valeur sur cette période ${withoutValue > 1 ? 'sont comptés' : 'est compté'} dans « Non ». `}
           {uncounted.length > 0 && `Non comptés : ${uncounted.join(', ')}. `}
           {left.objection > 0 && 'Pour un soin urgent, vérifiez aussi leur dossier. '}
           Seul ce qui est encodé dans FluxMed est compté.{readsVaccines && ' Un vaccin fait en pharmacie n\'y est que si vous l\'avez noté.'}

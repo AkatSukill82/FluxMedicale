@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { jsPDF } from 'jspdf';
+import { jsPDF } from '@/lib/pdf';
 import { Link } from 'react-router-dom';
 import { CalendarPlus, CheckCircle, FileText, Loader2, Printer, Receipt, Wallet } from 'lucide-react';
 import { toast } from 'sonner';

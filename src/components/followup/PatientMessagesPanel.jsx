@@ -20,7 +20,7 @@ import {
   Search
 } from 'lucide-react';
 import { format } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { atTime, dateLocale } from '@/i18n/dateLocale';
 import { toast } from 'sonner';
 
 const CATEGORIES = [
@@ -36,7 +36,7 @@ const getCategory = (value) => CATEGORIES.find(c => c.value === value) || CATEGO
 
 const formatDate = (value, pattern) => {
   const date = value ? new Date(value) : null;
-  return date && !isNaN(date.getTime()) ? format(date, pattern, { locale: fr }) : '';
+  return date && !isNaN(date.getTime()) ? format(date, pattern, { locale: dateLocale }) : '';
 };
 
 const getPatientName = (patient) => {
@@ -179,7 +179,7 @@ export default function PatientMessagesPanel({ patientId, patientName = '', canE
                     <CardTitle className="text-base">{selectedMessage.subject || 'Sans sujet'}</CardTitle>
                     <p className="text-sm text-muted-foreground mt-1">
                       {selectedMessage.sender_type === 'patient' ? (selectedMessage.patient_name || patientName || 'Patient') : (selectedMessage.sender_name || 'Médecin')} • {' '}
-                      {formatDate(selectedMessage.created_date, "dd MMMM yyyy 'à' HH:mm")}
+                      {formatDate(selectedMessage.created_date, atTime('dd MMMM yyyy'))}
                     </p>
                   </div>
                   {selectedMessage.read && (

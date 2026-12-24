@@ -7,7 +7,6 @@ import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { FileText, Pill, Activity, Calendar, CreditCard, Filter, X, Edit } from 'lucide-react';
 import { format, isSameDay, parseISO } from 'date-fns';
-import { fr, enUS, nl } from 'date-fns/locale';
 import { useI18n } from '../i18n/i18nContext';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useLocation } from 'react-router-dom';
@@ -21,6 +20,7 @@ import { usePractice } from '../cabinet/usePractice';
 import { getDoctorLabel } from '../prescriptions/prescriptionService';
 import { formatCents, invoiceTypeLabel } from '../facturation/invoiceUtils';
 import { vitalLines } from '../measures/vitalLines';
+import { dateLocale } from '@/i18n/dateLocale';
 
 // Formate une date en tolérant les valeurs absentes ou invalides
 const safeFormat = (value, pattern, options) => {
@@ -54,8 +54,7 @@ const PRESCRIPTION_STATUS = {
 
 export default function MedicalHistory({ patient, onOpenConsultations }) {
   const { nameOf } = usePractice();
-  const { t, locale } = useI18n();
-  const dateLocale = locale === 'nl' ? nl : locale === 'en' ? enUS : fr;
+  const { t } = useI18n();
   const location = useLocation();
   const urlParams = new URLSearchParams(location.search);
   // Ignorer un ?date= invalide : parseISO + format lèverait une RangeError

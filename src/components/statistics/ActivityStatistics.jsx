@@ -35,7 +35,7 @@ import {
   Loader2
 } from 'lucide-react';
 import { format, subMonths, startOfMonth, endOfMonth, startOfDay, endOfDay, isValid, eachMonthOfInterval } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { dateLocale } from '@/i18n/dateLocale';
 import ClinicalStatistics from './ClinicalStatistics';
 import AnalysesMedicales from './AnalysesMedicales';
 import { usePermissions, PERMISSIONS } from '../auth/RBACGuard';
@@ -136,7 +136,7 @@ export default function ActivityStatistics() {
   }, {});
 
   const trendChartData = eachMonthOfInterval({ start: debutPeriode, end: finPeriode }).map(mois => ({
-    name: format(mois, 'MMM yyyy', { locale: fr }),
+    name: format(mois, 'MMM yyyy', { locale: dateLocale }),
     consultations: consultationsByMonth[format(mois, 'yyyy-MM')] || 0
   }));
 
@@ -283,7 +283,7 @@ export default function ActivityStatistics() {
                     defaultMonth={dateRange.start}
                     disabled={{ after: dateRange.end }}
                     onSelect={(date) => date && setDateRange({ ...dateRange, start: date })}
-                    locale={fr}
+                    locale={dateLocale}
                   />
                 </PopoverContent>
               </Popover>
@@ -304,7 +304,7 @@ export default function ActivityStatistics() {
                     defaultMonth={dateRange.end}
                     disabled={{ before: dateRange.start }}
                     onSelect={(date) => date && setDateRange({ ...dateRange, end: date })}
-                    locale={fr}
+                    locale={dateLocale}
                   />
                 </PopoverContent>
               </Popover>

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { format, parseISO } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { dateLocale } from '@/i18n/dateLocale';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import EditableLine, { AddLine } from './EditableLine';
@@ -22,7 +22,7 @@ export default function VersionList({ versions, ...editing }) {
           <li key={number} className="grid gap-x-6 gap-y-3 py-6 first:pt-0 md:grid-cols-[8.5rem_minmax(0,1fr)]">
             <div className={cn(isEditing && 'md:pt-1.5')}>
               <p className="tabular text-xl font-bold leading-7">{number}</p>
-              <time dateTime={date} className="text-sm text-muted-foreground">{format(parseISO(date), 'd MMMM yyyy', { locale: fr })}</time>
+              <time dateTime={date} className="text-sm text-muted-foreground">{format(parseISO(date), 'd MMMM yyyy', { locale: dateLocale })}</time>
             </div>
             <div className="min-w-0 space-y-3">
               <h2 className="flex text-lg font-semibold leading-7">

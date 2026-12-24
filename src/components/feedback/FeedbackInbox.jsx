@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { format } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { dateLocale } from '@/i18n/dateLocale';
 import { Ellipsis, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
@@ -19,7 +19,7 @@ import { errorText, isOpen, PRIORITIES, progressOf, updateFeedback } from './fee
 
 const PRIORITY_STYLES = { 1: 'bg-red-100 text-red-900', 2: 'bg-orange-100 text-orange-900', 3: 'bg-secondary' };
 const KIND_LABELS = { probleme: 'Problème', idee: 'Idée', panne: 'Panne notée par l\'app' };
-const dateTime = (value) => format(new Date(value), 'd MMM, HH:mm', { locale: fr });
+const dateTime = (value) => format(new Date(value), 'd MMM, HH:mm', { locale: dateLocale });
 const IMPACT_LABELS = { bloque: 'bloquant', gene: 'gênant', detail: 'un détail' };
 
 const ANSWERS = {

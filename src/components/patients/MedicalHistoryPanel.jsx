@@ -24,7 +24,7 @@ import {
   Activity
 } from 'lucide-react';
 import { format } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { dateLocale } from '@/i18n/dateLocale';
 import { toast } from 'sonner';
 import { usePermissions, PERMISSIONS } from '../auth/RBACGuard';
 import { recordPatientAccess } from '@/lib/auditLog';
@@ -33,7 +33,7 @@ import ArchiveDialog from './ArchiveDialog';
 
 const formatDate = (value) => {
   const date = value ? new Date(value) : null;
-  return date && !isNaN(date.getTime()) ? format(date, 'dd MMMM yyyy', { locale: fr }) : null;
+  return date && !isNaN(date.getTime()) ? format(date, 'dd MMMM yyyy', { locale: dateLocale }) : null;
 };
 
 // Champs propres à un type : vidés si le type change
@@ -396,7 +396,9 @@ function MedicalHistoryForm({ isOpen, onClose, record, defaultType, onSave, isLo
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-lg max-h-[90vh] gap-0 p-0 sm:p-0">
         <DialogHeader className="px-4 py-4 sm:px-6 pr-14 sm:pr-14 border-b">
-          <DialogTitle>{record ? 'Modifier' : 'Ajouter'} {formData.type === 'allergie' ? 'une allergie' : 'un antécédent'}</DialogTitle>
+          <DialogTitle>{formData.type === 'allergie'
+              ? (record ? 'Modifier une allergie' : 'Ajouter une allergie')
+              : (record ? 'Modifier un antécédent' : 'Ajouter un antécédent')}</DialogTitle>
         </DialogHeader>
         
         <ScrollArea className="max-h-[calc(90vh-120px)]">

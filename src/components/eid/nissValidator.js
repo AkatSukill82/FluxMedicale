@@ -1,3 +1,5 @@
+import { LOCALE } from '../../i18n/language.js';
+
 /**
  * Validateur NISS/SSIN belge
  * Références : SPF Sécurité Sociale, eHealth platform
@@ -97,7 +99,7 @@ export const nissValidator = {
           nissDate.getMonth() !== ref.getMonth() ||
           nissDate.getDate() !== ref.getDate()
         ) {
-          const fmt = (d) => d.toLocaleDateString('fr-BE');
+          const fmt = (d) => d.toLocaleDateString(LOCALE);
           warnings.push(
             `La date de naissance dans le NISS (${fmt(nissDate)}) ne correspond pas à la date du dossier (${fmt(ref)}).`
           );

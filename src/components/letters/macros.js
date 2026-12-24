@@ -1,5 +1,5 @@
 import { addDays, differenceInYears, format, isValid, parseISO } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { dateLocale } from '../../i18n/dateLocale.js';
 import { formatInami } from '../../lib/inami.js';
 import { formatCents } from '../../lib/money.js';
 import { findSpecialty } from '../../data/specialites.js';
@@ -20,7 +20,7 @@ const day = (value) => {
   const date = typeof value === 'string' ? parseISO(value) : value;
   return date && isValid(date) ? date : null;
 };
-const long = (value) => (day(value) ? format(day(value), 'd MMMM yyyy', { locale: fr }).replace(/^1 /, '1er ') : '');
+const long = (value) => (day(value) ? format(day(value), 'd MMMM yyyy', { locale: dateLocale }).replace(/^1 /, '1er ') : '');
 const short = (value) => (day(value) ? format(day(value), 'dd/MM/yyyy') : '');
 const lines = (...parts) => parts.filter(Boolean).join('\n');
 const words = (...parts) => parts.filter(Boolean).join(' ');
@@ -94,7 +94,7 @@ export const MACROS = {
   'date.echeance': { group: 'Date', label: 'Dans 30 jours', hint: 'Pour une échéance', value: (c) => long(addDays(c.today, 30)) },
   'date.annee': { group: 'Date', label: 'Année', value: (c) => format(c.today, 'yyyy') },
 
-  'rdv.date': { group: 'Rendez-vous', label: 'Date du prochain rendez-vous', needs: 'appointments', value: (c) => (c.data?.appointment ? format(day(c.data.appointment.date), 'EEEE d MMMM yyyy', { locale: fr }).replace(/ 1 /, ' 1er ') : '') },
+  'rdv.date': { group: 'Rendez-vous', label: 'Date du prochain rendez-vous', needs: 'appointments', value: (c) => (c.data?.appointment ? format(day(c.data.appointment.date), 'EEEE d MMMM yyyy', { locale: dateLocale }).replace(/ 1 /, ' 1er ') : '') },
   'rdv.heure': { group: 'Rendez-vous', label: 'Heure du prochain rendez-vous', needs: 'appointments', value: (c) => c.data?.appointment?.heure_debut || '' },
 
   'facture.du': { group: 'Paiement', label: 'Montant à payer', needs: 'invoices', level: 'billing', value: (c) => (c.data?.due ? formatCents(c.data.due) : '') },

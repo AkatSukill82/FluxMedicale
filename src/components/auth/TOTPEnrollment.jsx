@@ -8,6 +8,7 @@ import { Shield, Copy, CheckCircle, Download, QrCode, Loader2, AlertTriangle } f
 import { base44 } from '@/api/base44Client';
 import { toast } from 'sonner';
 import { plainError } from '@/lib/plainError';
+import { LOCALE } from '@/i18n/language';
 
 /**
  * Enrôlement TOTP (RFC 6238).
@@ -109,7 +110,7 @@ export default function TOTPEnrollment({ user, onComplete, requiresCurrentCode =
   const handleDownloadBackupCodes = () => {
     const content = `FluxMed — Codes de secours\n`
       + `Utilisateur: ${user?.email}\n`
-      + `Généré le: ${new Date().toLocaleString('fr-BE')}\n\n`
+      + `Généré le: ${new Date().toLocaleString(LOCALE)}\n\n`
       + `${backupCodes.join('\n')}\n\n`
       + `Conservez ces codes en lieu sûr. Chaque code ne peut être utilisé qu'une seule fois.\n`
       + `Ils ne seront plus jamais affichés.`;

@@ -6,13 +6,15 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { lazyPage, OnDemand } from '@/lib/lazyPage';
 import { useEIDReader } from '../eid/useEIDReader';
-import DuplicateResolutionDialog from '../eid/DuplicateResolutionDialog';
 import ManualNISSLookup from '../eid/ManualNISSLookup';
 import EIDDiagnostic from '../eid/EIDDiagnostic';
 import AutoReadSetup from '../eid/AutoReadSetup';
 import { useAutoReadStatus } from '../eid/eidHelper';
 import ActionTile from '../ActionTile';
+
+const DuplicateResolutionDialog = lazyPage(() => import('../eid/DuplicateResolutionDialog'));
 
 /**
  * Lecture de carte eID et ses solutions de secours : fichier .eid, NISS, réglage du poste.
@@ -127,7 +129,8 @@ export default function EIDReaderButton({ onPatientFound, onPatientCreated, tile
       />
 
       {duplicates && (
-        <DuplicateResolutionDialog
+        <OnDemand
+          panel={DuplicateResolutionDialog}
           isOpen
           onCancel={() => setDuplicates(null)}
           duplicates={duplicates.patients}

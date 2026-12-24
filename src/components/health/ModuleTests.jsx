@@ -5,7 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { CheckCircle2, XCircle, Loader2, Activity } from 'lucide-react';
 import { format } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { dateLocale } from '@/i18n/dateLocale';
 
 export default function ModuleTests({ testResults, isRunningTests, onRunTests }) {
   const hasResults = Object.keys(testResults).length > 0;
@@ -81,7 +81,7 @@ export default function ModuleTests({ testResults, isRunningTests, onRunTests })
                     </div>
                   </div>
                   <Badge variant="outline" className="text-xs">
-                    {format(new Date(result.timestamp), 'HH:mm:ss', { locale: fr })}
+                    {format(new Date(result.timestamp), 'HH:mm:ss', { locale: dateLocale })}
                   </Badge>
                 </div>
 

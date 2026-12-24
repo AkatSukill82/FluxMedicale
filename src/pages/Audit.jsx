@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Download, Shield, Search, Filter } from "lucide-react";
 import { format, isValid } from "date-fns";
-import { fr } from "date-fns/locale";
+import { dateLocale } from '@/i18n/dateLocale';
 import RBACGuard, { PERMISSIONS } from "../components/auth/RBACGuard";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import AuditSecurityPanel from '@/components/security/AuditSecurityPanel';
@@ -26,7 +26,7 @@ const MAX_LOGS = 5000;
 /** Date locale formatée, ou texte neutre si l'horodatage est absent ou invalide. */
 const formatDate = (value, pattern) => {
   const date = value ? new Date(value) : null;
-  return date && isValid(date) ? format(date, pattern, { locale: fr }) : '';
+  return date && isValid(date) ? format(date, pattern, { locale: dateLocale }) : '';
 };
 
 export default function AuditPage() {

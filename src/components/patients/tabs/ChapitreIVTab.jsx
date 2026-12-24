@@ -11,12 +11,12 @@ import { Plus, Clock, CheckCircle, XCircle, AlertTriangle,
   RotateCcw, Loader2
 } from 'lucide-react';
 import { format, differenceInDays } from 'date-fns';
-import { fr, enUS, nl } from 'date-fns/locale';
 import { toast } from 'sonner';
 import ChapterIVRequestForm from '../../chapterIV/ChapterIVRequestForm';
 import ChapterIVRequestDetail from '../../chapterIV/ChapterIVRequestDetail';
 import { useI18n } from '../../i18n/i18nContext';
 import { usePermissions, PERMISSIONS } from '../../auth/RBACGuard';
+import { dateLocale } from '@/i18n/dateLocale';
 
 const formatDate = (value, options) => {
   const date = value ? new Date(value) : null;
@@ -34,8 +34,7 @@ const STATUS_COLORS = {
 };
 
 export default function ChapitreIVTab({ patient }) {
-  const { t, locale } = useI18n();
-  const dateLocale = locale === 'nl' ? nl : locale === 'en' ? enUS : fr;
+  const { t } = useI18n();
   
   const STATUS_CONFIG = {
     DRAFT: { label: t('chapter4.status.draft'), ...STATUS_COLORS.DRAFT },

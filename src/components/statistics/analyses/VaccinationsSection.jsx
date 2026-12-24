@@ -7,7 +7,7 @@ import {
 } from 'recharts';
 import { Syringe, TrendingUp } from 'lucide-react';
 import { format, startOfMonth, subMonths } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { dateLocale } from '@/i18n/dateLocale';
 
 const COLORS = ['#5A3FA0', '#25804D', '#C78F0A', '#CF3347', '#8A3A7B', '#C46FB3', '#967BDA', '#74CC93'];
 
@@ -57,7 +57,7 @@ export default function VaccinationsSection({ vaccinations, patients, showCovera
     const debut = startOfMonth(new Date());
     return Array.from({ length: 12 }, (_, i) => {
       const mois = subMonths(debut, 11 - i);
-      return { name: format(mois, 'MMM yy', { locale: fr }), value: months[format(mois, 'yyyy-MM')] || 0 };
+      return { name: format(mois, 'MMM yy', { locale: dateLocale }), value: months[format(mois, 'yyyy-MM')] || 0 };
     });
   }, [vaccinations]);
 

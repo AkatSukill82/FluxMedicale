@@ -44,8 +44,8 @@ export function ErrorEntry({ entry, patientId, hideTitle = false }) {
         <details className="text-sm" open={!entry.written}>
           <summary className="cursor-pointer py-1.5 text-muted-foreground">Code {entry.code}, libellé officiel</summary>
           <div className="space-y-1 rounded-2xl bg-secondary px-4 py-2.5">
-            <p>{entry.official.fr}</p>
-            {entry.official.nl && <p className="text-muted-foreground" lang="nl">{entry.official.nl}</p>}
+            <p lang="fr" translate="no">{entry.official.fr}</p>
+            {entry.official.nl && <p className="text-muted-foreground" lang="nl" translate="no">{entry.official.nl}</p>}
             {entry.official.note && <p className="text-muted-foreground">Remarque : {entry.official.note}</p>}
             {entry.replacedBy?.length > 0 && <p>Remplacé par : {entry.replacedBy.join(', ')}</p>}
             {entry.sameAs?.length > 0 && <p className="text-muted-foreground">Même explication : {entry.sameAs.slice(0, 12).join(', ')}{entry.sameAs.length > 12 && '...'}</p>}

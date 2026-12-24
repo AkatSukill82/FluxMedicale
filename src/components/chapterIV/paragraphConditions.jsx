@@ -328,8 +328,8 @@ export const MUTUAL_ORGANIZATIONS = [
   { code: '100', name: 'Alliance Nationale des Mutualités Chrétiennes (MC)' },
   { code: '200', name: 'Union Nationale des Mutualités Neutres' },
   { code: '300', name: 'Union Nationale des Mutualités Socialistes (Solidaris)' },
-  { code: '400', name: 'Union Nationale des Mutualités Libérales (Partenamut)' },
-  { code: '500', name: 'Union Nationale des Mutualités Libres (Helan)' },
+  { code: '400', name: 'Union Nationale des Mutualités Libérales' },
+  { code: '500', name: 'Union Nationale des Mutualités Libres (Partenamut, Helan)' },
   { code: '600', name: 'CAAMI (Caisse Auxiliaire d\'Assurance Maladie-Invalidité)' },
   { code: '900', name: 'HR Rail (anciennement SNCB)' }
 ];

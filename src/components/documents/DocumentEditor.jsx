@@ -32,6 +32,7 @@ import { base44 } from '@/api/base44Client';
 
 import EHealthBoxSender from '../ehealth/EHealthBoxSender';
 import DocumentSignature from '../ehealth/DocumentSignature';
+import { LOCALE } from '@/i18n/language';
 
 const SSIN_SYSTEM = 'https://www.ehealth.fgov.be/standards/fhir/core/NamingSystem/ssin';
 
@@ -80,7 +81,7 @@ const buildAutoValues = (patient, user) => {
   const prenom = (name.given || []).join(' ');
   const nom = name.family || '';
   const birthDate = formatBirthDate(patient?.birthDate);
-  const birth = birthDate ? birthDate.toLocaleDateString('fr-BE') : '';
+  const birth = birthDate ? birthDate.toLocaleDateString(LOCALE) : '';
   const age = birthDate ? String(differenceInYears(new Date(), birthDate)) : '';
   const address = patient?.address?.[0];
   const adresse = address
@@ -88,7 +89,7 @@ const buildAutoValues = (patient, user) => {
     : '';
   const civilite = patient?.gender === 'male' ? 'M.' : patient?.gender === 'female' ? 'Mme' : '';
   const niss = patient?.identifier?.find(id => id.system === SSIN_SYSTEM)?.value || '';
-  const today = new Date().toLocaleDateString('fr-BE');
+  const today = new Date().toLocaleDateString(LOCALE);
   return {
     current_date: today, today, date: today,
     'patient.name': `${prenom} ${nom}`.trim(),
@@ -287,7 +288,7 @@ export default function DocumentEditor({
     setIsGeneratingPDF(true);
 
     try {
-      const { jsPDF } = await import('jspdf');
+      const { jsPDF } = await import('@/lib/pdf');
       const pdf = new jsPDF({ unit: 'mm', format: 'a4' });
       const margin = 20;
       const bottom = pdf.internal.pageSize.getHeight() - margin;

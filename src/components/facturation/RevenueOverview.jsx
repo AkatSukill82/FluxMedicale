@@ -37,14 +37,13 @@ import {
   Legend
 } from 'recharts';
 import { format, subMonths, eachMonthOfInterval } from 'date-fns';
-import { fr, enUS, nl } from 'date-fns/locale';
 import { useI18n } from '../i18n/i18nContext';
 import { getBalance, getCollected, isBillable, isOverdue, isUnpaid } from './invoiceUtils';
 import { formatEuros } from '@/lib/money';
+import { dateLocale } from '@/i18n/dateLocale';
 
 export default function RevenueOverview() {
   const { t, locale } = useI18n();
-  const dateLocale = locale === 'nl' ? nl : locale === 'en' ? enUS : fr;
   const [period, setPeriod] = useState('6');
 
   const { data, isLoading, isError } = useQuery({

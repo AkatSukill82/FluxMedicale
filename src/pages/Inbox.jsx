@@ -16,7 +16,7 @@ import {
   Image
 } from 'lucide-react';
 import { format, isValid } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { dateLocale } from '@/i18n/dateLocale';
 import { toast } from 'sonner';
 
 import MessageViewer from '../components/inbox/MessageViewer';
@@ -34,7 +34,7 @@ const PRIORITES = { URGENT: 'Urgent', HIGH: 'Important', NORMAL: 'Normal', LOW: 
 
 const formatReception = (valeur) => {
   const date = new Date(valeur || NaN);
-  return isValid(date) ? format(date, 'dd/MM HH:mm', { locale: fr }) : 'Date inconnue';
+  return isValid(date) ? format(date, 'dd/MM HH:mm', { locale: dateLocale }) : 'Date inconnue';
 };
 
 export default function InboxPage() {

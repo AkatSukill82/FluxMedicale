@@ -4,7 +4,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Download, History, CheckCircle2, AlertTriangle, Loader2, RotateCcw } from 'lucide-react';
 import { format } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { dateLocale } from '@/i18n/dateLocale';
 import { toast } from 'sonner';
 import { openFile } from '@/lib/privateFiles';
 import { fileOf } from '../documents/fileAddress';
@@ -47,7 +47,7 @@ export default function ExportHistoryList({ history, onReuse }) {
                 <Badge className={status.color}>{status.label}</Badge>
                 {exp.created_date && (
                   <span className="text-xs text-muted-foreground hidden md:block">
-                    {format(new Date(exp.created_date), 'dd/MM/yy HH:mm', { locale: fr })}
+                    {format(new Date(exp.created_date), 'dd/MM/yy HH:mm', { locale: dateLocale })}
                   </span>
                 )}
                 {exp.file_url && exp.status === 'completed' && (

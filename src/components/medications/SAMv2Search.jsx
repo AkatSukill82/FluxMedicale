@@ -26,6 +26,7 @@ import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import ChapterIVRequestForm from '../chapterIV/ChapterIVRequestForm';
 import { formatCents } from '@/lib/money';
+import { LANG } from '@/i18n/language';
 
 const formatPrice = (cents) => (Number.isFinite(cents) ? `${formatCents(cents)}` : 'Non disponible');
 
@@ -64,7 +65,7 @@ export default function SAMv2Search({ onSelect, selectedMedications = [], patien
   const searchRequest = useQuery({
     queryKey: ['sam-search', debouncedQuery],
     queryFn: async () => {
-      const response = await base44.functions.invoke('samV2Search', { action: 'search', query: debouncedQuery, lang: 'fr' });
+      const response = await base44.functions.invoke('samV2Search', { action: 'search', query: debouncedQuery, lang: LANG });
       if (!Array.isArray(response.data?.results)) throw new Error(response.data?.error || 'Réponse invalide');
       return response.data;
     },
@@ -78,7 +79,7 @@ export default function SAMv2Search({ onSelect, selectedMedications = [], patien
   const detailsQuery = useQuery({
     queryKey: ['sam-details', selectedMed?.cnk],
     queryFn: async () => {
-      const response = await base44.functions.invoke('samV2Search', { action: 'details', cnk: selectedMed.cnk, lang: 'fr' });
+      const response = await base44.functions.invoke('samV2Search', { action: 'details', cnk: selectedMed.cnk, lang: LANG });
       return response.data;
     },
     enabled: !!selectedMed?.cnk && showDetails
@@ -88,7 +89,7 @@ export default function SAMv2Search({ onSelect, selectedMedications = [], patien
   const alternativesQuery = useQuery({
     queryKey: ['sam-alternatives', selectedMed?.cnk],
     queryFn: async () => {
-      const response = await base44.functions.invoke('samV2Search', { action: 'alternatives', cnk: selectedMed.cnk, lang: 'fr' });
+      const response = await base44.functions.invoke('samV2Search', { action: 'alternatives', cnk: selectedMed.cnk, lang: LANG });
       return response.data;
     },
     enabled: !!selectedMed?.cnk && showDetails

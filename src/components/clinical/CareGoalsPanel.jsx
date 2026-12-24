@@ -22,7 +22,7 @@ import {
 import { toast } from 'sonner';
 import { plainError } from '@/lib/plainError';
 import { format, parseISO, isValid, differenceInDays } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { dateLocale } from '@/i18n/dateLocale';
 import { usePermissions, PERMISSIONS } from '../auth/RBACGuard';
 
 const EMPTY_FORM = { title: '', description: '', category: 'CLINICAL', target_value: '', target_date: '', priority: 'MEDIUM' };
@@ -34,7 +34,7 @@ const PRIORITY_LABELS = { LOW: 'Basse', MEDIUM: 'Moyenne', HIGH: 'Haute', URGENT
 
 const formatDate = (value) => {
   const date = value ? parseISO(value) : null;
-  return date && isValid(date) ? format(date, 'dd MMM yyyy', { locale: fr }) : 'date inconnue';
+  return date && isValid(date) ? format(date, 'dd MMM yyyy', { locale: dateLocale }) : 'date inconnue';
 };
 
 export default function CareGoalsPanel({ patientId }) {
@@ -289,7 +289,7 @@ export default function CareGoalsPanel({ patientId }) {
       <Dialog open={showDialog} onOpenChange={(open) => !open && closeDialog()}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{editingGoal ? 'Modifier' : 'Nouvel'} objectif</DialogTitle>
+            <DialogTitle>{editingGoal ? 'Modifier objectif' : 'Nouvel objectif'}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div>

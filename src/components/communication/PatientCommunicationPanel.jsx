@@ -20,7 +20,7 @@ import {
   Loader2
 } from 'lucide-react';
 import { format } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { dateLocale } from '@/i18n/dateLocale';
 import { emailRefusal } from '@/lib/patientEmail';
 import SendMessageModal from './SendMessageModal';
 import { getPatientDisplayName } from '../agenda/agendaUtils';
@@ -206,7 +206,7 @@ export default function PatientCommunicationPanel({ patient }) {
                       </div>
                       <div className="text-xs text-muted-foreground whitespace-nowrap">
                         {comm.sent_at || comm.created_date
-                          ? format(new Date(comm.sent_at || comm.created_date), 'dd/MM HH:mm', { locale: fr })
+                          ? format(new Date(comm.sent_at || comm.created_date), 'dd/MM HH:mm', { locale: dateLocale })
                           : '-'}
                       </div>
                     </div>

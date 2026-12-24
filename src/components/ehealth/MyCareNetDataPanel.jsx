@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { format, subMonths } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { atTime, dateLocale } from '@/i18n/dateLocale';
 import { recordAudit } from '@/lib/auditLog';
 import { isSimulated } from '@/lib/integrationStatus';
 import IntegrationStatusBanner from '@/components/integrations/IntegrationStatusBanner';
@@ -252,7 +252,7 @@ export default function MyCareNetDataPanel({ patient }) {
                         Titulaire: {mcnData.assurabilite.dmg.medecin_nom}
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        Depuis le {format(new Date(mcnData.assurabilite.dmg.date_debut), 'dd/MM/yyyy', { locale: fr })}
+                        Depuis le {format(new Date(mcnData.assurabilite.dmg.date_debut), 'dd/MM/yyyy', { locale: dateLocale })}
                       </p>
                     </>
                   ) : (
@@ -295,7 +295,7 @@ export default function MyCareNetDataPanel({ patient }) {
                           CNK: {med.cnk} • Catégorie: {med.remboursement}
                         </p>
                         <p className="text-xs text-muted-foreground mt-1">
-                          {format(new Date(med.date_prescription), 'dd/MM/yyyy', { locale: fr })} - {med.prescripteur}
+                          {format(new Date(med.date_prescription), 'dd/MM/yyyy', { locale: dateLocale })} - {med.prescripteur}
                         </p>
                       </div>
                       <Badge variant="outline" className="text-green-600">
@@ -316,7 +316,7 @@ export default function MyCareNetDataPanel({ patient }) {
                           Code: {soin.code} • {soin.prestataire}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          {format(new Date(soin.date), 'dd/MM/yyyy', { locale: fr })}
+                          {format(new Date(soin.date), 'dd/MM/yyyy', { locale: dateLocale })}
                         </p>
                       </div>
                       <div className="text-right">
@@ -332,7 +332,7 @@ export default function MyCareNetDataPanel({ patient }) {
             </Tabs>
 
             <p className="text-xs text-muted-foreground text-center">
-              Dernière mise à jour: {format(new Date(mcnData.assurabilite.date_verification), 'dd/MM/yyyy à HH:mm', { locale: fr })}
+              Dernière mise à jour: {format(new Date(mcnData.assurabilite.date_verification), atTime('dd/MM/yyyy'), { locale: dateLocale })}
             </p>
           </div>
         )}

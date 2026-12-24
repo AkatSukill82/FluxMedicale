@@ -15,7 +15,6 @@ import {
 } from 'lucide-react';
 import { useI18n } from '../../i18n/i18nContext';
 import { format, isAfter } from 'date-fns';
-import { fr, enUS, nl } from 'date-fns/locale';
 import HubAccessPanel from '../../hub/HubAccessPanel';
 import ConsultRNPanel from '../../ehealth/ConsultRNPanel';
 import MyCareNetDataPanel from '../../ehealth/MyCareNetDataPanel';
@@ -28,10 +27,10 @@ import VaccinationsPanel from '../../vaccinations/VaccinationsPanel';
 import IntegrationStatusBanner from '../../integrations/IntegrationStatusBanner';
 import { isSimulated } from '@/lib/integrationStatus';
 import { hasConsent } from '../../gdpr/patientConsents';
+import { dateLocale } from '@/i18n/dateLocale';
 
 export default function HubsTab({ patient, onOpenSumehr }) {
-  const { t, locale } = useI18n();
-  const dateLocale = locale === 'nl' ? nl : locale === 'en' ? enUS : fr;
+  const { t } = useI18n();
   const [showLinkModal, setShowLinkModal] = useState(false);
   const [showConsentModal, setShowConsentModal] = useState(false);
   const [hubAccessAttempted, setHubAccessAttempted] = useState(false);

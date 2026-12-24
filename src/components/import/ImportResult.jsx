@@ -5,6 +5,7 @@ import { continueImport, resetJob } from './importJob';
 import { remainingPlan } from './importRun.js';
 import { frenchDay } from './parse/values.js';
 import { LongList, Notice, PatientLink, plural } from './importUi';
+import { LOCALE } from '@/i18n/language';
 
 const WRITTEN = [
   ['allergies', 'allergie', 'allergies'], ['history', 'antécédent', 'antécédents'], ['medications', 'traitement', 'traitements'], ['vaccinations', 'vaccin', 'vaccins'],
@@ -56,7 +57,7 @@ export default function ImportResult({ job, queryClient }) {
         <section className="space-y-2">
           <h3 className="font-medium">Non repris</h3>
           <ul className="space-y-1 text-sm">
-            {result.ignored.map((entry) => <li key={`${entry.label}${entry.reason}`}>{entry.label} ({entry.count.toLocaleString('fr-BE')}) : {entry.reason}</li>)}
+            {result.ignored.map((entry) => <li key={`${entry.label}${entry.reason}`}>{entry.label} ({entry.count.toLocaleString(LOCALE)}) : {entry.reason}</li>)}
           </ul>
         </section>
       )}

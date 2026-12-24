@@ -47,25 +47,27 @@
  *
  * The mainPage value must match a key in the PAGES object exactly.
  */
-import Agenda from './pages/Agenda';
-import Audit from './pages/Audit';
-import Dashboard from './pages/Dashboard';
-import Documentation from './pages/Documentation';
-import Facturation from './pages/Facturation';
-import Garde from './pages/Garde';
-import Inbox from './pages/Inbox';
-import Lettres from './pages/Lettres';
-import Nouveautes from './pages/Nouveautes';
-import Patients from './pages/Patients';
-import Prescriptions from './pages/Prescriptions';
-import ProfilMedecin from './pages/ProfilMedecin';
-import Securite from './pages/Securite';
-import Services from './pages/Services';
-import Statistiques from './pages/Statistiques';
-import Stock from './pages/Stock';
-import Utilisateurs from './pages/Utilisateurs';
+import { lazyPage } from './lib/lazyPage';
 import __Layout from './Layout.jsx';
 
+// Chaque page est chargée quand on l'ouvre : l'écran de départ n'attend pas les autres.
+const Agenda = lazyPage(() => import('./pages/Agenda'));
+const Audit = lazyPage(() => import('./pages/Audit'));
+const Dashboard = lazyPage(() => import('./pages/Dashboard'));
+const Documentation = lazyPage(() => import('./pages/Documentation'));
+const Facturation = lazyPage(() => import('./pages/Facturation'));
+const Garde = lazyPage(() => import('./pages/Garde'));
+const Inbox = lazyPage(() => import('./pages/Inbox'));
+const Lettres = lazyPage(() => import('./pages/Lettres'));
+const Nouveautes = lazyPage(() => import('./pages/Nouveautes'));
+const Patients = lazyPage(() => import('./pages/Patients'));
+const Prescriptions = lazyPage(() => import('./pages/Prescriptions'));
+const ProfilMedecin = lazyPage(() => import('./pages/ProfilMedecin'));
+const Securite = lazyPage(() => import('./pages/Securite'));
+const Services = lazyPage(() => import('./pages/Services'));
+const Statistiques = lazyPage(() => import('./pages/Statistiques'));
+const Stock = lazyPage(() => import('./pages/Stock'));
+const Utilisateurs = lazyPage(() => import('./pages/Utilisateurs'));
 
 export const PAGES = {
     "Agenda": Agenda,

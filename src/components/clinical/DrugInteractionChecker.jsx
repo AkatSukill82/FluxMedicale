@@ -79,7 +79,6 @@ export function InteractionText({ interaction }) {
 export function InteractionList({ interactions, renderItem }) {
   const major = interactions.filter((i) => i.severity === 'critical' || i.severity === 'high');
   const minor = interactions.filter((i) => !major.includes(i));
-  const count = minor.length > 1 ? 's' : '';
   return (
     <>
       {major.map(renderItem)}
@@ -88,7 +87,9 @@ export function InteractionList({ interactions, renderItem }) {
         <details className="group" open={major.length === 0 && minor.length <= 3}>
           <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-semibold">
             <ChevronRight className="h-5 w-5 shrink-0 transition-transform group-open:rotate-90" />
-            {major.length > 0 ? `${minor.length} autre${count} précaution${count}` : `${minor.length} précaution${count}`}
+            {major.length > 0
+              ? `${minor.length} ${minor.length > 1 ? 'autres précautions' : 'autre précaution'}`
+              : `${minor.length} ${minor.length > 1 ? 'précautions' : 'précaution'}`}
           </summary>
           <div className="space-y-2">{minor.map(renderItem)}</div>
         </details>

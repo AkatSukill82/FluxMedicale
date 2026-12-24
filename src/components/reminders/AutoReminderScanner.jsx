@@ -24,7 +24,7 @@ import {
 import { toast } from 'sonner';
 import { plainError } from '@/lib/plainError';
 import { format, addDays, addMonths, addWeeks, addYears, isAfter, isValid, subDays } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { atTime, dateLocale } from '@/i18n/dateLocale';
 import { getPatientDisplayName, intervalleRdv } from '../agenda/agendaUtils';
 
 /**
@@ -143,9 +143,9 @@ export default function AutoReminderScanner({ isOpen, onClose, onSuccess }) {
           patient_name: getPatientName(patient),
           type: 'rdv',
           canal: contact.email ? 'email' : 'sms',
-          titre: `Rappel : RDV le ${format(rdvDate, "dd/MM/yyyy 'à' HH:mm", { locale: fr })}`,
+          titre: `Rappel : RDV le ${format(rdvDate, atTime('dd/MM/yyyy'), { locale: dateLocale })}`,
           // Note interne : l'e-mail envoyé ne reprend ni le titre ni cette note.
-          message: `Rendez-vous du ${format(rdvDate, "EEEE d MMMM yyyy 'à' HH:mm", { locale: fr })}`,
+          message: `Rendez-vous du ${format(rdvDate, atTime('EEEE d MMMM yyyy'), { locale: dateLocale })}`,
           date_rappel: reminderDate.toISOString(),
           related_entity_type: 'RendezVous',
           related_entity_id: rdv.id,
@@ -191,7 +191,7 @@ export default function AutoReminderScanner({ isOpen, onClose, onSuccess }) {
             type: 'prescription',
             canal: contact.email ? 'email' : 'sms',
             titre,
-            message: `Fin du traitement prévue le ${format(endDate, 'dd/MM/yyyy', { locale: fr })}`,
+            message: `Fin du traitement prévue le ${format(endDate, 'dd/MM/yyyy', { locale: dateLocale })}`,
             date_rappel: reminderDate.toISOString(),
             related_entity_type: 'Prescription',
             related_entity_id: prescription.id,
