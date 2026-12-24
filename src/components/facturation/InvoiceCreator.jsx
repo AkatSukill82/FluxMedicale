@@ -44,7 +44,9 @@ import {
 } from 'lucide-react';
 import { format, addDays } from 'date-fns';
 import { toast } from 'sonner';
+import { plainError } from '@/lib/plainError';
 import { useI18n } from '../i18n/i18nContext';
+import { keepRecord, newAttempt } from '../consultation/keepRecord';
 import SituationChoices from './SituationChoices';
 import { getOfficialRate, rateFactors } from './tarifs';
 import { usePatientStatus } from './usePatientStatus';
@@ -66,6 +68,8 @@ export default function InvoiceCreator({ isOpen, onClose, patient, onCreated }) 
   const { t } = useI18n();
   const queryClient = useQueryClient();
   const [selectedPatient, setSelectedPatient] = useState(patient || null);
+  // Un nouvel essai après une coupure retrouve la facture au lieu d'en créer une seconde.
+  const [attempt] = useState(() => ({ ...newAttempt(), invoiceNumber: generateInvoiceNumber('FAC') }));
   const [patientSearch, setPatientSearch] = useState('');
   // Choix du médecin (BIM, DMG…) pour ce patient ; sinon, le statut enregistré au dossier.
   const [chosen, setChosen] = useState(null);
@@ -104,8 +108,8 @@ export default function InvoiceCreator({ isOpen, onClose, patient, onCreated }) 
   const createMutation = useMutation({
     mutationFn: async (billedLines) => {
       const user = await base44.auth.me();
-      const invoice = await base44.entities.Invoice.create({
-        invoice_number: generateInvoiceNumber('FAC'),
+      const invoice = await keepRecord(base44.entities.Invoice, attempt.records, 'invoice', {
+        invoice_number: attempt.invoiceNumber,
         patient_id: selectedPatient.id,
         patient_name: getPatientName(selectedPatient),
         provider_id: user.email,
@@ -126,7 +130,7 @@ export default function InvoiceCreator({ isOpen, onClose, patient, onCreated }) 
         amount_due: totalCents,
         patient_contribution: patientCents,
         insurance_contribution: totalCents - patientCents,
-      });
+      }, { ref: attempt.ref });
 
       try {
         await createInvoiceLines(invoice.id, billedLines, invoiceData.invoice_date);
@@ -144,7 +148,7 @@ export default function InvoiceCreator({ isOpen, onClose, patient, onCreated }) 
       onClose();
     },
     onError: (error) => {
-      toast.error(t('billing.createError'), { description: error.message });
+      toast.error(t('billing.createError'), { description: plainError(error) });
     },
   });
 

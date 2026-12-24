@@ -31,6 +31,7 @@ import PatientCommunicationPanel from '../../communication/PatientCommunicationP
 import GDPRConsentManager from '../../gdpr/GDPRConsentManager';
 import { recordAudit } from '@/lib/auditLog';
 import { findPatientsByNiss } from '@/lib/patientLookup';
+import { plainError } from '@/lib/plainError';
 import { usePermissions, PERMISSIONS } from '../../auth/RBACGuard';
 import PatientSharing from '../PatientSharing';
 
@@ -175,7 +176,7 @@ export default function FicheAdministrativeTab({ patient }) {
         try {
           lookup = await findPatientsByNiss(normalizedNiss);
         } catch (lookupError) {
-          toast.error(`${lookupError.message} : le nouveau NISS n'a pas pu être vérifié.`);
+          toast.error("Le nouveau NISS n'a pas pu être vérifié", { description: plainError(lookupError) });
           return;
         }
         const duplicates = lookup.matches.filter(p => p.id !== patient.id);

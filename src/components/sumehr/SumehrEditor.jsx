@@ -27,6 +27,7 @@ import {
   History
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { plainError } from '@/lib/plainError';
 import IntegrationStatusBanner from '@/components/integrations/IntegrationStatusBanner';
 import { isSimulated } from '@/lib/integrationStatus';
 import { usePermissions, PERMISSIONS } from '../auth/RBACGuard';
@@ -191,7 +192,7 @@ export default function SumehrEditor({ patient, onClose }) {
       queryClient.invalidateQueries({ queryKey: ['sumehr'] });
       toast.success('Sumehr sauvegardé');
     },
-    onError: () => toast.error('Erreur lors de la sauvegarde')
+    onError: (error) => toast.error("Le Sumehr n'a pas été enregistré", { description: plainError(error) })
   });
 
   // Publier sur le Hub
@@ -226,7 +227,7 @@ export default function SumehrEditor({ patient, onClose }) {
         ? `Sumehr enregistré localement (envoi simulé vers ${hub})`
         : `Sumehr publié sur ${hub}`);
     },
-    onError: () => toast.error('Erreur lors de la publication')
+    onError: (error) => toast.error("Le Sumehr n'a pas été publié", { description: plainError(error) })
   });
 
   // Ajouter un élément à une liste

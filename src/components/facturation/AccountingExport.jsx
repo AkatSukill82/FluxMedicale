@@ -18,6 +18,7 @@ import {
 import { format, startOfMonth, endOfMonth, subMonths } from 'date-fns';
 import { fr, enUS, nl } from 'date-fns/locale';
 import { toast } from 'sonner';
+import { plainError } from '@/lib/plainError';
 import { recordAudit } from '@/lib/auditLog';
 import { fetchAll } from '../gdpr/fetchAll';
 import { useI18n } from '../i18n/i18nContext';
@@ -182,8 +183,8 @@ const PERIOD_PRESETS = [
       toast.success(t('billing.exportSuccessCount', { count: invoices.length }));
     } catch (error) {
       console.error('Export error:', error);
-      toast.error(t('billing.exportError'), { description: error.message });
-      setExportResult({ success: false, error: error.message });
+      toast.error(t('billing.exportError'), { description: plainError(error) });
+      setExportResult({ success: false, error: plainError(error) });
     } finally {
       setIsExporting(false);
     }
@@ -310,7 +311,7 @@ const PERIOD_PRESETS = [
                     </div>
                   </div>
                 ) : (
-                  <p className="text-red-700">Erreur: {exportResult.error}</p>
+                  <p className="text-red-700">{exportResult.error}</p>
                 )}
               </CardContent>
             </Card>

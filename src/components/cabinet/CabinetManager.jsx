@@ -27,6 +27,8 @@ import {
   Loader2
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { ask } from '@/components/ask';
+import { plainError } from '@/lib/plainError';
 import { validateEmail } from '@/components/utils/validators';
 import CabinetMembers from './CabinetMembers';
 
@@ -76,7 +78,7 @@ export default function CabinetManager() {
 
   const showSaveError = (error) => {
     queryClient.invalidateQueries({ queryKey: ['cabinets'] });
-    toast.error(`Le cabinet n'a pas pu être enregistré : ${error?.message || 'erreur inconnue'}`);
+    toast.error("Le cabinet n'a pas été enregistré", { description: plainError(error) });
   };
 
   const createMutation = useMutation({
@@ -285,8 +287,8 @@ export default function CabinetManager() {
                     aria-label="Supprimer le cabinet"
                     title="Supprimer le cabinet"
                     disabled={deleteMutation.isPending}
-                    onClick={() => {
-                      if (confirm('Supprimer ce cabinet ?')) {
+                    onClick={async () => {
+                      if (await ask({ title: 'Supprimer ce cabinet ?', confirm: 'Supprimer', danger: true })) {
                         deleteMutation.mutate(cabinet.id);
                       }
                     }}

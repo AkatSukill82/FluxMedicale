@@ -21,6 +21,7 @@ import {
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { toast } from 'sonner';
+import { plainError } from '@/lib/plainError';
 import { getRdvPatientName, parseLocalDate } from './agendaUtils';
 
 /**
@@ -28,14 +29,10 @@ import { getRdvPatientName, parseLocalDate } from './agendaUtils';
  * l'intitule « Rendez-vous » et mémorise l'identifiant : ni nom ni motif ne part.
  */
 async function envoyerVersGoogle(rdv) {
-  try {
-    await base44.functions.invoke('googleCalendarSync', {
-      action: 'sync_appointment',
-      data: { appointment_id: rdv.id }
-    });
-  } catch (error) {
-    throw new Error(error?.response?.data?.error || error.message);
-  }
+  await base44.functions.invoke('googleCalendarSync', {
+    action: 'sync_appointment',
+    data: { appointment_id: rdv.id }
+  });
 }
 
 export default function GoogleCalendarSync({ isOpen, onClose }) {
@@ -100,7 +97,7 @@ export default function GoogleCalendarSync({ isOpen, onClose }) {
       toast.success('RDV synchronisé avec Google Calendar');
     },
     onError: (error) => {
-      toast.error('Erreur: ' + error.message);
+      toast.error("Le rendez-vous n'a pas été synchronisé", { description: plainError(error) });
     }
   });
 
@@ -114,7 +111,7 @@ export default function GoogleCalendarSync({ isOpen, onClose }) {
           await envoyerVersGoogle(rdv);
           reussis++;
         } catch (error) {
-          erreurs.push(error.message);
+          erreurs.push(plainError(error));
         }
       }
       return { reussis, erreurs };
@@ -122,7 +119,7 @@ export default function GoogleCalendarSync({ isOpen, onClose }) {
     onSuccess: ({ reussis, erreurs }) => {
       rafraichir();
       if (reussis > 0) toast.success(`${reussis} rendez-vous synchronisé(s)`);
-      if (erreurs.length > 0) toast.error(`${erreurs.length} rendez-vous non synchronisé(s) : ${erreurs[0]}`);
+      if (erreurs.length > 0) toast.error(`${erreurs.length} rendez-vous non synchronisé(s)`, { description: erreurs[0] });
     }
   });
 

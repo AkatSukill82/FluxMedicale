@@ -19,11 +19,17 @@ test('un médicament hors liste se prescrit, et l’interaction s’affiche avec
   await visit.getByRole('button', { name: '1x/jour (matin)' }).click();
   await visit.getByLabel(/Durée du traitement/).fill('30');
   // L'app demande une dernière confirmation, et la nomme.
-  let question = '';
-  page.on('dialog', (dialog) => { question = dialog.message(); dialog.accept(); });
   await visit.getByRole('button', { name: /^Terminer/ }).click();
+  const question = page.getByRole('alertdialog');
+  await question.getByText(/Isoptine 80 mg \+ Bisoprolol 2,5 mg/).waitFor();
+  const prescribed = () => server.tables.Prescription.filter((p) => p.patient_id === 'marc').length;
+  const before = prescribed();
+  await question.getByRole('button', { name: 'Annuler' }).click();
+  await question.waitFor({ state: 'detached' });
+  assert.equal(prescribed(), before, 'rien n’est enregistré sans accord');
+  await visit.getByRole('button', { name: /^Terminer/ }).click();
+  await question.getByRole('button', { name: 'Prescrire quand même' }).click();
   const saved = await eventually(() => server.tables.Prescription.find((p) => p.patient_id === 'marc' && p.id !== 'rx-2'), 'ordonnance enregistrée');
-  assert.match(question, /Isoptine 80 mg \+ Bisoprolol 2,5 mg/);
   assert.match(JSON.stringify(saved.medicaments), /Isoptine 80 mg.*30 jours/);
   assert.deepEqual([...problems, ...serverProblems()], []);
 });
@@ -37,4 +43,41 @@ test('un médicament auquel le patient est allergique est signalé', async (t) =
   await visit.getByLabel('Rechercher un médicament').fill('Asaflow');
   await visit.getByRole('button', { name: 'Ajouter', exact: true }).click();
   await visit.getByRole('alert').filter({ hasText: '1 allergie' }).waitFor();
+});
+
+test('un double clic ne valide pas une alerte de médicament sans la lire', async (t) => {
+  const { open, server } = await startApp(t);
+  const page = await open('claire', 'Prescriptions');
+  await page.getByRole('button', { name: 'Nouvelle ordonnance' }).click();
+  const form = page.getByRole('dialog');
+  await form.getByRole('combobox').first().click();
+  await page.getByRole('option', { name: /Vandamme/ }).click();
+  // Hélène est allergique à la pénicilline.
+  await form.getByRole('button', { name: 'Amoxicilline 1g' }).click();
+  await form.getByRole('button', { name: 'Ajouter ce médicament' }).click();
+  await form.getByRole('button', { name: 'Paracétamol 1g' }).click();
+  const create = form.getByRole('button', { name: 'Créer la prescription' });
+  const question = page.getByRole('alertdialog');
+  const count = server.tables.Prescription.length;
+
+  await create.click();
+  await question.getByRole('button', { name: 'Continuer sans lui' }).dblclick();
+  const warning = question.filter({ hasText: 'Prescrire quand même ?' });
+  await warning.getByText(/Pénicilline/i).first().waitFor();
+  await page.waitForTimeout(700);
+  assert.ok(await warning.isVisible(), 'l’alerte attend une vraie réponse');
+  await warning.getByRole('button', { name: 'Annuler' }).click();
+  await question.waitFor({ state: 'detached' });
+
+  await create.click();
+  await question.getByRole('button', { name: 'Continuer sans lui' }).click();
+  await warning.waitFor();
+  await page.keyboard.press('Enter');
+  await question.waitFor({ state: 'detached' });
+  assert.equal(server.tables.Prescription.length, count, 'la touche Entrée annule');
+
+  await create.click();
+  await question.getByRole('button', { name: 'Continuer sans lui' }).click();
+  await warning.getByRole('button', { name: 'Prescrire quand même' }).click();
+  await eventually(() => server.tables.Prescription.length === count + 1, 'ordonnance enregistrée après une vraie réponse');
 });

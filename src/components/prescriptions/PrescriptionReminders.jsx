@@ -21,6 +21,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { ask } from '@/components/ask';
+import { plainError } from '@/lib/plainError';
 import {
   Bell,
   Plus,
@@ -62,7 +64,7 @@ export default function PrescriptionReminders({ patient }) {
     queryClient.invalidateQueries({ queryKey: ['prescriptionReminders'] });
     queryClient.invalidateQueries({ queryKey: ['allPrescriptionReminders'] });
   };
-  const showError = (title) => (error) => toast.error(title, { description: error?.message });
+  const showError = (title) => (error) => toast.error(title, { description: plainError(error) });
 
   const { data: reminders = [], isLoading, isError } = useQuery({
     queryKey: ['prescriptionReminders', patient.id],
@@ -227,8 +229,8 @@ export default function PrescriptionReminders({ patient }) {
                             aria-label="Supprimer le rappel"
                             title="Supprimer le rappel"
                             disabled={deleteMutation.isPending}
-                            onClick={() => {
-                              if (window.confirm(`Supprimer le rappel « ${reminder.medication_name} » ?`)) deleteMutation.mutate(reminder.id);
+                            onClick={async () => {
+                              if (await ask({ title: `Supprimer le rappel « ${reminder.medication_name} » ?`, confirm: 'Supprimer', danger: true })) deleteMutation.mutate(reminder.id);
                             }}
                           >
                             <Trash2 className="w-4 h-4" />

@@ -6,8 +6,8 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Check, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { checkPrescriptionSafety, confirmPrescriptionSafety, excludeSameDrugs, formatDate } from './drugSafety';
-import { usePatientSafetyData } from './usePatientSafetyData';
+import { checkPrescriptionSafety, excludeSameDrugs, formatDate } from './drugSafety';
+import { confirmPrescriptionSafety, usePatientSafetyData } from './usePatientSafetyData';
 import { getPatientFullName } from './prescriptionService';
 import { isMissingPrescription } from './useMedicationRequests';
 import RealTimeInteractionAlert from './RealTimeInteractionAlert';
@@ -20,6 +20,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import AutomatedRenewalWorkflow from '@/components/prescriptions/AutomatedRenewalWorkflow';
+import { plainError } from '@/lib/plainError';
 
 // Contrôle local des interactions et allergies
 function RenewalSafetyCheck({ request, patient, onReady }) {
@@ -65,7 +66,7 @@ export default function RenewalReview({ request, patient, onClose }) {
   const saveMutation = useMutation({
     mutationFn: (data) => base44.entities.PrescriptionRenewalRequest.update(request.id, data),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['renewal-requests'] }),
-    onError: (error) => toast.error("La décision n'a pas été enregistrée", { description: error.message }),
+    onError: (error) => toast.error("La décision n'a pas été enregistrée", { description: plainError(error) }),
   });
 
   // Renvoie false si l'enregistrement a échoué (l'erreur est affichée par la mutation)
@@ -97,7 +98,7 @@ export default function RenewalReview({ request, patient, onClose }) {
       return;
     }
     const { safety, dataUnavailable } = safetyRef.current;
-    if (!confirmPrescriptionSafety(safety || checkPrescriptionSafety({ prescribed: medications }), { dataUnavailable })) return;
+    if (!await confirmPrescriptionSafety(safety || checkPrescriptionSafety({ prescribed: medications }), { dataUnavailable })) return;
     if (!(await saveDecision('APPROVED'))) return;
     setIsCreating(true);
   };

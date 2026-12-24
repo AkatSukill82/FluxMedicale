@@ -19,10 +19,12 @@ import PrescriptionPDFGenerator from './PrescriptionPDFGenerator';
 import PrescriptionTemplateSettings from './PrescriptionTemplateSettings';
 import RecurringPrescriptionForm from './RecurringPrescriptionForm';
 import RealTimeInteractionAlert from './RealTimeInteractionAlert';
-import { invalidatePrescriptionQueries, usePrescriptionSafety } from './usePatientSafetyData';
-import { confirmPrescriptionSafety, normalizeText } from './drugSafety';
+import { confirmPrescriptionSafety, invalidatePrescriptionQueries, usePrescriptionSafety } from './usePatientSafetyData';
+import { normalizeText } from './drugSafety';
+import { newAttempt } from '../consultation/keepRecord';
 import { NOT_SENT_MESSAGE, savePrescription } from './prescriptionService';
 import { Badge } from '@/components/ui/badge';
+import { plainError } from '@/lib/plainError';
 import { Sparkles, Database, History } from 'lucide-react';
 import { toast } from 'sonner';
 import ChapterIVToggle from '../chapterIV/ChapterIVToggle';
@@ -73,6 +75,7 @@ export default function QuickPrescription({ patient, isOpen, onClose, initialMed
   const [customMedications, setCustomMedications] = useState([]);
   const [activeTab, setActiveTab] = useState(initialMedications ? 'custom' : 'templates');
   const [createdPrescription, setCreatedPrescription] = useState(null);
+  const [attempt, setAttempt] = useState(newAttempt);
   const [showSettings, setShowSettings] = useState(false);
   const [recurringOptions, setRecurringOptions] = useState({});
 
@@ -116,12 +119,13 @@ export default function QuickPrescription({ patient, isOpen, onClose, initialMed
         recurring_end_date: recurringOptions.recurring_end_date,
         renewal_count: 0
       } : {};
-      return savePrescription({ patient, currentUser, medicaments, ...recurring });
+      return savePrescription({ patient, currentUser, medicaments, attempt, ...recurring });
     },
     onSuccess: (prescription) => {
       invalidatePrescriptionQueries(queryClient);
       queryClient.invalidateQueries({ queryKey: ['patientDocuments', patient?.id] });
       setCreatedPrescription(prescription);
+      setAttempt(newAttempt()); // la suivante est une autre ordonnance
       toast.success('Ordonnance enregistrée', {
         description: prescription.recip_e_rid ? `RID : ${prescription.recip_e_rid}` : NOT_SENT_MESSAGE
       });
@@ -132,7 +136,7 @@ export default function QuickPrescription({ patient, isOpen, onClose, initialMed
     },
     onError: (error) => {
       toast.error("L'ordonnance n'a pas été enregistrée", {
-        description: error?.response?.data?.error || error?.message
+        description: plainError(error)
       });
     }
   });
@@ -164,13 +168,13 @@ export default function QuickPrescription({ patient, isOpen, onClose, initialMed
 
   const isIncomplete = customMedications.some(m => !m.posology?.trim() || !m.duration);
 
-  const handlePrescribe = () => {
+  const handlePrescribe = async () => {
     if (prescribeMutation.isPending || pendingMedications.length === 0) return;
     if (activeTab !== 'templates' && isIncomplete) {
       toast.error('Indiquez la posologie et la durée de chaque médicament');
       return;
     }
-    if (!confirmPrescriptionSafety(safety, { dataUnavailable })) return;
+    if (!await confirmPrescriptionSafety(safety, { dataUnavailable })) return;
     prescribeMutation.mutate(pendingMedications);
   };
 

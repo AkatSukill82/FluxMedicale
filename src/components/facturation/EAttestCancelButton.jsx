@@ -10,6 +10,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { AlertTriangle, Ban, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { plainError } from '@/lib/plainError';
 import { format } from 'date-fns';
 import { formatCents, generateInvoiceNumber, invalidateBilling, invoiceStatusLabel } from './invoiceUtils';
 
@@ -103,7 +104,7 @@ export default function EAttestCancelButton({ invoice, onCancelled }) {
       onCancelled?.();
     },
     onError: (err) => {
-      toast.error('Erreur lors de l\'annulation', { description: err.message });
+      toast.error("L'attestation n'a pas été annulée", { description: plainError(err) });
       console.error(err);
     },
   });

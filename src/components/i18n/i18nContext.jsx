@@ -42,6 +42,7 @@ const translations = {
     'nav.audit': 'Audit',
     'nav.health': 'Santé Système',
     'nav.security': 'Sécurité',
+    'nav.services': 'Services',
     'nav.profile': 'Paramètres',
     'actions.readEID': 'Lire carte ID', // Changed from 'Lire la carte eID'
     'actions.retest': 'Réessayer',
@@ -577,6 +578,7 @@ const translations = {
     'nav.audit': 'Audit Trail',
     'nav.health': 'System Health',
     'nav.security': 'Security',
+    'nav.services': 'Services',
     'nav.profile': 'Settings',
     'actions.readEID': 'Read ID card', // Changed from 'Read eID Card'
     'actions.retest': 'Retry',
@@ -1126,6 +1128,7 @@ const translations = {
     'nav.audit': 'Audit',
     'nav.health': 'Systeemgezondheid',
     'nav.security': 'Beveiliging',
+    'nav.services': 'Diensten',
     'nav.profile': 'Instellingen',
     'nav.backToDashboard': 'Dashboard',
     'nav.messaging': 'Berichten',

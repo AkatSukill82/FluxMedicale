@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { plainError } from '@/lib/plainError';
 import PatientPicker from '../communication/PatientPicker';
 
 const inMonths = (count) => format(addMonths(new Date(), count), 'yyyy-MM-dd');
@@ -35,7 +36,7 @@ export default function NewRecallDialog({ patient: known, patients = [], onClose
       toast.success('Rappel ajouté');
       onClose();
     },
-    onError: (error) => toast.error("Le rappel n'a pas été enregistré", { description: error?.message }),
+    onError: (error) => toast.error("Le rappel n'a pas été enregistré", { description: plainError(error) }),
   });
 
   const submit = (event) => {

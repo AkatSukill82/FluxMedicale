@@ -19,6 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { plainError } from '@/lib/plainError';
 import { Bell, Loader2, Pill } from 'lucide-react';
 import { toast } from 'sonner';
 import { addDays, format } from 'date-fns';
@@ -72,7 +73,7 @@ export default function CreateReminderModal({ prescription, patient, isOpen, onC
       onClose();
     },
     onError: (error) => {
-      toast.error('Erreur: ' + error.message);
+      toast.error("Le rappel n'a pas été créé", { description: plainError(error) });
     }
   });
 

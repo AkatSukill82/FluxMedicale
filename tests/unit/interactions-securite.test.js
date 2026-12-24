@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  checkPrescriptionSafety, confirmPrescriptionSafety, DRUG_INTERACTIONS, FALLBACK_NOTICE, findInteractions, LIMITED_LIST_NOTICE,
+  checkPrescriptionSafety, DRUG_INTERACTIONS, FALLBACK_NOTICE, findInteractions, LIMITED_LIST_NOTICE, safetyWarnings,
 } from '../../src/components/prescriptions/drugSafety.js';
 import { getInteractionBase, getInteractionBaseStatus, loadInteractionBase } from '../../src/components/prescriptions/interactionBase.js';
 import { SOURCE } from '../../src/data/interactions/thesaurus.js';
@@ -80,11 +80,7 @@ test('chargement en échec : état « error », règles de secours, confirmation
   assert.equal(safety.baseStatus, 'error');
   assert.equal(safety.interactions[0].severity, 'high');
 
-  const asked = [];
-  globalThis.window = { confirm: (message) => { asked.push(message); return false; } };
-  t.after(() => { delete globalThis.window; });
-  assert.equal(confirmPrescriptionSafety(checkPrescriptionSafety({ prescribed: ['paracétamol'] })), false);
-  assert.ok(asked[0].includes(FALLBACK_NOTICE));
+  assert.deepEqual(safetyWarnings(checkPrescriptionSafety({ prescribed: ['paracétamol'] })), [FALLBACK_NOTICE]);
 });
 
 test("un échec n'est pas définitif : l'appel suivant charge la base", async () => {

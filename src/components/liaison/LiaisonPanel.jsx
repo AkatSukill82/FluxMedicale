@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
+import { ask } from "@/components/ask";
 import { 
   UserPlus, Users, Shield, Check, Unlink, AlertTriangle, History
 } from "lucide-react";
@@ -190,9 +191,11 @@ export default function LiaisonMedecinSecretaire() {
   };
 
   const handleUpdateStatus = async (liaison, newStatus) => {
-    if (newStatus === "revoked" && !confirm(`Révoquer la liaison avec ${liaison.secretaire_nom || liaison.secretaire_email} ?`)) {
-      return;
-    }
+    if (newStatus === "revoked" && !await ask({
+      title: `Révoquer la liaison avec ${liaison.secretaire_nom || liaison.secretaire_email} ?`,
+      confirm: "Révoquer",
+      danger: true,
+    })) return;
     try {
       const oldStatus = liaison.statut;
       await base44.entities.MedecinSecretaireLiaison.update(liaison.id, { statut: newStatus });

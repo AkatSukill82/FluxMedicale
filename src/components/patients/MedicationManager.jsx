@@ -48,6 +48,7 @@ import {
   Sparkles
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { plainError } from '@/lib/plainError';
 import { format, isValid } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
@@ -225,8 +226,8 @@ export default function MedicationManager({ patient }) {
       queryClient.invalidateQueries({ queryKey: ['patient-safety', patient.id] });
       toast.success('Médicaments mis à jour');
     },
-    onError: () => {
-      toast.error('Erreur lors de la mise à jour');
+    onError: (error) => {
+      toast.error("Les médicaments n'ont pas été enregistrés", { description: plainError(error) });
     }
   });
 

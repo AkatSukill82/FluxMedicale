@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch';
 import { Loader2, Save, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { plainError } from '@/lib/plainError';
 
 const EMPTY_TEMPLATE = {
   name: '',
@@ -43,8 +44,8 @@ export default function TemplateEditor({ template, onClose, onSave }) {
       toast.success(template ? 'Modèle mis à jour' : 'Modèle créé');
       onSave();
     },
-    onError: () => {
-      toast.error('Erreur lors de la sauvegarde');
+    onError: (error) => {
+      toast.error("Le modèle n'a pas été enregistré", { description: plainError(error) });
     }
   });
 

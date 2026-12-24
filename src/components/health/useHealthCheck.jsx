@@ -2,6 +2,7 @@ import { base44 } from '@/api/base44Client';
 import { useState, useCallback } from 'react';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
+import { plainError } from '@/lib/plainError';
 import { recordAudit } from '@/lib/auditLog';
 import { INTEGRATIONS, STATUS } from '@/lib/integrationStatus';
 import { getOfflineStats } from '@/components/offline/OfflineService';
@@ -70,7 +71,7 @@ async function runCheck([module, check]) {
     return {
       module,
       success: false,
-      message: error?.response?.data?.error || error?.message || 'Service indisponible',
+      message: plainError(error),
       duration: Math.round(performance.now() - start)
     };
   }

@@ -1,6 +1,8 @@
 import { useCallback, useState } from 'react';
 import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
+import { ask } from '@/components/ask';
+import { plainError } from '@/lib/plainError';
 import { useI18n } from '../i18n/i18nContext';
 import { readEidFile } from './eidFile';
 import { isAutoReadEnabled, readInsertedCard } from './eidHelper';
@@ -14,12 +16,13 @@ const SETUP_ERRORS = [
 ];
 
 /** Rappel avant toute lecture : la carte se lit avec l'accord de la personne. */
-const confirmCardConsent = (withAddress) => window.confirm(
-  'Lecture de la carte eID\n\n'
-  + 'Le patient vous a-t-il remis sa carte, et est-il d\'accord ?\n\n'
-  + 'Le logiciel reprend son nom, ses prénoms, son numéro national, sa date de naissance et son sexe'
-  + `${withAddress ? ', et son adresse si le dossier n\'en a pas' : ''}. La photo n'est pas reprise.`,
-);
+const confirmCardConsent = (withAddress) => ask({
+  title: 'Lire la carte eID ?',
+  text: 'En continuant, vous confirmez que le patient vous a remis sa carte et qu\'il est d\'accord.\n\n'
+    + 'Le logiciel reprend son nom, ses prénoms, son numéro national, sa date de naissance et son sexe'
+    + `${withAddress ? ', et son adresse si le dossier n\'en a pas' : ''}. Jamais la photo.`,
+  confirm: 'Lire la carte',
+});
 
 /**
  * Lecture d'une carte eID, puis ouverture ou création du dossier.
@@ -42,8 +45,8 @@ export function useEIDReader() {
       return result;
     } catch (error) {
       if (error.code === 'ERR_WEBEID_USER_CANCELLED') return { status: 'CANCELLED' };
-      toast.error(error.message, { duration: 7000 });
-      return { status: SETUP_ERRORS.includes(error.code) ? 'SETUP' : 'ERROR', error: error.message };
+      toast.error(plainError(error), { duration: 7000 });
+      return { status: SETUP_ERRORS.includes(error.code) ? 'SETUP' : 'ERROR', error: plainError(error) };
     } finally {
       setIsReading(false);
     }
@@ -58,16 +61,16 @@ export function useEIDReader() {
         return await run(async () => card, 'lecteur FluxMed');
       } catch (error) {
         if (error.code !== 'ABSENT' && error.code !== 'REFUSE') {
-          toast.info(error.message);
-          return { status: 'ERROR', error: error.message };
+          toast.info(plainError(error));
+          return { status: 'ERROR', error: plainError(error) };
         }
       } finally {
         setIsReading(false);
       }
     }
-    return confirmCardConsent(false) ? run(() => readCardWithWebEid(locale), 'Web eID') : { status: 'CANCELLED' };
+    return await confirmCardConsent(false) ? run(() => readCardWithWebEid(locale), 'Web eID') : { status: 'CANCELLED' };
   }, [run, locale]);
-  const importEidFile = useCallback(async (file) => (confirmCardConsent(true)
+  const importEidFile = useCallback(async (file) => (await confirmCardConsent(true)
     ? run(() => readEidFile(file), 'fichier .eid')
     : { status: 'CANCELLED' }), [run]);
 

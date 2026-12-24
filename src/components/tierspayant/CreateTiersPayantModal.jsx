@@ -44,6 +44,7 @@ import {
   ChevronsUpDown
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { plainError } from '@/lib/plainError';
 import { cn } from '@/lib/utils';
 import { generateInvoiceNumber, getPatientName as formatPatientName } from '@/components/facturation/invoiceUtils';
 import { formatEuros, round2, toCents, todayStr } from './tiersPayantUtils';
@@ -185,7 +186,7 @@ export default function CreateTiersPayantModal({ isOpen, onClose, conventions, o
       onSuccess?.();
     },
     onError: (error) => {
-      toast.error('Erreur: ' + error.message);
+      toast.error("La facture n'a pas été créée", { description: plainError(error) });
     }
   });
 

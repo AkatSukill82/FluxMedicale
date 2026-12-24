@@ -62,7 +62,8 @@ function request(action, params, timeout) {
       if (message?.action === `${action}-ack`) clearTimeout(ackTimer);
       else if (message?.action === `${action}-success`) finish(resolve, message);
       else if (message?.action === `${action}-failure`) {
-        finish(reject, new WebEidError(message.error?.code, message.error?.message));
+        console.warn('Web eID :', message.error);
+        finish(reject, new WebEidError(message.error?.code));
       }
     };
     const ackTimer = setTimeout(

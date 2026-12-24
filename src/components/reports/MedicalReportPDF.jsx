@@ -190,7 +190,7 @@ export default function MedicalReportPDF({ report, onClose }) {
       setPdfUrl(url);
       return url;
     } catch (error) {
-      handleError(error, "Génération du PDF");
+      handleError(error, "Le PDF n'a pas pu être créé");
       return null;
     } finally {
       setIsGenerating(false);

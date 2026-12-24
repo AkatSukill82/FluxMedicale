@@ -27,6 +27,7 @@ import {
   Printer
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { plainError } from '@/lib/plainError';
 import { base44 } from '@/api/base44Client';
 
 import EHealthBoxSender from '../ehealth/EHealthBoxSender';
@@ -271,7 +272,7 @@ export default function DocumentEditor({
       return saved;
     } catch (error) {
       console.error('Erreur sauvegarde document:', error);
-      toast.error('Erreur lors de la sauvegarde');
+      toast.error("Le document n'a pas été enregistré", { description: plainError(error) });
       return null;
     } finally {
       setIsSaving(false);
@@ -314,7 +315,7 @@ export default function DocumentEditor({
       toast.success('PDF téléchargé');
     } catch (error) {
       console.error('Erreur génération PDF:', error);
-      toast.error('Erreur lors de la génération du PDF');
+      toast.error("Le PDF n'a pas pu être créé", { description: plainError(error) });
     } finally {
       setIsGeneratingPDF(false);
     }

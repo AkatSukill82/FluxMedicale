@@ -13,6 +13,7 @@ import OfflineBanner from '../components/offline/OfflineBanner';
 import EIDReaderButton from '../components/patients/EIDReaderButton';
 import NewPatientDialog from '../components/patients/NewPatientDialog';
 import PatientSearch from '../components/patients/PatientSearch';
+import HomeNotices from '../components/services/HomeNotices';
 
 const cachedUser = () => {
   try {
@@ -59,6 +60,7 @@ export default function Dashboard() {
             <ActionTile icon={UserPlus} label={t('dashboard.newPatient')} hint={t('dashboard.newPatientHint')} onClick={() => setShowNewPatient(true)} />
           </div>
         )}
+        <HomeNotices />
       </div>
 
       <NewPatientDialog isOpen={showNewPatient} onClose={() => setShowNewPatient(false)} />

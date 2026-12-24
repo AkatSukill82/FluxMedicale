@@ -9,6 +9,8 @@ import { Send, Clock, CheckCircle, AlertTriangle } from 'lucide-react';
 import { format, differenceInDays } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { toast } from 'sonner';
+import { ask } from '@/components/ask';
+import { plainError } from '@/lib/plainError';
 import { emailPatient } from '@/lib/patientEmail';
 import { useCabinetFeatures } from '@/lib/cabinetFeatures';
 import { useEmailRefusals } from '../communication/useEmailRefusals';
@@ -128,15 +130,19 @@ export default function PaymentReminderSystem() {
       if (recorded) toast.success('Relance envoyée par e-mail');
       else toast.warning('E-mail envoyé, mais la relance n\'a pas pu être enregistrée. Ne la renvoyez pas.');
     },
-    onError: (error) => toast.error('La relance n\'a pas été envoyée', { description: error.message }),
+    onError: (error) => toast.error('La relance n\'a pas été envoyée', { description: plainError(error) }),
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['paymentReminders'] });
       queryClient.invalidateQueries({ queryKey: ['overdueInvoices'] });
     }
   });
 
-  const handleSend = (invoiceId, reminderType, label) => {
-    if (window.confirm(`Envoyer la « ${reminderTypeLabels[reminderType]} » au patient pour la facture ${label} ?`)) {
+  const handleSend = async (invoiceId, reminderType, label) => {
+    if (await ask({
+      title: `Envoyer la « ${reminderTypeLabels[reminderType]} » ?`,
+      text: `Le patient reçoit un e-mail pour la facture ${label}.`,
+      confirm: 'Envoyer',
+    })) {
       sendReminderMutation.mutate({ invoiceId, reminderType });
     }
   };
@@ -175,7 +181,7 @@ export default function PaymentReminderSystem() {
       if (scheduled > 0) toast.success(`${scheduled} relance(s) préparée(s), à envoyer depuis cette liste`);
       else toast.info('Aucune nouvelle relance à préparer');
     },
-    onError: (error) => toast.error('Les relances n\'ont pas toutes été préparées', { description: error.message }),
+    onError: (error) => toast.error('Les relances n\'ont pas toutes été préparées', { description: plainError(error) }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['paymentReminders'] })
   });
 

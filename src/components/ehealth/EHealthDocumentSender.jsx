@@ -141,7 +141,7 @@ export default function EHealthDocumentSender({ patient }) {
       });
       toast.success('Fichier ajouté');
     } catch (error) {
-      handleError(error, 'Ajout de la pièce jointe');
+      handleError(error, "La pièce jointe n'a pas été ajoutée");
     }
     setIsUploading(false);
   };
@@ -187,7 +187,7 @@ export default function EHealthDocumentSender({ patient }) {
       else toast.success('Document envoyé via eHealthBox');
       resetForm();
     },
-    onError: (error) => handleError(error, 'Envoi eHealthBox')
+    onError: (error) => handleError(error, "Le message n'a pas été envoyé")
   });
 
   const resetForm = () => {

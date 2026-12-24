@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Badge } from '@/components/ui/badge';
 import { Loader2, Lock } from 'lucide-react';
 import { toast } from 'sonner';
+import { plainError } from '@/lib/plainError';
 
 import { validateIBAN, validateBIC, validateEmail, validatePhone } from '../components/utils/validators';
 import AutoBackupService from '../components/backup/AutoBackupService';
@@ -133,7 +134,7 @@ export default function ProfilMedecinPage() {
       return user;
     } catch (error) {
       console.error('Erreur chargement profil:', error);
-      toast.error('Erreur lors du chargement du profil');
+      toast.error("Votre profil n'a pas pu être chargé", { description: plainError(error) });
       return null;
     } finally {
       setIsLoading(false);
@@ -310,7 +311,7 @@ export default function ProfilMedecinPage() {
       console.error('Erreur sauvegarde profil:', error);
       
       // Message d'erreur détaillé en français
-      let errorMessage = 'Erreur lors de la sauvegarde';
+      let errorMessage = plainError(error);
       if (error?.message) {
         if (error.message.includes('IBAN')) {
           errorMessage = 'Le format de l\'IBAN est invalide';
@@ -320,16 +321,10 @@ export default function ProfilMedecinPage() {
           errorMessage = 'L\'adresse email est invalide';
         } else if (error.message.includes('required') || error.message.includes('obligatoire')) {
           errorMessage = 'Certains champs obligatoires ne sont pas remplis';
-        } else if (error.message.includes('network') || error.message.includes('Network')) {
-          errorMessage = 'Problème de connexion internet. Vérifiez votre connexion et réessayez.';
-        } else if (error.message.includes('unauthorized') || error.message.includes('401')) {
-          errorMessage = 'Votre session a expiré. Veuillez vous reconnecter.';
-        } else {
-          errorMessage = `Erreur: ${error.message}`;
         }
       }
       
-      toast.error(errorMessage);
+      toast.error("Le profil n'a pas été enregistré", { description: errorMessage });
     } finally {
       setIsSaving(false);
     }

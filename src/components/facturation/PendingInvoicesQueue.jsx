@@ -7,6 +7,7 @@ import { Send, Package, Clock, Loader2 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { plainError } from '@/lib/plainError';
 import IntegrationStatusBanner from '@/components/integrations/IntegrationStatusBanner';
 import BatchSendDialog from './BatchSendDialog';
 import { useI18n } from '../i18n/i18nContext';
@@ -133,7 +134,7 @@ export default function PendingInvoicesQueue({ invoices, isLoading }) {
       }
       setShowSendDialog(false);
     } catch (error) {
-      toast.error('Les attestations n\'ont pas pu être mises à jour', { description: error.message });
+      toast.error('Les attestations n\'ont pas pu être mises à jour', { description: plainError(error) });
     } finally {
       invalidateBilling(queryClient);
       setIsSending(false);

@@ -5,7 +5,9 @@ import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
+import { ask } from '@/components/ask';
 import { isPrivatePatient, keeperOf } from '@/lib/practice';
+import { plainError } from '@/lib/plainError';
 import { usePractice } from '../cabinet/usePractice';
 
 const day = (value) => new Date(value).toLocaleDateString('fr-BE');
@@ -28,7 +30,7 @@ export default function PatientSharing({ patient }) {
         description: `${left} fiche${left > 1 ? 's' : ''} d'un médecin d'un autre cabinet reste${left > 1 ? 'nt' : ''} visible${left > 1 ? 's' : ''} par vous seul.`,
       } : undefined);
     },
-    onError: (error) => toast.error(error?.response?.status < 500 ? "Le choix du patient n'est pas enregistré" : "Le choix du patient n'est pas entièrement enregistré", { description: error?.response?.data?.error || error?.message }),
+    onError: (error) => toast.error(error?.response?.status < 500 ? "Le choix du patient n'est pas enregistré" : "Le choix du patient n'est pas entièrement enregistré", { description: plainError(error) }),
     onSettled: () => {
       base44.forgetPatientSharing(patient.id);
       queryClient.invalidateQueries({ queryKey: ['patient', patient.id] });
@@ -37,9 +39,13 @@ export default function PatientSharing({ patient }) {
 
   if (!['admin', 'editor'].includes(user?.role)) return null;
 
-  const confirmRefusal = () => window.confirm(shared
-    ? "Noter que le patient refuse le partage ? Les autres médecins et le secrétariat ne verront plus son dossier. Chacun garde la lecture de ce qu'il a écrit, et les rendez-vous restent dans l'agenda."
-    : "Noter que le patient refuse le partage ? Si vous rejoignez un cabinet, son dossier restera à vous seul.");
+  const confirmRefusal = () => ask({
+    title: 'Noter que le patient refuse le partage ?',
+    text: shared
+      ? "Les autres médecins et le secrétariat ne verront plus son dossier. Chacun garde la lecture de ce qu'il a écrit, et les rendez-vous restent dans l'agenda."
+      : 'Si vous rejoignez un cabinet, son dossier restera à vous seul.',
+    confirm: 'Noter le refus',
+  });
 
   let explanation = "Si le patient refuse, un seul médecin garde son dossier. L'administrateur y a toujours accès.";
   if (!isShared) explanation = `Le patient refuse. Accès : ${keeper}${keeper === 'vous' && user.role === 'admin' ? ' uniquement' : " et l'administrateur"}.`;
@@ -60,7 +66,7 @@ export default function PatientSharing({ patient }) {
           </div>
           <Switch
             checked={isShared} disabled={!canChange || change.isPending} aria-labelledby="partage-cabinet"
-            onCheckedChange={(next) => (next || confirmRefusal()) && change.mutate(next)}
+            onCheckedChange={async (next) => { if (next || await confirmRefusal()) change.mutate(next); }}
           />
         </div>
         {patient.partage_en_cours && !change.isPending && (

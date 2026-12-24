@@ -14,6 +14,7 @@ import { toast } from 'sonner';
 import { useI18n } from '../i18n/i18nContext';
 import { nissValidator } from '../eid/nissValidator';
 import { findPatientsByNiss } from '@/lib/patientLookup';
+import { plainError } from '@/lib/plainError';
 
 const EMPTY_FORM = {
   nom: '',
@@ -63,7 +64,7 @@ export default function NewPatientDialog({ isOpen, onClose }) {
       navigate(`/Patients?patient=${patient.id}`);
     },
     onError: (error) => {
-      handleError(error, 'Création patient');
+      handleError(error, "Le dossier n'a pas été créé");
     }
   });
 
@@ -107,7 +108,7 @@ export default function NewPatientDialog({ isOpen, onClose }) {
           return;
         }
       } catch (error) {
-        toast.error(`${error.message}. Doublon non vérifiable : réessayez, ou créez le dossier sans NISS.`);
+        toast.error('Doublon non vérifiable : réessayez, ou créez le dossier sans NISS.', { description: plainError(error) });
         return;
       } finally {
         setIsChecking(false);

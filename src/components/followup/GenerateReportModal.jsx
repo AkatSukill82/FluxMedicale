@@ -14,6 +14,7 @@ import { toast } from 'sonner';
 import { format, subMonths } from 'date-fns';
 import { jsPDF } from 'jspdf';
 import { uploadPrivateFile } from '@/lib/privateFiles';
+import { plainError } from '@/lib/plainError';
 import { openPatientFile } from '../documents/fileAddress';
 
 export default function GenerateReportModal({ isOpen, onClose, plan, progressEntries = [] }) {
@@ -178,7 +179,7 @@ export default function GenerateReportModal({ isOpen, onClose, plan, progressEnt
         toast.error('Aperçu bloqué : autorisez les fenêtres pop-up pour ce site');
       }
     } catch (error) {
-      toast.error(`Aperçu impossible : ${error.message}`);
+      toast.error("L'aperçu n'a pas pu être préparé", { description: plainError(error) });
     }
   };
 

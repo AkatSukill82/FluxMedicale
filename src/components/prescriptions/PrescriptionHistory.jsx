@@ -27,6 +27,7 @@ import {
 import { differenceInCalendarDays } from 'date-fns';
 import { toast } from 'sonner';
 import { isSimulated } from '@/lib/integrationStatus';
+import { plainError } from '@/lib/plainError';
 import PrescriptionPDFGenerator from './PrescriptionPDFGenerator';
 import { formatDate, formatDuration, toDate } from './drugSafety';
 import { invalidatePrescriptionQueries } from './usePatientSafetyData';
@@ -85,7 +86,7 @@ export default function PrescriptionHistory({ patient }) {
     },
     onError: (error) => {
       toast.error("La prescription n'a pas été annulée", {
-        description: error?.response?.data?.error || error.message
+        description: plainError(error)
       });
     }
   });

@@ -78,6 +78,12 @@ const STARTERS = [
     data_subjects: ['Membres du cabinet'],
   },
   {
+    name: 'Pannes notées par l\'application',
+    purpose: "Corriger les pannes même si personne ne les signale. L'agent IA (Claude, d'Anthropic) lit la même liste",
+    data_categories: ['Page, action, code d\'erreur, version et navigateur', 'Ni le nom de la personne, ni celui d\'un patient, ni le contenu d\'un dossier'],
+    data_subjects: ['Aucune personne identifiée'],
+  },
+  {
     name: 'Journal des accès',
     purpose: "Savoir qui a fait quoi dans l'application et protéger les dossiers",
     data_categories: ['Adresse de connexion', 'Adresse IP', 'Date, heure et action'],

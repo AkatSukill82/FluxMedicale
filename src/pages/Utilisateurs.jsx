@@ -47,6 +47,8 @@ import {
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
+import { ask } from "@/components/ask";
+import { plainError } from "@/lib/plainError";
 import { ROLES, ROLE_LABELS, ROLE_DESCRIPTIONS, ROLE_COLORS } from '../components/auth/RBACGuard';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import CabinetManager from '@/components/cabinet/CabinetManager';
@@ -93,8 +95,8 @@ export default function Utilisateurs() {
       setShowEditDialog(false);
       setSelectedUser(null);
     },
-    onError: () => {
-      toast.error('Erreur lors de la modification du rôle');
+    onError: (error) => {
+      toast.error("Le rôle n'a pas été modifié", { description: plainError(error) });
     }
   });
 
@@ -109,7 +111,7 @@ export default function Utilisateurs() {
       setInviteForm({ email: '', role: 'user' });
     },
     onError: (err) => {
-      toast.error('Erreur : ' + (err?.message || 'Impossible d\'envoyer l\'invitation'));
+      toast.error("L'invitation n'a pas été envoyée", { description: plainError(err) });
     }
   });
 
@@ -160,7 +162,7 @@ export default function Utilisateurs() {
     setShowDeleteDialog(true);
   };
 
-  const confirmRoleChange = () => {
+  const confirmRoleChange = async () => {
     if (selectedUser && editRole) {
       // Sans administrateur, plus personne ne pourrait gérer les accès.
       const isLastAdmin = selectedUser.role === 'admin' && users.filter(u => u.role === 'admin').length <= 1;
@@ -169,9 +171,12 @@ export default function Utilisateurs() {
         return;
       }
       if (selectedUser.id === currentUser?.id && editRole !== 'admin'
-        && !confirm('Vous allez retirer vos propres droits d\'administrateur et perdre l\'accès à cette page. Continuer ?')) {
-        return;
-      }
+        && !await ask({
+          title: "Retirer vos propres droits d'administrateur ?",
+          text: "Vous n'aurez plus accès à cette page.",
+          confirm: 'Retirer mes droits',
+          danger: true,
+        })) return;
       updateRoleMutation.mutate({ 
         userId: selectedUser.id, 
         newRole: editRole

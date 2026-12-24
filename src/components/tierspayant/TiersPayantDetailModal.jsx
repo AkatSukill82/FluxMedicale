@@ -21,6 +21,7 @@ import {
   Download
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { plainError } from '@/lib/plainError';
 import { formatDateSafe } from '@/components/facturation/invoiceUtils';
 import { downloadFacturePdf, formatEuros } from './tiersPayantUtils';
 
@@ -208,7 +209,7 @@ export default function TiersPayantDetailModal({ facture, isOpen, onClose }) {
             <Button
               variant="outline"
               onClick={() => downloadFacturePdf(facture).catch((error) =>
-                toast.error('Le PDF n\'a pas pu être généré', { description: error.message }))}
+                toast.error('Le PDF n\'a pas pu être généré', { description: plainError(error) }))}
             >
               <Download className="w-4 h-4 mr-2" />
               Télécharger PDF

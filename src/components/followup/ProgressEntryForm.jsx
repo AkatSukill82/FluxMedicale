@@ -9,6 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Loader2, TrendingUp } from 'lucide-react';
 import { toast } from 'sonner';
+import { plainError } from '@/lib/plainError';
 import { format } from 'date-fns';
 
 const ENTRY_TYPES = [
@@ -79,8 +80,8 @@ export default function ProgressEntryForm({ isOpen, onClose, plan }) {
       toast.success('Progression enregistrée');
       onClose();
     },
-    onError: () => {
-      toast.error('Erreur lors de l\'enregistrement');
+    onError: (error) => {
+      toast.error("Le suivi n'a pas été enregistré", { description: plainError(error) });
     }
   });
 

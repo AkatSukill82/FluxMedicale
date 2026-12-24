@@ -34,6 +34,7 @@ import {
 } from '@/components/ui/popover';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Textarea } from '@/components/ui/textarea';
+import { ask } from '@/components/ask';
 import {
   Pill,
   User,
@@ -48,10 +49,12 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { plainError } from '@/lib/plainError';
 import { addDays, format } from 'date-fns';
 import RealTimeInteractionAlert from './RealTimeInteractionAlert';
-import { invalidatePrescriptionQueries, usePrescriptionSafety } from './usePatientSafetyData';
-import { confirmPrescriptionSafety, formatDate, formatDuration, getMaxDurationDays, normalizeText, toDate } from './drugSafety';
+import { confirmPrescriptionSafety, invalidatePrescriptionQueries, usePrescriptionSafety } from './usePatientSafetyData';
+import { formatDate, formatDuration, getMaxDurationDays, normalizeText, toDate } from './drugSafety';
+import { newAttempt } from '../consultation/keepRecord';
 import { getPatientFullName, getPatientNISS, savePrescription } from './prescriptionService';
 
 const EMPTY_MED = { nom_produit: '', posologie: '', duree_traitement: '', quantite: 1, isCustom: false };
@@ -75,6 +78,7 @@ export default function CreatePrescriptionModal({ isOpen, onClose, onSuccess, pr
   const [datePrescription, setDatePrescription] = useState(() => format(new Date(), 'yyyy-MM-dd'));
   const [medicaments, setMedicaments] = useState([]);
   const [newMed, setNewMed] = useState(EMPTY_MED);
+  const [attempt] = useState(newAttempt);
   
   // Options d'envoi et rappels
   const [sendToPatient, setSendToPatient] = useState(false);
@@ -112,6 +116,7 @@ export default function CreatePrescriptionModal({ isOpen, onClose, onSuccess, pr
         patient: selectedPatient,
         currentUser: doctor,
         medicaments,
+        attempt,
         // Midi : le jour reste le même quel que soit le fuseau d'affichage
         date_prescription: (isToday ? new Date() : new Date(`${datePrescription}T12:00:00`)).toISOString(),
         recip_e_validity_start: datePrescription,
@@ -120,8 +125,7 @@ export default function CreatePrescriptionModal({ isOpen, onClose, onSuccess, pr
 
       const patientFullName = getPatientFullName(selectedPatient);
 
-      // L'ordonnance existe : un échec du message ou du rappel ne doit plus
-      // faire échouer l'ensemble, sinon une nouvelle tentative la dupliquerait.
+      // L'ordonnance existe : un échec du message ou du rappel ne doit plus faire échouer l'ensemble.
       const failures = [];
 
       const sendMessage = async () => {
@@ -189,7 +193,7 @@ export default function CreatePrescriptionModal({ isOpen, onClose, onSuccess, pr
     },
     onError: (error) => {
       toast.error("L'ordonnance n'a pas été enregistrée", {
-        description: error?.response?.data?.error || error.message
+        description: plainError(error)
       });
     }
   });
@@ -236,7 +240,7 @@ export default function CreatePrescriptionModal({ isOpen, onClose, onSuccess, pr
     });
   };
 
-  const handleCreate = () => {
+  const handleCreate = async () => {
     if (!selectedPatient) {
       toast.error('Sélectionnez un patient');
       return;
@@ -249,9 +253,12 @@ export default function CreatePrescriptionModal({ isOpen, onClose, onSuccess, pr
       toast.error('Indiquez la date de prescription');
       return;
     }
-    if (newMed.nom_produit.trim()
-      && !window.confirm(`« ${newMed.nom_produit} » est saisi mais n'a pas été ajouté à la prescription. Continuer sans ce médicament ?`)) return;
-    if (!confirmPrescriptionSafety(safety, { dataUnavailable })) return;
+    if (newMed.nom_produit.trim() && !await ask({
+      title: 'Continuer sans ce médicament ?',
+      text: `« ${newMed.nom_produit} » est saisi mais n'a pas été ajouté à la prescription.`,
+      confirm: 'Continuer sans lui',
+    })) return;
+    if (!await confirmPrescriptionSafety(safety, { dataUnavailable })) return;
     createMutation.mutate();
   };
 

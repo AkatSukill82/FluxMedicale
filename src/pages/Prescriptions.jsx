@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
+import { plainError } from '@/lib/plainError';
 import { usePractice } from '@/components/cabinet/usePractice';
 import ChapterIVPage from '@/components/chapterIV/ChapterIVPage';
 import ChapterIVRequestDetail from '@/components/chapterIV/ChapterIVRequestDetail';
@@ -25,6 +26,7 @@ import RenewalReview from '@/components/prescriptions/RenewalReview';
 import { useCanPrescribe } from '@/components/prescriptions/useCanPrescribe';
 import { getAgreementDaysLeft, useMedicationTasks } from '@/components/prescriptions/useMedicationRequests';
 import PageHeader from '../components/PageHeader';
+import ServiceNotice from '../components/services/ServiceNotice';
 import { Task, TaskList, ToolPage } from '../components/TaskList';
 
 const RECENT = 25;
@@ -77,7 +79,7 @@ export default function PrescriptionsPage() {
       queryClient.invalidateQueries({ queryKey: ['prescriptionReminders'] });
       toast.success('Rappel fait');
     },
-    onError: (error) => toast.error("Le rappel n'a pas été mis à jour", { description: error?.message }),
+    onError: (error) => toast.error("Le rappel n'a pas été mis à jour", { description: plainError(error) }),
   });
 
   if (tool) {
@@ -156,6 +158,8 @@ export default function PrescriptionsPage() {
           </DropdownMenuContent>
         </DropdownMenu>
       </PageHeader>
+
+      <ServiceNotice services={['recipE', 'chapterIV', 'connexion']} />
 
       <section className="space-y-2.5">
         <h2 className="text-lg font-semibold">À traiter</h2>

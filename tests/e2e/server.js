@@ -3,6 +3,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ApiError, createDatabase } from '../support/database.js';
+import { officialSite, onlyOfficialSite } from '../fixtures/ehealthPages.js';
 import { backend, loadFunction } from '../support/functions.js';
 
 /**
@@ -214,7 +215,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   const { env } = process;
   const { default: data } = await import(env.DATA ? pathToFileURL(env.DATA).href : './data.js');
   const output = env.LOG && fs.createWriteStream(env.LOG);
-  globalThis.fetch = () => Promise.reject(new Error('réseau coupé pendant les essais'));
+  globalThis.fetch = onlyOfficialSite(officialSite(!!env.OUTAGE));
   const { url } = await startServer({
     dist: env.DIST || 'dist', data, port: Number(process.argv[2]) || 5290, enforceRules: env.RLS !== '0',
     log: output ? (line) => output.write(`${line}\n`) : undefined,

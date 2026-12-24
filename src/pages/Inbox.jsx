@@ -78,7 +78,7 @@ export default function InboxPage() {
       setLoadError(false);
       return true;
     } catch (error) {
-      handleError(error, 'Chargement de la boîte de réception');
+      handleError(error, "Les messages n'ont pas pu être chargés");
       setLoadError(true);
       return false;
     } finally {
@@ -108,7 +108,7 @@ export default function InboxPage() {
       try {
         await base44.entities.EHealthBoxMessage.update(message.id, changements);
       } catch (error) {
-        handleError(error, 'Marquage du message comme lu');
+        handleError(error, "Le message n'a pas été marqué comme lu");
         return;
       }
       remplacerMessage(message.id, changements);
@@ -131,7 +131,7 @@ export default function InboxPage() {
       remplacerMessage(message.id, { status: 'ARCHIVED' });
       toast.success('Message archivé');
     } catch (error) {
-      handleError(error, 'Archivage du message');
+      handleError(error, "Le message n'a pas été archivé");
     }
   };
 
@@ -159,7 +159,7 @@ export default function InboxPage() {
       setShowAssignment(false);
       toast.success('Message assigné au patient');
     } catch (error) {
-      handleError(error, 'Assignation du message');
+      handleError(error, "Le message n'a pas été assigné au patient");
     }
   };
 

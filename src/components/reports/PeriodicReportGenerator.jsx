@@ -271,7 +271,7 @@ ${contexte}`,
       queryClient.invalidateQueries({ queryKey: ['generatedReports'] });
       toast.success('Rapport enregistré dans le dossier');
     } catch (error) {
-      handleError(error, 'Enregistrement du rapport');
+      handleError(error, "Le rapport n'a pas été enregistré");
     } finally {
       setIsSaving(false);
     }

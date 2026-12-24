@@ -5,7 +5,9 @@ import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { ask } from '@/components/ask';
 import { cn } from '@/lib/utils';
+import { plainError } from '@/lib/plainError';
 import { PERMISSIONS, usePermissions } from '../auth/RBACGuard';
 import { fileOf, openPatientFile } from '../documents/fileAddress';
 import LabCurve, { shortDate, Sparkline } from './LabCurve';
@@ -80,14 +82,19 @@ export default function LabResultsManager({ patientId }) {
       queryClient.invalidateQueries({ queryKey: ['labResults', patientId] });
       toast.success(message);
     },
-    onError: (error) => toast.error("Le changement n'a pas été enregistré", { description: error?.message }),
+    onError: (error) => toast.error("Le changement n'a pas été enregistré", { description: plainError(error) }),
   });
   const markRead = (report) => update.mutate({
     id: report.id, message: 'Rapport marqué comme lu',
     data: { status: 'validated', read_by: currentUser.email, read_at: new Date().toISOString() },
   });
-  const remove = (report) => {
-    if (window.confirm(`Retirer le rapport du ${shortDate(report.sample_date)} ? Il ne sera plus affiché ni compté dans les courbes.`)) {
+  const remove = async (report) => {
+    if (await ask({
+      title: `Retirer le rapport du ${shortDate(report.sample_date)} ?`,
+      text: 'Il ne sera plus affiché ni compté dans les courbes.',
+      confirm: 'Retirer',
+      danger: true,
+    })) {
       update.mutate({ id: report.id, data: { status: 'archived' }, message: 'Rapport retiré du dossier' });
     }
   };

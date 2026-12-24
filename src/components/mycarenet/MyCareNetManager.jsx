@@ -33,6 +33,7 @@ import {
   Info
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { plainError } from '@/lib/plainError';
 import IntegrationStatusBanner from '@/components/integrations/IntegrationStatusBanner';
 import { formatDateSafe } from '@/components/facturation/invoiceUtils';
 
@@ -119,7 +120,7 @@ export default function MyCareNetManager() {
       queryClient.invalidateQueries({ queryKey: ['mycarenet-config'] });
       toast.success('Configuration sauvegardée');
     },
-    onError: (err) => toast.error(err.message)
+    onError: (err) => toast.error("La configuration n'a pas été enregistrée", { description: plainError(err) })
   });
 
   // Test connection mutation
@@ -165,7 +166,7 @@ export default function MyCareNetManager() {
         toast.error('Numéro INAMI invalide : 11 chiffres attendus');
       }
     },
-    onError: (err) => toast.error(err.message)
+    onError: (err) => toast.error("Le contrôle n'a pas pu se terminer", { description: plainError(err) })
   });
 
   // Sync mutation
@@ -197,7 +198,7 @@ export default function MyCareNetManager() {
         description: 'Aucune donnée n\'a été échangée avec MyCareNet.'
       });
     },
-    onError: (err) => toast.error(err.message)
+    onError: (err) => toast.error("La synchronisation simulée n'a pas pu se terminer", { description: plainError(err) })
   });
 
   const handleSaveConfig = () => {

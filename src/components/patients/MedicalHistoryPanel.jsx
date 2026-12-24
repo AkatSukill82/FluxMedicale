@@ -28,6 +28,7 @@ import { fr } from 'date-fns/locale';
 import { toast } from 'sonner';
 import { usePermissions, PERMISSIONS } from '../auth/RBACGuard';
 import { recordPatientAccess } from '@/lib/auditLog';
+import { plainError } from '@/lib/plainError';
 import ArchiveDialog from './ArchiveDialog';
 
 const formatDate = (value) => {
@@ -114,7 +115,7 @@ export default function MedicalHistoryPanel({ patientId, recordHolder, addAllerg
       toast.success(data.type === 'allergie' ? 'Allergie ajoutée' : 'Antécédent ajouté');
       closeForm();
     },
-    onError: (error) => toast.error(`Ajout impossible : ${error.message}`)
+    onError: (error) => toast.error("L'ajout n'a pas été enregistré", { description: plainError(error) })
   });
 
   const updateMutation = useMutation({
@@ -124,7 +125,7 @@ export default function MedicalHistoryPanel({ patientId, recordHolder, addAllerg
       toast.success('Antécédent mis à jour');
       closeForm();
     },
-    onError: (error) => toast.error(`Mise à jour impossible : ${error.message}`)
+    onError: (error) => toast.error("La modification n'a pas été enregistrée", { description: plainError(error) })
   });
 
   const archiveMutation = useMutation({
@@ -135,7 +136,7 @@ export default function MedicalHistoryPanel({ patientId, recordHolder, addAllerg
       setArchivingRecord(null);
       recordPatientAccess({ patientId, action: 'ARCHIVE', resourceType: 'MedicalHistory', resourceId: id });
     },
-    onError: (error) => toast.error(`Archivage impossible : ${error.message}`)
+    onError: (error) => toast.error("L'antécédent n'a pas été archivé", { description: plainError(error) })
   });
 
   const filteredRecords = activeTab === 'all' 

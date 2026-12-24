@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { serverError } from '../../shared/auth.ts';
+import { markRemindersDone } from '../../shared/automation.ts';
 import { addDays, brusselsDate, daysBetween } from '../../shared/brussels.ts';
 import { canOpenPatient, canOpenRecord } from '../../shared/practice.ts';
 import { completeOldRecords } from '../../shared/reprise.ts';
@@ -139,6 +140,8 @@ export default async function (req) {
       await db.Notification.bulkCreate(toCreate.map((n) => ({ ...n, read: false, archived: false })));
     }
 
+    // Les rappels sont créés : ne pas noter le passage ne doit pas le faire passer pour un échec.
+    await markRemindersDone(db).catch((e) => console.error('Passage non noté :', e?.message));
     return Response.json({ success: true, message: 'Notifications générées', results, completed });
   } catch (error) {
     return serverError('notificationScheduler', error);

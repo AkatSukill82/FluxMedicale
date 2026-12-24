@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { plainError } from '@/lib/plainError';
 import { base44 } from '@/api/base44Client';
 import { recordPatientAccess } from '@/lib/auditLog';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
@@ -9,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { ask } from '@/components/ask';
 import {
   ArrowLeft, ChevronDown, CreditCard, Ellipsis, FileText, Pill, Plus, Search, Syringe, UserPlus,
 } from 'lucide-react';
@@ -122,6 +124,8 @@ export default function Patients() {
   // Lien de l'agenda : ouvrir le dossier et commencer aussitôt la consultation.
   const showRecalls = urlParams.get('vue') === 'rappels';
   const startConsultation = urlParams.get('action') === 'consultation';
+  // Lien de « À régler » : reprendre une consultation restée en brouillon.
+  const draftToResume = urlParams.get('reprise');
   
   const [currentUser, setCurrentUser] = React.useState(null);
   const permissions = usePermissions(currentUser);
@@ -175,16 +179,30 @@ export default function Patients() {
 
   // Une trace par ouverture du dossier, quel que soit le nombre d'onglets consultés.
   const openedId = patient?.id;
+  const doctorEmail = currentUser?.email;
   useEffect(() => {
     if (openedId) recordPatientAccess({ patientId: openedId, action: 'VIEW', resourceType: 'Patient' });
   }, [openedId]);
 
   // Les droits et le dossier arrivent après le premier affichage : l'ouverture les attend.
   useEffect(() => {
-    if (!startConsultation || !canConsult || !openedId) return;
-    setConsultation({ patientId: openedId });
-    navigate(createPageUrl(`Patients?patient=${openedId}`), { replace: true });
-  }, [startConsultation, canConsult, openedId, navigate]);
+    if (!startConsultation || !canConsult || !openedId) return undefined;
+    let isCurrent = true;
+    const start = async () => {
+      // On ne reprend que son propre brouillon.
+      const found = draftToResume && await base44.entities.Consultation.filter({
+        id: draftToResume, patient_id: openedId, statut: 'Brouillon', medecin_email: doctorEmail,
+      });
+      if (!isCurrent) return;
+      if (found && !found.length) toast.info('Cette consultation est déjà terminée');
+      else setConsultation({ patientId: openedId, resume: found?.[0] });
+    };
+    start()
+      .catch((error) => { if (isCurrent) toast.error('La consultation n\'a pas pu être reprise', { description: plainError(error) }); })
+      // Retiré de l'adresse : recharger la page ne doit pas rouvrir la fenêtre.
+      .finally(() => { if (isCurrent) navigate(createPageUrl(`Patients?patient=${openedId}`), { replace: true }); });
+    return () => { isCurrent = false; };
+  }, [startConsultation, draftToResume, canConsult, openedId, doctorEmail, navigate]);
 
   const safetyData = usePatientSafetyData(canSeeMedical ? patient : null);
   const allergyInfo = describeAllergies({ ...safetyData, freeText: patient?.allergies });
@@ -204,14 +222,15 @@ export default function Patients() {
     },
     onError: () => toast.error("L'information n'a pas pu être enregistrée"),
   });
-  const handleConfirmNoAllergy = () => {
-    if (window.confirm('Noter au dossier que le patient ne signale aucune allergie ?')) noAllergyMutation.mutate(patient.id);
+  const handleConfirmNoAllergy = async () => {
+    if (await ask({ title: 'Noter que le patient ne signale aucune allergie ?', confirm: 'Noter au dossier' })) noAllergyMutation.mutate(patient.id);
   };
 
   useEffect(() => {
     const handleKeyDown = (e) => {
       // AltGr (Ctrl+Alt sous Windows) sert à taper €, @… : ce n'est pas un raccourci.
-      if (e.altKey && !e.ctrlKey && !e.metaKey) {
+      // Tant qu'une question attend sa réponse, un raccourci ouvrirait une fenêtre par-dessus.
+      if (e.altKey && !e.ctrlKey && !e.metaKey && !document.querySelector('[role="alertdialog"]')) {
         switch(e.key.toLowerCase()) {
           case 'e':
             e.preventDefault();

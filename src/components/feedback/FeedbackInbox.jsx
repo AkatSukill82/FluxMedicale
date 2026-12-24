@@ -5,6 +5,7 @@ import { fr } from 'date-fns/locale';
 import { Ellipsis, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
+import { ask } from '@/components/ask';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
@@ -17,7 +18,8 @@ import { APP_VERSION } from '@/lib/version';
 import { errorText, isOpen, PRIORITIES, progressOf, updateFeedback } from './feedback';
 
 const PRIORITY_STYLES = { 1: 'bg-red-100 text-red-900', 2: 'bg-orange-100 text-orange-900', 3: 'bg-secondary' };
-const KIND_LABELS = { probleme: 'Problème', idee: 'Idée' };
+const KIND_LABELS = { probleme: 'Problème', idee: 'Idée', panne: 'Panne notée par l\'app' };
+const dateTime = (value) => format(new Date(value), 'd MMM, HH:mm', { locale: fr });
 const IMPACT_LABELS = { bloque: 'bloquant', gene: 'gênant', detail: 'un détail' };
 
 const ANSWERS = {
@@ -60,8 +62,11 @@ function AnswerDialog({ item, status, onClose, change }) {
 
 function Item({ item, change, remove, onAnswer }) {
   const waitsForMe = item.status === 'a_valider';
+  const isFault = item.kind === 'panne';
   const facts = [
-    item.author_name || item.author_email, format(new Date(item.created_date), 'd MMM, HH:mm', { locale: fr }),
+    ...(isFault
+      ? [item.count > 1 ? `${item.count} fois, la dernière le ${dateTime(item.last_seen || item.created_date)}` : dateTime(item.created_date)]
+      : [item.author_name || item.author_email, dateTime(item.created_date)]),
     item.page, item.app_version && `version ${item.app_version}`, item.screen, item.browser,
   ].filter(Boolean);
   const isBusy = change.isPending;
@@ -85,11 +90,13 @@ function Item({ item, change, remove, onAnswer }) {
             ))}
             <DropdownMenuSeparator />
             {isOpen(item)
-              ? <DropdownMenuItem onSelect={() => onAnswer({ item, status: 'fait' })}>C&apos;est déjà fait</DropdownMenuItem>
+              ? <DropdownMenuItem onSelect={() => (isFault ? change.mutate({ id: item.id, status: 'fait', fixed_in: APP_VERSION }) : onAnswer({ item, status: 'fait' }))}>C&apos;est déjà fait</DropdownMenuItem>
               : <DropdownMenuItem disabled={isBusy} onSelect={() => change.mutate({ id: item.id, status: 'recu' })}>Rouvrir</DropdownMenuItem>}
             <DropdownMenuItem
               className="text-destructive"
-              onSelect={() => window.confirm('Supprimer ce retour définitivement ?') && remove.mutate(item.id)}
+              onSelect={async () => {
+                if (await ask({ title: 'Supprimer définitivement ce retour ?', confirm: 'Supprimer', danger: true })) remove.mutate(item.id);
+              }}
             >
               Supprimer
             </DropdownMenuItem>
@@ -111,7 +118,9 @@ function Item({ item, change, remove, onAnswer }) {
           {item.status === 'valide'
             ? <p className="mr-2 font-medium text-green-800">Accord donné, à faire</p>
             : <Button size="sm" disabled={isBusy} onClick={() => change.mutate({ id: item.id, status: 'valide', proposal_id: item.proposal_id })}>{waitsForMe ? "D'accord" : 'À faire'}</Button>}
-          <Button size="sm" variant="secondary" onClick={() => onAnswer({ item, status: 'refuse' })}>Pas prévu</Button>
+          {isFault
+            ? <Button size="sm" variant="secondary" disabled={isBusy} onClick={() => change.mutate({ id: item.id, status: 'refuse' })}>Ne plus signaler</Button>
+            : <Button size="sm" variant="secondary" onClick={() => onAnswer({ item, status: 'refuse' })}>Pas prévu</Button>}
         </div>
       ) : <p className="mt-3 font-medium">{progressOf(item)}</p>}
     </li>

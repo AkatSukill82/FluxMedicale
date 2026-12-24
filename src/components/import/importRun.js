@@ -6,6 +6,7 @@
  * s'était arrêté sans rien créer deux fois. Une fiche existante n'est jamais modifiée,
  * seuls ses champs vides sont remplis.
  */
+import { plainError } from '../../lib/plainError.js';
 import { UNFINISHED, nissOf } from './matching.js';
 import { newReport, readPatients } from './parse/index.js';
 import { SSIN_SYSTEM, addIgnored, hash, plain } from './parse/values.js';
@@ -28,9 +29,8 @@ export const explain = (error) => {
   if (status === 401) return 'Votre session est finie. Reconnectez-vous, puis relancez la reprise.';
   if (status === 403) return "Votre compte n'a pas le droit d'écrire dans ce dossier.";
   if (status === 413) return 'Un fichier est trop lourd pour le serveur.';
-  if (status === 422 || status === 400) return `Le serveur a refusé une donnée (${error?.message || 'raison inconnue'}).`;
-  if (status) return `Le serveur a répondu par une erreur (${status}).`;
-  return error?.message || 'Connexion interrompue.';
+  if (status === 422 || status === 400) return `Le serveur a refusé une donnée. ${plainError(error)}`;
+  return plainError(error);
 };
 
 /** Nouvel essai après une limite de débit ou une panne passagère, en commun à toutes les écritures. */

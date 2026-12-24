@@ -9,6 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Loader2, Plus, Minus, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
+import { plainError } from '@/lib/plainError';
 import { applyMovement, getQuantity, invalidateStock } from './stockUtils';
 
 export default function StockAdjustment({ isOpen, onClose, stock, defaultType = 'entree' }) {
@@ -54,7 +55,7 @@ export default function StockAdjustment({ isOpen, onClose, stock, defaultType = 
       onClose();
     },
     onError: (err) => {
-      toast.error('Erreur lors de la mise à jour', { description: err.message });
+      toast.error("Le stock n'a pas été modifié", { description: plainError(err) });
     },
     onSettled: () => invalidateStock(queryClient)
   });

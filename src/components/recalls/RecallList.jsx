@@ -8,6 +8,7 @@ import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
+import { plainError } from '@/lib/plainError';
 import { createPageUrl } from '@/utils';
 import { getPatientDisplayName } from '../agenda/agendaUtils';
 import NewRecallDialog from './NewRecallDialog';
@@ -37,7 +38,7 @@ function RecallItem({ item, patient, onScreening }) {
       queryClient.invalidateQueries({ queryKey: ['follow-up-tasks'] });
       toast.success(message);
     },
-    onError: (error) => toast.error("Le rappel n'a pas changé", { description: error?.message }),
+    onError: (error) => toast.error("Le rappel n'a pas changé", { description: plainError(error) }),
   });
   const complete = async () => {
     const user = await base44.auth.me();

@@ -1,5 +1,6 @@
 import { base44 } from '@/api/base44Client';
 import { isSimulated } from '@/lib/integrationStatus';
+import { keepRecord, newAttempt } from '../consultation/keepRecord';
 
 /** NISS du patient, quel que soit le système d'identification utilisé à l'encodage. */
 export const getPatientNISS = (patient) =>
@@ -33,8 +34,11 @@ export function toMedicament(med) {
  * La fonction backend recipE enregistre elle-même l'entité Prescription : il ne
  * faut donc jamais créer l'entité ET l'appeler. Tant que Recip-e est simulé,
  * l'écriture est locale, au statut « Brouillon » (non transmise).
+ *
+ * @param {{ref: string, records: object}} options.attempt  gardé d'un essai à l'autre : après une
+ *   coupure, le nouvel essai retrouve l'ordonnance au lieu d'en créer une seconde
  */
-export async function savePrescription({ patient, currentUser, medicaments, ...extras }) {
+export async function savePrescription({ patient, currentUser, medicaments, attempt = newAttempt(), ...extras }) {
   const items = medicaments.map(toMedicament);
   if (items.length === 0) throw new Error('Aucun médicament à prescrire');
   if (items.some(m => !m.nom_produit || !m.posologie)) {
@@ -46,7 +50,7 @@ export async function savePrescription({ patient, currentUser, medicaments, ...e
   );
 
   if (isSimulated('recipE')) {
-    return base44.entities.Prescription.create({
+    return keepRecord(base44.entities.Prescription, attempt.records, 'prescription', {
       patient_id: patient.id,
       medecin_email: currentUser.email,
       dossier_medecin: patient.created_by,
@@ -54,7 +58,7 @@ export async function savePrescription({ patient, currentUser, medicaments, ...e
       statut_recip_e: 'Brouillon',
       ...fields,
       medicaments: items
-    });
+    }, { ref: attempt.ref });
   }
 
   const niss = getPatientNISS(patient);

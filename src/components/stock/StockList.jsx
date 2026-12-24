@@ -22,6 +22,8 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Search, MoreVertical, Edit, Trash2, Plus, Minus, Package, Pill } from 'lucide-react';
 import { toast } from 'sonner';
+import { ask } from '@/components/ask';
+import { plainError } from '@/lib/plainError';
 import { formatDateSafe } from '@/components/facturation/invoiceUtils';
 import { getMinQuantity, getQuantity, getStockStatus, invalidateStock, isExpired, isExpiringSoon } from './stockUtils';
 import StockForm from './StockForm';
@@ -64,14 +66,14 @@ export default function StockList({ stocks = [], isLoading }) {
 
 
   const handleDelete = async (stock) => {
-    if (!confirm(`Supprimer ${stock.product_name} ?`)) return;
+    if (!await ask({ title: `Supprimer ${stock.product_name} ?`, confirm: 'Supprimer', danger: true })) return;
     
     try {
       await base44.entities.Stock.delete(stock.id);
       invalidateStock(queryClient);
       toast.success('Produit supprimé');
     } catch (error) {
-      toast.error('Erreur lors de la suppression', { description: error.message });
+      toast.error("Le produit n'a pas été supprimé", { description: plainError(error) });
     }
   };
 

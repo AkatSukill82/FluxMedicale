@@ -17,6 +17,8 @@ import {
   FileUp
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { ask } from '@/components/ask';
+import { plainError } from '@/lib/plainError';
 import { differenceInMonths } from 'date-fns';
 
 // Données de démo pour test
@@ -794,7 +796,7 @@ export default function ReferentialImport() {
       console.error('Import de démonstration:', error);
       // Les médicaments déjà créés restent en base.
       queryClient.invalidateQueries({ queryKey: ['drugs'] });
-      toast.error('Erreur lors de l\'importation: ' + error.message);
+      toast.error("L'import s'est arrêté", { description: plainError(error) });
       setImporting(false);
     }
   });
@@ -809,7 +811,7 @@ export default function ReferentialImport() {
     onSuccess: () => {
       toast.success('Référentiel des médicaments vidé');
     },
-    onError: (error) => toast.error('Suppression interrompue : ' + error.message),
+    onError: (error) => toast.error("La suppression s'est arrêtée", { description: plainError(error) }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['drugs'] })
   });
 
@@ -900,10 +902,11 @@ export default function ReferentialImport() {
         if (failed > 0) toast.warning(`${summary}, ${failed} en échec`, { duration: 10000 });
         else toast.success(summary);
       } else {
-        toast.error(result.details || 'Erreur lors de l\'extraction des données');
+        console.error('Lecture du fichier SAMV2:', result.details);
+        toast.error("Le fichier n'a pas pu être lu", { description: "Aucun médicament n'a été ajouté." });
       }
     } catch (error) {
-      toast.error('Erreur lors de l\'import: ' + error.message);
+      toast.error("Le fichier n'a pas été importé", { description: plainError(error) });
     } finally {
       setUploadingFile(false);
       setProgress(0);
@@ -1057,8 +1060,13 @@ export default function ReferentialImport() {
 
             {existingDrugs.length > 0 && (
               <Button
-                onClick={() => {
-                  if (confirm('Êtes-vous sûr de vouloir supprimer tous les médicaments ?')) {
+                onClick={async () => {
+                  if (await ask({
+                    title: 'Vider la base ?',
+                    text: 'Tous les médicaments seront supprimés.',
+                    confirm: 'Vider la base',
+                    danger: true,
+                  })) {
                     clearMutation.mutate();
                   }
                 }}

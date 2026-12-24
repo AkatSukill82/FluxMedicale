@@ -36,6 +36,7 @@ import {
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { toast } from 'sonner';
+import { plainError } from '@/lib/plainError';
 import { usePermissions, PERMISSIONS } from '../auth/RBACGuard';
 
 const hasValue = (value) => value !== null && value !== undefined && value !== '';
@@ -138,7 +139,7 @@ export default function TherapeuticGoalsPanel({ patient }) {
       toast.success('Objectif créé');
       setShowAddModal(false);
     },
-    onError: (error) => toast.error(`Objectif non créé : ${error.message}`)
+    onError: (error) => toast.error("L'objectif n'a pas été créé", { description: plainError(error) })
   });
 
   const updateMutation = useMutation({
@@ -149,7 +150,7 @@ export default function TherapeuticGoalsPanel({ patient }) {
       setEditingGoal(null);
       setShowUpdateModal(null);
     },
-    onError: (error) => toast.error(`Objectif non mis à jour : ${error.message}`)
+    onError: (error) => toast.error("L'objectif n'a pas été modifié", { description: plainError(error) })
   });
 
   const handleUpdateValue = (goal, newValue) => {

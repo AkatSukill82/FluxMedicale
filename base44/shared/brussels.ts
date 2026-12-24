@@ -42,16 +42,19 @@ export function daysBetween(a: string, b: string): number {
   return Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
 }
 
-/** Instant UTC correspondant à minuit, heure belge, du jour donné. */
-export function brusselsMidnight(day: string): Date {
-  const utc = Date.parse(`${day}T00:00:00Z`);
+/** Instant UTC d'une heure belge : le jour, et les minutes depuis minuit. */
+export function brusselsInstant(day: string, minutes: number): Date {
+  const utc = Date.parse(`${day}T00:00:00Z`) + minutes * 60_000;
   // Le décalage est mesuré à l'instant recherché : +1 h ou +2 h selon la saison.
   for (const hours of [1, 2]) {
     const candidate = new Date(utc - hours * 3_600_000);
-    if (brusselsDate(candidate) === day && brusselsMinutes(candidate) === 0) return candidate;
+    if (brusselsDate(candidate) === day && brusselsMinutes(candidate) === minutes) return candidate;
   }
   return new Date(utc);
 }
+
+/** Instant UTC correspondant à minuit, heure belge, du jour donné. */
+export const brusselsMidnight = (day: string): Date => brusselsInstant(day, 0);
 
 /**
  * Date et heure locales pour Google Calendar, à accompagner de `timeZone`.

@@ -23,7 +23,7 @@ import AutoReminderScanner from './AutoReminderScanner';
 
 export default function PatientRemindersSystem() {
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState('pending');
+  const [chosenTab, setActiveTab] = useState(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showScanner, setShowScanner] = useState(false);
 
@@ -50,6 +50,9 @@ export default function PatientRemindersSystem() {
   const pendingReminders = reminders.filter(r => r.statut === 'planifie');
   const sentReminders = reminders.filter(r => r.statut === 'envoye');
   const failedReminders = reminders.filter(r => r.statut === 'echec');
+
+  // Ce qui n'est pas arrivé passe devant : c'est ce qui demande un geste.
+  const activeTab = chosenTab || (failedReminders.length > 0 ? 'failed' : 'pending');
 
   if (isLoading) {
     return (

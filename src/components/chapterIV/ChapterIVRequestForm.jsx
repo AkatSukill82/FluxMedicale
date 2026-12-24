@@ -8,6 +8,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { plainError } from '@/lib/plainError';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -191,8 +192,8 @@ export default function ChapterIVRequestForm({
       if (onSuccess) onSuccess(data);
     },
     onError: (error) => {
-      toast.error('Erreur lors de la création de la demande', {
-        description: error.message
+      toast.error("La demande n'a pas été créée", {
+        description: plainError(error)
       });
     }
   });

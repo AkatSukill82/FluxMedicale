@@ -39,6 +39,8 @@ import {
   XCircle
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { ask } from '@/components/ask';
+import { plainError } from '@/lib/plainError';
 import { formatCents } from '@/lib/money';
 
 const CATEGORIES = [
@@ -62,7 +64,7 @@ export default function TarifManager() {
   });
 
   const handleError = (error) =>
-    toast.error('Le tarif n\'a pas pu être modifié', { description: error.message });
+    toast.error('Le tarif n\'a pas pu être modifié', { description: plainError(error) });
 
   const createMutation = useMutation({
     mutationFn: (data) => base44.entities.Tarif.create(data),
@@ -107,8 +109,8 @@ export default function TarifManager() {
     setShowForm(true);
   };
 
-  const handleDelete = (tarif) => {
-    if (confirm(`Supprimer le tarif "${tarif.label}" ?`)) {
+  const handleDelete = async (tarif) => {
+    if (await ask({ title: `Supprimer le tarif « ${tarif.label} » ?`, confirm: 'Supprimer', danger: true })) {
       deleteMutation.mutate(tarif.id);
     }
   };

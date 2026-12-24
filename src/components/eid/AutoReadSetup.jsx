@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { CheckCircle, Download, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { plainError } from '@/lib/plainError';
 import {
   HELPER_DOWNLOAD, disableAutoRead, enableAutoRead, isWindows, useAutoReadStatus,
 } from './eidHelper';
@@ -30,7 +31,7 @@ export default function AutoReadSetup() {
     try {
       await enableAutoRead();
     } catch (error) {
-      setProblem(HELP[error.code] || error.message);
+      setProblem(HELP[error.code] || plainError(error));
     } finally {
       setIsEnabling(false);
     }

@@ -42,6 +42,8 @@ import {
   CreditCard
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { ask } from '@/components/ask';
+import { plainError } from '@/lib/plainError';
 import { formatDateSafe, useBillingAccess } from '@/components/facturation/invoiceUtils';
 import TiersPayantDetailModal from './TiersPayantDetailModal';
 import EnregistrerPaiementModal from './EnregistrerPaiementModal';
@@ -83,7 +85,7 @@ export default function TiersPayantFacturesList({ factures, onRefresh }) {
       });
       onRefresh?.();
     },
-    onError: (error) => toast.error('La facture n\'a pas pu être envoyée', { description: error.message })
+    onError: (error) => toast.error('La facture n\'a pas pu être envoyée', { description: plainError(error) })
   });
 
   // Mutation pour supprimer
@@ -94,14 +96,14 @@ export default function TiersPayantFacturesList({ factures, onRefresh }) {
       toast.success('Facture supprimée');
       onRefresh?.();
     },
-    onError: (error) => toast.error('La facture n\'a pas pu être supprimée', { description: error.message })
+    onError: (error) => toast.error('La facture n\'a pas pu être supprimée', { description: plainError(error) })
   });
 
   const handleTelechargerPdf = async (facture) => {
     try {
       await downloadFacturePdf(facture);
     } catch (error) {
-      toast.error('Le PDF n\'a pas pu être généré', { description: error.message });
+      toast.error('Le PDF n\'a pas pu être généré', { description: plainError(error) });
     }
   };
 
@@ -118,15 +120,19 @@ export default function TiersPayantFacturesList({ factures, onRefresh }) {
   // Mutuelles uniques pour le filtre
   const mutuellesUniques = [...new Set(factures.map(f => f.mutuelle_code).filter(Boolean))];
 
-  const handleEnvoyerFacture = (facture) => {
+  const handleEnvoyerFacture = async (facture) => {
     if (envoyerMutation.isPending) return;
-    if (confirm(`Marquer la facture ${facture.numero_facture || ''} comme envoyée à ${facture.mutuelle_nom || facture.mutuelle_code} ? (envoi simulé)`)) {
+    if (await ask({
+      title: `Marquer la facture ${facture.numero_facture || ''} comme envoyée ?`,
+      text: `Mutuelle : ${facture.mutuelle_nom || facture.mutuelle_code}. L'envoi est simulé.`,
+      confirm: 'Marquer comme envoyée',
+    })) {
       envoyerMutation.mutate(facture.id);
     }
   };
 
-  const handleSupprimer = (facture) => {
-    if (confirm(`Supprimer la facture ${facture.numero_facture} ?`)) {
+  const handleSupprimer = async (facture) => {
+    if (await ask({ title: `Supprimer la facture ${facture.numero_facture} ?`, confirm: 'Supprimer', danger: true })) {
       supprimerMutation.mutate(facture.id);
     }
   };

@@ -32,6 +32,8 @@ import {
   CheckCircle
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { ask } from '@/components/ask';
+import { plainError } from '@/lib/plainError';
 import { useBillingAccess } from '@/components/facturation/invoiceUtils';
 
 const TYPE_LABELS = { standard: 'Standard', preferentiel: 'Préférentiel', bim: 'BIM', omnio: 'OMNIO' };
@@ -88,7 +90,7 @@ export default function MutuelleConventionsManager() {
       toast.success(editingConvention ? 'Convention mise à jour' : 'Convention créée');
       resetForm();
     },
-    onError: (error) => toast.error('La convention n\'a pas pu être enregistrée', { description: error.message })
+    onError: (error) => toast.error('La convention n\'a pas pu être enregistrée', { description: plainError(error) })
   });
 
   const deleteMutation = useMutation({
@@ -97,7 +99,7 @@ export default function MutuelleConventionsManager() {
       queryClient.invalidateQueries({ queryKey: ['mutuelleConventions'] });
       toast.success('Convention supprimée');
     },
-    onError: (error) => toast.error('La convention n\'a pas pu être supprimée', { description: error.message })
+    onError: (error) => toast.error('La convention n\'a pas pu être supprimée', { description: plainError(error) })
   });
 
   const resetForm = () => {
@@ -183,8 +185,8 @@ export default function MutuelleConventionsManager() {
     });
   };
 
-  const handleDelete = (convention) => {
-    if (confirm(`Supprimer la convention avec ${convention.nom_mutuelle} ?`)) {
+  const handleDelete = async (convention) => {
+    if (await ask({ title: `Supprimer la convention avec ${convention.nom_mutuelle} ?`, confirm: 'Supprimer', danger: true })) {
       deleteMutation.mutate(convention.id);
     }
   };

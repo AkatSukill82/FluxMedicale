@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/select';
 import { CreditCard, Save, Loader2, Trash2, Plus, Euro } from 'lucide-react';
 import { toast } from 'sonner';
+import { plainError } from '@/lib/plainError';
 import { format, isValid } from 'date-fns';
 import NomenSearch from '../nomenclature/NomenSearch';
 import {
@@ -135,7 +136,7 @@ export default function InvoiceEditModal({ invoice, isOpen, onClose, onSave }) {
     },
     onError: (error) => {
       // Des lignes ont pu être enregistrées avant l'échec : recharger l'état réel.
-      toast.error('Erreur lors de la mise à jour', { description: error.message });
+      toast.error("La facture n'a pas pu être enregistrée", { description: plainError(error) });
       console.error(error);
     }
   });

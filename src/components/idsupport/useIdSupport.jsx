@@ -2,6 +2,7 @@ import { useState, useCallback } from 'react';
 import { base44 } from '@/api/base44Client';
 import { isSimulated } from '@/lib/integrationStatus';
 import { recordAudit } from '@/lib/auditLog';
+import { plainError } from '@/lib/plainError';
 
 // Hook pour vérification IdSupport (carte d'identité)
 export const useIdSupport = () => {
@@ -45,7 +46,7 @@ export const useIdSupport = () => {
       
       const errorResult = {
         status: 'ERROR',
-        message: error.message || 'Erreur lors de la vérification IdSupport',
+        message: `La carte n'a pas été vérifiée. ${plainError(error)}`,
         timestamp: new Date().toISOString()
       };
 

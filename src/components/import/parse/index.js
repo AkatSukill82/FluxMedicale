@@ -4,6 +4,7 @@
  * Formats : KMEHR (SMF, PMF, SumEHR), liste CSV, et archives ZIP qui en contiennent.
  * Les patients sortent un par un ; ce qui ne peut pas être lu est compté ou expliqué.
  */
+import { plainError } from '../../../lib/plainError.js';
 import { checkColumns, createCsvReader, detectDelimiter, readColumns, readRow } from './csv.js';
 import { readFolder, readHeader } from './kmehr.js';
 import { openSources } from './source.js';
@@ -54,7 +55,7 @@ function kmehrReader(source, report, today) {
         try {
           ready.push(readFolder(node, header, today));
         } catch (error) {
-          report.problems.push({ file: source.name, message: `Le dossier n° ${folders} n'a pas pu être lu (${error.message}).` });
+          report.problems.push({ file: source.name, message: `Le dossier n° ${folders} n'a pas pu être lu. ${plainError(error)}` });
         }
       }
     },
@@ -157,7 +158,7 @@ export async function* readPatients(sources, report, { signal, onProgress, today
       }
     } catch (error) {
       if (error?.name === 'AbortError' || error === signal?.reason) throw error;
-      const message = error instanceof ImportError ? error.message : `Lecture impossible (${error?.message || 'erreur inconnue'}).`;
+      const message = error instanceof ImportError ? error.message : `Lecture impossible. ${plainError(error)}`;
       report.problems.push({
         file: source.name,
         code: error?.code,

@@ -9,9 +9,11 @@ import { recordAudit } from '@/lib/auditLog';
 import { useCabinetFeatures } from '@/lib/cabinetFeatures';
 import { emailOf, emailPatient, emailRefusal } from '@/lib/patientEmail';
 import { escapeHtml } from '@/lib/sanitizeHtml';
+import { plainError } from '@/lib/plainError';
 import { formatDate, getMaxDurationDays, toDate } from './drugSafety';
 import PrescriptionPDFGenerator from './PrescriptionPDFGenerator';
 import { invalidatePrescriptionQueries } from './usePatientSafetyData';
+import { sameAttempt } from '../consultation/keepRecord';
 import { getPatientFullName, NOT_SENT_MESSAGE, savePrescription } from './prescriptionService';
 
 const STEPS = [
@@ -72,7 +74,7 @@ export default function AutomatedRenewalWorkflow({ renewalRequest, patient, auto
       completed.current.add(id);
       setSteps(prev => ({ ...prev, [id]: { state: skipped ? 'skipped' : 'done', note: skipped } }));
     } catch (error) {
-      const note = error?.response?.data?.error || error?.message || 'Erreur inconnue';
+      const note = plainError(error);
       setSteps(prev => ({ ...prev, [id]: { state: 'error', note } }));
       throw error;
     }
@@ -101,7 +103,8 @@ export default function AutomatedRenewalWorkflow({ renewalRequest, patient, auto
           prescriptionRef.current = await savePrescription({
             patient,
             currentUser: doctor,
-            medicaments: toMedicaments(renewalRequest.medications)
+            medicaments: toMedicaments(renewalRequest.medications),
+            attempt: sameAttempt(`renouvellement-${renewalRequest.id}`, 'prescription')
           });
         }
         setPrescription(prescriptionRef.current);
@@ -179,7 +182,7 @@ export default function AutomatedRenewalWorkflow({ renewalRequest, patient, auto
     } catch (error) {
       console.error('Renewal workflow error:', error);
       failed = true;
-      setErrorMessage(error?.response?.data?.error || error?.message || '');
+      setErrorMessage(plainError(error));
     } finally {
       invalidatePrescriptionQueries(queryClient);
       queryClient.invalidateQueries({ queryKey: ['renewal-requests'] });

@@ -33,11 +33,11 @@ import {
   Info,
 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { plainError } from "@/lib/plainError";
 import * as RecipEService from "./RecipEService";
 import RealTimeInteractionAlert from "../prescriptions/RealTimeInteractionAlert";
-import { confirmPrescriptionSafety } from "../prescriptions/drugSafety";
 import { getPatientFullName, getPatientNISS, NOT_SENT_MESSAGE } from "../prescriptions/prescriptionService";
-import { invalidatePrescriptionQueries, usePrescriptionSafety } from "../prescriptions/usePatientSafetyData";
+import { confirmPrescriptionSafety, invalidatePrescriptionQueries, usePrescriptionSafety } from "../prescriptions/usePatientSafetyData";
 import { toast } from "sonner";
 import { format, addDays } from "date-fns";
 
@@ -238,8 +238,8 @@ function EPrescriptionFormDialog({ isOpen, onClose, prescription, user }) {
       onClose();
     },
     onError: (error) => {
-      setRecipEError(error.message);
-      toast.error(error.message || "L'ordonnance n'a pas pu être enregistrée");
+      setRecipEError(plainError(error));
+      toast.error("L'ordonnance n'a pas été enregistrée", { description: plainError(error) });
     },
   });
 
@@ -330,7 +330,7 @@ function EPrescriptionFormDialog({ isOpen, onClose, prescription, user }) {
     return null;
   };
 
-  const handleSignAndSend = () => {
+  const handleSignAndSend = async () => {
     const error = getCommonError() || getFinalError();
     if (error) {
       toast.error(error);
@@ -340,7 +340,7 @@ function EPrescriptionFormDialog({ isOpen, onClose, prescription, user }) {
       toast.info("Contrôle des allergies et du traitement en cours, un instant…");
       return;
     }
-    if (!confirmPrescriptionSafety(safety, { dataUnavailable })) return;
+    if (!await confirmPrescriptionSafety(safety, { dataUnavailable })) return;
     signAndSendMutation.mutate(formData);
   };
 

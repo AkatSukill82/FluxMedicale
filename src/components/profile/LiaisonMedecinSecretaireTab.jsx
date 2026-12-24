@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
+import { ask } from "@/components/ask";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { 
   UserPlus, Users, Shield, Unlink, AlertTriangle
@@ -137,8 +138,12 @@ export default function LiaisonMedecinSecretaireTab({ user }) {
     onError: () => toast.error("La liaison n'a pas pu être modifiée")
   });
 
-  const handleRevoke = (liaison) => {
-    if (confirm(`Révoquer la liaison avec ${liaison.secretaire_nom || liaison.secretaire_email} ?`)) {
+  const handleRevoke = async (liaison) => {
+    if (await ask({
+      title: `Révoquer la liaison avec ${liaison.secretaire_nom || liaison.secretaire_email} ?`,
+      confirm: "Révoquer",
+      danger: true,
+    })) {
       updateStatusMutation.mutate({ id: liaison.id, statut: "revoked" });
     }
   };

@@ -1,13 +1,14 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
-  Activity, BarChart3, BookOpen, Bot, Calendar, Cloud, CreditCard, Ellipsis, Home, LayoutDashboard, LogOut,
+  Activity, BarChart3, BookOpen, Bot, Calendar, Cloud, CreditCard, Ellipsis, HeartPulse, Home, LayoutDashboard, LogOut,
   MessageSquare, MessageSquarePlus, Package, Phone, Pill, Settings, Shield, UserCog, Users, WifiOff,
 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import { useCabinetFeatures } from '@/lib/cabinetFeatures';
 import { glide } from '@/lib/motion';
+import { usePanelRequest } from '@/lib/panels';
 import { cn } from '@/lib/utils';
 import { APP_VERSION, isVersionSeen } from '@/lib/version';
 import { createPageUrl } from '@/utils';
@@ -39,6 +40,7 @@ const MAIN_ITEMS = [
   { label: 'nav.messaging', path: 'Inbox', icon: MessageSquare },
 ];
 const MORE_ITEMS = [
+  { label: 'nav.services', path: 'Services', icon: HeartPulse },
   { label: 'nav.guard', path: 'Garde', icon: Phone },
   { label: 'nav.stocks', path: 'Stock', icon: Package },
   { label: 'nav.statistics', path: 'Statistiques', icon: BarChart3 },
@@ -327,6 +329,8 @@ export default function AppShell({ children }) {
   const [showOfflinePanel, setShowOfflinePanel] = useState(false);
   const [showAssistant, setShowAssistant] = useState(false);
   const [showFeedback, setShowFeedback] = useState(false);
+  usePanelRequest('feedback', setShowFeedback);
+  usePanelRequest('domicile', setShowOfflinePanel);
   const mainRef = useRef(null);
 
   useEffect(() => {

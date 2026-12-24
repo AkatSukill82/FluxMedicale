@@ -22,6 +22,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Plus, Trash2, Save, Send, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { ask } from "@/components/ask";
 import { format } from "date-fns";
 import { handleError } from "../utils/ErrorHandler";
 import { getPatientDisplayName } from "../agenda/agendaUtils";
@@ -70,8 +71,14 @@ export default function MedicalReportForm({ isOpen, onClose, report, user }) {
     queryFn: () => base44.entities.Patient.list("-created_date"),
   });
 
-  const handleClose = () => {
-    if (isDirty && !window.confirm("Fermer sans enregistrer les modifications ?")) return;
+  const handleClose = async () => {
+    if (isDirty && !await ask({
+      title: "Fermer sans enregistrer ?",
+      text: "Vos modifications seront perdues.",
+      confirm: "Fermer",
+      cancel: "Continuer",
+      danger: true,
+    })) return;
     onClose();
   };
 
@@ -98,7 +105,7 @@ export default function MedicalReportForm({ isOpen, onClose, report, user }) {
       toast.success(report ? "Rapport mis à jour" : "Rapport créé");
       onClose();
     },
-    onError: (error) => handleError(error, "Enregistrement du rapport"),
+    onError: (error) => handleError(error, "Le rapport n'a pas été enregistré"),
   });
 
   const modifier = (changement) => {

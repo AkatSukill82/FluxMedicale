@@ -22,6 +22,7 @@ import {
   GripVertical
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { ask } from '@/components/ask';
 import { handleError } from '../utils/ErrorHandler';
 
 // `type` est la valeur acceptée par ReportTemplate.sections ; `id` garde la nature exacte.
@@ -57,7 +58,7 @@ export default function ReportTemplatesManager() {
       queryClient.invalidateQueries({ queryKey: ['reportTemplates'] });
       toast.success('Modèle supprimé');
     },
-    onError: (error) => handleError(error, 'Suppression du modèle')
+    onError: (error) => handleError(error, "Le modèle n'a pas été supprimé")
   });
 
   const duplicateMutation = useMutation({
@@ -80,7 +81,7 @@ export default function ReportTemplatesManager() {
       queryClient.invalidateQueries({ queryKey: ['reportTemplates'] });
       toast.success('Modèle dupliqué');
     },
-    onError: (error) => handleError(error, 'Duplication du modèle')
+    onError: (error) => handleError(error, "Le modèle n'a pas été dupliqué")
   });
 
   const handleEdit = (template) => {
@@ -169,8 +170,8 @@ export default function ReportTemplatesManager() {
                     variant="ghost" 
                     aria-label={`Supprimer ${template.name}`}
                     disabled={deleteMutation.isPending}
-                    onClick={() => {
-                      if (window.confirm(`Supprimer le modèle « ${template.name} » ?`)) deleteMutation.mutate(template.id);
+                    onClick={async () => {
+                      if (await ask({ title: `Supprimer le modèle « ${template.name} » ?`, confirm: 'Supprimer', danger: true })) deleteMutation.mutate(template.id);
                     }}
                     className="text-red-600 hover:text-red-700 hover:bg-red-50"
                   >
@@ -230,7 +231,7 @@ function TemplateFormDialog({ isOpen, onClose, template }) {
       toast.success(template ? 'Modèle mis à jour' : 'Modèle créé');
       onClose();
     },
-    onError: (error) => handleError(error, 'Enregistrement du modèle')
+    onError: (error) => handleError(error, "Le modèle n'a pas été enregistré")
   });
 
   const toggleSection = (sectionId) => {

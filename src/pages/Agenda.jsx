@@ -14,6 +14,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
+import { ask } from '@/components/ask';
 import PatientRemindersSystem from '@/components/reminders/PatientRemindersSystem';
 import AgendaGrid from '../components/agenda/AgendaGrid';
 import AppointmentForm from '../components/agenda/AppointmentForm';
@@ -70,7 +71,8 @@ export default function Agenda() {
   const vue = isPhone ? 'jour' : vueChoisie;
   const [formulaire, setFormulaire] = useState(null); // { rdv } à modifier, ou { creneau } à créer
   const [enDeplacement, setEnDeplacement] = useState(null);
-  const [panneau, setPanneau] = useState(null); // clé de PANNEAUX, 'video' ou 'google'
+  // Clé de PANNEAUX, 'video' ou 'google'. Le lien de « À régler » ouvre les rappels.
+  const [panneau, setPanneau] = useState(() => (searchParams.get('vue') === 'rappels' ? 'rappels' : null));
   const [filterPraticien, setFilterPraticien] = useState('all');
   const [montrerAnnules, setMontrerAnnules] = useState(false);
   const [montrerWeekend, setMontrerWeekend] = useState(false);
@@ -125,12 +127,12 @@ export default function Agenda() {
   const updateMutation = useMutation({
     mutationFn: ({ id, data }) => base44.entities.RendezVous.update(id, data),
     onSuccess: () => { rafraichir(); handleSuccess('Rendez-vous mis à jour'); },
-    onError: (error) => handleError(error, 'Rendez-vous'),
+    onError: (error) => handleError(error, "Le rendez-vous n'a pas été modifié"),
   });
   const createMutation = useMutation({
     mutationFn: (data) => base44.entities.RendezVous.create(data),
     onSuccess: () => { rafraichir(); handleSuccess('Rendez-vous créé'); },
-    onError: (error) => handleError(error, 'Création rendez-vous'),
+    onError: (error) => handleError(error, "Le rendez-vous n'a pas été créé"),
   });
 
   // Le formulaire reste ouvert en cas d'échec, pour ne pas perdre la saisie.
@@ -145,12 +147,16 @@ export default function Agenda() {
   };
 
   /** Demande confirmation si le rendez-vous en chevauche un autre ; vrai si on peut continuer. */
-  const accepterConflits = (rdv, question) => {
+  const accepterConflits = async (rdv, verbe) => {
     const conflits = decrireConflits(trouverConflits(rdv, agendaData.rendezVous, agendaData.slots), agendaData.patients);
-    return !conflits || confirm(`Ce rendez-vous chevauche : ${conflits}.\n${question}`);
+    return !conflits || ask({
+      title: `${verbe} ce rendez-vous quand même ?`,
+      text: `Il chevauche : ${conflits}.`,
+      confirm: `${verbe} quand même`,
+    });
   };
 
-  const deplacer = (rdv, date, heure) => {
+  const deplacer = async (rdv, date, heure) => {
     setEnDeplacement(null);
     if (rdv.date === date && rdv.heure_debut?.slice(0, 5) === heure) return;
     const debut = heureEnMinutes(heure);
@@ -160,17 +166,22 @@ export default function Agenda() {
       return;
     }
     const data = { date, heure_debut: heure, heure_fin: minutesEnHeure(debut + duree) };
-    if (accepterConflits({ ...rdv, ...data }, 'Le déplacer quand même ?')) updateMutation.mutate({ id: rdv.id, data });
+    if (await accepterConflits({ ...rdv, ...data }, 'Déplacer')) updateMutation.mutate({ id: rdv.id, data });
   };
 
   // Un rendez-vous n'est jamais supprimé : annulé, il libère la plage et reste consultable.
-  const annuler = (rdv) => {
-    if (confirm("Annuler ce rendez-vous ? La plage est libérée. Le patient n'est pas prévenu.")) {
+  const annuler = async (rdv) => {
+    if (await ask({
+      title: 'Annuler ce rendez-vous ?',
+      text: "La plage est libérée. Le patient n'est pas prévenu.",
+      confirm: 'Annuler le rendez-vous',
+      cancel: 'Le garder',
+    })) {
       updateMutation.mutate({ id: rdv.id, data: { statut: 'Annulé' } });
     }
   };
-  const retablir = (rdv) => {
-    if (accepterConflits({ ...rdv, statut: 'Planifié' }, 'Le rétablir quand même ?')) {
+  const retablir = async (rdv) => {
+    if (await accepterConflits({ ...rdv, statut: 'Planifié' }, 'Rétablir')) {
       updateMutation.mutate({ id: rdv.id, data: { statut: 'Planifié' } });
     }
   };

@@ -22,6 +22,7 @@ import {
   Settings
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { plainError } from '@/lib/plainError';
 import { format, addDays, addMonths, addWeeks, addYears, isAfter, isValid, subDays } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { getPatientDisplayName, intervalleRdv } from '../agenda/agendaUtils';
@@ -224,7 +225,7 @@ export default function AutoReminderScanner({ isOpen, onClose, onSuccess }) {
       onSuccess?.();
     },
     onError: (error) => {
-      toast.error('Erreur: ' + error.message);
+      toast.error("Les rappels n'ont pas été préparés", { description: plainError(error) });
     }
   });
 

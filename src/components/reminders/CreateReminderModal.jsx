@@ -42,6 +42,7 @@ import {
   Smartphone
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { plainError } from '@/lib/plainError';
 import { cn } from '@/lib/utils';
 import { emailRefusal } from '@/lib/patientEmail';
 import { format, isValid } from 'date-fns';
@@ -115,7 +116,7 @@ export default function CreateReminderModal({ isOpen, onClose, onSuccess, presel
       onSuccess?.();
     },
     onError: (error) => {
-      toast.error('Erreur: ' + error.message);
+      toast.error("Le rappel n'a pas été créé", { description: plainError(error) });
     }
   });
 

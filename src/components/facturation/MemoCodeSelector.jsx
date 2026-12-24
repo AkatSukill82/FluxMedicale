@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Plus, Package } from 'lucide-react';
 import { toast } from 'sonner';
+import { plainError } from '@/lib/plainError';
 import { eurosToCents } from './invoiceUtils';
 
 const CATEGORY_LABELS = {
@@ -48,7 +49,7 @@ export default function MemoCodeSelector({ selectedMemoCodes, onSelect, onRemove
       setShowCreate(false);
       toast.success('Code mémo créé et ajouté');
     },
-    onError: (error) => toast.error('Le code mémo n\'a pas pu être créé', { description: error.message }),
+    onError: (error) => toast.error('Le code mémo n\'a pas pu être créé', { description: plainError(error) }),
   });
 
   const formatAmount = (cents) => {

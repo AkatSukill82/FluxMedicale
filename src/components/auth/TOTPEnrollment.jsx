@@ -7,6 +7,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Shield, Copy, CheckCircle, Download, QrCode, Loader2, AlertTriangle } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { toast } from 'sonner';
+import { plainError } from '@/lib/plainError';
 
 /**
  * Enrôlement TOTP (RFC 6238).
@@ -61,13 +62,13 @@ export default function TOTPEnrollment({ user, onComplete, requiresCurrentCode =
       setStep(1);
     } catch (err) {
       if (isStale()) return;
-      const message = err?.response?.data?.error || err.message;
+      const message = plainError(err);
       setCurrentCode('');
       if (!provenCode && message === 'Code de vérification requis') {
         // Un facteur a été activé entre-temps (autre onglet) : on demande son code.
         setStep(0);
       } else {
-        setError(message || "Impossible de démarrer l'enrôlement MFA.");
+        setError(message);
       }
     } finally {
       if (!isStale()) setIsLoading(false);
@@ -98,7 +99,7 @@ export default function TOTPEnrollment({ user, onComplete, requiresCurrentCode =
       setBackupCodes(data.backup_codes || []);
       setStep(3);
     } catch (err) {
-      setError(err?.response?.data?.error || err.message || 'Vérification échouée');
+      setError(plainError(err));
       setVerificationCode('');
     } finally {
       setIsVerifying(false);

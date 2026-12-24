@@ -17,6 +17,7 @@ import { useI18n } from '../i18n/i18nContext';
 import { usePermissions, PERMISSIONS } from '../auth/RBACGuard';
 import { recordPatientAccess } from '@/lib/auditLog';
 import { openFile, uploadPrivateFile } from '@/lib/privateFiles';
+import { plainError } from '@/lib/plainError';
 import ArchiveDialog from './ArchiveDialog';
 
 export default function SecureDocuments({ patient }) {
@@ -84,7 +85,7 @@ export default function SecureDocuments({ patient }) {
       });
     },
     onError: (error) => {
-      toast.error('Erreur lors de l\'envoi du fichier : ' + error.message);
+      toast.error("Le fichier n'a pas été envoyé", { description: plainError(error) });
     },
     onSettled: () => {
       setUploading(false);
@@ -99,7 +100,7 @@ export default function SecureDocuments({ patient }) {
       toast.success('Document archivé');
       setArchivingDoc(null);
     },
-    onError: (error) => toast.error(`Archivage impossible : ${error.message}`)
+    onError: (error) => toast.error("Le document n'a pas été archivé", { description: plainError(error) })
   });
 
   const openMutation = useMutation({

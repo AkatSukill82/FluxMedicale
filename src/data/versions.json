@@ -1,5 +1,19 @@
 [
   {
+    "number": "0.10",
+    "date": "2026-12-24",
+    "title": "Quand quelque chose ne marche pas",
+    "items": [
+      { "id": "0.10-1", "kind": "nouveau", "text": "La page « État des services » montre si MyCareNet, Recip-e, eHealthBox et les autres fonctionnent, et quoi faire en attendant." },
+      { "id": "0.10-2", "kind": "nouveau", "text": "Si un service est perturbé, l'app le dit aussi à l'accueil, dans Facturation et dans Ordonnances." },
+      { "id": "0.10-3", "kind": "nouveau", "text": "« À régler » rassemble ce qui a échoué ou n'est pas terminé, avec un bouton pour chaque chose." },
+      { "id": "0.10-4", "kind": "nouveau", "text": "Une panne de l'app est signalée toute seule à l'administrateur, sans donnée de patient." },
+      { "id": "0.10-5", "kind": "mieux", "text": "Les questions s'affichent dans une fenêtre claire de l'app, comme avant de lire une carte eID." },
+      { "id": "0.10-6", "kind": "mieux", "text": "Quand un enregistrement échoue, le message dit ce qui n'a pas marché et quoi faire." },
+      { "id": "0.10-7", "kind": "corrige", "text": "Après une coupure, réessayer ne crée plus deux ordonnances, deux factures ou deux résultats de labo." }
+    ]
+  },
+  {
     "number": "0.9",
     "date": "2026-12-24",
     "title": "Vos retours et les versions",

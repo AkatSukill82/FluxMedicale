@@ -1,3 +1,12 @@
+/** Un formulaire qui s'ouvre : ses essais successifs portent la même référence. */
+export const newAttempt = () => ({ ref: crypto.randomUUID(), records: {} });
+
+/**
+ * Une opération dont la référence se recalcule, comme « telle échéance de telle facture ».
+ * Ce qu'un essai précédent a créé, même sur un autre appareil, est cherché avant de créer.
+ */
+export const sameAttempt = (ref, name) => ({ ref, records: { [name]: {} } });
+
 /**
  * Enregistre `values` une seule fois, même si l'opération est relancée après une panne :
  * créé au premier essai, corrigé aux suivants s'il a changé, retiré s'il n'a plus lieu d'être.

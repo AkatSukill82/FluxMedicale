@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { ask } from '@/components/ask';
+import { plainError } from '@/lib/plainError';
 import { base44 } from '@/api/base44Client';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
@@ -105,7 +107,7 @@ export default function TiersPayantLotsList({ lots, factures = [] }) {
       setShowCreate(false);
       setMutuelleCode('');
     },
-    onError: (error) => toast.error('Le lot n\'a pas pu être créé', { description: error.message }),
+    onError: (error) => toast.error('Le lot n\'a pas pu être créé', { description: plainError(error) }),
     onSettled: rafraichir
   });
 
@@ -122,12 +124,16 @@ export default function TiersPayantLotsList({ lots, factures = [] }) {
     onSuccess: () => toast.success('Lot marqué comme envoyé', {
       description: 'Enregistré localement : l\'envoi à la mutuelle est simulé.'
     }),
-    onError: (error) => toast.error('Le lot n\'a pas pu être envoyé entièrement', { description: error.message }),
+    onError: (error) => toast.error('Le lot n\'a pas pu être envoyé entièrement', { description: plainError(error) }),
     onSettled: rafraichir
   });
 
-  const handleEnvoyer = (lot) => {
-    if (confirm(`Marquer le lot ${lot.numero_lot || ''} et ses factures comme envoyés ? (envoi simulé)`)) {
+  const handleEnvoyer = async (lot) => {
+    if (await ask({
+      title: `Marquer le lot ${lot.numero_lot || ''} comme envoyé ?`,
+      text: "Ses factures seront marquées aussi. L'envoi est simulé.",
+      confirm: 'Marquer comme envoyé',
+    })) {
       envoyerMutation.mutate(lot);
     }
   };
@@ -136,7 +142,7 @@ export default function TiersPayantLotsList({ lots, factures = [] }) {
     try {
       await downloadLotPdf(lot, facturesDuLot(lot));
     } catch (error) {
-      toast.error('Le PDF n\'a pas pu être généré', { description: error.message });
+      toast.error('Le PDF n\'a pas pu être généré', { description: plainError(error) });
     }
   };
 

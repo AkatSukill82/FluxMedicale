@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { AlertTriangle, Clock, Send, ExternalLink } from 'lucide-react';
 import { toast } from 'sonner';
+import { plainError } from '@/lib/plainError';
 import { formatDateSafe } from '@/components/facturation/invoiceUtils';
 import { OVERDUE_DAYS, addNote, formatEuros, getRemaining, getWaitingDays, isLate } from './tiersPayantUtils';
 
@@ -41,7 +42,7 @@ export default function OverdueInvoicesAlert({ factures, onSelectFacture, canEdi
         description: 'Aucun message n\'est envoyé à la mutuelle.'
       });
     } catch (err) {
-      toast.error('Erreur lors de l\'enregistrement', { description: err.message });
+      toast.error("La relance n'a pas été notée", { description: plainError(err) });
     } finally {
       setSavingId(null);
     }

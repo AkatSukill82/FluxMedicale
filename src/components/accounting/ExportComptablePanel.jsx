@@ -11,6 +11,7 @@ import { Calculator, Loader2, Download, FileSpreadsheet, History
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
+import { plainError } from '@/lib/plainError';
 
 import ExportHistoryList from '@/components/accounting/ExportHistoryList';
 import ExportPreview from '@/components/accounting/ExportPreview';
@@ -99,7 +100,7 @@ export default function ExportComptable() {
       toast.success(`${summary.count} facture(s) exportée(s)`);
     },
     onError: (error) => {
-      toast.error('L\'export n\'a pas pu être terminé ou journalisé', { description: error.message });
+      toast.error('L\'export n\'a pas pu être terminé ou journalisé', { description: plainError(error) });
     },
   });
 

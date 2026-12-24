@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
+import { plainError } from '@/lib/plainError';
 
 import PathwayCard from '@/components/pathways/PathwayCard';
 import PathwayDetailView from '@/components/pathways/PathwayDetailView';
@@ -52,7 +53,7 @@ export default function ParcoursPatient() {
       queryClient.invalidateQueries({ queryKey: ['pathways'] });
       toast.success('Modèles de parcours chargés');
     },
-    onError: (error) => toast.error("Les modèles n'ont pas pu être chargés", { description: error?.message }),
+    onError: (error) => toast.error("Les modèles n'ont pas pu être chargés", { description: plainError(error) }),
   });
 
   const enrollmentCounts = useMemo(() => {

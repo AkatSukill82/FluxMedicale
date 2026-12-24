@@ -124,7 +124,7 @@ export default function NewThreadDialog({
       resetForm();
       onOpenChange(false);
     },
-    onError: (error) => handleError(error, 'Création de la conversation')
+    onError: (error) => handleError(error, "La conversation n'a pas été créée")
   });
 
   const choisirType = (type) => {

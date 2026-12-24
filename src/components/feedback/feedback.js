@@ -1,5 +1,6 @@
 import { base44 } from '@/api/base44Client';
 import { removeIdentity } from '@/lib/ai';
+import { browserName, currentPage } from '@/lib/errorJournal';
 import { APP_VERSION, isNewer } from '@/lib/version';
 import { maskCapitals, patientsNamed, possibleNames } from './names';
 
@@ -16,17 +17,6 @@ export function progressOf({ status, fixed_in: version }) {
   if (!version) return 'Fait';
   return isNewer(version) ? `Arrive avec la version ${version}` : `Fait, version ${version}`;
 }
-
-/** Page ouverte, avec l'onglet mais sans le patient. */
-export function currentPage({ pathname, search } = window.location) {
-  const tab = new URLSearchParams(search).get('tab');
-  return `${pathname.replace(/^\/+/, '') || 'Dashboard'}${tab ? `/${tab}` : ''}`;
-}
-
-const browserName = () => {
-  const [, name, version] = /(Edg|Firefox|Chrome|Version)\/(\d+)/.exec(navigator.userAgent.replace(/Chrome\/\S+ (?=.*Edg)/, '')) || [];
-  return name && `${{ Edg: 'Edge', Version: 'Safari' }[name] || name} ${version}`;
-};
 
 const call = async (body) => (await base44.functions.invoke('feedback', body)).data;
 

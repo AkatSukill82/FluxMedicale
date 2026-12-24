@@ -8,7 +8,9 @@ import { format } from 'date-fns';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { ask } from '@/components/ask';
 import { escapeHtml } from '@/lib/sanitizeHtml';
+import { plainError } from '@/lib/plainError';
 import { generateInvoiceNumber } from '@/components/facturation/invoiceUtils';
 import { getPatientFullName } from '@/components/prescriptions/prescriptionService';
 
@@ -144,7 +146,7 @@ export default function QuickVaccination({ patient, isOpen, onClose }) {
       console.error('Erreur vaccination:', error);
       toast.error(saved.current.vaccination
         ? "La vaccination est enregistrée, mais pas l'attestation ou la facture. Cliquez à nouveau sur le même vaccin pour compléter, sans doublon."
-        : "La vaccination n'a pas été enregistrée", { description: error?.message, duration: 10000 });
+        : "La vaccination n'a pas été enregistrée", { description: plainError(error), duration: 10000 });
     },
     onSettled: () => {
       ['vaccinations', 'vaccinations_overview', 'documents', 'invoices'].forEach(key =>
@@ -152,12 +154,14 @@ export default function QuickVaccination({ patient, isOpen, onClose }) {
     }
   });
 
-  const handleVaccinate = (vaccine) => {
+  const handleVaccinate = async (vaccine) => {
     if (vaccinationMutation.isPending) return;
     const isRetry = saved.current.vaccination && saved.current.code === vaccine.code;
-    if (!isRetry && !window.confirm(
-      `Enregistrer le vaccin « ${vaccine.name} » administré aujourd'hui à ${getPatientFullName(patient)} ?${lotNumber.trim() ? '' : '\n\nAucun numéro de lot n\'est indiqué.'}`
-    )) return;
+    if (!isRetry && !await ask({
+      title: `Enregistrer le vaccin « ${vaccine.name} » ?`,
+      text: `Administré aujourd'hui à ${getPatientFullName(patient)}.${lotNumber.trim() ? '' : '\nAucun numéro de lot n\'est indiqué.'}`,
+      confirm: 'Enregistrer',
+    })) return;
     setSelectedVaccine(vaccine);
     vaccinationMutation.mutate(vaccine);
   };

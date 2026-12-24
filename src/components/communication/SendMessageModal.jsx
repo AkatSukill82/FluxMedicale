@@ -21,6 +21,7 @@ import {
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Mail, MessageSquare, Send, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { plainError } from '@/lib/plainError';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { emailOf, emailPatient, emailRefusal } from '@/lib/patientEmail';
@@ -143,7 +144,7 @@ export default function SendMessageModal({
       } catch (error) {
         await base44.entities.PatientCommunication.update(communication.id, {
           status: 'failed',
-          error_message: error.message || 'Erreur lors de l\'envoi'
+          error_message: plainError(error)
         }).catch(() => {});
         throw error;
       }
@@ -159,7 +160,7 @@ export default function SendMessageModal({
       else toast.warning('SMS enregistré mais non envoyé : aucun service SMS n\'est configuré.');
       onClose();
     },
-    onError: (error) => handleError(error, 'Envoi du message'),
+    onError: (error) => handleError(error, "Le message n'a pas été envoyé"),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['communications', patient.id] })
   });
 

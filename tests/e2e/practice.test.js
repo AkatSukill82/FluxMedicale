@@ -28,8 +28,8 @@ test('un patient refuse le partage, puis change d’avis', async (t) => {
   const { open, server } = await startApp(t);
   const page = await open('claire', 'Patients?patient=helene&tab=admin');
   const sharing = page.getByRole('switch', { name: 'Partage avec les médecins du cabinet' });
-  page.on('dialog', (dialog) => dialog.accept());
   await sharing.click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Noter le refus' }).click();
   await eventually(() => server.tables.Patient.find((p) => p.id === 'helene').cabinet_id === '', 'dossier retiré du partage');
   await eventually(() => server.tables.LabResult.filter((r) => r.patient_id === 'helene').every((r) => r.cabinet_id === 'claire'), 'résultats retirés aussi');
   await sharing.click();

@@ -176,7 +176,7 @@ export default function InternalMessaging({ patientContext = null }) {
       queryClient.invalidateQueries({ queryKey: ['threadMessages', envoyeDans] });
       queryClient.invalidateQueries({ queryKey: ['messageThreads'] });
     },
-    onError: (error) => handleError(error, 'Envoi du message')
+    onError: (error) => handleError(error, "Le message n'a pas été envoyé")
   });
 
   const handleSend = () => {
@@ -225,7 +225,7 @@ export default function InternalMessaging({ patientContext = null }) {
       }
       toast.success(`${files.length} fichier(s) ajouté(s)`);
     } catch (error) {
-      handleError(error, 'Ajout de la pièce jointe');
+      handleError(error, "La pièce jointe n'a pas été ajoutée");
     } finally {
       setIsUploading(false);
       // Sans remise à zéro, re-choisir le même fichier ne déclenche plus rien.
@@ -240,7 +240,7 @@ export default function InternalMessaging({ patientContext = null }) {
       ouvrirThread(null);
       toast.success('Conversation archivée');
     } catch (error) {
-      handleError(error, 'Archivage de la conversation');
+      handleError(error, "La conversation n'a pas été archivée");
     }
   };
 

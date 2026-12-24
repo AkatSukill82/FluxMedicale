@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { plainError } from '@/lib/plainError';
 import {
   Shield,
   FileKey,
@@ -59,7 +60,7 @@ export default function EHealthCertificateManager() {
         status: 'recognized'
       });
     } catch (err) {
-      setError(err.message);
+      setError(plainError(err));
     } finally {
       setLoading(false);
     }

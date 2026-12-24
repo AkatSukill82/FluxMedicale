@@ -85,6 +85,9 @@ export const CONTENTS = [
     id: 'aide', title: 'Aide',
     items: [
       { id: 'feedback', text: 'Bouton « Feedback » : signaler un problème ou proposer une idée, et suivre la réponse' },
+      { id: 'services', text: 'État des services : eHealth, MyCareNet, Recip-e… fonctionnent-ils, et quoi faire en cas de panne' },
+      { id: 'aregler', text: '« À régler » : ce qui a échoué ou n\'est pas terminé, avec un bouton pour chaque chose' },
+      { id: 'pannes', text: 'Pannes de l\'app signalées toutes seules à l\'administrateur, sans donnée de patient' },
       { id: 'versions', text: 'Nouveautés de chaque version' },
       { id: 'documentation', text: 'Documentation à lire, imprimer ou télécharger' },
     ],

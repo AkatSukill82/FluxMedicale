@@ -5,6 +5,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { plainError } from '@/lib/plainError';
 import { Plus, Clock, CheckCircle, XCircle, AlertTriangle,
   RefreshCw, Pill, FileText, ChevronRight,
   RotateCcw, Loader2
@@ -92,7 +93,7 @@ export default function ChapitreIVTab({ patient }) {
       queryClient.invalidateQueries({ queryKey: ['chapter4-patient'] });
       toast.success(t('chapter4.renewalCreated'));
     },
-    onError: (error) => toast.error(`Renouvellement impossible : ${error.message}`),
+    onError: (error) => toast.error("La demande n'a pas été renouvelée", { description: plainError(error) }),
     onSettled: () => setRenewingRequestId(null)
   });
 

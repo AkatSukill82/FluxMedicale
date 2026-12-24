@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
+import { ask } from '@/components/ask';
 import {
   CheckCircle2, AlertTriangle, Pause, User, Calendar
 } from 'lucide-react';
@@ -11,6 +12,7 @@ import { format } from 'date-fns';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { formatDate } from '@/components/prescriptions/drugSafety';
+import { plainError } from '@/lib/plainError';
 
 function getPatientName(patient) {
   const n = (patient?.name || [])[0];
@@ -61,7 +63,7 @@ export default function EnrollmentsList({ enrollments, patients, pathways = [] }
       toast.success('Étape marquée comme faite');
       return queryClient.invalidateQueries({ queryKey: ['enrollments'] });
     },
-    onError: (error) => toast.error("L'étape n'a pas été mise à jour", { description: error?.message }),
+    onError: (error) => toast.error("L'étape n'a pas été mise à jour", { description: plainError(error) }),
   });
 
   if (!enrollments?.length) {
@@ -128,8 +130,8 @@ export default function EnrollmentsList({ enrollments, patients, pathways = [] }
                         'bg-slate-100 text-slate-500 border-slate-200'
                       }`}
                       disabled={s.status !== 'pending' || completeStepMutation.isPending}
-                      onClick={() => {
-                        if (window.confirm(`Marquer « ${getStepTitle(enrollment, i)} » comme fait ?`)) {
+                      onClick={async () => {
+                        if (await ask({ title: `Marquer « ${getStepTitle(enrollment, i)} » comme fait ?`, confirm: 'Marquer comme fait' })) {
                           completeStepMutation.mutate({ enrollment, stepIndex: i });
                         }
                       }}

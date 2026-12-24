@@ -12,6 +12,8 @@ import {
   Trash2
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { ask } from '@/components/ask';
+import { plainError } from '@/lib/plainError';
 import { formatDateSafe } from '@/components/facturation/invoiceUtils';
 import { applyMovement, getQuantity, invalidateStock, readStock } from './stockUtils';
 
@@ -71,12 +73,15 @@ export default function StockAlerts({ lowStock, outOfStock, expiringSoon, expire
       });
     },
     onSuccess: () => toast.success('Produit retiré du stock'),
-    onError: (error) => toast.error('Le produit n\'a pas pu être retiré', { description: error.message }),
+    onError: (error) => toast.error('Le produit n\'a pas pu être retiré', { description: plainError(error) }),
     onSettled: () => invalidateStock(queryClient)
   });
 
-  const handleRemoveExpired = (item) => {
-    if (confirm(`Retirer du stock ${getQuantity(item)} ${item.unit || 'unité'}(s) de ${item.product_name} ?`)) {
+  const handleRemoveExpired = async (item) => {
+    if (await ask({
+      title: `Retirer du stock ${getQuantity(item)} ${item.unit || 'unité'}(s) de ${item.product_name} ?`,
+      confirm: 'Retirer',
+    })) {
       removeExpiredMutation.mutate(item);
     }
   };

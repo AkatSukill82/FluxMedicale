@@ -10,6 +10,7 @@ import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { recordAudit } from '@/lib/auditLog';
 import { findPatientsByNiss } from '@/lib/patientLookup';
+import { plainError } from '@/lib/plainError';
 
 const SSIN_SYSTEM = 'https://www.ehealth.fgov.be/standards/fhir/core/NamingSystem/ssin';
 
@@ -74,7 +75,7 @@ export default function ManualNISSLookup({ isOpen, onClose, onPatientFound, onPa
         setBirthDate(parseNISS(normalized).birthDate || '');
       }
     } catch (error) {
-      setNissError(error.message || 'Recherche patient indisponible');
+      setNissError(plainError(error));
     } finally {
       setIsSearching(false);
     }
@@ -111,7 +112,7 @@ export default function ManualNISSLookup({ isOpen, onClose, onPatientFound, onPa
         statut: 'Actif'
       });
     } catch (error) {
-      toast.error(`Création impossible : ${error.message || 'erreur inconnue'}`);
+      toast.error("Le dossier n'a pas été créé", { description: plainError(error) });
       setIsSearching(false);
       return;
     }

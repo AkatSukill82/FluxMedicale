@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Banknote, CreditCard, Landmark, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { plainError } from '@/lib/plainError';
 import ActionTile from '../ActionTile';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { formatCents, getPatientDue, invalidateBilling } from './invoiceUtils';
@@ -27,7 +28,7 @@ export default function PaidDialog({ invoice, onClose }) {
       toast.success(`${formatCents(amount)} notés comme reçus`);
       onClose();
     },
-    onError: (error) => toast.error("Le paiement n'a pas été noté", { description: error.message }),
+    onError: (error) => toast.error("Le paiement n'a pas été noté", { description: plainError(error) }),
   });
 
   return (

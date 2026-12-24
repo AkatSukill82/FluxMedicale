@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { createPageUrl } from '@/utils';
+import { plainError } from '@/lib/plainError';
 import { getPatientDisplayName } from '../agenda/agendaUtils';
 import DuplicateResolutionDialog from './DuplicateResolutionDialog';
 import { setAutoReadStatus, useAutoReadStatus, waitForCard } from './eidHelper';
@@ -95,7 +96,7 @@ export default function CardWatcher() {
             await pause(RETRY_MS, signal);
           } else {
             setAutoReadStatus('waiting');
-            if (error.code !== 'SANS_CARTE') toast.error(error.message, { duration: 7000 });
+            if (error.code !== 'SANS_CARTE') toast.error(plainError(error), { duration: 7000 });
           }
         }
       }
@@ -118,7 +119,7 @@ export default function CardWatcher() {
       toast.success('Dossier créé', { description: `${unknownCard.firstName} ${unknownCard.lastName}` });
       setUnknownCard(null);
     } catch (error) {
-      toast.error(error.message, { duration: 7000 });
+      toast.error("Le dossier n'a pas été créé", { description: plainError(error), duration: 7000 });
     } finally {
       setIsCreating(false);
     }

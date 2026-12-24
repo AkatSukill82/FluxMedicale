@@ -28,6 +28,7 @@ import {
   Loader2
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { plainError } from '@/lib/plainError';
 import {
   formatEuros,
   getExpected,
@@ -72,7 +73,7 @@ export default function EnregistrerPaiementModal({ facture, isOpen, onClose, onS
       onSuccess?.();
     },
     onError: (error) => {
-      toast.error('Erreur: ' + error.message);
+      toast.error(action === 'refuser' ? "Le refus n'a pas été enregistré" : "Le paiement n'a pas été enregistré", { description: plainError(error) });
     }
   });
 

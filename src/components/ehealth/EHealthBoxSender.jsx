@@ -106,7 +106,7 @@ export default function EHealthBoxSender({
 
     } catch (error) {
       setSendStatus('error');
-      handleError(error, 'Envoi eHealthBox');
+      handleError(error, "Le message n'a pas été envoyé");
     } finally {
       setIsSending(false);
     }

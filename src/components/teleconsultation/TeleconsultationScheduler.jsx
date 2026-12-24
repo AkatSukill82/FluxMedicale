@@ -16,6 +16,7 @@ import {
   Loader2
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { ask } from '@/components/ask';
 import { format, addMinutes, addHours, isValid } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { emailPatient, emailRefusal } from '@/lib/patientEmail';
@@ -119,7 +120,7 @@ export default function TeleconsultationScheduler({ isOpen, onClose, preSelected
       if (emailStatut === 'non_demande') toast.warning("Le patient n'a pas été prévenu : appelez-le.");
       if (emailStatut === 'echec') toast.warning("L'e-mail de confirmation n'a pas pu être envoyé : prévenez le patient.");
     },
-    onError: (error) => handleError(error, 'Téléconsultation')
+    onError: (error) => handleError(error, "La téléconsultation n'a pas été planifiée")
   });
 
   const selectedPatient = patients.find(p => p.id === formData.patient_id);
@@ -151,7 +152,11 @@ export default function TeleconsultationScheduler({ isOpen, onClose, preSelected
       }, agenda?.rendezVous, agenda?.slots),
       patients
     );
-    if (conflits && !confirm(`Cette téléconsultation chevauche : ${conflits}.\nLa planifier quand même ?`)) return;
+    if (conflits && !await ask({
+      title: 'Planifier cette téléconsultation quand même ?',
+      text: `Elle chevauche : ${conflits}.`,
+      confirm: 'Planifier quand même',
+    })) return;
     createSessionMutation.mutate(formData);
   };
 

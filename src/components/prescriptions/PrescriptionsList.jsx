@@ -10,6 +10,8 @@ import {
   DropdownMenuTrigger,
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
+import { ask } from '@/components/ask';
+import { plainError } from '@/lib/plainError';
 import { Bell, CheckCircle, Ellipsis, Eye, RefreshCw, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatDate, getDaysUntilTreatmentEnd } from './drugSafety';
@@ -55,12 +57,16 @@ export default function PrescriptionsList({ prescriptions, patientsMap, onRefres
       onRefresh?.();
     },
     onError: (error) => {
-      toast.error("Le statut n'a pas été modifié", { description: error?.message });
+      toast.error("Le statut n'a pas été modifié", { description: plainError(error) });
     }
   });
 
-  const handleDiscontinue = (prescription) => {
-    if (!window.confirm(`Arrêter l'ordonnance de ${getPatientName(prescription.patient_id)} ? Elle ne sera plus comptée dans le traitement en cours.`)) return;
+  const handleDiscontinue = async (prescription) => {
+    if (!await ask({
+      title: `Arrêter l'ordonnance de ${getPatientName(prescription.patient_id)} ?`,
+      text: 'Elle ne sera plus comptée dans le traitement en cours.',
+      confirm: "Arrêter l'ordonnance",
+    })) return;
     updateStatusMutation.mutate({ id: prescription.id, status: 'DISCONTINUED' });
   };
 

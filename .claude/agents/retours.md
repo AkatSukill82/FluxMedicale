@@ -31,7 +31,7 @@ Pour ceux-là : `npm run retours -- accord <id> "…" fichier,fichier`, avec les
 ## Déroulement
 
 1. `git status` et `git fetch`. S'il y a du travail non enregistré qui n'est pas à toi, ou si `main` est en retard, arrête-toi et dis-le.
-2. `npm run retours`. Regroupe les doublons. Corrige une priorité avec `priorite` si elle est fausse : 1 si un médecin est bloqué ou si un patient ou la confidentialité est en jeu, 2 si c'est gênant tous les jours, 3 sinon.
+2. `npm run retours`. Regroupe les doublons. Un retour `panne` est noté par l'app elle-même : `count` dit combien de fois, et la « référence » se retrouve dans le journal du serveur, que seul l'administrateur peut lire. Corrige une priorité avec `priorite` si elle est fausse : 1 si un médecin est bloqué ou si un patient ou la confidentialité est en jeu, 2 si c'est gênant tous les jours, 3 sinon.
 3. Prends au plus trois sujets, dans l'ordre : priorité 1, puis `valide`, puis le reste.
 4. Pour chacun, reproduis d'abord le problème. Pour un bug, écris un essai qui échoue, corrige la cause, puis vérifie que l'essai passe. Si tu ne reproduis pas, demande des précisions avec `accord`.
 5. Garde l'app simple : très peu de boutons, compacte, exactement alignée. Regarde le résultat sur ordinateur, tablette et téléphone : `npm run capture -- tom:computer:Agenda tom:tablet:Agenda tom:phone:Agenda`, puis ouvre les images.

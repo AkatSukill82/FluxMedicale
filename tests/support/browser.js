@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import data from '../e2e/data.js';
 import { startServer } from '../e2e/server.js';
+import { officialSite, onlyOfficialSite } from '../fixtures/ehealthPages.js';
 
 const DIST = fileURLToPath(new URL('../../node_modules/.cache/fluxmed-e2e/', import.meta.url));
 export const SIZES = {
@@ -25,12 +26,13 @@ async function launch() {
  * Démarre le faux Base44 et un navigateur pour un fichier d'essais.
  *
  * @param {import('node:test').TestContext} t
+ * @param {{ changes?: object, faults?: object, hasOutage?: boolean }} [options]  `hasOutage` : services eHealth en panne
  * @returns {Promise<{ server: object, open: (person: string | null, path: string, options?: object) => Promise<import('playwright-core').Page>, problems: string[] }>}
  *   `problems` reçoit les erreurs JavaScript, les refus d'accès et les écritures non conformes
  */
-export async function startApp(t, { changes = {}, faults } = {}) {
+export async function startApp(t, { changes = {}, faults, hasOutage = false } = {}) {
   if (!fs.existsSync(`${DIST}index.html`)) throw new Error('Application non compilée : lancez « npm run test:e2e ».');
-  globalThis.fetch = () => Promise.reject(new Error('réseau coupé pendant les essais'));
+  globalThis.fetch = onlyOfficialSite(officialSite(hasOutage));
   const problems = [];
   const server = await startServer({ dist: DIST, data: { ...data, ...changes }, faults });
   const browser = await launch();

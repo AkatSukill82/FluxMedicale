@@ -3,13 +3,15 @@ import { base44 } from '@/api/base44Client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { ask } from '@/components/ask';
+import { plainError } from '@/lib/plainError';
 import { AlertTriangle, Ellipsis, Loader2, RefreshCw } from 'lucide-react';
 import { format, differenceInCalendarDays, addMonths } from 'date-fns';
 import { toast } from 'sonner';
 import PrescriptionPDFGenerator from './PrescriptionPDFGenerator';
 import RealTimeInteractionAlert from './RealTimeInteractionAlert';
-import { invalidatePrescriptionQueries, usePatientSafetyData } from './usePatientSafetyData';
-import { checkPrescriptionSafety, confirmPrescriptionSafety, excludeSameDrugs, formatDate, toDate } from './drugSafety';
+import { confirmPrescriptionSafety, invalidatePrescriptionQueries, usePatientSafetyData } from './usePatientSafetyData';
+import { checkPrescriptionSafety, excludeSameDrugs, formatDate, toDate } from './drugSafety';
 import { NOT_SENT_MESSAGE, savePrescription } from './prescriptionService';
 
 const FREQUENCIES = {
@@ -142,7 +144,7 @@ export default function PrescriptionRenewalPanel({ patient, canRenew }) {
     },
     onError: (error) => {
       toast.error("Le renouvellement n'a pas abouti", {
-        description: error?.response?.data?.error || error?.message
+        description: plainError(error)
       });
     },
     onSettled: () => {
@@ -151,7 +153,7 @@ export default function PrescriptionRenewalPanel({ patient, canRenew }) {
     }
   });
 
-  const handleRenew = (prescription) => {
+  const handleRenew = async (prescription) => {
     if (renewMutation.isPending) return;
     // Vérifier si max renewals atteint
     if (prescription.max_renewals && (prescription.renewal_count || 0) >= prescription.max_renewals) {
@@ -166,10 +168,13 @@ export default function PrescriptionRenewalPanel({ patient, canRenew }) {
       return;
     }
     const days = daysUntilRenewal(prescription);
-    if (days !== null && days > 14
-      && !window.confirm(`Le prochain renouvellement est prévu dans ${days} jours. Renouveler dès maintenant ?`)) return;
+    if (days !== null && days > 14 && !await ask({
+      title: 'Renouveler dès maintenant ?',
+      text: `Le prochain renouvellement est prévu dans ${days} jours.`,
+      confirm: 'Renouveler',
+    })) return;
     const safety = checkSafety(prescription.medicaments || [], prescription.id);
-    if (!confirmPrescriptionSafety(safety, { dataUnavailable })) return;
+    if (!await confirmPrescriptionSafety(safety, { dataUnavailable })) return;
     setRenewingId(prescription.id);
     renewMutation.mutate(prescription);
   };

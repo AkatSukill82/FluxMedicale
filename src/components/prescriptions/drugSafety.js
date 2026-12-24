@@ -628,18 +628,14 @@ export function checkPrescriptionSafety({ prescribed = [], current = [], allergi
   };
 }
 
-/**
- * Demande confirmation si l'analyse relève un risque majeur ou si elle n'a pas
- * pu être faite. Renvoie true si l'enregistrement peut continuer.
- */
-export function confirmPrescriptionSafety(safety, { dataUnavailable = false } = {}) {
+/** Points à relire avant d'enregistrer : risques majeurs et contrôle incomplet. Vide s'il n'y a rien. */
+export function safetyWarnings(safety, { dataUnavailable = false } = {}) {
   const lines = [...safety.blocking];
   if (dataUnavailable) {
     lines.push("Les allergies et le traitement en cours n'ont pas pu être chargés : le contrôle est incomplet.");
   }
   if (safety.baseStatus !== 'ready') lines.push(FALLBACK_NOTICE);
-  if (lines.length === 0) return true;
-  return window.confirm(`Vérification avant prescription :\n\n• ${lines.join('\n• ')}\n\nConfirmer malgré tout ?`);
+  return lines;
 }
 
 // ─── Durées ───

@@ -3,6 +3,7 @@ import { addDays, format } from 'date-fns';
 import { base44 } from '@/api/base44Client';
 import { queryClientInstance } from '@/lib/query-client';
 import { toast } from 'sonner';
+import { plainError } from '@/lib/plainError';
 import {
   cachePatients,
   cacheConsultations,
@@ -228,7 +229,7 @@ async function uploadPendingActions() {
         await markActionConflict(action.id, error.message);
       } else {
         const rejected = error?.status >= 400 && error?.status < 500;
-        await markActionFailed(action.id, error?.message || 'Erreur inconnue', { rejected });
+        await markActionFailed(action.id, plainError(error), { rejected });
       }
     }
   }
@@ -279,7 +280,7 @@ async function downloadData(options = {}) {
   }
 
   if (errors.length === steps.length) {
-    toast.error('Erreur de téléchargement', {
+    toast.error("Le téléchargement n'a pas abouti", {
       id: 'download-progress',
       description: 'Aucune donnée n\'a pu être téléchargée.'
     });
@@ -311,7 +312,7 @@ async function downloadForOffline(options) {
     return Boolean(await runExclusive(() => downloadData(options)));
   } catch (error) {
     console.error('Download error:', error);
-    toast.error('Erreur de téléchargement', { id: 'download-progress', description: error.message });
+    toast.error("Le téléchargement n'a pas abouti", { id: 'download-progress', description: plainError(error) });
     return false;
   }
 }
@@ -348,7 +349,7 @@ async function syncAll() {
     });
   } catch (error) {
     console.error('Sync all error:', error);
-    toast.error('Erreur de synchronisation', { id: 'sync-all', description: error.message });
+    toast.error("La synchronisation n'a pas abouti", { id: 'sync-all', description: plainError(error) });
   }
 }
 

@@ -38,7 +38,7 @@ export default function ConsentModal({ patient, isOpen, onClose, onSuccess }) {
       // Appeler onSuccess après la fermeture pour que le parent puisse refetch
       setTimeout(() => onSuccess?.(), 100);
     },
-    onError: (error) => handleError(error, "Enregistrement de l'accord")
+    onError: (error) => handleError(error, "L'accord n'a pas été enregistré")
   });
 
   return (

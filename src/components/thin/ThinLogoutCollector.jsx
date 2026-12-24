@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Loader2, Shield, Check } from 'lucide-react';
 import { toast } from 'sonner';
+import { plainError } from '@/lib/plainError';
 
 /**
  * Proposé à la déconnexion quand le cabinet a activé les statistiques
@@ -34,7 +35,7 @@ export default function ThinLogoutCollector({ isOpen, onClose, onLogout }) {
       }, 2000);
     } catch (error) {
       console.error('THIN collection error:', error);
-      toast.error('Erreur lors de la collecte');
+      toast.error("Les statistiques n'ont pas été envoyées", { description: plainError(error) });
       // En cas d'erreur, permettre quand même la déconnexion
       onLogout();
     }

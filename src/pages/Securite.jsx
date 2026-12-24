@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import TOTPEnrollment from '../components/auth/TOTPEnrollment';
 import { toast } from 'sonner';
+import { plainError } from '@/lib/plainError';
 import { format, isValid } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import EHealthCertificateManager from '@/components/ehealth/EHealthCertificateManager';
@@ -33,16 +34,12 @@ const formatDate = (value, pattern) => {
   return date && isValid(date) ? format(date, pattern, { locale: fr }) : null;
 };
 
-/** Appelle la fonction `mfa` et ramène toute erreur du serveur à un message lisible. */
+/** Appelle la fonction `mfa`. Un refus du serveur est levé comme une erreur. */
 async function callMfa(payload) {
-  try {
-    const res = await base44.functions.invoke('mfa', payload);
-    const data = res?.data ?? res;
-    if (data?.error) throw new Error(data.error);
-    return data;
-  } catch (error) {
-    throw new Error(error?.response?.data?.error || error?.data?.error || error?.message || 'Service MFA indisponible');
-  }
+  const res = await base44.functions.invoke('mfa', payload);
+  const data = res?.data ?? res;
+  if (data?.error) throw new Error(data.error);
+  return data;
 }
 
 export default function SecuritePage() {
@@ -75,7 +72,7 @@ export default function SecuritePage() {
     } catch (error) {
       console.error('Erreur chargement:', error);
       setMfaStatus(null);
-      setStatusError(error.message);
+      setStatusError(plainError(error));
     }
   };
 
@@ -103,7 +100,7 @@ export default function SecuritePage() {
       closeDisable();
       loadData();
     } catch (error) {
-      setDisableError(error.message);
+      setDisableError(plainError(error));
       setDisableCode('');
     } finally {
       setIsDisabling(false);
@@ -144,7 +141,7 @@ export default function SecuritePage() {
         <Alert className="border-red-200 bg-red-50">
           <AlertTriangle className="w-4 h-4 text-red-600" />
           <AlertDescription className="text-red-800 flex flex-wrap items-center justify-between gap-3">
-            <span>État de la double authentification indisponible : {statusError}</span>
+            <span>État de la double authentification indisponible. {statusError}</span>
             <Button size="sm" variant="outline" onClick={loadData}>
               <RefreshCw className="w-4 h-4 mr-2" />
               Réessayer

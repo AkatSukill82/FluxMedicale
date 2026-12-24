@@ -12,6 +12,8 @@ import { Plus, Play, Pause, Trash2, Calendar, RefreshCw, Pill } from 'lucide-rea
 import { format, addMonths, addWeeks, addYears, isValid } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { toast } from 'sonner';
+import { ask } from '@/components/ask';
+import { plainError } from '@/lib/plainError';
 import NomenSearch from '../nomenclature/NomenSearch';
 import MedicationSearch from '../medications/MedicationSearch';
 import {
@@ -89,7 +91,7 @@ export default function RecurringInvoiceManager() {
       setShowDialog(false);
       resetForm();
     },
-    onError: (error) => toast.error('La facturation récurrente n\'a pas pu être créée', { description: error.message })
+    onError: (error) => toast.error('La facturation récurrente n\'a pas pu être créée', { description: plainError(error) })
   });
 
   const updateStatusMutation = useMutation({
@@ -98,7 +100,7 @@ export default function RecurringInvoiceManager() {
       queryClient.invalidateQueries({ queryKey: ['recurringInvoices'] });
       toast.success('Statut mis à jour');
     },
-    onError: (error) => toast.error('Le statut n\'a pas pu être modifié', { description: error.message })
+    onError: (error) => toast.error('Le statut n\'a pas pu être modifié', { description: plainError(error) })
   });
 
   const generateInvoiceMutation = useMutation({
@@ -109,8 +111,11 @@ export default function RecurringInvoiceManager() {
       const lines = recurring.invoice_lines || [];
       const total = recurring.total_amount || 0;
 
-      // Create invoice
-      const invoice = await base44.entities.Invoice.create({
+      // Une facture par échéance : un essai précédent a pu la créer sans aller au bout.
+      const ref = `recurrence-${recurring.id}-${recurring.next_invoice_date || today}`;
+      const [earlier] = await base44.entities.Invoice.filter({ creation_ref: ref });
+      const invoice = earlier || await base44.entities.Invoice.create({
+        creation_ref: ref,
         invoice_number: generateInvoiceNumber('REC'),
         patient_id: recurring.patient_id,
         patient_name: getPatientName(patient),
@@ -148,7 +153,7 @@ export default function RecurringInvoiceManager() {
       const nextDay = format(nextDate, 'yyyy-MM-dd');
       await base44.entities.RecurringInvoice.update(recurring.id, {
         next_invoice_date: nextDay,
-        invoices_generated: [...(recurring.invoices_generated || []), invoice.id],
+        invoices_generated: [...new Set([...(recurring.invoices_generated || []), invoice.id])],
         ...(recurring.end_date && nextDay > recurring.end_date ? { status: 'COMPLETED' } : {})
       });
 
@@ -165,7 +170,7 @@ export default function RecurringInvoiceManager() {
       toast.success('Facture générée', { description: invoice.invoice_number });
     },
     onError: (error) => toast.error('La facture n\'a pas pu être générée', {
-      description: `${error.message} Vérifiez la liste des factures avant de recommencer.`
+      description: `${plainError(error)} Vérifiez d'abord la liste des factures : elle y est peut-être déjà.`
     }),
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['recurringInvoices'] });
@@ -173,16 +178,18 @@ export default function RecurringInvoiceManager() {
     }
   });
 
-  const handleGenerate = (recurring) => {
+  const handleGenerate = async (recurring) => {
     const today = format(new Date(), 'yyyy-MM-dd');
-    if (recurring.next_invoice_date > today && !window.confirm(
-      `La prochaine échéance est le ${formatDateSafe(recurring.next_invoice_date)}. Générer la facture dès maintenant ?`
-    )) return;
+    if (recurring.next_invoice_date > today && !await ask({
+      title: 'Générer la facture dès maintenant ?',
+      text: `La prochaine échéance est le ${formatDateSafe(recurring.next_invoice_date)}.`,
+      confirm: 'Générer',
+    })) return;
     generateInvoiceMutation.mutate(recurring);
   };
 
-  const handleCancelRecurring = (recurring) => {
-    if (window.confirm(`Arrêter définitivement « ${recurring.template_name} » ?`)) {
+  const handleCancelRecurring = async (recurring) => {
+    if (await ask({ title: `Arrêter définitivement « ${recurring.template_name} » ?`, confirm: 'Arrêter', danger: true })) {
       updateStatusMutation.mutate({ id: recurring.id, status: 'CANCELLED' });
     }
   };

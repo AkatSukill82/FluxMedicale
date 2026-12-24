@@ -1,0 +1,115 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { format, startOfDay, subDays } from 'date-fns';
+import { fr } from 'date-fns/locale';
+import { toast } from 'sonner';
+import { base44 } from '@/api/base44Client';
+import { useAuth } from '@/lib/AuthContext';
+import { openPanel } from '@/lib/panels';
+import { plainError } from '@/lib/plainError';
+import { createPageUrl } from '@/utils';
+import { PERMISSIONS, usePermissions } from '../auth/RBACGuard';
+import { isInsuranceError } from '../facturation/invoiceUtils';
+import { useSyncManager } from '../offline/useSyncManager';
+import { useServiceStatus } from './useServiceStatus';
+
+/** Un rappel raté il y a longtemps ne sert plus au patient. */
+const REMINDER_DAYS = 14;
+const MAX_DRAFTS = 5;
+
+const count = (n, one, many) => `${n} ${n > 1 ? many : one}`;
+const patientName = (patient) => [patient?.name?.[0]?.given?.[0], patient?.name?.[0]?.family].filter(Boolean).join(' ') || 'un patient';
+
+const loadRefused = async () => (await base44.entities.Invoice.filter({ status: { $in: ['ERROR', 'REJECTED', 'PARTIAL'] } }, '-invoice_date', 200)).filter(isInsuranceError);
+const loadReminders = () => base44.entities.PatientReminder.filter(
+  { statut: 'echec', date_rappel: { $gte: subDays(new Date(), REMINDER_DAYS).toISOString() } }, '-date_rappel', 100,
+);
+async function loadDrafts(email) {
+  // Celles du jour sont peut-être encore en cours.
+  const drafts = await base44.entities.Consultation.filter(
+    { statut: 'Brouillon', medecin_email: email, date_consultation: { $lt: startOfDay(new Date()).toISOString() } }, '-date_consultation', 50,
+  );
+  const ids = [...new Set(drafts.slice(0, MAX_DRAFTS).map((draft) => draft.patient_id))];
+  const patients = ids.length ? await base44.entities.Patient.filter({ id: { $in: ids } }) : [];
+  return drafts.map((draft) => ({ ...draft, patient: patients.find(({ id }) => id === draft.patient_id) }));
+}
+
+/**
+ * Ce qui a échoué ou n'est pas terminé, et l'unique geste qui le règle. Chacun ne voit que ce
+ * que ses droits lui montrent.
+ *
+ * @returns {{ items: { id: string, title: string, detail: string, action: string, to?: string, onAction?: () => void, disabled?: boolean }[], isPartial: boolean }}
+ *   `isPartial` : une partie n'a pas pu être lue
+ */
+export function useToFix() {
+  const { user } = useAuth();
+  const { hasPermission } = usePermissions(user);
+  const queryClient = useQueryClient();
+  const { blockedCount } = useSyncManager();
+  const { data: status } = useServiceStatus();
+  const sees = {
+    invoices: hasPermission(PERMISSIONS.VIEW_INVOICES),
+    calendar: hasPermission(PERMISSIONS.VIEW_CALENDAR),
+    consultations: hasPermission(PERMISSIONS.CREATE_CONSULTATIONS),
+  };
+
+  const { data } = useQuery({
+    queryKey: ['toFix', user?.id],
+    enabled: !!user,
+    queryFn: async () => {
+      const results = await Promise.allSettled([
+        sees.invoices ? loadRefused() : [],
+        sees.calendar ? loadReminders() : [],
+        sees.consultations ? loadDrafts(user.email) : [],
+      ]);
+      const [refused, reminders, drafts] = results.map(({ value }) => value || []);
+      return { refused, reminders, drafts, isPartial: results.some((result) => result.status === 'rejected') };
+    },
+  });
+
+  const restart = useMutation({
+    mutationFn: () => base44.functions.invoke('notificationScheduler', {}),
+    onSuccess: () => toast.success('Les rappels sont repassés', { description: 'S\'ils s\'arrêtent encore, vérifiez l\'automatisation dans Base44.' }),
+    onError: (error) => toast.error('Les rappels ne sont pas repassés', { description: plainError(error) }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['serviceStatus'] }),
+  });
+
+  const { refused = [], reminders = [], drafts = [], isPartial = false } = data || {};
+  const items = [
+    user?.role === 'admin' && status?.reminders?.isLate && {
+      id: 'automation',
+      title: 'Les rappels automatiques sont arrêtés',
+      detail: 'Ordonnances à renouveler, labos non lus et vaccins ne sont plus signalés.',
+      action: 'Relancer', onAction: () => restart.mutate(), disabled: restart.isPending,
+    },
+    blockedCount > 0 && {
+      id: 'offline',
+      title: count(blockedCount, 'saisie faite sans connexion n\'est pas partie', 'saisies faites sans connexion ne sont pas parties'),
+      detail: 'Gardé sur cet appareil. Il faut choisir quoi en faire.',
+      action: 'Régler', onAction: () => openPanel('domicile'),
+    },
+    refused.length > 0 && {
+      id: 'refused',
+      title: count(refused.length, 'attestation refusée par la mutuelle', 'attestations refusées par la mutuelle'),
+      detail: 'La raison et la correction sont expliquées.',
+      action: 'Voir', to: createPageUrl('Facturation?vue=refused'),
+    },
+    reminders.length > 0 && {
+      id: 'reminders',
+      title: count(reminders.length, 'rappel n\'est pas arrivé au patient', 'rappels ne sont pas arrivés aux patients'),
+      detail: 'Vous pouvez le renvoyer ou téléphoner.',
+      action: 'Voir', to: createPageUrl('Agenda?vue=rappels'),
+    },
+    ...drafts.slice(0, MAX_DRAFTS).map((draft) => ({
+      id: draft.id,
+      title: `Consultation de ${patientName(draft.patient)} pas terminée`,
+      detail: `Commencée le ${format(new Date(draft.date_consultation), 'd MMMM', { locale: fr })}. Votre texte est gardé.`,
+      action: 'Reprendre', to: createPageUrl(`Patients?patient=${draft.patient_id}&action=consultation&reprise=${draft.id}`),
+    })),
+    drafts.length > MAX_DRAFTS && {
+      id: 'more-drafts',
+      title: count(drafts.length - MAX_DRAFTS, 'autre consultation pas terminée', 'autres consultations pas terminées'),
+      detail: 'Elles apparaîtront ici après les premières.',
+    },
+  ].filter(Boolean);
+  return { items, isPartial };
+}

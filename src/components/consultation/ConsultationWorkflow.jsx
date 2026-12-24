@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { ask } from '@/components/ask';
 import {
   Activity, BookOpen, CalendarPlus, Camera, Check, ClipboardList, Ellipsis, FileText, Loader2, Pencil, Pill, Receipt,
   Send, Shield, Sparkles, Syringe, TestTubes, X,
@@ -40,8 +41,8 @@ import { useCabinetFeatures } from '@/lib/cabinetFeatures';
 import { isSimulated } from '@/lib/integrationStatus';
 import { uploadPrivateFile } from '@/lib/privateFiles';
 import { isSessionOver } from '@/lib/sessionPurge';
-import { confirmPrescriptionSafety, describeAllergies, formatDate } from '../prescriptions/drugSafety';
-import { usePrescriptionSafety } from '../prescriptions/usePatientSafetyData';
+import { describeAllergies, formatDate } from '../prescriptions/drugSafety';
+import { confirmPrescriptionSafety, usePrescriptionSafety } from '../prescriptions/usePatientSafetyData';
 import { defaultInvoiceType, formatCents as formatAmount, generateInvoiceNumber } from '../facturation/invoiceUtils';
 import { buildCertificatePdf, CERTIFICATE_LABELS } from './certificatePdf';
 import { followAppointment } from './appointmentStatus';
@@ -451,23 +452,40 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleClose = () => {
-    if (isAddingPhoto && !window.confirm("Une photo est encore en cours d'ajout. Fermer sans elle ?")) return;
-    closed.current = true;
+  const close = async () => {
     if (conflict) {
-      if (hasContent && !window.confirm("Fermer ? Ce qui est écrit ici ne sera pas gardé. Copiez d'abord ce qui manque dans le dossier.")) {
-        closed.current = false;
-        return;
-      }
+      if (hasContent && !await ask({
+        title: 'Fermer sans garder cette saisie ?',
+        text: "Ce qui est écrit ici ne sera pas gardé. Copiez d'abord ce qui manque dans le dossier.",
+        confirm: 'Fermer',
+        danger: true,
+      })) return;
+      closed.current = true;
       clearDraft();
       queryClient.invalidateQueries({ queryKey: ['consultations'] });
       onClose();
       return;
     }
+    closed.current = true;
     onClose();
     if (finished || hasDraft || !hasContent) return;
     // Rien de nouveau depuis la dernière copie : elle est déjà dans le dossier.
     Promise.resolve(keepNow() ?? true).then(announceKept);
+  };
+
+  // Pendant la question, la photo peut arriver ou un conflit apparaître : la fermeture
+  // part toujours de la saisie la plus récente.
+  const latestClose = useRef(null);
+  useEffect(() => {
+    latestClose.current = close;
+  });
+  const handleClose = async () => {
+    if (isAddingPhoto && !await ask({
+      title: 'Fermer sans la photo ?',
+      text: "Elle est encore en cours d'ajout.",
+      confirm: 'Fermer sans elle',
+    })) return;
+    latestClose.current();
   };
 
   // Charger les infos du médecin pour savoir s'il est conventionné
@@ -530,7 +548,7 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
     section?.querySelector('input:not([type=file]), textarea')?.focus({ preventScroll: true });
   }, [goTo]);
 
-  const handleSave = () => {
+  const handleSave = async () => {
     const problem = findProblem();
     if (problem) {
       toast.error(problem.message);
@@ -538,12 +556,16 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
       return;
     }
     const gaps = templateGaps({ ...consultationData, ...carePlanData });
-    if (gaps.length > 0 && !window.confirm(
-      `Des champs du modèle ne sont pas remplis : ${gaps.slice(0, 6).join(', ')}.\n\nEnregistrer quand même ?`)) return;
+    if (gaps.length > 0 && !await ask({
+      title: 'Enregistrer quand même ?',
+      text: 'Des champs du modèle ne sont pas remplis :',
+      items: gaps.slice(0, 6),
+      confirm: 'Enregistrer quand même',
+    })) return;
     // Après une panne, la même ordonnance n'est pas confirmée deux fois ; corrigée, elle l'est à nouveau.
     const prescribed = JSON.stringify(selectedMedications);
     if (selectedMedications.length > 0 && saved.current.confirmed !== prescribed
-      && !confirmPrescriptionSafety(prescriptionSafety.safety, prescriptionSafety)) return;
+      && !await confirmPrescriptionSafety(prescriptionSafety.safety, prescriptionSafety)) return;
     saved.current.confirmed = prescribed;
     setIsSaving(true);
     // Sur le poste d'abord : si la page se ferme en plein enregistrement, on reprend où il s'est arrêté.
@@ -770,8 +792,8 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
     chapter4: selectedMedications.some((m) => m.chapter_iv_request_id),
     ...Object.fromEntries(Object.entries(PLAN_FIELDS).map(([id, fields]) => [id, fields.some((field) => carePlanData[field])])),
   };
-  const clearSection = (id) => {
-    if (isFilled[id] && !window.confirm('Retirer cette partie et ce qui y est écrit ?')) return;
+  const clearSection = async (id) => {
+    if (isFilled[id] && !await ask({ title: 'Retirer cette partie et ce qui y est écrit ?', confirm: 'Retirer', danger: true })) return;
     if (id === 'vitals') setVitalSigns({});
     else if (id === 'medications') setSelectedMedications([]);
     else if (id === 'photos') setAttachedImages([]);

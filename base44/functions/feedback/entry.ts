@@ -147,15 +147,15 @@ async function update(db: Row, user: Row, body: Row) {
   if (changes.status === 'valide' && (record.proposal_id || '') !== (body.proposal_id || '')) {
     return bad('La proposition a changé entre-temps. Relisez-la avant de donner votre accord.', 409);
   }
-  if (changes.status === 'refuse' && !(changes.reply ?? record.reply)) return bad('Expliquez en une phrase pourquoi ce n\'est pas prévu.');
+  if (changes.status === 'refuse' && record.kind !== 'panne' && !(changes.reply ?? record.reply)) return bad('Expliquez en une phrase pourquoi ce n\'est pas prévu.');
   const saved = await db.Feedback.update(record.id, changes);
   if (changes.status && changes.status !== record.status) await tellAuthor(db, { ...record, ...changes }, user.email);
   return Response.json({ id: saved.id });
 }
 
 /** Ce que l'agent reçoit : de quoi travailler, sans le nom ni l'adresse de la personne. */
-const forAgent = ({ id, created_date, kind, impact, text: content, page, app_version, screen, browser, status, priority, proposal, files, reply }: Row) =>
-  ({ id, created_date, kind, impact, text: content, page, app_version, screen, browser, status, priority, proposal, files, reply });
+const forAgent = ({ id, created_date, kind, impact, text: content, page, app_version, screen, browser, status, priority, proposal, files, reply, count, last_seen }: Row) =>
+  ({ id, created_date, kind, impact, text: content, page, app_version, screen, browser, status, priority, proposal, files, reply, count, last_seen });
 
 async function agent(db: Row, body: Row) {
   const expected = secrets.get('FEEDBACK_AGENT_KEY') || '';

@@ -9,10 +9,10 @@ import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
+import { plainError } from '@/lib/plainError';
 import { ROLE_LABELS } from '../auth/RBACGuard';
 
 const call = async (payload) => (await base44.functions.invoke('cabinet', payload)).data;
-const reason = (error) => error?.response?.data?.error || error?.data?.error || error?.message || 'erreur inconnue';
 
 /**
  * Les personnes du cabinet. Les médecins y partagent leurs dossiers, le secrétariat y
@@ -55,7 +55,9 @@ export default function CabinetMembers({ cabinet }) {
       toast.success('Cabinet enregistré', { description: 'Chacun doit recharger la page pour voir le changement.' });
       setIsOpen(false);
     } catch (error) {
-      toast.error("L'enregistrement n'est pas terminé", { description: `${reason(error)}. Enregistrez à nouveau : le partage reprend où il en était.` });
+      toast.error("L'enregistrement n'est pas terminé", {
+        description: `${plainError(error).replace(/\.?$/, '.')} Enregistrez à nouveau : le partage reprend où il en était.`,
+      });
     } finally {
       setProgress(null);
       for (const key of ['users', 'cabinets', 'currentUser', 'practiceMembers']) queryClient.invalidateQueries({ queryKey: [key] });

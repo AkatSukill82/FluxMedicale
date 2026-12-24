@@ -15,6 +15,7 @@ import { AiContentNotice, aiMention } from '@/components/ai/AiGate';
 import { askAiAboutFile, isAiRefusal } from '@/lib/ai';
 import { useCabinetFeatures } from '@/lib/cabinetFeatures';
 import { uploadPrivateFile } from '@/lib/privateFiles';
+import { plainError } from '@/lib/plainError';
 
 function CameraCapture({ onCapture, onClose }) {
   const videoRef = useRef(null);
@@ -173,7 +174,7 @@ export default function DocumentScanner({ isOpen, onClose, patient, onSaved }) {
     try {
       await processPages();
     } catch (error) {
-      toast.error(`Le document n'a pas été enregistré : ${error.message}`);
+      toast.error("Le document n'a pas été enregistré", { description: plainError(error) });
     } finally {
       setProcessing(false);
     }

@@ -26,6 +26,7 @@ import ProgressEntryForm from './ProgressEntryForm';
 import GenerateReportModal from './GenerateReportModal';
 import AIFollowUpAssistant from './AIFollowUpAssistant';
 import { aiMention } from '@/components/ai/AiGate';
+import { plainError } from '@/lib/plainError';
 
 const ENTRY_LABELS = {
   measurement: 'Mesure', milestone: 'Jalon', note: 'Note', symptom: 'Symptôme',
@@ -40,7 +41,7 @@ const formatDate = (value) => {
   return date && !isNaN(date.getTime()) ? format(date, 'dd/MM/yyyy', { locale: fr }) : '-';
 };
 
-const showUpdateError = (error) => toast.error(`Modification non enregistrée : ${error.message}`);
+const showUpdateError = (error) => toast.error("La modification n'a pas été enregistrée", { description: plainError(error) });
 
 const STEP_STATUS = {
   a_faire: { label: 'À faire', color: 'bg-slate-100 text-slate-800' },

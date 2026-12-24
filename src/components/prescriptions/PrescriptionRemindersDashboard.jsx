@@ -3,7 +3,9 @@ import { base44 } from '@/api/base44Client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { ask } from '@/components/ask';
 import { cn } from '@/lib/utils';
+import { plainError } from '@/lib/plainError';
 import {
   CheckCircle,
   Trash2,
@@ -42,7 +44,7 @@ export default function PrescriptionRemindersDashboard() {
       refreshReminders();
       toast.success('Rappel marqué comme traité');
     },
-    onError: (error) => toast.error("Le rappel n'a pas été mis à jour", { description: error?.message })
+    onError: (error) => toast.error("Le rappel n'a pas été mis à jour", { description: plainError(error) })
   });
 
   const deleteMutation = useMutation({
@@ -51,7 +53,7 @@ export default function PrescriptionRemindersDashboard() {
       refreshReminders();
       toast.success('Rappel supprimé');
     },
-    onError: (error) => toast.error("Le rappel n'a pas été supprimé", { description: error?.message })
+    onError: (error) => toast.error("Le rappel n'a pas été supprimé", { description: plainError(error) })
   });
 
   const getPatientName = (patientId) => {
@@ -137,8 +139,8 @@ export default function PrescriptionRemindersDashboard() {
                     aria-label="Supprimer le rappel"
                     title="Supprimer le rappel"
                     disabled={deleteMutation.isPending}
-                    onClick={() => {
-                      if (window.confirm(`Supprimer le rappel « ${reminder.medication_name} » ?`)) deleteMutation.mutate(reminder.id);
+                    onClick={async () => {
+                      if (await ask({ title: `Supprimer le rappel « ${reminder.medication_name} » ?`, confirm: 'Supprimer', danger: true })) deleteMutation.mutate(reminder.id);
                     }}
                   >
                     <Trash2 />

@@ -4,7 +4,7 @@
  *   npm run capture -- tom:tablet:Agenda "claire:phone:Nouveautes#Modifier"
  *
  * Forme : personne (tom médecin, claire administratrice, `-` visiteur), taille (computer, tablet,
- * phone), page, puis `#` et les boutons à toucher, séparés par `|`.
+ * phone), page, puis `#` et les boutons à toucher, séparés par `|`. `OUTAGE=1` : services eHealth en panne.
  */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -24,7 +24,7 @@ if (build.status) process.exit(build.status);
 
 fs.mkdirSync(OUT, { recursive: true });
 const closing = [];
-const app = await startApp({ after: (close) => closing.push(close) });
+const app = await startApp({ after: (close) => closing.push(close) }, { hasOutage: !!process.env.OUTAGE });
 for (const { view, person, size, path, clicks } of views) {
   const page = await app.open(person, path, { size });
   await page.waitForLoadState('networkidle').catch(() => {});

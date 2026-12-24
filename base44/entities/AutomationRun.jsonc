@@ -1,0 +1,17 @@
+{
+  "name": "AutomationRun",
+  "type": "object",
+  "properties": {
+    "name": { "type": "string", "description": "Tâche automatique surveillée, par son nom de fonction" },
+    "watched_since": { "type": "string", "format": "date-time", "description": "Début de la surveillance" },
+    "last_success_at": { "type": "string", "format": "date-time", "description": "Dernier passage terminé sans erreur" },
+    "alerted_at": { "type": "string", "format": "date-time", "description": "Dernière fois où l'administrateur a été prévenu d'un arrêt" }
+  },
+  "required": ["name", "watched_since"],
+  "rls": {
+    "create": { "user_condition": { "role": "systeme" } },
+    "read": { "user_condition": { "role": "systeme" } },
+    "update": { "user_condition": { "role": "systeme" } },
+    "delete": { "user_condition": { "role": "systeme" } }
+  }
+}

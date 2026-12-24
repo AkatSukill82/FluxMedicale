@@ -64,7 +64,7 @@ export default function RecurringSlotManager({ onSave, onClose, praticien }) {
       else toast.info('Ces créneaux existent déjà ou sont passés : rien à créer.');
       onClose();
     } catch (error) {
-      handleError(error, 'Créneaux récurrents');
+      handleError(error, "Les heures n'ont pas toutes été enregistrées");
     } finally {
       setIsSaving(false);
     }

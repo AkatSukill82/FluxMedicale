@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { ask } from '@/components/ask';
 import {
   FileText,
   Plus,
@@ -18,6 +19,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import TemplateEditor, { pickTemplateFields } from '@/components/templates/TemplateEditor';
+import { plainError } from '@/lib/plainError';
 
 export default function Templates() {
   const queryClient = useQueryClient();
@@ -44,7 +46,7 @@ export default function Templates() {
       queryClient.invalidateQueries({ queryKey: ['templates'] });
       toast.success('Modèle supprimé');
     },
-    onError: (error) => toast.error(`Suppression impossible : ${error.message}`)
+    onError: (error) => toast.error("Le modèle n'a pas été supprimé", { description: plainError(error) })
   });
 
   const duplicateTemplateMutation = useMutation({
@@ -60,7 +62,7 @@ export default function Templates() {
       queryClient.invalidateQueries({ queryKey: ['templates'] });
       toast.success('Modèle dupliqué');
     },
-    onError: (error) => toast.error(`Duplication impossible : ${error.message}`)
+    onError: (error) => toast.error("Le modèle n'a pas été dupliqué", { description: plainError(error) })
   });
 
   const filteredTemplates = templates.filter(t => {
@@ -230,8 +232,8 @@ export default function Templates() {
                       variant="outline"
                       title="Supprimer"
                       aria-label="Supprimer le modèle"
-                      onClick={() => {
-                        if (confirm(`Supprimer le modèle « ${template.name} » ?`)) {
+                      onClick={async () => {
+                        if (await ask({ title: `Supprimer le modèle « ${template.name} » ?`, confirm: 'Supprimer', danger: true })) {
                           deleteTemplateMutation.mutate(template.id);
                         }
                       }}

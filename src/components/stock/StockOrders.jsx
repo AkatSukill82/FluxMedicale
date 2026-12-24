@@ -25,6 +25,8 @@ import {
   Loader2
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { ask } from '@/components/ask';
+import { plainError } from '@/lib/plainError';
 import { formatDateSafe, generateInvoiceNumber } from '@/components/facturation/invoiceUtils';
 import {
   applyMovement, getMinQuantity, getQuantity, getSuggestedOrder, invalidateStock, todayStr
@@ -79,7 +81,7 @@ export default function StockOrders({ stocks = [], productToOrder = null, onProd
         status === 'envoyee' ? { description: 'Aucun message n\'est envoyé au fournisseur depuis l\'application.' } : undefined
       );
     },
-    onError: (error) => toast.error('La commande n\'a pas pu être modifiée', { description: error.message })
+    onError: (error) => toast.error('La commande n\'a pas pu être modifiée', { description: plainError(error) })
   });
 
   const receiveMutation = useMutation({
@@ -122,20 +124,29 @@ export default function StockOrders({ stocks = [], productToOrder = null, onProd
         toast.success('Commande réceptionnée, stock mis à jour');
       }
     },
-    onError: (error) => toast.error('La réception n\'est pas terminée', { description: error.message }),
+    onError: (error) => toast.error('La réception n\'est pas terminée', { description: plainError(error) }),
     onSettled: () => invalidateStock(queryClient)
   });
 
   const isBusy = statusMutation.isPending || receiveMutation.isPending;
 
-  const handleReceive = (order) => {
-    if (confirm(`Réceptionner la commande ${order.order_number || ''} ? Les quantités commandées seront ajoutées au stock.`)) {
+  const handleReceive = async (order) => {
+    if (await ask({
+      title: `Réceptionner la commande ${order.order_number || ''} ?`,
+      text: 'Les quantités commandées seront ajoutées au stock.',
+      confirm: 'Réceptionner',
+    })) {
       receiveMutation.mutate(order.id);
     }
   };
 
-  const handleCancel = (order) => {
-    if (confirm(`Annuler la commande ${order.order_number || ''} ?`)) {
+  const handleCancel = async (order) => {
+    if (await ask({
+      title: `Annuler la commande ${order.order_number || ''} ?`,
+      confirm: 'Annuler la commande',
+      cancel: 'La garder',
+      danger: true,
+    })) {
       statusMutation.mutate({ id: order.id, status: 'annulee' });
     }
   };
@@ -325,7 +336,7 @@ function CreateOrderModal({ isOpen, onClose, stocks, initialItems = [] }) {
       toast.success('Commande créée');
       onClose();
     },
-    onError: (error) => toast.error('La commande n\'a pas pu être créée', { description: error.message })
+    onError: (error) => toast.error('La commande n\'a pas pu être créée', { description: plainError(error) })
   });
 
   const addItem = () => {

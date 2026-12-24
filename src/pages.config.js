@@ -59,6 +59,7 @@ import Patients from './pages/Patients';
 import Prescriptions from './pages/Prescriptions';
 import ProfilMedecin from './pages/ProfilMedecin';
 import Securite from './pages/Securite';
+import Services from './pages/Services';
 import Statistiques from './pages/Statistiques';
 import Stock from './pages/Stock';
 import Utilisateurs from './pages/Utilisateurs';
@@ -78,6 +79,7 @@ export const PAGES = {
     "Prescriptions": Prescriptions,
     "ProfilMedecin": ProfilMedecin,
     "Securite": Securite,
+    "Services": Services,
     "Statistiques": Statistiques,
     "Stock": Stock,
     "Utilisateurs": Utilisateurs,

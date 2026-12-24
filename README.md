@@ -36,6 +36,12 @@ Le bouton « Feedback » envoie un problème ou une idée. L'administrateur les 
 
 La clé n'ouvre que les retours, sans le nom de leur auteur, jamais les dossiers. Pour couper l'accès, supprimer le secret dans Base44.
 
+## Pannes et état des services
+
+La page « État des services » lit l'état publié par eHealth sur status.ehealth.fgov.be, au plus une fois toutes les cinq minutes. La liste « À régler » y montre ce qui n'a pas abouti, avec un bouton pour chaque ligne. Une panne de l'app arrive dans « Retours reçus », sans donnée de patient.
+
+`OUTAGE=1 npm run demo` montre l'app pendant une panne inventée de MyCareNet et de Recip-e.
+
 ## Listes officielles à mettre à jour
 
 - `scripts/tarifs/` : tarifs INAMI, chaque mois de janvier

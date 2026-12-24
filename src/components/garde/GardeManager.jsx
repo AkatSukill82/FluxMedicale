@@ -36,6 +36,7 @@ import {
 import { format, isToday, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, isSameDay, addMonths, subDays, subMonths, getDay, startOfDay, endOfDay, isValid } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { toast } from 'sonner';
+import { ask } from '@/components/ask';
 import { handleError } from '../utils/ErrorHandler';
 
 const GARDE_TYPES = {
@@ -145,7 +146,7 @@ export default function GardeManager() {
       setShowNewGarde(false);
       setNewGarde({ type_garde: 'semaine_nuit', date_debut: '', date_fin: '', zone_garde: '', cercle_nom: '' });
     },
-    onError: (error) => handleError(error, 'Planification de la garde')
+    onError: (error) => handleError(error, "La garde n'a pas été planifiée")
   });
 
   const annulerGardeMutation = useMutation({
@@ -154,7 +155,7 @@ export default function GardeManager() {
       queryClient.invalidateQueries({ queryKey: ['gardes'] });
       toast.success('Garde annulée');
     },
-    onError: (error) => handleError(error, 'Annulation de la garde')
+    onError: (error) => handleError(error, "La garde n'a pas été annulée")
   });
 
   // Ajouter un appel
@@ -183,7 +184,7 @@ export default function GardeManager() {
       setShowNewAppel(false);
       setNewAppel({ patient_nom: '', motif: '', urgence_level: 'moyenne', action: 'conseil_tel', notes: '' });
     },
-    onError: (error) => handleError(error, "Enregistrement de l'appel")
+    onError: (error) => handleError(error, "L'appel n'a pas été enregistré")
   });
 
   // Gardes en cours : la mienne passe avant celle d'un confrère.
@@ -515,8 +516,13 @@ export default function GardeManager() {
                               size="sm"
                               className="mt-2 text-red-600 hover:text-red-700"
                               disabled={annulerGardeMutation.isPending}
-                              onClick={() => {
-                                if (window.confirm('Annuler cette garde ?')) annulerGardeMutation.mutate(garde.id);
+                              onClick={async () => {
+                                if (await ask({
+                                  title: 'Annuler cette garde ?',
+                                  confirm: 'Annuler la garde',
+                                  cancel: 'La garder',
+                                  danger: true,
+                                })) annulerGardeMutation.mutate(garde.id);
                               }}
                             >
                               Annuler la garde

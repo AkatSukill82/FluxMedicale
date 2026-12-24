@@ -87,7 +87,7 @@ export default function TherapeuticLinkModal({ patient, isOpen, onClose, onSucce
       // Appeler onSuccess après la fermeture pour que le parent puisse refetch
       setTimeout(() => onSuccess?.(), 100);
     },
-    onError: (error) => handleError(error, 'Création du lien thérapeutique')
+    onError: (error) => handleError(error, "Le lien thérapeutique n'a pas été créé")
   });
 
   const handleManualCreate = () => {

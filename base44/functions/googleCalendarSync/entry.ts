@@ -171,7 +171,8 @@ export default async function (req: Request): Promise<Response> {
     }
   } catch (error) {
     if (error instanceof GoogleError) {
-      return Response.json({ error: error.message }, { status: 502 });
+      console.error('googleCalendarSync :', error.status, error.message);
+      return Response.json({ error: 'Google Agenda a refusé la demande. Réessayez ; si cela continue, reconnectez Google Agenda.' }, { status: 502 });
     }
     return serverError('googleCalendarSync', error);
   }

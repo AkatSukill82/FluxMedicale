@@ -17,6 +17,7 @@ import {
   FileText
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { plainError } from '@/lib/plainError';
 import { uploadPrivateFile } from '@/lib/privateFiles';
 import PrivateImage from '../documents/PrivateImage';
 
@@ -79,8 +80,8 @@ export default function PrescriptionTemplateSettings({ onClose }) {
       toast.success('Modèle sauvegardé');
       onClose?.();
     },
-    onError: () => {
-      toast.error('Erreur lors de la sauvegarde');
+    onError: (error) => {
+      toast.error("Le modèle n'a pas été enregistré", { description: plainError(error) });
     }
   });
 

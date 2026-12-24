@@ -58,6 +58,7 @@ import { toast } from 'sonner';
 import { usePermissions, PERMISSIONS } from '../auth/RBACGuard';
 import { recordPatientAccess } from '@/lib/auditLog';
 import { uploadPrivateFile } from '@/lib/privateFiles';
+import { plainError } from '@/lib/plainError';
 import ArchiveDialog from '../patients/ArchiveDialog';
 import PrivateImage from './PrivateImage';
 import { openPatientFile, useFileUrl } from './fileAddress';
@@ -136,7 +137,7 @@ export default function PatientDocumentsManager({ patient, consultationId = null
       toast.success(consultId ? 'Document lié à la consultation' : 'Liaison retirée');
       setLinkingDoc(null);
     },
-    onError: (error) => toast.error(`Liaison impossible : ${error.message}`)
+    onError: (error) => toast.error("La liaison n'a pas été enregistrée", { description: plainError(error) })
   });
 
   const archiveMutation = useMutation({
@@ -147,7 +148,7 @@ export default function PatientDocumentsManager({ patient, consultationId = null
       toast.success('Document archivé');
       setArchivingDoc(null);
     },
-    onError: (error) => toast.error(`Archivage impossible : ${error.message}`)
+    onError: (error) => toast.error("Le document n'a pas été archivé", { description: plainError(error) })
   });
 
   // Filtrage des documents

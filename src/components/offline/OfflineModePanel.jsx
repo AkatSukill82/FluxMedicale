@@ -47,6 +47,7 @@ import {
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { toast } from 'sonner';
+import { ask } from '@/components/ask';
 
 function StepIndicator({ step, currentStep, label }) {
   const isCompleted = currentStep > step;
@@ -118,9 +119,12 @@ export default function OfflineModePanel({ isOpen, onClose }) {
 
   const handleRetry = async (action) => {
     const isConflict = action.status === 'conflict';
-    if (isConflict && !confirm('Votre version remplacera les champs modifiés entre-temps sur le serveur. Continuer ?')) {
-      return;
-    }
+    if (isConflict && !await ask({
+      title: 'Envoyer votre version ?',
+      text: 'Elle remplacera les champs modifiés entre-temps sur le serveur.',
+      confirm: 'Envoyer ma version',
+      danger: true,
+    })) return;
     await retryAction(action.id, { force: isConflict });
     await refreshStats();
     if (isOnline) await syncAll();
@@ -128,7 +132,12 @@ export default function OfflineModePanel({ isOpen, onClose }) {
   };
 
   const handleDiscard = async (action) => {
-    if (!confirm('Abandonner définitivement cette modification faite hors-ligne ?')) return;
+    if (!await ask({
+      title: 'Abandonner définitivement cette modification ?',
+      text: "Elle a été faite hors ligne et n'est pas sur le serveur.",
+      confirm: 'Abandonner',
+      danger: true,
+    })) return;
     await discardAction(action);
     await refreshStats();
     await loadStats();
@@ -145,7 +154,12 @@ export default function OfflineModePanel({ isOpen, onClose }) {
   };
 
   const handleClearCache = async () => {
-    if (confirm('Êtes-vous sûr de vouloir supprimer toutes les données en cache ?')) {
+    if (await ask({
+      title: 'Vider le cache local ?',
+      text: 'Les données téléchargées sur cet appareil seront supprimées. Les modifications pas encore envoyées restent.',
+      confirm: 'Vider le cache',
+      danger: true,
+    })) {
       try {
         await clearAllCache();
         await refreshStats();

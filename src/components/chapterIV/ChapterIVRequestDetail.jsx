@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { isSimulated } from '@/lib/integrationStatus';
+import { plainError } from '@/lib/plainError';
 import IntegrationStatusBanner from '@/components/integrations/IntegrationStatusBanner';
 import { formatDate, toDate } from '@/components/prescriptions/drugSafety';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -57,7 +58,7 @@ export default function ChapterIVRequestDetail({ isOpen, onClose, request, patie
     onRefresh?.();
   };
   const showError = (title) => (error) => toast.error(title, {
-    description: error?.response?.data?.error || error?.message
+    description: plainError(error)
   });
 
   // Rafraîchir le statut depuis MyCareNet

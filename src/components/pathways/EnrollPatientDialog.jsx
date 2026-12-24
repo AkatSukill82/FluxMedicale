@@ -7,6 +7,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import { plainError } from '@/lib/plainError';
 import { Loader2, Search, User, Plus } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { format, addDays } from 'date-fns';
@@ -67,7 +68,7 @@ export default function EnrollPatientDialog({ isOpen, onClose, pathway }) {
       toast.success('Patient inscrit au parcours');
       handleClose();
     },
-    onError: (error) => toast.error("L'inscription n'a pas été enregistrée", { description: error?.message }),
+    onError: (error) => toast.error("L'inscription n'a pas été enregistrée", { description: plainError(error) }),
   });
 
   const handleClose = () => {

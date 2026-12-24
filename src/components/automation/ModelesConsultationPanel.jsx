@@ -18,6 +18,8 @@ import {
   ChevronUp,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { ask } from '@/components/ask';
+import { plainError } from '@/lib/plainError';
 import TemplatePreview from '@/components/consultation-templates/TemplatePreview';
 import TemplateFormDialog from '@/components/consultation-templates/TemplateFormDialog';
 import { DEFAULT_CONSULTATION_TEMPLATES } from '@/components/consultation-templates/defaultTemplates';
@@ -51,7 +53,7 @@ export default function ModelesConsultation() {
       setShowEditor(false);
       setEditingTemplate(null);
     },
-    onError: (error) => toast.error(`Modification non enregistrée : ${error.message}`)
+    onError: (error) => toast.error("La modification n'a pas été enregistrée", { description: plainError(error) })
   });
 
   const handleSave = (template) => {
@@ -70,9 +72,9 @@ export default function ModelesConsultation() {
     saveMutation.mutate({ templates: newTemplates, message: 'Modèle sauvegardé' });
   };
 
-  const handleDelete = (template) => {
+  const handleDelete = async (template) => {
     if (saveMutation.isPending || !userTemplates.includes(template)) return;
-    if (!confirm(`Supprimer le modèle « ${template.name} » ?`)) return;
+    if (!await ask({ title: `Supprimer le modèle « ${template.name} » ?`, confirm: 'Supprimer', danger: true })) return;
     saveMutation.mutate({
       templates: userTemplates.filter(t => t !== template),
       message: 'Modèle supprimé'

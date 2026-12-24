@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { addMonths, format, startOfMonth } from 'date-fns';
 import { fr } from 'date-fns/locale';
@@ -10,6 +11,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import PageHeader from '../components/PageHeader';
+import ServiceNotice from '../components/services/ServiceNotice';
 import { Task, TaskList, ToolPage } from '../components/TaskList';
 import AccountingExport from '../components/facturation/AccountingExport';
 import ErrorInvoicesPanel from '../components/facturation/ErrorInvoicesPanel';
@@ -53,7 +55,9 @@ const TOOLS = [
 export default function FacturationPage() {
   const { t } = useI18n();
   const access = useBillingAccess();
-  const [tool, setTool] = useState(null);
+  // Le lien de « À régler » ouvre directement les attestations refusées.
+  const [searchParams] = useSearchParams();
+  const [tool, setTool] = useState(() => (searchParams.get('vue') === 'refused' ? 'refused' : null));
   const [month, setMonth] = useState(() => startOfMonth(new Date()));
   const [search, setSearch] = useState('');
   const [onlyUnpaid, setOnlyUnpaid] = useState(false);
@@ -145,6 +149,8 @@ export default function FacturationPage() {
           </DropdownMenuContent>
         </DropdownMenu>
       </PageHeader>
+
+      <ServiceNotice services={['myCareNet', 'connexion']} />
 
       {isError ? (
         <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-red-50 px-4 py-3 text-red-800">

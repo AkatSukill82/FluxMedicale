@@ -29,6 +29,8 @@ import {
 import { addDays, addMonths, addWeeks, format, isPast, isToday, isValid } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { toast } from 'sonner';
+import { ask } from '@/components/ask';
+import { plainError } from '@/lib/plainError';
 import { emailPatient } from '@/lib/patientEmail';
 import { useCabinetFeatures } from '@/lib/cabinetFeatures';
 import { useEmailRefusals } from '../communication/useEmailRefusals';
@@ -80,7 +82,7 @@ const rendezVousDuRappel = async (reminder) => {
     .map(rdv => intervalleRdv(rdv)?.debut)
     .filter(date => date && date > new Date())
     .sort((a, b) => a - b)[0];
-  if (!debut) throw new Error("aucun rendez-vous à venir n'est lié à ce rappel");
+  if (!debut) throw new Error("Aucun rendez-vous à venir n'est lié à ce rappel.");
   return debut;
 };
 
@@ -109,12 +111,12 @@ export default function RemindersList({ reminders, onRefresh, showActions = fals
     mutationFn: async (reminder) => {
       // Aucun service SMS n'est raccordé : ne rien marquer « envoyé » qui ne l'a pas été.
       if (reminder.canal === 'sms') {
-        throw new Error("aucun service SMS n'est configuré");
+        throw new Error("Aucun service SMS n'est configuré.");
       }
 
       try {
         const [patient] = await base44.entities.Patient.filter({ id: reminder.patient_id });
-        if (!patient) throw new Error("la fiche du patient n'est pas accessible");
+        if (!patient) throw new Error("La fiche du patient n'est pas accessible.");
         await emailPatient({
           patient,
           ...(await contenuEmail(reminder)),
@@ -124,7 +126,7 @@ export default function RemindersList({ reminders, onRefresh, showActions = fals
       } catch (error) {
         await base44.entities.PatientReminder.update(reminder.id, {
           statut: 'echec',
-          erreur_envoi: error.message || "Échec de l'envoi"
+          erreur_envoi: plainError(error)
         }).catch(() => {});
         throw error;
       }
@@ -134,7 +136,7 @@ export default function RemindersList({ reminders, onRefresh, showActions = fals
         date_envoi: new Date().toISOString(),
         erreur_envoi: ''
       }).catch(() => {
-        throw new Error("l'e-mail est parti mais le statut n'a pas pu être enregistré. Ne le renvoyez pas.");
+        throw new Error("L'e-mail est parti mais le statut n'a pas pu être enregistré. Ne le renvoyez pas.");
       });
 
       // Rappel récurrent : planifier l'occurrence suivante.
@@ -155,7 +157,7 @@ export default function RemindersList({ reminders, onRefresh, showActions = fals
         : 'Rappel envoyé par e-mail');
     },
     onError: (error) => {
-      toast.error(`Envoi impossible : ${error.message}`);
+      toast.error("L'envoi du rappel n'est pas terminé", { description: plainError(error) });
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['patientReminders'] });
@@ -163,7 +165,7 @@ export default function RemindersList({ reminders, onRefresh, showActions = fals
     }
   });
 
-  const signalerErreur = (error) => toast.error(`Erreur : ${error.message}`);
+  const signalerErreur = (titre) => (error) => toast.error(titre, { description: plainError(error) });
 
   const cancelMutation = useMutation({
     mutationFn: (id) => base44.entities.PatientReminder.update(id, { statut: 'annule' }),
@@ -172,7 +174,7 @@ export default function RemindersList({ reminders, onRefresh, showActions = fals
       toast.success('Rappel annulé');
       onRefresh?.();
     },
-    onError: signalerErreur
+    onError: signalerErreur("Le rappel n'a pas été annulé")
   });
 
   const deleteMutation = useMutation({
@@ -182,7 +184,7 @@ export default function RemindersList({ reminders, onRefresh, showActions = fals
       toast.success('Rappel supprimé');
       onRefresh?.();
     },
-    onError: signalerErreur
+    onError: signalerErreur("Le rappel n'a pas été supprimé")
   });
 
   const retryMutation = useMutation({
@@ -195,7 +197,7 @@ export default function RemindersList({ reminders, onRefresh, showActions = fals
       toast.success('Rappel remis en attente : envoyez-le depuis l\'onglet « En attente »');
       onRefresh?.();
     },
-    onError: signalerErreur
+    onError: signalerErreur("Le rappel n'a pas été remis en attente")
   });
 
   if (reminders.length === 0) {
@@ -288,7 +290,7 @@ export default function RemindersList({ reminders, onRefresh, showActions = fals
                   {/* Erreur */}
                   {reminder.erreur_envoi && (
                     <p className="text-sm text-red-600 mt-2">
-                      Erreur: {reminder.erreur_envoi}
+                      Non envoyé : {reminder.erreur_envoi}
                     </p>
                   )}
 
@@ -335,8 +337,8 @@ export default function RemindersList({ reminders, onRefresh, showActions = fals
                       </DropdownMenuItem>
                     )}
                     <DropdownMenuItem 
-                      onClick={() => {
-                        if (confirm('Supprimer définitivement ce rappel ?')) deleteMutation.mutate(reminder.id);
+                      onClick={async () => {
+                        if (await ask({ title: 'Supprimer définitivement ce rappel ?', confirm: 'Supprimer', danger: true })) deleteMutation.mutate(reminder.id);
                       }}
                       className="text-red-600"
                     >

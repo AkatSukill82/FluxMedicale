@@ -27,6 +27,8 @@ import {
 import { differenceInHours, format, formatDistanceToNow } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { toast } from 'sonner';
+import { ask } from '@/components/ask';
+import { plainError } from '@/lib/plainError';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { recordAudit } from '@/lib/auditLog';
@@ -177,7 +179,7 @@ export default function AutoBackupService({ user }) {
       }
 
       if (backup.missing.length === BACKUP_ENTITIES.length) {
-        throw new Error('aucune donnée n\'a pu être lue');
+        throw new Error('Aucune donnée n\'a pu être lue.');
       }
 
       const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
@@ -189,7 +191,7 @@ export default function AutoBackupService({ user }) {
         target_entity: 'System',
         details: `Sauvegarde exportée : ${recordCount} enregistrements`
       });
-      if (!logged) throw new Error('le journal n\'a pas répondu, aucun fichier n\'a été créé');
+      if (!logged) throw new Error('Le journal n\'a pas répondu. Aucun fichier n\'a été créé.');
 
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -213,7 +215,7 @@ export default function AutoBackupService({ user }) {
       }
     } catch (error) {
       console.error('Backup error:', error);
-      toast.error(`Erreur lors de la sauvegarde : ${error.message}`);
+      toast.error("La sauvegarde n'a pas été faite", { description: plainError(error) });
     } finally {
       setIsBackingUp(false);
       setProgress(0);
@@ -295,10 +297,11 @@ export default function AutoBackupService({ user }) {
     }
 
     const count = BACKUP_ENTITIES.reduce((sum, name) => sum + (backup.entities[name]?.length || 0), 0);
-    if (!confirm(
-      `Cette sauvegarde contient ${count} enregistrements. Seuls ceux qui n'existent plus seront recréés ; `
-      + 'les données actuelles ne seront pas modifiées. Continuer ?'
-    )) return;
+    if (!await ask({
+      title: 'Restaurer cette sauvegarde ?',
+      text: `Elle contient ${count} enregistrements. Seuls ceux qui n'existent plus seront recréés. Les données actuelles ne seront pas modifiées.`,
+      confirm: 'Restaurer',
+    })) return;
 
     setIsRestoring(true);
     setProgress(0);
@@ -316,7 +319,7 @@ export default function AutoBackupService({ user }) {
       else toast.success('Restauration terminée');
     } catch (error) {
       console.error('Restore error:', error);
-      toast.error('Erreur lors de la restauration : ' + error.message);
+      toast.error("La restauration s'est arrêtée", { description: plainError(error) });
     } finally {
       setIsRestoring(false);
       setProgress(0);

@@ -20,7 +20,7 @@ export default function ChatInterne() {
   const queryClient = useQueryClient();
 
   useEffect(() => {
-    base44.auth.me().then(setUser).catch((error) => handleError(error, 'Chat interne'));
+    base44.auth.me().then(setUser).catch((error) => handleError(error, "La discussion n'a pas pu s'ouvrir"));
   }, []);
 
   const { data: messages = [], isLoading, isError } = useQuery({
@@ -41,7 +41,7 @@ export default function ChatInterne() {
       // Rend le texte à l'utilisateur, sauf s'il a déjà commencé autre chose.
       setNewMessage(prev => prev || message.content);
       setIsUrgent(message.is_urgent);
-      handleError(error, 'Envoi du message');
+      handleError(error, "Le message n'a pas été envoyé");
     },
   });
 

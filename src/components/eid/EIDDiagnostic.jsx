@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { CheckCircle, Loader2, RefreshCw, XCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { plainError } from '@/lib/plainError';
 import { WEB_EID_LINKS, getWebEidStatus } from './webEidService';
 
 const LINK = 'font-medium text-primary underline underline-offset-2';
@@ -30,7 +31,7 @@ export default function EIDDiagnostic() {
       setEtat({
         extension: error.code !== 'ERR_WEBEID_EXTENSION_UNAVAILABLE',
         application: false,
-        message: error.message,
+        message: plainError(error),
       });
     }
   }, []);

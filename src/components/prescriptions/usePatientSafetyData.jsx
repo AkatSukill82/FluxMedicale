@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
+import { ask } from '@/components/ask';
 import {
   checkPrescriptionSafety,
   getDrugName,
@@ -8,6 +9,7 @@ import {
   isTreatmentOver,
   normalizeText,
   mergeAllergies,
+  safetyWarnings,
   toDrugList
 } from './drugSafety';
 import { getInteractionBaseStatus, loadInteractionBase, subscribeInteractionBase } from './interactionBase';
@@ -114,6 +116,23 @@ export function usePrescriptionSafety(patient, prescribed) {
     [prescribed, data.currentMeds, data.allergies, data.baseStatus]
   );
   return { ...data, safety };
+}
+
+/**
+ * Demande confirmation si l'analyse relève un risque majeur ou si elle n'a pas pu être
+ * faite. Donne true si l'enregistrement peut continuer. Toujours avec `await` : sans lui,
+ * la promesse compte comme un oui.
+ */
+export async function confirmPrescriptionSafety(safety, options) {
+  const items = safetyWarnings(safety, options);
+  if (items.length === 0) return true;
+  return ask({
+    title: 'Prescrire quand même ?',
+    text: 'À relire avant de prescrire :',
+    items,
+    confirm: 'Prescrire quand même',
+    danger: safety.blocking.length > 0,
+  });
 }
 
 /** Rafraîchit toutes les listes qui affichent des ordonnances. */

@@ -9,6 +9,7 @@ import { ChevronsUpDown, Loader2 } from "lucide-react";
 import { format } from 'date-fns';
 import { cn } from "@/lib/utils";
 import { toast } from 'sonner';
+import { ask } from '@/components/ask';
 import { useI18n } from '../i18n/i18nContext';
 import { matchesPatient } from '../patients/patientMatch';
 import {
@@ -100,7 +101,11 @@ export default function AppointmentForm({
       toast.error('Le rendez-vous doit se terminer avant minuit.');
       return;
     }
-    if (conflits && !confirm(`Ce rendez-vous chevauche : ${conflits}.\nL'enregistrer quand même ?`)) return;
+    if (conflits && !await ask({
+      title: 'Enregistrer ce rendez-vous quand même ?',
+      text: `Il chevauche : ${conflits}.`,
+      confirm: 'Enregistrer quand même',
+    })) return;
 
     const data = { ...formData, heure_fin: minutesEnHeure(finMinutes) };
     if (!data.patient_id) delete data.patient_id;

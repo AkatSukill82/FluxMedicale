@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Card, CardContent } from '@/components/ui/card';
 import { Loader2, Plus, X, Target, ListChecks } from 'lucide-react';
 import { toast } from 'sonner';
+import { plainError } from '@/lib/plainError';
 import { format } from 'date-fns';
 
 const getPatientName = (patient) => {
@@ -79,8 +80,8 @@ export default function TreatmentPlanForm({ isOpen, onClose, patient = null, pla
       toast.success(isEditing ? 'Plan mis à jour' : 'Plan créé');
       onClose();
     },
-    onError: () => {
-      toast.error('Erreur lors de la sauvegarde');
+    onError: (error) => {
+      toast.error("Le plan n'a pas été enregistré", { description: plainError(error) });
     }
   });
 

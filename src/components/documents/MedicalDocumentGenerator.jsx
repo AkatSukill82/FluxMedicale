@@ -16,6 +16,7 @@ import {
   Search
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { plainError } from '@/lib/plainError';
 import { jsPDF } from 'jspdf';
 import { recordPatientAccess } from '@/lib/auditLog';
 import { describeAllergies } from '../prescriptions/drugSafety';
@@ -361,7 +362,7 @@ export default function MedicalDocumentGenerator({ isOpen, onClose, patient }) {
     } catch (error) {
       printWindow?.close();
       console.error('Erreur génération PDF:', error);
-      toast.error('Erreur lors de la génération');
+      toast.error("Le document n'a pas pu être créé", { description: plainError(error) });
     } finally {
       setIsGenerating(false);
     }

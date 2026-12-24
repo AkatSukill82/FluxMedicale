@@ -71,7 +71,7 @@ export default function DocumentSignature({
         source: 'FluxMed',
         source_id: document.id,
         provider: user.email
-      }).catch((error) => handleError(error, 'Ajout à la chronologie'));
+      }).catch((error) => handleError(error, "La signature n'a pas été ajoutée à la chronologie"));
 
       setSignatureStatus('success');
       if (simulation) toast.info('Document marqué comme signé (signature simulée)');
@@ -84,7 +84,7 @@ export default function DocumentSignature({
 
     } catch (error) {
       setSignatureStatus('error');
-      handleError(error, 'Signature du document');
+      handleError(error, "Le document n'a pas été signé");
     } finally {
       setIsSigning(false);
     }

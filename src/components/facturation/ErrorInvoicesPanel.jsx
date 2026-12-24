@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { plainError } from '@/lib/plainError';
 import { base44 } from '@/api/base44Client';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -37,7 +38,7 @@ export default function ErrorInvoicesPanel({ invoices, patients, isLoading }) {
       invalidateBilling(queryClient);
       toast.success(t('billing.requeuedSuccess'));
     },
-    onError: (error) => toast.error('La facture n\'a pas pu être remise en attente', { description: error.message })
+    onError: (error) => toast.error('La facture n\'a pas pu être remise en attente', { description: plainError(error) })
   });
 
   if (isLoading) return <div className="flex justify-center p-10"><Loader2 className="animate-spin" /></div>;

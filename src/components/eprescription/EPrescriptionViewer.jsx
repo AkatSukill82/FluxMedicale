@@ -30,6 +30,8 @@ import {
   Info,
 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { ask } from "@/components/ask";
+import { plainError } from "@/lib/plainError";
 import * as RecipEService from "./RecipEService";
 import { toast } from "sonner";
 import { formatDate } from "../prescriptions/drugSafety";
@@ -173,7 +175,7 @@ export default function EPrescriptionViewer({
       else toast.success("Prescription signée");
     },
     onError: (error) => {
-      toast.error(error.message || "Erreur lors de la signature");
+      toast.error(isSimulation ? "L'ordonnance n'a pas été finalisée" : "L'ordonnance n'a pas été signée", { description: plainError(error) });
     },
   });
 
@@ -215,7 +217,7 @@ export default function EPrescriptionViewer({
         : "Prescription annulée localement : récupérez l'exemplaire papier déjà remis");
     },
     onError: (error) => {
-      toast.error(error.message || "Erreur lors de l'annulation");
+      toast.error("L'ordonnance n'a pas été annulée", { description: plainError(error) });
     },
   });
 
@@ -249,8 +251,13 @@ export default function EPrescriptionViewer({
     }
   };
 
-  const handleCancel = () => {
-    if (window.confirm("Annuler définitivement cette ordonnance ?")) cancelMutation.mutate();
+  const handleCancel = async () => {
+    if (await ask({
+      title: "Annuler définitivement cette ordonnance ?",
+      confirm: "Annuler l'ordonnance",
+      cancel: "La garder",
+      danger: true,
+    })) cancelMutation.mutate();
   };
 
   if (!prescription) return null;

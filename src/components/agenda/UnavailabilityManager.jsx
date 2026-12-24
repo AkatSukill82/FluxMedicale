@@ -9,6 +9,7 @@ import { fr } from 'date-fns/locale';
 import { handleError } from '../utils/ErrorHandler';
 import { intervalleCreneau } from './agendaUtils';
 import { toast } from 'sonner';
+import { ask } from '@/components/ask';
 import { base44 } from '@/api/base44Client';
 import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query';
 
@@ -48,7 +49,7 @@ export default function UnavailabilityManager() {
       setShowForm(false);
       setFormData(FORMULAIRE_VIDE);
     },
-    onError: (error) => handleError(error, 'Indisponibilité')
+    onError: (error) => handleError(error, "L'absence n'a pas été ajoutée")
   });
 
   const deleteMutation = useMutation({
@@ -57,7 +58,7 @@ export default function UnavailabilityManager() {
       rafraichir();
       toast.success('Absence supprimée');
     },
-    onError: (error) => handleError(error, 'Suppression')
+    onError: (error) => handleError(error, "L'absence n'a pas été supprimée")
   });
 
   const { start_date, start_time, end_date, end_time } = formData;
@@ -154,8 +155,8 @@ export default function UnavailabilityManager() {
                 <Button
                   variant="ghost"
                   size="icon"
-                  onClick={() => {
-                    if (confirm('Supprimer cette absence ?')) deleteMutation.mutate(unavail.id);
+                  onClick={async () => {
+                    if (await ask({ title: 'Supprimer cette absence ?', confirm: 'Supprimer', danger: true })) deleteMutation.mutate(unavail.id);
                   }}
                   disabled={deleteMutation.isPending}
                   aria-label="Supprimer l'absence"

@@ -9,6 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Loader2, Package, Save } from 'lucide-react';
 import { toast } from 'sonner';
+import { plainError } from '@/lib/plainError';
 import { applyMovement, getStockStatus, invalidateStock } from './stockUtils';
 
 const CATEGORIES = [
@@ -90,7 +91,7 @@ export default function StockForm({ isOpen, onClose, stock = null }) {
       onClose();
     },
     onError: (error) => {
-      toast.error('Erreur lors de la sauvegarde', { description: error.message });
+      toast.error("Le produit n'a pas pu être enregistré", { description: plainError(error) });
     },
     onSettled: () => invalidateStock(queryClient)
   });

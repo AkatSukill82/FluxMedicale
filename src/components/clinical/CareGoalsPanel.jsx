@@ -20,6 +20,7 @@ import {
   Edit
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { plainError } from '@/lib/plainError';
 import { format, parseISO, isValid, differenceInDays } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { usePermissions, PERMISSIONS } from '../auth/RBACGuard';
@@ -85,7 +86,7 @@ export default function CareGoalsPanel({ patientId }) {
       toast.success('Objectif sauvegardé');
       closeDialog();
     },
-    onError: (error) => toast.error(`Objectif non sauvegardé : ${error.message}`)
+    onError: (error) => toast.error("L'objectif n'a pas été enregistré", { description: plainError(error) })
   });
 
   const updateStatusMutation = useMutation({
@@ -100,7 +101,7 @@ export default function CareGoalsPanel({ patientId }) {
       queryClient.invalidateQueries({ queryKey: ['care-goals', patientId] });
       toast.success('Statut mis à jour');
     },
-    onError: (error) => toast.error(`Statut non mis à jour : ${error.message}`)
+    onError: (error) => toast.error("Le statut n'a pas été modifié", { description: plainError(error) })
   });
 
   const activeGoals = goals.filter(g => g.status !== 'ACHIEVED' && g.status !== 'ABANDONED');

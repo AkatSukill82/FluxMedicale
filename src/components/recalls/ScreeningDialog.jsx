@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
+import { plainError } from '@/lib/plainError';
 import { getPatientDisplayName } from '../agenda/agendaUtils';
 import { nextScreening, PROGRAMS } from './recalls';
 
@@ -42,7 +43,7 @@ export default function ScreeningDialog({ patient, program, onClose }) {
       toast.success(isConcerned ? 'Dépistage noté' : 'Noté : patient non concerné');
       onClose();
     },
-    onError: (error) => toast.error("Le dépistage n'a pas été enregistré", { description: error?.message }),
+    onError: (error) => toast.error("Le dépistage n'a pas été enregistré", { description: plainError(error) }),
   });
 
   const submit = (event) => {

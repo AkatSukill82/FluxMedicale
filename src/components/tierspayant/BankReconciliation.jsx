@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { plainError } from '@/lib/plainError';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { formatDateSafe } from '@/components/facturation/invoiceUtils';
 import {
@@ -120,7 +121,7 @@ export default function BankReconciliation({ factures }) {
       setBankSearch('');
       setPayment(emptyPayment());
     } catch (err) {
-      toast.error('Erreur de réconciliation', { description: err.message });
+      toast.error("Le paiement n'a pas été enregistré", { description: plainError(err) });
     } finally {
       queryClient.invalidateQueries({ queryKey: ['tiersPayantFactures'] });
       setIsSaving(false);

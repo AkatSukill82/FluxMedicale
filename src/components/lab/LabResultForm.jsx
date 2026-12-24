@@ -10,6 +10,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { uploadPrivateFile } from '@/lib/privateFiles';
 import { cn } from '@/lib/utils';
+import { plainError } from '@/lib/plainError';
+import { keepRecord, newAttempt } from '../consultation/keepRecord';
 import { COMMON_ANALYSES, emptyRow, findMistake, FLAGS, flagOf, isAbnormal, readNumber, suggestFor, toResults, toRow } from './labData';
 
 const MAX_FILE_MB = 10;
@@ -31,6 +33,8 @@ export default function LabResultForm({ patientId, series, reports, report, onCl
   const [rows, setRows] = useState(() => [...(report?.results || []).map(toRow), emptyRow()]);
   const [file, setFile] = useState(null);
   const [notes, setNotes] = useState(report?.notes || '');
+  // Un nouvel essai après une coupure retrouve le résultat, et le fichier déjà envoyé.
+  const [attempt] = useState(newAttempt);
 
   const names = [...new Set([...series.map((s) => s.name), ...COMMON_ANALYSES.map((a) => a.name)])];
   const previous = reports.find((r) => r.id !== report?.id && r.results?.length);
@@ -49,6 +53,7 @@ export default function LabResultForm({ patientId, series, reports, report, onCl
     mutationFn: async () => {
       const user = await base44.auth.me();
       const results = toResults(rows);
+      if (file && attempt.file !== file) Object.assign(attempt, { uri: await uploadPrivateFile(file), file });
       const data = {
         laboratory_name: laboratory.trim(),
         // Midi : la date du prélèvement ne change pas avec le fuseau horaire.
@@ -56,10 +61,10 @@ export default function LabResultForm({ patientId, series, reports, report, onCl
         results,
         has_abnormal: results.some(isAbnormal),
         ...(notes.trim() || report ? { notes: notes.trim() } : {}),
-        ...(file && { pdf_url: await uploadPrivateFile(file) }),
+        ...(file && { pdf_url: attempt.uri }),
       };
       if (report) return base44.entities.LabResult.update(report.id, data);
-      return base44.entities.LabResult.create({
+      return keepRecord(base44.entities.LabResult, attempt.records, 'result', {
         ...data,
         patient_id: patientId,
         source: 'manual',
@@ -68,14 +73,14 @@ export default function LabResultForm({ patientId, series, reports, report, onCl
         // Qui recopie un rapport vient de le lire.
         read_by: user.email,
         read_at: new Date().toISOString(),
-      });
+      }, { ref: attempt.ref });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['labResults', patientId] });
       toast.success(report ? 'Résultat corrigé' : 'Résultat enregistré');
       onClose();
     },
-    onError: (error) => toast.error("Le résultat n'a pas été enregistré. Votre saisie est conservée.", { description: error?.message }),
+    onError: (error) => toast.error("Le résultat n'a pas été enregistré. Votre saisie est conservée.", { description: plainError(error) }),
   });
 
   const submit = (event) => {

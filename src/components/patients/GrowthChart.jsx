@@ -15,6 +15,7 @@ import { Plus, TrendingUp, Scale, Ruler, Heart, Thermometer, Activity } from 'lu
 import { format, differenceInMonths, isValid, parseISO } from 'date-fns';
 import { usePermissions, PERMISSIONS } from '../auth/RBACGuard';
 import { toast } from 'sonner';
+import { plainError } from '@/lib/plainError';
 
 /** Repères d'adulte seulement : ils ne valent rien pour un enfant. */
 const adultBmi = (imc) => (imc < 18.5 ? 'insuffisance pondérale' : imc < 25 ? 'corpulence normale' : imc < 30 ? 'surpoids' : 'obésité');
@@ -126,8 +127,8 @@ export default function GrowthChart({ patient }) {
         notes: ''
       });
     },
-    onError: () => {
-      toast.error('Erreur lors de l\'enregistrement');
+    onError: (error) => {
+      toast.error("La mesure n'a pas été enregistrée", { description: plainError(error) });
     }
   });
 

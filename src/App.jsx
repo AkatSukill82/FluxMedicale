@@ -4,6 +4,7 @@ import { appParams, takeReturnPath } from '@/lib/app-params'
 import { Toaster } from "@/components/ui/toaster"
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClientInstance } from '@/lib/query-client'
+import { watchCrashes } from '@/lib/errorJournal'
 import VisualEditAgent from '@/lib/VisualEditAgent'
 import NavigationTracker from '@/lib/NavigationTracker'
 import { pagesConfig } from './pages.config'
@@ -16,6 +17,7 @@ import IdleTimeout from '@/components/auth/IdleTimeout';
 import MFAGate from '@/components/auth/MFAGate';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import AppLoader from '@/components/AppLoader';
+import AskDialog from '@/components/ask';
 import EntryFrame from '@/components/auth/EntryFrame';
 import { Button } from '@/components/ui/button';
 
@@ -110,6 +112,7 @@ const AuthenticatedApp = () => {
 
 
 function App() {
+  useEffect(() => watchCrashes(), []);
 
   return (
     <AuthProvider>
@@ -123,6 +126,7 @@ function App() {
             </MFAGate>
           </ErrorBoundary>
         </Router>
+        <AskDialog />
         <Toaster />
         {/* Outil d'édition visuelle de l'éditeur Base44 : réservé au
             développement. Il écoute window.message sans contrôle d'origine et

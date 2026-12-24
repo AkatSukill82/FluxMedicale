@@ -26,6 +26,8 @@ import {
 } from 'lucide-react';
 import { fr } from 'date-fns/locale';
 import { toast } from 'sonner';
+import { ask } from '@/components/ask';
+import { plainError } from '@/lib/plainError';
 import NomenSearch from '../nomenclature/NomenSearch';
 import RefusalExplanation from './insurerErrors/RefusalExplanation';
 import EAttestCancelButton from './EAttestCancelButton';
@@ -89,7 +91,7 @@ export default function InvoiceDetailsModal({ invoice, patient, isOpen, onClose 
       onClose();
     },
     onError: (error) => {
-      toast.error('Erreur lors de la mise à jour', { description: error.message });
+      toast.error("La facture n'a pas pu être enregistrée", { description: plainError(error) });
     }
   });
 
@@ -105,7 +107,7 @@ export default function InvoiceDetailsModal({ invoice, patient, isOpen, onClose 
       toast.success('Renvoi enregistré localement (envoi simulé)');
       onClose();
     },
-    onError: (error) => toast.error('Le renvoi n\'a pas pu être enregistré', { description: error.message })
+    onError: (error) => toast.error('Le renvoi n\'a pas pu être enregistré', { description: plainError(error) })
   });
 
   const requeueMutation = useMutation({
@@ -123,7 +125,7 @@ export default function InvoiceDetailsModal({ invoice, patient, isOpen, onClose 
       toast.success('Facture mise en attente d\'envoi');
       onClose();
     },
-    onError: (error) => toast.error('La facture n\'a pas pu être mise en attente', { description: error.message })
+    onError: (error) => toast.error('La facture n\'a pas pu être mise en attente', { description: plainError(error) })
   });
 
   const handleLineChange = (index, field, value) => {
@@ -173,8 +175,12 @@ export default function InvoiceDetailsModal({ invoice, patient, isOpen, onClose 
     setShowAddLine(false);
   };
 
-  const handleResend = () => {
-    if (window.confirm('Êtes-vous sûr de vouloir renvoyer cette facture ?')) {
+  const handleResend = async () => {
+    if (await ask({
+      title: 'Renvoyer cette facture ?',
+      text: "Le renvoi est noté ici. L'envoi à la mutuelle est simulé.",
+      confirm: 'Renvoyer',
+    })) {
       resendInvoiceMutation.mutate(invoice.id);
     }
   };

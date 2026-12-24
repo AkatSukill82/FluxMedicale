@@ -19,6 +19,7 @@ export const ROUTE_PERMISSIONS = {
   Nouveautes: null,        // versions ; les retours reçus sont réservés à l'administrateur
   ProfilMedecin: null,
   Securite: null,          // enrôlement MFA de son propre compte
+  Services: null,          // état des services ; chacun n'y voit que ses propres choses à régler
   Stock: null,             // inventaire du cabinet, collaboratif
 
   // --- Administration ---

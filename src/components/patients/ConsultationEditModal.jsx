@@ -13,8 +13,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { ask } from '@/components/ask';
 import { Calendar, Save, Loader2, Stethoscope, ClipboardList } from 'lucide-react';
 import { toast } from 'sonner';
+import { plainError } from '@/lib/plainError';
 import { format, isValid } from 'date-fns';
 
 export default function ConsultationEditModal({ consultation, isOpen, onClose, onSave }) {
@@ -65,20 +67,24 @@ export default function ConsultationEditModal({ consultation, isOpen, onClose, o
       onClose();
     },
     onError: (error) => {
-      toast.error('Erreur lors de la mise à jour');
+      toast.error("La consultation n'a pas été enregistrée", { description: plainError(error) });
       console.error(error);
     }
   });
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (isLocked) return;
     const date = new Date(formData.date_consultation);
     if (!formData.date_consultation || !isValid(date)) {
       toast.error('Veuillez indiquer une date de consultation valide');
       return;
     }
-    if (formData.statut === 'Verrouillee'
-      && !confirm('Une consultation verrouillée ne pourra plus être modifiée. Continuer ?')) return;
+    if (formData.statut === 'Verrouillee' && !await ask({
+      title: 'Verrouiller cette consultation ?',
+      text: 'Elle ne pourra plus être modifiée.',
+      confirm: 'Verrouiller',
+      danger: true,
+    })) return;
     updateMutation.mutate({
       ...formData,
       date_consultation: date.toISOString(),

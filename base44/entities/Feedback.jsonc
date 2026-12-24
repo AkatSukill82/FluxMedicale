@@ -5,7 +5,7 @@
     "author_id": { "type": "string", "description": "Personne qui a envoyé le retour" },
     "author_email": { "type": "string" },
     "author_name": { "type": "string" },
-    "kind": { "type": "string", "enum": ["probleme", "idee"] },
+    "kind": { "type": "string", "enum": ["probleme", "idee", "panne"], "description": "panne : notée par l'application, sans personne ni patient" },
     "impact": { "type": "string", "enum": ["bloque", "gene", "detail"], "description": "Gêne ressentie, pour un problème" },
     "text": { "type": "string", "description": "Texte du retour, sans identité de patient. Ne change plus après l'envoi." },
     "page": { "type": "string", "description": "Page ouverte au moment de l'envoi, sans le patient" },
@@ -35,6 +35,9 @@
       "description": "Fichiers sensibles que l'agent demande à changer",
       "rls": { "read": { "user_condition": { "role": "admin" } } }
     },
+    "signature": { "type": "string", "description": "Panne : même écran, même action, même code" },
+    "count": { "type": "integer", "description": "Panne : nombre de fois" },
+    "last_seen": { "type": "string", "format": "date-time", "description": "Panne : dernière fois" },
     "reply": { "type": "string", "description": "Réponse à la personne" },
     "fixed_in": { "type": "string", "description": "Version qui contient la modification" }
   },

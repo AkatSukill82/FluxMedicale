@@ -87,7 +87,9 @@ test('Google Agenda ne reçoit que la date et l’heure', async (t) => {
     assert.equal((await call('googleCalendarSync', { action, data: { calendarId: 'autre@x', event: {} } })).status, 400, action);
   }
   answer = () => [{ error: { message: 'quota' } }, { status: 403 }];
-  assert.deepEqual(await call('googleCalendarSync', { action: 'list_events' }), { status: 502, data: { error: 'quota' } });
+  const refusal = await call('googleCalendarSync', { action: 'list_events' });
+  assert.equal(refusal.status, 502);
+  assert.match(refusal.data.error, /^Google Agenda a refusé/, 'le texte technique de Google reste dans le journal');
 });
 
 test('Google Agenda : un événement étranger n’est jamais modifié', async (t) => {
