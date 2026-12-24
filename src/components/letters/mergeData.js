@@ -1,4 +1,5 @@
 import { format } from 'date-fns';
+import { tr } from '@/i18n/translate';
 import { fetchAll } from '../gdpr/fetchAll';
 import { getInvoiceLabel, getPatientDue } from '../facturation/invoiceUtils';
 import { describeAllergies, getDrugName, mergeAllergies, normalizeText, ongoingMedicines, toDrugList } from '../prescriptions/drugSafety';
@@ -74,7 +75,7 @@ const READERS = {
     return (patient) => {
       const known = describeAllergies({ allergies: mergeAllergies({ freeText: patient.allergies, allergies: allergiesOf(patient.id), histories: historiesOf(patient.id) }), freeText: patient.allergies });
       return {
-        allergies: known.status === 'known' ? known.label : known.status === 'none' ? 'Aucune allergie connue' : '',
+        allergies: known.status === 'known' ? known.label : known.status === 'none' ? tr('Aucune allergie connue') : '',
         treatments: treatmentsOf(patient, [...paperOf(patient.id), ...electronicOf(patient.id).filter((p) => FINAL.includes(p.statut))]),
         problems: problemsOf(patient, historiesOf(patient.id)),
       };

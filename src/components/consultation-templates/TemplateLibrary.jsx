@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
+import { tr } from '@/i18n/translate';
 import { plainError } from '@/lib/plainError';
 import { categoryOf, myGroups, otherGroups, searchTemplates } from './order';
 import TemplateFormDialog from './TemplateFormDialog';
@@ -87,7 +88,7 @@ export default function TemplateLibrary({ onChoose, listClassName }) {
             <DropdownMenuContent align="end">
               {onChoose && <DropdownMenuItem onSelect={() => setPreview(template)}>Lire</DropdownMenuItem>}
               {!template.is_default && <DropdownMenuItem onSelect={() => setEditor({ template })}>Modifier</DropdownMenuItem>}
-              <DropdownMenuItem onSelect={() => setEditor({ copy: { ...template, name: `${template.name} (copie)` } })}>Copier et adapter</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setEditor({ copy: { ...template, name: tr(`${template.name} (copie)`) } })}>Copier et adapter</DropdownMenuItem>
               {!template.is_default && <DropdownMenuItem onSelect={() => remove(template)}>Supprimer</DropdownMenuItem>}
             </DropdownMenuContent>
           </DropdownMenu>

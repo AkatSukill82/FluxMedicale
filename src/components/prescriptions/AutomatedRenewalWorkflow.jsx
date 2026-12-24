@@ -15,6 +15,7 @@ import PrescriptionPDFGenerator from './PrescriptionPDFGenerator';
 import { invalidatePrescriptionQueries } from './usePatientSafetyData';
 import { sameAttempt } from '../consultation/keepRecord';
 import { getPatientFullName, NOT_SENT_MESSAGE, savePrescription } from './prescriptionService';
+import { translateFragment } from '@/i18n/translate';
 
 const STEPS = [
   { id: 'prescription', label: "Création de l'ordonnance", hint: 'Enregistrée dans FluxMed, sans transmission à Recip-e' },
@@ -136,7 +137,7 @@ export default function AutomatedRenewalWorkflow({ renewalRequest, patient, auto
           patient_id: patient.id,
           type: 'PRESCRIPTION',
           title,
-          content_html: buildDocumentHtml({ prescription: saved, patient, doctor }),
+          content_html: translateFragment(buildDocumentHtml({ prescription: saved, patient, doctor })),
           status: 'DRAFT',
           created_by: doctor.email
         });

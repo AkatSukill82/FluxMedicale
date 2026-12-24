@@ -1,5 +1,5 @@
-import React from 'react';
-import TemplateLibrary from '@/components/consultation-templates/TemplateLibrary';
+import React, { Suspense } from 'react';
+import TemplateLibrary from '@/components/consultation-templates/loadLibrary';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 /** Choix d'un modèle pendant la consultation. */
@@ -16,10 +16,12 @@ export default function ConsultationTemplates({ isOpen, onClose, onSelectTemplat
         }}
       >
         <DialogHeader><DialogTitle>Utiliser un modèle</DialogTitle></DialogHeader>
-        <TemplateLibrary
-          listClassName="-mx-1 min-h-0 flex-1 overflow-y-auto px-1"
-          onChoose={(template) => { onSelectTemplate(template); onClose(); }}
-        />
+        <Suspense fallback={<p className="py-6 text-muted-foreground">Chargement…</p>}>
+          <TemplateLibrary
+            listClassName="-mx-1 min-h-0 flex-1 overflow-y-auto px-1"
+            onChoose={(template) => { onSelectTemplate(template); onClose(); }}
+          />
+        </Suspense>
       </DialogContent>
     </Dialog>
   );

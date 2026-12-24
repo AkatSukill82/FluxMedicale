@@ -1,8 +1,17 @@
 import { findSpecialty, GENERAL_PRACTICE } from '../../data/specialites.js';
+import { tr } from '../../i18n/translate.js';
 import { DEFAULT_CONSULTATION_TEMPLATES } from './defaultTemplates.js';
 
 const byName = (a, b) => (a.name || '').localeCompare(b.name || '', 'fr');
-const READY = [...DEFAULT_CONSULTATION_TEMPLATES].sort(byName);
+
+let ready;
+/** Modèles fournis, dans la langue de l'interface. Leur catégorie reste en français : elle les relie à une spécialité. */
+const readyTemplates = () => {
+  ready ??= DEFAULT_CONSULTATION_TEMPLATES.map((t) => ({
+    ...t, name: tr(t.name), content: Object.fromEntries(Object.entries(t.content).map(([field, text]) => [field, tr(text)])),
+  })).sort(byName);
+  return ready;
+};
 
 /** Catégorie des modèles de ce médecin, ou undefined si sa spécialité n'est pas connue. */
 export const categoryOf = (specialty) => findSpecialty(specialty)?.label;
@@ -11,7 +20,7 @@ const GENERAL = categoryOf(GENERAL_PRACTICE);
 /** Sans spécialité connue, ou sans modèle fourni pour elle : la médecine générale. */
 const readyCategory = (specialty) => {
   const category = categoryOf(specialty);
-  return READY.some((t) => t.category === category) ? category : GENERAL;
+  return readyTemplates().some((t) => t.category === category) ? category : GENERAL;
 };
 
 /**
@@ -26,18 +35,18 @@ export function myGroups(own, specialty) {
   const isGeneral = category === GENERAL;
   return [
     { title: 'Mes modèles', templates: [...own].sort(byName) },
-    { title: category, templates: READY.filter((t) => t.category === category || (isGeneral && t.general)) },
-    { title: 'Pour tout médecin', templates: isGeneral ? [] : READY.filter((t) => t.everyone) },
+    { title: category, templates: readyTemplates().filter((t) => t.category === category || (isGeneral && t.general)) },
+    { title: 'Pour tout médecin', templates: isGeneral ? [] : readyTemplates().filter((t) => t.everyone) },
   ].filter((group) => group.templates.length);
 }
 
 /** Les modèles fournis des autres spécialités, par ordre alphabétique. */
 export function otherGroups(specialty) {
   const own = readyCategory(specialty);
-  return [...new Set(READY.map((t) => t.category))]
+  return [...new Set(readyTemplates().map((t) => t.category))]
     .filter((category) => category !== own)
-    .sort((a, b) => a.localeCompare(b, 'fr'))
-    .map((category) => ({ title: category, templates: READY.filter((t) => t.category === category) }));
+    .sort((a, b) => tr(a).localeCompare(tr(b), 'fr'))
+    .map((category) => ({ title: category, templates: readyTemplates().filter((t) => t.category === category) }));
 }
 
 /** Sans accents ni majuscules : « oeil » trouve « Œil », dont la ligature ne se tape pas au clavier. */
@@ -53,7 +62,7 @@ export function searchTemplates(own, specialty, term) {
   const has = (texts) => { const text = plain(texts.join(' ')); return words.every((word) => text.includes(word)); };
   const mine = new Set(myGroups(own, specialty).flatMap((group) => group.templates));
   const rank = (t) => (mine.has(t) ? 0 : 2) + (has([t.name]) ? 0 : 1);
-  return [...new Set([...mine, ...READY])]
-    .filter((t) => has([t.name, t.category, t.content?.motif, t.content?.diagnostic]))
+  return [...new Set([...mine, ...readyTemplates()])]
+    .filter((t) => has([t.name, t.category, t.category && tr(t.category), t.content?.motif, t.content?.diagnostic]))
     .sort((a, b) => rank(a) - rank(b)); // tri stable : l'ordre des noms reste
 }

@@ -8,6 +8,7 @@ import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import { useCabinetFeatures } from '@/lib/cabinetFeatures';
 import { lazyPage, OnDemand, preloadPages } from '@/lib/lazyPage';
+import TemplateLibrary from '@/components/consultation-templates/loadLibrary';
 import { glide } from '@/lib/motion';
 import { usePanelRequest } from '@/lib/panels';
 import { cn } from '@/lib/utils';
@@ -337,8 +338,8 @@ export default function AppShell({ children }) {
   usePanelRequest('domicile', setShowOfflinePanel);
   const mainRef = useRef(null);
 
-  // La visite à domicile sert justement quand le réseau manque : elle est chargée avant.
-  useEffect(() => preloadPages([OfflineModePanel, FeedbackDialog]), []);
+  // La visite à domicile sert justement quand le réseau manque : elle est chargée avant, avec les modèles.
+  useEffect(() => preloadPages([OfflineModePanel, FeedbackDialog, TemplateLibrary]), []);
 
   useEffect(() => {
     base44.auth.me().then((me) => {

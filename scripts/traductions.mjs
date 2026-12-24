@@ -5,7 +5,8 @@
  *   npm run traductions -- --json  la même liste, pour un script ou un agent
  *
  * Une traduction s'ajoute dans src/i18n/nl.json : `phrases` (français → néerlandais, {0} {1} pour
- * les valeurs) ou `motifs` (textes composés par le serveur ou dans un document à imprimer).
+ * les valeurs) ou `motifs` (textes composés par le serveur ou dans un document à imprimer). Les textes
+ * des modèles de consultation vont dans src/i18n/nl.modeles.json, chargé seulement avec eux.
  * Ce qui ressemble à une phrase et ne s'affiche jamais va dans scripts/i18n/ignore.json.
  */
 import { readdirSync, readFileSync } from 'node:fs';
@@ -13,11 +14,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseSync, traverse } from '@babel/core';
 import * as t from '@babel/types';
+import { LANGUAGES, QUESTIONNAIRES } from '../src/data/questionnaires.js';
 import { childrenPhrase, sumPhrase, templatePhrase } from './i18n/phrases.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 /** Déjà dans les deux langues, ou sources officielles qui restent dans leur langue. */
-const APART = /src\/(i18n|components\/i18n|data\/tarifs|data\/interactions|components\/ui)\/|insurerErrors\/officialCodes\.js|components\/import\/parse\/|lib\/VisualEditAgent|data\/questionnaires/;
+const APART = /src\/(i18n|components\/i18n|data\/tarifs|data\/interactions|components\/ui)\/|insurerErrors\/officialCodes\.js|components\/import\/parse\/|lib\/VisualEditAgent|data\/questionnaires|questionnaire\/texts\.js/;
 const SOURCES = ['src', 'base44/functions', 'base44/shared'];
 const read = (file) => JSON.parse(readFileSync(path.join(root, file), 'utf8'));
 
@@ -145,6 +147,12 @@ export function collect() {
     const text = readFileSync(path.join(root, 'base44/entities', name), 'utf8');
     walk(JSON.parse(text.replace(/^\s*\/\/.*$/gm, '')));
   }
+  // Le patient lit chaque questionnaire dans sa langue ; le cabinet, lui, lit ces titres dans la sienne.
+  const forPractice = (text) => add('phrase', text, 'src/data/questionnaires.js', 0);
+  LANGUAGES.forEach(({ label }) => forPractice(label));
+  for (const { label, content, questions } of Object.values(QUESTIONNAIRES)) {
+    [label, content, ...questions.flatMap((q) => [q.label, ...(q.choices || []).map((choice) => choice.label)])].forEach(forPractice);
+  }
   // Les nouveautés : bien de les traduire, mais une version peut partir sans.
   for (const version of read('src/data/versions.json')) {
     const texts = [version.title, ...version.items.map((item) => item.text)];
@@ -155,6 +163,7 @@ export function collect() {
 
 export function missing() {
   const dictionary = read('src/i18n/nl.json');
+  Object.assign(dictionary.phrases, read('src/i18n/nl.modeles.json').phrases);
   const ignored = new Set(read('scripts/i18n/ignore.json'));
   return collect().filter(({ kind, text }) => !ignored.has(text) && !(text in dictionary.phrases) && !(kind === 'motif' && text in dictionary.motifs));
 }

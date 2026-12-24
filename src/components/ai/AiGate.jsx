@@ -2,6 +2,7 @@ import React from 'react';
 import { Sparkles } from 'lucide-react';
 import { EXTERNAL_SERVICES, useCabinetFeatures } from '@/lib/cabinetFeatures';
 import { LOCALE } from '@/i18n/language';
+import { tr } from '@/i18n/translate';
 
 /**
  * Affiche un écran d'IA seulement si le cabinet a activé le service, sinon dit
@@ -35,4 +36,4 @@ export function AiContentNotice({ children }) {
 
 /** Mention gardée dans le dossier quand un texte d'IA y est repris. */
 export const aiMention = (date = new Date()) =>
-  `[Proposé par une IA le ${date.toLocaleDateString(LOCALE)}, relu par le médecin]`;
+  tr(`[Proposé par une IA le ${date.toLocaleDateString(LOCALE)}, relu par le médecin]`);

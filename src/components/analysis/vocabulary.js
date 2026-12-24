@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/translate.js';
 import { identifyDrug, normalizeText } from '../prescriptions/drugSafety.js';
 
 /**
@@ -79,7 +80,7 @@ const stem = (word) => (word.length > 5 ? word.replace(/(iques?|es?|s)$/, '') : 
 export function problemFinder(query) {
   const wanted = normalizeText(query);
   if (!wanted) return () => null;
-  const [, pattern, codes = []] = PROBLEM_TABLE.find(([label]) => normalizeText(label) === wanted) || [];
+  const [, pattern, codes = []] = PROBLEM_TABLE.find(([label]) => [label, tr(label)].some((name) => normalizeText(name) === wanted)) || [];
   const asCode = /^[a-z]\d{2}( ?\d+)?$/.test(wanted) ? wanted.replace(' ', '.').toUpperCase() : null;
   const words = wanted.split(' ').map(stem);
   const find = (passage) => {

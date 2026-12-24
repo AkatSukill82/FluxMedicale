@@ -14,6 +14,7 @@ import { plainError } from '@/lib/plainError';
 import { keepRecord, newAttempt } from '@/components/consultation/keepRecord';
 import { generateInvoiceNumber } from '@/components/facturation/invoiceUtils';
 import { getPatientFullName } from '@/components/prescriptions/prescriptionService';
+import { translateFragment } from '@/i18n/translate';
 
 const PRICE_CENTS = 2500; // les montants de facturation sont stockés en centimes
 
@@ -91,7 +92,7 @@ export default function QuickVaccination({ patient, isOpen, onClose }) {
         subtype: vaccine.name,
         title: `Attestation de vaccination - ${vaccine.name}`,
         status: 'DRAFT',
-        content_html: `
+        content_html: translateFragment(`
           <h2>Attestation de vaccination</h2>
           <p><strong>Patient :</strong> ${escapeHtml(getPatientFullName(patient))}</p>
           <p><strong>Vaccin :</strong> ${escapeHtml(vaccine.name)}</p>
@@ -99,7 +100,7 @@ export default function QuickVaccination({ patient, isOpen, onClose }) {
           <p><strong>Date :</strong> ${attempt.printedDay}</p>
           <p><strong>Médecin :</strong> Dr ${escapeHtml(author)}</p>
           <p><strong>INAMI :</strong> ${escapeHtml(currentUser.numero_inami || 'N/A')}</p>
-        `,
+        `),
         created_by: currentUser.email
       });
 

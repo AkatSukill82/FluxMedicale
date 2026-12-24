@@ -82,7 +82,7 @@ const SERVER_DRAFT_MAX_MS = 60_000;
 
 /** Champs d'un modèle laissés à remplir, comme [temp]. La mention d'IA et [inaudible] n'en sont pas. */
 const templateGaps = (data) => [...new Set(
-  Object.values(data).join('\n').match(/\[(?!Proposé par une IA|inaudible)[^\]\n]{1,60}\]/g) || [],
+  Object.values(data).join('\n').match(/\[(?!Proposé par une IA|Voorgesteld door een AI|inaudible)[^\]\n]{1,60}\]/g) || [],
 )];
 
 /** Saisie complète d'un brouillon du dossier ; null si elle manque (anciens brouillons) ou est illisible. */

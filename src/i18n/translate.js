@@ -37,7 +37,11 @@ export const isTranslating = () => phrases !== null;
 
 /** Textes officiels qui ont déjà leur version néerlandaise : [[français, néerlandais], …]. */
 export function addPhrases(pairs) {
-  if (phrases) for (const [french, dutch] of pairs) if (dutch && !phrases.has(french)) phrases.set(french, dutch);
+  if (!phrases) return;
+  for (const [french, dutch] of pairs) if (dutch && !phrases.has(french)) phrases.set(french, dutch);
+  // Un texte déjà cherché sans succès a peut-être sa traduction maintenant.
+  made.clear();
+  seen.clear();
 }
 
 const fill = (text, values) => text.replace(/\{(\d+)\}/g, (_, i) => values[i]);
@@ -195,8 +199,18 @@ export function localize(type, props) {
 /** Document HTML complet (reçu, attestation) : seuls ses textes changent. */
 export function translateHtml(html) {
   if (!phrases || typeof html !== 'string') return html;
+  const page = translatedPage(html);
+  return page ? `<!DOCTYPE html>${page.documentElement.outerHTML}` : html;
+}
+
+/** Morceau de HTML que l'app écrit dans un dossier : une attestation à relire et à signer. */
+export function translateFragment(html) {
+  return phrases ? translatedPage(html).body.innerHTML : html;
+}
+
+function translatedPage(html) {
   const page = new DOMParser().parseFromString(html, 'text/html');
-  if (page.documentElement.getAttribute('translate') === 'no') return html;
+  if (page.documentElement.getAttribute('translate') === 'no') return null;
   page.documentElement.lang = 'nl';
   const texts = page.createTreeWalker(page.documentElement, NodeFilter.SHOW_TEXT);
   while (texts.nextNode()) {
@@ -205,5 +219,5 @@ export function translateHtml(html) {
       node.data = tr(node.data.replace(/\s+/g, ' '));
     }
   }
-  return `<!DOCTYPE html>${page.documentElement.outerHTML}`;
+  return page;
 }

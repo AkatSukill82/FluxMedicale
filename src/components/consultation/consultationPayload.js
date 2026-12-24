@@ -5,6 +5,8 @@
  * correspondance est regroupée ici, sans dépendance à l'écran, pour rester vérifiable.
  */
 import { add, format, parseISO } from 'date-fns';
+import { COLON, LANG } from '../../i18n/language.js';
+import { tr } from '../../i18n/translate.js';
 import { ownText } from '../measures/measures.js';
 
 export const CERTIFICATE_LABELS = {
@@ -24,6 +26,15 @@ const num = (value) => {
 const join = (parts, separator = '\n\n') => parts.filter(Boolean).join(separator);
 
 const day = (value) => format(parseISO(value), 'dd/MM/yyyy');
+
+/** « Suivi : dans un mois », ou le texte sous son titre s'il prend plusieurs lignes. La note s'écrit dans la langue de l'interface. */
+const titled = (title, text) => `${tr(title)}${COLON}${text}`;
+const under = (title, text) => `${tr(title)}${COLON.trimEnd()}\n${text}`;
+
+/** Titres que `treatmentText` écrit : une consultation reprise les porte déjà, dans une langue ou l'autre. */
+const TREATMENT_TITLES = ['Médicaments prescrits', 'Traitement', 'Examens complémentaires', 'Certificat', 'Suivi', 'Renvoi'];
+const hasTitle = (text) => TREATMENT_TITLES.some((title) => [title, tr(title)].some((start) => text.startsWith(start)))
+  && /^[^\n]*:/.test(text);
 
 /** Ajoute un texte à la suite d'une saisie, sans rien effacer ni répéter. */
 export const addText = (current, addition) => (
@@ -70,32 +81,30 @@ export function vitalSignsPayload(vitals, { patientId, consultationId, measuredB
 }
 
 const posology = (med) => [med.dosage_prescribed, med.frequency].filter(Boolean).join(' - ')
-  || 'Selon prescription';
+  || tr('Selon prescription');
 
 /** @param {boolean} draft  brouillon : l'ordonnance et le certificat n'existent pas encore, le texte le dit */
 export function treatmentText({ medications = [], carePlan = {}, treatment = '', draft = false }) {
-  const planned = draft ? ' (prévu, pas encore créé)' : '';
-  const followUp = join([carePlan.followup_delay, carePlan.followup_notes], '\n');
-  const referral = join([carePlan.referral_specialty, carePlan.referral_notes], '\n');
+  const followUp = join([carePlan.followup_delay && tr(carePlan.followup_delay), carePlan.followup_notes], '\n');
+  const referral = join([carePlan.referral_specialty && tr(carePlan.referral_specialty), carePlan.referral_notes], '\n');
   const sickLeave = carePlan.certificate_type === 'arret_travail' && carePlan.cert_end_date
-    && `${carePlan.cert_start_date ? `du ${day(carePlan.cert_start_date)} ` : ''}au ${day(carePlan.cert_end_date)} inclus`;
+    && tr(carePlan.cert_start_date
+      ? `du ${day(carePlan.cert_start_date)} au ${day(carePlan.cert_end_date)} inclus` : `au ${day(carePlan.cert_end_date)} inclus`);
   return join([
-    medications.length > 0 && `Médicaments prescrits${draft ? ' (prévus, ordonnance pas encore créée)' : ''} :\n${medications
-      .map((m) => `- ${[m.product_name, posology(m), m.duration, m.instructions].filter(Boolean).join(', ')}`).join('\n')}`,
-    // Une consultation reprise porte déjà ses titres.
-    treatment && (/^(Médicaments prescrits|Traitement|Examens complémentaires|Certificat|Suivi|Renvoi)[^\n]* :/.test(treatment)
-      ? treatment : `Traitement et conseils :\n${treatment}`),
-    carePlan.non_drug_treatment && `Traitement non médicamenteux :\n${carePlan.non_drug_treatment}`,
-    carePlan.lab_orders && `Examens complémentaires :\n${join([
+    medications.length > 0 && under(draft ? 'Médicaments prescrits (prévus, ordonnance pas encore créée)' : 'Médicaments prescrits', medications
+      .map((m) => `- ${[m.product_name, posology(m), m.duration && tr(m.duration), m.instructions].filter(Boolean).join(', ')}`).join('\n')),
+    treatment && (hasTitle(treatment) ? treatment : under('Traitement et conseils', treatment)),
+    carePlan.non_drug_treatment && under('Traitement non médicamenteux', carePlan.non_drug_treatment),
+    carePlan.lab_orders && under('Examens complémentaires', join([
       carePlan.lab_orders,
-      carePlan.lab_clinical_info && `Renseignements cliniques : ${carePlan.lab_clinical_info}`,
-    ], '\n')}`,
-    carePlan.certificate_type && `Certificat${planned} : ${join([
-      join([CERTIFICATE_LABELS[carePlan.certificate_type] || carePlan.certificate_type, sickLeave], ' '),
+      carePlan.lab_clinical_info && titled('Renseignements cliniques', carePlan.lab_clinical_info),
+    ], '\n')),
+    carePlan.certificate_type && titled(draft ? 'Certificat (prévu, pas encore créé)' : 'Certificat', join([
+      join([tr(CERTIFICATE_LABELS[carePlan.certificate_type] || carePlan.certificate_type), sickLeave], ' '),
       carePlan.certificate_notes,
-    ], '\n')}`,
-    followUp && `Suivi : ${followUp}`,
-    referral && `Renvoi vers un spécialiste : ${referral}`,
+    ], '\n')),
+    followUp && titled('Suivi', followUp),
+    referral && titled('Renvoi vers un spécialiste', referral),
   ]);
 }
 
@@ -119,7 +128,7 @@ export function vitalsText(vitals) {
   return join([
     ...Object.entries(VITAL_LABELS)
       .filter(([field]) => values[field] !== undefined)
-      .map(([field, [label, unit]]) => `${label} ${String(values[field]).replace('.', ',')} ${unit}`),
+      .map(([field, [label, unit]]) => `${tr(label)} ${String(values[field]).replace('.', ',')} ${tr(unit)}`),
     ...(values.own_values || []).map((own) => ownText(own)),
     values.notes?.replace(/\n/g, ', '),
   ], ', ');
@@ -128,8 +137,8 @@ export function vitalsText(vitals) {
 /** Le fichier joint n'est qu'une adresse : la légende d'une photo se garde dans le texte. */
 const photoText = (images) => images
   .map((image, index) => {
-    const caption = join([image.body_location, image.description], ' : ');
-    return caption && `Photo ${index + 1} : ${caption}`;
+    const caption = join([image.body_location && tr(image.body_location), image.description], COLON);
+    return caption && `${tr('Photo')} ${index + 1}${COLON}${caption}`;
   })
   .filter(Boolean).join('\n');
 
@@ -147,28 +156,28 @@ export function consultationPayload({
   // La fiche VitalSigns n'est créée qu'à la fin : le brouillon garde les constantes en texte.
   const measured = draft ? vitalsText(vitals) : '';
   const codes = diagnosisCodes
-    .map((c) => `${c.code} ${c.label || c.description || ''} (${String(c.system || '').toUpperCase()})`.replace(/\s+/g, ' '))
+    .map((c) => `${c.code} ${tr(c.label || c.description || '')} (${String(c.system || '').toUpperCase()})`.replace(/\s+/g, ' '))
     .join('\n');
 
   return {
     patient_id: patientId,
     medecin_email: doctorEmail,
     date_consultation: at,
-    motif: join([data.motif, data.icpc2_code && `(ICPC-2 ${data.icpc2_code} – ${data.icpc2_label})`], ' '),
+    motif: join([data.motif, data.icpc2_code && `(ICPC-2 ${data.icpc2_code} – ${tr(data.icpc2_label)})`], ' '),
     anamnese: join([
       data.anamnese,
-      data.antecedents_pertinents && `Antécédents pertinents : ${data.antecedents_pertinents}`,
+      data.antecedents_pertinents && titled('Antécédents pertinents', data.antecedents_pertinents),
     ]),
-    examen_clinique: join([measured && `Constantes : ${measured}`, data.examen_clinique, photoText(images)]),
+    examen_clinique: join([measured && titled('Constantes', measured), data.examen_clinique, photoText(images)]),
     diagnostic: join([
       data.diagnostic,
-      data.diagnostic_differentiel && `Diagnostic différentiel : ${data.diagnostic_differentiel}`,
+      data.diagnostic_differentiel && titled('Diagnostic différentiel', data.diagnostic_differentiel),
       codes,
     ], '\n'),
     prescriptions: join([
       treatmentText({ medications, carePlan, treatment: data.traitement, draft }),
       draft && billingCodes.length > 0
-        && `Prestations à facturer :\n${billingCodes.map((c) => `- ${join([c.code, c.title_fr], ' ')}`).join('\n')}`,
+        && under('Prestations à facturer', billingCodes.map((c) => `- ${join([c.code, (LANG === 'nl' && c.title_nl) || c.title_fr], ' ')}`).join('\n')),
     ]),
     fichiers_joints: images.map((image) => image.url).filter(Boolean),
     statut: draft ? 'Brouillon' : 'Completee',

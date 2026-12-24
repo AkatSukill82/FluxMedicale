@@ -12,6 +12,7 @@
     "test:e2e": "node tests/e2e/run.js",
     "demo": "node tests/e2e/server.js",
     "capture": "node scripts/capture.mjs",
+    "traductions": "node scripts/traductions.mjs",
     "release": "node scripts/version.mjs",
     "release:check": "node scripts/version.mjs --check",
     "retours": "node scripts/retours.mjs",

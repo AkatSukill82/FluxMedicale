@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { tr } from '@/i18n/translate';
 import { cn } from '@/lib/utils';
 import { COMMON_ANALYSES, seriesKey } from '../lab/labData';
 import { BASE_MEASURES } from '../measures/measures';
@@ -68,13 +69,15 @@ function NumberField({ label, value, onChange, unit }) {
   );
 }
 
+/** Les choix se lisent dans la langue de l'interface, et le critère garde le nom français : il se relit dans les deux. */
 function TextField({ label, value, onChange, choices = [], placeholder, help }) {
   const id = useId();
+  const chosen = (text) => choices.find((choice) => tr(choice) === text) ?? text;
   return (
     <div>
       <Label htmlFor={id}>{label}</Label>
-      <Input id={id} list={`${id}-liste`} value={value || ''} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} autoComplete="off" />
-      <datalist id={`${id}-liste`}>{choices.map((choice) => <option key={choice} value={choice} />)}</datalist>
+      <Input id={id} list={`${id}-liste`} value={choices.includes(value) ? tr(value) : value || ''} onChange={(e) => onChange(chosen(e.target.value))} placeholder={placeholder} autoComplete="off" />
+      <datalist id={`${id}-liste`}>{choices.map((choice) => <option key={choice} value={tr(choice)} />)}</datalist>
       {help && <p className="mt-1 text-sm text-muted-foreground">{help}</p>}
     </div>
   );
