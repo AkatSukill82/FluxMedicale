@@ -47,11 +47,9 @@ export default function BatchSendDialog({ groups, open, onOpenChange, onConfirm,
         <DialogHeader>
           <DialogTitle className="flex items-center gap-3 text-xl">
             <Send className="w-5 h-5 text-blue-600" />
-            {t('billing.sendSummary')}
+            {t('billing.markSentTitle')}
           </DialogTitle>
-          <p className="text-sm text-slate-500 mt-1">
-            {t('billing.attestationsToSend', { count: totalInvoices })}
-          </p>
+          <p className="mt-1 text-base">{t('billing.markSentHelp')}</p>
         </DialogHeader>
 
         <div className="py-2">
@@ -94,7 +92,7 @@ export default function BatchSendDialog({ groups, open, onOpenChange, onConfirm,
             <div className="flex items-center justify-between gap-3 px-4 py-3 bg-blue-50 border-t-2 border-blue-200">
               <span className="font-bold text-blue-900 text-base">TOTAL</span>
               <div className="flex items-center gap-6">
-                <span className="text-sm text-blue-700">{t('billing.attestationsToSend', { count: totalInvoices })}</span>
+                <span className="text-sm text-blue-700">{t('billing.attestPending', { count: totalInvoices })}</span>
                 <span className="text-xl font-bold text-blue-900">{formatAmount(grandTotal)}</span>
               </div>
             </div>
@@ -105,10 +103,6 @@ export default function BatchSendDialog({ groups, open, onOpenChange, onConfirm,
               Chaque lot doit avoir un numéro, différent des autres.
             </p>
           )}
-
-          <p className="mt-3 text-xs text-orange-800">
-            Envoi simulé : les lots sont enregistrés dans l'application mais ne partent pas vers les mutuelles.
-          </p>
 
           {groups.some(g => g.oa_code === 'INCONNU') && (
             <div className="flex items-start gap-2 bg-amber-50 border border-amber-200 rounded-lg p-3 mt-3">
@@ -132,7 +126,7 @@ export default function BatchSendDialog({ groups, open, onOpenChange, onConfirm,
             {isSending ? (
               <><Loader2 className="w-4 h-4 animate-spin" /> {t('billing.sendingProgress')}</>
             ) : (
-              <><Send className="w-4 h-4" /> {t('billing.send')}</>
+              <><Send className="w-4 h-4" /> {t('billing.markSentConfirm')}</>
             )}
           </Button>
         </DialogFooter>

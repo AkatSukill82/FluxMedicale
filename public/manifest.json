@@ -3,7 +3,7 @@
   "short_name": "FluxMed",
   "description": "Gestion de cabinet médical belge",
   "lang": "fr",
-  "start_url": "/",
+  "start_url": "/Dashboard",
   "scope": "/",
   "display": "standalone",
   "background_color": "#FFFFFF",

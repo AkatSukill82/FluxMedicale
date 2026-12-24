@@ -212,13 +212,13 @@ export default function Import() {
         </TabsContent>
       </Tabs>
 
-      {/* Info RGPD */}
+
       <Card className="bg-green-50 border-green-200">
         <CardContent className="pt-5">
           <div className="flex items-start gap-3">
             <Shield className="w-6 h-6 text-green-600 mt-1" />
             <div>
-              <h3 className="font-bold text-green-900 mb-2">Sécurité et Conformité RGPD</h3>
+              <h3 className="font-bold text-green-900 mb-2">Ce que devient votre fichier</h3>
               <ul className="text-sm text-green-800 space-y-1">
                 <li>Chaque dépôt de fichier est inscrit au journal d'audit</li>
                 <li>Les fichiers sont placés dans un stockage privé, sans lien public</li>

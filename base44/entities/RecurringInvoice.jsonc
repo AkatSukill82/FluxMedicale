@@ -109,8 +109,25 @@
     "total_amount"
   ],
   "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "editor"
+          }
+        }
+      ]
+    },
     "read": {
       "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
         {
           "created_by": "{{user.email}}"
         },
@@ -121,8 +138,26 @@
         }
       ]
     },
-    "write": {
+    "update": {
       "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "created_by": "{{user.email}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
         {
           "created_by": "{{user.email}}"
         },

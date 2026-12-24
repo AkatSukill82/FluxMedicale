@@ -35,8 +35,8 @@ import {
   List,
   Filter,
   MoreVertical,
-  Download,
-  Trash2,
+  ExternalLink,
+  Archive,
   Eye,
   Calendar,
   Image,
@@ -57,6 +57,11 @@ import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { toast } from 'sonner';
 import { usePermissions, PERMISSIONS } from '../auth/RBACGuard';
+import { recordPatientAccess } from '@/lib/auditLog';
+import { uploadPrivateFile } from '@/lib/privateFiles';
+import ArchiveDialog from '../patients/ArchiveDialog';
+import PrivateImage from './PrivateImage';
+import { openPatientFile, useFileUrl } from './fileAddress';
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 
@@ -101,6 +106,7 @@ export default function PatientDocumentsManager({ patient, consultationId = null
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [previewDoc, setPreviewDoc] = useState(null);
   const [linkingDoc, setLinkingDoc] = useState(null);
+  const [archivingDoc, setArchivingDoc] = useState(null);
 
   const { data: currentUser } = useQuery({
     queryKey: ['currentUser'],
@@ -113,7 +119,8 @@ export default function PatientDocumentsManager({ patient, consultationId = null
     queryFn: async () => {
       const filter = { patient_id: patient.id };
       if (consultationId) filter.consultation_id = consultationId;
-      return base44.entities.PatientDocument.filter(filter, '-document_date', 200);
+      const docs = await base44.entities.PatientDocument.filter(filter, '-document_date', 200);
+      return docs.filter(doc => !doc.deleted_at);
     }
   });
 
@@ -133,18 +140,16 @@ export default function PatientDocumentsManager({ patient, consultationId = null
     onError: (error) => toast.error(`Liaison impossible : ${error.message}`)
   });
 
-  const deleteMutation = useMutation({
-    mutationFn: (id) => base44.entities.PatientDocument.delete(id),
-    onSuccess: () => {
+  const archiveMutation = useMutation({
+    mutationFn: ({ doc, fields }) => base44.entities.PatientDocument.update(doc.id, fields),
+    onSuccess: (_, { doc }) => {
+      recordPatientAccess({ patientId: patient.id, action: 'ARCHIVE', resourceType: 'PatientDocument', resourceId: doc.id });
       queryClient.invalidateQueries({ queryKey: ['patientDocuments'] });
-      toast.success('Document supprimé');
+      toast.success('Document archivé');
+      setArchivingDoc(null);
     },
-    onError: (error) => toast.error(`Suppression impossible : ${error.message}`)
+    onError: (error) => toast.error(`Archivage impossible : ${error.message}`)
   });
-
-  const handleDelete = (doc) => {
-    if (confirm(`Supprimer définitivement « ${doc.title || doc.file_name} » ?`)) deleteMutation.mutate(doc.id);
-  };
 
   // Filtrage des documents
   const filteredDocuments = documents.filter(doc => {
@@ -163,22 +168,19 @@ export default function PatientDocumentsManager({ patient, consultationId = null
     return matchesSearch && matchesType && matchesLinked;
   });
 
-  // Grouper par type pour la vue en grille
-  const groupedByType = filteredDocuments.reduce((acc, doc) => {
-    const type = doc.document_type || 'autre';
-    if (!acc[type]) acc[type] = [];
-    acc[type].push(doc);
-    return acc;
-  }, {});
-
   const getConsultationLabel = (consultId) => {
     const consult = consultations.find(c => c.id === consultId);
     if (!consult) return null;
     return formatFirstDate([consult.date_consultation], 'dd/MM/yyyy') + ' - ' + (consult.motif || 'Consultation');
   };
 
-  const handleDownload = (doc) => {
-    window.open(doc.file_url, '_blank', 'noopener');
+  const handleOpen = (doc) => openPatientFile(doc, {
+    patientId: patient.id, resourceType: 'PatientDocument', resourceId: doc.id, action: 'EXPORT'
+  });
+
+  const handlePreview = (doc) => {
+    setPreviewDoc(doc);
+    recordPatientAccess({ patientId: patient.id, action: 'VIEW', resourceType: 'PatientDocument', resourceId: doc.id });
   };
 
   return (
@@ -289,9 +291,9 @@ export default function PatientDocumentsManager({ patient, consultationId = null
               key={doc.id}
               document={doc}
               consultationLabel={getConsultationLabel(doc.consultation_id)}
-              onPreview={() => setPreviewDoc(doc)}
-              onDownload={() => handleDownload(doc)}
-              onDelete={canEdit ? () => handleDelete(doc) : null}
+              onPreview={() => handlePreview(doc)}
+              onOpen={() => handleOpen(doc)}
+              onArchive={canEdit ? () => setArchivingDoc(doc) : null}
               onLink={canEdit && showLinkToConsultation ? () => setLinkingDoc(doc) : null}
             />
           ))}
@@ -303,9 +305,9 @@ export default function PatientDocumentsManager({ patient, consultationId = null
               key={doc.id}
               document={doc}
               consultationLabel={getConsultationLabel(doc.consultation_id)}
-              onPreview={() => setPreviewDoc(doc)}
-              onDownload={() => handleDownload(doc)}
-              onDelete={canEdit ? () => handleDelete(doc) : null}
+              onPreview={() => handlePreview(doc)}
+              onOpen={() => handleOpen(doc)}
+              onArchive={canEdit ? () => setArchivingDoc(doc) : null}
               onLink={canEdit && showLinkToConsultation ? () => setLinkingDoc(doc) : null}
             />
           ))}
@@ -329,7 +331,16 @@ export default function PatientDocumentsManager({ patient, consultationId = null
         document={previewDoc}
         isOpen={!!previewDoc}
         onClose={() => setPreviewDoc(null)}
+        onOpen={() => handleOpen(previewDoc)}
         consultationLabel={previewDoc ? getConsultationLabel(previewDoc.consultation_id) : null}
+      />
+
+      <ArchiveDialog
+        title={archivingDoc && (archivingDoc.title || archivingDoc.file_name || 'Document')}
+        userEmail={currentUser?.email}
+        isPending={archiveMutation.isPending}
+        onConfirm={(fields) => archiveMutation.mutate({ doc: archivingDoc, fields })}
+        onClose={() => setArchivingDoc(null)}
       />
 
       {/* Modal de liaison à une consultation */}
@@ -393,7 +404,7 @@ export default function PatientDocumentsManager({ patient, consultationId = null
   );
 }
 
-function DocumentGridCard({ document, consultationLabel, onPreview, onDownload, onDelete, onLink }) {
+function DocumentGridCard({ document, consultationLabel, onPreview, onOpen, onArchive, onLink }) {
   const typeConfig = DOCUMENT_TYPES[document.document_type] || DOCUMENT_TYPES.autre;
   const TypeIcon = typeConfig.icon;
 
@@ -401,8 +412,8 @@ function DocumentGridCard({ document, consultationLabel, onPreview, onDownload, 
     <Card className="group transition-shadow cursor-pointer" onClick={onPreview}>
       <div className="aspect-square relative bg-slate-100 rounded-t-lg overflow-hidden">
         {isImageFile(document.file_type) ? (
-          <img
-            src={document.file_url}
+          <PrivateImage
+            file={document}
             alt={document.title || document.file_name}
             className="w-full h-full object-cover"
           />
@@ -422,7 +433,7 @@ function DocumentGridCard({ document, consultationLabel, onPreview, onDownload, 
         <div className="absolute top-2 right-2 md:opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
           <DropdownMenu>
             <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-              <Button size="icon" variant="secondary" className="h-10 w-10" aria-label="Actions du document">
+              <Button size="icon" variant="secondary" aria-label="Actions du document">
                 <MoreVertical className="w-4 h-4" />
               </Button>
             </DropdownMenuTrigger>
@@ -430,20 +441,17 @@ function DocumentGridCard({ document, consultationLabel, onPreview, onDownload, 
               <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onPreview(); }}>
                 <Eye className="w-4 h-4 mr-2" /> Aperçu
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onDownload(); }}>
-                <Download className="w-4 h-4 mr-2" /> Télécharger
+              <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onOpen(); }}>
+                <ExternalLink className="w-4 h-4 mr-2" /> Ouvrir le fichier
               </DropdownMenuItem>
               {onLink && (
                 <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onLink(); }}>
                   <Link2 className="w-4 h-4 mr-2" /> Lier à consultation
                 </DropdownMenuItem>
               )}
-              {onDelete && (
-                <DropdownMenuItem 
-                  className="text-red-600" 
-                  onClick={(e) => { e.stopPropagation(); onDelete(); }}
-                >
-                  <Trash2 className="w-4 h-4 mr-2" /> Supprimer
+              {onArchive && (
+                <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onArchive(); }}>
+                  <Archive className="w-4 h-4 mr-2" /> Archiver
                 </DropdownMenuItem>
               )}
             </DropdownMenuContent>
@@ -482,7 +490,7 @@ function DocumentGridCard({ document, consultationLabel, onPreview, onDownload, 
   );
 }
 
-function DocumentListItem({ document, consultationLabel, onPreview, onDownload, onDelete, onLink }) {
+function DocumentListItem({ document, consultationLabel, onPreview, onOpen, onArchive, onLink }) {
   const typeConfig = DOCUMENT_TYPES[document.document_type] || DOCUMENT_TYPES.autre;
   const TypeIcon = typeConfig.icon;
 
@@ -535,12 +543,12 @@ function DocumentListItem({ document, consultationLabel, onPreview, onDownload, 
             <Link2 className="w-4 h-4" />
           </Button>
         )}
-        <Button size="icon" variant="ghost" onClick={onDownload} title="Télécharger" aria-label="Télécharger">
-          <Download className="w-4 h-4" />
+        <Button size="icon" variant="ghost" onClick={onOpen} title="Ouvrir le fichier" aria-label="Ouvrir le fichier">
+          <ExternalLink className="w-4 h-4" />
         </Button>
-        {onDelete && (
-          <Button size="icon" variant="ghost" className="text-red-600 hover:bg-red-100" onClick={onDelete} title="Supprimer" aria-label="Supprimer">
-            <Trash2 className="w-4 h-4" />
+        {onArchive && (
+          <Button size="icon" variant="ghost" onClick={onArchive} title="Archiver" aria-label="Archiver">
+            <Archive className="w-4 h-4" />
           </Button>
         )}
       </div>
@@ -583,8 +591,7 @@ function UploadDocumentModal({ isOpen, onClose, patientId, consultationId, onSuc
 
     setIsUploading(true);
     try {
-      // Upload du fichier
-      const { file_url } = await base44.integrations.Core.UploadFile({ file: selectedFile });
+      const file_uri = await uploadPrivateFile(selectedFile);
 
       // Créer le document
       const user = await base44.auth.me();
@@ -595,7 +602,7 @@ function UploadDocumentModal({ isOpen, onClose, patientId, consultationId, onSuc
       await base44.entities.PatientDocument.create({
         patient_id: patientId,
         consultation_id: consultationId || undefined,
-        file_url,
+        file_uri,
         file_name: selectedFile.name,
         file_type: selectedFile.type,
         file_size: selectedFile.size,
@@ -621,8 +628,8 @@ function UploadDocumentModal({ isOpen, onClose, patientId, consultationId, onSuc
       });
       onSuccess();
     } catch (error) {
-      console.error('Erreur upload:', error);
-      toast.error('Erreur lors de l\'upload');
+      console.error('Ajout du document :', error);
+      toast.error("Le document n'a pas été ajouté. Réessayez.");
     } finally {
       setIsUploading(false);
     }
@@ -766,7 +773,8 @@ function UploadDocumentModal({ isOpen, onClose, patientId, consultationId, onSuc
   );
 }
 
-function DocumentPreviewModal({ document, isOpen, onClose, consultationLabel }) {
+function DocumentPreviewModal({ document, isOpen, onClose, onOpen, consultationLabel }) {
+  const { data: pdfUrl, isError } = useFileUrl(isPdfFile(document?.file_type) ? document : null);
   if (!document) return null;
 
   const typeConfig = DOCUMENT_TYPES[document.document_type] || DOCUMENT_TYPES.autre;
@@ -783,24 +791,30 @@ function DocumentPreviewModal({ document, isOpen, onClose, consultationLabel }) 
 
         <div className="flex-1 overflow-auto py-4">
           {isImageFile(document.file_type) ? (
-            <img
-              src={document.file_url}
+            <PrivateImage
+              file={document}
               alt={document.title}
-              className="max-w-full mx-auto rounded-lg"
+              className="max-w-full min-h-48 mx-auto rounded-lg"
             />
-          ) : isPdfFile(document.file_type) ? (
+          ) : isPdfFile(document.file_type) && pdfUrl ? (
             <iframe
-              src={document.file_url}
+              src={pdfUrl}
               className="w-full h-[600px] rounded-lg border"
-              title={document.title}
+              title={document.title || document.file_name}
             />
+          ) : isPdfFile(document.file_type) && !isError ? (
+            <div className="flex justify-center py-12">
+              <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+            </div>
           ) : (
             <div className="text-center py-12">
               <FileIcon className="w-16 h-16 mx-auto mb-4 text-muted-foreground" />
-              <p className="text-muted-foreground mb-4">Aperçu non disponible pour ce type de fichier</p>
-              <Button onClick={() => window.open(document.file_url, '_blank', 'noopener')}>
-                <Download className="w-4 h-4 mr-2" />
-                Télécharger le fichier
+              <p className="text-muted-foreground mb-4">
+                {isError ? "L'aperçu n'a pas pu être chargé." : 'Aperçu non disponible pour ce type de fichier.'}
+              </p>
+              <Button onClick={onOpen}>
+                <ExternalLink className="w-4 h-4 mr-2" />
+                Ouvrir le fichier
               </Button>
             </div>
           )}
@@ -834,9 +848,9 @@ function DocumentPreviewModal({ document, isOpen, onClose, consultationLabel }) 
           <Button variant="outline" onClick={onClose}>
             Fermer
           </Button>
-          <Button onClick={() => window.open(document.file_url, '_blank', 'noopener')}>
-            <Download className="w-4 h-4 mr-2" />
-            Télécharger
+          <Button onClick={onOpen}>
+            <ExternalLink className="w-4 h-4 mr-2" />
+            Ouvrir le fichier
           </Button>
         </DialogFooter>
       </DialogContent>

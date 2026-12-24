@@ -24,6 +24,7 @@ import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { toast } from 'sonner';
 import { usePermissions, PERMISSIONS } from '../auth/RBACGuard';
+import { fileOf, openPatientFile } from '../documents/fileAddress';
 
 const formatDate = (value, pattern) => {
   const date = value ? new Date(value) : null;
@@ -33,7 +34,9 @@ const formatDate = (value, pattern) => {
 // Un résultat sans indicateur n'est pas un résultat anormal
 const isAbnormalResult = (res) => !!res.flag && res.flag !== 'normal';
 
-const openPdf = (url) => window.open(url, '_blank', 'noopener');
+const openPdf = (result) => openPatientFile(fileOf(result.pdf_url), {
+  patientId: result.patient_id, resourceType: 'LabResult', resourceId: result.id,
+});
 
 const FLAG_STYLES = {
   normal: { color: 'bg-green-100 text-green-700', icon: CheckCircle },
@@ -254,7 +257,7 @@ export default function LabResultsManager({ patientId }) {
                             variant="ghost"
                             title="Ouvrir le PDF"
                             aria-label="Ouvrir le PDF"
-                            onClick={(e) => { e.stopPropagation(); openPdf(result.pdf_url); }}
+                            onClick={(e) => { e.stopPropagation(); openPdf(result); }}
                           >
                             <Download className="w-4 h-4" />
                           </Button>
@@ -378,11 +381,9 @@ export default function LabResultsManager({ patientId }) {
           <div className="flex justify-between pt-4 border-t">
             <div className="flex items-center gap-2">
               {selectedResult?.pdf_url && (
-                <Button variant="outline" asChild>
-                  <a href={selectedResult.pdf_url} target="_blank" rel="noopener noreferrer">
-                    <Download className="w-4 h-4 mr-2" />
-                    PDF original
-                  </a>
+                <Button variant="outline" onClick={() => openPdf(selectedResult)}>
+                  <Download className="w-4 h-4 mr-2" />
+                  PDF original
                 </Button>
               )}
             </div>

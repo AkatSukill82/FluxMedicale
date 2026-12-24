@@ -55,10 +55,10 @@ export default function DocumentationPage() {
       color: "bg-blue-100 text-blue-700",
       description: "Vue d'ensemble de votre activité médicale",
       features: [
-        "Statistiques en temps réel (patients, RDV, factures)",
+        "Chiffres du cabinet (patients, rendez-vous, factures)",
         "Widgets personnalisables (glisser-déposer)",
         "Raccourcis rapides (lecture eID, nouveau patient, agenda)",
-        "Alertes et notifications importantes",
+        "Alertes et notifications dans l'application",
         "Recherche rapide de patients"
       ]
     },
@@ -66,15 +66,16 @@ export default function DocumentationPage() {
       title: "Gestion des Patients",
       icon: Users,
       color: "bg-green-100 text-green-700",
-      description: "Dossiers médicaux électroniques complets",
+      description: "Dossier patient",
       features: [
-        "Lecture carte eID belge pour création automatique",
-        "Dossier médical complet (antécédents, allergies, traitements)",
+        "Création d'une fiche avec la carte eID, par Web eID sur ordinateur",
+        "Antécédents, allergies et traitements",
         "Historique des consultations et prescriptions",
         "Documents et résultats de laboratoire",
         "Suivi des vaccinations",
-        "Consentement RGPD intégré",
-        "Courbes de croissance pédiatriques"
+        "Enregistrement des choix du patient (réseaux de santé, e-mail, recherche)",
+        "Demandes du patient, copie du dossier et historique des accès",
+        "Suivi du poids et de la taille de l'enfant"
       ]
     },
     {
@@ -84,12 +85,10 @@ export default function DocumentationPage() {
       description: "Planification et gestion des consultations",
       features: [
         "Vue hebdomadaire interactive (glisser-déposer)",
-        "Synchronisation Google Calendar",
-        "Types de RDV personnalisables",
-        "Rappels automatiques par email",
+        "Envoi vers Google Agenda, éteint par défaut : date et heure seulement",
+        "Rappels aux patients préparés par FluxMed, envoyés par vous",
         "Gestion des créneaux récurrents",
-        "Indisponibilités et congés",
-        "Prise de RDV en ligne pour patients"
+        "Indisponibilités et congés"
       ]
     },
     {
@@ -105,7 +104,7 @@ export default function DocumentationPage() {
         "Attestations de soins",
         "Suivi des paiements",
         "Export comptable",
-        "Rappels de paiement automatiques"
+        "Rappels de paiement envoyés par vous, sans détail des soins"
       ]
     },
     {
@@ -114,14 +113,14 @@ export default function DocumentationPage() {
       color: "bg-red-100 text-red-700",
       description: "Rédaction et impression des prescriptions",
       features: [
-        "Base de données SAM v2 (médicaments belges)",
+        `Recherche de médicaments dans SAM v2${statusSuffix('sam')}`,
         `Envoi électronique Recip-e${statusSuffix('recipE')}`,
-        "Vérification des interactions médicamenteuses",
+        "Signalement d'une liste limitée d'interactions : à vérifier sur cbip.be",
         "Modèles de prescription personnalisables",
-        "Prescriptions récurrentes (chroniques)",
-        "Alternatives génériques",
+        "Suivi des traitements chroniques à renouveler",
+        "Recherche de génériques",
         "Historique des prescriptions",
-        "Génération PDF automatique"
+        "Ordonnance en PDF, à imprimer et à signer"
       ]
     },
     {
@@ -135,20 +134,18 @@ export default function DocumentationPage() {
         "Statistiques détaillées (appels, visites, consultations)",
         "Suivi des gardes 1733",
         "Historique avec filtres et recherche",
-        "Planning par zone géographique"
+        "Zone et cercle de garde"
       ]
     },
     {
-      title: "Messagerie sécurisée",
+      title: "Messagerie interne",
       icon: MessageSquare,
       color: "bg-indigo-100 text-indigo-700",
-      description: "Communication sécurisée entre professionnels",
+      description: "Échanges entre les membres du cabinet",
       features: [
-        `eHealthBox${statusSuffix('ehealthBox')}`,
-        "Messages internes entre médecins",
-        "Pièces jointes sécurisées",
-        "Fil de discussion par patient",
-        "Notifications en temps réel"
+        "Messages internes",
+        "Pièces jointes",
+        `eHealthBox${statusSuffix('ehealthBox')}`
       ]
     },
     {
@@ -157,10 +154,10 @@ export default function DocumentationPage() {
       color: "bg-teal-100 text-teal-700",
       description: "Inventaire du matériel médical",
       features: [
-        "Suivi des stocks en temps réel",
+        "Suivi des quantités",
         "Alertes de rupture de stock",
         "Historique des mouvements",
-        "Commandes fournisseurs",
+        "Suivi des commandes",
         "Gestion des péremptions"
       ]
     },
@@ -173,21 +170,30 @@ export default function DocumentationPage() {
         "Tableaux de bord analytiques",
         "Rapports financiers",
         "Statistiques de consultation",
-        "Export CSV/Excel",
-        "Graphiques interactifs",
-        "Comparaisons périodiques"
+        "Graphiques",
+        "Choix de la période",
+        "Export CSV des chiffres"
       ]
     }
+  ];
+
+  const novelties = [
+    { title: "Affichage pour la tablette", text: "Style doux et coloré, grandes icônes et grands boutons." },
+    { title: "Carte eID par Web eID", text: "Sur ordinateur, avec un lecteur de cartes, le logiciel et l'extension Web eID. Aucun code PIN n'est demandé. L'adresse et la photo s'importent depuis un fichier .eid ou s'encodent à la main." },
+    { title: "Services externes éteints par défaut", text: "Assistance IA, Google Agenda et statistiques épidémiologiques ne fonctionnent que si l'administrateur les active dans Utilisateurs, onglet « Services externes »." },
+    { title: "Droits du patient", text: "Dans la fiche administrative : enregistrement d'une demande avec son échéance, copie du dossier, limitation, opposition et, pour l'administrateur, liste des accès au dossier." },
+    { title: "Registres", text: "Page Audit, onglet « Registres », pour l'administrateur : traitements, incidents avec l'échéance de 72 heures et demandes des patients. Le cabinet les complète lui-même." },
+    { title: "E-mails neutres", text: "Un e-mail au patient ne contient aucune donnée de santé et ne part que si le patient a accepté ce moyen de contact." }
   ];
 
   const integrations = [
     { name: "MyCareNet", description: `Facturation électronique INAMI${statusSuffix('myCareNet')}` },
     { name: "Recip-e", description: `Prescription électronique${statusSuffix('recipE')}` },
-    { name: "eHealthBox", description: `Messagerie sécurisée${statusSuffix('ehealthBox')}` },
+    { name: "eHealthBox", description: `Messagerie entre prestataires${statusSuffix('ehealthBox')}` },
     { name: "RSW / Vitalink / CoZo", description: `Réseaux santé régionaux${statusSuffix('hub')}` },
     { name: "SAM v2", description: `Base de données médicaments AFMPS${statusSuffix('sam')}` },
-    { name: "Google Calendar", description: "Synchronisation agenda" },
-    { name: "eID", description: "Lecture de la carte d'identité avec l'agent local" },
+    { name: "Google Agenda", description: "Envoi de la date et de l'heure des rendez-vous (éteint par défaut)" },
+    { name: "eID", description: "Lecture de la carte d'identité par Web eID, sur ordinateur" },
     { name: "itsme", description: `Authentification et signature${statusSuffix('itsme')}` }
   ];
 
@@ -232,7 +238,7 @@ export default function DocumentationPage() {
       doc.setFontSize(14);
       doc.setFont('helvetica', 'normal');
       doc.text('Logiciel de Gestion de Cabinet Médical', pageWidth / 2, 55, { align: 'center' });
-      doc.text('Guide Complet', pageWidth / 2, 65, { align: 'center' });
+      doc.text('Guide d\'utilisation', pageWidth / 2, 65, { align: 'center' });
 
       doc.setTextColor(0, 0, 0);
       yPos = 100;
@@ -240,9 +246,8 @@ export default function DocumentationPage() {
       yPos = addText('Bienvenue dans FluxMed', margin, yPos, 18, 'bold');
       yPos += 5;
       yPos = addText(
-        'FluxMed est une solution complète de gestion de cabinet médical conçue spécifiquement pour les médecins généralistes belges. ' +
-        'Elle réunit les fonctionnalités de la pratique quotidienne : gestion des patients, agenda, facturation, ' +
-        'prescriptions et documents.',
+        'FluxMed est un logiciel de gestion de cabinet pour les médecins généralistes belges. ' +
+        'Il réunit la gestion des patients, l\'agenda, la facturation, les prescriptions et les documents.',
         margin, yPos, 11
       );
       yPos += 10;
@@ -252,7 +257,7 @@ export default function DocumentationPage() {
       const conformityItems = [
         '• Accès limité selon le rôle (administrateur, éditeur, lecteur)',
         '• Double authentification par application (TOTP)',
-        '• Journal d\'audit et registre RGPD',
+        '• Journal d\'audit, et registres à compléter par le cabinet (page Audit)',
         '• Services eHealth (MyCareNet, Recip-e, eHealthBox, hubs) : simulés à ce stade, rien n\'est transmis'
       ];
       conformityItems.forEach(item => {
@@ -302,6 +307,16 @@ export default function DocumentationPage() {
         yPos += 8;
       });
 
+      // === NOUVEAUTÉS ===
+      checkNewPage(80);
+      yPos = addText('Nouveautés', margin, yPos, 14, 'bold') + 3;
+      novelties.forEach(({ title, text }) => {
+        checkNewPage(22);
+        yPos = addText(title, margin, yPos, 11, 'bold') + 1;
+        yPos = addText(text, margin, yPos, 10) + 4;
+      });
+      yPos += 6;
+
       // === INTÉGRATIONS ===
       checkNewPage(80);
       doc.setFillColor(37, 99, 235);
@@ -309,7 +324,7 @@ export default function DocumentationPage() {
       doc.setTextColor(255, 255, 255);
       doc.setFontSize(14);
       doc.setFont('helvetica', 'bold');
-      doc.text('Intégrations eHealth Belgique', margin + 5, yPos + 6);
+      doc.text('Liaisons avec d\'autres services', margin + 5, yPos + 6);
       doc.setTextColor(0, 0, 0);
       yPos += 18;
 
@@ -368,8 +383,7 @@ export default function DocumentationPage() {
       yPos += 6;
       doc.text('• Consultez la documentation en ligne dans l\'application', margin + 5, yPos);
       yPos += 5;
-      doc.text('• Utilisez l\'assistant médical IA (bouton en bas à droite)', margin + 5, yPos);
-      yPos += 5;
+
       doc.text('• Contactez l\'administrateur de votre cabinet', margin + 5, yPos);
 
       // === FOOTER ===
@@ -417,10 +431,10 @@ export default function DocumentationPage() {
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold">
+          <h1 className="text-2xl font-extrabold leading-tight md:text-3xl">
             Documentation FluxMed
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">Guide complet du logiciel de gestion de cabinet médical</p>
+          <p className="mt-1 text-sm text-muted-foreground">Guide d'utilisation du logiciel de gestion de cabinet</p>
         </div>
         <div className="flex gap-2">
           <Button variant="outline" onClick={handlePrint}>
@@ -446,23 +460,39 @@ export default function DocumentationPage() {
               <div>
                 <CardTitle className="text-xl">Bienvenue dans FluxMed</CardTitle>
                 <CardDescription>
-                  Solution complète de gestion de cabinet médical pour médecins généralistes belges
+                  Gestion de cabinet pour les médecins généralistes belges
                 </CardDescription>
               </div>
             </div>
           </CardHeader>
           <CardContent>
             <p className="text-muted-foreground mb-4">
-              FluxMed réunit les fonctionnalités de la pratique quotidienne : gestion des patients, agenda,
-              facturation INAMI, prescriptions et documents. Les échanges avec les services belges
+              FluxMed réunit la gestion des patients, l'agenda, la facturation INAMI, les prescriptions et les
+              documents. Les échanges avec les services belges
               (MyCareNet, Recip-e, eHealthBox, hubs) sont simulés à ce stade : rien n'est transmis.
             </p>
             <div className="flex flex-wrap gap-2">
-              <Badge variant="outline" className="bg-green-50">✓ Registre RGPD</Badge>
-              <Badge variant="outline" className="bg-green-50">✓ Journal d'audit</Badge>
-              <Badge variant="outline" className="bg-green-50">✓ Double authentification</Badge>
-              <Badge variant="outline" className="bg-green-50">✓ Lecture eID</Badge>
+              <Badge variant="outline" className="bg-green-50">Journal d'audit</Badge>
+              <Badge variant="outline" className="bg-green-50">Double authentification</Badge>
+              <Badge variant="outline" className="bg-green-50">Lecture eID</Badge>
+              <Badge variant="outline" className="bg-green-50">Registres (page Audit)</Badge>
             </div>
+          </CardContent>
+        </Card>
+
+        <Card className="mb-6">
+          <CardHeader>
+            <CardTitle className="text-lg">Nouveautés</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ul className="grid gap-3 md:grid-cols-2">
+              {novelties.map(({ title, text }) => (
+                <li key={title} className="rounded-2xl bg-secondary p-4 text-sm">
+                  <p className="font-semibold">{title}</p>
+                  <p className="mt-1">{text}</p>
+                </li>
+              ))}
+            </ul>
           </CardContent>
         </Card>
 
@@ -482,17 +512,13 @@ export default function DocumentationPage() {
               </CardHeader>
               <CardContent>
                 <ul className="text-sm space-y-1">
-                  {module.features.slice(0, 5).map((feature, idx) => (
+                  {module.features.map((feature, idx) => (
                     <li key={idx} className="flex items-start gap-2">
                       <CheckCircle className="w-4 h-4 text-green-500 flex-shrink-0 mt-0.5" />
                       <span>{feature}</span>
                     </li>
                   ))}
-                  {module.features.length > 5 && (
-                    <li className="text-muted-foreground text-xs">
-                      +{module.features.length - 5} autres fonctionnalités
-                    </li>
-                  )}
+
                 </ul>
               </CardContent>
             </Card>
@@ -502,14 +528,14 @@ export default function DocumentationPage() {
         {/* Intégrations */}
         <Card className="mb-6">
           <CardHeader>
-            <CardTitle className="text-lg">Intégrations eHealth Belgique</CardTitle>
+            <CardTitle className="text-lg">Liaisons avec d'autres services</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-3">
               {integrations.map((integration, idx) => (
                 <div key={idx} className="p-3 bg-slate-50 rounded-lg">
                   <p className="font-medium text-sm">{integration.name}</p>
-                  <p className="text-xs text-muted-foreground">{integration.description}</p>
+                  <p className="text-sm text-muted-foreground">{integration.description}</p>
                 </div>
               ))}
             </div>

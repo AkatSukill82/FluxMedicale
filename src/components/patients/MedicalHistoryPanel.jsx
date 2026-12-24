@@ -18,7 +18,7 @@ import {
   Scissors,
   Users,
   Calendar,
-  Trash2,
+  Archive,
   Edit,
   Loader2,
   Activity
@@ -27,6 +27,8 @@ import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { toast } from 'sonner';
 import { usePermissions, PERMISSIONS } from '../auth/RBACGuard';
+import { recordPatientAccess } from '@/lib/auditLog';
+import ArchiveDialog from './ArchiveDialog';
 
 const formatDate = (value) => {
   const date = value ? new Date(value) : null;
@@ -63,10 +65,15 @@ const FAMILY_MEMBERS = {
   oncle_tante: 'Oncle/Tante', autre: 'Autre'
 };
 
-export default function MedicalHistoryPanel({ patientId }) {
+/**
+ * @param {boolean} [addAllergy]  ouvre d'emblée la saisie d'une allergie
+ * @param {() => void} [onAddAllergyDone]  appelé quand cette saisie est fermée
+ */
+export default function MedicalHistoryPanel({ patientId, recordHolder, addAllergy = false, onAddAllergyDone }) {
   const queryClient = useQueryClient();
   const [showForm, setShowForm] = useState(false);
   const [editingRecord, setEditingRecord] = useState(null);
+  const [archivingRecord, setArchivingRecord] = useState(null);
   const [activeTab, setActiveTab] = useState('all');
 
   const { data: currentUser } = useQuery({
@@ -75,18 +82,37 @@ export default function MedicalHistoryPanel({ patientId }) {
   });
   const canEdit = usePermissions(currentUser).hasPermission(PERMISSIONS.EDIT_MEDICAL_DATA);
 
-  const { data: records = [], isLoading, isError } = useQuery({
+  const { data: records = [], isLoading, isPending } = useQuery({
     queryKey: ['medicalHistory', patientId],
     queryFn: () => base44.entities.MedicalHistory.filter({ patient_id: patientId }, '-created_date'),
+    select: (all) => all.filter(r => !r.deleted_at),
     enabled: !!patientId
   });
 
+  // Une allergie saisie ici doit aussitôt compter dans le bandeau et avant de prescrire.
+  const refresh = () => {
+    queryClient.invalidateQueries({ queryKey: ['medicalHistory', patientId] });
+    queryClient.invalidateQueries({ queryKey: ['patient-safety', patientId] });
+    queryClient.invalidateQueries({ queryKey: ['allergy-records'] });
+  };
+
+  const closeForm = () => {
+    setShowForm(false);
+    setEditingRecord(null);
+    onAddAllergyDone?.();
+  };
+
   const createMutation = useMutation({
-    mutationFn: (data) => base44.entities.MedicalHistory.create({ ...data, patient_id: patientId }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['medicalHistory', patientId] });
-      toast.success('Antécédent ajouté');
-      setShowForm(false);
+    mutationFn: (data) => base44.entities.MedicalHistory.create({
+      ...data,
+      patient_id: patientId,
+      // Encodé par un autre compte, l'élément resterait invisible pour le médecin du dossier.
+      ...(recordHolder && { dossier_medecin: recordHolder })
+    }),
+    onSuccess: (_, data) => {
+      refresh();
+      toast.success(data.type === 'allergie' ? 'Allergie ajoutée' : 'Antécédent ajouté');
+      closeForm();
     },
     onError: (error) => toast.error(`Ajout impossible : ${error.message}`)
   });
@@ -94,32 +120,29 @@ export default function MedicalHistoryPanel({ patientId }) {
   const updateMutation = useMutation({
     mutationFn: ({ id, data }) => base44.entities.MedicalHistory.update(id, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['medicalHistory', patientId] });
+      refresh();
       toast.success('Antécédent mis à jour');
-      setEditingRecord(null);
-      setShowForm(false);
+      closeForm();
     },
     onError: (error) => toast.error(`Mise à jour impossible : ${error.message}`)
   });
 
-  const deleteMutation = useMutation({
-    mutationFn: (id) => base44.entities.MedicalHistory.delete(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['medicalHistory', patientId] });
-      toast.success('Antécédent supprimé');
+  const archiveMutation = useMutation({
+    mutationFn: ({ id, fields }) => base44.entities.MedicalHistory.update(id, fields),
+    onSuccess: (_, { id }) => {
+      refresh();
+      toast.success('Antécédent archivé');
+      setArchivingRecord(null);
+      recordPatientAccess({ patientId, action: 'ARCHIVE', resourceType: 'MedicalHistory', resourceId: id });
     },
-    onError: (error) => toast.error(`Suppression impossible : ${error.message}`)
+    onError: (error) => toast.error(`Archivage impossible : ${error.message}`)
   });
-
-  const handleDelete = (record) => {
-    if (confirm(`Supprimer définitivement « ${record.title} » ?`)) deleteMutation.mutate(record.id);
-  };
 
   const filteredRecords = activeTab === 'all' 
     ? records 
     : records.filter(r => r.type === activeTab);
 
-  const allergies = records.filter(r => r.type === 'allergie');
+  const allergies = records.filter(r => r.type === 'allergie' && r.is_active !== false);
   const chronicConditions = records.filter(r => r.type === 'maladie_chronique' && r.is_active);
 
   return (
@@ -164,14 +187,13 @@ export default function MedicalHistoryPanel({ patientId }) {
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList>
-          <TabsTrigger value="all" className="text-xs">Tout ({records.length})</TabsTrigger>
+          <TabsTrigger value="all">Tout ({records.length})</TabsTrigger>
           {Object.entries(TYPE_CONFIG).map(([key, config]) => {
             const count = records.filter(r => r.type === key).length;
             return (
-              <TabsTrigger key={key} value={key} className="text-xs gap-1">
-                <config.icon className="w-3 h-3" />
-                <span className="hidden sm:inline">{config.label}</span>
-                ({count})
+              <TabsTrigger key={key} value={key} className="gap-1.5">
+                <config.icon className="w-4 h-4" />
+                {config.label} ({count})
               </TabsTrigger>
             );
           })}
@@ -182,8 +204,8 @@ export default function MedicalHistoryPanel({ patientId }) {
             <div className="flex justify-center py-8">
               <Loader2 className="w-6 h-6 animate-spin" />
             </div>
-          ) : isError ? (
-            <p className="text-sm text-red-600 text-center py-8">Impossible de charger les antécédents.</p>
+          ) : isPending ? (
+            <p role="alert" className="py-8 text-center text-red-600">Les antécédents n'ont pas pu être lus. Vérifiez la connexion.</p>
           ) : filteredRecords.length === 0 ? (
             <Card className="border-dashed">
               <CardContent className="py-8 text-center">
@@ -229,23 +251,20 @@ export default function MedicalHistoryPanel({ patientId }) {
                               <Button 
                                 size="icon" 
                                 variant="ghost" 
-                                className="h-10 w-10"
                                 onClick={() => { setEditingRecord(record); setShowForm(true); }}
                                 aria-label={`Modifier ${record.title}`}
                                 title="Modifier"
                               >
-                                <Edit className="w-4 h-4" />
+                                <Edit className="w-5 h-5" />
                               </Button>
                               <Button 
                                 size="icon" 
                                 variant="ghost" 
-                                className="h-10 w-10 text-red-500 hover:text-red-700"
-                                onClick={() => handleDelete(record)}
-                                disabled={deleteMutation.isPending}
-                                aria-label={`Supprimer ${record.title}`}
-                                title="Supprimer"
+                                onClick={() => setArchivingRecord(record)}
+                                aria-label={`Archiver ${record.title}`}
+                                title="Archiver"
                               >
-                                <Trash2 className="w-4 h-4" />
+                                <Archive className="w-5 h-5" />
                               </Button>
                             </div>}
                           </div>
@@ -259,15 +278,15 @@ export default function MedicalHistoryPanel({ patientId }) {
                           )}
                           
                           {(formatDate(record.date_onset) || formatDate(record.date_end)) && (
-                            <p className="text-xs text-muted-foreground mt-2 flex items-center gap-1">
-                              <Calendar className="w-3 h-3" />
+                            <p className="text-sm text-muted-foreground mt-2 flex items-center gap-1">
+                              <Calendar className="w-4 h-4" />
                               {formatDate(record.date_onset)}
                               {formatDate(record.date_end) && ` → ${formatDate(record.date_end)}`}
                             </p>
                           )}
                           
                           {record.notes && (
-                            <p className="text-xs text-slate-500 mt-2 italic">{record.notes}</p>
+                            <p className="text-sm text-slate-600 mt-2">{record.notes}</p>
                           )}
                         </div>
                       </div>
@@ -282,8 +301,9 @@ export default function MedicalHistoryPanel({ patientId }) {
 
       {/* Form Dialog */}
       <MedicalHistoryForm
-        isOpen={showForm}
-        onClose={() => { setShowForm(false); setEditingRecord(null); }}
+        isOpen={showForm || addAllergy}
+        onClose={closeForm}
+        defaultType={addAllergy ? 'allergie' : 'maladie_passee'}
         record={editingRecord}
         onSave={(data) => {
           if (editingRecord) {
@@ -294,11 +314,19 @@ export default function MedicalHistoryPanel({ patientId }) {
         }}
         isLoading={createMutation.isPending || updateMutation.isPending}
       />
+
+      <ArchiveDialog
+        title={archivingRecord?.title}
+        userEmail={currentUser?.email}
+        isPending={archiveMutation.isPending}
+        onConfirm={(fields) => archiveMutation.mutate({ id: archivingRecord.id, fields })}
+        onClose={() => setArchivingRecord(null)}
+      />
     </div>
   );
 }
 
-function MedicalHistoryForm({ isOpen, onClose, record, onSave, isLoading }) {
+function MedicalHistoryForm({ isOpen, onClose, record, defaultType, onSave, isLoading }) {
   const [formData, setFormData] = useState({
     type: 'maladie_passee',
     title: '',
@@ -336,12 +364,12 @@ function MedicalHistoryForm({ isOpen, onClose, record, onSave, isLoading }) {
       });
     } else {
       setFormData({
-        type: 'maladie_passee', title: '', description: '', date_onset: '', date_end: '',
+        type: defaultType, title: '', description: '', date_onset: '', date_end: '',
         is_active: true, severity: '', allergen_type: '', reaction: '', family_member: '',
         surgery_type: '', hospital: '', icd10_code: '', notes: ''
       });
     }
-  }, [record, isOpen]);
+  }, [record, isOpen, defaultType]);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -367,7 +395,7 @@ function MedicalHistoryForm({ isOpen, onClose, record, onSave, isLoading }) {
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-lg max-h-[90vh] gap-0 p-0 sm:p-0">
         <DialogHeader className="px-4 py-4 sm:px-6 pr-14 sm:pr-14 border-b">
-          <DialogTitle>{record ? 'Modifier' : 'Ajouter'} un antécédent</DialogTitle>
+          <DialogTitle>{record ? 'Modifier' : 'Ajouter'} {formData.type === 'allergie' ? 'une allergie' : 'un antécédent'}</DialogTitle>
         </DialogHeader>
         
         <ScrollArea className="max-h-[calc(90vh-120px)]">
@@ -423,16 +451,18 @@ function MedicalHistoryForm({ isOpen, onClose, record, onSave, isLoading }) {
               </div>
             </div>
 
-            {(formData.type === 'maladie_passee' || formData.type === 'maladie_chronique') && (
-              <div className="flex items-center gap-2">
+            {['maladie_passee', 'maladie_chronique', 'allergie'].includes(formData.type) && (
+              <div className="flex min-h-11 items-center gap-3">
                 <input
                   type="checkbox"
                   id="mh-active"
                   checked={formData.is_active}
                   onChange={(e) => setFormData({ ...formData, is_active: e.target.checked })}
-                  className="w-4 h-4"
+                  className="w-6 h-6"
                 />
-                <Label htmlFor="mh-active">Toujours actif</Label>
+                <Label htmlFor="mh-active">
+                  {formData.type === 'allergie' ? 'Allergie toujours valable (sinon, elle ne déclenche plus d\'alerte)' : 'Toujours actif'}
+                </Label>
               </div>
             )}
 

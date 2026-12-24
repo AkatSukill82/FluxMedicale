@@ -2,8 +2,9 @@
  * Traduction de la saisie de consultation vers les schémas des entités.
  *
  * Base44 refuse un champ absent du schéma ou un champ requis manquant : toute la
- * correspondance est regroupée ici, sans dépendance, pour rester vérifiable.
+ * correspondance est regroupée ici, sans dépendance à l'écran, pour rester vérifiable.
  */
+import { add, format, parseISO } from 'date-fns';
 
 export const CERTIFICATE_LABELS = {
   arret_travail: 'Certificat d\'incapacité de travail',
@@ -20,6 +21,13 @@ const num = (value) => {
 };
 
 const join = (parts, separator = '\n\n') => parts.filter(Boolean).join(separator);
+
+const day = (value) => format(parseISO(value), 'dd/MM/yyyy');
+
+/** Ajoute un texte à la suite d'une saisie, sans rien effacer ni répéter. */
+export const addText = (current, addition) => (
+  addition && !(current || '').includes(addition) ? join([current, addition], '\n') : current || ''
+);
 
 /** Constantes vitales, ou null si rien n'a été mesuré. */
 export function vitalSignsPayload(vitals, { patientId, consultationId, measuredBy, at }) {
@@ -39,7 +47,8 @@ export function vitalSignsPayload(vitals, { patientId, consultationId, measuredB
 
   // Le schéma n'a pas de champ pour la douleur ni la glycémie.
   const notes = join([
-    vitals.pain_score ? `Douleur (EVA) : ${vitals.pain_score}/10` : '',
+    // 0/10 est une vraie réponse ; vide veut dire « pas demandé ».
+    vitals.pain_score !== '' && vitals.pain_score != null ? `Douleur (EVA) : ${vitals.pain_score}/10` : '',
     vitals.glycemia ? `Glycémie : ${vitals.glycemia} mg/dL` : '',
     vitals.notes,
   ], '\n');
@@ -62,34 +71,77 @@ export function vitalSignsPayload(vitals, { patientId, consultationId, measuredB
 const posology = (med) => [med.dosage_prescribed, med.frequency].filter(Boolean).join(' - ')
   || 'Selon prescription';
 
-export function treatmentText({ medications = [], carePlan = {}, treatment = '' }) {
+/** @param {boolean} draft  brouillon : l'ordonnance et le certificat n'existent pas encore, le texte le dit */
+export function treatmentText({ medications = [], carePlan = {}, treatment = '', draft = false }) {
+  const planned = draft ? ' (prévu, pas encore créé)' : '';
   const followUp = join([carePlan.followup_delay, carePlan.followup_notes], '\n');
   const referral = join([carePlan.referral_specialty, carePlan.referral_notes], '\n');
+  const sickLeave = carePlan.certificate_type === 'arret_travail' && carePlan.cert_end_date
+    && `${carePlan.cert_start_date ? `du ${day(carePlan.cert_start_date)} ` : ''}au ${day(carePlan.cert_end_date)} inclus`;
   return join([
-    medications.length > 0 && `PRESCRIPTIONS:\n${medications
-      .map((m) => `• ${[m.product_name, posology(m), m.duration].filter(Boolean).join(' - ')}`).join('\n')}`,
-    treatment && `TRAITEMENT ET CONSEILS:\n${treatment}`,
-    carePlan.non_drug_treatment && `TRAITEMENT NON-MÉDICAMENTEUX:\n${carePlan.non_drug_treatment}`,
-    carePlan.lab_orders && `EXAMENS COMPLÉMENTAIRES:\n${join([
+    medications.length > 0 && `Médicaments prescrits${draft ? ' (prévus, ordonnance pas encore créée)' : ''} :\n${medications
+      .map((m) => `- ${[m.product_name, posology(m), m.duration, m.instructions].filter(Boolean).join(', ')}`).join('\n')}`,
+    // Une consultation reprise porte déjà ses titres.
+    treatment && (/^(Médicaments prescrits|Traitement|Examens complémentaires|Certificat|Suivi|Renvoi)[^\n]* :/.test(treatment)
+      ? treatment : `Traitement et conseils :\n${treatment}`),
+    carePlan.non_drug_treatment && `Traitement non médicamenteux :\n${carePlan.non_drug_treatment}`,
+    carePlan.lab_orders && `Examens complémentaires :\n${join([
       carePlan.lab_orders,
       carePlan.lab_clinical_info && `Renseignements cliniques : ${carePlan.lab_clinical_info}`,
     ], '\n')}`,
-    carePlan.certificate_type && `CERTIFICAT: ${join([
-      CERTIFICATE_LABELS[carePlan.certificate_type] || carePlan.certificate_type,
+    carePlan.certificate_type && `Certificat${planned} : ${join([
+      join([CERTIFICATE_LABELS[carePlan.certificate_type] || carePlan.certificate_type, sickLeave], ' '),
       carePlan.certificate_notes,
     ], '\n')}`,
-    followUp && `SUIVI: ${followUp}`,
-    referral && `RÉFÉRÉ: ${referral}`,
+    followUp && `Suivi : ${followUp}`,
+    referral && `Renvoi vers un spécialiste : ${referral}`,
   ]);
 }
+
+const VITAL_LABELS = {
+  systolic_bp: ['tension systolique', 'mmHg'],
+  diastolic_bp: ['tension diastolique', 'mmHg'],
+  heart_rate: ['pouls', 'bpm'],
+  temperature: ['température', '°C'],
+  respiratory_rate: ['fréquence respiratoire', '/min'],
+  oxygen_saturation: ['saturation', '%'],
+  weight: ['poids', 'kg'],
+  height: ['taille', 'cm'],
+};
+
+/** Constantes mesurées, en une ligne de texte ; vide s'il n'y en a pas. */
+export function vitalsText(vitals) {
+  const values = vitalSignsPayload(vitals, {});
+  if (!values) return '';
+  return join([
+    ...Object.entries(VITAL_LABELS)
+      .filter(([field]) => values[field] !== undefined)
+      .map(([field, [label, unit]]) => `${label} ${String(values[field]).replace('.', ',')} ${unit}`),
+    values.notes?.replace(/\n/g, ', '),
+  ], ', ');
+}
+
+/** Le fichier joint n'est qu'une adresse : la légende d'une photo se garde dans le texte. */
+const photoText = (images) => images
+  .map((image, index) => {
+    const caption = join([image.body_location, image.description], ' : ');
+    return caption && `Photo ${index + 1} : ${caption}`;
+  })
+  .filter(Boolean).join('\n');
 
 /**
  * Les codes ICPC-2, CISP-2 et ICD-10 n'ont pas de champ dédié dans
  * Consultation : ils sont ajoutés aux textes plutôt que perdus.
+ *
+ * @param {boolean} draft  brouillon : tout ce qui est saisi est écrit en texte, car
+ *   les constantes, l'ordonnance et la facture ne sont créées qu'à la fin
  */
 export function consultationPayload({
-  data, diagnosisCodes = [], images = [], medications = [], carePlan = {}, patientId, doctorEmail, at,
+  data, diagnosisCodes = [], images = [], medications = [], carePlan = {}, vitals = {}, billingCodes = [],
+  patientId, doctorEmail, at, draft = false,
 }) {
+  // La fiche VitalSigns n'est créée qu'à la fin : le brouillon garde les constantes en texte.
+  const measured = draft ? vitalsText(vitals) : '';
   const codes = diagnosisCodes
     .map((c) => `${c.code} ${c.label || c.description || ''} (${String(c.system || '').toUpperCase()})`.replace(/\s+/g, ' '))
     .join('\n');
@@ -103,15 +155,19 @@ export function consultationPayload({
       data.anamnese,
       data.antecedents_pertinents && `Antécédents pertinents : ${data.antecedents_pertinents}`,
     ]),
-    examen_clinique: data.examen_clinique || '',
+    examen_clinique: join([measured && `Constantes : ${measured}`, data.examen_clinique, photoText(images)]),
     diagnostic: join([
       data.diagnostic,
       data.diagnostic_differentiel && `Diagnostic différentiel : ${data.diagnostic_differentiel}`,
       codes,
     ], '\n'),
-    prescriptions: treatmentText({ medications, carePlan, treatment: data.traitement }),
+    prescriptions: join([
+      treatmentText({ medications, carePlan, treatment: data.traitement, draft }),
+      draft && billingCodes.length > 0
+        && `Prestations à facturer :\n${billingCodes.map((c) => `- ${join([c.code, c.title_fr], ' ')}`).join('\n')}`,
+    ]),
     fichiers_joints: images.map((image) => image.url).filter(Boolean),
-    statut: 'Completee',
+    statut: draft ? 'Brouillon' : 'Completee',
     last_updated_by: doctorEmail,
   };
 }
@@ -124,6 +180,50 @@ export function prescriptionMedications(medications) {
     duree_traitement: m.duration || '',
     quantite: 1,
     instructions: m.instructions || '',
+  }));
+}
+
+const FOLLOWUP_DELAYS = {
+  '1 semaine': { weeks: 1 },
+  '2 semaines': { weeks: 2 },
+  '1 mois': { months: 1 },
+  '3 mois': { months: 3 },
+  '6 mois': { months: 6 },
+};
+
+/** Date (AAAA-MM-JJ) qui correspond à un délai de suivi ; vide si le délai n'est pas une durée. */
+export const followUpDate = (delay, from = new Date()) =>
+  (FOLLOWUP_DELAYS[delay] ? format(add(from, FOLLOWUP_DELAYS[delay]), 'yyyy-MM-dd') : '');
+
+/** Tâches de suivi à créer. Sans date, le plan reste un texte dans la note : l'écran le dit. */
+export function followUpTasks(carePlan, { patientId, consultationId, doctorEmail, now = new Date() }) {
+  const referral = carePlan.referral_specialty || carePlan.referral_notes;
+  return [
+    followUpDate(carePlan.followup_delay, now) && {
+      task_type: 'SCHEDULE_APPOINTMENT',
+      title: 'Revoir le patient',
+      description: carePlan.followup_notes,
+      due_date: followUpDate(carePlan.followup_delay, now),
+    },
+    carePlan.lab_orders && carePlan.lab_check_date && {
+      task_type: 'LAB_TEST_REMINDER',
+      title: 'Vérifier les résultats des examens demandés',
+      description: carePlan.lab_orders,
+      due_date: carePlan.lab_check_date,
+    },
+    referral && carePlan.referral_check_date && {
+      task_type: 'SPECIALIST_REFERRAL',
+      title: `Vérifier la réponse du spécialiste${carePlan.referral_specialty ? ` (${carePlan.referral_specialty})` : ''}`,
+      description: carePlan.referral_notes,
+      due_date: carePlan.referral_check_date,
+    },
+  ].filter(Boolean).map((task) => ({
+    ...task,
+    description: task.description || '',
+    patient_id: patientId,
+    consultation_id: consultationId,
+    assigned_to: doctorEmail,
+    status: 'PENDING',
   }));
 }
 

@@ -12,6 +12,14 @@ const SETUP_ERRORS = [
   'ERR_WEBEID_VERSION_MISMATCH',
 ];
 
+/** Rappel avant toute lecture : la carte se lit avec l'accord de la personne. */
+const confirmCardConsent = (withAddress) => window.confirm(
+  'Lecture de la carte eID\n\n'
+  + 'Le patient vous a-t-il remis sa carte, et est-il d\'accord ?\n\n'
+  + 'Le logiciel reprend son nom, ses prénoms, son numéro national, sa date de naissance et son sexe'
+  + `${withAddress ? ', et son adresse si le dossier n\'en a pas' : ''}. La photo n'est pas reprise.`,
+);
+
 /**
  * Lecture d'une carte eID, puis ouverture ou création du dossier.
  * Statuts : MATCH, CREATED, DUPLICATES, CANCELLED, SETUP (Web eID absent), ERROR.
@@ -21,10 +29,10 @@ export function useEIDReader() {
   const queryClient = useQueryClient();
   const [isReading, setIsReading] = useState(false);
 
-  const run = useCallback(async (readCard) => {
+  const run = useCallback(async (readCard, source) => {
     setIsReading(true);
     try {
-      const result = await openPatientFromCard(await readCard());
+      const result = await openPatientFromCard(await readCard(), source);
       if (result.status !== 'DUPLICATES') {
         toast.success(result.addressAdded ? "Dossier ouvert, adresse reprise de la carte"
           : t(result.status === 'CREATED' ? 'success.patientCreated' : 'success.patientOpened'));
@@ -40,8 +48,12 @@ export function useEIDReader() {
     }
   }, [queryClient, t]);
 
-  const readEID = useCallback(() => run(() => readCardWithWebEid(locale)), [run, locale]);
-  const importEidFile = useCallback((file) => run(() => readEidFile(file)), [run]);
+  const readEID = useCallback(async () => (confirmCardConsent(false)
+    ? run(() => readCardWithWebEid(locale), 'Web eID')
+    : { status: 'CANCELLED' }), [run, locale]);
+  const importEidFile = useCallback(async (file) => (confirmCardConsent(true)
+    ? run(() => readEidFile(file), 'fichier .eid')
+    : { status: 'CANCELLED' }), [run]);
 
   return { isReading, readEID, importEidFile };
 }

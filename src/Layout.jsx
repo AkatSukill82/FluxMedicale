@@ -82,7 +82,8 @@ export default function RootLayout({ children }) {
         <AppShell>
           {children}
         </AppShell>
-        <Toaster position="bottom-right" richColors />
+        {/* En haut : en bas, elles cachaient les boutons « Enregistrer » et la barre du téléphone. */}
+        <Toaster position="top-center" richColors closeButton duration={6000} />
         <OfflineIndicator />
         <PWAInstallPrompt />
       </I18nProvider>

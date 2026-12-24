@@ -1,23 +1,21 @@
 import React from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Shield } from 'lucide-react';
+import RightsRequestsRegister from './RightsRequestsRegister';
+import ProcessingRegister from './ProcessingRegister';
+import BreachRegister from './BreachRegister';
 
-export default function GDPRRegistry() {
+/** Registres du cabinet, réservés à l'administrateur (page Audit). */
+export default function GDPRRegistryPanel() {
   return (
-    <div>
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Shield className="w-5 h-5 text-blue-600" />
-            Registre RGPD
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p className="text-muted-foreground">
-            Cette page est en cours de développement.
-          </p>
-        </CardContent>
-      </Card>
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold">Registres</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Demandes des patients, traitements de données et incidents. À tenir à la disposition de l'Autorité de protection des données.
+        </p>
+      </div>
+      <RightsRequestsRegister />
+      <BreachRegister />
+      <ProcessingRegister />
     </div>
   );
 }

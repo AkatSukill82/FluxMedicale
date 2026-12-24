@@ -38,6 +38,7 @@ import {
 } from './invoiceUtils';
 import { validateActsCompatibility, validateAllActs } from '../nomenclature/ActCompatibilityRules';
 import CompatibilityAlert from '../nomenclature/CompatibilityAlert';
+import { isSimulated } from '@/lib/integrationStatus';
 
 /** Invoice.payment_method → Payment.payment_method (énumérations différentes). */
 const PAYMENT_METHODS = { CARD: 'CARD', CASH: 'CASH', BANK: 'BANK_TRANSFER' };
@@ -418,8 +419,10 @@ export default function BillingModal({ patient, isOpen, onClose }) {
                     <SelectContent>
                       <SelectItem value="EATTEST">eAttest (le patient avance les frais)</SelectItem>
                       <SelectItem value="EFACT">eFact (tiers payant)</SelectItem>
+                      <SelectItem value="PAPER">{t('billing.paperAttestation')}</SelectItem>
                     </SelectContent>
                   </Select>
+                  {isSimulated('myCareNet') && <p className="mt-2 text-sm text-orange-900">{t('billing.notTransmitted')}</p>}
                 </div>
               </div>
 

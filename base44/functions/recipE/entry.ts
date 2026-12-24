@@ -1,5 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
-import { sessionUser } from '../../shared/auth.ts';
+import { forbidden, isDoctor, serverError, sessionUser } from '../../shared/auth.ts';
 import { addDays, brusselsDate } from '../../shared/brussels.ts';
 
 // Recip-e v4 - Prescription Électronique Belgique
@@ -19,6 +19,8 @@ export default async function (req: Request): Promise<Response> {
       return Response.json({ error: 'Non autorisé' }, { status: 401 });
     }
 
+    if (!isDoctor(user)) return forbidden('Seul un médecin peut prescrire');
+
     const body = await req.json().catch(() => ({}));
     const { action } = body;
 
@@ -32,7 +34,7 @@ export default async function (req: Request): Promise<Response> {
           validity_days = 3
         } = body;
 
-        if (!patient_id || !patient_niss || !medications?.length) {
+        if (!patient_id || !patient_niss || !Array.isArray(medications) || !medications.length || medications.length > 30) {
           return Response.json({ 
             error: 'Patient, NISS et médicaments requis' 
           }, { status: 400 });
@@ -44,10 +46,14 @@ export default async function (req: Request): Promise<Response> {
           days: Number(validity_days) || 3,
         };
 
+        const [patient] = await base44.entities.Patient.filter({ id: patient_id });
+        if (!patient) return Response.json({ error: 'Patient introuvable' }, { status: 404 });
+
         // Enregistrer dans notre base
         const prescription = await base44.entities.Prescription.create({
           patient_id,
           medecin_email: user.email,
+          dossier_medecin: patient.created_by,
           date_prescription: new Date().toISOString(),
           medicaments: medications.map((med: Record<string, any>) => ({
             nom_produit: med.product_name || med.nom_produit,
@@ -165,7 +171,7 @@ export default async function (req: Request): Promise<Response> {
         const prescriptions = await base44.entities.Prescription.filter(
           { patient_id },
           '-date_prescription',
-          limit
+          Math.min(Math.max(Number(limit) || 50, 1), 200)
         );
 
         // Enrichir avec statut Recip-e
@@ -252,8 +258,7 @@ export default async function (req: Request): Promise<Response> {
         return Response.json({ error: 'Action non reconnue' }, { status: 400 });
     }
   } catch (error) {
-    console.error('Recip-e Error:', error);
-    return Response.json({ error: error.message }, { status: 500 });
+    return serverError('recipE', error);
   }
 }
 

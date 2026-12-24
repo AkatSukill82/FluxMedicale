@@ -1117,7 +1117,7 @@ export default function ReferentialImport() {
                 <div className="space-y-2 text-xs text-green-600">
                   <p><strong>Où télécharger SAMV2 ?</strong></p>
                   <ul className="list-disc list-inside space-y-1 ml-2">
-                    <li>Site INAMI: <a href="https://www.inami.fgov.be" target="_blank" className="underline">www.inami.fgov.be</a></li>
+                    <li>Site INAMI: <a href="https://www.inami.fgov.be" target="_blank" rel="noopener noreferrer" className="underline">www.inami.fgov.be</a></li>
                     <li>APB (Association Pharmaceutique Belge): référentiel SAM/APB</li>
                     <li>Formats acceptés: CSV, XML, XLSX</li>
                   </ul>

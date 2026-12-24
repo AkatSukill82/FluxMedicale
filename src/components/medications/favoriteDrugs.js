@@ -1,3 +1,5 @@
+import { formatCents } from '@/lib/money';
+
 const STORAGE_KEY = 'drug_favorites';
 
 /** Deux fiches désignent le même médicament ; un CNK absent n'est pas une égalité. */
@@ -27,7 +29,7 @@ export function saveFavorites(favorites) {
   }
 }
 
-export const formatDrugPrice = (cents) => (Number.isFinite(cents) ? `${(cents / 100).toFixed(2)} €` : '-');
+export const formatDrugPrice = (cents) => (Number.isFinite(cents) ? `${formatCents(cents)}` : '-');
 
 /** Substance, forme et dosage connus, sans « undefined ». */
 export const describeDrug = (drug) => [drug.substance, drug.form, drug.strength].filter(Boolean).join(' • ');

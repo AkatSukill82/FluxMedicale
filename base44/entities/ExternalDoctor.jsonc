@@ -50,6 +50,20 @@
     "prenom"
   ],
   "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "editor"
+          }
+        }
+      ]
+    },
     "read": {
       "$or": [
         {
@@ -69,7 +83,7 @@
         }
       ]
     },
-    "write": {
+    "update": {
       "$or": [
         {
           "user_condition": {
@@ -80,13 +94,13 @@
           "user_condition": {
             "role": "editor"
           }
-        },
-        {
-          "user_condition": {
-            "role": "user"
-          }
         }
       ]
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
     }
   }
 }

@@ -61,7 +61,7 @@ export default function ConsultationTemplates({ isOpen, onClose, onSelectTemplat
 
   const handleDeleteTemplate = (templateId) => {
     if (templateId.startsWith('default_')) {
-      toast.error('Impossible de supprimer un template par défaut');
+      toast.error('Un modèle fourni avec le logiciel ne se supprime pas');
       return;
     }
     const newTemplates = userTemplates.filter(t => t.id !== templateId);
@@ -91,7 +91,7 @@ export default function ConsultationTemplates({ isOpen, onClose, onSelectTemplat
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <FileText className="w-5 h-5 text-blue-600" />
-            Templates de consultation
+            Modèles de consultation
           </DialogTitle>
         </DialogHeader>
 
@@ -108,7 +108,8 @@ export default function ConsultationTemplates({ isOpen, onClose, onSelectTemplat
           <>
             <div className="flex gap-3 mb-4">
               <Input
-                placeholder="Rechercher un template..."
+                placeholder="Rechercher un modèle"
+                aria-label="Rechercher un modèle"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="flex-1"
@@ -132,7 +133,7 @@ export default function ConsultationTemplates({ isOpen, onClose, onSelectTemplat
                     <h3 className="text-sm font-semibold text-muted-foreground mb-3">
                       {category}
                     </h3>
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid gap-3 sm:grid-cols-2">
                       {categoryTemplates.map(template => (
                         <Card 
                           key={template.id}
@@ -140,59 +141,59 @@ export default function ConsultationTemplates({ isOpen, onClose, onSelectTemplat
                         >
                           <CardContent className="p-4">
                             <div className="flex items-start justify-between gap-3">
-                              <div 
-                                className="flex-1"
+                              <button
+                                type="button"
+                                className="min-h-11 flex-1 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                 onClick={() => {
                                   onSelectTemplate(template);
                                   onClose();
                                 }}
                               >
-                                <div className="flex items-center gap-2">
-                                  <Stethoscope className="w-4 h-4 text-blue-600" />
-                                  <h4 className="font-medium">{template.name}</h4>
-                                </div>
+                                <span className="flex items-center gap-2 font-medium">
+                                  <Stethoscope className="w-5 h-5 shrink-0 text-blue-600" />
+                                  {template.name}
+                                </span>
                                 {template.is_default && (
-                                  <Badge variant="outline" className="mt-2 text-xs">
-                                    Par défaut
-                                  </Badge>
+                                  <Badge variant="outline" className="mt-2">Fourni avec le logiciel</Badge>
                                 )}
-                              </div>
+                              </button>
                               <div className="flex gap-1">
                                 <Button
                                   variant="ghost"
                                   size="icon"
-                                  className="h-10 w-10"
+                                  aria-label={`Copier le modèle ${template.name}`}
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     handleDuplicateTemplate(template);
                                   }}
                                 >
-                                  <Copy className="w-3 h-3" />
+                                  <Copy />
                                 </Button>
                                 {!template.is_default && (
                                   <>
                                     <Button
                                       variant="ghost"
                                       size="icon"
-                                      className="h-10 w-10"
+                                      aria-label={`Modifier le modèle ${template.name}`}
                                       onClick={(e) => {
                                         e.stopPropagation();
                                         setEditingTemplate(template);
                                         setShowEditor(true);
                                       }}
                                     >
-                                      <Edit2 className="w-3 h-3" />
+                                      <Edit2 />
                                     </Button>
                                     <Button
                                       variant="ghost"
                                       size="icon"
-                                      className="h-10 w-10 text-red-500 hover:text-red-700"
+                                      aria-label={`Supprimer le modèle ${template.name}`}
+                                      className="text-red-600 hover:text-red-700"
                                       onClick={(e) => {
                                         e.stopPropagation();
                                         handleDeleteTemplate(template.id);
                                       }}
                                     >
-                                      <Trash2 className="w-3 h-3" />
+                                      <Trash2 />
                                     </Button>
                                   </>
                                 )}
@@ -237,7 +238,7 @@ function TemplateEditor({ template, onSave, onCancel }) {
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-4">
         <div>
-          <Label>Nom du template</Label>
+          <Label>Nom du modèle</Label>
           <Input
             value={formData.name}
             onChange={(e) => setFormData({ ...formData, name: e.target.value })}
@@ -268,7 +269,7 @@ function TemplateEditor({ template, onSave, onCancel }) {
           <Textarea
             value={formData.content.anamnese}
             onChange={(e) => handleContentChange('anamnese', e.target.value)}
-            placeholder="Template d'anamnèse avec [variables]"
+            placeholder="Texte d'anamnèse, avec des [champs à remplir]"
             rows={3}
           />
         </div>
@@ -277,7 +278,7 @@ function TemplateEditor({ template, onSave, onCancel }) {
           <Textarea
             value={formData.content.examen_clinique}
             onChange={(e) => handleContentChange('examen_clinique', e.target.value)}
-            placeholder="Template d'examen clinique"
+            placeholder="Points à examiner, avec des [champs à remplir]"
             rows={3}
           />
         </div>
@@ -300,8 +301,8 @@ function TemplateEditor({ template, onSave, onCancel }) {
         </div>
       </div>
 
-      <p className="text-xs text-muted-foreground">
-        Utilisez [nom_variable] pour créer des champs à remplir (ex: [température], [poids])
+      <p className="text-sm text-muted-foreground">
+        Écrivez entre crochets ce qui reste à remplir, par exemple [température]. Le logiciel le rappelle avant d&apos;enregistrer.
       </p>
 
       <div className="flex justify-end gap-3 pt-4 border-t">
@@ -310,7 +311,7 @@ function TemplateEditor({ template, onSave, onCancel }) {
           onClick={() => onSave(formData)}
           disabled={!formData.name}
         >
-          Sauvegarder
+          Enregistrer
         </Button>
       </div>
     </div>

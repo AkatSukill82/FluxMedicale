@@ -3,6 +3,14 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Button } from '@/components/ui/button';
 import { Lock, Clock } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
+import {
+  IDLE_MINUTES,
+  lastActivity,
+  markActivity,
+  onSessionEndedElsewhere,
+  sessionEndedElsewhere,
+  sessionLeftIdle,
+} from '@/lib/inactivity';
 
 /**
  * Déconnexion automatique après inactivité.
@@ -13,11 +21,10 @@ import { useAuth } from '@/lib/AuthContext';
  *
  * L'horodatage de dernière activité est partagé entre onglets via localStorage :
  * travailler dans un onglet n'expire pas les autres, et un onglet oublié ne
- * déconnecte pas une session réellement active.
+ * déconnecte pas une session réellement active. Quand un onglet se déconnecte,
+ * tous les autres le suivent.
  */
-const IDLE_MINUTES = 15;
 const WARNING_SECONDS = 60;
-const ACTIVITY_KEY = 'fluxmed_last_activity';
 const CHECK_INTERVAL_MS = 5000;
 
 const ACTIVITY_EVENTS = ['mousedown', 'keydown', 'touchstart', 'scroll', 'focus'];
@@ -28,67 +35,58 @@ export default function IdleTimeout() {
   const loggingOutRef = useRef(false);
   const warning = secondsLeft !== null;
 
-  const markActivity = useCallback(() => {
-    try {
-      localStorage.setItem(ACTIVITY_KEY, String(Date.now()));
-    } catch {
-      // Stockage indisponible (mode privé) : le compte à rebours retombe sur
-      // la valeur en mémoire, l'expiration reste fonctionnelle dans l'onglet.
-    }
-  }, []);
-
-  const readLastActivity = useCallback(() => {
-    try {
-      const raw = Number(localStorage.getItem(ACTIVITY_KEY));
-      return Number.isFinite(raw) && raw > 0 ? raw : Date.now();
-    } catch {
-      return Date.now();
-    }
-  }, []);
-
   const stayConnected = useCallback(() => {
     markActivity();
     setSecondsLeft(null);
-  }, [markActivity]);
+  }, []);
 
   useEffect(() => {
     if (isAuthenticated) markActivity();
-  }, [isAuthenticated, markActivity]);
+  }, [isAuthenticated]);
 
   // Effet distinct du précédent : il se relance quand l'avertissement apparaît, et
   // marquer une activité à ce moment-là annulait la déconnexion à chaque fois.
   useEffect(() => {
     if (!isAuthenticated) return undefined;
 
+    const end = () => {
+      if (loggingOutRef.current) return;
+      loggingOutRef.current = true;
+      logout();
+    };
+
     // Pendant l'avertissement, l'activité ordinaire ne doit pas prolonger la
     // session en silence : c'est un clic explicite qui la prolonge.
     const onActivity = () => {
-      if (!warning) markActivity();
+      // Un geste ne doit pas rouvrir une session fermée dans un autre onglet, ni celle
+      // d'une tablette restée en veille au-delà du délai : le minuteur y était arrêté.
+      if (sessionEndedElsewhere() || sessionLeftIdle()) end();
+      else if (!warning) markActivity();
     };
     ACTIVITY_EVENTS.forEach((evt) =>
       window.addEventListener(evt, onActivity, { passive: true }));
 
     const timer = setInterval(() => {
-      const idleMs = Date.now() - readLastActivity();
+      const idleMs = Date.now() - (lastActivity() ?? Date.now());
       const remainingMs = IDLE_MINUTES * 60_000 - idleMs;
 
-      if (remainingMs <= 0) {
-        if (loggingOutRef.current) return;
-        loggingOutRef.current = true;
+      if (sessionEndedElsewhere() || remainingMs <= 0) {
         clearInterval(timer);
-        logout();
+        end();
       } else if (remainingMs <= WARNING_SECONDS * 1000) {
         setSecondsLeft(Math.ceil(remainingMs / 1000));
       } else {
         setSecondsLeft(null);
       }
     }, warning ? 1000 : CHECK_INTERVAL_MS);
+    const stopListening = onSessionEndedElsewhere(end);
 
     return () => {
       clearInterval(timer);
+      stopListening();
       ACTIVITY_EVENTS.forEach((evt) => window.removeEventListener(evt, onActivity));
     };
-  }, [isAuthenticated, warning, markActivity, readLastActivity, logout]);
+  }, [isAuthenticated, warning, logout]);
 
   if (!isAuthenticated || secondsLeft === null) return null;
 
@@ -115,7 +113,8 @@ export default function IdleTimeout() {
         </div>
 
         <p className="text-sm text-slate-600">
-          Les brouillons de consultation non enregistrés seront effacés de ce poste.
+          La saisie en cours s'efface de ce poste. Une consultation commencée reste en brouillon dans le dossier.
+          Les consultations faites hors ligne restent en attente d&apos;envoi.
         </p>
 
         <div className="flex gap-3 pt-2">

@@ -1,5 +1,8 @@
 import React, { useState, useEffect } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
+import { recordPatientAccess } from '@/lib/auditLog';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -24,7 +27,10 @@ import {
   RefreshCw,
   User,
   Network,
-  Search
+  Search,
+  HeartPulse,
+  Plus,
+  Syringe
 } from 'lucide-react';
 import { differenceInYears } from 'date-fns';
 import { useI18n } from '../components/i18n/i18nContext';
@@ -43,6 +49,11 @@ import HubsTab from '../components/patients/tabs/HubsTab';
 import FacturationTab from '../components/patients/tabs/FacturationTab';
 import DocumentsTab from '../components/patients/tabs/DocumentsTab';
 import MedicalHistory from '../components/patients/MedicalHistory';
+import MedicalHistoryPanel from '../components/patients/MedicalHistoryPanel';
+import MedicationManager from '../components/patients/MedicationManager';
+import VaccinationsPanel from '../components/vaccinations/VaccinationsPanel';
+import { usePatientSafetyData } from '../components/prescriptions/usePatientSafetyData';
+import { describeAllergies, mergeAllergies } from '../components/prescriptions/drugSafety';
 import SecureDocuments from '../components/patients/SecureDocuments';
 import ProtocolesTab from '../components/patients/tabs/ProtocolesTab';
 import ChapitreIVTab from '../components/patients/tabs/ChapitreIVTab';
@@ -63,6 +74,7 @@ import FollowUpDashboard from '@/components/followup/FollowUpDashboard';
 
 const LIST_STEP = 100;
 const SEARCH_LIMIT = 1000;
+const ALLERGY_LIMIT = 2000;
 
 /** Nom officiel, à défaut le premier nom enregistré. */
 const getName = (patient) => patient?.name?.find(n => n.use === 'official') || patient?.name?.[0] || {};
@@ -76,18 +88,76 @@ const getAge = (patient) => {
   return birthDate && !isNaN(birthDate.getTime()) ? differenceInYears(new Date(), birthDate) : null;
 };
 /** Noms d'onglets utilisés par les liens des notifications. */
-const TAB_ALIASES = { prescriptions: 'medicaments', vaccinations: 'history' };
+const TAB_ALIASES = { prescriptions: 'history', vaccinations: 'antecedents' };
 const GENDER_LABELS = { male: 'Homme', female: 'Femme', other: 'Autre' };
 const normalize = (text) => String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
+/** Allergies encodées hors de la fiche, par patient, pour la liste des dossiers. */
+const loadAllergyRecords = async () => {
+  const [allergies, histories] = await Promise.all([
+    base44.entities.Allergy.list('-created_date', ALLERGY_LIMIT),
+    base44.entities.MedicalHistory.filter({ type: 'allergie' }, '-created_date', ALLERGY_LIMIT),
+  ]);
+  const byPatient = {};
+  const add = (kind) => (record) => {
+    byPatient[record.patient_id] ??= { allergies: [], histories: [] };
+    byPatient[record.patient_id][kind].push(record);
+  };
+  allergies.forEach(add('allergies'));
+  histories.forEach(add('histories'));
+  // Une lecture tronquée ne permet pas de dire qu'un patient n'a rien d'encodé.
+  return { byPatient, complete: Math.max(allergies.length, histories.length) < ALLERGY_LIMIT };
+};
+
+/** Colonne « Allergies » de la liste : ne jamais laisser croire qu'il n'y en a pas. */
+function AllergyCell({ patient, records, isLoading }) {
+  const { status, label } = describeAllergies({
+    allergies: mergeAllergies({ freeText: patient.allergies, ...records?.byPatient[patient.id] }),
+    freeText: patient.allergies,
+    isLoading,
+    dataUnavailable: !records?.complete,
+  });
+  if (status === 'known') return <span className="font-semibold text-red-700">{label}</span>;
+  const text = { none: 'Aucune (noté)', unknown: 'Non renseignées', error: 'À vérifier dans le dossier' }[status];
+  return <span className="text-muted-foreground">{text}</span>;
+}
+
+/** Bandeau du dossier : allergies connues en rouge, information manquante en orange. */
+function AllergyBanner({ info, canEdit, onAdd, onConfirmNone, isSaving }) {
+  if (info.status === 'loading') return <p className="mx-4 mb-4 text-muted-foreground lg:mx-6">{info.label}</p>;
+  const isKnown = info.status === 'known';
+  return (
+    <div className={cn(
+      'mx-4 mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl px-4 py-2 lg:mx-6',
+      isKnown ? 'bg-red-600 text-white' : info.status === 'none' ? 'bg-secondary' : 'bg-orange-100 text-orange-900'
+    )}>
+      {info.status !== 'none' && <AlertTriangle className="h-6 w-6 shrink-0" />}
+      <p className="min-w-0 flex-1 break-words">
+        {isKnown ? <><strong>Allergies :</strong> {info.label}</> : <strong>{info.label}</strong>}
+      </p>
+      {canEdit && (
+        <div className="flex flex-wrap gap-2">
+          {info.status === 'unknown' && (
+            <Button variant="outline" onClick={onConfirmNone} disabled={isSaving}>Aucune allergie connue</Button>
+          )}
+          <Button variant={isKnown ? 'secondary' : 'outline'} onClick={onAdd}><Plus /> Allergie</Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function Patients() {
   const { t } = useI18n();
+  const queryClient = useQueryClient();
   const navigate = useNavigate();
   const location = useLocation();
   
   const urlParams = new URLSearchParams(location.search);
   const patientId = urlParams.get('patient');
   const requestedTab = urlParams.get('tab');
+  // Lien de l'agenda : ouvrir le dossier et commencer aussitôt la consultation.
+  const startConsultation = urlParams.get('action') === 'consultation';
   
   const [currentUser, setCurrentUser] = React.useState(null);
   const permissions = usePermissions(currentUser);
@@ -111,6 +181,7 @@ export default function Patients() {
   const [showSumehrEditor, setShowSumehrEditor] = useState(false);
   const [showDocumentGenerator, setShowDocumentGenerator] = useState(false);
   const [showNewPatientDialog, setShowNewPatientDialog] = useState(false);
+  const [addAllergy, setAddAllergy] = useState(false);
   
   const [search, setSearch] = useState(() => urlParams.get('search') || '');
   const [listLimit, setListLimit] = useState(LIST_STEP);
@@ -126,14 +197,43 @@ export default function Patients() {
     setShowBillingModal(false);
     setShowDocumentGenerator(false);
     setShowSumehrEditor(false);
+    setAddAllergy(false);
   }, [patientId, requestedTab]);
 
   const canBill = permissions.hasPermission(PERMISSIONS.CREATE_INVOICES);
   const canPrescribe = permissions.hasPermission(PERMISSIONS.CREATE_PRESCRIPTIONS);
-  const canVaccinate = permissions.hasPermission(PERMISSIONS.EDIT_MEDICAL_DATA);
+  const canEditMedical = permissions.hasPermission(PERMISSIONS.EDIT_MEDICAL_DATA);
   const canCreatePatient = permissions.hasPermission(PERMISSIONS.CREATE_PATIENTS);
 
   const { data: patient, isLoading } = useOfflinePatient(patientId);
+
+  // Une trace par ouverture du dossier, quel que soit le nombre d'onglets consultés.
+  const openedId = patient?.id;
+  useEffect(() => {
+    if (openedId) recordPatientAccess({ patientId: openedId, action: 'VIEW', resourceType: 'Patient' });
+  }, [openedId]);
+
+  const safetyData = usePatientSafetyData(patient);
+  const allergyInfo = describeAllergies({ ...safetyData, freeText: patient?.allergies });
+  const { data: allergyRecords, isLoading: isLoadingAllergies } = useQuery({
+    queryKey: ['allergy-records'],
+    queryFn: loadAllergyRecords,
+    enabled: !patientId,
+  });
+
+  const noAllergyMutation = useMutation({
+    // L'identifiant est fixé au moment du geste, pas à celui de l'envoi.
+    mutationFn: (id) => base44.entities.Patient.update(id, { allergies: 'Aucune allergie connue' }),
+    onSuccess: (_, id) => {
+      queryClient.invalidateQueries({ queryKey: ['patient', id] });
+      queryClient.invalidateQueries({ queryKey: ['allPatients'] });
+      toast.success('Noté au dossier : aucune allergie connue');
+    },
+    onError: () => toast.error("L'information n'a pas pu être enregistrée"),
+  });
+  const handleConfirmNoAllergy = () => {
+    if (window.confirm('Noter au dossier que le patient ne signale aucune allergie ?')) noAllergyMutation.mutate(patient.id);
+  };
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -155,7 +255,7 @@ export default function Patients() {
             setShowQuickPrescription(true);
             break;
           case 'v':
-            if (!patientId || !canVaccinate) return;
+            if (!patientId || !canEditMedical) return;
             e.preventDefault();
             setShowQuickVaccination(true);
             break;
@@ -294,7 +394,9 @@ export default function Patients() {
                         <TableCell className="hidden sm:table-cell">{GENDER_LABELS[p.gender]}</TableCell>
                         <TableCell className="hidden whitespace-nowrap text-muted-foreground md:table-cell">{niss && nissValidator.format(niss, true)}</TableCell>
                         <TableCell className="hidden lg:table-cell">{p.address?.[0]?.city}</TableCell>
-                        <TableCell className="max-w-[16rem] break-words pr-5 font-semibold text-red-700">{p.allergies}</TableCell>
+                        <TableCell className="max-w-[16rem] break-words pr-5">
+                          <AllergyCell patient={p} records={allergyRecords} isLoading={isLoadingAllergies} />
+                        </TableCell>
                       </TableRow>
                     );
                   })}
@@ -330,8 +432,9 @@ export default function Patients() {
 
   if (!patient) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <p className="text-muted-foreground">{t('patient.notFound')}</p>
+      <div className="flex flex-col items-center gap-4 px-4 py-16 text-center">
+        <p className="max-w-md text-lg">{t('patient.notFound')}</p>
+        <Button size="lg" onClick={() => navigate(createPageUrl('Patients'))}>{t('patient.list')}</Button>
       </div>
     );
   }
@@ -341,6 +444,7 @@ export default function Patients() {
 
   const navItems = [
     permissions.hasPermission(PERMISSIONS.VIEW_MEDICAL_DATA) && { key: 'consultation', label: t('patient.consultation'), icon: Stethoscope },
+    permissions.hasPermission(PERMISSIONS.VIEW_MEDICAL_DATA) && { key: 'antecedents', label: 'Antécédents', icon: HeartPulse },
     { key: 'history', label: t('patient.history'), icon: History },
     { key: 'documents', label: t('patient.documents'), icon: FolderOpen },
     permissions.hasPermission(PERMISSIONS.VIEW_MEDICAL_DATA) && { key: 'secure-files', label: t('patient.secureFiles'), icon: Lock },
@@ -349,7 +453,7 @@ export default function Patients() {
     { key: 'chapter4', label: t('patient.chapter4'), icon: Shield },
     { key: 'hubs', label: t('patient.hubs'), icon: Network },
     permissions.hasPermission(PERMISSIONS.VIEW_MEDICAL_DATA) && { key: 'labo', label: 'Laboratoire', icon: FlaskConical },
-    permissions.hasPermission(PERMISSIONS.VIEW_PRESCRIPTIONS) && { key: 'medicaments', label: 'Médicaments', icon: Tablets },
+    permissions.hasPermission(PERMISSIONS.VIEW_PRESCRIPTIONS) && { key: 'medicaments', label: 'Base médicaments', icon: Tablets },
     permissions.hasPermission(PERMISSIONS.VIEW_MEDICAL_DATA) && { key: 'suivi', label: 'Suivi', icon: RefreshCw },
     { key: 'admin', label: t('patient.admin'), icon: User },
   ].filter(Boolean);
@@ -359,8 +463,23 @@ export default function Patients() {
 
   const renderContent = () => {
     switch (currentTab) {
-      case 'consultation': return <ConsultationTab patient={patient} />;
-      case 'history': return <MedicalHistory patient={patient} />;
+      case 'consultation': return (
+        <ConsultationTab
+          patient={patient}
+          safetyData={safetyData}
+          onOpenTab={setActiveTab}
+          autoStart={startConsultation}
+          onAutoStarted={() => navigate(createPageUrl(`Patients?patient=${patient.id}`), { replace: true })}
+        />
+      );
+      case 'antecedents': return (
+        <div className="space-y-8">
+          <MedicalHistoryPanel patientId={patient.id} recordHolder={patient.created_by} addAllergy={addAllergy} onAddAllergyDone={() => setAddAllergy(false)} />
+          <MedicationManager patient={patient} />
+          <VaccinationsPanel patient={patient} onAdd={canEditMedical ? () => setShowQuickVaccination(true) : undefined} />
+        </div>
+      );
+      case 'history': return <MedicalHistory patient={patient} onOpenConsultations={() => setActiveTab('consultation')} />;
       case 'documents': return <DocumentsTab patient={patient} />;
       case 'secure-files': return <SecureDocuments patient={patient} />;
       case 'billing': return <FacturationTab patient={patient} onNewBilling={canBill ? () => setShowBillingModal(true) : undefined} />;
@@ -380,7 +499,6 @@ export default function Patients() {
     age !== null && `${age} ans`,
     { male: 'homme', female: 'femme' }[patient.gender],
     patient.birthDate && `né${patient.gender === 'female' ? 'e' : patient.gender === 'male' ? '' : '(e)'} le ${patient.birthDate.slice(0, 10).split('-').reverse().join('/')}`,
-    niss && `NISS ${nissValidator.format(niss, true)}`,
   ].filter(Boolean).join(', ');
 
   return (
@@ -392,18 +510,28 @@ export default function Patients() {
           </Button>
           <div className="min-w-0 flex-1">
             <h1 className="text-2xl font-extrabold leading-tight md:text-3xl">{fullName}</h1>
-            <p className="tabular text-muted-foreground">{identity}</p>
+            <p className="tabular text-muted-foreground">
+              {identity}{identity && niss && ', '}
+              {niss && <span className="whitespace-nowrap">NISS {nissValidator.format(niss, true)}</span>}
+            </p>
           </div>
-          <div className="flex w-full gap-2 lg:w-auto [&>button]:flex-1 [&>button]:px-3 lg:[&>button]:px-5">
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex lg:w-auto [&>button]:flex-1 [&>button]:px-3 lg:[&>button]:px-5">
             <Button onClick={() => setShowDocumentGenerator(true)} variant="outline"><FileText /> Document</Button>
             {canBill && <Button onClick={() => setShowQuickBilling(true)} variant="outline"><CreditCard /> {t('actions.bill')}</Button>}
             {canPrescribe && <Button onClick={() => setShowQuickPrescription(true)} variant="outline"><Pill /> {t('actions.prescribe')}</Button>}
+            {canEditMedical && <Button onClick={() => setShowQuickVaccination(true)} variant="outline"><Syringe /> Vacciner</Button>}
           </div>
         </div>
-        {patient.allergies && (
-          <p className="mx-4 mb-4 flex items-center gap-3 rounded-lg bg-red-600 px-4 py-2.5 text-white lg:mx-6">
-            <AlertTriangle className="h-5 w-5 shrink-0" />
-            <span><strong>Allergies :</strong> {patient.allergies}</span>
+        <AllergyBanner
+          info={allergyInfo}
+          canEdit={canEditMedical}
+          onAdd={() => { setActiveTab('antecedents'); setAddAllergy(true); }}
+          onConfirmNone={handleConfirmNoAllergy}
+          isSaving={noAllergyMutation.isPending}
+        />
+        {patient.processing_restricted && (
+          <p role="status" className="mx-4 mb-4 rounded-2xl bg-orange-100 px-4 py-3 font-semibold text-orange-900 lg:mx-6">
+            Traitement limité à la demande du patient : ce dossier sert aux soins uniquement. Aucun e-mail, aucune IA, aucune statistique.
           </p>
         )}
       </header>
@@ -411,7 +539,7 @@ export default function Patients() {
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <nav aria-label="Dossier du patient" className="no-scrollbar shrink-0 px-4 pb-4 lg:w-[13rem] lg:overflow-y-auto lg:pl-6 lg:pr-0 xl:w-64">
           {/* Toutes les rubriques restent visibles : grille sur téléphone et tablette, colonne sur grand écran. */}
-          <ul className="grid grid-cols-4 gap-1.5 md:grid-cols-6 lg:min-h-full lg:auto-rows-fr lg:grid-cols-2 xl:auto-rows-auto xl:grid-cols-1 xl:gap-1">
+          <ul className="grid grid-cols-4 gap-1.5 md:grid-cols-7 lg:min-h-full lg:auto-rows-fr lg:grid-cols-2 xl:auto-rows-auto xl:grid-cols-1 xl:gap-1">
             {navItems.map(({ key, label, icon: Icon }) => {
               const isActive = currentTab === key;
               return (
@@ -435,7 +563,9 @@ export default function Patients() {
         </nav>
 
         <div className="min-w-0 flex-1 px-4 pb-6 md:min-h-0 md:overflow-y-auto lg:px-6">
-          {renderContent()}
+          {/* Tout l'état d'un dossier disparaît avec lui : une consultation ouverte ne doit
+              jamais se retrouver sous le nom du patient suivant. */}
+          <React.Fragment key={patient.id}>{renderContent()}</React.Fragment>
         </div>
       </div>
 

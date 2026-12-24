@@ -49,6 +49,7 @@ export async function savePrescription({ patient, currentUser, medicaments, ...e
     return base44.entities.Prescription.create({
       patient_id: patient.id,
       medecin_email: currentUser.email,
+      dossier_medecin: patient.created_by,
       date_prescription: new Date().toISOString(),
       statut_recip_e: 'Brouillon',
       ...fields,
@@ -69,3 +70,9 @@ export async function savePrescription({ patient, currentUser, medicaments, ...e
   await base44.entities.Prescription.update(data.prescription_id, fields);
   return { ...data.prescription, id: data.prescription_id, ...fields };
 }
+
+/** Médecin d'un enregistrement : son nom si c'est l'utilisateur connecté, sinon son adresse, jamais un nom deviné. */
+export const getDoctorLabel = (email, currentUser) => {
+  if (!email) return 'médecin non renseigné';
+  return email === currentUser?.email && currentUser.full_name ? `Dr ${currentUser.full_name}` : email;
+};

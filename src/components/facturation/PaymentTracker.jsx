@@ -23,6 +23,7 @@ import {
   isOverdue,
   isUnpaid,
 } from './invoiceUtils';
+import { formatCents, formatEuros } from '@/lib/money';
 
 export default function PaymentTracker() {
   const { t, locale } = useI18n();
@@ -93,7 +94,7 @@ export default function PaymentTracker() {
               <div>
                 <p className="text-sm text-slate-600 mb-1">{t('billing.paid')}</p>
                 <p className="text-2xl font-bold text-green-600">
-                  {paymentData.totalPaid.toFixed(2)}€
+                  {formatEuros(paymentData.totalPaid)}
                 </p>
                 <p className="text-xs text-slate-500 mt-1">
                   {paymentData.paidCount} {t('billing.invoicesWord')}
@@ -110,7 +111,7 @@ export default function PaymentTracker() {
               <div>
                 <p className="text-sm text-slate-600 mb-1">{t('billing.pending')}</p>
                 <p className="text-2xl font-bold text-orange-600">
-                  {paymentData.totalPending.toFixed(2)}€
+                  {formatEuros(paymentData.totalPending)}
                 </p>
                 <p className="text-xs text-slate-500 mt-1">
                   {paymentData.pendingCount} {t('billing.invoicesWord')}
@@ -127,7 +128,7 @@ export default function PaymentTracker() {
               <div>
                 <p className="text-sm text-slate-600 mb-1">{t('billing.overdueLabel')}</p>
                 <p className="text-2xl font-bold text-red-600">
-                  {paymentData.totalOverdue.toFixed(2)}€
+                  {formatEuros(paymentData.totalOverdue)}
                 </p>
                 <p className="text-xs text-slate-500 mt-1">
                   {paymentData.overdueCount} {t('billing.invoicesWord')}
@@ -198,7 +199,7 @@ export default function PaymentTracker() {
                     <div className="text-right">
                       <Badge variant="destructive">{daysOverdue} {t('billing.daysLabel')}</Badge>
                       <p className="text-sm font-semibold mt-1">
-                        {(getBalance(inv) / 100).toFixed(2)}€
+                        {formatCents(getBalance(inv))}
                       </p>
                     </div>
                   </div>
@@ -231,7 +232,7 @@ export default function PaymentTracker() {
                   </div>
                 </div>
                 <p className="font-semibold text-green-600">
-                  {((inv.total_amount || 0) / 100).toFixed(2)}€
+                  {formatCents(inv.total_amount)}
                 </p>
               </div>
             ))}

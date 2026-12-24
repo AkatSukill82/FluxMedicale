@@ -25,6 +25,7 @@ import TreatmentPlanForm from './TreatmentPlanForm';
 import ProgressEntryForm from './ProgressEntryForm';
 import GenerateReportModal from './GenerateReportModal';
 import AIFollowUpAssistant from './AIFollowUpAssistant';
+import { aiMention } from '@/components/ai/AiGate';
 
 const ENTRY_LABELS = {
   measurement: 'Mesure', milestone: 'Jalon', note: 'Note', symptom: 'Symptôme',
@@ -200,6 +201,9 @@ export default function TreatmentPlanDetail({ plan, onBack, canEdit = false }) {
                             {OBJ_STATUS[obj.status]?.label}
                           </Badge>
                         </div>
+                        {obj.description && (
+                          <p className="text-sm text-muted-foreground">{obj.description}</p>
+                        )}
                         {obj.target_value && (
                           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
                             <span>Actuel: <strong>{obj.current_value ?? '-'}</strong></span>
@@ -290,8 +294,8 @@ export default function TreatmentPlanDetail({ plan, onBack, canEdit = false }) {
               const newObjective = {
                 id: `obj-${Date.now()}`,
                 title: obj.title,
+                description: aiMention(),
                 target_value: obj.target_value,
-                unit: obj.unit,
                 current_value: '',
                 status: 'en_cours',
                 progress_percent: 0

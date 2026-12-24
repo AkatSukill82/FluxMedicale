@@ -70,30 +70,6 @@ function generateSessionId() {
   return id;
 }
 
-// Logger l'ouverture d'un dossier patient
-export async function logPatientAccess(patientId, reason = '') {
-  return logDataAccess({
-    patientId,
-    action: AuditActions.VIEW,
-    resourceType: ResourceTypes.PATIENT,
-    resourceId: patientId,
-    justification: reason
-  });
-}
-
-// Logger l'export de données
-export async function logDataExport(patientId, exportType, dataTypes = []) {
-  return logDataAccess({
-    patientId,
-    action: AuditActions.EXPORT,
-    resourceType: 'Export',
-    resourceId: `export_${Date.now()}`,
-    justification: `Export ${exportType}`,
-    dataFieldsAccessed: dataTypes,
-    metadata: { exportType }
-  });
-}
-
 // Logger l'impression
 export async function logPrint(patientId, documentType, documentId) {
   return logDataAccess({
@@ -103,38 +79,4 @@ export async function logPrint(patientId, documentType, documentId) {
     resourceId: documentId,
     justification: `Impression document ${documentType}`
   });
-}
-
-// Vérifier si le patient a donné son consentement RGPD
-export function checkGDPRConsent(patient) {
-  if (!patient?.gdpr_consent) {
-    return { valid: false, reason: 'NO_CONSENT' };
-  }
-  
-  if (patient.gdpr_consent.revoked) {
-    return { valid: false, reason: 'CONSENT_REVOKED' };
-  }
-  
-  if (!patient.gdpr_consent.has_consented) {
-    return { valid: false, reason: 'CONSENT_NOT_GIVEN' };
-  }
-  
-  if (!patient.gdpr_consent.data_processing_consent) {
-    return { valid: false, reason: 'DATA_PROCESSING_NOT_ALLOWED' };
-  }
-  
-  return { valid: true, consent: patient.gdpr_consent };
-}
-
-// Hook pour utiliser l'audit dans les composants
-export function useAuditLog() {
-  return {
-    logAccess: logDataAccess,
-    logPatientAccess,
-    logDataExport,
-    logPrint,
-    checkConsent: checkGDPRConsent,
-    AuditActions,
-    ResourceTypes
-  };
 }

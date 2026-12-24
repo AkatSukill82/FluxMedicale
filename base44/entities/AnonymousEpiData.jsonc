@@ -47,28 +47,24 @@
     "consultation_week"
   ],
   "rls": {
-    "read": {
-      "$or": [
-        {
-          "user_condition": {
-            "role": "admin"
-          }
-        },
-        {
-          "user_condition": {
-            "role": "editor"
-          }
-        },
-        {
-          "user_condition": {
-            "role": "user"
-          }
-        }
-      ]
+    "create": {
+      "user_condition": {
+        "role": "systeme"
+      }
     },
-    "write": {
+    "read": {
       "user_condition": {
         "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "systeme"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "systeme"
       }
     }
   }

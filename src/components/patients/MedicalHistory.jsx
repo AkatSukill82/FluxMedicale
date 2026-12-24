@@ -14,8 +14,10 @@ import { useLocation } from 'react-router-dom';
 import ConsultationEditModal from './ConsultationEditModal';
 import InvoiceEditModal from '../facturation/InvoiceEditModal';
 import { useOfflineConsultations, useOfflinePrescriptions } from '../offline/useOfflineData';
-import { useOnlineStatus } from '../OfflineIndicator';
 import { usePermissions, PERMISSIONS } from '../auth/RBACGuard';
+import PrescriptionPDFGenerator from '../prescriptions/PrescriptionPDFGenerator';
+import { getDoctorLabel } from '../prescriptions/prescriptionService';
+import { formatCents, invoiceTypeLabel } from '../facturation/invoiceUtils';
 
 // Formate une date en tolérant les valeurs absentes ou invalides
 const safeFormat = (value, pattern, options) => {
@@ -47,11 +49,10 @@ const PRESCRIPTION_STATUS = {
   PENDING: 'En attente'
 };
 
-export default function MedicalHistory({ patient }) {
+export default function MedicalHistory({ patient, onOpenConsultations }) {
   const { t, locale } = useI18n();
   const dateLocale = locale === 'nl' ? nl : locale === 'en' ? enUS : fr;
   const location = useLocation();
-  const isOnline = useOnlineStatus();
   const urlParams = new URLSearchParams(location.search);
   // Ignorer un ?date= invalide : parseISO + format lèverait une RangeError
   const urlDate = urlParams.get('date');
@@ -61,9 +62,9 @@ export default function MedicalHistory({ patient }) {
   const highlightRef = useRef(null);
   const [editingConsultation, setEditingConsultation] = useState(null);
   const [editingInvoice, setEditingInvoice] = useState(null);
-  const { data: consultations = [], isLoading: isLoadingConsultations } = useOfflineConsultations(patient?.id);
+  const { data: consultations = [], isLoading: isLoadingConsultations, isError: isConsultationsError } = useOfflineConsultations(patient?.id);
 
-  const { data: prescriptions = [], isLoading: isLoadingPrescriptions } = useOfflinePrescriptions(patient?.id);
+  const { data: prescriptions = [], isLoading: isLoadingPrescriptions, isError: isPrescriptionsError } = useOfflinePrescriptions(patient?.id);
 
   const { data: currentUser } = useQuery({
     queryKey: ['currentUser'],
@@ -73,20 +74,14 @@ export default function MedicalHistory({ patient }) {
   const canEditConsultations = hasPermission(PERMISSIONS.EDIT_CONSULTATIONS);
   const canEditInvoices = hasPermission(PERMISSIONS.EDIT_INVOICES);
 
-  const { data: vitalSigns = [], isLoading: isLoadingVitals, isError: isVitalsError } = useQuery({
-    queryKey: ['vitalSigns', patient.id, isOnline ? 'online' : 'offline'],
-    queryFn: async () => {
-      if (!isOnline) return [];
-      return await base44.entities.VitalSigns.filter({ patient_id: patient.id }, '-measured_at', 50);
-    }
+  const { data: vitalSigns = [], isLoading: isLoadingVitals, isPending: isVitalsUnread } = useQuery({
+    queryKey: ['vitalSigns', patient.id],
+    queryFn: () => base44.entities.VitalSigns.filter({ patient_id: patient.id }, '-measured_at', 50)
   });
 
-  const { data: invoices = [], isLoading: isLoadingInvoices, isError: isInvoicesError } = useQuery({
-    queryKey: ['patientInvoices', patient.id, isOnline ? 'online' : 'offline'],
-    queryFn: async () => {
-      if (!isOnline) return [];
-      return await base44.entities.Invoice.filter({ patient_id: patient.id }, '-invoice_date', 100);
-    }
+  const { data: invoices = [], isLoading: isLoadingInvoices, isPending: isInvoicesUnread } = useQuery({
+    queryKey: ['patientInvoices', patient.id],
+    queryFn: () => base44.entities.Invoice.filter({ patient_id: patient.id }, '-invoice_date', 100)
   });
 
   // Scroll to highlighted item when date filter is set
@@ -159,7 +154,9 @@ export default function MedicalHistory({ patient }) {
         </TabsList>
 
         <TabsContent value="consultations" className="space-y-3 mt-4">
-          {consultations.length === 0 ? (
+          {isConsultationsError ? (
+            <p role="alert" className="py-8 text-center text-red-600">Les consultations n&apos;ont pas pu être lues. Vérifiez la connexion.</p>
+          ) : consultations.length === 0 ? (
             <div className="text-center py-8 text-slate-500">
               <FileText className="w-12 h-12 mx-auto mb-3 opacity-30" />
               <p>{t('consultation.noneRecorded')}</p>
@@ -182,9 +179,8 @@ export default function MedicalHistory({ patient }) {
                           <span className="font-medium">
                             {!isNaN(consultDate.getTime()) && format(consultDate, 'dd MMMM yyyy', { locale: dateLocale })}
                           </span>
-                          <Badge variant="outline" className="text-xs">
-                            {consult.medecin_email ? `Dr. ${consult.medecin_email.split('@')[0]}` : 'Médecin non renseigné'}
-                          </Badge>
+                          <Badge variant="outline">{getDoctorLabel(consult.medecin_email, currentUser)}</Badge>
+                          {consult.statut === 'Brouillon' && <Badge className="bg-orange-100 text-orange-900">Brouillon, non terminé</Badge>}
                           {highlighted && <Badge className="bg-blue-600">{t('history.thisDay')}</Badge>}
                         </div>
                         
@@ -206,7 +202,10 @@ export default function MedicalHistory({ patient }) {
                           </p>
                         )}
                       </div>
-                      {canEditConsultations && (
+                      {canEditConsultations && consult.statut === 'Brouillon' && onOpenConsultations && (
+                        <Button variant="outline" onClick={onOpenConsultations}>Reprendre</Button>
+                      )}
+                      {canEditConsultations && consult.statut !== 'Brouillon' && (
                         <Button 
                           variant="outline" 
                           size="sm"
@@ -230,6 +229,8 @@ export default function MedicalHistory({ patient }) {
         <TabsContent value="prescriptions" className="space-y-3 mt-4">
           {isLoadingPrescriptions ? (
             <Skeleton className="h-24 w-full" />
+          ) : isPrescriptionsError ? (
+            <p role="alert" className="py-8 text-center text-red-600">Les ordonnances n&apos;ont pas pu être lues. Vérifiez la connexion.</p>
           ) : prescriptions.length === 0 ? (
             <div className="text-center py-8 text-slate-500">
               <Pill className="w-12 h-12 mx-auto mb-3 opacity-30" />
@@ -255,12 +256,15 @@ export default function MedicalHistory({ patient }) {
                           {presc.medicaments.map((med, idx) => (
                             <div key={idx} className="text-sm bg-slate-50 p-2 rounded">
                               <p className="font-medium">{med.nom_produit || 'Médicament sans nom'}</p>
-                              <p className="text-slate-600 text-xs">
-                                {[med.posologie, med.duree_traitement, med.instructions].filter(Boolean).join(' — ')}
+                              <p className="text-slate-600">
+                                {[med.posologie, med.duree_traitement, med.instructions].filter(Boolean).join(', ')}
                               </p>
                             </div>
                           ))}
                         </div>
+                      )}
+                      {presc.statut_recip_e !== 'Annulé' && (
+                        <div className="mt-3"><PrescriptionPDFGenerator prescription={presc} patient={patient} /></div>
                       )}
                     </div>
                   </div>
@@ -271,10 +275,10 @@ export default function MedicalHistory({ patient }) {
         </TabsContent>
 
         <TabsContent value="invoices" className="space-y-3 mt-4">
-          {isInvoicesError ? (
-            <p className="text-sm text-red-600 text-center py-8">Impossible de charger les factures.</p>
-          ) : isLoadingInvoices ? (
+          {isLoadingInvoices ? (
             <Skeleton className="h-24 w-full" />
+          ) : isInvoicesUnread ? (
+            <p role="alert" className="py-8 text-center text-red-600">Les factures n&apos;ont pas pu être lues. Vérifiez la connexion.</p>
           ) : invoices.length === 0 ? (
             <div className="text-center py-8 text-slate-500">
               <CreditCard className="w-12 h-12 mx-auto mb-3 opacity-30" />
@@ -305,13 +309,13 @@ export default function MedicalHistory({ patient }) {
                             {invoiceDate && !isNaN(invoiceDate.getTime()) && format(invoiceDate, 'dd MMMM yyyy', { locale: dateLocale })}
                           </span>
                           {getStatusBadge(invoice.status)}
-                          <Badge variant="outline" className="text-xs">{invoice.type}</Badge>
+                          <Badge variant="outline" className="text-xs">{invoiceTypeLabel(invoice.type)}</Badge>
                           {highlighted && <Badge className="bg-blue-600">{t('history.thisDay')}</Badge>}
                         </div>
                         
                         <div className="flex items-center gap-4 text-sm">
                           <span className="text-slate-600">
-                            <strong>{t('history.amount')}:</strong> {((invoice.total_amount || 0) / 100).toFixed(2)}€
+                            <strong>{t('history.amount')}:</strong> {formatCents(invoice.total_amount)}
                           </span>
                           {invoice.payment_method && (
                             <span className="text-slate-500">
@@ -320,9 +324,9 @@ export default function MedicalHistory({ patient }) {
                           )}
                         </div>
                         
-                        <p className="text-xs text-slate-400 mt-2 font-mono">
-                          ID: {invoice.id.substring(0, 12)}...
-                        </p>
+                        {invoice.invoice_number && (
+                          <p className="text-sm text-slate-500 mt-2">N° {invoice.invoice_number}</p>
+                        )}
                       </div>
                       {canEditInvoices && (
                         <Button 
@@ -344,10 +348,10 @@ export default function MedicalHistory({ patient }) {
         </TabsContent>
 
         <TabsContent value="vitals" className="space-y-3 mt-4">
-          {isVitalsError ? (
-            <p className="text-sm text-red-600 text-center py-8">Impossible de charger les constantes.</p>
-          ) : isLoadingVitals ? (
+          {isLoadingVitals ? (
             <Skeleton className="h-24 w-full" />
+          ) : isVitalsUnread ? (
+            <p role="alert" className="py-8 text-center text-red-600">Les constantes n&apos;ont pas pu être lues. Vérifiez la connexion.</p>
           ) : vitalSigns.length === 0 ? (
             <div className="text-center py-8 text-slate-500">
               <Activity className="w-12 h-12 mx-auto mb-3 opacity-30" />

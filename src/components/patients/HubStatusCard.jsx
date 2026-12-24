@@ -19,6 +19,7 @@ import { useNavigate } from 'react-router-dom';
 import { createPageUrl } from '@/utils';
 import TherapeuticLinkModal from '../ehealth/TherapeuticLinkModal';
 import ConsentModal from '../ehealth/ConsentModal';
+import { hasConsent } from '../gdpr/patientConsents';
 
 export default function HubStatusCard({ patient: initialPatient }) {
   const navigate = useNavigate();
@@ -47,10 +48,7 @@ export default function HubStatusCard({ patient: initialPatient }) {
 
   // Vérifier le consentement
   const consent = patient?.gdpr_consent;
-  const hasValidConsent = consent?.has_consented && 
-    !consent?.revoked &&
-    consent?.expires_at && 
-    isAfter(new Date(consent.expires_at), new Date());
+  const hasValidConsent = hasConsent(patient, 'hub_access_consent');
 
   // Les deux sont requis pour accéder au HUB
   const canAccessHub = hasValidLink && hasValidConsent;

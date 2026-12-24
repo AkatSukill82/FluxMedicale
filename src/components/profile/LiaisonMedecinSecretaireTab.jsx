@@ -227,7 +227,7 @@ export default function LiaisonMedecinSecretaireTab({ user }) {
                   </SelectTrigger>
                   <SelectContent>
                     {availableUsers.length === 0 && (
-                      <p className="px-3 py-2 text-sm text-gray-500">Aucun compte « Lecteur » disponible</p>
+                      <p className="px-3 py-2 text-sm text-gray-500">Aucun compte « Secrétariat » disponible</p>
                     )}
                     {availableUsers.map(u => (
                       <SelectItem key={u.id} value={u.email}>

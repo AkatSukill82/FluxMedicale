@@ -1,5 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
-import { sessionUser } from '../../shared/auth.ts';
+import { clientIp, serverError, sessionUser } from '../../shared/auth.ts';
 
 /**
  * Écriture du journal d'audit, côté serveur.
@@ -23,7 +23,6 @@ import { sessionUser } from '../../shared/auth.ts';
 
 const MAX_ENTRIES_PER_CALL = 50;
 const MAX_DETAILS_LENGTH = 4000;
-const MAX_ACTION_LENGTH = 100;
 
 function truncate(value: unknown, max: number): string | undefined {
   if (value === null || value === undefined) return undefined;
@@ -56,11 +55,10 @@ function accessAction(...candidates: unknown[]): string {
   return 'VIEW';
 }
 
-function clientIp(req: Request): string {
-  return (req.headers.get('x-forwarded-for') || '').split(',')[0].trim()
-    || req.headers.get('cf-connecting-ip')
-    || 'unknown';
-}
+/** Forme des actions : MAJUSCULES_ET_SOULIGNÉS. Écarte le texte libre du journal. */
+const ACTION_PATTERN = /^[A-Z][A-Z0-9_]{2,99}$/;
+/** Constatées par le serveur : un navigateur ne peut pas les déclarer. */
+const SERVER_ONLY = /^(MFA|SERVER)_/;
 
 export default async function (req: Request): Promise<Response> {
   try {
@@ -92,8 +90,8 @@ export default async function (req: Request): Promise<Response> {
     let written = 0;
 
     for (const entry of entries) {
-      const action = truncate(entry?.action, MAX_ACTION_LENGTH);
-      if (!action) continue;
+      const action = String(entry?.action || '').toUpperCase();
+      if (!ACTION_PATTERN.test(action) || SERVER_ONLY.test(action)) continue;
 
       await base44.asServiceRole.entities.AuditLog.create({
         user_email: user.email,
@@ -131,7 +129,6 @@ export default async function (req: Request): Promise<Response> {
 
     return Response.json({ written, timestamp });
   } catch (error) {
-    console.error('auditLog error:', error);
-    return Response.json({ error: error.message }, { status: 500 });
+    return serverError('auditLog', error);
   }
 }

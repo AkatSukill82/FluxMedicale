@@ -1,4 +1,9 @@
-import { destroyOfflineDB } from '@/components/offline/OfflineService';
+import {
+  ACCOUNT_KEY,
+  clearAllCache,
+  countUnsentActions,
+  destroyOfflineDB,
+} from '@/components/offline/OfflineService';
 
 /**
  * Effacement des données locales à la déconnexion.
@@ -25,6 +30,20 @@ const PRESERVED_KEYS = new Set([
   'drug_favorites',
   'medical_app_backup_config',
 ]);
+
+/** Vrai dès que la déconnexion commence : plus rien ne doit être gardé sur le poste. */
+let over = false;
+export const isSessionOver = () => over;
+
+/** Compte connecté sur ce poste : signe les consultations faites hors ligne. */
+export function rememberAccount(email) {
+  over = false;
+  try {
+    if (email) localStorage.setItem(ACCOUNT_KEY, email);
+  } catch {
+    // Stockage indisponible : rien n'est conservé hors ligne non plus.
+  }
+}
 
 /** Jetons du SDK Base44 : leur cycle de vie est géré par `base44.auth.logout()`. */
 const SDK_PREFIX = 'base44_';
@@ -55,12 +74,25 @@ export function purgeSessionStorage() {
 /**
  * Efface toutes les données locales. Ne rejette jamais : une purge partielle
  * ne doit pas empêcher la déconnexion elle-même d'aboutir.
+ *
+ * Exception : une consultation faite hors ligne et pas encore envoyée n'existe
+ * nulle part ailleurs. Elle seule est gardée jusqu'à la prochaine connexion de son
+ * auteur ; tout le reste de la copie locale disparaît.
  */
 export async function purgeLocalData() {
+  over = true;
+  let unsent = 0;
+  try {
+    unsent = await countUnsentActions();
+  } catch (e) {
+    console.warn('File hors-ligne illisible:', e);
+  }
+
   purgeLocalStorage();
   purgeSessionStorage();
   try {
-    await destroyOfflineDB();
+    if (unsent > 0) await clearAllCache();
+    else await destroyOfflineDB();
   } catch (e) {
     console.warn('Suppression de la base hors-ligne impossible:', e);
   }

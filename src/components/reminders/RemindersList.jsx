@@ -29,6 +29,10 @@ import {
 import { addDays, addMonths, addWeeks, format, isPast, isToday, isValid } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { toast } from 'sonner';
+import { emailPatient } from '@/lib/patientEmail';
+import { useCabinetFeatures } from '@/lib/cabinetFeatures';
+import { useEmailRefusals } from '../communication/useEmailRefusals';
+import { intervalleRdv } from '../agenda/agendaUtils';
 
 const TYPE_CONFIG = {
   rdv: { label: 'Rendez-vous', icon: Calendar, color: 'bg-blue-100 text-blue-800' },
@@ -63,6 +67,32 @@ const prochaineOccurrence = (reminder) => {
   }
 };
 
+/**
+ * Rendez-vous annoncé par le rappel : celui de l'agenda, relu au moment de
+ * l'envoi, car il a pu être déplacé ou annulé depuis la préparation.
+ */
+const rendezVousDuRappel = async (reminder) => {
+  const candidats = await base44.entities.RendezVous.filter(reminder.related_entity_id
+    ? { id: reminder.related_entity_id }
+    : { patient_id: reminder.patient_id });
+  const debut = candidats
+    .filter(rdv => ['Planifié', 'Confirmé'].includes(rdv.statut || 'Planifié'))
+    .map(rdv => intervalleRdv(rdv)?.debut)
+    .filter(date => date && date > new Date())
+    .sort((a, b) => a - b)[0];
+  if (!debut) throw new Error("aucun rendez-vous à venir n'est lié à ce rappel");
+  return debut;
+};
+
+/** Texte neutre correspondant au rappel : ni son titre ni son message ne partent. */
+const contenuEmail = async (reminder) => {
+  if (reminder.type === 'rdv') {
+    const debut = await rendezVousDuRappel(reminder);
+    return { kind: 'rendezvous', details: [`Date : ${format(debut, "EEEE d MMMM yyyy 'à' HH:mm", { locale: fr })}`] };
+  }
+  return { kind: reminder.type === 'resultat' ? 'document' : 'rappel', details: [] };
+};
+
 const CANAL_CONFIG = {
   email: { label: 'Email', icon: Mail },
   sms: { label: 'SMS', icon: Smartphone },
@@ -71,6 +101,8 @@ const CANAL_CONFIG = {
 
 export default function RemindersList({ reminders, onRefresh, showActions = false, showRetry = false }) {
   const queryClient = useQueryClient();
+  const { config } = useCabinetFeatures();
+  const refusalFor = useEmailRefusals(showActions && reminders.length > 0);
 
   // Mutation pour envoyer un rappel
   const sendMutation = useMutation({
@@ -79,15 +111,15 @@ export default function RemindersList({ reminders, onRefresh, showActions = fals
       if (reminder.canal === 'sms') {
         throw new Error("aucun service SMS n'est configuré");
       }
-      if (!reminder.contact_email) {
-        throw new Error('aucune adresse email pour ce patient');
-      }
 
       try {
-        await base44.integrations.Core.SendEmail({
-          to: reminder.contact_email,
-          subject: reminder.titre || 'Rappel de votre médecin',
-          body: reminder.message || 'Ceci est un rappel automatique.'
+        const [patient] = await base44.entities.Patient.filter({ id: reminder.patient_id });
+        if (!patient) throw new Error("la fiche du patient n'est pas accessible");
+        await emailPatient({
+          patient,
+          ...(await contenuEmail(reminder)),
+          cabinet: config?.cabinet_name,
+          phone: config?.contact?.phone
         });
       } catch (error) {
         await base44.entities.PatientReminder.update(reminder.id, {
@@ -102,7 +134,7 @@ export default function RemindersList({ reminders, onRefresh, showActions = fals
         date_envoi: new Date().toISOString(),
         erreur_envoi: ''
       }).catch(() => {
-        throw new Error("l'email est parti mais le statut n'a pas pu être enregistré. Ne le renvoyez pas.");
+        throw new Error("l'e-mail est parti mais le statut n'a pas pu être enregistré. Ne le renvoyez pas.");
       });
 
       // Rappel récurrent : planifier l'occurrence suivante.
@@ -119,8 +151,8 @@ export default function RemindersList({ reminders, onRefresh, showActions = fals
     },
     onSuccess: ({ smsIgnore }) => {
       toast.success(smsIgnore
-        ? "Email envoyé (SMS non envoyé : aucun service SMS n'est configuré)"
-        : 'Rappel envoyé par email');
+        ? "E-mail envoyé (SMS non envoyé : aucun service SMS n'est configuré)"
+        : 'Rappel envoyé par e-mail');
     },
     onError: (error) => {
       toast.error(`Envoi impossible : ${error.message}`);
@@ -191,6 +223,9 @@ export default function RemindersList({ reminders, onRefresh, showActions = fals
         const CanalIcon = canalConfig.icon;
         const isOverdue = isPast(new Date(reminder.date_rappel)) && reminder.statut === 'planifie';
         const isForToday = isToday(new Date(reminder.date_rappel));
+        const refusal = showActions
+          ? (reminder.canal === 'sms' ? "Aucun service SMS n'est configuré." : refusalFor(reminder.patient_id))
+          : null;
 
         return (
           <Card
@@ -257,6 +292,19 @@ export default function RemindersList({ reminders, onRefresh, showActions = fals
                     </p>
                   )}
 
+                  {showActions && (
+                    <div className="mt-3 space-y-2">
+                      <Button
+                        onClick={() => sendMutation.mutate(reminder)}
+                        disabled={Boolean(refusal) || sendMutation.isPending}
+                      >
+                        <Send />
+                        Envoyer l'e-mail
+                      </Button>
+                      {refusal && <p className="text-sm text-amber-800">{refusal}</p>}
+                    </div>
+                  )}
+
                   {/* Date d'envoi */}
                   {reminder.date_envoi && (
                     <p className="text-xs text-green-600 mt-1">
@@ -273,15 +321,7 @@ export default function RemindersList({ reminders, onRefresh, showActions = fals
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
-                    {showActions && (
-                      <DropdownMenuItem 
-                        onClick={() => sendMutation.mutate(reminder)}
-                        disabled={sendMutation.isPending}
-                      >
-                        <Send className="w-4 h-4 mr-2 text-green-600" />
-                        Envoyer maintenant
-                      </DropdownMenuItem>
-                    )}
+
                     {showRetry && (
                       <DropdownMenuItem onClick={() => retryMutation.mutate(reminder.id)}>
                         <RefreshCw className="w-4 h-4 mr-2 text-blue-600" />

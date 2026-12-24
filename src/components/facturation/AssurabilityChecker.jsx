@@ -4,6 +4,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { CheckCircle, AlertTriangle, Loader2, Shield } from 'lucide-react';
 import { toast } from 'sonner';
+import { formatCents } from '@/lib/money';
 
 export default function AssurabilityChecker({ 
   patient, 
@@ -61,7 +62,7 @@ export default function AssurabilityChecker({
           errors.push({
             code: code.code,
             title: code.title_fr,
-            error: `Prix incorrect: ${(customPrice.honorarium / 100).toFixed(2)}€ au lieu de ${(expectedHonorarium / 100).toFixed(2)}€`,
+            error: `Prix incorrect: ${formatCents(customPrice.honorarium)} au lieu de ${formatCents(expectedHonorarium)}`,
             currentPrice: customPrice.honorarium,
             expectedPrice: expectedHonorarium,
             currentReimbursed: customPrice.reimbursed || 0,

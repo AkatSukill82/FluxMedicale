@@ -6,28 +6,35 @@ export { CERTIFICATE_LABELS };
 
 const day = (value) => format(parseISO(value), 'dd/MM/yyyy');
 
+/** « ce jour », ou la date de la visite quand le certificat est établi plus tard. */
+const examDay = (examDate, today, on) => (
+  !examDate || examDate === format(new Date(), 'yyyy-MM-dd') ? today : `${on} ${day(examDate)}`
+);
+
 /** Constat du certificat. Le diagnostic n'y figure jamais (secret médical). */
-export function certificateStatement(type, { startDate, endDate } = {}) {
+export function certificateStatement(type, { startDate, endDate, examDate } = {}) {
+  const exam = `À l'examen ${examDay(examDate, 'de ce jour', 'du')}`;
   switch (type) {
     case 'arret_travail':
       return `Son état de santé justifie une incapacité de travail du ${day(startDate)} au ${day(endDate)} inclus.`;
     case 'aptitude_sport':
-      return 'À l\'examen de ce jour, je n\'ai pas constaté de contre-indication apparente à la pratique du sport.';
+      return `${exam}, je n'ai pas constaté de contre-indication apparente à la pratique du sport.`;
     case 'bonne_sante':
-      return 'À l\'examen de ce jour, cette personne est en bonne santé apparente.';
+      return `${exam}, cette personne est en bonne santé apparente.`;
     case 'aptitude_conduite':
-      return 'À l\'examen de ce jour, je n\'ai pas constaté de contre-indication apparente à la conduite automobile.';
+      return `${exam}, je n'ai pas constaté de contre-indication apparente à la conduite automobile.`;
     case 'voyage':
-      return 'À l\'examen de ce jour, je n\'ai pas constaté de contre-indication apparente au voyage.';
+      return `${exam}, je n'ai pas constaté de contre-indication apparente au voyage.`;
     default:
       return '';
   }
 }
 
-/** Construit le certificat à imprimer et à signer. Renvoie un fichier PDF. */
-export function buildCertificatePdf({ type, startDate, endDate, notes, patientName, birthDate, doctor }) {
-  const doc = new jsPDF();
+/** Écrit le certificat à imprimer et à signer sur la page courante du document. */
+export function writeCertificate(doc, { type, startDate, endDate, examDate, notes, patientName, birthDate, doctor }) {
   const width = doc.internal.pageSize.getWidth();
+  // La page peut suivre une ordonnance, dont le pied de page est gris.
+  doc.setTextColor(0, 0, 0);
   const left = 20;
   let y = 22;
 
@@ -56,9 +63,9 @@ export function buildCertificatePdf({ type, startDate, endDate, notes, patientNa
 
   const today = format(new Date(), 'dd/MM/yyyy');
   const born = birthDate ? `, né(e) le ${day(birthDate.slice(0, 10))}` : '';
-  write(`Je soussigné(e), ${doctor?.full_name || 'médecin'}, certifie avoir examiné ce jour ${patientName}${born}.`);
+  write(`Je soussigné(e), ${doctor?.full_name || 'médecin'}, certifie avoir examiné ${examDay(examDate, 'ce jour', 'le')} ${patientName}${born}.`);
   y += 4;
-  write(certificateStatement(type, { startDate, endDate }));
+  write(certificateStatement(type, { startDate, endDate, examDate }));
   y += 4;
   write(notes);
 
@@ -66,7 +73,12 @@ export function buildCertificatePdf({ type, startDate, endDate, notes, patientNa
   write(`Fait le ${today}.`);
   y += 10;
   write('Signature et cachet du médecin :', { bold: true });
+}
 
-  const slug = `certificat_${type}_${format(new Date(), 'yyyyMMdd')}.pdf`;
+/** Certificat seul, en fichier PDF. */
+export function buildCertificatePdf(certificate) {
+  const doc = new jsPDF();
+  writeCertificate(doc, certificate);
+  const slug = `certificat_${certificate.type}_${format(new Date(), 'yyyyMMdd')}.pdf`;
   return new File([doc.output('blob')], slug, { type: 'application/pdf' });
 }

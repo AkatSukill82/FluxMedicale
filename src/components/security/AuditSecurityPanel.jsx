@@ -18,6 +18,10 @@ import {
 import { format, isValid } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { downloadCsv } from '@/components/utils/csv';
+import { recordAudit } from '@/lib/auditLog';
+
+/** Accès chargés : au-delà, l'écran dit que la liste est limitée. */
+const MAX_LOGS = 500;
 
 /** Date locale formatée, ou chaîne vide si l'horodatage est absent ou invalide. */
 const formatDate = (value, pattern) => {
@@ -31,7 +35,7 @@ export default function AuditSecurity() {
 
   const { data: accessLogs = [], isLoading, isError, refetch } = useQuery({
     queryKey: ['access-logs'],
-    queryFn: () => base44.entities.DataAccessLog.list('-timestamp', 500)
+    queryFn: () => base44.entities.DataAccessLog.list('-timestamp', MAX_LOGS)
   });
 
   const { data: patients = [] } = useQuery({
@@ -45,7 +49,10 @@ export default function AuditSecurity() {
     return [patient.id, [...(name?.given || []), name?.family].filter(Boolean).join(' ') || 'Sans nom'];
   })), [patients]);
 
-  const getPatientName = (patientId) => patientNames.get(patientId) || 'Patient inconnu';
+  // Les anciens exports comptables portaient « GLOBAL » au lieu d'un patient.
+  const getPatientName = (patientId) => (patientId === 'GLOBAL'
+    ? 'Aucun patient en particulier'
+    : patientNames.get(patientId) || `Dossier ${patientId}`);
 
   const filteredLogs = accessLogs.filter(log => {
     const matchSearch = !searchTerm || 
@@ -84,6 +91,11 @@ export default function AuditSecurity() {
         log.justification
       ])
     ]);
+    recordAudit({
+      action: 'EXPORT_JOURNAL_ACCES',
+      target_entity: 'DataAccessLog',
+      details: JSON.stringify({ lignes: filteredLogs.length }),
+    });
   };
 
   // Statistiques
@@ -105,10 +117,10 @@ export default function AuditSecurity() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold">
-            Audit de Sécurité & RGPD
+            Accès aux dossiers
           </h1>
           <p className="text-slate-600 mt-1">
-            Traçabilité complète des accès aux données patients
+            Accès enregistrés par l'application. La liste peut ne pas les contenir tous.
           </p>
         </div>
         <Button onClick={exportLogs} className="gap-2" disabled={filteredLogs.length === 0}>
@@ -117,13 +129,20 @@ export default function AuditSecurity() {
         </Button>
       </div>
 
+      {accessLogs.length === MAX_LOGS && (
+        <p role="status" className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-900">
+          Seuls les {MAX_LOGS} accès les plus récents sont chargés. Pour l'historique complet d'un patient, ouvrez sa
+          fiche administrative, partie « Qui a consulté ce dossier ».
+        </p>
+      )}
+
       {/* Statistiques */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card>
           <CardContent className="pt-5">
             <div className="flex items-center justify-between gap-3">
               <div>
-                <p className="text-sm text-slate-600">Total Accès</p>
+                <p className="text-sm text-slate-600">Accès chargés</p>
                 <p className="text-3xl font-bold">{stats.totalAccess}</p>
               </div>
               <Eye className="w-8 h-8 text-blue-500" />
@@ -147,7 +166,7 @@ export default function AuditSecurity() {
           <CardContent className="pt-5">
             <div className="flex items-center justify-between gap-3">
               <div>
-                <p className="text-sm text-slate-600">Actions Sensibles</p>
+                <p className="text-sm text-slate-600">Exports, impressions, suppressions</p>
                 <p className="text-3xl font-bold">{stats.sensitiveActions}</p>
               </div>
               <AlertTriangle className="w-8 h-8 text-orange-500" />
@@ -204,7 +223,7 @@ export default function AuditSecurity() {
           <CardTitle className="flex items-center justify-between gap-3">
             <span className="flex items-center gap-2">
               <FileText className="w-5 h-5" />
-              Journal d'Accès ({filteredLogs.length})
+              Journal des accès ({filteredLogs.length})
             </span>
           </CardTitle>
         </CardHeader>
@@ -218,7 +237,7 @@ export default function AuditSecurity() {
                 <Button variant="outline" size="sm" className="ml-3" onClick={() => refetch()}>Réessayer</Button>
               </div>
             ) : filteredLogs.length === 0 ? (
-              <p className="text-center py-12 text-slate-500">Aucun log trouvé</p>
+              <p className="text-center py-12 text-slate-500">Aucun accès trouvé</p>
             ) : (
               <div className="space-y-2">
                 {filteredLogs.map((log, idx) => (

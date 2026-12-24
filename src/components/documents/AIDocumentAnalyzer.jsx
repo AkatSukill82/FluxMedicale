@@ -3,38 +3,12 @@ import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import {
-  Sparkles,
-  Loader2,
-  CheckCircle,
-  Brain,
-  Download
-} from 'lucide-react';
+import { Sparkles, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
-
-// Retire du texte les éléments d'identité avant tout envoi à l'IA
-const anonymize = (text, patient) => {
-  let result = text
-    .replace(/\b\d{2}[.\s-]?\d{2}[.\s-]?\d{2}[.\s-]?\d{3}[.\s-]?\d{2}\b/g, '[NISS]')
-    .replace(/[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}/gi, '[EMAIL]');
-  const birth = patient.birthDate ? patient.birthDate.slice(0, 10).split('-') : [];
-  const address = patient.address?.[0];
-  const sensitive = [
-    ...(patient.name || []).flatMap(n => [n.family, ...(n.given || [])]),
-    ...(patient.telecom || []).map(c => c.value),
-    ...(address?.line || []),
-    ...(birth.length === 3 ? [birth.join('-'), `${birth[2]}/${birth[1]}/${birth[0]}`, `${Number(birth[2])}/${Number(birth[1])}/${birth[0]}`] : [])
-  ].filter(value => value && value.trim().length > 1);
-  sensitive
-    .sort((a, b) => b.length - a.length)
-    .forEach(value => {
-      const escaped = value.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      result = result.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, 'giu'), '[PATIENT]');
-    });
-  return result;
-};
+import { AiContentNotice, AiGate, aiMention } from '@/components/ai/AiGate';
+import { askAi, isAiRefusal } from '@/lib/ai';
+import { recordPatientAccess } from '@/lib/auditLog';
 
 // medicaments_actuels est un tableau JSON (MedicationManager) ou un ancien texte
 // libre : concaténer du texte à du JSON rendrait la liste illisible.
@@ -54,324 +28,289 @@ const appendMedications = (current, names) => {
     ...names.map((name, idx) => ({
       id: `med-ia-${Date.now()}-${idx}`,
       name, dosage: '', frequency: '', startDate: '', endDate: '',
-      notes: 'Ajouté depuis une analyse IA — à vérifier',
+      notes: aiMention(),
       archived: false, isCustom: false, interactionCategory: ''
     }))
   ]);
 };
 
-/**
- * AI Document Analyzer
- * Analyzes uploaded medical documents (lab reports, specialist letters)
- * Extracts: diagnoses, medications, test results
- * Creates structured summaries & populates patient fields
- */
+// Les balises d'abord, puis les entités : « Andr&eacute; » doit être reconnu comme un nom à retirer.
+const textOf = (html) => {
+  const parsed = new DOMParser().parseFromString(String(html || '').replace(/<[^>]*>/g, ' '), 'text/html');
+  return parsed.body.textContent.replace(/\s+/g, ' ').trim();
+};
+
+const STATUS_LABELS = { CONFIRME: 'confirmé', SUSPECTE: 'suspecté', ECARTE: 'écarté' };
+const HISTORY_LABELS = {
+  maladie_passee: 'Maladie passée',
+  maladie_chronique: 'Maladie chronique',
+  chirurgie: 'Chirurgie'
+};
+
+const list = (values) => (Array.isArray(values) ? values : []);
+
+const RESPONSE_SCHEMA = {
+  type: 'object',
+  properties: {
+    summary: { type: 'string' },
+    diagnoses: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          condition: { type: 'string' },
+          status: { type: 'string', enum: Object.keys(STATUS_LABELS) }
+        }
+      }
+    },
+    test_results: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          test_name: { type: 'string' },
+          value: { type: 'string' },
+          unit: { type: 'string' },
+          reference_range: { type: 'string' }
+        }
+      }
+    },
+    recommendations: { type: 'array', items: { type: 'string' } },
+    history: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          title: { type: 'string' },
+          type: { type: 'string', enum: Object.keys(HISTORY_LABELS) }
+        }
+      }
+    },
+    allergies: { type: 'array', items: { type: 'string' } },
+    medications: { type: 'array', items: { type: 'string' } }
+  },
+  required: ['summary']
+};
+
+/** Éléments que le médecin peut reprendre dans le dossier. */
+const proposalsOf = (result) => [
+  { key: 'summary', kind: 'summary', label: 'Résumé, gardé avec le document' },
+  ...list(result.history).filter((h) => h?.title).map((h, i) => {
+    const type = HISTORY_LABELS[h.type] ? h.type : 'maladie_passee';
+    return { key: `history-${i}`, kind: 'history', label: `${HISTORY_LABELS[type]} : ${h.title}`, value: { title: h.title, type } };
+  }),
+  ...list(result.allergies).filter(Boolean).map((name, i) => (
+    { key: `allergy-${i}`, kind: 'allergy', label: `Allergie : ${name}`, value: name })),
+  ...list(result.medications).filter(Boolean).map((name, i) => (
+    { key: `medication-${i}`, kind: 'medication', label: `Médicament en cours : ${name}`, value: name }))
+];
+
+/** Relève ce qui est écrit dans un document. Rien n'entre au dossier sans que le médecin l'ait coché. */
 export default function AIDocumentAnalyzer({ document, patient, onAnalysisComplete, onClose }) {
   const queryClient = useQueryClient();
-  const [isApplying, setIsApplying] = useState(false);
-  const [isApplied, setIsApplied] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [analysisResult, setAnalysisResult] = useState(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [result, setResult] = useState(null);
+  const [selected, setSelected] = useState([]);
 
   const analyzeDocument = async () => {
+    const documentText = textOf(document.content_html);
+    // Sans texte, l'IA inventerait un contenu : on refuse l'analyse
+    if (!documentText) {
+      toast.error('Ce document ne contient pas de texte analysable');
+      return;
+    }
     setIsAnalyzing(true);
     try {
-      // Step 1: Extract text from document
-      let documentText = '';
-      
-      if (document.content_html) {
-        // Remove HTML tags
-        documentText = document.content_html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
-      }
+      const answer = await askAi({
+        purpose: 'analyse de document',
+        patient,
+        schema: RESPONSE_SCHEMA,
+        prompt: `Relève, en français, ce qui est écrit dans ce document médical.
 
-      // Sans texte, l'IA inventerait un contenu : on refuse l'analyse
-      if (!documentText) {
-        toast.error('Ce document ne contient pas de texte analysable');
-        return;
-      }
-      documentText = anonymize(documentText, patient);
+Règles :
+- ne reprends que ce qui figure dans le texte, avec les mêmes mots et les mêmes valeurs ;
+- n'ajoute ni diagnostic, ni interprétation, ni dose, ni conseil venant de toi ;
+- laisse une liste vide si le document n'en parle pas.
 
-      // Step 2: AI Analysis
-      const analysisPrompt = `Analyse ce document médical et extrais toutes les informations structurées importantes:
+À remplir :
+- summary : résumé en trois à cinq phrases ;
+- diagnoses : diagnostics cités, avec leur statut selon le texte ;
+- test_results : résultats d'examens cités, avec leur valeur, leur unité et la norme indiquée ;
+- recommendations : suites demandées par l'auteur du document ;
+- history : antécédents du patient cités dans le texte ;
+- allergies : allergies du patient citées dans le texte ;
+- medications : noms des médicaments que le patient prend selon le texte, sans dose.
 
-DOCUMENT: ${anonymize(document.title || '', patient)}
-TYPE: ${document.type}
+Type de document : ${document.type || 'non précisé'}
+Titre : ${document.title || 'sans titre'}
 
-CONTENU:
-${documentText}
-
-CONTEXTE PATIENT:
-
-- Âge: ${patient.birthDate ? Math.floor((new Date() - new Date(patient.birthDate)) / 31557600000) : 'N/A'} ans
-- Antécédents: ${patient.antecedents_medicaux || 'Aucun'}
-- Allergies: ${patient.allergies || 'Aucune'}
-
-Extrais et structure:
-1. DIAGNOSTICS (avec codes ICD-10 si possibles)
-2. MÉDICAMENTS prescrits ou mentionnés (avec posologies)
-3. RÉSULTATS D'EXAMENS (valeurs + unités + normes + interprétation)
-4. RECOMMANDATIONS de suivi
-5. INFORMATIONS IMPORTANTES à ajouter au dossier patient
-6. RÉSUMÉ EXÉCUTIF (3-5 lignes)
-
-Format JSON structuré:`;
-
-      const analysis = await base44.integrations.Core.InvokeLLM({
-        prompt: analysisPrompt,
-        response_json_schema: {
-          type: "object",
-          properties: {
-            diagnoses: {
-              type: "array",
-              items: {
-                type: "object",
-                properties: {
-                  condition: { type: "string" },
-                  icd10_code: { type: "string" },
-                  status: { type: "string", enum: ["CONFIRMED", "SUSPECTED", "RULED_OUT"] },
-                  notes: { type: "string" }
-                }
-              }
-            },
-            medications: {
-              type: "array",
-              items: {
-                type: "object",
-                properties: {
-                  name: { type: "string" },
-                  dosage: { type: "string" },
-                  frequency: { type: "string" },
-                  duration: { type: "string" },
-                  indication: { type: "string" }
-                }
-              }
-            },
-            test_results: {
-              type: "array",
-              items: {
-                type: "object",
-                properties: {
-                  test_name: { type: "string" },
-                  value: { type: "string" },
-                  unit: { type: "string" },
-                  reference_range: { type: "string" },
-                  interpretation: { type: "string", enum: ["NORMAL", "ABNORMAL_HIGH", "ABNORMAL_LOW", "CRITICAL"] },
-                  notes: { type: "string" }
-                }
-              }
-            },
-            recommendations: {
-              type: "array",
-              items: { type: "string" }
-            },
-            key_findings: {
-              type: "array",
-              items: { type: "string" }
-            },
-            executive_summary: {
-              type: "string"
-            },
-            suggested_patient_updates: {
-              type: "object",
-              properties: {
-                add_to_medical_history: { type: "array", items: { type: "string" } },
-                add_to_current_medications: { type: "array", items: { type: "string" } },
-                update_allergies: { type: "array", items: { type: "string" } }
-              }
-            }
-          }
-        }
+Texte :
+${documentText}`
       });
-
-      setAnalysisResult(analysis);
-
-      // Step 3: Update document with AI summary
-      await base44.entities.Document.update(document.id, {
-        ai_analysis: {
-          analyzed_at: new Date().toISOString(),
-          summary: analysis.executive_summary,
-          extracted_data: analysis
-        }
-      });
-
-      toast.success('Analyse IA terminée', {
-        description: `${analysis.diagnoses?.length || 0} diagnostic(s), ${analysis.test_results?.length || 0} résultat(s) extrait(s)`
-      });
-
-      if (onAnalysisComplete) onAnalysisComplete(analysis);
-    } catch {
-      toast.error('Erreur lors de l\'analyse IA du document');
+      if (!answer?.summary?.trim()) throw new Error('réponse vide');
+      setResult(answer);
+    } catch (error) {
+      toast.error(isAiRefusal(error)
+        ? error.message
+        : "L'analyse n'a pas abouti. Rien n'a été ajouté au dossier.");
     } finally {
       setIsAnalyzing(false);
     }
   };
 
-  const applyToPatientRecord = async () => {
-    const suggested = analysisResult.suggested_patient_updates || {};
-    const summary = [
-      suggested.add_to_medical_history?.length > 0 && `Antécédents : ${suggested.add_to_medical_history.join(', ')}`,
-      suggested.add_to_current_medications?.length > 0 && `Médicaments : ${suggested.add_to_current_medications.join(', ')}`,
-      suggested.update_allergies?.length > 0 && `Allergies : ${suggested.update_allergies.join(', ')}`
-    ].filter(Boolean);
-    if (summary.length > 0
-      && !confirm(`Ajouter au dossier ces éléments proposés par l'IA ?\n\n${summary.join('\n')}`)) return;
+  const proposals = result ? proposalsOf(result) : [];
+  const toggle = (key) => setSelected((keys) => (
+    keys.includes(key) ? keys.filter((k) => k !== key) : [...keys, key]));
 
-    setIsApplying(true);
+  const saveSelection = async () => {
+    const chosen = proposals.filter((p) => selected.includes(p.key));
+    const saved = [];
+    setIsSaving(true);
     try {
-      const updates = {};
-
-      // Add diagnoses to medical history
-      if (analysisResult.suggested_patient_updates?.add_to_medical_history?.length > 0) {
-        const newConditions = analysisResult.suggested_patient_updates.add_to_medical_history.join(', ');
-        const existingHistory = patient.antecedents_medicaux || '';
-        updates.antecedents_medicaux = existingHistory 
-          ? `${existingHistory}, ${newConditions}` 
-          : newConditions;
+      for (const item of chosen.filter((p) => p.kind === 'history' || p.kind === 'allergy')) {
+        const isAllergy = item.kind === 'allergy';
+        await base44.entities.MedicalHistory.create({
+          patient_id: patient.id,
+          ...(patient.created_by && { dossier_medecin: patient.created_by }),
+          type: isAllergy ? 'allergie' : item.value.type,
+          title: isAllergy ? item.value : item.value.title,
+          is_active: isAllergy || item.value.type === 'maladie_chronique',
+          notes: aiMention()
+        });
+        saved.push(item.key);
       }
 
-      // Add medications
-      if (analysisResult.suggested_patient_updates?.add_to_current_medications?.length > 0) {
-        updates.medicaments_actuels = appendMedications(
-          patient.medicaments_actuels,
-          analysisResult.suggested_patient_updates.add_to_current_medications
-        );
+      const medications = chosen.filter((p) => p.kind === 'medication');
+      if (medications.length > 0) {
+        // Relu juste avant d'écrire : la liste a pu changer depuis l'ouverture de l'écran.
+        const current = await base44.entities.Patient.get(patient.id);
+        await base44.entities.Patient.update(patient.id, {
+          medicaments_actuels: appendMedications(current.medicaments_actuels, medications.map((p) => p.value))
+        });
+        saved.push(...medications.map((p) => p.key));
       }
 
-      // Update allergies
-      if (analysisResult.suggested_patient_updates?.update_allergies?.length > 0) {
-        const newAllergies = analysisResult.suggested_patient_updates.update_allergies.join(', ');
-        const existingAllergies = patient.allergies || '';
-        updates.allergies = existingAllergies 
-          ? `${existingAllergies}, ${newAllergies}` 
-          : newAllergies;
+      if (chosen.some((p) => p.kind === 'summary')) {
+        await base44.entities.Document.update(document.id, {
+          ai_analysis: {
+            analyzed_at: new Date().toISOString(),
+            summary: `${result.summary.trim()}\n${aiMention()}`
+          }
+        });
+        saved.push('summary');
       }
 
-      if (Object.keys(updates).length > 0) {
-        await base44.entities.Patient.update(patient.id, updates);
-        queryClient.invalidateQueries({ queryKey: ['patient', patient.id] });
-        setIsApplied(true);
-        toast.success('Dossier patient mis à jour');
-      } else {
-        toast.info('Aucune mise à jour du dossier patient nécessaire');
-      }
+      recordPatientAccess({ patientId: patient.id, action: 'UPDATE', resourceType: 'Document', resourceId: document.id });
+      toast.success('Éléments ajoutés au dossier');
+      onAnalysisComplete?.(result);
+      onClose?.();
     } catch (error) {
-      console.error('Error updating patient:', error);
-      toast.error('Erreur lors de la mise à jour du dossier');
+      console.error('Reprise de l\'analyse :', error);
+      toast.error(saved.length > 0
+        ? "Une partie seulement a été ajoutée au dossier. Les éléments restants sont encore cochés."
+        : "Rien n'a été ajouté au dossier. Réessayez.");
+      // Ce qui est déjà enregistré ne doit pas l'être une seconde fois.
+      setSelected((keys) => keys.filter((key) => !saved.includes(key)));
     } finally {
-      setIsApplying(false);
+      queryClient.invalidateQueries({ queryKey: ['patient', patient.id] });
+      queryClient.invalidateQueries({ queryKey: ['medicalHistory', patient.id] });
+      queryClient.invalidateQueries({ queryKey: ['patient-safety', patient.id] });
+      setIsSaving(false);
     }
   };
 
   return (
-    <Card className="border-2 border-purple-200">
+    <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
-          <Brain className="w-5 h-5 text-purple-600" />
-          Analyse IA du Document
+          <Sparkles className="w-6 h-6 text-primary" aria-hidden="true" />
+          Analyse du document par IA
           {onClose && (
-            <Button variant="ghost" size="sm" className="ml-auto" onClick={onClose}>Fermer</Button>
+            <Button variant="ghost" className="ml-auto" onClick={onClose}>Fermer</Button>
           )}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        {!analysisResult && (
-          <p className="text-xs text-muted-foreground">
-            Le texte est transmis à un service d'IA après retrait des nom, NISS et coordonnées du patient.
-            Les résultats doivent être vérifiés par le médecin.
-          </p>
-        )}
-        {!analysisResult && (
-          <Button 
-            onClick={analyzeDocument} 
-            disabled={isAnalyzing}
-            className="w-full bg-purple-600 hover:bg-purple-700"
-          >
-            {isAnalyzing ? (
-              <>
-                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                Analyse en cours...
-              </>
-            ) : (
-              <>
-                <Sparkles className="w-4 h-4 mr-2" />
-                Analyser avec IA
-              </>
-            )}
-          </Button>
-        )}
+        <AiGate>
+          {!result ? (
+            <>
+              <p className="text-sm text-muted-foreground">
+                Le nom, le numéro national et les coordonnées du patient sont retirés du texte avant l&apos;envoi.
+              </p>
+              <Button onClick={analyzeDocument} disabled={isAnalyzing} className="w-full">
+                {isAnalyzing ? <Loader2 className="animate-spin" /> : <Sparkles />}
+                {isAnalyzing ? 'Analyse en cours...' : 'Analyser le texte'}
+              </Button>
+            </>
+          ) : (
+            <div className="space-y-5">
+              <AiContentNotice />
+              <p className="whitespace-pre-line text-sm">{result.summary}</p>
 
-        {analysisResult && (
-          <div className="space-y-4">
-            {/* Executive Summary */}
-            <Alert className="bg-purple-50 border-purple-200">
-              <CheckCircle className="w-4 h-4 text-purple-600" />
-              <AlertDescription className="text-purple-900">
-                <strong>Résumé:</strong> {analysisResult.executive_summary}
-              </AlertDescription>
-            </Alert>
-
-            {/* Diagnoses */}
-            {analysisResult.diagnoses?.length > 0 && (
-              <div>
-                <h5 className="font-semibold text-sm mb-2">Diagnostics extraits:</h5>
+              {list(result.diagnoses).length > 0 && (
                 <div className="space-y-2">
-                  {analysisResult.diagnoses.map((diag, idx) => (
-                    <div key={idx} className="p-2 bg-blue-50 rounded border border-blue-200 text-sm">
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <h5 className="font-semibold text-sm">Diagnostics cités dans le document</h5>
+                  <ul className="space-y-2">
+                    {result.diagnoses.map((diag, idx) => (
+                      <li key={idx} className="flex flex-wrap items-center gap-2 rounded-2xl bg-blue-50 p-3 text-sm">
                         <span className="font-medium">{diag.condition}</span>
-                        {diag.icd10_code && <Badge variant="outline">{diag.icd10_code}</Badge>}
-                        <Badge className={
-                          diag.status === 'CONFIRMED' ? 'bg-green-100 text-green-800' :
-                          diag.status === 'SUSPECTED' ? 'bg-yellow-100 text-yellow-800' :
-                          'bg-gray-100 text-gray-800'
-                        }>{diag.status}</Badge>
-                      </div>
-                      {diag.notes && <p className="text-xs text-muted-foreground mt-1">{diag.notes}</p>}
-                    </div>
-                  ))}
+                        {STATUS_LABELS[diag.status] && <Badge variant="outline">{STATUS_LABELS[diag.status]}</Badge>}
+                      </li>
+                    ))}
+                  </ul>
                 </div>
-              </div>
-            )}
+              )}
 
-            {/* Test Results */}
-            {analysisResult.test_results?.length > 0 && (
-              <div>
-                <h5 className="font-semibold text-sm mb-2">Résultats d'examens:</h5>
-                <div className="space-y-1">
-                  {analysisResult.test_results.map((result, idx) => (
-                    <div key={idx} className="p-2 bg-green-50 rounded border border-green-200 text-xs">
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="font-medium">{result.test_name}</span>
-                        <Badge className={
-                          result.interpretation === 'NORMAL' ? 'bg-green-500 text-white' :
-                          result.interpretation === 'CRITICAL' ? 'bg-red-500 text-white' :
-                          'bg-orange-500 text-white'
-                        }>{result.interpretation}</Badge>
-                      </div>
-                      <p className="mt-1">
-                        {result.value} {result.unit} 
-                        {result.reference_range && ` (Norme: ${result.reference_range})`}
-                      </p>
-                    </div>
-                  ))}
+              {list(result.test_results).length > 0 && (
+                <div className="space-y-2">
+                  <h5 className="font-semibold text-sm">Résultats cités dans le document</h5>
+                  <ul className="space-y-2">
+                    {result.test_results.map((test, idx) => (
+                      <li key={idx} className="rounded-2xl bg-green-50 p-3 text-sm">
+                        <span className="font-medium">{test.test_name}</span> : {test.value} {test.unit}
+                        {test.reference_range && ` (norme indiquée : ${test.reference_range})`}
+                      </li>
+                    ))}
+                  </ul>
                 </div>
-              </div>
-            )}
+              )}
 
-            {/* Actions */}
-            <div className="flex gap-2">
-              <Button 
-                onClick={applyToPatientRecord}
-                variant="outline"
-                className="flex-1"
-                disabled={isApplying || isApplied}
-              >
-                <Download className="w-4 h-4 mr-2" />
-                {isApplied ? 'Intégré au dossier' : 'Intégrer au dossier patient'}
+              {list(result.recommendations).length > 0 && (
+                <div className="space-y-2">
+                  <h5 className="font-semibold text-sm">Suites demandées dans le document</h5>
+                  <ul className="list-disc space-y-1 pl-5 text-sm">
+                    {result.recommendations.map((text, idx) => <li key={idx}>{text}</li>)}
+                  </ul>
+                </div>
+              )}
+
+              <fieldset className="space-y-1">
+                <legend className="mb-1 font-semibold text-sm">À reprendre dans le dossier</legend>
+                <p className="text-sm text-muted-foreground">
+                  Comparez avec le document avant de cocher. Rien n&apos;est ajouté sans votre accord.
+                </p>
+                {proposals.map((item) => (
+                  <label key={item.key} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-2xl px-2 text-sm hover:bg-accent">
+                    <input
+                      type="checkbox"
+                      className="h-5 w-5 shrink-0"
+                      checked={selected.includes(item.key)}
+                      onChange={() => toggle(item.key)}
+                      disabled={isSaving}
+                    />
+                    {item.label}
+                  </label>
+                ))}
+              </fieldset>
+
+              <Button onClick={saveSelection} disabled={selected.length === 0 || isSaving} className="w-full">
+                {isSaving && <Loader2 className="animate-spin" />}
+                Ajouter la sélection au dossier
               </Button>
             </div>
-          </div>
-        )}
+          )}
+        </AiGate>
       </CardContent>
     </Card>
   );

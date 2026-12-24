@@ -7,11 +7,11 @@ import {
   ChevronDown,
   ChevronUp,
   Pill,
-  ShieldCheck,
   ShieldAlert,
   HeartPulse
 } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { LimitedListNotice } from '../clinical/DrugInteractionChecker';
 import { checkPrescriptionSafety, getDrugName, toDrugList } from './drugSafety';
 
 const SEVERITY_CONFIG = {
@@ -34,7 +34,6 @@ export default function RealTimeInteractionAlert({ prescribedDrugs = [], patient
   const [expanded, setExpanded] = useState(true);
 
   const drugNames = useMemo(() => toDrugList(prescribedDrugs).map(getDrugName), [prescribedDrugs]);
-  const currentMedNames = useMemo(() => toDrugList(patientCurrentMeds).map(getDrugName), [patientCurrentMeds]);
   const { interactions, allergyAlerts, duplicates, unknownDrugs } = useMemo(
     () => checkPrescriptionSafety({
       prescribed: prescribedDrugs,
@@ -66,15 +65,7 @@ export default function RealTimeInteractionAlert({ prescribedDrugs = [], patient
   // Pas d'alerte
   if (totalAlerts === 0) {
     if (limits) return limits;
-    return (
-      <div className="flex items-start gap-2 px-3 py-2 rounded-lg bg-green-50 border border-green-200 text-green-700 text-sm" role="status">
-        <ShieldCheck className="w-4 h-4 mt-0.5 shrink-0" />
-        <span>
-          Aucune interaction trouvée dans la base interne{currentMedNames.length > 0 ? ` (incl. ${currentMedNames.length} traitement${currentMedNames.length > 1 ? 's' : ''} en cours)` : ''}
-          <span className="block text-xs text-green-800">Base limitée aux interactions courantes : elle ne remplace pas la consultation du RCP.</span>
-        </span>
-      </div>
-    );
+    return <LimitedListNotice />;
   }
 
   const borderClass = hasCritical ? 'border-red-500' : hasHigh ? 'border-orange-400' : 'border-yellow-400';

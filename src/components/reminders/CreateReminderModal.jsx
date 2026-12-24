@@ -43,6 +43,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { emailRefusal } from '@/lib/patientEmail';
 import { format, isValid } from 'date-fns';
 import { getPatientDisplayName } from '../agenda/agendaUtils';
 
@@ -196,13 +197,14 @@ export default function CreateReminderModal({ isOpen, onClose, onSuccess, presel
           {/* Info contact patient */}
           {selectedPatient && (
             <div className="p-3 bg-slate-50 rounded-lg text-sm">
-              {getPatientContact(selectedPatient).email ? (
+              {getPatientContact(selectedPatient).email && (
                 <p className="flex items-center gap-2">
                   <Mail className="w-4 h-4 text-blue-600" />
                   {getPatientContact(selectedPatient).email}
                 </p>
-              ) : (
-                <p className="text-orange-600">Pas d'email renseigné : ce rappel ne pourra pas être envoyé.</p>
+              )}
+              {emailRefusal(selectedPatient) && (
+                <p className="text-amber-800">{emailRefusal(selectedPatient)} Ce rappel ne pourra pas partir par e-mail.</p>
               )}
               {getPatientContact(selectedPatient).phone && (
                 <p className="flex items-center gap-2 mt-1">
@@ -247,10 +249,17 @@ export default function CreateReminderModal({ isOpen, onClose, onSuccess, presel
           </div>
 
           {formData.canal !== 'email' && (
-            <p className="text-xs text-orange-600">
-              Aucun service SMS n'est configuré : seul l'email pourra être envoyé.
+            <p className="text-sm text-amber-800">
+              Aucun service SMS n'est configuré : seul l'e-mail pourra être envoyé.
             </p>
           )}
+
+          <p className="rounded-2xl bg-blue-50 p-4 text-sm text-blue-900">
+            {formData.type === 'rdv'
+              ? "L'e-mail donnera la date et l'heure du prochain rendez-vous du patient dans l'agenda, sans le motif."
+              : "L'e-mail invitera le patient à appeler le cabinet, sans dire pourquoi."}
+            {' '}Le titre et la note ci-dessous restent au cabinet.
+          </p>
 
           {/* Date et heure */}
           <div className="space-y-2">
@@ -272,13 +281,13 @@ export default function CreateReminderModal({ isOpen, onClose, onSuccess, presel
             />
           </div>
 
-          {/* Message */}
+          {/* Note interne : elle ne part pas avec l'e-mail */}
           <div className="space-y-2">
-            <Label>Message</Label>
+            <Label>Note interne</Label>
             <Textarea
               value={formData.message}
               onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-              placeholder="Contenu du message..."
+
               rows={3}
             />
           </div>

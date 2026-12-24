@@ -46,7 +46,7 @@ const PAYMENT_METHODS = [
   { value: 'CASH', label: 'Espèces' },
   { value: 'CARD', label: 'Carte bancaire' },
   { value: 'BANK', label: 'Virement' },
-  { value: 'PAYCONIQ', label: 'Payconiq' },
+  { value: 'PAYCONIQ', label: 'Code QR' },
   { value: 'DOMICILIATION', label: 'Domiciliation' },
   { value: 'PAPER', label: 'Papier' },
 ];

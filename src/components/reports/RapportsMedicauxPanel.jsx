@@ -30,6 +30,7 @@ import {
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { parseLocalDate } from "@/components/agenda/agendaUtils";
+import { recordPatientAccess } from "@/lib/auditLog";
 
 import MedicalReportForm from "@/components/reports/MedicalReportForm";
 import MedicalReportViewer from "@/components/reports/MedicalReportViewer";
@@ -93,12 +94,18 @@ export default function RapportsMedicaux() {
     setShowForm(true);
   };
 
+  const tracerLecture = (report) => recordPatientAccess({
+    patientId: report.patient_id, action: "VIEW", resourceType: "MedicalReport", resourceId: report.id,
+  });
+
   const handleView = (report) => {
     setViewingReport(report);
+    tracerLecture(report);
   };
 
   const handleGeneratePDF = (report) => {
     setGeneratingPDF(report);
+    tracerLecture(report);
   };
 
   const handleFormClose = () => {

@@ -1,5 +1,4 @@
 import React, { useState, useRef } from 'react';
-import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -13,17 +12,35 @@ import {
   Image as ImageIcon,
   X,
   Loader2,
-  ZoomIn,
   Trash2,
-  Wand2
+  Sparkles
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { AiContentNotice, aiMention } from '@/components/ai/AiGate';
+import { askAiAboutFile, isAiRefusal } from '@/lib/ai';
+import { recordPatientAccess } from '@/lib/auditLog';
+import { useCabinetFeatures } from '@/lib/cabinetFeatures';
+import { fileUrlOf, uploadPrivateFile } from '@/lib/privateFiles';
+import PrivateImage from '../documents/PrivateImage';
+import { fileOf } from '../documents/fileAddress';
 
-export default function ImageAttachments({ images = [], onChange, patientId }) {
-  const [isUploading, setIsUploading] = useState(false);
-  const [previewImage, setPreviewImage] = useState(null);
+/**
+ * Photos de la consultation. `images` : tableau de
+ * { id, url, name, type, size, uploaded_at, description, body_location }.
+ * `url` est l'identifiant privé du fichier (ou une adresse https pour une ancienne
+ * photo) : il se lit avec fileOf(url), jamais directement dans une balise.
+ *
+ * `onChange` reçoit une fonction, comme un setState : une légende écrite pendant l'envoi
+ * d'une photo était sinon effacée à son arrivée. `isUploading` est tenu par le parent, qui
+ * n'enregistre pas la consultation avant la fin de l'envoi.
+ */
+export default function ImageAttachments({ images = [], onChange, isUploading, onUploadingChange, patient }) {
+  const [previewId, setPreviewId] = useState(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [analysisResult, setAnalysisResult] = useState(null);
+  const [proposal, setProposal] = useState(null); // { imageId, text }
+  const { features } = useCabinetFeatures();
+  const patientId = patient?.id;
+  const previewImage = images.find(img => img.id === previewId);
   const fileInputRef = useRef(null);
   const cameraInputRef = useRef(null);
 
@@ -33,7 +50,7 @@ export default function ImageAttachments({ images = [], onChange, patientId }) {
     input.value = '';
     if (files.length === 0) return;
     
-    setIsUploading(true);
+    onUploadingChange(true);
     const newImages = [];
 
     try {
@@ -43,17 +60,14 @@ export default function ImageAttachments({ images = [], onChange, patientId }) {
           continue;
         }
 
-        // Limiter la taille (10MB)
         if (file.size > 10 * 1024 * 1024) {
-          toast.error(`${file.name} est trop volumineux (max 10MB)`);
+          toast.error(`${file.name} est trop volumineux (10 Mo au plus)`);
           continue;
         }
 
-        const { file_url } = await base44.integrations.Core.UploadFile({ file });
-        
         newImages.push({
           id: `img-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-          url: file_url,
+          url: await uploadPrivateFile(file),
           name: file.name,
           type: file.type,
           size: file.size,
@@ -62,70 +76,50 @@ export default function ImageAttachments({ images = [], onChange, patientId }) {
           body_location: ''
         });
       }
-
-      if (newImages.length > 0) {
-        onChange([...images, ...newImages]);
-        toast.success(`${newImages.length} image(s) ajoutée(s)`);
-      }
     } catch (error) {
-      console.error('Erreur upload:', error);
-      toast.error('Erreur lors de l\'upload');
+      console.error('Ajout des photos :', error);
+      toast.error("Une photo n'a pas été ajoutée. Réessayez.");
     } finally {
-      setIsUploading(false);
+      // Les photos déjà déposées avant une erreur sont gardées
+      if (newImages.length > 0) onChange((current) => [...current, ...newImages]);
+      onUploadingChange(false);
     }
   };
 
   const handleRemoveImage = (imageId) => {
-    onChange(images.filter(img => img.id !== imageId));
-    if (previewImage?.id === imageId) {
-      setPreviewImage(null);
-    }
+    onChange((current) => current.filter(img => img.id !== imageId));
   };
 
   const handleUpdateImage = (imageId, updates) => {
-    onChange(images.map(img => 
+    onChange((current) => current.map(img => 
       img.id === imageId ? { ...img, ...updates } : img
     ));
   };
 
-  const analyzeImage = async (image) => {
+  const openPreview = (image) => {
+    setPreviewId(image.id);
+    recordPatientAccess({ patientId, action: 'VIEW', resourceType: 'ConsultationPhoto' });
+  };
+
+  const describeImage = async (image) => {
     setIsAnalyzing(true);
-    setAnalysisResult(null);
-
+    setProposal(null);
     try {
-      const result = await base44.integrations.Core.InvokeLLM({
-        prompt: `Analyse cette image médicale de manière professionnelle:
-        1. Décris ce que tu observes (couleur, forme, taille estimée, texture)
-        2. Localisation probable sur le corps si visible
-        3. Caractéristiques cliniques pertinentes
-        4. Suggestions d'orientation diagnostique (sans diagnostic formel)
-        
-        Sois concis et factuel. C'est une aide pour le médecin, pas un diagnostic.`,
-        file_urls: [image.url],
-        response_json_schema: {
-          type: 'object',
-          properties: {
-            description: { type: 'string', description: 'Description objective' },
-            location: { type: 'string', description: 'Localisation anatomique' },
-            clinical_features: { type: 'array', items: { type: 'string' } },
-            differential_suggestions: { type: 'array', items: { type: 'string' } },
-            recommendations: { type: 'string' }
-          }
-        }
+      const answer = await askAiAboutFile({
+        purpose: 'description de photo',
+        patient,
+        fileUrls: [await fileUrlOf(fileOf(image.url))],
+        prompt: `Décris en français, en deux ou trois phrases, ce qui est visible sur cette photo médicale : couleur, forme, aspect, zone du corps si elle est reconnaissable.
+Ne donne aucun diagnostic, aucune hypothèse, aucun conseil et aucune mesure. Si la photo est floue ou illisible, dis-le.`,
+        schema: { type: 'object', properties: { description: { type: 'string' } }, required: ['description'] }
       });
-
-      setAnalysisResult(result);
-      
-      // Mettre à jour l'image avec la description IA
-      if (result.description) {
-        handleUpdateImage(image.id, {
-          ai_analysis: result,
-          description: result.description
-        });
-      }
+      const text = answer?.description?.trim();
+      if (!text) throw new Error('réponse vide');
+      setProposal({ imageId: image.id, text });
     } catch (error) {
-      console.error('Erreur analyse:', error);
-      toast.error('Erreur lors de l\'analyse IA');
+      toast.error(isAiRefusal(error)
+        ? error.message
+        : "L'IA n'a pas pu décrire la photo. Rien n'a été rempli.");
     } finally {
       setIsAnalyzing(false);
     }
@@ -136,7 +130,7 @@ export default function ImageAttachments({ images = [], onChange, patientId }) {
       {/* Zone d'upload */}
       <Card className="border-dashed border-2 hover:border-blue-300 transition-colors">
         <CardContent className="p-4">
-          <div className="flex items-center justify-center gap-4">
+          <div className="flex flex-wrap items-center justify-center gap-3">
             {/* Upload fichier */}
             <input
               ref={fileInputRef}
@@ -178,11 +172,11 @@ export default function ImageAttachments({ images = [], onChange, patientId }) {
             {isUploading && (
               <Badge variant="secondary" className="gap-1">
                 <Loader2 className="w-3 h-3 animate-spin" />
-                Upload...
+                Ajout en cours
               </Badge>
             )}
           </div>
-          <p className="text-xs text-center text-muted-foreground mt-2">
+          <p className="text-sm text-center text-muted-foreground mt-2">
             Importez des images ou prenez une photo (dermatologie, plaies, etc.)
           </p>
         </CardContent>
@@ -192,44 +186,31 @@ export default function ImageAttachments({ images = [], onChange, patientId }) {
       {images.length > 0 && (
         <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
           {images.map(image => (
-            <Card key={image.id} className="overflow-hidden group relative">
-              <div 
-                className="aspect-square bg-slate-100 cursor-pointer relative"
-                onClick={() => setPreviewImage(image)}
+            <Card key={image.id} className="overflow-hidden relative">
+              <button
+                type="button"
+                className="block w-full aspect-square bg-slate-100"
+                onClick={() => openPreview(image)}
+                aria-label={`Agrandir ${image.name}`}
               >
-                <img
-                  src={image.url}
-                  alt={image.name}
-                  className="w-full h-full object-cover"
-                />
-                <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-all flex items-center justify-center">
-                  <ZoomIn className="w-8 h-8 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
-                </div>
-                {image.ai_analysis && (
-                  <Badge className="absolute top-2 left-2 bg-purple-600">
-                    <Wand2 className="w-3 h-3 mr-1" />
-                    IA
-                  </Badge>
-                )}
-              </div>
+                <PrivateImage file={fileOf(image.url)} alt={image.name} className="w-full h-full object-cover" />
+              </button>
               <CardContent className="p-2">
                 <Input
                   placeholder="Description..."
+                  aria-label={`Description de ${image.name}`}
                   value={image.description || ''}
                   onChange={(e) => handleUpdateImage(image.id, { description: e.target.value })}
-                  className="text-xs h-7"
                 />
               </CardContent>
               <Button
                 variant="destructive"
                 size="icon"
-                className="h-10 w-10 absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleRemoveImage(image.id);
-                }}
+                className="absolute top-2 right-2"
+                aria-label={`Retirer ${image.name}`}
+                onClick={() => handleRemoveImage(image.id)}
               >
-                <X className="w-3 h-3" />
+                <X />
               </Button>
             </Card>
           ))}
@@ -238,8 +219,8 @@ export default function ImageAttachments({ images = [], onChange, patientId }) {
 
       {/* Modal de prévisualisation */}
       {previewImage && (
-        <Dialog open={!!previewImage} onOpenChange={() => setPreviewImage(null)}>
-          <DialogContent className="max-w-3xl">
+        <Dialog open onOpenChange={() => setPreviewId(null)}>
+          <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
                 <ImageIcon className="w-5 h-5" />
@@ -248,18 +229,17 @@ export default function ImageAttachments({ images = [], onChange, patientId }) {
             </DialogHeader>
 
             <div className="space-y-4">
-              <div className="relative bg-black rounded-lg overflow-hidden">
-                <img
-                  src={previewImage.url}
-                  alt={previewImage.name}
-                  className="w-full max-h-[50vh] object-contain"
-                />
-              </div>
+              <PrivateImage
+                file={fileOf(previewImage.url)}
+                alt={previewImage.name}
+                className="w-full min-h-48 max-h-[50vh] rounded-2xl bg-slate-100 object-contain"
+              />
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid sm:grid-cols-2 gap-4">
                 <div>
-                  <Label>Description</Label>
+                  <Label htmlFor="photo-description">Description</Label>
                   <Textarea
+                    id="photo-description"
                     value={previewImage.description || ''}
                     onChange={(e) => handleUpdateImage(previewImage.id, { description: e.target.value })}
                     placeholder="Décrivez la lésion, plaie, etc."
@@ -267,8 +247,9 @@ export default function ImageAttachments({ images = [], onChange, patientId }) {
                   />
                 </div>
                 <div>
-                  <Label>Localisation</Label>
+                  <Label htmlFor="photo-localisation">Localisation</Label>
                   <Input
+                    id="photo-localisation"
                     value={previewImage.body_location || ''}
                     onChange={(e) => handleUpdateImage(previewImage.id, { body_location: e.target.value })}
                     placeholder="Ex: Avant-bras droit, face dorsale"
@@ -276,75 +257,45 @@ export default function ImageAttachments({ images = [], onChange, patientId }) {
                 </div>
               </div>
 
-              {/* Analyse IA */}
-              <div className="flex items-center gap-2">
-                <Button
-                  onClick={() => analyzeImage(previewImage)}
-                  disabled={isAnalyzing}
-                  variant="outline"
-                  className="gap-2"
-                >
-                  {isAnalyzing ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <Wand2 className="w-4 h-4" />
-                  )}
-                  Analyse IA
-                </Button>
-                <p className="text-xs text-muted-foreground">
-                  Obtenir une description assistée par IA
-                </p>
-              </div>
-
-              {analysisResult && (
-                <Card className="bg-purple-50 border-purple-200">
-                  <CardContent className="p-4 space-y-2">
-                    <p className="text-sm font-medium text-purple-900">Analyse IA</p>
-                    <p className="text-sm">{analysisResult.description}</p>
-                    {analysisResult.location && (
-                      <p className="text-sm">
-                        <strong>Localisation:</strong> {analysisResult.location}
-                      </p>
-                    )}
-                    {analysisResult.clinical_features?.length > 0 && (
-                      <div>
-                        <p className="text-sm font-medium">Caractéristiques:</p>
-                        <ul className="text-sm list-disc ml-4">
-                          {analysisResult.clinical_features.map((f, i) => (
-                            <li key={i}>{f}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                    {analysisResult.differential_suggestions?.length > 0 && (
-                      <div>
-                        <p className="text-sm font-medium">Pistes diagnostiques:</p>
-                        <div className="flex flex-wrap gap-1 mt-1">
-                          {analysisResult.differential_suggestions.map((s, i) => (
-                            <Badge key={i} variant="outline">{s}</Badge>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                    <p className="text-xs text-purple-700 italic mt-2">
-                      Aide au diagnostic uniquement. Validation clinique requise.
-                    </p>
-                  </CardContent>
-                </Card>
+              {features.ai_media_enabled && (
+                <div className="space-y-2">
+                  <Button onClick={() => describeImage(previewImage)} disabled={isAnalyzing} variant="outline">
+                    {isAnalyzing ? <Loader2 className="animate-spin" /> : <Sparkles />}
+                    Proposer une description par IA
+                  </Button>
+                  <p className="text-sm text-muted-foreground">
+                    La photo part telle quelle chez le fournisseur d&apos;IA.
+                  </p>
+                </div>
               )}
 
-              <div className="flex justify-between">
-                <Button
-                  variant="destructive"
-                  onClick={() => {
-                    handleRemoveImage(previewImage.id);
-                    setPreviewImage(null);
-                  }}
-                >
-                  <Trash2 className="w-4 h-4 mr-2" />
-                  Supprimer
+              {proposal?.imageId === previewImage.id && (
+                <div className="space-y-3">
+                  <AiContentNotice />
+                  <p className="whitespace-pre-line text-sm">{proposal.text}</p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        handleUpdateImage(previewImage.id, {
+                          description: [previewImage.description, proposal.text, aiMention()].filter(Boolean).join('\n')
+                        });
+                        setProposal(null);
+                      }}
+                    >
+                      Reprendre cette description
+                    </Button>
+                    <Button variant="ghost" onClick={() => setProposal(null)}>Ne pas reprendre</Button>
+                  </div>
+                </div>
+              )}
+
+              <div className="flex flex-wrap justify-between gap-3">
+                <Button variant="outline" onClick={() => handleRemoveImage(previewImage.id)}>
+                  <Trash2 />
+                  Retirer
                 </Button>
-                <Button onClick={() => setPreviewImage(null)}>
+                <Button onClick={() => setPreviewId(null)}>
                   Fermer
                 </Button>
               </div>

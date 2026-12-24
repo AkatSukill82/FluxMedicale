@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { fileOf, openPatientFile } from '../../documents/fileAddress';
 import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -23,9 +24,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { formatCents } from '@/lib/money';
 
 // Les montants des factures sont stockés en centimes
-const formatEuros = (cents) => `${((cents || 0) / 100).toFixed(2)}€`;
+const formatEuros = (cents) => `${formatCents(cents)}`;
 
 const STATUS_CONFIG = {
   DRAFT: { key: 'billing.draft', color: 'bg-slate-100 text-slate-800' },
@@ -101,7 +103,7 @@ export default function FacturationTab({ patient, onNewBilling }) {
       BANK: t('billing.transfer'),
       PAPER: t('billing.paper'),
       DOMICILIATION: 'Domiciliation',
-      PAYCONIQ: 'Payconiq'
+      PAYCONIQ: 'Code QR'
     };
     return labels[method] || method || '—';
   };
@@ -279,9 +281,9 @@ export default function FacturationTab({ patient, onNewBilling }) {
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => window.open(invoice.receipt_pdf_url, '_blank', 'noopener')}
-                            title="Télécharger le reçu"
-                            aria-label="Télécharger le reçu"
+                            onClick={() => openPatientFile(fileOf(invoice.receipt_pdf_url), { patientId: patient.id, resourceType: 'Invoice', resourceId: invoice.id })}
+                            title="Ouvrir le reçu"
+                            aria-label="Ouvrir le reçu"
                           >
                             <Download className="w-4 h-4" />
                           </Button>

@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
-import { base44 } from '@/api/base44Client';
-import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query';
+import React, { useEffect, useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogFooter,
@@ -11,200 +11,67 @@ import {
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import {
-  Shield,
-  CreditCard,
-  Edit,
-  Loader2,
-  CheckCircle
-} from 'lucide-react';
+import { Loader2, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
-import { addYears, format } from 'date-fns';
-import { recordAudit } from '@/lib/auditLog';
+import { setConsent } from '../gdpr/patientConsents';
 import { handleError } from '../utils/ErrorHandler';
 import { getPatientDisplayName } from '../agenda/agendaUtils';
 
+/** Accord du patient pour le partage de son dossier par les réseaux de santé. */
 export default function ConsentModal({ patient, isOpen, onClose, onSuccess }) {
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState('manual');
-  const [manualConsents, setManualConsents] = useState({
-    data_processing: false,
-    data_sharing: false,
-    hub_access: false
-  });
+  const [agreed, setAgreed] = useState(false);
 
-  // Reset state when modal opens
-  React.useEffect(() => {
-    if (isOpen) {
-      setActiveTab('manual');
-      setManualConsents({
-        data_processing: false,
-        data_sharing: false,
-        hub_access: false
-      });
-    }
+  useEffect(() => {
+    if (isOpen) setAgreed(false);
   }, [isOpen]);
 
-  const { data: currentUser } = useQuery({
-    queryKey: ['currentUser'],
-    queryFn: () => base44.auth.me()
-  });
-
-  const patientName = getPatientDisplayName(patient) || 'Patient';
-
-  const createConsentMutation = useMutation({
-    mutationFn: async () => {
-      // Créer le consentement avec validité de 3 ans
-      const expiryDate = addYears(new Date(), 3);
-      
-      await base44.entities.Patient.update(patient.id, {
-        gdpr_consent: {
-          ...patient.gdpr_consent,
-          has_consented: true,
-          consent_date: new Date().toISOString(),
-          consent_version: '2.0',
-          data_processing_consent: true,
-          data_sharing_consent: true,
-          // Absent du schéma Patient à ce jour, mais exigé par HubStatusCard
-          expires_at: expiryDate.toISOString(),
-          revoked: false
-        }
-      });
-
-      // Log audit
-      await recordAudit({
-        user_email: currentUser?.email,
-        action: 'CREATE_CONSENT',
-        target_entity: 'Patient',
-        target_id: patient.id,
-        details: `Consentement encodé manuellement (traitement, partage, accès aux réseaux de santé) - À renouveler le ${format(expiryDate, 'dd/MM/yyyy')}`,
-        timestamp: new Date().toISOString()
-      });
-    },
-    onSuccess: () => {
-      // Invalider toutes les queries liées au patient pour forcer le rafraîchissement
+  const save = useMutation({
+    mutationFn: () => setConsent({ patient, key: 'hub_access_consent', granted: true }),
+    onSuccess: (logged) => {
       queryClient.invalidateQueries({ queryKey: ['patient', patient.id] });
       queryClient.invalidateQueries({ queryKey: ['patientHubStatus', patient.id] });
       queryClient.invalidateQueries({ queryKey: ['allPatients'] });
-      toast.success('Consentement enregistré dans le dossier');
+      toast.success('Accord enregistré dans le dossier');
+      if (!logged) toast.warning("Ce choix n'a pas pu être inscrit au journal");
       onClose();
       // Appeler onSuccess après la fermeture pour que le parent puisse refetch
       setTimeout(() => onSuccess?.(), 100);
     },
-    onError: (error) => handleError(error, 'Enregistrement du consentement')
+    onError: (error) => handleError(error, "Enregistrement de l'accord")
   });
-
-  const handleManualCreate = () => {
-    if (!manualConsents.data_processing || !manualConsents.data_sharing || !manualConsents.hub_access) {
-      toast.error('Veuillez cocher tous les consentements');
-      return;
-    }
-    createConsentMutation.mutate();
-  };
-
-  const allChecked = manualConsents.data_processing && manualConsents.data_sharing && manualConsents.hub_access;
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Shield className="w-5 h-5 text-green-600" />
-            Enregistrer le consentement
+            <ShieldCheck className="h-6 w-6 text-green-600" />
+            Partage par les réseaux de santé
           </DialogTitle>
+          <DialogDescription>
+            Demandez son accord à {getPatientDisplayName(patient) || 'ce patient'}. Un refus ne change rien à ses soins.
+          </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
-          <Alert className="bg-green-50 border-green-200">
-            <Shield className="w-4 h-4 text-green-600" />
-            <AlertDescription className="text-green-900 text-sm">
-              Le consentement de <strong>{patientName}</strong> est enregistré dans le dossier local, sans transmission à la plateforme eHealth. Il est à renouveler après <strong>3 ans</strong>.
-            </AlertDescription>
-          </Alert>
-
-          <Tabs value={activeTab} onValueChange={setActiveTab}>
-            <TabsList>
-              <TabsTrigger value="eid" className="flex-1 gap-2">
-                <CreditCard className="w-4 h-4" />
-                Carte eID
-              </TabsTrigger>
-              <TabsTrigger value="manual" className="flex-1 gap-2">
-                <Edit className="w-4 h-4" />
-                Manuel
-              </TabsTrigger>
-            </TabsList>
-
-            <TabsContent value="eid">
-              <div className="text-center py-6">
-                <CreditCard className="w-16 h-16 mx-auto mb-4 text-green-600" />
-                <p className="text-sm text-muted-foreground mb-4">
-                  L'enregistrement du consentement par lecture de la carte eID du <strong>patient</strong> n'est pas encore disponible. Utilisez l'encodage manuel.
-                </p>
-                <Button disabled title="Bientôt disponible" className="w-full bg-green-600 hover:bg-green-700">
-                  <CreditCard className="w-4 h-4 mr-2" />
-                  Lire la carte eID du patient
-                </Button>
-              </div>
-            </TabsContent>
-
-            <TabsContent value="manual" className="mt-4 space-y-4">
-              <div className="p-4 bg-slate-50 rounded-lg space-y-3">
-                <p className="text-sm font-medium mb-2">Le patient consent à :</p>
-                
-                <div className="flex items-start gap-3">
-                  <Checkbox
-                    id="data_processing"
-                    checked={manualConsents.data_processing}
-                    onCheckedChange={(c) => setManualConsents({ ...manualConsents, data_processing: c })}
-                  />
-                  <Label htmlFor="data_processing" className="text-sm leading-tight cursor-pointer">
-                    Le traitement de ses données médicales dans le cadre de sa prise en charge
-                  </Label>
-                </div>
-
-                <div className="flex items-start gap-3">
-                  <Checkbox
-                    id="data_sharing"
-                    checked={manualConsents.data_sharing}
-                    onCheckedChange={(c) => setManualConsents({ ...manualConsents, data_sharing: c })}
-                  />
-                  <Label htmlFor="data_sharing" className="text-sm leading-tight cursor-pointer">
-                    Le partage de ses données avec les professionnels de santé impliqués
-                  </Label>
-                </div>
-
-                <div className="flex items-start gap-3">
-                  <Checkbox
-                    id="hub_access"
-                    checked={manualConsents.hub_access}
-                    onCheckedChange={(c) => setManualConsents({ ...manualConsents, hub_access: c })}
-                  />
-                  <Label htmlFor="hub_access" className="text-sm leading-tight cursor-pointer">
-                    L'accès aux données via les réseaux de santé (RSW, Vitalink, CoZo)
-                  </Label>
-                </div>
-              </div>
-
-              <Button 
-                onClick={handleManualCreate} 
-                disabled={createConsentMutation.isPending || !allChecked}
-                className="w-full bg-green-600 hover:bg-green-700"
-              >
-                {createConsentMutation.isPending ? (
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                ) : (
-                  <CheckCircle className="w-4 h-4 mr-2" />
-                )}
-                Confirmer le consentement
-              </Button>
-            </TabsContent>
-          </Tabs>
+          <Label htmlFor="hub-access" className="flex min-h-11 cursor-pointer items-start gap-3 rounded-2xl bg-muted p-4 leading-snug">
+            <Checkbox id="hub-access" checked={agreed} onCheckedChange={(checked) => setAgreed(checked === true)} />
+            Le patient accepte que son dossier soit échangé avec ses autres soignants par les réseaux de santé
+            (RSW, Vitalink, CoZo, Abrumet).
+          </Label>
+          <p className="text-sm text-muted-foreground">
+            L'accord reste dans le dossier de FluxMed : il n'est pas transmis à la plateforme eHealth. Il se retire à
+            tout moment dans la fiche administrative du patient, partie Consentements.
+          </p>
         </div>
 
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Annuler</Button>
+          <Button onClick={() => save.mutate()} disabled={!agreed || save.isPending}>
+            {save.isPending && <Loader2 className="animate-spin" />}
+            Enregistrer l'accord
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

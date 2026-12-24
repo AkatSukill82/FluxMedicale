@@ -142,8 +142,9 @@ export default function AutoReminderScanner({ isOpen, onClose, onSuccess }) {
           patient_name: getPatientName(patient),
           type: 'rdv',
           canal: contact.email ? 'email' : 'sms',
-          titre: `Rappel : RDV le ${format(rdvDate, 'dd/MM/yyyy à HH:mm', { locale: fr })}`,
-          message: `Bonjour ${getPatientName(patient)},\n\nNous vous rappelons votre rendez-vous prévu le ${format(rdvDate, 'EEEE d MMMM yyyy à HH:mm', { locale: fr })}.\n\nType : ${rdv.type_consultation || 'Consultation'}${rdv.motif ? `\nMotif : ${rdv.motif}` : ''}\n\nCordialement,\nVotre cabinet médical`,
+          titre: `Rappel : RDV le ${format(rdvDate, "dd/MM/yyyy 'à' HH:mm", { locale: fr })}`,
+          // Note interne : l'e-mail envoyé ne reprend ni le titre ni cette note.
+          message: `Rendez-vous du ${format(rdvDate, "EEEE d MMMM yyyy 'à' HH:mm", { locale: fr })}`,
           date_rappel: reminderDate.toISOString(),
           related_entity_type: 'RendezVous',
           related_entity_id: rdv.id,
@@ -189,7 +190,7 @@ export default function AutoReminderScanner({ isOpen, onClose, onSuccess }) {
             type: 'prescription',
             canal: contact.email ? 'email' : 'sms',
             titre,
-            message: `Bonjour ${getPatientName(patient)},\n\nVotre traitement${med.nom_produit ? ` "${med.nom_produit}"` : ''} arrive à terme le ${format(endDate, 'dd/MM/yyyy', { locale: fr })}.\n\nN'oubliez pas de prendre rendez-vous pour le renouvellement de votre ordonnance.\n\nCordialement,\nVotre cabinet médical`,
+            message: `Fin du traitement prévue le ${format(endDate, 'dd/MM/yyyy', { locale: fr })}`,
             date_rappel: reminderDate.toISOString(),
             related_entity_type: 'Prescription',
             related_entity_id: prescription.id,
@@ -242,7 +243,7 @@ export default function AutoReminderScanner({ isOpen, onClose, onSuccess }) {
             <Settings className="w-4 h-4 text-blue-600" />
             <AlertDescription className="text-blue-900">
               Analyse vos rendez-vous et prescriptions pour préparer les rappels. Ils apparaissent ensuite
-              dans « En attente », d'où vous les envoyez.
+              dans « En attente », d'où vous les envoyez. L'e-mail ne cite ni motif ni médicament.
             </AlertDescription>
           </Alert>
 

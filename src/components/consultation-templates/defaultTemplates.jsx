@@ -9,10 +9,10 @@ export const DEFAULT_CONSULTATION_TEMPLATES = [
     is_default: true,
     content: {
       motif: 'Syndrome grippal',
-      anamnese: 'Fièvre depuis [durée], toux, céphalées, myalgies. Pas de signes de gravité.',
-      examen_clinique: 'T°: [temp]°C, FC: [fc]/min, FR: [fr]/min\nORL: pharynx érythémateux\nPoumons: MV bilatéraux, pas de foyer',
+      anamnese: 'Fièvre depuis [durée]. Toux: [oui/non]. Céphalées: [oui/non]. Myalgies: [oui/non]. Signes de gravité: [non/lesquels].',
+      examen_clinique: 'T°: [temp]°C, FC: [fc]/min, FR: [fr]/min\nORL: pharynx [normal/érythémateux]\nPoumons: murmure vésiculaire [symétrique/diminué], foyer: [oui/non]',
       diagnostic: 'Syndrome grippal probable',
-      prescriptions: 'Repos, hydratation\nParacétamol 1g x3/j si douleur ou fièvre'
+      prescriptions: 'Repos, hydratation\nSi douleur ou fièvre: [médicament et dose]'
     }
   },
   {
@@ -26,7 +26,7 @@ export const DEFAULT_CONSULTATION_TEMPLATES = [
       anamnese: 'Douleur à la déglutition depuis [durée]. Fièvre: [oui/non]. Toux: [oui/non].',
       examen_clinique: 'T°: [temp]°C\nORL: amygdales [normales/érythémateuses/exsudat]. ADP cervicales: [oui/non].\nScore de McIsaac: [0-5]',
       diagnostic: 'Angine [virale probable/streptococcique possible]',
-      prescriptions: 'Si TDR+: Amoxicilline 1g x2/j pendant 6 jours\nSinon: traitement symptomatique'
+      prescriptions: 'Traitement symptomatique: [médicament et dose]\nAntibiotique: [non indiqué/molécule et dose selon BAPCOC]'
     }
   },
   {
@@ -38,9 +38,9 @@ export const DEFAULT_CONSULTATION_TEMPLATES = [
     content: {
       motif: 'Dysurie / Pollakiurie',
       anamnese: 'Brûlures mictionnelles depuis [durée]. Pollakiurie: [oui/non]. Hématurie: [oui/non]. Fièvre: [oui/non]. Douleurs lombaires: [oui/non]. ATCD IU: [oui/non].',
-      examen_clinique: 'T°: [temp]°C\nAbdomen souple, pas de défense\nFosse lombaire: [libre/sensible]\nBandelette urinaire: leucocytes [+/-], nitrites [+/-]',
+      examen_clinique: 'T°: [temp]°C\nAbdomen: [souple/défense]\nFosse lombaire: [libre/sensible]\nBandelette urinaire: leucocytes [+/-], nitrites [+/-]',
       diagnostic: 'Cystite aiguë [simple/compliquée]',
-      prescriptions: 'Cystite simple: Fosfomycine-trométamol 3g dose unique\nECBU si compliquée ou récidivante'
+      prescriptions: 'Antibiotique: [molécule et dose selon BAPCOC]\nCulture d\'urine si compliquée ou récidivante'
     }
   },
   // Cardiologie
@@ -53,7 +53,7 @@ export const DEFAULT_CONSULTATION_TEMPLATES = [
     content: {
       motif: 'Suivi hypertension artérielle',
       anamnese: 'Patient suivi pour HTA. Traitement actuel: [traitement]. Observance: [bonne/moyenne/mauvaise]. Automesure: [valeurs].',
-      examen_clinique: 'PA: [pa] mmHg (assis, repos 5min)\nFC: [fc]/min régulier\nAuscultation cardiaque: B1B2 réguliers, pas de souffle\nŒdèmes MI: [oui/non]',
+      examen_clinique: 'PA: [pa] mmHg (assis, repos 5min)\nFC: [fc]/min, rythme [régulier/irrégulier]\nAuscultation cardiaque: [normale/souffle/autre anomalie]\nŒdèmes MI: [oui/non]',
       diagnostic: 'HTA [équilibrée/non équilibrée]',
       prescriptions: ''
     }
@@ -97,7 +97,7 @@ export const DEFAULT_CONSULTATION_TEMPLATES = [
     content: {
       motif: 'Suivi asthme',
       anamnese: 'Asthme connu depuis [année]. Traitement de fond: [traitement]. Utilisation bronchodilatateur de secours: [fréquence/semaine]. Réveils nocturnes: [oui/non]. Limitation activités: [oui/non]. Score ACT: [score/25].',
-      examen_clinique: 'FR: [fr]/min, SpO2: [spo2]%\nAuscultation pulmonaire: MV bilatéraux, [sibilants/pas de sibilant]\nDébit expiratoire de pointe: [dep] L/min ([%] de la théorique)',
+      examen_clinique: 'FR: [fr]/min, SpO2: [spo2]%\nAuscultation pulmonaire: murmure vésiculaire [symétrique/diminué], [sibilants/pas de sibilant]\nDébit expiratoire de pointe: [dep] L/min ([%] de la théorique)',
       diagnostic: 'Asthme [contrôlé/partiellement contrôlé/non contrôlé]',
       prescriptions: ''
     }
@@ -114,7 +114,7 @@ export const DEFAULT_CONSULTATION_TEMPLATES = [
       anamnese: 'Enfant de [âge]. Otalgie depuis [durée]. Fièvre: [oui/non]. Rhinorrhée: [oui/non]. Otites récidivantes: [oui/non].',
       examen_clinique: 'T°: [temp]°C, Poids: [poids]kg\nOtoscopie: tympan [normal/congestif/bombé/perforé]\nGorge: [normale/érythémateuse]',
       diagnostic: 'Otite moyenne aiguë [unilatérale/bilatérale]',
-      prescriptions: 'Si >6 mois sans signes de gravité: surveillance 48-72h\nSi indiqué: Amoxicilline [dose]/kg/j en 2 prises x8j'
+      prescriptions: 'Si >6 mois sans signes de gravité: surveillance 48-72h\nSi indiqué: [antibiotique et dose selon le poids, BAPCOC]'
     }
   },
   {
@@ -155,7 +155,7 @@ export const DEFAULT_CONSULTATION_TEMPLATES = [
     is_default: true,
     content: {
       motif: 'Lombalgie',
-      anamnese: 'Douleur lombaire depuis [durée]. Mécanique/inflammatoire. Irradiation: [non/membre inférieur]. Red flags: [recherchés et absents/présents].',
+      anamnese: 'Douleur lombaire depuis [durée]. Type: [mécanique/inflammatoire]. Irradiation: [non/membre inférieur]. Signes d\'alerte: [recherchés et absents/présents].',
       examen_clinique: 'Rachis: [raideur/souple]. Lasègue: [négatif/positif à X°]. Force membres inférieurs: [conservée/déficit]. Réflexes: [présents/diminués]. Sensibilité: [normale/troubles].',
       diagnostic: 'Lombalgie [commune/spécifique]',
       prescriptions: 'Maintien activité physique\nAntalgiques palier [I/II]\nKinésithérapie si >4 semaines'
@@ -186,7 +186,7 @@ export const DEFAULT_CONSULTATION_TEMPLATES = [
     content: {
       motif: 'Pyrosis / RGO',
       anamnese: 'Pyrosis depuis [durée]. Régurgitations: [oui/non]. Dysphagie: [oui/non]. Facteurs aggravants: [repas copieux/décubitus/alcool]. Perte de poids: [oui/non]. ATCD FOGD: [oui/non].',
-      examen_clinique: 'Abdomen: souple, dépressible, [sensible épigastre/non douloureux]\nPas de masse palpable\nPoids: [poids]kg',
+      examen_clinique: 'Abdomen: [souple/anomalies], épigastre [sensible/non douloureux]\nMasse palpable: [non/oui]\nPoids: [poids]kg',
       diagnostic: 'RGO [typique/atypique]',
       prescriptions: 'Règles hygiéno-diététiques\nIPP [molécule] [dose] pendant [durée]\nSi >50 ans ou alarme: FOGD'
     }

@@ -3,13 +3,18 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { Camera, X, Plus, FileText, Loader2, Trash2, ScanLine } from 'lucide-react';
+import { Camera, X, Plus, FileText, Loader2, Trash2, ScanLine, Sparkles } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
 import { format } from 'date-fns';
+import { AiContentNotice, aiMention } from '@/components/ai/AiGate';
+import { askAiAboutFile, isAiRefusal } from '@/lib/ai';
+import { useCabinetFeatures } from '@/lib/cabinetFeatures';
+import { uploadPrivateFile } from '@/lib/privateFiles';
 
 function CameraCapture({ onCapture, onClose }) {
   const videoRef = useRef(null);
@@ -85,16 +90,15 @@ function PagePreview({ pages, onRemove }) {
   return (
     <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
       {pages.map((page, idx) => (
-        <div key={idx} className="relative group border rounded-lg overflow-hidden aspect-[3/4]">
+        <div key={idx} className="relative border rounded-2xl overflow-hidden aspect-[3/4]">
           <img src={page} alt={`Page ${idx + 1}`} className="w-full h-full object-cover" />
-          <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-colors" />
           <Badge className="absolute top-1 left-1 text-xs">{idx + 1}</Badge>
           <button
             onClick={() => onRemove(idx)}
             aria-label={`Retirer la page ${idx + 1}`}
-            className="absolute top-1 right-1 p-1 bg-red-500 text-white rounded-full md:opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
+            className="absolute top-1 right-1 flex h-11 w-11 items-center justify-center bg-red-600 text-white rounded-full"
           >
-            <Trash2 className="w-3 h-3" />
+            <Trash2 className="w-5 h-5" />
           </button>
         </div>
       ))}
@@ -118,14 +122,15 @@ const loadImage = (src) => new Promise((resolve, reject) => {
 
 export default function DocumentScanner({ isOpen, onClose, patient, onSaved }) {
   const queryClient = useQueryClient();
-  // Lecture par IA : désactivée par défaut, le scan contient l'identité du patient
-  const [useOcr, setUseOcr] = useState(false);
+  const { features } = useCabinetFeatures();
   const [pages, setPages] = useState([]);
   const [showCamera, setShowCamera] = useState(false);
   const [title, setTitle] = useState('');
   const [documentType, setDocumentType] = useState('autre');
+  const [description, setDescription] = useState('');
+  const [aiSummary, setAiSummary] = useState('');
+  const [isReading, setIsReading] = useState(false);
   const [processing, setProcessing] = useState(false);
-  const [ocrProgress, setOcrProgress] = useState('');
   const fileInputRef = useRef(null);
 
   const handleCapture = (dataUrl) => {
@@ -171,26 +176,39 @@ export default function DocumentScanner({ isOpen, onClose, patient, onSaved }) {
       toast.error(`Le document n'a pas été enregistré : ${error.message}`);
     } finally {
       setProcessing(false);
-      setOcrProgress('');
+    }
+  };
+
+  const readWithAi = async () => {
+    setIsReading(true);
+    try {
+      const files = pages.map((page, i) => {
+        const blob = dataUrlToBlob(page);
+        const extension = blob.type.split('/')[1] || 'jpg';
+        return new File([blob], `scan_page_${i + 1}.${extension}`, { type: blob.type });
+      });
+      const answer = await askAiAboutFile({
+        purpose: 'lecture de document scanné',
+        patient,
+        files,
+        prompt: `Voici les pages d'un document médical scanné. Résume en deux ou trois phrases, en français, ce qui y est écrit.
+Reprends les valeurs et les noms de médicaments exactement comme ils sont écrits.
+N'ajoute aucune interprétation, aucun diagnostic et aucun conseil qui ne figure pas dans le document.
+Si une partie est illisible, dis-le. N'écris ni le nom, ni l'adresse, ni le numéro national du patient.`,
+        schema: { type: 'object', properties: { summary: { type: 'string' } }, required: ['summary'] }
+      });
+      if (!answer?.summary?.trim()) throw new Error('réponse vide');
+      setAiSummary(answer.summary.trim());
+    } catch (error) {
+      toast.error(isAiRefusal(error)
+        ? error.message
+        : "L'IA n'a pas pu lire le document. Vous pouvez l'enregistrer sans résumé.");
+    } finally {
+      setIsReading(false);
     }
   };
 
   const processPages = async () => {
-    // 1. Upload des images, utile uniquement à la lecture par IA
-    const uploadedUrls = [];
-    if (useOcr) {
-      for (let i = 0; i < pages.length; i++) {
-        setOcrProgress(`Upload page ${i + 1}/${pages.length}...`);
-        const blob = dataUrlToBlob(pages[i]);
-        const extension = blob.type.split('/')[1] || 'jpg';
-        const file = new File([blob], `scan_page_${i + 1}.${extension}`, { type: blob.type });
-        const { file_url } = await base44.integrations.Core.UploadFile({ file });
-        uploadedUrls.push(file_url);
-      }
-    }
-
-    // 2. Génération du PDF via jsPDF
-    setOcrProgress('Génération du PDF...');
     const { jsPDF } = await import('jspdf');
     const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
 
@@ -217,61 +235,23 @@ export default function DocumentScanner({ isOpen, onClose, patient, onSaved }) {
 
     const pdfBlob = doc.output('blob');
     const pdfFile = new File([pdfBlob], `${title.trim().replace(/\s+/g, '_')}.pdf`, { type: 'application/pdf' });
-    const { file_url: pdfUrl } = await base44.integrations.Core.UploadFile({ file: pdfFile });
+    const file_uri = await uploadPrivateFile(pdfFile);
 
-    // 3. OCR via LLM vision
-    let ocrText = '';
-    let extractedData = {};
-    if (useOcr) try {
-      setOcrProgress('Reconnaissance de texte (OCR)...');
-      const result = await base44.integrations.Core.InvokeLLM({
-        prompt: `Tu es un assistant OCR médical. Analyse cette/ces image(s) de document(s) médical/médicaux scanné(s).
-Extrais tout le texte visible sur le document, et identifie les informations clés.
-Sois exhaustif dans l'extraction du texte.
-
-Réponds en JSON avec:
-- full_text: tout le texte extrait du document
-- document_type: type détecté (ordonnance, résultat labo, courrier médical, certificat, facture, autre)
-- key_info: objet avec les informations clés détectées (médecin, date, diagnostic, médicaments, résultats, etc.)
-- summary: résumé en 2-3 phrases du contenu`,
-        file_urls: uploadedUrls,
-        response_json_schema: {
-          type: 'object',
-          properties: {
-            full_text: { type: 'string' },
-            document_type: { type: 'string' },
-            key_info: { type: 'object', additionalProperties: true },
-            summary: { type: 'string' }
-          }
-        }
-      });
-      ocrText = result.full_text || '';
-      extractedData = result;
-    } catch {
-      toast.warning('Lecture du texte indisponible : le document est enregistré sans résumé.');
-    }
-
-    // 4. Sauvegarde dans PatientDocument
-    setOcrProgress('Enregistrement dans le dossier...');
     const user = await base44.auth.me();
 
     await base44.entities.PatientDocument.create({
       patient_id: patient.id,
-      file_url: pdfUrl,
+      file_uri,
       file_name: `${title.trim()}.pdf`,
       file_type: 'application/pdf',
       file_size: pdfFile.size,
       medecin_email: user?.email,
       document_type: documentType,
       title: title.trim(),
-      description: extractedData.summary || `Document scanné - ${pages.length} page(s)`,
+      description: description.trim() || `Document scanné - ${pages.length} page(s)`,
       document_date: format(new Date(), 'yyyy-MM-dd'),
       source: 'scan',
-      tags: [
-        'scanné',
-        extractedData.document_type || documentType,
-        ...(ocrText ? ['ocr'] : [])
-      ].filter(Boolean)
+      tags: ['scanné']
     });
 
     toast.success(`Document scanné et enregistré (${pages.length} page(s))`);
@@ -279,6 +259,8 @@ Réponds en JSON avec:
     setPages([]);
     setTitle('');
     setDocumentType('autre');
+    setDescription('');
+    setAiSummary('');
     onSaved?.();
     onClose();
   };
@@ -363,20 +345,45 @@ Réponds en JSON avec:
                       </SelectContent>
                     </Select>
                   </div>
-                  <label className="flex items-start gap-2 text-sm cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={useOcr}
-                      onChange={(e) => setUseOcr(e.target.checked)}
+                  <div>
+                    <Label htmlFor="scan-description">Description (facultative)</Label>
+                    <Textarea
+                      id="scan-description"
+                      value={description}
+                      onChange={(e) => setDescription(e.target.value)}
+                      rows={3}
                       className="mt-1"
                     />
-                    <span>
-                      Lire et résumer le texte par IA
-                      <span className="block text-xs text-muted-foreground">
-                        Les images, identité du patient comprise, seront transmises à un service d'IA.
-                      </span>
-                    </span>
-                  </label>
+                  </div>
+                  {features.ai_media_enabled && !aiSummary && (
+                    <div className="space-y-2">
+                      <Button variant="outline" onClick={readWithAi} disabled={isReading || processing}>
+                        {isReading ? <Loader2 className="animate-spin" /> : <Sparkles />}
+                        {isReading ? 'Lecture en cours...' : 'Proposer un résumé par IA'}
+                      </Button>
+                      <p className="text-sm text-muted-foreground">
+                        Les pages partent telles quelles, identité du patient comprise.
+                      </p>
+                    </div>
+                  )}
+                  {aiSummary && (
+                    <div className="space-y-3">
+                      <AiContentNotice />
+                      <p className="whitespace-pre-line text-sm">{aiSummary}</p>
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          variant="outline"
+                          onClick={() => {
+                            setDescription([description.trim(), aiSummary, aiMention()].filter(Boolean).join('\n'));
+                            setAiSummary('');
+                          }}
+                        >
+                          Reprendre dans la description
+                        </Button>
+                        <Button variant="ghost" onClick={() => setAiSummary('')}>Ne pas reprendre</Button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -384,10 +391,7 @@ Réponds en JSON avec:
               {processing && (
                 <div className="flex items-center gap-3 p-4 bg-blue-50 border border-blue-200 rounded-lg">
                   <Loader2 className="w-5 h-5 text-blue-600 animate-spin" />
-                  <div>
-                    <p className="font-medium text-blue-900">Traitement en cours...</p>
-                    <p className="text-sm text-blue-700">{ocrProgress}</p>
-                  </div>
+                  <p className="font-medium text-blue-900">Enregistrement en cours...</p>
                 </div>
               )}
 

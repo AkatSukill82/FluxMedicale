@@ -30,7 +30,6 @@ import {
   AlertTriangle,
   Clock,
   Pencil,
-  Trash2,
   Loader2,
   Activity
 } from 'lucide-react';
@@ -42,15 +41,15 @@ import { usePermissions, PERMISSIONS } from '../auth/RBACGuard';
 const hasValue = (value) => value !== null && value !== undefined && value !== '';
 
 const GOAL_TYPES = {
-  hba1c: { label: 'HbA1c', unit: '%', defaultTarget: 7, defaultOperator: '<', icon: '🩸', color: 'red' },
-  blood_pressure_systolic: { label: 'TA Systolique', unit: 'mmHg', defaultTarget: 140, defaultOperator: '<', icon: '❤️', color: 'pink' },
-  blood_pressure_diastolic: { label: 'TA Diastolique', unit: 'mmHg', defaultTarget: 90, defaultOperator: '<', icon: '❤️', color: 'pink' },
-  ldl: { label: 'LDL Cholestérol', unit: 'mg/dL', defaultTarget: 100, defaultOperator: '<', icon: '🔬', color: 'yellow' },
-  hdl: { label: 'HDL Cholestérol', unit: 'mg/dL', defaultTarget: 40, defaultOperator: '>', icon: '🔬', color: 'green' },
-  weight: { label: 'Poids', unit: 'kg', defaultTarget: 70, defaultOperator: '<', icon: '⚖️', color: 'blue' },
-  bmi: { label: 'IMC', unit: 'kg/m²', defaultTarget: 25, defaultOperator: '<', icon: '📊', color: 'purple' },
-  glycemia: { label: 'Glycémie à jeun', unit: 'mg/dL', defaultTarget: 126, defaultOperator: '<', icon: '🍬', color: 'orange' },
-  custom: { label: 'Personnalisé', unit: '', defaultTarget: 0, defaultOperator: '<', icon: '📋', color: 'slate' }
+  hba1c: { label: 'HbA1c', unit: '%', defaultTarget: 7, defaultOperator: '<' },
+  blood_pressure_systolic: { label: 'TA Systolique', unit: 'mmHg', defaultTarget: 140, defaultOperator: '<' },
+  blood_pressure_diastolic: { label: 'TA Diastolique', unit: 'mmHg', defaultTarget: 90, defaultOperator: '<' },
+  ldl: { label: 'LDL Cholestérol', unit: 'mg/dL', defaultTarget: 100, defaultOperator: '<' },
+  hdl: { label: 'HDL Cholestérol', unit: 'mg/dL', defaultTarget: 40, defaultOperator: '>' },
+  weight: { label: 'Poids', unit: 'kg', defaultTarget: 70, defaultOperator: '<' },
+  bmi: { label: 'IMC', unit: 'kg/m²', defaultTarget: 25, defaultOperator: '<' },
+  glycemia: { label: 'Glycémie à jeun', unit: 'mg/dL', defaultTarget: 126, defaultOperator: '<' },
+  custom: { label: 'Personnalisé', unit: '', defaultTarget: 0, defaultOperator: '<' }
 };
 
 const OPERATORS = {
@@ -153,15 +152,6 @@ export default function TherapeuticGoalsPanel({ patient }) {
     onError: (error) => toast.error(`Objectif non mis à jour : ${error.message}`)
   });
 
-  const deleteMutation = useMutation({
-    mutationFn: (id) => base44.entities.TherapeuticGoal.delete(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['therapeuticGoals'] });
-      toast.success('Objectif supprimé');
-    },
-    onError: (error) => toast.error(`Suppression impossible : ${error.message}`)
-  });
-
   const handleUpdateValue = (goal, newValue) => {
     const status = evaluateGoalStatus({ ...goal, current_value: newValue });
     updateMutation.mutate({
@@ -243,7 +233,6 @@ export default function TherapeuticGoalsPanel({ patient }) {
                 >
                   <div className="flex items-start justify-between gap-3 mb-2">
                     <div className="flex items-center gap-2">
-                      <span className="text-xl">{typeConfig.icon}</span>
                       <div>
                         <p className="font-medium text-sm">
                           {goal.title || typeConfig.label}
@@ -286,35 +275,11 @@ export default function TherapeuticGoalsPanel({ patient }) {
                       }
                     </span>
                     {canEdit && <div className="flex gap-1">
-                      <Button 
-                        size="sm" 
-                        variant="ghost" 
-                        className="px-2"
-                        onClick={() => setShowUpdateModal(goal)}
-                      >
-                        <Activity className="w-3 h-3 mr-1" />
-                        Mesure
+                      <Button variant="ghost" onClick={() => setShowUpdateModal(goal)}>
+                        <Activity /> Mesure
                       </Button>
-                      <Button 
-                        size="icon" 
-                        variant="ghost" 
-                        className="h-10 w-10"
-                        aria-label="Modifier l'objectif"
-                        onClick={() => setEditingGoal(goal)}
-                      >
-                        <Pencil className="w-3 h-3" />
-                      </Button>
-                      <Button 
-                        size="icon" 
-                        variant="ghost" 
-                        className="h-10 w-10 text-red-600 hover:bg-red-100"
-                        aria-label="Supprimer l'objectif"
-                        disabled={deleteMutation.isPending}
-                        onClick={() => {
-                          if (confirm(`Supprimer l'objectif « ${goal.title || typeConfig.label} » ?`)) deleteMutation.mutate(goal.id);
-                        }}
-                      >
-                        <Trash2 className="w-3 h-3" />
+                      <Button variant="ghost" onClick={() => setEditingGoal(goal)}>
+                        <Pencil /> Modifier
                       </Button>
                     </div>}
                   </div>
@@ -454,9 +419,7 @@ function GoalFormModal({ isOpen, onClose, goal, patientId, onSave, isLoading }) 
               <SelectContent>
                 {Object.entries(GOAL_TYPES).map(([key, config]) => (
                   <SelectItem key={key} value={key}>
-                    <span className="flex items-center gap-2">
-                      {config.icon} {config.label}
-                    </span>
+                    {config.label}
                   </SelectItem>
                 ))}
               </SelectContent>

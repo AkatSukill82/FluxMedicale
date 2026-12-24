@@ -1,5 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
-import { sessionUser } from '../../shared/auth.ts';
+import { serverError, sessionUser } from '../../shared/auth.ts';
 
 // SAM v2 API - Source Authentique des Médicaments Belgique
 // Documentation: https://www.samportal.be
@@ -19,10 +19,15 @@ export default async function (req: Request): Promise<Response> {
     // Le corps de la requête ne peut être lu qu'une seule fois : toutes les
     // actions doivent lire leurs paramètres ici.
     const body = await req.json().catch(() => ({}));
-    const { action, query, cnk, cnk_list, lang = 'fr' } = body;
+    const { action, cnk } = body;
+    const query = String(body.query || '').slice(0, 100);
+    const lang = ['fr', 'nl', 'de', 'en'].includes(body.lang) ? body.lang : 'fr';
+    const cnk_list = Array.isArray(body.cnk_list)
+      ? body.cnk_list.map(String).filter((code: string) => /^\d{1,10}$/.test(code)).slice(0, 50)
+      : [];
     const limit = Math.min(Math.max(Number(body.limit) || 50, 1), 50);
 
-    if (action === 'search' && !String(query || '').trim()) {
+    if (action === 'search' && !query.trim()) {
       return Response.json({ source: 'none', total: 0, results: [] });
     }
     if (['details', 'alternatives', 'reimbursement'].includes(action) && !/^\d{1,10}$/.test(String(cnk || ''))) {
@@ -88,7 +93,7 @@ export default async function (req: Request): Promise<Response> {
         // Si pas de résultats de l'API, utiliser données de fallback
         if (results.length === 0) {
           source = 'fallback';
-          results = getFallbackMedications(String(query).trim()).slice(0, limit);
+          results = getFallbackMedications(query.trim()).slice(0, limit);
         }
 
         return Response.json({ 
@@ -212,7 +217,7 @@ export default async function (req: Request): Promise<Response> {
         // vide lorsque la vérification n'a pas abouti. Une liste vide est
         // interprétée par l'appelant comme « aucune interaction », donc comme
         // un feu vert. Tout échec renvoie explicitement status: 'unavailable'.
-        if (!cnk_list || cnk_list.length < 2) {
+        if (cnk_list.length < 2 || cnk_list.length !== body.cnk_list.length) {
           return Response.json({
             status: 'unavailable',
             reason: 'INSUFFICIENT_INPUT',
@@ -238,7 +243,6 @@ export default async function (req: Request): Promise<Response> {
           return Response.json({
             status: 'unavailable',
             reason: 'UPSTREAM_UNREACHABLE',
-            detail: fetchErr.message,
             interactions: []
           }, { status: 503 });
         }
@@ -308,11 +312,7 @@ export default async function (req: Request): Promise<Response> {
         return Response.json({ error: 'Action non reconnue' }, { status: 400 });
     }
   } catch (error) {
-    console.error('SAM v2 Error:', error);
-    return Response.json({ 
-      error: error.message,
-      source: 'error'
-    }, { status: 500 });
+    return serverError('samV2Search', error);
   }
 }
 

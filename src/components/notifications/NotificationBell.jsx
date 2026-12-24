@@ -27,6 +27,23 @@ const depuis = (valeur) => {
   return isValid(date) ? formatDistanceToNow(date, { addSuffix: true, locale: fr }) : '';
 };
 
+/** Pages qu'une notification peut ouvrir. */
+const PAGES = [
+  'Agenda', 'Audit', 'Dashboard', 'Documentation', 'Facturation', 'Garde', 'Inbox', 'Patients',
+  'Prescriptions', 'ProfilMedecin', 'Securite', 'Statistiques', 'Stock', 'Utilisateurs'
+];
+
+/**
+ * Adresse interne d'une notification, ou null. Le lien vient d'un enregistrement
+ * que d'autres peuvent écrire : seul « Page » ou « Page?paramètres », avec une
+ * page de l'application, est suivi. Une adresse complète, « // » ou un
+ * antislash ne correspondent pas.
+ */
+const lienInterne = (link) => {
+  const [, page, parametres = ''] = /^\/?([A-Za-z]+)(\?[\w=&%.:+-]*)?$/.exec(String(link || '')) || [];
+  return PAGES.includes(page) ? createPageUrl(page + parametres) : null;
+};
+
 const signalerErreur = () => toast.error("La notification n'a pas pu être mise à jour.");
 
 const NOTIFICATION_CONFIG = {
@@ -147,10 +164,8 @@ export default function NotificationBell() {
     if (!notification.read) {
       markAsReadMutation.mutate(notification.id);
     }
-    // Lien interne uniquement, avec ou sans barre initiale.
-    if (notification.link && !/^([a-z]+:|\/\/)/i.test(notification.link)) {
-      navigate(createPageUrl(notification.link.replace(/^\//, '')));
-    }
+    const lien = lienInterne(notification.link);
+    if (lien) navigate(lien);
     setIsOpen(false);
   };
 

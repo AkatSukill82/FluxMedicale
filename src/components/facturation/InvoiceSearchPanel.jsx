@@ -9,7 +9,7 @@ import { Search, AlertTriangle, XCircle, Clock, CheckCircle, Send, FileX2, Loade
 import { format, subDays } from 'date-fns';
 import { useI18n } from '../i18n/i18nContext';
 import InvoiceDetailsModal from './InvoiceDetailsModal';
-import { formatDateSafe, isInsuranceError, isOverdue, isUnpaid } from './invoiceUtils';
+import { formatDateSafe, invoiceTypeLabel, isInsuranceError, isOverdue, isUnpaid } from './invoiceUtils';
 
 const MAX_ROWS = 100;
 
@@ -199,7 +199,7 @@ const formatAmount = (cents) => {
                         </button>
                       </td>
                       <td className="py-2.5 px-4 text-sm text-slate-600">{inv.oa_name || '-'}</td>
-                      <td className="py-2.5 px-4"><Badge variant="outline" className="text-xs">{inv.type}</Badge></td>
+                      <td className="py-2.5 px-4"><Badge variant="outline" className="text-xs">{invoiceTypeLabel(inv.type)}</Badge></td>
                       <td className="py-2.5 px-4"><Badge className={`${sc.color} text-xs`}>{sc.label}</Badge></td>
                       <td className="py-2.5 px-4 text-sm font-semibold text-right">{formatAmount(inv.total_amount)}</td>
                       <td className="py-2.5 px-4 text-xs font-mono text-right text-slate-500">{inv.batch_id ? inv.batch_id.slice(0, 8) : '-'}</td>

@@ -34,14 +34,24 @@
     "timestamp"
   ],
   "rls": {
+    "create": {
+      "user_condition": {
+        "role": "systeme"
+      }
+    },
     "read": {
       "user_condition": {
         "role": "admin"
       }
     },
-    "write": {
+    "update": {
       "user_condition": {
-        "role": "admin"
+        "role": "systeme"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "systeme"
       }
     }
   }

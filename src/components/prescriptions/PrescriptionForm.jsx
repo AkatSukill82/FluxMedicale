@@ -131,6 +131,7 @@ export default function PrescriptionForm({ patient, currentUser, onPrescriptionS
     const prescriptionData = {
       patient_id: patient.id,
       medecin_email: currentUser.email,
+      dossier_medecin: patient.created_by,
       medecin_inami: presciberInami,
       patient_niss: patientNiss,
       date_prescription: prescriptionDate,

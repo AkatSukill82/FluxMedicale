@@ -15,6 +15,7 @@ import { fr } from "date-fns/locale";
 import { jsPDF } from "jspdf";
 import { parseLocalDate } from "../agenda/agendaUtils";
 import { handleError } from "../utils/ErrorHandler";
+import { recordPatientAccess } from "@/lib/auditLog";
 
 // Pas de « Dr. Dr. » quand le nom du profil contient déjà le titre.
 const avecTitre = (nom) => (nom ? `Dr. ${nom.replace(/^(dr\.?|docteur)\s+/i, "")}` : "");
@@ -206,6 +207,10 @@ export default function MedicalReportPDF({ report, onClose }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userLoading, report]);
 
+  const tracer = (action) => recordPatientAccess({
+    patientId: report.patient_id, action, resourceType: "MedicalReport", resourceId: report.id,
+  });
+
   const handleDownload = () => {
     if (!pdfUrl) return;
     const link = document.createElement("a");
@@ -214,6 +219,7 @@ export default function MedicalReportPDF({ report, onClose }) {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    tracer("EXPORT");
     toast.success("PDF téléchargé");
   };
 
@@ -224,6 +230,7 @@ export default function MedicalReportPDF({ report, onClose }) {
       printWindow.onload = () => {
         printWindow.print();
       };
+      tracer("PRINT");
     } else {
       toast.error("Fenêtre bloquée : autorisez les fenêtres pop-up pour imprimer.");
     }
@@ -257,7 +264,7 @@ export default function MedicalReportPDF({ report, onClose }) {
           )}
         </div>
 
-        <div className="flex items-center justify-end gap-3 pt-4 border-t">
+        <div className="flex flex-wrap items-center justify-end gap-3 pt-4 border-t">
           <Button variant="outline" onClick={onClose}>
             <X className="w-4 h-4 mr-2" />
             Fermer

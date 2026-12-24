@@ -40,7 +40,8 @@ export default function ReportsAnalyticsDashboard() {
   // Charger les données
   const { data: consultations = [] } = useQuery({
     queryKey: ['analyticsConsultations'],
-    queryFn: () => base44.entities.Consultation.list('-date_consultation')
+    queryFn: () => base44.entities.Consultation.list('-date_consultation'),
+    select: (all) => all.filter((c) => c.statut !== 'Brouillon')
   });
 
   const { data: prescriptions = [] } = useQuery({

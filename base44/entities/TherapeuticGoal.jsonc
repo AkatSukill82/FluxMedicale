@@ -82,6 +82,19 @@
     },
     "medecin_email": {
       "type": "string"
+    },
+    "deleted_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Retir\u00e9 du dossier affich\u00e9 ; conserv\u00e9 pour la dur\u00e9e l\u00e9gale"
+    },
+    "deleted_by": {
+      "type": "string",
+      "description": "Compte ayant retir\u00e9 l'\u00e9l\u00e9ment"
+    },
+    "deletion_reason": {
+      "type": "string",
+      "description": "Motif du retrait"
     }
   },
   "required": [
@@ -90,13 +103,30 @@
     "target_value"
   ],
   "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "editor"
+          }
+        }
+      ]
+    },
     "read": {
       "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
         {
           "created_by": "{{user.email}}"
         },
         {
-          "medecin_email": "{{user.email}}"
+          "data.medecin_email": "{{user.email}}"
         },
         {
           "user_condition": {
@@ -105,13 +135,34 @@
         }
       ]
     },
-    "write": {
+    "update": {
       "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
         {
           "created_by": "{{user.email}}"
         },
         {
-          "medecin_email": "{{user.email}}"
+          "data.medecin_email": "{{user.email}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "created_by": "{{user.email}}"
+        },
+        {
+          "data.medecin_email": "{{user.email}}"
         },
         {
           "user_condition": {

@@ -1,0 +1,45 @@
+import React from 'react';
+import { Link } from 'react-router-dom';
+import { ChevronDown } from 'lucide-react';
+import { Cadre, LienTexte, SeConnecter, TitrePage } from '../elements';
+import { EDITEUR } from '../editeur';
+
+const LienPage = (props) => <Link className="font-bold text-primary underline decoration-2 underline-offset-4 hover:decoration-4" {...props} />;
+
+const QUESTIONS = [
+  ['Comment se connecter ?', <>Cliquez sur « Se connecter » en haut de la page, puis utilisez l&apos;adresse e-mail à laquelle vous avez été invité. Si vous avez activé la double authentification, préparez le code de votre téléphone.</>],
+  ['Je n\'ai pas de compte. Comment en obtenir un ?', <>L&apos;administrateur de votre cabinet vous invite depuis FluxMed, à la page Utilisateurs. Il choisit votre rôle : médecin ou secrétariat.</>],
+  ['Sur quels appareils FluxMed fonctionne-t-il ?', <>Dans un navigateur récent, sur tablette, ordinateur ou téléphone. Il n&apos;y a rien à installer, sauf pour lire une carte eID.</>],
+  ['Que faut-il pour lire une carte eID ?', <>Un ordinateur, un lecteur de cartes et le logiciel <LienTexte href="https://web-eid.eu" rel="noopener noreferrer">Web eID</LienTexte> avec son extension de navigateur. Insérez la carte, cliquez sur « Lire la carte eID » dans FluxMed et confirmez. Sur tablette, encodez l&apos;identité à la main.</>],
+  ['Puis-je l\'utiliser avec de vrais patients ?', <>Non. FluxMed est une version de démonstration : utilisez des patients inventés. La page <LienPage to="/vos-donnees">Vos données</LienPage> explique ce qui manque encore.</>],
+  ['Les ordonnances partent-elles par Recip-e ?', <>Non, aucune. La page <LienPage to="/etat-des-services">État des services</LienPage> donne la situation de chaque liaison.</>],
+  ['Puis-je récupérer mes données ?', <>Chaque dossier s&apos;exporte dans une version lisible et imprimable et dans un fichier de données. Le transfert direct vers un autre logiciel médical n&apos;existe pas encore.</>],
+  ['Combien coûte FluxMed ?', <>Aucun prix n&apos;est fixé et rien n&apos;est en vente sur ce site.</>],
+];
+
+export default function Aide() {
+  return (
+    <>
+      <TitrePage>Questions fréquentes</TitrePage>
+      <Cadre className="pb-24">
+        <div className="max-w-3xl border-t-2 border-border">
+          {QUESTIONS.map(([question, reponse]) => (
+            <details key={question} className="group border-b border-border">
+              <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-4 py-4 text-xl font-extrabold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+                {question}
+                <ChevronDown className="h-6 w-6 shrink-0 text-primary transition-transform duration-150 group-open:rotate-180" aria-hidden="true" />
+              </summary>
+              <p className="max-w-[66ch] pb-6 text-lg leading-relaxed text-muted-foreground">{reponse}</p>
+            </details>
+          ))}
+        </div>
+        {EDITEUR.email && (
+          <p className="mt-10 max-w-[66ch] text-lg leading-relaxed">
+            Votre question n&apos;est pas ici, ou vous voulez une démonstration ? Écrivez à <LienTexte href={`mailto:${EDITEUR.email}`}>{EDITEUR.email}</LienTexte>, sans aucune information sur un patient.
+          </p>
+        )}
+        <SeConnecter className="mt-10 min-h-14 px-8 text-lg" />
+      </Cadre>
+    </>
+  );
+}

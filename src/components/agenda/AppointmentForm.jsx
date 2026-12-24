@@ -59,7 +59,8 @@ export default function AppointmentForm({
       setFormData(prev => ({
         ...prev,
         date: selectedSlot.date || format(new Date(), 'yyyy-MM-dd'),
-        heure_debut: selectedSlot.time || heureParDefaut()
+        heure_debut: selectedSlot.time || heureParDefaut(),
+        patient_id: selectedSlot.patientId || prev.patient_id
       }));
     }
   }, [appointment, selectedSlot]);

@@ -1,0 +1,100 @@
+{
+  "name": "DataBreach",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "description": "Intitul\u00e9"
+    },
+    "discovered_at": {
+      "type": "string",
+      "description": "Date et heure de la d\u00e9couverte, d\u00e9part du d\u00e9lai de 72 heures",
+      "format": "date-time"
+    },
+    "occurred_at": {
+      "type": "string",
+      "description": "Date estim\u00e9e de l'incident",
+      "format": "date-time"
+    },
+    "description": {
+      "type": "string",
+      "description": "Ce qui s'est pass\u00e9, sans nom de patient"
+    },
+    "data_categories": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Cat\u00e9gories de donn\u00e9es touch\u00e9es"
+    },
+    "people_affected": {
+      "type": "number",
+      "description": "Nombre estim\u00e9 de personnes concern\u00e9es"
+    },
+    "risk": {
+      "type": "string",
+      "description": "Risque pour les personnes",
+      "enum": [
+        "A_EVALUER",
+        "FAIBLE",
+        "RISQUE",
+        "ELEVE"
+      ],
+      "default": "A_EVALUER"
+    },
+    "apd_notified_at": {
+      "type": "string",
+      "description": "Notification \u00e0 l'Autorit\u00e9 de protection des donn\u00e9es",
+      "format": "date-time"
+    },
+    "apd_reason_not_notified": {
+      "type": "string",
+      "description": "Motif de non-notification"
+    },
+    "people_informed_at": {
+      "type": "string",
+      "description": "Information des personnes concern\u00e9es",
+      "format": "date-time"
+    },
+    "measures": {
+      "type": "string",
+      "description": "Mesures prises"
+    },
+    "status": {
+      "type": "string",
+      "description": "\u00c9tat",
+      "enum": [
+        "OUVERTE",
+        "CLOTUREE"
+      ],
+      "default": "OUVERTE"
+    }
+  },
+  "required": [
+    "title",
+    "discovered_at",
+    "description"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

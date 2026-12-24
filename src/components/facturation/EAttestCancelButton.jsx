@@ -11,7 +11,7 @@ import { Label } from '@/components/ui/label';
 import { AlertTriangle, Ban, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
-import { formatCents, generateInvoiceNumber, invalidateBilling } from './invoiceUtils';
+import { formatCents, generateInvoiceNumber, invalidateBilling, invoiceStatusLabel } from './invoiceUtils';
 
 /**
  * EAttestCancelButton
@@ -143,7 +143,7 @@ export default function EAttestCancelButton({ invoice, onCancelled }) {
               <p><strong>Mutuelle:</strong> {invoice.oa_name || 'N/A'}</p>
               <p><strong>Date:</strong> {invoiceDate}</p>
               <Badge variant="outline" className="mt-1 bg-red-100 text-red-800 border-red-300">
-                {invoice.status}
+                {invoiceStatusLabel(invoice.status)}
               </Badge>
             </div>
 

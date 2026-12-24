@@ -65,7 +65,7 @@
     "oa_code"
   ],
   "rls": {
-    "read": {
+    "create": {
       "$or": [
         {
           "user_condition": {
@@ -75,16 +75,31 @@
         {
           "user_condition": {
             "role": "editor"
-          }
-        },
-        {
-          "user_condition": {
-            "role": "user"
           }
         }
       ]
     },
-    "write": {
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "created_by": "{{user.email}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "editor"
+          }
+        }
+      ]
+    },
+    "update": {
       "$or": [
         {
           "user_condition": {
@@ -95,13 +110,13 @@
           "user_condition": {
             "role": "editor"
           }
-        },
-        {
-          "user_condition": {
-            "role": "user"
-          }
         }
       ]
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
     }
   }
 }

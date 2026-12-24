@@ -44,6 +44,8 @@ import {
   resolveInvoiceLines,
   saveInvoiceWithLines,
   useBillingAccess,
+  invoiceStatusLabel,
+  invoiceTypeLabel,
 } from './invoiceUtils';
 
 const PAYMENT_LABELS = {
@@ -52,10 +54,9 @@ const PAYMENT_LABELS = {
   BANK: 'Virement',
   PAPER: 'Papier',
   DOMICILIATION: 'Domiciliation',
-  PAYCONIQ: 'Payconiq',
+  PAYCONIQ: 'Code QR',
 };
 
-const TYPE_LABELS = { EFACT: 'eFact', EATTEST: 'eAttest', PAPER: 'Papier', STANDARD: 'Standard' };
 
 const toDraft = (line) => ({ ...line, unit_price_eur: centsToInput(line.unit_price) });
 
@@ -193,12 +194,12 @@ export default function InvoiceDetailsModal({ invoice, patient, isOpen, onClose 
       await downloadBillingPdf({
         filename: `facture_${getInvoiceLabel(invoice)}`,
         title: `Facture ${getInvoiceLabel(invoice)}`,
-        subtitle: getStatusLabel(invoice.status),
+        subtitle: invoiceStatusLabel(invoice.status),
         info: [
           ['Date', formatDateSafe(invoice.invoice_date)],
           ['Patient', patientName],
           ['Mutuelle', invoice.oa_name],
-          ['Type', TYPE_LABELS[invoice.type] || invoice.type],
+          ['Type', invoiceTypeLabel(invoice.type)],
           ['Paiement', PAYMENT_LABELS[invoice.payment_method] || invoice.payment_method],
           ...(invoice.payment_terms ? [['Conditions', invoice.payment_terms]] : []),
         ],
@@ -242,24 +243,6 @@ export default function InvoiceDetailsModal({ invoice, patient, isOpen, onClose 
     return colors[status] || colors.DRAFT;
   };
 
-  const getStatusLabel = (status) => {
-    const labels = {
-      DRAFT: 'Brouillon',
-      PENDING: 'En attente d\'envoi',
-      NOT_SENT: 'Non envoyée',
-      ERROR: 'En erreur',
-      ERROR_CORRECTED: 'Erreur corrigée',
-      PARTIAL: 'Partielle',
-      SENT: 'Envoyée (simulation)',
-      ACCEPTED: 'Acceptée',
-      REJECTED: 'Refusée',
-      PAID: 'Payée',
-      CANCELLED: 'Annulée',
-      CREDIT_NOTE: 'Note de crédit'
-    };
-    return labels[status] || status;
-  };
-
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-5xl max-h-[90vh] overflow-hidden flex flex-col">
@@ -270,7 +253,7 @@ export default function InvoiceDetailsModal({ invoice, patient, isOpen, onClose 
               Facture {getInvoiceLabel(invoice)}
             </DialogTitle>
             <Badge className={`mr-6 ${getStatusColor(invoice.status)}`}>
-              {getStatusLabel(invoice.status)}
+              {invoiceStatusLabel(invoice.status)}
             </Badge>
           </div>
         </DialogHeader>

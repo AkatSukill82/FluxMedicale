@@ -17,18 +17,18 @@ import {
   CheckCircle,
   XCircle,
   AlertTriangle,
-  Shield
+  Shield,
+  HeartHandshake
 } from 'lucide-react';
+import { Textarea } from '@/components/ui/textarea';
 import { nissValidator } from '../../eid/nissValidator';
 import { toast } from 'sonner';
 import { useI18n } from '../../i18n/i18nContext';
 
 import IdSupportButton from '../../idsupport/IdSupportButton';
-import MedicationManager from '../MedicationManager';
 import PrescriptionReminders from '../../prescriptions/PrescriptionReminders';
 import PatientCommunicationPanel from '../../communication/PatientCommunicationPanel';
 import GDPRConsentManager from '../../gdpr/GDPRConsentManager';
-import MedicalHistoryPanel from '../MedicalHistoryPanel';
 import { recordAudit } from '@/lib/auditLog';
 import { findPatientsByNiss } from '@/lib/patientLookup';
 import { usePermissions, PERMISSIONS } from '../../auth/RBACGuard';
@@ -55,7 +55,13 @@ const buildFormData = (patient) => {
     phone: getTelecom(patient, 'phone')?.value || '',
     email: getTelecom(patient, 'email')?.value || '',
     mutuelle: patient.mutuelle || '',
-    numero_mutuelle: patient.numero_mutuelle || ''
+    numero_mutuelle: patient.numero_mutuelle || '',
+    attending_physician: patient.attending_physician || '',
+    trusted_name: patient.trusted_person?.name || '',
+    trusted_phone: patient.trusted_person?.phone || '',
+    trusted_relation: patient.trusted_person?.relation || '',
+    care_wishes: patient.care_wishes || '',
+    allergies: patient.allergies || ''
   };
 };
 
@@ -74,7 +80,9 @@ export default function FicheAdministrativeTab({ patient }) {
     queryFn: () => base44.auth.me()
   });
 
-  const canEdit = usePermissions(currentUser).hasPermission(PERMISSIONS.EDIT_PATIENTS);
+  const { hasPermission } = usePermissions(currentUser);
+  const canEdit = hasPermission(PERMISSIONS.EDIT_PATIENTS);
+  const canEditMedical = hasPermission(PERMISSIONS.EDIT_MEDICAL_DATA);
   const [isSaving, setIsSaving] = useState(false);
 
   const [formData, setFormData] = useState(() => buildFormData(patient));
@@ -218,7 +226,17 @@ export default function FicheAdministrativeTab({ patient }) {
         address: hasAddress ? [newAddress, ...otherAddresses] : otherAddresses,
         telecom,
         mutuelle: formData.mutuelle,
-        numero_mutuelle: formData.numero_mutuelle
+        numero_mutuelle: formData.numero_mutuelle,
+        attending_physician: formData.attending_physician.trim(),
+        trusted_person: {
+          name: formData.trusted_name.trim(),
+          phone: formData.trusted_phone.trim(),
+          relation: formData.trusted_relation.trim()
+        },
+        ...(canEditMedical && {
+          care_wishes: formData.care_wishes.trim(),
+          allergies: formData.allergies.trim()
+        })
       };
 
       try {
@@ -234,7 +252,9 @@ export default function FicheAdministrativeTab({ patient }) {
           action: 'UPDATE_PATIENT_ADMIN',
           target_entity: 'Patient',
           target_id: patient.id,
-          details: `Mise à jour fiche administrative${normalizedNiss ? ` - NISS: ${nissValidator.format(normalizedNiss, true)}` : ''}`,
+          patient_id: patient.id,
+          access_action: 'UPDATE',
+          details: 'Mise à jour de la fiche administrative',
           timestamp: new Date().toISOString()
         }).catch(console.error);
       }
@@ -517,10 +537,77 @@ export default function FicheAdministrativeTab({ patient }) {
         </CardContent>
       </Card>
 
-      {/* Antécédents médicaux */}
+      {/* Entourage et volontés de soins */}
       <Card>
-        <CardContent className="p-5">
-          <MedicalHistoryPanel patientId={patient.id} />
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <HeartHandshake className="w-6 h-6 text-blue-600" />
+            Entourage et soins
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <Label htmlFor="attending_physician">Médecin traitant habituel</Label>
+              <Input
+                id="attending_physician"
+                value={formData.attending_physician}
+                onChange={(e) => setFormData({ ...formData, attending_physician: e.target.value })}
+                disabled={!isEditing}
+              />
+            </div>
+            <div>
+              <Label htmlFor="trusted_name">Personne de confiance</Label>
+              <Input
+                id="trusted_name"
+                value={formData.trusted_name}
+                onChange={(e) => setFormData({ ...formData, trusted_name: e.target.value })}
+                disabled={!isEditing}
+              />
+            </div>
+            <div>
+              <Label htmlFor="trusted_relation">Lien avec le patient</Label>
+              <Input
+                id="trusted_relation"
+                value={formData.trusted_relation}
+                onChange={(e) => setFormData({ ...formData, trusted_relation: e.target.value })}
+                disabled={!isEditing}
+              />
+            </div>
+            <div>
+              <Label htmlFor="trusted_phone">Téléphone de cette personne</Label>
+              <Input
+                id="trusted_phone"
+                type="tel"
+                value={formData.trusted_phone}
+                onChange={(e) => setFormData({ ...formData, trusted_phone: e.target.value })}
+                disabled={!isEditing}
+              />
+            </div>
+          </div>
+          <div>
+            <Label htmlFor="care_wishes">Volontés de soins (déclaration anticipée, refus)</Label>
+            <Textarea
+              id="care_wishes"
+              rows={3}
+              value={formData.care_wishes}
+              onChange={(e) => setFormData({ ...formData, care_wishes: e.target.value })}
+              disabled={!isEditing || !canEditMedical}
+            />
+          </div>
+          <div>
+            <Label htmlFor="allergies">Allergies notées sur la fiche (texte libre)</Label>
+            <Textarea
+              id="allergies"
+              rows={2}
+              value={formData.allergies}
+              onChange={(e) => setFormData({ ...formData, allergies: e.target.value })}
+              disabled={!isEditing || !canEditMedical}
+            />
+            <p className="mt-1 text-sm text-muted-foreground">
+              Séparer par des virgules. Le détail (réaction, gravité) se note dans Antécédents.
+            </p>
+          </div>
         </CardContent>
       </Card>
 
@@ -529,9 +616,6 @@ export default function FicheAdministrativeTab({ patient }) {
         patient={patient} 
         onUpdate={() => queryClient.invalidateQueries({ queryKey: ['patient', patient.id] })}
       />
-
-      {/* Médicaments */}
-      <MedicationManager patient={patient} />
 
       {/* Rappels ordonnances */}
       <PrescriptionReminders patient={patient} />

@@ -14,10 +14,14 @@ import AuditSecurityPanel from '@/components/security/AuditSecurityPanel';
 import GDPRRegistryPanel from '@/components/gdpr/GDPRRegistryPanel';
 import HealthPanel from '@/components/health/HealthPanel';
 import { downloadCsv } from '@/components/utils/csv';
+import { recordAudit } from '@/lib/auditLog';
 import StatStrip from '../components/StatStrip';
 
 /** Au-delà, l'affichage du tableau fige le navigateur ; l'export reste complet. */
 const MAX_ROWS = 500;
+
+/** Le serveur ne renvoie pas plus d'entrées à la fois : au-delà, l'écran le dit. */
+const MAX_LOGS = 5000;
 
 /** Date locale formatée, ou texte neutre si l'horodatage est absent ou invalide. */
 const formatDate = (value, pattern) => {
@@ -57,7 +61,7 @@ export default function AuditPage() {
     setLoading(true);
     setLoadError(false);
     try {
-      const logData = await base44.entities.AuditLog.list("-timestamp");
+      const logData = await base44.entities.AuditLog.list("-timestamp", MAX_LOGS);
       setLogs(logData);
     } catch (error) {
       console.error("Erreur chargement du journal d'audit:", error);
@@ -93,6 +97,11 @@ export default function AuditPage() {
         log.details
       ])
     ]);
+    recordAudit({
+      action: 'EXPORT_JOURNAL',
+      target_entity: 'AuditLog',
+      details: JSON.stringify({ lignes: filteredLogs.length }),
+    });
   };
 
   const today = format(new Date(), 'yyyy-MM-dd');
@@ -111,7 +120,7 @@ export default function AuditPage() {
         <TabsList>
           <TabsTrigger value="main">Journal d'audit</TabsTrigger>
           <TabsTrigger value="securite">Sécurité</TabsTrigger>
-          <TabsTrigger value="rgpd">Registre RGPD</TabsTrigger>
+          <TabsTrigger value="rgpd">Registres</TabsTrigger>
           <TabsTrigger value="sante">Santé système</TabsTrigger>
         </TabsList>
 
@@ -119,8 +128,8 @@ export default function AuditPage() {
           <div className="space-y-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-semibold">Journal d'audit</h1>
-            <p className="mt-1 text-sm text-muted-foreground">Traçabilité complète des actions système - Conformité RGPD</p>
+            <h1 className="text-2xl font-extrabold leading-tight md:text-3xl">Journal d'audit</h1>
+            <p className="mt-1 text-sm text-muted-foreground">Actions enregistrées par l'application</p>
           </div>
           <Button onClick={exportToCSV} disabled={filteredLogs.length === 0}>
             <Download className="w-4 h-4 mr-2" />
@@ -136,6 +145,12 @@ export default function AuditPage() {
             { label: 'Total', value: logs.length },
           ]}
         />
+
+        {logs.length === MAX_LOGS && (
+          <p role="status" className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-900">
+            Seules les {MAX_LOGS} actions les plus récentes sont chargées. Les chiffres, les filtres et l'export ne portent que sur elles.
+          </p>
+        )}
 
         {/* Filtres */}
         <Card>
@@ -285,17 +300,15 @@ export default function AuditPage() {
           </CardContent>
         </Card>
 
-        {/* Note légale */}
         <Card className="bg-blue-50 border-blue-200">
           <CardContent className="p-4">
             <div className="flex items-start gap-3">
               <Shield className="w-5 h-5 text-blue-600 mt-0.5" />
               <div>
-                <h4 className="font-semibold text-blue-900 mb-1">Conformité Légale</h4>
+                <h4 className="font-semibold text-blue-900 mb-1">Ce que contient ce journal</h4>
                 <p className="text-sm text-blue-700">
-                  Ce journal d'audit respecte les exigences du RGPD et de la législation belge sur les données de santé.
-                  Les données sont conservées de manière sécurisée et sont accessibles uniquement aux personnes autorisées.
-                  Rétention : 10 ans minimum conformément aux obligations légales belges.
+                  Seul l'administrateur le lit. Il ne contient pas encore toutes les ouvertures de dossier.
+                  La liste des accès à un dossier se trouve dans la fiche administrative du patient, partie « Qui a consulté ce dossier ».
                 </p>
               </div>
             </div>

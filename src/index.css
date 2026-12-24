@@ -103,6 +103,17 @@
   }
 }
 
+/* Notifications (sonner) : même police et même taille de texte que l'app. */
+body [data-sonner-toaster] {
+  --width: 26rem;
+  font-family: var(--font-body);
+}
+body [data-sonner-toaster] [data-sonner-toast][data-styled='true'] {
+  padding: 1rem 1.25rem;
+  border-radius: 1.25rem;
+  font-size: 1rem;
+}
+
 /* Icônes un cran plus grandes partout, sans toucher à chaque écran. */
 .lucide.h-2\.5.w-2\.5, .lucide.h-3.w-3, .lucide.h-3\.5.w-3\.5 { width: 1rem; height: 1rem; }
 .lucide.h-4.w-4 { width: 1.25rem; height: 1.25rem; }

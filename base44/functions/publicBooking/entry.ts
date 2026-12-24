@@ -1,5 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { secrets } from 'base44:runtime';
+import { clientIp } from '../../shared/auth.ts';
+import { featureEnabled } from '../../shared/features.ts';
 import { addDays, brusselsDate, brusselsMidnight, brusselsMinutes, localDateTime, TIME_ZONE } from '../../shared/brussels.ts';
 
 /**
@@ -13,6 +15,9 @@ import { addDays, brusselsDate, brusselsMidnight, brusselsMinutes, localDateTime
  *   PUBLIC_BOOKING_ALLOWED_ORIGINS  origines autorisées, séparées par des virgules
  *   TURNSTILE_SECRET_KEY            clé secrète Cloudflare Turnstile (captcha)
  *   BOOKING_IP_SALT                 sel pour le hachage des adresses IP
+ *
+ * Fermé tant que l'administrateur n'a pas activé `online_booking_enabled` dans
+ * les réglages du cabinet.
  *
  * En l'absence de TURNSTILE_SECRET_KEY la réservation est refusée : un endpoint
  * public sans anti-automatisation permet de saturer l'agenda du cabinet.
@@ -62,14 +67,10 @@ function json(body: unknown, req: Request, status = 200) {
   return Response.json(body, { status, headers: corsHeaders(req) });
 }
 
-function clientIp(req: Request): string {
-  return (req.headers.get('x-forwarded-for') || '').split(',')[0].trim()
-    || req.headers.get('cf-connecting-ip')
-    || 'unknown';
-}
-
 async function hashIp(ip: string): Promise<string> {
-  const salt = secrets.get('BOOKING_IP_SALT') || '';
+  const salt = secrets.get('BOOKING_IP_SALT');
+  // Sans sel, l'empreinte d'une adresse IP se retrouve en quelques minutes.
+  if (!salt) throw new Error('BOOKING_IP_SALT absente');
   const data = new TextEncoder().encode(`${salt}:${ip}`);
   const digest = await crypto.subtle.digest('SHA-256', data);
   return Array.from(new Uint8Array(digest))
@@ -208,6 +209,12 @@ export default async function (req: Request): Promise<Response> {
     const body = await req.json().catch(() => ({}));
     const { action, data } = body || {};
 
+    if (!await featureEnabled(base44, 'online_booking_enabled')) {
+      return json({
+        error: 'La réservation en ligne n\'est pas ouverte. Contactez le cabinet par téléphone.',
+      }, req, 503);
+    }
+
     const ip = clientIp(req);
 
     switch (action) {
@@ -262,7 +269,7 @@ export default async function (req: Request): Promise<Response> {
 
         // 1. Anti-automatisation. Refus si le captcha n'est pas configuré :
         //    un endpoint public sans captcha permet de saturer l'agenda.
-        if (!secrets.get('TURNSTILE_SECRET_KEY')) {
+        if (!secrets.get('TURNSTILE_SECRET_KEY') || !secrets.get('BOOKING_IP_SALT')) {
           return json({
             error: 'La réservation en ligne n\'est pas configurée. '
               + 'Contactez le cabinet par téléphone.',
@@ -311,6 +318,15 @@ export default async function (req: Request): Promise<Response> {
               + 'Contactez le cabinet.',
           }, req, 429);
         }
+
+        // L'adresse vient du visiteur : sans ce contrôle, il recevrait une confirmation
+        // pour un médecin qui n'existe pas. Vérifié après la limite de débit, pour ne pas
+        // permettre de deviner les comptes du cabinet.
+        const [doctor] = await base44.asServiceRole.entities.User.filter({
+          email: medecin_assigne,
+          role: { $in: ['admin', 'editor'] },
+        });
+        if (!doctor) return json({ error: 'Ce créneau n\'est plus disponible' }, req, 409);
 
         // 4. Disponibilité, par chevauchement réel et non par égalité d'horaire.
         const start = toMinutes(heure_debut);
@@ -373,13 +389,15 @@ export default async function (req: Request): Promise<Response> {
         //    donnée de santé : il n'est pas transmis à Google, pas plus que les
         //    coordonnées du patient.
         try {
-          const accessToken = await base44.asServiceRole.connectors
-            .getAccessToken('googlecalendar');
+          const accessToken = await featureEnabled(base44, 'google_calendar_enabled')
+            ? await base44.asServiceRole.connectors.getAccessToken('googlecalendar')
+            : null;
           if (accessToken) {
             const event = {
-              summary: `RDV en ligne : ${patient_prenom} ${patient_nom}`,
-              description: `Type : ${type_consultation || 'Consultation'}\n`
-                + 'Détails dans FluxMed.',
+              summary: 'Rendez-vous',
+              description: 'Détails dans FluxMed.',
+              visibility: 'private',
+              extendedProperties: { private: { fluxmed_rdv: newRdv.id } },
               start: {
                 dateTime: localDateTime(date, start),
                 timeZone: TIME_ZONE,
@@ -426,7 +444,7 @@ export default async function (req: Request): Promise<Response> {
     }
   } catch (error) {
     // Aucun détail interne n'est renvoyé à un appelant anonyme.
-    console.error('Erreur booking:', error);
+    console.error('Erreur booking:', (error as Error)?.message);
     return json({ error: 'Une erreur est survenue' }, req, 500);
   }
 }

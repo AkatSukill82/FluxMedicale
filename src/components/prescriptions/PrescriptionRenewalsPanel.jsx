@@ -10,7 +10,6 @@ import {
   AlertTriangle,
   CheckCircle,
   XCircle,
-  Brain,
   Eye,
   Loader2,
   FileText
@@ -38,15 +37,8 @@ const PRIORITY_BADGES = {
   HIGH: { label: 'Priorité haute', color: 'border-transparent bg-red-100 text-red-800' },
   LOW: { label: 'Priorité basse', color: 'border-transparent bg-white text-slate-700' }
 };
-const RISK_LABELS = { CRITICAL: 'critique', HIGH: 'élevé', MEDIUM: 'moyen', LOW: 'faible' };
-const RECOMMENDATION_LABELS = {
-  AUTO_APPROVE: 'Approbation possible',
-  PHYSICIAN_REVIEW: 'À examiner par le médecin',
-  REQUIRE_CONSULTATION: 'Consultation nécessaire',
-  DENY: 'Refus conseillé'
-};
 
-// Contrôle local des interactions et allergies, indépendant de l'analyse IA
+// Contrôle local des interactions et allergies
 function RenewalSafetyCheck({ request, patient, onReady }) {
   const prescribed = useMemo(() => request.medications || [], [request]);
   const { allergies, currentMeds, isError, isLoading, dataUnavailable } =
@@ -104,17 +96,6 @@ export default function PrescriptionRenewals() {
   const getPatientName = (patientId) => {
     const patient = patients.find(p => p.id === patientId);
     return patient ? getPatientFullName(patient) : 'Patient inconnu';
-  };
-
-  const getRiskColor = (risk) => {
-    const colors = {
-      CRITICAL: 'bg-red-600 text-white',
-      HIGH: 'bg-red-100 text-red-800',
-      MEDIUM: 'bg-amber-100 text-amber-900',
-      LOW: 'bg-green-100 text-green-800'
-    };
-    // Un risque non évalué ne doit pas s'afficher en vert.
-    return colors[risk] || 'bg-slate-100 text-slate-700';
   };
 
   const handleReview = (request) => {
@@ -232,7 +213,6 @@ export default function PrescriptionRenewals() {
             <ul className="grid items-start gap-4 md:grid-cols-2">
               {pendingRequests.map((request) => {
                 const priority = PRIORITY_BADGES[request.priority];
-                const ai = request.ai_analysis;
                 return (
                   <li key={request.id} className="flex flex-col gap-4 rounded-3xl bg-orange-100 p-4 lg:p-5">
                     <div className="flex flex-wrap items-start justify-between gap-2">
@@ -261,52 +241,6 @@ export default function PrescriptionRenewals() {
                         </li>
                       ))}
                     </ul>
-
-                    {ai && (
-                      <div className="space-y-3 rounded-xl bg-white/60 p-4">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Brain className="h-6 w-6 text-primary" />
-                          <span className="font-bold">Avis de l&apos;IA : {RECOMMENDATION_LABELS[ai.ai_recommendation] || 'aucun'}</span>
-                          <Badge className={`border-transparent ${getRiskColor(ai.risk_level)}`}>
-                            Risque {RISK_LABELS[ai.risk_level] || 'non évalué'}
-                          </Badge>
-                          {Number.isFinite(ai.confidence_level) && (
-                            <span className="text-sm text-muted-foreground">Confiance {Math.round(ai.confidence_level > 1 ? ai.confidence_level : ai.confidence_level * 100)} %</span>
-                          )}
-                        </div>
-
-                        {ai.red_flags?.length > 0 && (
-                          <div className="rounded-lg bg-red-100 p-3 text-red-800">
-                            <p className="font-bold">Alertes critiques</p>
-                            <ul className="list-inside list-disc text-sm">
-                              {ai.red_flags.map((flag, idx) => <li key={idx}>{flag}</li>)}
-                            </ul>
-                          </div>
-                        )}
-
-                        {ai.drug_interactions?.length > 0 && (
-                          <div className="space-y-2">
-                            <p className="font-bold text-orange-900">Interactions signalées</p>
-                            {ai.drug_interactions.map((interaction, idx) => (
-                              <div key={idx} className="text-sm">
-                                <p className="font-semibold">{(interaction.drugs_involved || []).join(' + ')}</p>
-                                <p>{interaction.description}</p>
-                                {interaction.recommendation && <p><strong>Conseil :</strong> {interaction.recommendation}</p>}
-                              </div>
-                            ))}
-                          </div>
-                        )}
-
-                        {ai.alternatives_suggested?.length > 0 && (
-                          <div className="space-y-2">
-                            <p className="font-bold">Alternatives proposées</p>
-                            {ai.alternatives_suggested.map((alt, idx) => (
-                              <p key={idx} className="text-sm"><strong>{alt.medication}</strong>{alt.reason && ` : ${alt.reason}`}</p>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    )}
 
                     <Button
                       size="lg"
@@ -377,12 +311,6 @@ export default function PrescriptionRenewals() {
                 />
               </div>
 
-              {/* Disclaimer */}
-              <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
-                <p className="text-xs text-amber-800">
-                  <strong>Rappel:</strong> Bien que l'IA fournisse une analyse détaillée, la décision finale et la responsabilité médicale vous appartiennent en tant que médecin prescripteur.
-                </p>
-              </div>
             </div>
           )}
 

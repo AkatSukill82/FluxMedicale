@@ -1,10 +1,12 @@
 import React, { useMemo } from "react";
+import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Plus, Users } from "lucide-react";
+import { CalendarX, FolderOpen, Pencil, Plus, RotateCcw, Stethoscope, Users } from "lucide-react";
 import { format, addDays, setHours, startOfWeek, isSameDay, isToday, isWeekend } from "date-fns";
 import { fr } from "date-fns/locale";
 import { Droppable, Draggable } from "@hello-pangea/dnd";
 import { cn } from "@/lib/utils";
+import { createPageUrl } from "@/utils";
 import { useIsMobile } from "@/hooks/use-mobile";
 import {
   Popover,
@@ -29,7 +31,7 @@ const getAppointmentStyle = (type, statut) => {
   return styles[type] || styles['Consultation'];
 };
 
-const AppointmentCard = ({ rdv, patientName, onEdit, onCancel, onDelete }) => {
+const AppointmentCard = ({ rdv, patientName, onEdit, onCancel, onRestore, canConsult }) => {
   const estAnnule = rdv.statut === 'Annulé';
   return (
   <Popover>
@@ -60,9 +62,23 @@ const AppointmentCard = ({ rdv, patientName, onEdit, onCancel, onDelete }) => {
         {rdv.type_consultation === 'Urgence' && <span className="block text-xs font-extrabold">Urgent</span>}
       </div>
     </PopoverTrigger>
-    <PopoverContent className="w-64" side="right" align="start">
+    <PopoverContent className="w-72" side="right" align="start">
       <div className="space-y-3 text-sm">
-        <h4 className="font-semibold">{patientName}</h4>
+        <h4 className="text-lg font-bold">{patientName}</h4>
+        {rdv.patient_id && (
+          <div className="grid gap-2">
+            <Button asChild>
+              <Link to={createPageUrl(`Patients?patient=${rdv.patient_id}`)}><FolderOpen /> Ouvrir le dossier</Link>
+            </Button>
+            {canConsult && !estAnnule && (
+              <Button asChild variant="outline">
+                <Link to={createPageUrl(`Patients?patient=${rdv.patient_id}&action=consultation`)}>
+                  <Stethoscope /> Commencer la consultation
+                </Link>
+              </Button>
+            )}
+          </div>
+        )}
         <div className="text-muted-foreground">
           <p><strong>Heure :</strong> {rdv.heure_debut}{rdv.heure_fin ? ` - ${rdv.heure_fin}` : ''}</p>
           <p><strong>Type :</strong> {rdv.type_consultation}</p>
@@ -70,14 +86,14 @@ const AppointmentCard = ({ rdv, patientName, onEdit, onCancel, onDelete }) => {
           {rdv.medecin_assigne && <p><strong>Médecin :</strong> {rdv.medecin_assigne.split('@')[0]}</p>}
           {rdv.motif && <p><strong>Motif :</strong> {rdv.motif}</p>}
           {!rdv.patient_id && rdv.patient_telephone && <p><strong>Téléphone :</strong> {rdv.patient_telephone}</p>}
-          {!rdv.patient_id && <p className="text-xs mt-1">Réservation non liée à un dossier patient</p>}
+          {!rdv.patient_id && <p className="mt-1">Réservation non liée à un dossier : choisissez le patient avec « Modifier ».</p>}
         </div>
-        <div className="flex gap-2">
-          <Button size="sm" className="flex-1" onClick={() => onEdit(rdv)}>Modifier</Button>
+        <div className="grid gap-2">
+          <Button variant="outline" onClick={() => onEdit(rdv)}><Pencil /> Modifier</Button>
           {estAnnule ? (
-            <Button size="sm" variant="destructive" className="flex-1" onClick={() => onDelete(rdv.id)}>Supprimer</Button>
+            <Button variant="outline" onClick={() => onRestore(rdv)}><RotateCcw /> Rétablir</Button>
           ) : (
-            <Button size="sm" variant="destructive" className="flex-1" onClick={() => onCancel(rdv.id)}>Annuler le RDV</Button>
+            <Button variant="outline" className="text-red-700" onClick={() => onCancel(rdv.id)}><CalendarX /> Annuler le rendez-vous</Button>
           )}
         </div>
       </div>
@@ -95,7 +111,8 @@ export default function WeeklyCalendar({
   onNewAppointment, 
   onEditAppointment,
   onCancelAppointment,
-  onDeleteAppointment,
+  onRestoreAppointment,
+  canConsult = false,
 }) {
   const weekStart = startOfWeek(currentDate, { weekStartsOn: 1 });
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
@@ -250,7 +267,8 @@ export default function WeeklyCalendar({
                                     patientName={getRdvPatientName(rdv, patients)} 
                                     onEdit={onEditAppointment}
                                     onCancel={onCancelAppointment}
-                                    onDelete={onDeleteAppointment}
+                                    onRestore={onRestoreAppointment}
+                                    canConsult={canConsult}
                                   />
                                 </div>
                               )}

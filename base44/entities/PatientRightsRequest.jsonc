@@ -1,0 +1,132 @@
+{
+  "name": "PatientRightsRequest",
+  "type": "object",
+  "properties": {
+    "patient_id": {
+      "type": "string",
+      "description": "Patient concern\u00e9"
+    },
+    "request_type": {
+      "type": "string",
+      "description": "Droit exerc\u00e9",
+      "enum": [
+        "ACCES",
+        "COPIE",
+        "RECTIFICATION",
+        "EFFACEMENT",
+        "LIMITATION",
+        "OPPOSITION",
+        "PORTABILITE",
+        "JOURNAL_ACCES"
+      ]
+    },
+    "received_at": {
+      "type": "string",
+      "description": "Date de r\u00e9ception, d\u00e9part du d\u00e9lai",
+      "format": "date"
+    },
+    "due_at": {
+      "type": "string",
+      "description": "Date limite de r\u00e9ponse",
+      "format": "date"
+    },
+    "identity_checked": {
+      "type": "boolean",
+      "default": false,
+      "description": "Identit\u00e9 du demandeur v\u00e9rifi\u00e9e"
+    },
+    "requested_by": {
+      "type": "string",
+      "description": "Demandeur (patient ou repr\u00e9sentant)"
+    },
+    "details": {
+      "type": "string",
+      "description": "Pr\u00e9cisions"
+    },
+    "assigned_to": {
+      "type": "string",
+      "description": "M\u00e9decin charg\u00e9 de la r\u00e9ponse"
+    },
+    "status": {
+      "type": "string",
+      "description": "\u00c9tat",
+      "enum": [
+        "RECUE",
+        "EN_COURS",
+        "REPONDUE",
+        "REFUSEE"
+      ],
+      "default": "RECUE"
+    },
+    "answered_at": {
+      "type": "string",
+      "description": "Date de r\u00e9ponse",
+      "format": "date"
+    },
+    "answer": {
+      "type": "string",
+      "description": "R\u00e9ponse donn\u00e9e ou motif du refus"
+    }
+  },
+  "required": [
+    "patient_id",
+    "request_type",
+    "received_at"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "editor"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "user"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "created_by": "{{user.email}}"
+        },
+        {
+          "data.assigned_to": "{{user.email}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "data.assigned_to": "{{user.email}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

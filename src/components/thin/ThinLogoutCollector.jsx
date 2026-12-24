@@ -7,17 +7,17 @@ import { Loader2, Shield, Check } from 'lucide-react';
 import { toast } from 'sonner';
 
 /**
- * Composant affiché à la déconnexion pour collecter les données THIN
- * Collecte uniquement : âge, sexe, symptômes (aucune donnée identifiante)
+ * Proposé à la déconnexion quand le cabinet a activé les statistiques
+ * épidémiologiques. Rien n'est envoyé sans cocher la case.
  */
 export default function ThinLogoutCollector({ isOpen, onClose, onLogout }) {
   const [collecting, setCollecting] = useState(false);
   const [collected, setCollected] = useState(false);
-  const [skipCollection, setSkipCollection] = useState(false);
+  const [accepted, setAccepted] = useState(false);
   const [result, setResult] = useState(null);
 
   const handleCollectAndLogout = async () => {
-    if (skipCollection) {
+    if (!accepted) {
       onLogout();
       return;
     }
@@ -46,7 +46,7 @@ export default function ThinLogoutCollector({ isOpen, onClose, onLogout }) {
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Shield className="w-5 h-5 text-blue-600" />
-            Projet THIN - Données anonymes
+            Statistiques du cabinet
           </DialogTitle>
         </DialogHeader>
 
@@ -55,14 +55,14 @@ export default function ThinLogoutCollector({ isOpen, onClose, onLogout }) {
             <>
               <div className="p-4 bg-blue-50 rounded-lg">
                 <p className="text-sm text-blue-800">
-                  Avant de vous déconnecter, souhaitez-vous contribuer au projet THIN 
-                  en partageant des données <strong>anonymes</strong> sur les consultations du jour ?
+                  Vous pouvez ajouter les consultations du jour aux statistiques épidémiologiques
+                  du cabinet. Elles restent dans FluxMed.
                 </p>
               </div>
 
               <div className="p-4 bg-slate-50 rounded-lg">
                 <p className="text-xs font-medium text-slate-700 mb-2">
-                  Données collectées, uniquement pour les patients ayant consenti au partage :
+                  Données reprises, uniquement pour les patients ayant accepté l'usage pour la recherche :
                 </p>
                 <ul className="text-xs text-slate-600 space-y-1">
                   <li>• Tranche d&apos;âge du patient</li>
@@ -71,19 +71,20 @@ export default function ThinLogoutCollector({ isOpen, onClose, onLogout }) {
                   <li>• Semaine de consultation</li>
                 </ul>
                 <p className="text-xs text-slate-500 mt-2 italic">
-                  Aucun nom, NISS, adresse ou donnée identifiante n'est collecté.
+                  Ni nom, ni numéro national, ni adresse. Dans une petite patientèle, une personne
+                  peut rester reconnaissable : ces données restent donc protégées.
                 </p>
               </div>
 
               <div className="flex items-center space-x-2">
                 <Checkbox
-                  id="skip"
-                  checked={skipCollection}
-                  onCheckedChange={(checked) => setSkipCollection(checked === true)}
+                  id="accept-stats"
+                  checked={accepted}
+                  onCheckedChange={(checked) => setAccepted(checked === true)}
                   disabled={collecting}
                 />
-                <label htmlFor="skip" className="text-sm text-slate-600 cursor-pointer">
-                  Ne pas collecter aujourd'hui
+                <label htmlFor="accept-stats" className="text-sm text-slate-600 cursor-pointer">
+                  Ajouter les consultations du jour
                 </label>
               </div>
 
@@ -101,10 +102,10 @@ export default function ThinLogoutCollector({ isOpen, onClose, onLogout }) {
                       <Loader2 className="w-4 h-4 mr-2 animate-spin" />
                       Collecte...
                     </>
-                  ) : skipCollection ? (
+                  ) : !accepted ? (
                     'Se déconnecter'
                   ) : (
-                    'Collecter et se déconnecter'
+                    'Ajouter et se déconnecter'
                   )}
                 </Button>
               </div>
@@ -116,11 +117,11 @@ export default function ThinLogoutCollector({ isOpen, onClose, onLogout }) {
               </div>
               <p className="font-medium text-green-800">Merci pour votre contribution !</p>
               <p className="text-sm text-slate-600 mt-1">
-                {result?.count || 0} entrées anonymes collectées
+                {result?.count || 0} entrée(s) ajoutée(s)
               </p>
               {result?.skipped_no_consent > 0 && (
                 <p className="text-xs text-slate-500 mt-1">
-                  {result.skipped_no_consent} patient(s) sans consentement au partage exclu(s)
+                  {result.skipped_no_consent} patient(s) sans accord pour la recherche exclu(s)
                 </p>
               )}
               <p className="text-xs text-slate-500 mt-2">

@@ -7,7 +7,6 @@ import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Calendar,
-  Settings,
   Plus,
   Clock,
   CheckCircle,
@@ -18,7 +17,7 @@ import {
 } from 'lucide-react';
 import { startOfDay } from 'date-fns';
 import RemindersList from './RemindersList';
-import ReminderTemplatesManager from './ReminderTemplatesManager';
+
 import CreateReminderModal from './CreateReminderModal';
 import AutoReminderScanner from './AutoReminderScanner';
 
@@ -80,8 +79,8 @@ export default function PatientRemindersSystem() {
             Rappels patients
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Préparez vos rappels puis envoyez-les par email d'un clic : l'envoi n'est pas automatique
-            et aucun service SMS n'est configuré.
+            Préparez vos rappels puis envoyez-les par e-mail, un par un. Rien ne part tout seul et aucun service
+            SMS n'est configuré. Le texte de l'e-mail est fixe et ne dit rien de la santé du patient.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -168,10 +167,7 @@ export default function PatientRemindersSystem() {
             Échecs
             {stats.echecs > 0 && <Badge className="bg-red-500">{stats.echecs}</Badge>}
           </TabsTrigger>
-          <TabsTrigger value="templates" className="gap-2">
-            <Settings className="w-4 h-4" />
-            Modèles
-          </TabsTrigger>
+
         </TabsList>
 
         <TabsContent value="pending">
@@ -186,9 +182,7 @@ export default function PatientRemindersSystem() {
           <RemindersList reminders={failedReminders} onRefresh={refetch} showRetry />
         </TabsContent>
 
-        <TabsContent value="templates">
-          <ReminderTemplatesManager />
-        </TabsContent>
+
       </Tabs>
 
       {/* Modals */}

@@ -7,8 +7,6 @@
  *  - Le secret TOTP ne doit jamais transiter vers le navigateur
  *  - La vérification client est contournable par inspection du JS
  *  - Le rate-limiting doit être appliqué côté serveur (pas seulement UI)
- *
- * Conformité : NIST SP 800-63B AAL2, eHealth platform MFA requirements
  */
 import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -17,7 +15,6 @@ import { Input } from '@/components/ui/input';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Shield, AlertTriangle, Loader2, Key } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
-import { recordAudit } from '@/lib/auditLog';
 
 const MAX_ATTEMPTS = 5;
 const LOCKOUT_MINUTES = 15;
@@ -82,24 +79,10 @@ export default function TOTPVerification({ userEmail, onSuccess, onCancel }) {
       }
 
       if (isValid) {
-        await recordAudit({
-          user_email: userEmail,
-          action: 'MFA_VERIFY_SUCCESS',
-          target_entity: 'User',
-          details: 'Authentification TOTP réussie',
-          timestamp: new Date().toISOString(),
-        });
         onSuccess();
       } else {
         const newAttempts = attempts + 1;
         setAttempts(newAttempts);
-        await recordAudit({
-          user_email: userEmail,
-          action: 'MFA_VERIFY_FAILED',
-          target_entity: 'User',
-          details: `Échec TOTP (tentative ${newAttempts}/${MAX_ATTEMPTS})`,
-          timestamp: new Date().toISOString(),
-        });
         setError(
           newAttempts >= MAX_ATTEMPTS
             ? `Compte bloqué après ${MAX_ATTEMPTS} tentatives (${LOCKOUT_MINUTES} min).`
@@ -128,13 +111,6 @@ export default function TOTPVerification({ userEmail, onSuccess, onCancel }) {
       const result = res?.data ?? res;
 
       if (result?.valid === true) {
-        await recordAudit({
-          user_email: userEmail,
-          action: 'MFA_BACKUP_CODE_USED',
-          target_entity: 'User',
-          details: 'Code de secours utilisé — invalidé après usage',
-          timestamp: new Date().toISOString(),
-        });
         onSuccess();
       } else {
         setError(result?.error || 'Code de secours invalide ou déjà utilisé.');
@@ -177,7 +153,7 @@ export default function TOTPVerification({ userEmail, onSuccess, onCancel }) {
                 disabled={isLocked}
               />
               <p className="text-xs text-slate-500 mt-2">
-                Code TOTP • Période 30s • RFC 6238
+                Le code change toutes les 30 secondes
               </p>
             </div>
 
@@ -266,9 +242,8 @@ export default function TOTPVerification({ userEmail, onSuccess, onCancel }) {
         )}
 
         <div className="mt-6 p-4 bg-slate-50 rounded-lg">
-          <p className="text-xs text-slate-600 text-center">
-            Vérification serveur · Clock-skew ±30s · Rate-limit {MAX_ATTEMPTS} tentatives/{LOCKOUT_MINUTES}min<br />
-            Conforme NIST SP 800-63B (AAL2)
+          <p className="text-sm text-slate-600 text-center">
+            Code à usage unique, vérifié par le serveur. Après {MAX_ATTEMPTS} essais faux, attendez {LOCKOUT_MINUTES} minutes.
           </p>
         </div>
       </CardContent>

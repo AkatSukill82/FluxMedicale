@@ -30,13 +30,18 @@
     "permissions"
   ],
   "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
     "read": {
       "$or": [
         {
-          "medecin_email": "{{user.email}}"
+          "data.medecin_email": "{{user.email}}"
         },
         {
-          "secretaire_email": "{{user.email}}"
+          "data.secretaire_email": "{{user.email}}"
         },
         {
           "user_condition": {
@@ -45,7 +50,12 @@
         }
       ]
     },
-    "write": {
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
       "user_condition": {
         "role": "admin"
       }

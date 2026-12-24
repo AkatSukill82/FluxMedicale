@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -6,8 +6,7 @@ import {
   User, 
   Calendar, 
   Paperclip, 
-  Download, 
-  Eye,
+  ExternalLink,
   FileText,
   Image as ImageIcon,
   UserCheck,
@@ -18,6 +17,8 @@ import { fr } from 'date-fns/locale';
 import { sanitizeMessage } from '@/lib/sanitizeHtml';
 import { getPatientDisplayName } from '../agenda/agendaUtils';
 import { estMessageSortant } from '../ehealth/ehealthBoxUtils';
+import { fileOf, openPatientFile } from '../documents/fileAddress';
+import { hasFile } from '@/lib/privateFiles';
 
 const TYPES = {
   LAB_RESULT: 'Résultat labo',
@@ -28,9 +29,6 @@ const TYPES = {
 };
 const PRIORITES = { URGENT: 'Urgent', HIGH: 'Important', NORMAL: 'Normal', LOW: 'Faible' };
 
-// Les messages viennent de l'extérieur : seuls les liens http(s) sont ouvrables.
-const lienSur = (url) => (/^https?:\/\//i.test(url || '') ? url : null);
-
 const formatReception = (valeur) => {
   const date = new Date(valeur || NaN);
   return isValid(date) ? format(date, 'dd MMMM yyyy à HH:mm', { locale: fr }) : 'Date inconnue';
@@ -40,7 +38,6 @@ export default function MessageViewer({ message, patients, onAssignToPatient, on
   const sortant = estMessageSortant(message);
   // Un message en texte brut garde ses retours à la ligne ; un message HTML gère les siens.
   const texteBrut = !/<[a-z][^>]*>/i.test(message.content || '');
-  const [viewingAttachment, setViewingAttachment] = useState(null);
 
   const assignedPatient = message.assigned_to_patient_id 
     ? patients.find(p => p.id === message.assigned_to_patient_id)
@@ -147,28 +144,19 @@ export default function MessageViewer({ message, patients, onAssignToPatient, on
                         )}
                       </div>
                     </div>
-                    <div className="flex gap-2">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        aria-label={`Prévisualiser ${attachment.filename}`}
-                        disabled={!lienSur(attachment.file_url)}
-                        title={lienSur(attachment.file_url) ? undefined : 'Fichier indisponible'}
-                        onClick={() => setViewingAttachment(attachment)}
-                      >
-                        <Eye className="w-3 h-3" />
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        aria-label={`Télécharger ${attachment.filename}`}
-                        disabled={!lienSur(attachment.file_url)}
-                        title={lienSur(attachment.file_url) ? undefined : 'Fichier indisponible'}
-                        onClick={() => window.open(lienSur(attachment.file_url), '_blank', 'noopener,noreferrer')}
-                      >
-                        <Download className="w-3 h-3" />
-                      </Button>
-                    </div>
+                    <Button
+                      variant="outline"
+                      aria-label={`Ouvrir ${attachment.filename}`}
+                      disabled={!hasFile(fileOf(attachment.file_url))}
+                      title={hasFile(fileOf(attachment.file_url)) ? undefined : 'Fichier indisponible'}
+                      onClick={() => openPatientFile(fileOf(attachment.file_url), {
+                        patientId: message.assigned_to_patient_id,
+                        resourceType: 'EHealthBoxMessage',
+                        resourceId: message.id,
+                      })}
+                    >
+                      <ExternalLink /> Ouvrir
+                    </Button>
                   </div>
                 ))}
               </div>
@@ -176,44 +164,6 @@ export default function MessageViewer({ message, patients, onAssignToPatient, on
           )}
         </CardContent>
       </Card>
-
-      {/* Prévisualisation d'attachement */}
-      {viewingAttachment && (
-        <Card>
-          <CardHeader>
-            <div className="flex flex-wrap justify-between items-center gap-3">
-              <CardTitle>Prévisualisation - {viewingAttachment.filename}</CardTitle>
-              <Button variant="outline" onClick={() => setViewingAttachment(null)}>
-                Fermer
-              </Button>
-            </div>
-          </CardHeader>
-          <CardContent>
-            {viewingAttachment.content_type?.includes('pdf') ? (
-              <iframe
-                src={viewingAttachment.file_url}
-                className="w-full h-96 border rounded"
-                title={viewingAttachment.filename}
-              />
-            ) : viewingAttachment.content_type?.includes('image') ? (
-              <img
-                src={viewingAttachment.file_url}
-                alt={viewingAttachment.filename}
-                className="max-w-full h-auto rounded"
-              />
-            ) : (
-              <div className="text-center p-8 text-slate-500">
-                <FileText className="w-12 h-12 mx-auto mb-2" />
-                <p>Prévisualisation non disponible pour ce type de fichier</p>
-                <Button className="mt-4" onClick={() => window.open(lienSur(viewingAttachment.file_url), '_blank', 'noopener,noreferrer')}>
-                  <Download className="w-4 h-4 mr-2" />
-                  Télécharger
-                </Button>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      )}
     </div>
   );
 }

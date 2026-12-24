@@ -1,0 +1,106 @@
+{
+  "name": "ProcessingActivity",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Nom du traitement"
+    },
+    "purpose": {
+      "type": "string",
+      "description": "Finalit\u00e9"
+    },
+    "legal_basis": {
+      "type": "string",
+      "description": "Base l\u00e9gale (RGPD, art. 6 et 9)"
+    },
+    "data_categories": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Cat\u00e9gories de donn\u00e9es"
+    },
+    "data_subjects": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Personnes concern\u00e9es"
+    },
+    "recipients": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Destinataires et sous-traitants"
+    },
+    "transfer_outside_eu": {
+      "type": "boolean",
+      "default": false,
+      "description": "Transfert hors Union europ\u00e9enne"
+    },
+    "transfer_safeguards": {
+      "type": "string",
+      "description": "Garanties du transfert"
+    },
+    "retention": {
+      "type": "string",
+      "description": "Dur\u00e9e de conservation"
+    },
+    "security_measures": {
+      "type": "string",
+      "description": "Mesures de s\u00e9curit\u00e9"
+    },
+    "dpia_required": {
+      "type": "boolean",
+      "default": false,
+      "description": "Analyse d'impact n\u00e9cessaire"
+    },
+    "status": {
+      "type": "string",
+      "description": "\u00c9tat",
+      "enum": [
+        "A_COMPLETER",
+        "VALIDE"
+      ],
+      "default": "A_COMPLETER"
+    },
+    "reviewed_at": {
+      "type": "string",
+      "description": "Derni\u00e8re relecture",
+      "format": "date"
+    },
+    "reviewed_by": {
+      "type": "string",
+      "description": "Relu par"
+    }
+  },
+  "required": [
+    "name",
+    "purpose",
+    "legal_basis"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

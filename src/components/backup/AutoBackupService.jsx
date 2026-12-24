@@ -4,7 +4,16 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Progress } from '@/components/ui/progress';
 import { 
@@ -119,6 +128,8 @@ export default function AutoBackupService({ user }) {
   const [isRestoring, setIsRestoring] = useState(false);
   const [progress, setProgress] = useState(0);
   const [restoreReport, setRestoreReport] = useState(null);
+  const [confirming, setConfirming] = useState(false);
+  const [understood, setUnderstood] = useState(false);
   const fileInputRef = useRef(null);
 
   const lastBackupInfo = config.lastBackup;
@@ -132,6 +143,7 @@ export default function AutoBackupService({ user }) {
   }, [config]);
 
   const performBackup = async () => {
+    setConfirming(false);
     setIsBackingUp(true);
     setProgress(0);
 
@@ -161,6 +173,14 @@ export default function AutoBackupService({ user }) {
       const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
       const recordCount = Object.values(backup.entities).reduce((sum, arr) => sum + arr.length, 0);
 
+      // Une copie des dossiers ne sort pas de l'application sans laisser de trace.
+      const logged = await recordAudit({
+        action: 'BACKUP_EXPORT',
+        target_entity: 'System',
+        details: `Sauvegarde exportée : ${recordCount} enregistrements`
+      });
+      if (!logged) throw new Error('le journal n\'a pas répondu, aucun fichier n\'a été créé');
+
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -172,11 +192,6 @@ export default function AutoBackupService({ user }) {
         ...prev,
         lastBackup: { date: backup.created_at, size: blob.size, recordCount, missing: backup.missing }
       }));
-      recordAudit({
-        action: 'BACKUP_EXPORT',
-        target_entity: 'System',
-        details: `Sauvegarde exportée : ${recordCount} enregistrements`
-      });
 
       if (backup.missing.length > 0) {
         toast.warning('Sauvegarde incomplète', {
@@ -344,7 +359,7 @@ export default function AutoBackupService({ user }) {
             </div>
           </div>
           <Badge variant={isUpToDate ? 'secondary' : 'destructive'}>
-            {isUpToDate ? 'OK' : !lastBackupInfo ? 'Requis' : isOverdue ? 'En retard' : 'Incomplète'}
+            {isUpToDate ? 'OK' : !lastBackupInfo ? 'Aucune' : isOverdue ? 'En retard' : 'Incomplète'}
           </Badge>
         </div>
 
@@ -403,9 +418,9 @@ export default function AutoBackupService({ user }) {
         )}
 
         {/* Actions */}
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
           <Button 
-            onClick={performBackup} 
+            onClick={() => { setUnderstood(false); setConfirming(true); }}
             disabled={isBackingUp || isRestoring}
             className="flex-1"
           >
@@ -439,14 +454,39 @@ export default function AutoBackupService({ user }) {
           )}
         </div>
 
-        {/* Info stockage local */}
-        <div className="text-xs text-muted-foreground p-3 bg-blue-50 rounded-lg">
-          <p className="font-medium text-blue-800 mb-1">Conseil sécurité</p>
-          <p className="text-blue-700">
-            Le fichier contient des données de santé en clair : chiffrez-le et conservez-le sur un support protégé.
-            Il reprend uniquement les données accessibles à votre compte ; les fichiers joints y figurent sous forme de liens.
-          </p>
-        </div>
+        <p className="rounded-2xl bg-blue-50 p-4 text-sm text-blue-900">
+          Le fichier reprend uniquement les données accessibles à votre compte. Les fichiers joints n&apos;y sont pas :
+          seuls leurs liens y figurent.
+        </p>
+
+        <Dialog open={confirming} onOpenChange={setConfirming}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Créer une copie des dossiers sur ce poste ?</DialogTitle>
+              <DialogDescription>
+                Le fichier n&apos;est pas chiffré : toute personne qui l&apos;ouvre lit les dossiers des patients.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4">
+              <p className="text-sm">
+                Il arrive dans le dossier des téléchargements. Déplacez-le aussitôt sur un support chiffré, puis
+                effacez-le de ce poste. N&apos;utilisez pas une tablette ou un ordinateur partagé.
+              </p>
+              <Label htmlFor="backup-understood" className="flex min-h-11 cursor-pointer items-center gap-3 leading-snug">
+                <Checkbox
+                  id="backup-understood"
+                  checked={understood}
+                  onCheckedChange={(checked) => setUnderstood(checked === true)}
+                />
+                J&apos;ai un support chiffré pour ranger ce fichier
+              </Label>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setConfirming(false)}>Annuler</Button>
+              <Button onClick={performBackup} disabled={!understood}>Créer la copie</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </CardContent>
     </Card>
   );

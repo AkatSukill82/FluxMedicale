@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -6,15 +6,15 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
-
-import { Switch } from '@/components/ui/switch';
+import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import {
   Calendar,
   Sparkles,
   Loader2,
   Mail,
-  CheckCircle2
+  Printer,
+  Save
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { endOfDay, format, startOfDay, subMonths, startOfWeek, endOfWeek, startOfMonth, endOfMonth } from 'date-fns';
@@ -22,24 +22,26 @@ import { fr } from 'date-fns/locale';
 import { handleError } from '../utils/ErrorHandler';
 import { getPatientDisplayName, parseLocalDate } from '../agenda/agendaUtils';
 import PatientPicker from '../communication/PatientPicker';
+import { AiContentNotice, AiGate, aiMention } from '@/components/ai/AiGate';
+import { askAi, isAiRefusal } from '@/lib/ai';
+import { recordPatientAccess } from '@/lib/auditLog';
+import { useCabinetFeatures } from '@/lib/cabinetFeatures';
+import { emailPatient, emailRefusal } from '@/lib/patientEmail';
+import { printHtml } from '@/lib/printHtml';
+import { escapeHtml } from '@/lib/sanitizeHtml';
 
-const EMAIL = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
+// Parties du rapport, relues et corrigées par le médecin avant l'enregistrement
+const SECTIONS = [
+  { key: 'summary', label: 'Résumé' },
+  { key: 'medical_activity', label: 'Activité de la période' },
+  { key: 'patient_evolution', label: 'Évolution' },
+  { key: 'attention_points', label: 'Points à vérifier (un par ligne)' },
+  { key: 'recommendations', label: 'Suites à discuter (une par ligne)' }
+];
+const LISTES = ['attention_points', 'recommendations'];
 
-/** Retire du texte libre ce qui identifie le patient avant l'envoi au modèle d'IA. */
-const depersonnaliser = (texte, patient) => {
-  const noms = (patient?.name || [])
-    .flatMap(n => [n?.family, ...(n?.given || [])])
-    .flatMap(n => (n || '').split(/\s+/))
-    .filter(n => n.length > 1)
-    .map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-  let resultat = String(texte || '')
-    .replace(/\b\d{2}[.\s]?\d{2}[.\s]?\d{2}[-.\s]?\d{3}[.\s-]?\d{2}\b/g, '[NISS]')
-    .replace(/[^\s@,;]+@[^\s@,;]+/g, '[email]');
-  if (noms.length > 0) {
-    resultat = resultat.replace(new RegExp(`(?<![\\p{L}])(${noms.join('|')})(?![\\p{L}])`, 'giu'), '[patient]');
-  }
-  return resultat;
-};
+const enTexte = (valeur) => (Array.isArray(valeur) ? valeur.join('\n') : String(valeur || '')).trim();
+const enListe = (texte) => texte.split('\n').map(ligne => ligne.trim()).filter(Boolean);
 
 const jourMois = (valeur) => {
   const date = new Date(valeur);
@@ -47,10 +49,10 @@ const jourMois = (valeur) => {
 };
 
 const PERIOD_OPTIONS = [
-  { value: 'week', label: 'Hebdomadaire', icon: '📅' },
-  { value: 'month', label: 'Mensuel', icon: '📆' },
-  { value: 'quarter', label: 'Trimestriel', icon: '📊' },
-  { value: 'custom', label: 'Personnalisé', icon: '⚙️' }
+  { value: 'week', label: 'Hebdomadaire' },
+  { value: 'month', label: 'Mensuel' },
+  { value: 'quarter', label: 'Trimestriel' },
+  { value: 'custom', label: 'Personnalisé' }
 ];
 
 export default function PeriodicReportGenerator({ isOpen, onClose, patient = null }) {
@@ -59,20 +61,17 @@ export default function PeriodicReportGenerator({ isOpen, onClose, patient = nul
   const [customStart, setCustomStart] = useState('');
   const [customEnd, setCustomEnd] = useState('');
   const [selectedPatient, setSelectedPatient] = useState(patient?.id || '');
-
-  const [sendToPatient, setSendToPatient] = useState(false);
-  const [additionalRecipients, setAdditionalRecipients] = useState('');
   const [generatedContent, setGeneratedContent] = useState(null);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
-  // Rapport déjà enregistré et adresses déjà servies : un nouvel essai après un échec
-  // partiel ne crée pas de doublon et n'écrit pas deux fois au même destinataire.
-  const enregistrement = useRef({ report: null, envoyes: [] });
+  const [isEmailing, setIsEmailing] = useState(false);
+  const [savedReport, setSavedReport] = useState(null);
+  const { config } = useCabinetFeatures();
 
   // L'aperçu ne vaut que pour le patient et la période qui l'ont produit.
   useEffect(() => {
     setGeneratedContent(null);
-    enregistrement.current = { report: null, envoyes: [] };
+    setSavedReport(null);
   }, [selectedPatient, period, customStart, customEnd]);
 
   const { data: patients = [], isLoading: patientsLoading } = useQuery({
@@ -84,6 +83,8 @@ export default function PeriodicReportGenerator({ isOpen, onClose, patient = nul
   const { data: consultations = [], isLoading: consultationsLoading } = useQuery({
     queryKey: ['consultationsForReport', selectedPatient],
     queryFn: () => base44.entities.Consultation.filter({ patient_id: selectedPatient }, '-date_consultation'),
+    // Un brouillon n'est pas une conclusion médicale.
+    select: (all) => all.filter((c) => c.statut !== 'Brouillon'),
     enabled: !!selectedPatient
   });
 
@@ -143,10 +144,12 @@ export default function PeriodicReportGenerator({ isOpen, onClose, patient = nul
 
     setIsGenerating(true);
     setGeneratedContent(null);
-    enregistrement.current = { report: null, envoyes: [] };
+    setSavedReport(null);
 
     try {
       const patientData = patient || patients.find(p => p.id === selectedPatient);
+      // Sans la fiche, on ne saurait pas quels noms retirer du texte envoyé à l'IA
+      if (!patientData) throw new Error('fiche illisible');
       const patientName = getPatientDisplayName(patientData) || 'Patient';
 
       // Filtrer les données par période
@@ -164,42 +167,50 @@ export default function PeriodicReportGenerator({ isOpen, onClose, patient = nul
         const d = new Date(p.date);
         return d >= start && d <= end;
       });
+      const plansActifs = treatmentPlans.filter(t => t.status === 'actif');
 
-      // Construire le contexte
-      // Le nom du patient n'est pas transmis au service d'IA ; il est ajouté localement.
-      const context = depersonnaliser(`
-RAPPORT PÉRIODIQUE
-Période: ${format(start, 'dd/MM/yyyy')} au ${format(end, 'dd/MM/yyyy')}
+      // Sans donnée, l'IA inventerait un suivi
+      if (periodConsults.length + periodPrescriptions.length + periodProgress.length + plansActifs.length === 0) {
+        toast.error('Le dossier ne contient aucune donnée pour cette période.');
+        return;
+      }
 
-CONSULTATIONS (${periodConsults.length}):
-${periodConsults.map(c => `- ${jourMois(c.date_consultation)} : ${c.motif || 'Consultation'} - ${c.diagnostic || 'À définir'}`).join('\n')}
+      const contexte = `Période : du ${format(start, 'dd/MM/yyyy')} au ${format(end, 'dd/MM/yyyy')}
 
-PRESCRIPTIONS (${periodPrescriptions.length}):
-${periodPrescriptions.map(p => `- ${jourMois(p.date_prescription)} : ${p.medicaments?.map(m => m.nom_produit).join(', ') || 'N/A'}`).join('\n')}
+Consultations (${periodConsults.length}) :
+${periodConsults.map(c => `- ${jourMois(c.date_consultation)} : ${c.motif || 'motif non noté'}, diagnostic : ${c.diagnostic || 'non noté'}`).join('\n')}
 
-PLANS DE TRAITEMENT ACTIFS (${treatmentPlans.filter(t => t.status === 'actif').length}):
-${treatmentPlans.filter(t => t.status === 'actif').map(t => `- ${t.title}: ${t.overall_progress || 0}% de progression`).join('\n')}
+Prescriptions (${periodPrescriptions.length}) :
+${periodPrescriptions.map(p => `- ${jourMois(p.date_prescription)} : ${p.medicaments?.map(m => m.nom_produit).join(', ') || 'non précisé'}`).join('\n')}
 
-ÉVOLUTION (${periodProgress.length} mesures):
-${periodProgress.slice(0, 10).map(p => `- ${jourMois(p.date)}: ${p.type} = ${p.numeric_value ?? p.value ?? ''} ${p.unit || ''}`).join('\n')}
-`, patientData);
+Plans de traitement actifs (${plansActifs.length}) :
+${plansActifs.map(t => `- ${t.title} : ${t.overall_progress || 0} % de progression`).join('\n')}
 
-      // Générer le rapport avec l'IA
-      const result = await base44.integrations.Core.InvokeLLM({
-        prompt: `En tant que médecin, génère un rapport de suivi périodique professionnel et structuré basé sur ces données patient:
+Mesures (${periodProgress.length}) :
+${periodProgress.slice(0, 10).map(p => `- ${jourMois(p.date)} : ${p.type} = ${p.numeric_value ?? p.value ?? ''} ${p.unit || ''}`).join('\n')}`;
 
-${context}
+      // Le nom est retiré avant l'envoi à l'IA, puis ajouté ici
+      const result = await askAi({
+        purpose: 'rapport de suivi périodique',
+        patient: patientData,
+        prompt: `Rédige en français un projet de rapport de suivi pour un dossier médical belge, à partir des données ci-dessous. Le médecin le relira et le corrigera.
 
-Le rapport doit inclure:
-1. Résumé exécutif (2-3 phrases)
-2. Activité médicale de la période
-3. Évolution du patient
-4. Points d'attention
-5. Recommandations pour la période suivante
+Règles :
+- n'utilise que ces données et dis ce qui manque ;
+- ne pose aucun diagnostic qui n'y figure pas ;
+- ne propose ni médicament, ni dose, ni changement de traitement ;
+- désigne la personne par « le patient ».
 
-N'invente aucune donnée absente ci-dessus. Désigne la personne par « le patient ».
-Génère un rapport clair, professionnel et adapté à un dossier médical belge.`,
-        response_json_schema: {
+À remplir :
+- title : titre court ;
+- summary : résumé en deux ou trois phrases ;
+- medical_activity : consultations et prescriptions de la période ;
+- patient_evolution : évolution d'après les mesures ;
+- attention_points : ce que le médecin devrait vérifier ;
+- recommendations : suites à discuter avec le patient.
+
+${contexte}`,
+        schema: {
           type: 'object',
           properties: {
             title: { type: 'string' },
@@ -208,12 +219,14 @@ Génère un rapport clair, professionnel et adapté à un dossier médical belge
             patient_evolution: { type: 'string' },
             attention_points: { type: 'array', items: { type: 'string' } },
             recommendations: { type: 'array', items: { type: 'string' } }
-          }
+          },
+          required: ['summary']
         }
       });
+      if (!enTexte(result?.summary)) throw new Error('réponse vide');
 
       setGeneratedContent({
-        ...result,
+        ...Object.fromEntries(SECTIONS.map(({ key }) => [key, enTexte(result[key])])),
         title: result.title || 'Rapport de suivi',
         patient_name: patientName,
         patient_id: selectedPatient,
@@ -225,98 +238,38 @@ Génère un rapport clair, professionnel et adapté à un dossier médical belge
           progress_entries: periodProgress.length
         }
       });
-
-      toast.success('Rapport généré');
     } catch (error) {
-      handleError(error, 'Génération du rapport');
+      toast.error(isAiRefusal(error)
+        ? error.message
+        : "Le rapport n'a pas pu être rédigé. Rien n'est enregistré. Réessayez plus tard.");
     } finally {
       setIsGenerating(false);
     }
   };
 
-  const saveAndSendReport = async () => {
+  const saveReport = async () => {
     if (!generatedContent || isSaving) return;
-
-    const adresses = additionalRecipients.split(/[,;\s]+/).filter(Boolean);
-    const invalides = adresses.filter(a => !EMAIL.test(a));
-    if (invalides.length > 0) {
-      toast.error(`Adresse(s) invalide(s) : ${invalides.join(', ')}`);
-      return;
-    }
-    if (sendToPatient && !patientEmail) {
-      toast.error('Ce patient n\'a pas d\'adresse email.');
-      return;
-    }
-    const recipients = [...new Set([...(sendToPatient ? [patientEmail] : []), ...adresses])];
-
     setIsSaving(true);
     try {
       const currentUser = await base44.auth.me();
-
-      // Sauvegarder le rapport
-      const report = enregistrement.current.report || await base44.entities.GeneratedReport.create({
-        patient_id: generatedContent.patient_id,
-        patient_name: generatedContent.patient_name,
+      const contenu = {
+        ...generatedContent,
+        ...Object.fromEntries(LISTES.map(key => [key, enListe(generatedContent[key])]))
+      };
+      const report = await base44.entities.GeneratedReport.create({
+        patient_id: contenu.patient_id,
+        patient_name: contenu.patient_name,
         report_type: `periodic_${period}`,
-        period_start: generatedContent.period_start,
-        period_end: generatedContent.period_end,
-        content_summary: generatedContent.summary,
-        data_snapshot: generatedContent,
+        period_start: contenu.period_start,
+        period_end: contenu.period_end,
+        content_summary: `${contenu.summary}\n${aiMention()}`,
+        data_snapshot: contenu,
         status: 'generated',
         medecin_email: currentUser.email
       });
-      enregistrement.current.report = report;
-
-      // Envoyer par email si demandé
-      if (recipients.length > 0) {
-        // Uniquement ce que l'aperçu a montré au médecin.
-        const listes = [
-          ['Points d\'attention', generatedContent.attention_points],
-          ['Recommandations', generatedContent.recommendations]
-        ].filter(([, items]) => items?.length > 0)
-          .map(([titre, items]) => `${titre}\n${items.map(i => `- ${i}`).join('\n')}`);
-        const corps = [
-          generatedContent.title,
-          `Patient : ${generatedContent.patient_name}`,
-          generatedContent.summary,
-          generatedContent.medical_activity,
-          generatedContent.patient_evolution,
-          ...listes,
-          `---\n${currentUser.full_name || currentUser.email}`
-        ].filter(Boolean).join('\n\n');
-
-        const echecs = [];
-        for (const email of recipients) {
-          if (enregistrement.current.envoyes.some(e => e.email === email)) continue;
-          try {
-            await base44.integrations.Core.SendEmail({
-              to: email,
-              subject: `Rapport de suivi - ${format(parseLocalDate(generatedContent.period_start), 'MMMM yyyy', { locale: fr })}`,
-              body: corps
-            });
-            enregistrement.current.envoyes.push({ email, sent_at: new Date().toISOString() });
-          } catch {
-            echecs.push(email);
-          }
-        }
-
-        await base44.entities.GeneratedReport.update(report.id, {
-          status: echecs.length > 0 ? 'error' : 'sent',
-          sent_to: enregistrement.current.envoyes
-        });
-
-        if (echecs.length > 0) {
-          queryClient.invalidateQueries({ queryKey: ['generatedReports'] });
-          toast.error(`Rapport enregistré, mais non envoyé à : ${echecs.join(', ')}. Vous pouvez réessayer.`);
-          return;
-        }
-        toast.success(`Rapport envoyé à ${recipients.length} destinataire(s)`);
-      } else {
-        toast.success('Rapport sauvegardé');
-      }
-
+      setSavedReport(report);
       queryClient.invalidateQueries({ queryKey: ['generatedReports'] });
-      onClose();
+      toast.success('Rapport enregistré dans le dossier');
     } catch (error) {
       handleError(error, 'Enregistrement du rapport');
     } finally {
@@ -324,8 +277,46 @@ Génère un rapport clair, professionnel et adapté à un dossier médical belge
     }
   };
 
+  const printReport = () => {
+    const parties = SECTIONS.filter(({ key }) => generatedContent[key]).map(({ key, label }) => {
+      const titre = `<h2>${escapeHtml(label.replace(/ \(.*\)$/, ''))}</h2>`;
+      return LISTES.includes(key)
+        ? `${titre}<ul>${enListe(generatedContent[key]).map(l => `<li>${escapeHtml(l)}</li>`).join('')}</ul>`
+        : `${titre}<p>${escapeHtml(generatedContent[key]).replace(/\n/g, '<br/>')}</p>`;
+    });
+    const jour = (valeur) => format(parseLocalDate(valeur), 'dd/MM/yyyy');
+    printHtml(`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${escapeHtml(generatedContent.title)}</title>
+<style>body{font-family:Arial,sans-serif;margin:2cm;line-height:1.5}h1{font-size:18pt}h2{font-size:12pt}</style></head><body>
+<h1>${escapeHtml(generatedContent.title)}</h1>
+<p>Patient : ${escapeHtml(generatedContent.patient_name)}<br/>Période : du ${jour(generatedContent.period_start)} au ${jour(generatedContent.period_end)}</p>
+${parties.join('\n')}
+<p><small>${escapeHtml(aiMention())}</small></p></body></html>`);
+    recordPatientAccess({
+      patientId: generatedContent.patient_id, action: 'PRINT', resourceType: 'GeneratedReport', resourceId: savedReport.id
+    });
+  };
+
   const selectedPatientData = patient || patients.find(p => p.id === selectedPatient);
-  const patientEmail = selectedPatientData?.telecom?.find(t => t.system === 'email')?.value;
+  const refus = emailRefusal(selectedPatientData);
+
+  // L'e-mail prévient seulement qu'un document attend : le rapport se remet au cabinet
+  const notifyPatient = async () => {
+    setIsEmailing(true);
+    try {
+      await emailPatient({
+        patient: selectedPatientData,
+        kind: 'document',
+        cabinet: config?.cabinet_name,
+        phone: config?.contact?.phone
+      });
+      toast.success('Patient prévenu par e-mail. Le rapport est à lui remettre au cabinet.');
+    } catch (error) {
+      console.error('E-mail au patient :', error);
+      toast.error("L'e-mail n'est pas parti. Réessayez ou appelez le patient.");
+    } finally {
+      setIsEmailing(false);
+    }
+  };
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && !isSaving && onClose()}>
@@ -333,10 +324,11 @@ Génère un rapport clair, professionnel et adapté à un dossier médical belge
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Calendar className="w-5 h-5 text-blue-600" />
-            Générateur de rapports périodiques
+            Rapport de suivi périodique
           </DialogTitle>
         </DialogHeader>
 
+        <AiGate>
         <div className="space-y-6">
           {/* Configuration */}
           <div className="grid md:grid-cols-2 gap-4">
@@ -349,7 +341,7 @@ Génère un rapport clair, professionnel et adapté à un dossier médical belge
                   patients={patients}
                   isLoading={patientsLoading}
                   value={selectedPatient}
-                  onSelect={(p) => { setSelectedPatient(p?.id || ''); setSendToPatient(false); }}
+                  onSelect={(p) => setSelectedPatient(p?.id || '')}
                 />
               </div>
             )}
@@ -364,11 +356,11 @@ Génère un rapport clair, professionnel et adapté à un dossier médical belge
                     aria-pressed={period === opt.value}
                     key={opt.value}
                     onClick={() => setPeriod(opt.value)}
-                    className={`p-2 rounded-lg border text-left text-sm transition-all ${
+                    className={`min-h-11 px-3 py-2 rounded-2xl border text-left text-sm transition-colors ${
                       period === opt.value ? 'border-blue-500 bg-blue-50' : 'border-slate-200 hover:border-slate-300'
                     }`}
                   >
-                    <span className="mr-1">{opt.icon}</span> {opt.label}
+                    {opt.label}
                   </button>
                 ))}
               </div>
@@ -389,41 +381,6 @@ Génère un rapport clair, professionnel et adapté à un dossier médical belge
             </div>
           )}
 
-          {/* Options d'envoi */}
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm flex items-center gap-2">
-                <Mail className="w-4 h-4" />
-                Options d'envoi
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <p className="font-medium text-sm">Envoyer au patient</p>
-                  <p className="text-xs text-muted-foreground">
-                    {patientEmail || 'Aucun email'}
-                  </p>
-                </div>
-                <Switch
-                  aria-label="Envoyer au patient"
-                  checked={sendToPatient}
-                  onCheckedChange={setSendToPatient}
-                  disabled={!patientEmail}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="periodique-dest" className="text-sm">Destinataires additionnels</Label>
-                <Input
-                  id="periodique-dest"
-                  value={additionalRecipients}
-                  onChange={e => setAdditionalRecipients(e.target.value)}
-                  placeholder="email1@example.com, email2@example.com"
-                />
-              </div>
-            </CardContent>
-          </Card>
-
           {/* Bouton génération */}
           <Button 
             className="w-full" 
@@ -435,78 +392,63 @@ Génère un rapport clair, professionnel et adapté à un dossier médical belge
             ) : (
               <Sparkles className="w-4 h-4 mr-2" />
             )}
-            Générer le rapport
+            Rédiger un projet de rapport
           </Button>
 
           {/* Aperçu du rapport généré */}
           {generatedContent && (
-            <Card className="border-green-200 bg-green-50">
+            <Card>
               <CardHeader className="pb-2">
-                <div className="flex items-center justify-between gap-3">
-                  <CardTitle className="text-base flex items-center gap-2">
-                    <CheckCircle2 className="w-5 h-5 text-green-600" />
-                    {generatedContent.title}
-                  </CardTitle>
-                  <div className="flex gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <CardTitle className="text-base">{generatedContent.title}</CardTitle>
+                  <div className="flex flex-wrap gap-2">
                     <Badge variant="outline">{generatedContent.stats.consultations} consultations</Badge>
                     <Badge variant="outline">{generatedContent.stats.prescriptions} prescriptions</Badge>
                   </div>
                 </div>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div>
-                  <p className="text-sm font-medium mb-1">Résumé:</p>
-                  <p className="text-sm bg-white p-3 rounded border">{generatedContent.summary}</p>
-                </div>
-
-                <div>
-                  <p className="text-sm font-medium mb-1">Activité médicale :</p>
-                  <p className="text-sm bg-white p-3 rounded border">{generatedContent.medical_activity}</p>
-                </div>
-
-                <div>
-                  <p className="text-sm font-medium mb-1">Évolution du patient :</p>
-                  <p className="text-sm bg-white p-3 rounded border">{generatedContent.patient_evolution}</p>
-                </div>
-
-                {generatedContent.attention_points?.length > 0 && (
-                  <div>
-                    <p className="text-sm font-medium mb-1">Points d'attention:</p>
-                    <ul className="text-sm bg-white p-3 rounded border space-y-1">
-                      {generatedContent.attention_points.map((pt, i) => (
-                        <li key={i} className="flex items-start gap-2">
-                          <span className="text-orange-500">⚠</span> {pt}
-                        </li>
-                      ))}
-                    </ul>
+                <AiContentNotice />
+                {SECTIONS.map(({ key, label }) => (
+                  <div key={key} className="space-y-1">
+                    <Label htmlFor={`periodique-${key}`}>{label}</Label>
+                    <Textarea
+                      id={`periodique-${key}`}
+                      value={generatedContent[key]}
+                      onChange={(e) => setGeneratedContent({ ...generatedContent, [key]: e.target.value })}
+                      disabled={!!savedReport}
+                      rows={4}
+                    />
                   </div>
-                )}
+                ))}
 
-                {generatedContent.recommendations?.length > 0 && (
-                  <div>
-                    <p className="text-sm font-medium mb-1">Recommandations:</p>
-                    <ul className="text-sm bg-white p-3 rounded border space-y-1">
-                      {generatedContent.recommendations.map((rec, i) => (
-                        <li key={i} className="flex items-start gap-2">
-                          <span className="text-green-500">✓</span> {rec}
-                        </li>
-                      ))}
-                    </ul>
+                {savedReport ? (
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap gap-2">
+                      <Button onClick={printReport}>
+                        <Printer />
+                        Imprimer
+                      </Button>
+                      <Button variant="outline" onClick={notifyPatient} disabled={!!refus || isEmailing}>
+                        {isEmailing ? <Loader2 className="animate-spin" /> : <Mail />}
+                        Prévenir le patient par e-mail
+                      </Button>
+                    </div>
+                    <p className="text-sm text-muted-foreground">
+                      {refus || "L'e-mail dit seulement qu'un document l'attend au cabinet."}
+                    </p>
                   </div>
+                ) : (
+                  <Button onClick={saveReport} disabled={isSaving || !generatedContent.summary.trim()} className="w-full">
+                    {isSaving ? <Loader2 className="animate-spin" /> : <Save />}
+                    J'ai relu, enregistrer le rapport
+                  </Button>
                 )}
-
-                <p className="text-xs text-slate-600">
-                  Texte rédigé par une IA à partir du dossier : relisez-le avant de l'enregistrer ou de l'envoyer.
-                </p>
-
-                <Button onClick={saveAndSendReport} disabled={isSaving} className="w-full">
-                  {isSaving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Mail className="w-4 h-4 mr-2" />}
-                  {sendToPatient || additionalRecipients ? 'Sauvegarder et envoyer' : 'Sauvegarder le rapport'}
-                </Button>
               </CardContent>
             </Card>
           )}
         </div>
+        </AiGate>
       </DialogContent>
     </Dialog>
   );

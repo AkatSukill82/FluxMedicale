@@ -165,7 +165,7 @@ export default function TiersPayantStats({ factures }) {
                   <CartesianGrid strokeDasharray="3 3" />
                   <XAxis type="number" tickFormatter={(v) => `${v}€`} />
                   <YAxis type="category" dataKey="name" width={100} fontSize={11} />
-                  <Tooltip formatter={(v) => `${v.toFixed(2)} €`} />
+                  <Tooltip formatter={(v) => `${formatEuros(v)}`} />
                   <Bar dataKey="total" fill="#5A3FA0" name="Total facturé" />
                   <Bar dataKey="paye" fill="#25804D" name="Payé" />
                 </BarChart>
@@ -190,7 +190,7 @@ export default function TiersPayantStats({ factures }) {
                 <CartesianGrid strokeDasharray="3 3" />
                 <XAxis dataKey="month" />
                 <YAxis tickFormatter={(v) => `${v}€`} />
-                <Tooltip formatter={(v) => `${v.toFixed(2)} €`} />
+                <Tooltip formatter={(v) => `${formatEuros(v)}`} />
                 <Legend />
                 <Line 
                   type="monotone" 

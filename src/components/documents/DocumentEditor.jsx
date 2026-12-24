@@ -10,6 +10,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { sanitizeRichText, escapeHtml } from '@/lib/sanitizeHtml';
+import { recordPatientAccess } from '@/lib/auditLog';
+import { useCabinetFeatures } from '@/lib/cabinetFeatures';
+import { emailPatient, emailRefusal } from '@/lib/patientEmail';
 import {
   FileText,
   Eye,
@@ -135,7 +138,8 @@ export default function DocumentEditor({
   const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
   const [savedDocument, setSavedDocument] = useState(null);
   const [errors, setErrors] = useState({});
-  const [recipientEmail, setRecipientEmail] = useState('');
+  const { config } = useCabinetFeatures();
+  const refusal = emailRefusal(patient);
 
   const [showEHealthBoxSender, setShowEHealthBoxSender] = useState(false);
   const [showSignature, setShowSignature] = useState(false);
@@ -274,6 +278,10 @@ export default function DocumentEditor({
     }
   };
 
+  const tracer = (action) => recordPatientAccess({
+    patientId: patient.id, action, resourceType: 'Document', resourceId: savedDocument?.id
+  });
+
   const handleGeneratePDF = async () => {
     setIsGeneratingPDF(true);
 
@@ -302,6 +310,7 @@ export default function DocumentEditor({
       write(htmlToText(previewHtml), 11, 6);
 
       pdf.save(`${`${title}_${patientName.family || 'patient'}`.replace(/[^\p{L}\p{N}_-]+/gu, '_')}.pdf`);
+      tracer('EXPORT');
       toast.success('PDF téléchargé');
     } catch (error) {
       console.error('Erreur génération PDF:', error);
@@ -311,57 +320,20 @@ export default function DocumentEditor({
     }
   };
 
-  const handleSendEmail = async () => {
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipientEmail.trim())) {
-      toast.error('Veuillez saisir un email destinataire valide');
-      return;
-    }
-    if (!confirm(`Envoyer ce document médical à ${recipientEmail.trim()} par email non chiffré ?`)) return;
-
+  // L'e-mail prévient seulement qu'un document attend : il n'en donne ni le titre ni le contenu
+  const handleNotifyPatient = async () => {
     setSending(true);
-
-    // Enregistrer d'abord : ce qui part doit être ce qui est conservé au dossier
-    const doc = await handleSave();
-    if (!doc) {
-      setSending(false);
-      return;
-    }
-
     try {
-      await base44.integrations.Core.SendEmail({
-        to: recipientEmail.trim(),
-        subject: `Document médical - ${title}`,
-        body: `
-          <h2>${escapeHtml(title)}</h2>
-          <p>Bonjour,</p>
-          <p>Veuillez trouver ci-dessous le document médical concernant ${escapeHtml(patientFullName)}.</p>
-          <hr/>
-          ${sanitizeRichText(previewHtml)}
-          <hr/>
-          <p>Cordialement,<br/>
-          Dr. ${escapeHtml(currentUser?.full_name || '')}<br/>
-          ${escapeHtml(currentUser?.numero_inami || '')}</p>
-        `
+      await emailPatient({
+        patient,
+        kind: 'document',
+        cabinet: config?.cabinet_name,
+        phone: config?.contact?.phone
       });
-
-      await base44.entities.Document.update(doc.id, {
-        status: 'SENT',
-        sent_via: 'EMAIL',
-        sent_at: new Date().toISOString(),
-        recipient: {
-          email: recipientEmail.trim()
-        }
-      });
-      setSavedDocument({ ...doc, status: 'SENT', sent_via: 'EMAIL' });
-
-      toast.success('Document envoyé par email');
-      
-      if (onSaved) {
-        onSaved();
-      }
+      toast.success('Patient prévenu par e-mail. Le document est à lui remettre au cabinet.');
     } catch (error) {
-      console.error('Erreur envoi email:', error);
-      toast.error('Erreur lors de l\'envoi');
+      console.error('E-mail au patient :', error);
+      toast.error("L'e-mail n'est pas parti. Réessayez ou appelez le patient.");
     } finally {
       setSending(false);
     }
@@ -392,6 +364,7 @@ export default function DocumentEditor({
     `);
     printWindow.document.close();
     printWindow.print();
+    tracer('PRINT');
   };
 
   return (
@@ -542,7 +515,8 @@ export default function DocumentEditor({
           </div>
         </Tabs>
 
-        <div className="border-t p-6 bg-slate-50">
+        <div className="border-t p-4 sm:p-6 bg-slate-50">
+          {refusal && <p className="mb-3 text-sm text-muted-foreground">Prévenir par e-mail est impossible. {refusal}</p>}
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-2">
               {savedDocument && (
@@ -553,7 +527,7 @@ export default function DocumentEditor({
               )}
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 variant="outline"
                 onClick={handleSave}
@@ -607,26 +581,15 @@ export default function DocumentEditor({
                 eHealthBox
               </Button>
 
-              <div className="flex items-center gap-2 border-l pl-2">
-                <Input
-                  placeholder="Email destinataire"
-                  value={recipientEmail}
-                  onChange={(e) => setRecipientEmail(e.target.value)}
-                  type="email"
-                  className="w-64"
-                />
-                <Button
-                  onClick={handleSendEmail}
-                  disabled={isSending}
-                  variant="outline"
-                >
-                  {isSending ? (
-                    <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Envoi...</>
-                  ) : (
-                    <><Send className="w-4 h-4 mr-2" />Email</>
-                  )}
-                </Button>
-              </div>
+              <Button
+                onClick={handleNotifyPatient}
+                disabled={!savedDocument || isSending || !!refusal}
+                title={savedDocument ? undefined : 'Enregistrez le document avant de prévenir le patient'}
+                variant="outline"
+              >
+                {isSending ? <Loader2 className="animate-spin" /> : <Send />}
+                Prévenir le patient
+              </Button>
             </div>
           </div>
         </div>

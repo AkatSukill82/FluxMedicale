@@ -1,0 +1,172 @@
+import { base44 } from '@/api/base44Client';
+import { formatCents } from '@/components/facturation/invoiceUtils';
+import { fetchAll } from './fetchAll';
+import { paragraphs, fields, table } from './printDoc';
+import { showDate } from './rightsRequests';
+
+const medicines = (list, name, duration) => (list || [])
+  .map((m) => [m[name], m.posologie, m[duration] && `pendant ${m[duration]}`].filter(Boolean).join(', '))
+  .join('\n');
+
+const results = (list) => (list || [])
+  .map((r) => `${r.name || r.code || 'Analyse'} : ${[r.value, r.unit].filter(Boolean).join(' ')}${r.reference_range ? ` (référence ${r.reference_range})` : ''}`)
+  .join('\n');
+
+const yesNo = (value) => (value === undefined || value === null ? '' : value ? 'Oui' : 'Non');
+
+/**
+ * Ce que contient l'export d'un patient, dans l'ordre d'impression.
+ * `date` : champ de date du titre. `rows` : libellé et valeur de chaque ligne.
+ * `list` : une ligne de tableau par élément, sans son contenu.
+ */
+const SECTIONS = [
+  { entity: 'Allergy', label: 'Allergies et intolérances', date: 'onset_date', rows: (r) => [
+    ['Allergène', r.allergen], ['Réaction', r.reaction], ['Gravité', r.severity], ['État', r.status], ['Vérifiée', yesNo(r.verified)], ['Notes', r.notes],
+  ] },
+  { entity: 'MedicalHistory', label: 'Antécédents', date: 'date_onset', rows: (r) => [
+    ['Intitulé', r.title], ['Type', r.type], ['Description', r.description], ['Fin', showDate(r.date_end)], ['Réaction', r.reaction], ['Parent concerné', r.family_member], ['Notes', r.notes],
+  ] },
+  { entity: 'Vaccination', label: 'Vaccins', date: 'vaccination_date', rows: (r) => [
+    ['Vaccin', r.vaccine_name], ['Dose', r.dose_number], ['Lot', r.lot_number], ['Prochaine dose', showDate(r.next_dose_date)], ['Administré par', r.administered_by], ['Effets observés', r.side_effects], ['Notes', r.notes],
+  ] },
+  { entity: 'Consultation', label: 'Consultations', date: 'date_consultation', rows: (r) => [
+    ['État', r.statut === 'Brouillon' ? 'Brouillon, non terminé : rien ici n\'est confirmé' : ''], ['Médecin', r.medecin_email], ['Motif', r.motif], ['Anamnèse', r.anamnese], ['Examen', r.examen_clinique], ['Diagnostic', r.diagnostic], ['Traitement', r.prescriptions],
+  ] },
+  { entity: 'ConsultationNote', label: 'Notes de consultation', date: 'date_consultation', rows: (r) => [
+    ['Médecin', r.medecin], ['Motif', r.motif_consultation], ['Anamnèse', r.anamnese], ['Examen', r.examen_clinique], ['Diagnostic', r.diagnostic], ['Traitement', r.traitement_prescrit], ['Examens demandés', r.examens_demandes], ['Suivi', r.notes_suivi],
+  ] },
+  { entity: 'ClinicalNote', label: 'Notes cliniques', date: 'created_date', rows: (r) => [
+    ['Titre', r.title], ['Contenu', r.content],
+  ] },
+  { entity: 'VitalSigns', label: 'Paramètres mesurés', date: 'measured_at', rows: (r) => [
+    ['Tension', r.systolic_bp && r.diastolic_bp && `${r.systolic_bp}/${r.diastolic_bp} mmHg`], ['Pouls', r.heart_rate], ['Température (°C)', r.temperature], ['Saturation (%)', r.oxygen_saturation], ['Poids (kg)', r.weight], ['Taille (cm)', r.height], ['Notes', r.notes],
+  ] },
+  { entity: 'GrowthMeasurement', label: 'Croissance', date: 'date_mesure', rows: (r) => [
+    ['Poids (kg)', r.poids_kg], ['Taille (cm)', r.taille_cm], ['Périmètre crânien (cm)', r.perimetre_cranien_cm], ['Notes', r.notes],
+  ] },
+  { entity: 'Prescription', label: 'Ordonnances', date: 'date_prescription', rows: (r) => [
+    ['Médecin', r.medecin_email], ['Médicaments', medicines(r.medicaments, 'nom_produit', 'duree_traitement')],
+  ] },
+  { entity: 'EPrescription', label: 'Ordonnances électroniques', date: 'date_prescription', rows: (r) => [
+    ['Médecin', r.medecin_nom || r.medecin_email], ['Médicaments', medicines((r.medicaments || []).map((m) => ({ ...m, duree: m.duree_jours && `${m.duree_jours} jours` })), 'nom', 'duree')],
+  ] },
+  { entity: 'LabResult', label: 'Résultats de laboratoire', date: 'result_date', rows: (r) => [
+    ['Laboratoire', r.laboratory_name], ['Prélèvement', showDate(r.sample_date)], ['Résultats', results(r.results)], ['Notes', r.notes],
+  ] },
+  { entity: 'TreatmentPlan', label: 'Plans de traitement', date: 'start_date', rows: (r) => [
+    ['Titre', r.title], ['Affection', r.condition], ['Description', r.description], ['Notes', r.notes],
+  ] },
+  { entity: 'MedexCertificate', label: "Certificats d'incapacité", date: 'date_debut', rows: (r) => [
+    ['Type', r.type], ['Fin', showDate(r.date_fin)], ['Motif', r.motif_description], ['Notes', r.notes],
+  ] },
+  { entity: 'ChapterIVRequest', label: 'Demandes de remboursement (chapitre IV)', date: 'created_date', rows: (r) => [
+    ['Médicament', r.medication_name], ['Diagnostic', r.diagnosis_description], ['Justification', r.justification], ['État', r.status],
+  ] },
+  { entity: 'MedicalReport', label: 'Rapports médicaux', date: 'date_rapport', rows: (r) => [
+    ['Titre', r.title], ['Diagnostic', r.diagnostic], ['Traitement', r.traitement], ['Observations', r.observations], ['Conclusion', r.conclusion],
+  ] },
+  { entity: 'Document', label: 'Documents rédigés', date: 'created_date', list: true, name: (r) => r.title, type: (r) => r.type },
+  { entity: 'PatientDocument', label: 'Documents reçus', date: 'document_date', list: true, name: (r) => r.title || r.file_name, type: (r) => r.document_type },
+  { entity: 'SecureDocument', label: 'Fichiers privés', date: 'document_date', list: true, name: (r) => r.file_name, type: (r) => r.document_type },
+  { entity: 'RendezVous', label: 'Rendez-vous', date: 'date', rows: (r) => [
+    ['Heure', r.heure_debut], ['Type', r.type_consultation], ['Motif', r.motif], ['État', r.statut],
+  ] },
+  { entity: 'PatientCommunication', label: 'Messages au patient', date: 'sent_at', rows: (r) => [
+    ['Objet', r.subject], ['Contenu', r.content], ['État', r.status],
+  ] },
+  { entity: 'Invoice', label: 'Factures', date: 'invoice_date', rows: (r) => [
+    ['Numéro', r.invoice_number], ['Total', formatCents(r.total_amount)], ['État', r.status], ['Prestations', (r.invoice_lines || []).map((l) => [l.nomenclature_code, l.description].filter(Boolean).join(' ')).join('\n')],
+  ] },
+  // Détaillés dans le fichier JSON seulement ; l'impression en donne le nombre.
+  { entity: 'Sumehr', label: 'Résumés de santé (SumEHR)' },
+  { entity: 'DMG', label: 'Dossier médical global' },
+  { entity: 'Annexe82', label: "Demandes d'imagerie" },
+  { entity: 'FollowUpReport', label: 'Rapports de suivi' },
+  { entity: 'GeneratedReport', label: 'Rapports générés' },
+  { entity: 'FollowUpTask', label: 'Tâches de suivi' },
+  { entity: 'CareGoal', label: 'Objectifs de soins' },
+  { entity: 'TherapeuticGoal', label: 'Objectifs thérapeutiques' },
+  { entity: 'TreatmentProgress', label: 'Suivi des traitements' },
+  { entity: 'PatientMessage', label: 'Messages du suivi' },
+  { entity: 'PatientReminder', label: 'Rappels' },
+  { entity: 'Payment', label: 'Paiements' },
+  { entity: 'CreditNote', label: 'Notes de crédit' },
+  { entity: 'PatientRightsRequest', label: 'Demandes liées aux droits du patient' },
+];
+
+/** Tout ce que l'utilisateur a le droit de lire sur ce patient. */
+export async function collectPatientData(patientId) {
+  const [patient] = await base44.entities.Patient.filter({ id: patientId });
+  if (!patient) throw new Error("Le dossier n'est plus accessible");
+
+  const sections = [];
+  // Une lecture après l'autre : une trentaine de demandes à la fois seraient refusées.
+  for (const section of SECTIONS) {
+    try {
+      const { records, complete } = await fetchAll(section.entity, { patient_id: patientId });
+      sections.push({ ...section, records, complete });
+    } catch (error) {
+      console.error(`Export du patient, ${section.entity} illisible :`, error);
+      sections.push({ ...section, records: [], complete: false });
+    }
+  }
+  return {
+    patient,
+    sections,
+    incomplete: sections.filter((s) => !s.complete).map((s) => s.label),
+  };
+}
+
+const READ_LIMIT = "Cet export contient ce que la personne qui l'a créé a le droit de lire. Les consultations d'un autre médecin du cabinet peuvent manquer.";
+
+/** Avertissements à faire figurer sur l'export. */
+export const exportWarnings = ({ incomplete }) => [
+  READ_LIMIT,
+  incomplete.length > 0 && `Attention, liste incomplète : ${incomplete.join(', ')}. Recommencez l'export.`,
+].filter(Boolean);
+
+export const toJson = (data) => JSON.stringify({
+  exporte_le: new Date().toISOString(),
+  avertissements: exportWarnings(data),
+  patient: data.patient,
+  // `draft_data` est l'état de l'écran de saisie : le même contenu est déjà dans les champs lisibles.
+  ...Object.fromEntries(data.sections.map((s) => [s.entity, s.records.map(({ draft_data, ...record }) => record)])),
+}, null, 2);
+
+const byDate = (field) => (a, b) => String(b[field] || '').localeCompare(String(a[field] || ''));
+
+const archived = (record) => (record.deleted_at
+  ? `Archivé le ${showDate(record.deleted_at)}${record.deletion_reason ? ` : ${record.deletion_reason}` : ''}`
+  : '');
+
+const sectionHtml = ({ label, records, complete, date, list, name, type, rows }) => {
+  const title = `<h2>${label} (${records.length}${complete ? '' : ', liste incomplète'})</h2>`;
+  if (!records.length) return title + paragraphs([complete ? 'Aucun élément.' : "Cette partie n'a pas pu être lue en entier."]);
+  if (!list && !rows) return title + paragraphs(['Le détail est dans le fichier JSON.']);
+  const sorted = [...records].sort(byDate(date));
+  if (list) {
+    return title + table(['Date', 'Document', 'Type', 'Remarque'],
+      sorted.map((r) => [showDate(r[date] || r.created_date), name(r), type(r), archived(r)]));
+  }
+  return title + sorted
+    .map((r) => `<article><h3>${showDate(r[date]) || 'Sans date'}</h3>${fields([...rows(r), ['Remarque', archived(r)]])}</article>`)
+    .join('');
+};
+
+const identityHtml = (patient, name) => {
+  const address = (patient.address || [])[0];
+  return fields([
+    ['Nom', name],
+    ['Date de naissance', showDate(patient.birthDate)],
+    ['Adresse', address && [(address.line || []).join(' '), address.postalCode, address.city].filter(Boolean).join(', ')],
+    ['Coordonnées', (patient.telecom || []).map((t) => t?.value).filter(Boolean).join(', ')],
+  ]);
+};
+
+/** Corps HTML de la version imprimable ; chaque valeur est échappée. */
+export const toHtml = (data, name) => [
+  paragraphs([`Imprimé le ${new Date().toLocaleString('fr-BE')}`, ...exportWarnings(data)]),
+  '<h2>Identité</h2>',
+  identityHtml(data.patient, name),
+  ...data.sections.map(sectionHtml),
+].join('');

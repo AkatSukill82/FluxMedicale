@@ -53,7 +53,7 @@ export default function TasksWidget() {
           return (
             <li key={task.id}>
               <Link
-                to={createPageUrl(`Patients?patient=${task.patient_id}&tab=suivi`)}
+                to={createPageUrl(`Patients?patient=${task.patient_id}`)}
                 className="flex items-start gap-3 rounded-xl bg-white/80 px-4 py-3 transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span className="min-w-0 flex-1">

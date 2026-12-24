@@ -18,10 +18,16 @@ export default defineConfig({
       output: {
         // Bibliothèques stables à part : après une mise à jour de l'application,
         // le navigateur ne retélécharge que le code qui a changé.
-        manualChunks: {
-          react: ['react', 'react-dom', 'react-router-dom', '@tanstack/react-query'],
-          charts: ['recharts'],
-          pdf: ['jspdf', 'jspdf-autotable'],
+        // Le site public ne charge que `react` : ce que plusieurs morceaux
+        // partagent (clsx, préchargement de Vite) y est donc rangé.
+        manualChunks(id) {
+          if (id.includes('vite/preload-helper')) return 'react';
+          const [, name] = id.match(/node_modules\/((?:@[^/]+\/)?[^/]+)/) || [];
+          if (!name) return undefined;
+          if (['react', 'react-dom', 'scheduler', 'react-router', 'react-router-dom', '@remix-run/router', 'clsx'].includes(name)) return 'react';
+          if (name === 'recharts' || name === 'victory-vendor' || name.startsWith('d3-')) return 'charts';
+          if (name === 'jspdf' || name === 'jspdf-autotable') return 'pdf';
+          return undefined;
         },
       },
     },

@@ -1,6 +1,7 @@
 import jsPDF from 'jspdf';
 import QRCode from 'qrcode';
 import { isSimulated } from '@/lib/integrationStatus';
+import { fileUrlOf } from '@/lib/privateFiles';
 import { formatDate, formatDuration } from './drugSafety';
 import { getPatientFullName, getPatientNISS } from './prescriptionService';
 
@@ -62,7 +63,9 @@ export async function buildPrescriptionPdf({ prescription, patient, template, do
   const contentWidth = pageWidth - 2 * margin;
   const bottom = pageHeight - 35;
   const color = hexToRgb(template?.primary_color);
-  const [logo, signature] = await Promise.all([loadImage(template?.logo_url), loadImage(template?.signature_url)]);
+  // La signature est un fichier privé ; les anciens modèles n'ont que l'adresse publique
+  const signatureUrl = await fileUrlOf({ file_uri: template?.signature_uri, file_url: template?.signature_url }).catch(() => null);
+  const [logo, signature] = await Promise.all([loadImage(template?.logo_url), loadImage(signatureUrl)]);
   let y = 20;
 
   const ensureSpace = (height) => {

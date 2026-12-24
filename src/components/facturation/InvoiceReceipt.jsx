@@ -1,12 +1,18 @@
 import React, { forwardRef } from 'react';
-import { formatDateSafe, getInvoiceLabel, getPatientName } from './invoiceUtils';
+import {
+  formatCents as formatAmount,
+  formatDateSafe,
+  getInvoiceLabel,
+  getPatientName,
+  invoiceTypeLabel,
+  isPatientPaid,
+} from './invoiceUtils';
 
-const TYPE_LABELS = { EATTEST: 'eAttest', EFACT: 'eFact', PAPER: 'Papier', STANDARD: 'Facture' };
 const PAYMENT_LABELS = {
   CARD: 'Carte bancaire',
   CASH: 'Espèces',
   BANK: 'Virement',
-  PAYCONIQ: 'Payconiq / Bancontact',
+  PAYCONIQ: 'Paiement par code QR',
   DOMICILIATION: 'Domiciliation',
   PAPER: 'Papier',
 };
@@ -17,10 +23,7 @@ const InvoiceReceipt = forwardRef(({ invoice, patient, doctor, invoiceLines = []
   const patientNiss = patient?.identifier?.find(id => id.system?.includes('ssin'))?.value || '';
   const maskedNiss = patientNiss ? `***.**.***.${patientNiss.slice(-2)}` : 'N/A';
 
-  const formatAmount = (cents) => {
-    if (!cents && cents !== 0) return '0,00 €';
-    return `${(cents / 100).toFixed(2).replace('.', ',')} €`;
-  };
+  const paid = isPatientPaid(invoice);
 
   return (
     <div ref={ref} className="print-receipt hidden print:block print:p-8 print:bg-white print:text-black">
@@ -60,7 +63,7 @@ const InvoiceReceipt = forwardRef(({ invoice, patient, doctor, invoiceLines = []
 
       {/* Titre */}
       <div className="text-center mb-6">
-        <h2 className="text-lg font-bold uppercase tracking-wide">Reçu de paiement</h2>
+        <h2 className="text-lg font-bold uppercase tracking-wide">{paid ? 'Reçu de paiement' : 'Montant à payer'}</h2>
         <p className="text-sm mt-1">
           Date: {formatDateSafe(invoice?.invoice_date || new Date())}
         </p>
@@ -76,10 +79,10 @@ const InvoiceReceipt = forwardRef(({ invoice, patient, doctor, invoiceLines = []
       {/* Type de facturation */}
       <div className="mb-6">
         <p className="font-semibold">
-          Type: {TYPE_LABELS[invoice?.type] || invoice?.type}
+          Type: {invoiceTypeLabel(invoice?.type)}
         </p>
         <p className="text-sm">
-          Paiement: {PAYMENT_LABELS[invoice?.payment_method] || 'N/A'}
+          {paid ? 'Payé par' : 'Mode de paiement prévu'} : {PAYMENT_LABELS[invoice?.payment_method] || 'non précisé'}
         </p>
       </div>
 
@@ -123,7 +126,7 @@ const InvoiceReceipt = forwardRef(({ invoice, patient, doctor, invoiceLines = []
           <span>{formatAmount(invoice?.insurance_contribution)}</span>
         </div>
         <div className="flex justify-between text-lg font-bold mt-3 pt-2 border-t border-black">
-          <span>Montant à charge du patient:</span>
+          <span>{paid ? 'Payé par le patient :' : 'À payer par le patient :'}</span>
           <span>{formatAmount(invoice?.patient_contribution)}</span>
         </div>
       </div>
@@ -131,7 +134,7 @@ const InvoiceReceipt = forwardRef(({ invoice, patient, doctor, invoiceLines = []
       {/* Pied de page */}
       <div className="mt-8 pt-4 border-t border-gray-400 text-center text-xs text-gray-600">
         <p>Merci de votre confiance</p>
-        <p className="mt-1">Conservez ce reçu pour vos remboursements</p>
+        <p className="mt-1">{paid ? 'Ce reçu prouve votre paiement.' : "Ce document n'est pas une preuve de paiement."} Le remboursement dépend de l'attestation de soins, pas de ce papier.</p>
       </div>
     </div>
   );

@@ -164,7 +164,7 @@ export default function ConsultationReportGenerator({
       // === TITRE DU RAPPORT ===
       doc.setFontSize(18);
       doc.setFont('helvetica', 'bold');
-      doc.text('RAPPORT DE CONSULTATION', pageWidth / 2, yPos, { align: 'center' });
+      doc.text('Rapport de consultation', pageWidth / 2, yPos, { align: 'center' });
       yPos += 10;
 
       // Date de consultation
@@ -182,7 +182,7 @@ export default function ConsultationReportGenerator({
       
       doc.setFontSize(12);
       doc.setFont('helvetica', 'bold');
-      doc.text('PATIENT', margin + 5, yPos + 3);
+      doc.text('Patient', margin + 5, yPos + 3);
       
       doc.setFontSize(10);
       doc.setFont('helvetica', 'normal');
@@ -211,7 +211,7 @@ export default function ConsultationReportGenerator({
         doc.setFontSize(12);
         doc.setFont('helvetica', 'bold');
         doc.setTextColor(30, 64, 175); // Bleu
-        doc.text(title.toUpperCase(), margin, yPos);
+        doc.text(title, margin, yPos);
         yPos += 7;
         
         doc.setTextColor(0, 0, 0);
@@ -250,7 +250,7 @@ export default function ConsultationReportGenerator({
         doc.setFontSize(12);
         doc.setFont('helvetica', 'bold');
         doc.setTextColor(30, 64, 175);
-        doc.text('CONSTANTES VITALES', margin, yPos);
+        doc.text('Constantes vitales', margin, yPos);
         yPos += 7;
         doc.setTextColor(0, 0, 0);
 
@@ -268,9 +268,10 @@ export default function ConsultationReportGenerator({
           const bmi = (vitalSigns.weight / Math.pow(vitalSigns.height / 100, 2)).toFixed(1);
           vitalsData.push(['IMC', bmi]);
         }
-        if (vitalSigns.pain_score !== undefined && vitalSigns.pain_score !== null) {
-          vitalsData.push(['Score EVA', `${vitalSigns.pain_score}/10`]);
+        if (vitalSigns.pain_score !== undefined && vitalSigns.pain_score !== null && vitalSigns.pain_score !== '') {
+          vitalsData.push(['Douleur (EVA)', `${vitalSigns.pain_score}/10`]);
         }
+        if (vitalSigns.glycemia) vitalsData.push(['Glycémie', `${vitalSigns.glycemia} mg/dL`]);
 
         if (vitalsData.length > 0) {
           autoTable(doc, {
@@ -306,7 +307,7 @@ export default function ConsultationReportGenerator({
         doc.setFontSize(12);
         doc.setFont('helvetica', 'bold');
         doc.setTextColor(30, 64, 175);
-        doc.text('CODES DIAGNOSTIQUES', margin, yPos);
+        doc.text('Codes diagnostiques', margin, yPos);
         yPos += 7;
         doc.setTextColor(0, 0, 0);
 
@@ -328,6 +329,10 @@ export default function ConsultationReportGenerator({
         yPos = doc.lastAutoTable.finalY + 10;
       }
 
+      if (selectedSections.includes('prescriptions') && consultation?.traitement) {
+        addSection('Traitement et conseils', consultation.traitement);
+      }
+
       // Prescriptions
       if (selectedSections.includes('prescriptions') && prescriptions && prescriptions.length > 0) {
         if (yPos > pageHeight - 50) {
@@ -338,7 +343,7 @@ export default function ConsultationReportGenerator({
         doc.setFontSize(12);
         doc.setFont('helvetica', 'bold');
         doc.setTextColor(30, 64, 175);
-        doc.text('PRESCRIPTIONS', margin, yPos);
+        doc.text('Prescriptions', margin, yPos);
         yPos += 7;
         doc.setTextColor(0, 0, 0);
 

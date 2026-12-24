@@ -1,13 +1,47 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
-import App from '@/App.jsx'
+import { appParams, frameContext } from '@/lib/app-params'
+import { sitePageOf } from '@/site/paths'
 import '@/index.css'
 
-ReactDOM.createRoot(document.getElementById('root')).render(
-  // <React.StrictMode>
-  <App />
-  // </React.StrictMode>,
-)
+const root = ReactDOM.createRoot(document.getElementById('root'));
+
+/**
+ * L'adresse d'accueil montre le site public au visiteur et le tableau de bord à
+ * la personne connectée. Les deux sont chargés séparément : un visiteur ne
+ * reçoit aucun code du dossier médical.
+ */
+const onSite = window.location.pathname === '/'
+  ? !appParams.token && frameContext !== 'editeur'
+  : Boolean(sitePageOf(window.location.pathname));
+
+/** Affichée dans la page d'un tiers, l'application lui livrerait des clics et des données. */
+const FrameRefusal = () => (
+  <main className="grid min-h-dvh place-content-center gap-4 p-6 text-center">
+    <h1 className="text-xl">FluxMed ne s&apos;ouvre pas dans un autre site</h1>
+    <p className="max-w-md text-muted-foreground">Pour protéger les dossiers, ouvrez FluxMed dans son propre onglet.</p>
+    <a className="font-bold text-primary underline" href={window.location.origin} target="_blank" rel="noopener noreferrer">Ouvrir FluxMed</a>
+  </main>
+);
+
+const LoadFailure = () => (
+  <main role="alert" className="grid min-h-dvh place-content-center justify-items-center gap-4 p-6 text-center">
+    <h1 className="text-xl">La page n&apos;a pas pu se charger</h1>
+    <p className="max-w-md text-muted-foreground">Vérifiez la connexion internet, puis rechargez la page.</p>
+    <button type="button" className="min-h-12 rounded-full bg-primary px-6 font-bold text-primary-foreground" onClick={() => window.location.reload()}>Recharger</button>
+  </main>
+);
+
+if (frameContext === 'tiers' && !onSite) {
+  root.render(<FrameRefusal />);
+} else {
+  (onSite ? import('@/site/Site') : import('@/App'))
+    .then(({ default: Root }) => root.render(<Root />))
+    .catch((error) => {
+      console.error('Chargement impossible:', error);
+      root.render(<LoadFailure />);
+    });
+}
 
 if (import.meta.hot) {
   import.meta.hot.on('vite:beforeUpdate', () => {
@@ -17,4 +51,3 @@ if (import.meta.hot) {
     window.parent?.postMessage({ type: 'sandbox:afterUpdate' }, '*');
   });
 }
-

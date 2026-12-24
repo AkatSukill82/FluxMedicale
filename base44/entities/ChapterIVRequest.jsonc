@@ -161,10 +161,37 @@
     "prescriber_email"
   ],
   "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            },
+            {
+              "data.prescriber_email": "{{user.email}}"
+            }
+          ]
+        }
+      ]
+    },
     "read": {
       "$or": [
         {
-          "prescriber_email": "{{user.email}}"
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "created_by": "{{user.email}}"
+        },
+        {
+          "data.prescriber_email": "{{user.email}}"
         },
         {
           "user_condition": {
@@ -173,10 +200,16 @@
         }
       ]
     },
-    "write": {
+    "update": {
       "$or": [
         {
-          "prescriber_email": "{{user.email}}"
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "created_by": "{{user.email}}"
+        },
+        {
+          "data.prescriber_email": "{{user.email}}"
         },
         {
           "user_condition": {
@@ -184,6 +217,11 @@
           }
         }
       ]
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
     }
   }
 }

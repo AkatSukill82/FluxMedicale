@@ -3,6 +3,7 @@ import { base44 } from '@/api/base44Client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Card, CardContent } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -17,6 +18,8 @@ import {
 import { toast } from 'sonner';
 import { format, addMinutes, addHours, isValid } from 'date-fns';
 import { fr } from 'date-fns/locale';
+import { emailPatient, emailRefusal } from '@/lib/patientEmail';
+import { useCabinetFeatures } from '@/lib/cabinetFeatures';
 import { handleError } from '../utils/ErrorHandler';
 import { decrireConflits, getPatientDisplayName, trouverConflits } from '../agenda/agendaUtils';
 
@@ -29,6 +32,7 @@ const prochaineHeure = () => {
 
 export default function TeleconsultationScheduler({ isOpen, onClose, preSelectedPatient = null, preSelectedDate = null }) {
   const queryClient = useQueryClient();
+  const { config } = useCabinetFeatures();
   const [formData, setFormData] = useState({
     patient_id: preSelectedPatient?.id || '',
     date: preSelectedDate || format(prochaineHeure(), 'yyyy-MM-dd'),
@@ -89,32 +93,18 @@ export default function TeleconsultationScheduler({ isOpen, onClose, preSelected
 
       // Confirmer au patient. Un échec d'envoi n'annule pas la planification.
       let emailStatut = 'non_demande';
-      if (data.send_email) {
-        const patient = patients.find(p => p.id === data.patient_id);
-        const patientEmail = patient?.telecom?.find(t => t.system === 'email')?.value;
-        
-        emailStatut = 'sans_adresse';
-        if (patientEmail) {
-          emailStatut = await base44.integrations.Core.SendEmail({
-            to: patientEmail,
-            subject: `Votre téléconsultation du ${format(scheduledStart, "dd/MM/yyyy 'à' HH:mm")}`,
-            body: `Bonjour,
-
-Votre téléconsultation avec Dr. ${currentUser.full_name} est prévue le ${format(scheduledStart, "EEEE dd MMMM yyyy 'à' HH:mm", { locale: fr })}.
-
-Le cabinet vous communiquera la marche à suivre pour rejoindre la consultation.
-
-Assurez-vous d'avoir :
-- Une connexion internet stable
-- Une caméra et un microphone fonctionnels
-- Un endroit calme et confidentiel
-
-Si vous devez annuler ou reporter, veuillez nous contacter au plus vite.
-
-Cordialement,
-Cabinet médical`
-          }).then(() => 'envoye', () => 'echec');
-        }
+      const patient = patients.find(p => p.id === data.patient_id);
+      if (data.send_email && !emailRefusal(patient)) {
+        emailStatut = await emailPatient({
+          patient,
+          kind: 'rendezvous',
+          details: [
+            `Date : ${format(scheduledStart, "EEEE d MMMM yyyy 'à' HH:mm", { locale: fr })}`,
+            'Il a lieu à distance. Le cabinet vous dira comment le rejoindre.'
+          ],
+          cabinet: config?.cabinet_name,
+          phone: config?.contact?.phone || currentUser.telephone_cabinet
+        }).then(() => 'envoye', () => 'echec');
       }
 
       return { session, emailStatut };
@@ -126,14 +116,15 @@ Cabinet médical`
       toast.success(emailStatut === 'envoye'
         ? 'Téléconsultation planifiée, confirmation envoyée au patient'
         : 'Téléconsultation planifiée');
-      if (emailStatut === 'sans_adresse') toast.warning("Aucun email au dossier : le patient n'a pas été prévenu.");
-      if (emailStatut === 'echec') toast.warning("L'email de confirmation n'a pas pu être envoyé : prévenez le patient.");
+      if (emailStatut === 'non_demande') toast.warning("Le patient n'a pas été prévenu : appelez-le.");
+      if (emailStatut === 'echec') toast.warning("L'e-mail de confirmation n'a pas pu être envoyé : prévenez le patient.");
     },
     onError: (error) => handleError(error, 'Téléconsultation')
   });
 
   const selectedPatient = patients.find(p => p.id === formData.patient_id);
   const patientName = getPatientDisplayName(selectedPatient);
+  const refusal = selectedPatient ? emailRefusal(selectedPatient) : null;
 
   const handlePlanifier = async () => {
     const debut = new Date(`${formData.date}T${formData.time}`);
@@ -252,17 +243,18 @@ Cabinet médical`
             <Card className="bg-slate-50">
               <CardContent className="p-4 space-y-3">
                 <p className="text-sm font-medium">Notifications</p>
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={formData.send_email}
-                    onChange={(e) => setFormData({ ...formData, send_email: e.target.checked })}
-                    className="rounded"
+                <Label htmlFor="teleconsult-email" className="flex min-h-11 cursor-pointer items-center gap-3">
+                  <Checkbox
+                    id="teleconsult-email"
+                    checked={formData.send_email && !refusal}
+                    disabled={Boolean(refusal)}
+                    onCheckedChange={(checked) => setFormData({ ...formData, send_email: checked === true })}
                   />
-                  <Mail className="w-4 h-4 text-slate-500" />
-                  <span className="text-sm">Envoyer une confirmation par email</span>
-                </label>
-                <p className="text-xs text-muted-foreground">
+                  <Mail className="h-5 w-5 shrink-0 text-slate-500" />
+                  Envoyer la date et l'heure par e-mail
+                </Label>
+                {refusal && <p className="text-sm text-amber-800">{refusal}</p>}
+                <p className="text-sm text-muted-foreground">
                   La salle vidéo intégrée n'est pas encore disponible : communiquez vous-même au patient
                   le moyen de connexion choisi.
                 </p>

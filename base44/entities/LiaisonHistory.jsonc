@@ -43,13 +43,19 @@
     "action_by_email"
   ],
   "rls": {
+    "create": {
+      "data.action_by_email": "{{user.email}}"
+    },
     "read": {
       "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
         {
           "created_by": "{{user.email}}"
         },
         {
-          "action_by_email": "{{user.email}}"
+          "data.action_by_email": "{{user.email}}"
         },
         {
           "user_condition": {
@@ -58,20 +64,15 @@
         }
       ]
     },
-    "write": {
-      "$or": [
-        {
-          "created_by": "{{user.email}}"
-        },
-        {
-          "action_by_email": "{{user.email}}"
-        },
-        {
-          "user_condition": {
-            "role": "admin"
-          }
-        }
-      ]
+    "update": {
+      "user_condition": {
+        "role": "systeme"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "systeme"
+      }
     }
   }
 }

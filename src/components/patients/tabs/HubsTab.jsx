@@ -25,6 +25,9 @@ import ConsentModal from '../../ehealth/ConsentModal';
 import VIDISPanel from '../../vidis/VIDISPanel';
 import MediPrimaCheck from '../../mediprima/MediPrimaCheck';
 import VaccinationsPanel from '../../vaccinations/VaccinationsPanel';
+import IntegrationStatusBanner from '../../integrations/IntegrationStatusBanner';
+import { isSimulated } from '@/lib/integrationStatus';
+import { hasConsent } from '../../gdpr/patientConsents';
 
 export default function HubsTab({ patient, onOpenSumehr }) {
   const { t, locale } = useI18n();
@@ -48,11 +51,7 @@ export default function HubsTab({ patient, onOpenSumehr }) {
 
   // Vérifier le consentement
   const consent = patient?.gdpr_consent;
-  // expires_at est absent des consentements encodés sans échéance (et du schéma
-  // Patient) : l'exiger bloquerait définitivement l'accès.
-  const hasValidConsent = !!consent?.has_consented && 
-    !consent?.revoked &&
-    (!consent?.expires_at || isAfter(new Date(consent.expires_at), new Date()));
+  const hasValidConsent = hasConsent(patient, 'hub_access_consent');
 
   // Les deux sont requis pour accéder au HUB
   const canAccessHub = hasValidLink && hasValidConsent;
@@ -96,6 +95,7 @@ export default function HubsTab({ patient, onOpenSumehr }) {
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
+          <IntegrationStatusBanner service="hub" />
           <p className="text-sm text-muted-foreground">
             {t('hub.accessDescription')}
           </p>
@@ -200,8 +200,8 @@ export default function HubsTab({ patient, onOpenSumehr }) {
             </Alert>
           )}
 
-          {/* Message si accès autorisé */}
-          {canAccessHub && (
+          {/* Rien n'est « autorisé » tant que le hub n'est pas connecté */}
+          {canAccessHub && !isSimulated('hub') && (
             <Alert className="bg-green-50 border-green-200">
               <CheckCircle2 className="w-4 h-4 text-green-600" />
               <AlertDescription className="text-green-900 text-sm">

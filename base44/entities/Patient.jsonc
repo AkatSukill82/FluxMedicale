@@ -278,6 +278,33 @@
         "revoked_by": {
           "type": "string",
           "description": "Revoque par"
+        },
+        "ai_media_consent": {
+          "type": "boolean",
+          "default": false,
+          "description": "IA sur photo, voix ou scan"
+        },
+        "consent_dates": {
+          "type": "object",
+          "description": "Date du dernier choix, accord par accord",
+          "properties": {
+            "hub_access_consent": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "communication_consent": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "research_consent": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "ai_media_consent": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
         }
       },
       "description": "Consentement RGPD"
@@ -335,6 +362,58 @@
     "last_accessed_by": {
       "type": "string",
       "description": "Dernier utilisateur ayant acc\u00e9d\u00e9"
+    },
+    "attending_physician": {
+      "type": "string",
+      "description": "M\u00e9decin g\u00e9n\u00e9raliste habituel"
+    },
+    "trusted_person": {
+      "type": "object",
+      "description": "Personne de confiance d\u00e9sign\u00e9e par le patient",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "phone": {
+          "type": "string"
+        },
+        "relation": {
+          "type": "string"
+        }
+      }
+    },
+    "care_wishes": {
+      "type": "string",
+      "description": "Volont\u00e9s de soins exprim\u00e9es par le patient (d\u00e9claration anticip\u00e9e, refus)"
+    },
+    "last_contact_at": {
+      "type": "string",
+      "format": "date",
+      "description": "Dernier contact de soins, point de d\u00e9part des 30 ans de conservation"
+    },
+    "processing_restricted": {
+      "type": "boolean",
+      "default": false,
+      "description": "Traitement limit\u00e9 \u00e0 la demande du patient (RGPD, art. 18)"
+    },
+    "objections": {
+      "type": "array",
+      "description": "Oppositions du patient (RGPD, art. 21)",
+      "items": {
+        "type": "object",
+        "properties": {
+          "subject": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "recorded_by": {
+            "type": "string"
+          }
+        }
+      }
     }
   },
   "required": [
@@ -342,8 +421,25 @@
     "birthDate"
   ],
   "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "editor"
+          }
+        }
+      ]
+    },
     "read": {
       "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
         {
           "created_by": "{{user.email}}"
         },
@@ -354,8 +450,11 @@
         }
       ]
     },
-    "write": {
+    "update": {
       "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
         {
           "created_by": "{{user.email}}"
         },
@@ -365,6 +464,11 @@
           }
         }
       ]
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
     }
   }
 }

@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { secrets } from 'base44:runtime';
-import { sessionUser } from '../../shared/auth.ts';
+import { serverError, sessionUser } from '../../shared/auth.ts';
 
 /**
  * Authentification à deux facteurs — TOTP (RFC 6238).
@@ -28,6 +28,9 @@ const PERIOD = 30;
 const SKEW_STEPS = 1;            // ±30 s de tolérance d'horloge
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCKOUT_MINUTES = 15;
+// Plafond compté sur des lignes distinctes du journal, donc fiable même si
+// plusieurs essais arrivent en même temps.
+const MAX_ATTEMPTS_PER_WINDOW = 10;
 const BACKUP_CODE_COUNT = 10;
 const ISSUER = 'FluxMed';
 
@@ -167,6 +170,40 @@ async function sha256Hex(value: string): Promise<string> {
   return toHex(new Uint8Array(digest));
 }
 
+/** Empreinte liée à la clé du serveur : la base seule ne permet pas de tester des codes. */
+async function backupCodeHash(value: string): Promise<string> {
+  const hex = secrets.get('MFA_ENCRYPTION_KEY') || '';
+  const key = await crypto.subtle.importKey(
+    'raw', new TextEncoder().encode(`backup:${hex}`), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'],
+  );
+  return toHex(new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(value))));
+}
+
+/** Position d'un code encore utilisable, ou -1. Accepte les empreintes d'avant la clé. */
+async function findBackupCode(entries: Array<Record<string, any>>, code: string): Promise<number> {
+  const accepted = [await backupCodeHash(code), await sha256Hex(code)];
+  return entries.findIndex((e) => !e.used && accepted.some((h) => timingSafeEqual(h, String(e.hash || ''))));
+}
+
+// --- Journal ----------------------------------------------------------------
+
+async function journal(base44: any, email: string, action: string) {
+  await base44.asServiceRole.entities.AuditLog.create({
+    user_email: email, action, target_entity: 'MFADevice', timestamp: new Date().toISOString(),
+  });
+}
+
+/** Inscrit l'essai AVANT de le vérifier. Renvoie true si le plafond est dépassé. */
+async function tooManyAttempts(base44: any, email: string, device: Record<string, any>): Promise<boolean> {
+  const windowStart = new Date(Date.now() - LOCKOUT_MINUTES * 60_000).toISOString();
+  const since = device.last_used_at > windowStart ? device.last_used_at : windowStart;
+  await journal(base44, email, 'MFA_ATTEMPT');
+  const attempts = await base44.asServiceRole.entities.AuditLog.filter({
+    user_email: email, action: 'MFA_ATTEMPT', timestamp: { $gt: since },
+  }, '-timestamp', MAX_ATTEMPTS_PER_WINDOW + 1);
+  return attempts.length > MAX_ATTEMPTS_PER_WINDOW;
+}
+
 // --- Codes de secours -------------------------------------------------------
 
 function generateBackupCode(): string {
@@ -209,6 +246,9 @@ async function rejectUnlessProven(
   if (!submitted) {
     return Response.json({ error: 'Code de vérification requis' }, { status: 400 });
   }
+  if (await tooManyAttempts(base44, device.user_email, device)) {
+    return Response.json({ error: 'Trop de tentatives. Réessayez plus tard.' }, { status: 429 });
+  }
 
   const patch: Record<string, unknown> = {
     failed_attempts: 0,
@@ -231,9 +271,8 @@ async function rejectUnlessProven(
       return null;
     }
   } else {
-    const hash = await sha256Hex(submitted);
     const entries = [...(device.backup_code_hashes || [])];
-    const index = entries.findIndex((e: any) => e.hash === hash && !e.used);
+    const index = await findBackupCode(entries, submitted);
     if (index !== -1) {
       entries[index] = { ...entries[index], used: true, used_at: new Date().toISOString() };
       await base44.asServiceRole.entities.MFADevice.update(device.id, {
@@ -244,6 +283,7 @@ async function rejectUnlessProven(
   }
 
   await registerFailure(base44, device);
+  await journal(base44, device.user_email, 'MFA_VERIFY_FAILED');
   return Response.json({ error: 'Code invalide' }, { status: 400 });
 }
 
@@ -365,7 +405,7 @@ export default async function (req: Request): Promise<Response> {
 
         const codes = Array.from({ length: BACKUP_CODE_COUNT }, generateBackupCode);
         const hashes = await Promise.all(
-          codes.map(async (c) => ({ hash: await sha256Hex(c), used: false })),
+          codes.map(async (c) => ({ hash: await backupCodeHash(c), used: false })),
         );
 
         await base44.asServiceRole.entities.MFADevice.update(device.id, {
@@ -381,6 +421,7 @@ export default async function (req: Request): Promise<Response> {
         // L'ancien appareil ne doit plus ouvrir de session.
         await revokeActiveDevices(base44, email, device.id);
         await reflectOnUser(base44, user.id, true);
+        await journal(base44, email, 'MFA_ENROLL');
 
         // Les codes en clair ne sont renvoyés qu'ici : seuls leurs hachages
         // sont conservés.
@@ -401,11 +442,16 @@ export default async function (req: Request): Promise<Response> {
           }, { status: 429 });
         }
 
+        if (await tooManyAttempts(base44, email, device)) {
+          return Response.json({ valid: false, error: 'Compte temporairement bloqué' }, { status: 429 });
+        }
+
         const secret = await decryptSecret(device.totp_secret_encrypted, device.totp_secret_iv);
         const counter = await verifyTotp(secret, code);
 
         if (counter === null) {
           const failed = await registerFailure(base44, device);
+          await journal(base44, email, 'MFA_VERIFY_FAILED');
           return Response.json({
             valid: false,
             remaining_attempts: Math.max(0, MAX_FAILED_ATTEMPTS - failed),
@@ -423,6 +469,7 @@ export default async function (req: Request): Promise<Response> {
           failed_attempts: 0,
           locked_until: null,
         });
+        await journal(base44, email, 'MFA_VERIFY_SUCCESS');
 
         return Response.json({ valid: true });
       }
@@ -437,13 +484,17 @@ export default async function (req: Request): Promise<Response> {
           return Response.json({ valid: false, error: 'Compte temporairement bloqué' }, { status: 429 });
         }
 
+        if (await tooManyAttempts(base44, email, device)) {
+          return Response.json({ valid: false, error: 'Compte temporairement bloqué' }, { status: 429 });
+        }
+
         const submitted = String(code || '').trim().toUpperCase();
-        const hash = await sha256Hex(submitted);
         const entries = device.backup_code_hashes || [];
-        const index = entries.findIndex((e: any) => e.hash === hash && !e.used);
+        const index = await findBackupCode(entries, submitted);
 
         if (index === -1) {
           await registerFailure(base44, device);
+          await journal(base44, email, 'MFA_VERIFY_FAILED');
           return Response.json({ valid: false, error: 'Code de secours invalide ou déjà utilisé' });
         }
 
@@ -455,6 +506,7 @@ export default async function (req: Request): Promise<Response> {
           locked_until: null,
         });
 
+        await journal(base44, email, 'MFA_BACKUP_CODE_USED');
         const remaining = entries.filter((e: any) => !e.used).length;
         return Response.json({ valid: true, remaining_backup_codes: remaining });
       }
@@ -470,6 +522,7 @@ export default async function (req: Request): Promise<Response> {
 
         await revokeActiveDevices(base44, email);
         await reflectOnUser(base44, user.id, false);
+        await journal(base44, email, 'MFA_REVOKE');
         return Response.json({ disabled: true });
       }
 
@@ -489,7 +542,6 @@ export default async function (req: Request): Promise<Response> {
         return Response.json({ error: 'Action non reconnue' }, { status: 400 });
     }
   } catch (error) {
-    console.error('MFA error:', error);
-    return Response.json({ error: error.message }, { status: 500 });
+    return serverError('mfa', error);
   }
 }

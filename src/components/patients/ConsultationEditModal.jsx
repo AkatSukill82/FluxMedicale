@@ -129,7 +129,6 @@ export default function ConsultationEditModal({ consultation, isOpen, onClose, o
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="Brouillon">Brouillon</SelectItem>
                   <SelectItem value="Completee">Complétée</SelectItem>
                   <SelectItem value="Verrouillee">Verrouillée</SelectItem>
                 </SelectContent>

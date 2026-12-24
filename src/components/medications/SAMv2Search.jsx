@@ -26,8 +26,9 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import ChapterIVRequestForm from '../chapterIV/ChapterIVRequestForm';
+import { formatCents } from '@/lib/money';
 
-const formatPrice = (cents) => (Number.isFinite(cents) ? `${(cents / 100).toFixed(2)} €` : 'Non disponible');
+const formatPrice = (cents) => (Number.isFinite(cents) ? `${formatCents(cents)}` : 'Non disponible');
 
 // Catégories de remboursement INAMI
 const REIMBURSEMENT_CATEGORIES = {

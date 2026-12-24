@@ -1,5 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
-import { sessionUser } from '../../shared/auth.ts';
+import { forbidden, isDoctor, serverError, sessionUser } from '../../shared/auth.ts';
 
 // MyCareNet Chapter IV - Demandes d'autorisation préalable
 // Documentation: https://www.mycarenet.be
@@ -15,6 +15,8 @@ export default async function (req: Request): Promise<Response> {
     if (!user) {
       return Response.json({ error: 'Non autorisé' }, { status: 401 });
     }
+
+    if (!isDoctor(user)) return forbidden();
 
     const body = await req.json().catch(() => ({}));
     const { action } = body;
@@ -62,7 +64,6 @@ export default async function (req: Request): Promise<Response> {
           paragraph,
           diagnosis,
           justification,
-          prescriber_nihii,
           duration_months,
           attachments
         } = body;
@@ -84,7 +85,8 @@ export default async function (req: Request): Promise<Response> {
           diagnosis_code: diagnosis.code,
           diagnosis_description: diagnosis.description,
           justification,
-          prescriber_nihii: prescriber_nihii || user.numero_inami,
+          // Le numéro du médecin connecté, jamais celui envoyé par la page.
+          prescriber_nihii: user.numero_inami,
           prescriber_email: user.email,
           duration_requested: duration_months || 12,
           status: 'PENDING',
@@ -164,28 +166,7 @@ export default async function (req: Request): Promise<Response> {
         return Response.json({ error: 'Action non reconnue' }, { status: 400 });
     }
   } catch (error) {
-    console.error('MyCareNet Chapter IV Error:', error);
-    
-    // Classification de l'erreur pour le frontend
-    const errorMessage = (error as Error).message || 'Erreur inconnue';
-    const isExternalError = 
-      errorMessage.includes('timeout') ||
-      errorMessage.includes('ECONNREFUSED') ||
-      errorMessage.includes('network') ||
-      errorMessage.includes('SOAP') ||
-      errorMessage.includes('MyCareNet');
-    
-    const errorResponse = {
-      error: errorMessage,
-      error_type: isExternalError ? 'EXTERNAL' : 'INTERNAL',
-      error_source: isExternalError ? 'MyCareNet' : 'Application',
-      timestamp: new Date().toISOString(),
-      suggestion: isExternalError 
-        ? 'Le service MyCareNet est temporairement indisponible. Veuillez réessayer dans quelques minutes.'
-        : 'Une erreur interne s\'est produite. Veuillez contacter le support technique.'
-    };
-    
-    return Response.json(errorResponse, { status: isExternalError ? 503 : 500 });
+    return serverError('myCareNetChapter4', error);
   }
 }
 

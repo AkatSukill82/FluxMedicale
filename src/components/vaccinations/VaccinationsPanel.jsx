@@ -10,12 +10,16 @@ import {
   MapPin,
   User,
   ExternalLink,
-  Loader2
+  Loader2,
+  Plus
 } from 'lucide-react';
 import { useVaccinations } from './useVaccinations';
 
-export default function VaccinationsPanel({ patient, showVaccinetSync = false }) {
-  const { data: vaccinations = [], isLoading, isError, refetch } = useVaccinations(patient?.id);
+/** @param {() => void} [onAdd]  ouvre la saisie d'un vaccin ; sans droit d'encoder, le bouton n'apparaît pas */
+export default function VaccinationsPanel({ patient, showVaccinetSync = false, onAdd }) {
+  const { data: vaccinations = [], isLoading, isPending, refetch } = useVaccinations(patient?.id);
+  // Une lecture en pause (sans connexion) n'est pas une liste vide.
+  const isUnread = isPending && !isLoading;
 
   return (
     <div className="space-y-6">
@@ -28,14 +32,15 @@ export default function VaccinationsPanel({ patient, showVaccinetSync = false })
               Vaccinations encodées dans FluxMed
             </p>
           </div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => window.open('https://vaccination-info.be/calendrier', '_blank', 'noopener,noreferrer')}
-          >
-            <ExternalLink className="w-4 h-4 mr-2" />
-            Calendrier vaccinal
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              onClick={() => window.open('https://vaccination-info.be/calendrier', '_blank', 'noopener,noreferrer')}
+            >
+              <ExternalLink /> Calendrier vaccinal
+            </Button>
+            {onAdd && <Button onClick={onAdd}><Plus /> Encoder un vaccin</Button>}
+          </div>
         </div>
       )}
 
@@ -78,7 +83,7 @@ export default function VaccinationsPanel({ patient, showVaccinetSync = false })
       )}
 
       {/* Liste des vaccinations */}
-      {isError && (
+      {isUnread && (
         <Card>
           <CardContent className="p-5 text-center space-y-3">
             <p>Les vaccinations n'ont pas pu être chargées.</p>
@@ -87,7 +92,7 @@ export default function VaccinationsPanel({ patient, showVaccinetSync = false })
         </Card>
       )}
 
-      {!isLoading && !isError && vaccinations.length === 0 && (
+      {!isLoading && !isUnread && vaccinations.length === 0 && (
         <Card>
           <CardContent className="p-12 text-center">
             <Syringe className="w-16 h-16 mx-auto text-slate-300 mb-4" />
@@ -107,17 +112,17 @@ export default function VaccinationsPanel({ patient, showVaccinetSync = false })
             <Card key={vaccin.id} className="hover:shadow-md transition-shadow">
               <CardContent className="p-5">
                 <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-start gap-4 flex-1">
+                  <div className="flex min-w-0 flex-1 items-start gap-4">
                     <div className="w-12 h-12 shrink-0 bg-blue-100 rounded-lg flex items-center justify-center">
                       <Syringe className="w-6 h-6 text-blue-600" />
                     </div>
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2 mb-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="mb-2 flex flex-wrap items-center gap-2">
                         <h4 className="font-semibold text-slate-900">{vaccin.vaccine_name}</h4>
                         {vaccin.dose_number && <Badge variant="outline">Dose {vaccin.dose_number}</Badge>}
                       </div>
 
-                      <div className="grid grid-cols-2 gap-4 text-sm text-slate-600">
+                      <div className="grid gap-x-4 gap-y-2 text-sm text-slate-600 sm:grid-cols-2">
                         <div className="flex items-center gap-2">
                           <Calendar className="w-4 h-4" />
                           {formatDate(vaccin.vaccination_date, 'dd MMMM yyyy', 'Date inconnue')}
@@ -125,7 +130,7 @@ export default function VaccinationsPanel({ patient, showVaccinetSync = false })
                         {vaccin.administered_by && (
                           <div className="flex items-center gap-2">
                             <User className="w-4 h-4" />
-                            {vaccin.administered_by}
+                            <span className="min-w-0 break-words">{vaccin.administered_by}</span>
                           </div>
                         )}
                         {vaccin.site && (
@@ -135,7 +140,7 @@ export default function VaccinationsPanel({ patient, showVaccinetSync = false })
                           </div>
                         )}
                         <div>
-                          <span className="font-medium">Lot:</span> {vaccin.lot_number || 'non renseigné'}
+                          <span className="font-medium">Lot :</span> {vaccin.lot_number || 'non renseigné'}
                         </div>
                       </div>
                     </div>

@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
-import { Slider } from '@/components/ui/slider';
+import { Button } from '@/components/ui/button';
 import {
   Heart,
   Thermometer,
@@ -16,8 +16,10 @@ import {
   ChevronDown,
   ChevronUp
 } from 'lucide-react';
+import { differenceInYears } from 'date-fns';
+import { toDate } from '../prescriptions/drugSafety';
 
-// Valeurs normales pour adultes
+// Valeurs normales pour adultes : pas appliquées à un enfant
 const NORMAL_RANGES = {
   systolic: { min: 90, max: 140, unit: 'mmHg', danger_low: 80, danger_high: 180 },
   diastolic: { min: 60, max: 90, unit: 'mmHg', danger_low: 50, danger_high: 120 },
@@ -25,12 +27,12 @@ const NORMAL_RANGES = {
   temperature: { min: 36.1, max: 37.2, unit: '°C', danger_low: 35, danger_high: 39 },
   spo2: { min: 95, max: 100, unit: '%', danger_low: 90, danger_high: 101 },
   respiratory_rate: { min: 12, max: 20, unit: '/min', danger_low: 8, danger_high: 30 },
-  weight: { min: 40, max: 120, unit: 'kg' },
-  height: { min: 140, max: 200, unit: 'cm' },
-  pain_score: { min: 0, max: 10, unit: '/10' }
 };
+/** Repères valables à tout âge. */
+const ALL_AGES = ['temperature', 'spo2'];
 
-const getStatusColor = (value, field) => {
+const statusColor = (value, field, isAdult) => {
+  if (!isAdult && !ALL_AGES.includes(field)) return '';
   const range = NORMAL_RANGES[field];
   if (!range || value === '' || value === null) return 'bg-slate-100 text-slate-600';
   
@@ -45,6 +47,10 @@ const getStatusColor = (value, field) => {
 
 export default function VitalSignsInput({ data, onChange, patientBirthDate }) {
   const [expanded, setExpanded] = useState(true);
+  // Âge inconnu : traité comme un adulte, ce que sont la plupart des patients.
+  const birthDate = toDate(patientBirthDate);
+  const isAdult = !birthDate || differenceInYears(new Date(), birthDate) >= 18;
+  const getStatusColor = (value, field) => statusColor(value, field, isAdult);
   // Les valeurs viennent du parent : un brouillon restauré s'affiche tout de suite.
   const vitals = {
     systolic: data?.systolic || '',
@@ -55,7 +61,7 @@ export default function VitalSignsInput({ data, onChange, patientBirthDate }) {
     respiratory_rate: data?.respiratory_rate || '',
     weight: data?.weight || '',
     height: data?.height || '',
-    pain_score: data?.pain_score || 0,
+    pain_score: data?.pain_score ?? '', // vide : pas demandé, 0 : pas de douleur
     glycemia: data?.glycemia || '',
     notes: data?.notes || ''
   };
@@ -84,16 +90,16 @@ export default function VitalSignsInput({ data, onChange, patientBirthDate }) {
   };
 
   const bmi = calculateBMI();
-  const bmiCategory = getBMICategory(bmi);
+  const bmiCategory = isAdult ? getBMICategory(bmi) : null;
 
   // Détecter les alertes
   const alerts = [];
-  if (vitals.systolic && parseFloat(vitals.systolic) > 180) alerts.push('TA systolique très élevée');
-  if (vitals.systolic && parseFloat(vitals.systolic) < 80) alerts.push('TA systolique très basse');
+  if (isAdult && vitals.systolic && parseFloat(vitals.systolic) > 180) alerts.push('TA systolique très élevée');
+  if (isAdult && vitals.systolic && parseFloat(vitals.systolic) < 80) alerts.push('TA systolique très basse');
   if (vitals.temperature && parseFloat(vitals.temperature) > 39) alerts.push('Fièvre élevée');
   if (vitals.spo2 && parseFloat(vitals.spo2) < 90) alerts.push('SpO2 critique');
-  if (vitals.heart_rate && parseFloat(vitals.heart_rate) > 150) alerts.push('Tachycardie sévère');
-  if (vitals.heart_rate && parseFloat(vitals.heart_rate) < 40) alerts.push('Bradycardie sévère');
+  if (isAdult && vitals.heart_rate && parseFloat(vitals.heart_rate) > 150) alerts.push('Tachycardie sévère');
+  if (isAdult && vitals.heart_rate && parseFloat(vitals.heart_rate) < 40) alerts.push('Bradycardie sévère');
 
   return (
     <Card className="border-blue-200">
@@ -117,6 +123,12 @@ export default function VitalSignsInput({ data, onChange, patientBirthDate }) {
 
       {expanded && (
         <CardContent className="space-y-4">
+          {!isAdult && (
+            <p className="text-sm text-muted-foreground">
+              Enfant : les repères de tension, de pouls et d&apos;IMC de l&apos;adulte ne sont pas affichés.
+            </p>
+          )}
+
           {/* Alertes */}
           {alerts.length > 0 && (
             <div className="p-3 bg-red-50 border border-red-200 rounded-lg">
@@ -126,7 +138,7 @@ export default function VitalSignsInput({ data, onChange, patientBirthDate }) {
               </p>
               <ul className="text-sm text-red-700 mt-1">
                 {alerts.map((alert, i) => (
-                  <li key={i}>• {alert}</li>
+                  <li key={i}>{alert}</li>
                 ))}
               </ul>
             </div>
@@ -309,27 +321,25 @@ export default function VitalSignsInput({ data, onChange, patientBirthDate }) {
           </div>
 
           {/* Score de douleur EVA */}
-          <div className="space-y-2">
-            <Label className="flex items-center gap-2 text-sm">
-              Score de douleur (EVA)
-              <Badge variant="outline">{vitals.pain_score}/10</Badge>
-            </Label>
-            <div className="flex items-center gap-4">
-              <span className="text-green-600 text-sm">😊 0</span>
-              <Slider
-                value={[vitals.pain_score]}
-                onValueChange={([value]) => handleChange('pain_score', value)}
-                max={10}
-                step={1}
-                className="flex-1"
-              />
-              <span className="text-red-600 text-sm">10 😢</span>
+          <div className="space-y-2" role="group" aria-label="Score de douleur de 0 à 10">
+            <p className="text-sm font-medium">
+              Douleur (EVA) : {vitals.pain_score === '' ? 'non notée' : `${vitals.pain_score}/10`}
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {Array.from({ length: 11 }, (_, score) => (
+                <Button
+                  key={score}
+                  type="button"
+                  size="icon"
+                  variant={vitals.pain_score === score ? 'default' : 'outline'}
+                  aria-pressed={vitals.pain_score === score}
+                  onClick={() => handleChange('pain_score', vitals.pain_score === score ? '' : score)}
+                >
+                  {score}
+                </Button>
+              ))}
             </div>
-            <div className="flex justify-between text-xs text-slate-500 px-2">
-              <span>Pas de douleur</span>
-              <span>Modérée</span>
-              <span>Douleur max</span>
-            </div>
+            <p className="text-sm text-muted-foreground">0 : pas de douleur, 10 : douleur maximale. Touchez à nouveau pour effacer.</p>
           </div>
         </CardContent>
       )}

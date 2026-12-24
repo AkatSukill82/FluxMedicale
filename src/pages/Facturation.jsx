@@ -67,7 +67,7 @@ export default function FacturationPage() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold">{t('billing.invoicing')}</h1>
+          <h1 className="text-2xl font-extrabold leading-tight md:text-3xl">{t('billing.invoicing')}</h1>
           <p className="text-sm text-slate-500 mt-0.5">{t('billing.management')}</p>
         </div>
         <div className="flex flex-wrap gap-2">

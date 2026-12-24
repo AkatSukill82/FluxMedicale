@@ -1,0 +1,79 @@
+import React from 'react';
+import { Link } from 'react-router-dom';
+import { Cadre, LienTexte, TitrePage } from '../elements';
+import { EDITEUR } from '../editeur';
+
+const EN_PLACE = [
+  ['Chacun voit ce qui le concerne', 'Le serveur vérifie chaque demande selon le rôle. Un médecin accède aux dossiers qu\'il tient, le secrétariat aux rendez-vous qu\'il encode et au stock. L\'administrateur du cabinet a un accès plus large, sauf aux consultations des autres médecins.'],
+  ['Les fichiers des patients sont privés', 'Un document déposé dans un dossier ne s\'ouvre que par un lien temporaire, valable cinq minutes.'],
+  ['Une session oubliée se ferme', 'Après 15 minutes sans activité, la session prend fin et les données gardées sur l\'appareil sont effacées. Une session laissée ouverte la veille ne se rouvre pas.'],
+  ['Un second code à la connexion', 'Chaque personne peut ajouter un code à usage unique, donné par une application sur son téléphone.'],
+  ['Un journal des accès', 'L\'ouverture d\'un dossier, l\'impression et l\'export laissent une trace que personne ne peut modifier depuis l\'application. Il ne couvre pas encore chaque geste.'],
+  ['Rien ne se perd par erreur', 'Un antécédent ou un document retiré du dossier est archivé avec un motif, pas effacé.'],
+];
+
+const ETEINT = [
+  ['Intelligence artificielle', 'Éteinte par défaut. Si le cabinet l\'allume, le nom, le numéro national et les coordonnées notés dans la fiche sont retirés du texte avant l\'envoi, autant que possible : un surnom ou une faute de frappe peut passer. Une photo, une voix ou un scan ne peuvent pas être rendus anonymes : ils ont leur propre réglage.'],
+  ['Google Agenda', 'Éteint par défaut. S\'il est allumé, Google reçoit la date et l\'heure, sous le titre « Rendez-vous ».'],
+  ['Statistiques du cabinet', 'Éteintes par défaut, et seulement pour les patients qui ont accepté l\'usage de leurs données pour la recherche.'],
+  ['E-mails aux patients', 'Envoyés avec l\'accord du patient. Ils ne disent ni pourquoi il consulte, ni ce que contient un document.'],
+];
+
+const RESTE = [
+  'Obtenir un accord écrit sur l\'hébergement des données de santé et leur lieu de conservation. Sans lui, aucun vrai dossier ne doit être encodé.',
+  'Désigner un délégué à la protection des données et faire l\'analyse d\'impact exigée pour les données de santé.',
+  'Enregistrer le logiciel auprès de la plateforme eHealth et trancher la question du marquage CE.',
+  'Faire contrôler la sécurité par un tiers indépendant.',
+];
+
+function Liste({ items }) {
+  return (
+    <dl className="mt-8 grid gap-x-12 gap-y-9 md:grid-cols-2">
+      {items.map(([titre, texte]) => (
+        <div key={titre}>
+          <dt className="text-xl font-extrabold">{titre}</dt>
+          <dd className="mt-2 text-lg leading-relaxed text-muted-foreground">{texte}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+export default function VosDonnees() {
+  return (
+    <>
+      <TitrePage intro="Un dossier médical ne supporte pas les promesses vagues. Cette page dit ce qui est en place, ce qui est éteint et ce qui manque encore.">
+        Ce que deviennent les données de vos patients
+      </TitrePage>
+      <Cadre className="space-y-16 pb-24 sm:space-y-20">
+        <section>
+          <h2 className="text-3xl font-black">En place aujourd&apos;hui</h2>
+          <Liste items={EN_PLACE} />
+        </section>
+        <section className="rounded-3xl bg-sidebar p-6 sm:p-10">
+          <h2 className="text-3xl font-black">Ce qui sort du dossier, et quand</h2>
+          <Liste items={ETEINT} />
+        </section>
+        <section>
+          <h2 className="text-3xl font-black">Ce qui reste à faire</h2>
+          <ul className="mt-6 max-w-[70ch] list-disc space-y-4 pl-6 text-lg leading-relaxed marker:text-primary">
+            {RESTE.map((ligne) => <li key={ligne}>{ligne}</li>)}
+          </ul>
+        </section>
+        <section>
+          <h2 className="text-3xl font-black">Vous êtes patient&nbsp;?</h2>
+          <p className="mt-4 max-w-[68ch] text-lg leading-relaxed text-muted-foreground">
+            Votre médecin est responsable de votre dossier. C&apos;est à lui que vous demandez de le consulter,
+            d&apos;en recevoir une copie ou de le corriger. Si sa réponse ne vous convient pas, vous pouvez
+            vous adresser à l&apos;<LienTexte href="https://www.autoriteprotectiondonnees.be" rel="noopener noreferrer">Autorité de protection des données</LienTexte>.
+          </p>
+        </section>
+        <p className="text-lg text-muted-foreground">
+          {EDITEUR.email
+            ? <>Une faille ou un doute ? Écrivez à <LienTexte href={`mailto:${EDITEUR.email}`}>{EDITEUR.email}</LienTexte>.</>
+            : <>Pour ce site lui-même, lisez la page <Link to="/confidentialite" className="font-bold text-primary underline decoration-2 underline-offset-4">Confidentialité et cookies</Link>.</>}
+        </p>
+      </Cadre>
+    </>
+  );
+}

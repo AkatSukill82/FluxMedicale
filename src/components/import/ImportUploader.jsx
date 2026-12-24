@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { recordAudit } from '@/lib/auditLog';
+import { uploadPrivateFile } from '@/lib/privateFiles';
 
 const MAX_FILE_SIZE = 500 * 1024 * 1024; // 500MB max
 
@@ -57,8 +58,7 @@ export default function ImportUploader({ onImportComplete }) {
       setProgress(prev => Math.min(prev + 5, 80));
     }, 400);
     try {
-      const result = await base44.integrations.Core.UploadPrivateFile({ file });
-      return result.file_uri;
+      return await uploadPrivateFile(file);
     } catch (error) {
       console.error('Upload error:', error);
       throw new Error('Erreur lors de l\'envoi du fichier');
@@ -99,7 +99,8 @@ export default function ImportUploader({ onImportComplete }) {
         action: 'PATIENT_DATA_IMPORT',
         target_entity: 'ImportSession',
         target_id: session.id,
-        details: `Dépôt d'un fichier de dossiers patients: ${file.name} (${(file.size / 1024 / 1024).toFixed(2)}MB)`,
+        // Pas de nom de fichier : il contient souvent celui du patient
+        details: `Dépôt d'un fichier de dossiers patients (${detectFileType(file.name)}, ${(file.size / 1024 / 1024).toFixed(2)} Mo)`,
         timestamp: new Date().toISOString()
       });
 

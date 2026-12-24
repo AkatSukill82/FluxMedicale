@@ -28,6 +28,7 @@ import TeleconsultationScheduler from "../components/teleconsultation/Teleconsul
 import GoogleCalendarSync from "../components/agenda/GoogleCalendarSync";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import PatientRemindersSystem from '@/components/reminders/PatientRemindersSystem';
+import { usePermissions, PERMISSIONS } from '../components/auth/RBACGuard';
 import {
   decrireConflits, dureeRdv, genererCreneaux, heureEnMinutes, minutesEnHeure, parseLocalDate, trouverConflits
 } from '../components/agenda/agendaUtils';
@@ -44,11 +45,13 @@ const libelleSemaine = (debut, fin) => {
 export default function Agenda() {
   const queryClient = useQueryClient();
   const isOnline = useOnlineStatus();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const dateDemandee = searchParams.get('date');
+  // Lien d'un dossier : prendre rendez-vous pour ce patient à cette date.
+  const patientDemande = searchParams.get('patient');
   const [currentDate, setCurrentDate] = useState(() => parseLocalDate(dateDemandee) || new Date());
   const [showForm, setShowForm] = useState(false);
-  const [selectedSlot, setSelectedSlot] = useState(null); // { date, time }
+  const [selectedSlot, setSelectedSlot] = useState(null); // { date, time, patientId }
   const [editingAppointment, setEditingAppointment] = useState(null);
   const [showRecurringSlots, setShowRecurringSlots] = useState(false);
   const [showUnavailability, setShowUnavailability] = useState(false);
@@ -65,10 +68,20 @@ export default function Agenda() {
     if (date) setCurrentDate(date);
   }, [dateDemandee]);
 
+  useEffect(() => {
+    if (!patientDemande) return;
+    setSelectedSlot({ date: dateDemandee, time: null, patientId: patientDemande });
+    setEditingAppointment(null);
+    setShowForm(true);
+    // Retiré de l'adresse : recharger la page ne doit pas rouvrir le formulaire.
+    setSearchParams(dateDemandee ? { date: dateDemandee } : {}, { replace: true });
+  }, [patientDemande, dateDemandee, setSearchParams]);
+
   const { data: currentUser } = useQuery({
     queryKey: ['currentUser'],
     queryFn: () => base44.auth.me()
   });
+  const canConsult = usePermissions(currentUser).hasPermission(PERMISSIONS.CREATE_CONSULTATIONS);
 
   const { data: agendaData, isLoading, isError, refetch } = useQuery({
     networkMode: 'always', // sans quoi la lecture du cache local reste en pause hors ligne
@@ -111,16 +124,6 @@ export default function Agenda() {
       setShowForm(false);
     },
     onError: (error) => handleError(error, "Création rendez-vous")
-  });
-
-  const deleteAppointmentMutation = useMutation({
-    mutationFn: (id) => base44.entities.RendezVous.delete(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['agendaData'] });
-      queryClient.invalidateQueries({ queryKey: ['doctor-availability'] });
-      handleSuccess("Rendez-vous supprimé");
-    },
-    onError: (error) => handleError(error, "Suppression rendez-vous")
   });
 
   // Le formulaire reste ouvert en cas d'échec, pour ne pas perdre la saisie.
@@ -234,17 +237,21 @@ export default function Agenda() {
     filterPraticien === 'all' || slot.medecin_email === filterPraticien
   );
 
-  // Annuler conserve le rendez-vous (historique, filtre « Annulé ») et libère la plage.
+  // Un rendez-vous n'est jamais supprimé : annulé, il reste visible (barré, filtre
+  // « Annulé ») et libère la plage.
   const handleCancelAppointment = (appointmentId) => {
-    if (confirm('Êtes-vous sûr de vouloir annuler ce rendez-vous ?')) {
+    if (confirm("Annuler ce rendez-vous ? Il reste dans l'agenda, barré, et la plage est libérée. Le patient n'est pas prévenu.")) {
       updateAppointmentMutation.mutate({ id: appointmentId, data: { statut: 'Annulé' } });
     }
   };
 
-  const handleDeleteAppointment = (appointmentId) => {
-    if (confirm('Supprimer définitivement ce rendez-vous annulé ?')) {
-      deleteAppointmentMutation.mutate(appointmentId);
-    }
+  const handleRestoreAppointment = (rdv) => {
+    const conflits = decrireConflits(
+      trouverConflits({ ...rdv, statut: 'Planifié' }, agendaData.rendezVous, agendaData.slots),
+      agendaData.patients
+    );
+    if (conflits && !confirm(`Ce rendez-vous chevauche : ${conflits}.\nLe rétablir quand même ?`)) return;
+    updateAppointmentMutation.mutate({ id: rdv.id, data: { statut: 'Planifié' } });
   };
 
   return (
@@ -256,7 +263,7 @@ export default function Agenda() {
         {/* Barre d'outils : elle passe à la ligne, rien n'est caché */}
         <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 pb-3">
           <div className="mr-auto flex flex-wrap items-baseline gap-x-3">
-            <h1 className="text-2xl font-extrabold md:text-3xl">Agenda</h1>
+            <h1 className="text-2xl font-extrabold leading-tight md:text-3xl">Agenda</h1>
             <span className="whitespace-nowrap font-semibold text-muted-foreground">
               {libelleSemaine(weekStart, weekEnd)}
             </span>
@@ -362,15 +369,6 @@ export default function Agenda() {
 
         {/* Calendrier - prend tout l'espace restant */}
         <div className="flex-1 min-h-0 overflow-hidden md:overflow-hidden">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={currentDate.toString()}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.15 }}
-              className="h-full"
-            >
               {isLoading ? (
                 <div className="flex items-center justify-center h-full w-full">
                   <Loader2 className="w-12 h-12 animate-spin text-primary" />
@@ -390,11 +388,10 @@ export default function Agenda() {
                   onNewAppointment={handleNewAppointment}
                   onEditAppointment={handleEditAppointment}
                   onCancelAppointment={handleCancelAppointment}
-                  onDeleteAppointment={handleDeleteAppointment}
+                  onRestoreAppointment={handleRestoreAppointment}
+                  canConsult={canConsult}
                 />
               )}
-            </motion.div>
-          </AnimatePresence>
         </div>
 
         <AnimatePresence>

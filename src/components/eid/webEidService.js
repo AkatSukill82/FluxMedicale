@@ -1,8 +1,8 @@
 /**
  * Lecture d'une carte eID belge par Web eID (extension + application), sans PIN.
  *
- * Le certificat de signature contient le NISS, le nom et les prénoms. L'adresse
- * et la photo n'y figurent pas : elles s'importent depuis un fichier .eid.
+ * Le certificat de signature contient le NISS, le nom et les prénoms. L'adresse n'y
+ * figure pas : elle s'importe depuis un fichier .eid. La photo n'est jamais lue.
  *
  * Protocole : https://github.com/web-eid/web-eid.js (MIT). Chaque demande reçoit
  * « -ack » de l'extension, puis « -success » ou « -failure » de l'application.

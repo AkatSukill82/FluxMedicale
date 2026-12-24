@@ -1,0 +1,72 @@
+import React from 'react';
+import { Link } from 'react-router-dom';
+import { Cadre, SeConnecter, Tablette, TitrePage } from '../elements';
+import agenda from '../images/agenda.webp';
+import facturation from '../images/facturation.webp';
+import agendaTel from '../images/agenda-tel.webp';
+import facturationTel from '../images/facturation-tel.webp';
+
+const MOMENTS = [
+  {
+    titre: 'Avant la consultation',
+    image: agenda, telephone: agendaTel, alt: 'Agenda de la semaine dans FluxMed, patients fictifs',
+    points: [
+      ['Agenda du cabinet', 'Semaine, mois ou jour, avec les congés et les indisponibilités de chaque médecin.'],
+      ['Carte eID', 'Lecture sur ordinateur, sans code PIN. Le dossier existant s\'ouvre, les doublons sont signalés.'],
+      ['Secrétariat', 'Un accès à part pour encoder les rendez-vous et suivre le stock, sans le contenu des consultations.'],
+    ],
+  },
+  {
+    titre: 'Pendant la consultation',
+    points: [
+      ['Dossier du patient', 'Allergies en rouge sous le nom, antécédents, traitement en cours et dernières consultations.'],
+      ['Consultation guidée', 'Cinq étapes, enregistrables à tout moment. La saisie en cours est gardée si la connexion tombe.'],
+      ['Ordonnances et certificats', 'Rédigés avec vos modèles, puis imprimés. Le papier signé fait foi.'],
+      ['Vaccins et résultats', 'Suivi des doses, des résultats de laboratoire et des documents reçus.'],
+    ],
+  },
+  {
+    titre: 'Après la consultation',
+    image: facturation, telephone: facturationTel, alt: 'Écran de facturation de FluxMed, factures fictives',
+    points: [
+      ['Demandes de médicaments', 'Une liste à traiter, avec l\'ancienneté de chaque demande et trois réponses possibles.'],
+      ['Factures', 'Prestations, paiements, rappels et export pour le comptable, sans donnée de santé par défaut.'],
+      ['Garde et stock', 'Les services de garde, les produits du cabinet et ce qui va manquer.'],
+    ],
+  },
+];
+
+export default function Fonctions() {
+  return (
+    <>
+      <TitrePage intro="Rangées comme se déroule une journée, pas comme un catalogue de modules.">Ce que FluxMed fait pour le cabinet</TitrePage>
+      <Cadre className="space-y-16 pb-20 sm:space-y-24">
+        {MOMENTS.map(({ titre, points, image, telephone, alt }) => (
+          <section key={titre}>
+            <h2 className="text-3xl font-black sm:text-4xl">{titre}</h2>
+            {image && <Tablette src={image} telephone={telephone} alt={alt} className="mt-7" />}
+            <dl className="mt-8 grid gap-x-12 gap-y-8 sm:grid-cols-2">
+              {points.map(([nom, texte]) => (
+                <div key={nom}>
+                  <dt className="text-xl font-extrabold">{nom}</dt>
+                  <dd className="mt-2 text-lg leading-relaxed text-muted-foreground">{texte}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        ))}
+
+        <section className="rounded-3xl bg-yellow-50 p-6 text-yellow-900 sm:p-10">
+          <h2 className="text-2xl font-black sm:text-3xl">Ce que FluxMed ne fait pas encore</h2>
+          <p className="mt-4 max-w-[68ch] text-lg leading-relaxed">
+            Il n&apos;envoie ni ordonnance électronique, ni attestation aux mutualités, ni message par eHealthBox.
+            Il ne remplace pas un logiciel enregistré et ne doit pas servir à choisir un traitement.
+          </p>
+          <Link to="/etat-des-services" className="mt-5 inline-flex min-h-11 items-center text-lg font-bold underline decoration-2 underline-offset-4 hover:decoration-4">Voir l&apos;état des services</Link>
+        </section>
+
+        <SeConnecter className="min-h-14 px-8 text-lg" />
+      </Cadre>
+    </>
+  );
+}

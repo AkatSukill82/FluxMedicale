@@ -17,6 +17,9 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { jsPDF } from 'jspdf';
+import { recordPatientAccess } from '@/lib/auditLog';
+import { describeAllergies } from '../prescriptions/drugSafety';
+import { usePatientSafetyData } from '../prescriptions/usePatientSafetyData';
 
 // Templates prédéfinis complets
 const DOCUMENT_TEMPLATES = {
@@ -160,18 +163,23 @@ export default function MedicalDocumentGenerator({ isOpen, onClose, patient }) {
     loadUser();
   }, []);
 
+  // Fiche, module allergies et antécédents : le confrère reçoit la même liste que le bandeau du dossier.
+  const { allergies, isLoading: isLoadingAllergies, dataUnavailable } = usePatientSafetyData(patient);
+  const allergyInfo = describeAllergies({ allergies, freeText: patient?.allergies, isLoading: isLoadingAllergies, dataUnavailable });
+  const allergyText = ['known', 'none'].includes(allergyInfo.status) ? allergyInfo.label : '';
+
+  const hasAllergyField = !!selectedTemplate?.fields.some((field) => field.name === 'allergies');
+  const resetForm = () => setFormData(hasAllergyField ? { allergies: allergyText } : {});
+
   useEffect(() => {
-    if (selectedTemplate) {
-      // Pré-remplir avec les données du patient
-      const initial = {};
-      selectedTemplate.fields.forEach(field => {
-        if (field.name === 'allergies' && patient?.allergies) {
-          initial.allergies = patient.allergies;
-        }
-      });
-      setFormData(initial);
-    }
+    if (selectedTemplate) resetForm();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedTemplate, patient]);
+
+  // Les allergies arrivent après l'ouverture : elles ne remplacent ni une saisie, ni le reste du formulaire.
+  useEffect(() => {
+    if (hasAllergyField) setFormData((data) => ({ ...data, allergies: data.allergies || allergyText }));
+  }, [hasAllergyField, allergyText]);
 
   const loadUser = async () => {
     try {
@@ -294,8 +302,10 @@ export default function MedicalDocumentGenerator({ isOpen, onClose, patient }) {
       // Contenu basé sur le template
       doc.setFontSize(11);
       
+      // Une ligne absente laisserait croire à l'hôpital qu'il n'y a pas d'allergie.
+      const values = { ...formData, ...(hasAllergyField && !formData.allergies?.trim() && { allergies: 'Non renseignées ou non vérifiées' }) };
       selectedTemplate.fields.forEach(field => {
-        if (formData[field.name]) {
+        if (values[field.name]) {
           if (y > 262) {
             doc.addPage();
             y = 20;
@@ -305,7 +315,7 @@ export default function MedicalDocumentGenerator({ isOpen, onClose, patient }) {
           y += 5;
           doc.setFont('helvetica', 'normal');
           
-          const value = formData[field.name];
+          const value = values[field.name];
           if (field.type === 'date') {
             doc.text(formatDate(value), 25, y);
           } else {
@@ -347,6 +357,7 @@ export default function MedicalDocumentGenerator({ isOpen, onClose, patient }) {
         doc.save(fileName);
         toast.success('Document généré avec succès');
       }
+      recordPatientAccess({ patientId: patient?.id, action: print ? 'PRINT' : 'EXPORT', resourceType: 'Document' });
     } catch (error) {
       printWindow?.close();
       console.error('Erreur génération PDF:', error);
@@ -511,8 +522,8 @@ export default function MedicalDocumentGenerator({ isOpen, onClose, patient }) {
                   </div>
                 </ScrollArea>
 
-                <div className="p-4 border-t flex gap-3 justify-end">
-                  <Button variant="outline" onClick={() => setFormData({})}>
+                <div className="p-4 border-t flex flex-wrap gap-3 justify-end">
+                  <Button variant="outline" onClick={resetForm}>
                     Effacer
                   </Button>
                   <Button variant="outline" onClick={printDocument} disabled={isGenerating}>

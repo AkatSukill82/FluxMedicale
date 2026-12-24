@@ -18,7 +18,7 @@ import {
   AlertTriangle,
   Lock,
   FileKey,
-  Heart,
+
   Upload,
   CheckCircle,
   AlertCircle,
@@ -109,31 +109,17 @@ export default function ProfilMedecinPage() {
         texte_facture: user.texte_facture || '',
         logo_url: user.logo_url || '',
         
-        // Notifications (éditables)
-        notif_mycarenet: user.notif_mycarenet !== false,
-        notif_oa_alerts: user.notif_oa_alerts !== false,
-        notif_appointments: user.notif_appointments !== false,
-        
+
         // eHealth
         ehealth_certificate_url: user.ehealth_certificate_url || '',
         ehealth_certificate_expiry: user.ehealth_certificate_expiry || '',
         ehealth_nihii: user.ehealth_nihii || '',
         ehealth_quality: user.ehealth_quality || 'doctor',
         
-        // DMG
-        dmg_auto_check: user.dmg_auto_check !== false,
-        dmg_auto_renewal_reminder: user.dmg_auto_renewal_reminder !== false,
-        dmg_default_open: user.dmg_default_open !== false,
-        
+
         // Conventionnement
         is_conventionne: user.is_conventionne !== false,
-        conventionnement: user.conventionnement || 'conventionne',
-        
-        // Agenda externe
-        external_calendar_type: user.external_calendar_type || '',
-        external_calendar_url: user.external_calendar_url || '',
-        external_calendar_id: user.external_calendar_id || '',
-        sync_to_external: user.sync_to_external !== false
+        conventionnement: user.conventionnement || 'conventionne'
       };
 
       setFormData(profileData);
@@ -268,34 +254,18 @@ export default function ProfilMedecinPage() {
         texte_facture: formData.texte_facture,
         logo_url: formData.logo_url,
         
-        // Notifications
-        notif_mycarenet: formData.notif_mycarenet,
-        notif_oa_alerts: formData.notif_oa_alerts,
-        notif_appointments: formData.notif_appointments,
-        
         // eHealth
         ehealth_certificate_url: formData.ehealth_certificate_url,
         ehealth_certificate_expiry: formData.ehealth_certificate_expiry,
         ehealth_nihii: formData.ehealth_nihii,
         ehealth_quality: formData.ehealth_quality,
         
-        // DMG
-        dmg_auto_check: formData.dmg_auto_check,
-        dmg_auto_renewal_reminder: formData.dmg_auto_renewal_reminder,
-        dmg_default_open: formData.dmg_default_open,
-        
         // Conventionnement
         is_conventionne: formData.is_conventionne,
-        conventionnement: formData.conventionnement,
-        
-        // Agenda externe
-        external_calendar_type: formData.external_calendar_type,
-        external_calendar_url: formData.external_calendar_url,
-        external_calendar_id: formData.external_calendar_id,
-        sync_to_external: formData.sync_to_external
+        conventionnement: formData.conventionnement
       };
 
-      // Si super admin, peut aussi modifier identité
+      // Le serveur refuse le numéro INAMI envoyé par un autre rôle.
       if (currentUser.role === 'admin') {
         dataToSave.numero_inami = formData.numero_inami;
         dataToSave.specialite = formData.specialite;
@@ -389,7 +359,7 @@ export default function ProfilMedecinPage() {
       {/* En-tête */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold">Profil du médecin</h1>
+          <h1 className="text-2xl font-extrabold leading-tight md:text-3xl">Profil du médecin</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Gérez vos informations professionnelles et paramètres de facturation
           </p>
@@ -436,17 +406,14 @@ export default function ProfilMedecinPage() {
           <TabsTrigger value="ehealth">
             eHealth
           </TabsTrigger>
-          <TabsTrigger value="dmg">
-            DMG
+          <TabsTrigger value="convention">
+            Convention
           </TabsTrigger>
           <TabsTrigger value="facturation">
             Facturation
           </TabsTrigger>
           <TabsTrigger value="securite">
             Sécurité
-          </TabsTrigger>
-          <TabsTrigger value="notifications">
-            Notifications
           </TabsTrigger>
           <TabsTrigger value="backup">
             Sauvegarde
@@ -498,11 +465,12 @@ export default function ProfilMedecinPage() {
                     const v = inamiValidator.validate(formData.numero_inami);
                     return !v.isValid
                       ? <p className="text-xs text-red-600 mt-1">{v.error}</p>
-                      : <p className="text-xs text-green-600 mt-1">✓ Valide — {inamiValidator.getCategory(formData.numero_inami)}</p>;
+                      : <p className="text-xs text-green-600 mt-1">Format valide, {inamiValidator.getCategory(formData.numero_inami)}</p>;
                   })()}
                   {!canEditIdentity && (
                     <p className="text-xs text-muted-foreground mt-1">
-                      Modifiable uniquement par un administrateur
+                      Seul l'administrateur du cabinet peut le modifier : ce numéro vous identifie sur les
+                      ordonnances et les attestations. Demandez-lui la correction s'il est faux.
                     </p>
                   )}
                 </div>
@@ -670,7 +638,7 @@ export default function ProfilMedecinPage() {
                             Expire le: <strong>{formData.ehealth_certificate_expiry}</strong>
                           </p>
                         )}
-                        <Button variant="outline" size="sm" disabled title="Bientôt disponible">
+                        <Button variant="outline" size="sm" disabled>
                           <RefreshCw className="w-4 h-4 mr-2" />
                           Remplacer le certificat
                         </Button>
@@ -681,10 +649,10 @@ export default function ProfilMedecinPage() {
                         <div>
                           <p className="font-medium text-slate-700">Importer votre certificat eHealth</p>
                           <p className="text-sm text-muted-foreground">
-                            Bientôt disponible : les services eHealth ne sont pas encore raccordés
+                            Pas encore possible : les services eHealth ne sont pas raccordés
                           </p>
                         </div>
-                        <Button variant="outline" size="sm" disabled title="Bientôt disponible">
+                        <Button variant="outline" size="sm" disabled>
                           <Upload className="w-4 h-4 mr-2" />
                           Choisir un fichier .p12 ou .pfx
                         </Button>
@@ -758,77 +726,9 @@ export default function ProfilMedecinPage() {
           </div>
         </TabsContent>
 
-        {/* Tab DMG */}
-        <TabsContent value="dmg">
+        {/* Tab Convention */}
+        <TabsContent value="convention">
           <div className="space-y-6">
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Heart className="w-5 h-5 text-red-500" />
-                  Dossier Médical Global (DMG)
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <Alert className="bg-green-50 border-green-200">
-                  <CheckCircle className="w-4 h-4 text-green-600" />
-                  <AlertDescription className="text-green-900">
-                    Le DMG permet une meilleure coordination des soins et ouvre droit à des honoraires majorés 
-                    pour les consultations et visites.
-                  </AlertDescription>
-                </Alert>
-
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between gap-3 p-4 bg-muted rounded-lg">
-                    <div>
-                      <div className="font-medium">Vérification automatique DMG</div>
-                      <p className="text-xs text-muted-foreground">
-                        Vérifier automatiquement le statut DMG lors de l'ouverture d'un dossier patient
-                      </p>
-                    </div>
-                    <input
-                      type="checkbox"
-                      aria-label="Vérification automatique DMG"
-                      checked={formData.dmg_auto_check}
-                      onChange={(e) => handleChange('dmg_auto_check', e.target.checked)}
-                      className="w-5 h-5"
-                    />
-                  </div>
-
-                  <div className="flex items-center justify-between gap-3 p-4 bg-muted rounded-lg">
-                    <div>
-                      <div className="font-medium">Rappels de renouvellement</div>
-                      <p className="text-xs text-muted-foreground">
-                        Recevoir des notifications pour les DMG arrivant à expiration
-                      </p>
-                    </div>
-                    <input
-                      type="checkbox"
-                      aria-label="Rappels de renouvellement"
-                      checked={formData.dmg_auto_renewal_reminder}
-                      onChange={(e) => handleChange('dmg_auto_renewal_reminder', e.target.checked)}
-                      className="w-5 h-5"
-                    />
-                  </div>
-
-                  <div className="flex items-center justify-between gap-3 p-4 bg-muted rounded-lg">
-                    <div>
-                      <div className="font-medium">Proposer l'ouverture DMG par défaut</div>
-                      <p className="text-xs text-muted-foreground">
-                        Suggérer automatiquement l'ouverture d'un DMG pour les patients éligibles
-                      </p>
-                    </div>
-                    <input
-                      type="checkbox"
-                      aria-label="Proposer l'ouverture DMG par défaut"
-                      checked={formData.dmg_default_open}
-                      onChange={(e) => handleChange('dmg_default_open', e.target.checked)}
-                      className="w-5 h-5"
-                    />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
             <Card>
               <CardHeader>
                 <CardTitle>Statut conventionnement</CardTitle>
@@ -926,6 +826,9 @@ export default function ProfilMedecinPage() {
                     <SelectItem value="PAPER">Papier (Exceptionnel)</SelectItem>
                   </SelectContent>
                 </Select>
+                <p className="text-sm text-muted-foreground mt-1">
+                  Préférence enregistrée. Le mode se choisit encore à chaque facture ; eAttest et eFact sont simulés.
+                </p>
               </div>
 
               <div>
@@ -933,9 +836,12 @@ export default function ProfilMedecinPage() {
                 <Textarea
                   value={formData.texte_facture}
                   onChange={(e) => handleChange('texte_facture', e.target.value)}
-                  placeholder="Texte affiché en bas de la facture (conditions de paiement, etc.)"
+                  placeholder="Conditions de paiement, etc."
                   rows={3}
                 />
+                <p className="text-sm text-muted-foreground mt-1">
+                  Texte enregistré, mais pas encore imprimé sur les factures.
+                </p>
               </div>
 
               <div>
@@ -1009,66 +915,6 @@ export default function ProfilMedecinPage() {
           </Card>
         </TabsContent>
 
-        {/* Tab Notifications */}
-        <TabsContent value="notifications">
-          <Card>
-            <CardHeader>
-              <CardTitle>Préférences de notification</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-3">
-                <div className="flex items-center justify-between gap-3 p-3 bg-muted rounded-lg">
-                  <div>
-                    <div className="font-medium">Copies envois MyCareNet</div>
-                    <p className="text-xs text-muted-foreground">
-                      Recevoir une copie email des transactions MyCareNet
-                    </p>
-                  </div>
-                  <input
-                    type="checkbox"
-                    aria-label="Copies envois MyCareNet"
-                    checked={formData.notif_mycarenet}
-                    onChange={(e) => handleChange('notif_mycarenet', e.target.checked)}
-                    className="w-5 h-5"
-                  />
-                </div>
-
-                <div className="flex items-center justify-between gap-3 p-3 bg-muted rounded-lg">
-                  <div>
-                    <div className="font-medium">Alertes retours OA</div>
-                    <p className="text-xs text-muted-foreground">
-                      Notifications en cas de rejet/refus par les organismes assureurs
-                    </p>
-                  </div>
-                  <input
-                    type="checkbox"
-                    aria-label="Alertes retours OA"
-                    checked={formData.notif_oa_alerts}
-                    onChange={(e) => handleChange('notif_oa_alerts', e.target.checked)}
-                    className="w-5 h-5"
-                  />
-                </div>
-
-                <div className="flex items-center justify-between gap-3 p-3 bg-muted rounded-lg">
-                  <div>
-                    <div className="font-medium">Rappels rendez-vous</div>
-                    <p className="text-xs text-muted-foreground">
-                      Notifications de rappel pour vos consultations à venir
-                    </p>
-                  </div>
-                  <input
-                    type="checkbox"
-                    aria-label="Rappels rendez-vous"
-                    checked={formData.notif_appointments}
-                    onChange={(e) => handleChange('notif_appointments', e.target.checked)}
-                    className="w-5 h-5"
-                  />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
         {/* Tab Backup */}
         <TabsContent value="backup">
           <AutoBackupService user={currentUser} />
@@ -1081,167 +927,23 @@ export default function ProfilMedecinPage() {
 
         {/* Tab Agenda Externe */}
         <TabsContent value="agenda">
-          <div className="space-y-6">
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Calendar className="w-5 h-5 text-blue-600" />
-                  Agenda externe
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <Alert className="bg-blue-50 border-blue-200">
-                  <AlertCircle className="w-4 h-4 text-blue-600" />
-                  <AlertDescription className="text-blue-900">
-                    Google Calendar se connecte depuis la page{' '}
-                    <Link to={createPageUrl('Agenda')} className="underline">Agenda</Link>.
-                    Les réglages ci-dessous préparent les autres agendas, dont la synchronisation n'est pas encore disponible.
-                  </AlertDescription>
-                </Alert>
-
-                <div>
-                  <Label>Type d'agenda externe</Label>
-                  <Select
-                    value={formData.external_calendar_type || 'none'}
-                    onValueChange={(value) => handleChange('external_calendar_type', value === 'none' ? '' : value)}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Sélectionnez votre agenda" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">Aucun</SelectItem>
-                      <SelectItem value="google">Google Calendar</SelectItem>
-                      <SelectItem value="outlook">Microsoft Outlook</SelectItem>
-                      <SelectItem value="doctolib">Doctolib</SelectItem>
-                      <SelectItem value="ical">Flux iCal (URL)</SelectItem>
-                      <SelectItem value="other">Autre</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                {formData.external_calendar_type && (
-                  <>
-                    {formData.external_calendar_type === 'ical' || formData.external_calendar_type === 'other' ? (
-                      <div>
-                        <Label>URL du flux iCal</Label>
-                        <Input
-                          value={formData.external_calendar_url}
-                          onChange={(e) => handleChange('external_calendar_url', e.target.value)}
-                          placeholder="https://calendar.google.com/calendar/ical/..."
-                        />
-                        <p className="text-xs text-muted-foreground mt-1">
-                          Copiez l'URL iCal depuis votre agenda externe
-                        </p>
-                      </div>
-                    ) : (
-                      <div>
-                        <Label>Identifiant de calendrier</Label>
-                        <Input
-                          value={formData.external_calendar_id}
-                          onChange={(e) => handleChange('external_calendar_id', e.target.value)}
-                          placeholder={
-                            formData.external_calendar_type === 'google' ? 'votre@email.com ou ID calendrier' :
-                            formData.external_calendar_type === 'doctolib' ? 'ID praticien Doctolib' :
-                            'Identifiant du calendrier'
-                          }
-                        />
-                        <p className="text-xs text-muted-foreground mt-1">
-                          {formData.external_calendar_type === 'google' && 'Email Google ou ID du calendrier partagé'}
-                          {formData.external_calendar_type === 'outlook' && 'Email Outlook ou ID du calendrier'}
-                          {formData.external_calendar_type === 'doctolib' && 'Votre identifiant praticien Doctolib'}
-                        </p>
-                      </div>
-                    )}
-
-                    <div className="flex items-center justify-between gap-3 p-4 bg-muted rounded-lg">
-                      <div>
-                        <div className="font-medium">Synchronisation automatique</div>
-                        <p className="text-xs text-muted-foreground">
-                          Envoyer automatiquement les nouveaux RDV vers l'agenda externe
-                        </p>
-                      </div>
-                      <input
-                        type="checkbox"
-                        aria-label="Synchronisation automatique"
-                        checked={formData.sync_to_external}
-                        onChange={(e) => handleChange('sync_to_external', e.target.checked)}
-                        className="w-5 h-5"
-                      />
-                    </div>
-                  </>
-                )}
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle>Intégrations disponibles</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="p-4 bg-muted rounded-lg">
-                    <div className="flex items-center gap-3 mb-2">
-                      <div className="w-10 h-10 shrink-0 bg-blue-500 rounded-lg flex items-center justify-center">
-                        <Calendar className="w-5 h-5 text-white" />
-                      </div>
-                      <div>
-                        <span className="font-medium">Google Calendar</span>
-                        <Badge className="ml-2 bg-green-600">Disponible</Badge>
-                      </div>
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      À connecter depuis la page Agenda
-                    </p>
-                  </div>
-
-                  <div className="p-4 bg-muted rounded-lg opacity-60">
-                    <div className="flex items-center gap-3 mb-2">
-                      <div className="w-10 h-10 shrink-0 bg-slate-400 rounded-lg flex items-center justify-center">
-                        <Calendar className="w-5 h-5 text-white" />
-                      </div>
-                      <div>
-                        <span className="font-medium">Doctolib</span>
-                        <Badge variant="outline" className="ml-2">Bientôt</Badge>
-                      </div>
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      Import des RDV Doctolib (API non publique)
-                    </p>
-                  </div>
-
-                  <div className="p-4 bg-muted rounded-lg opacity-60">
-                    <div className="flex items-center gap-3 mb-2">
-                      <div className="w-10 h-10 shrink-0 bg-slate-400 rounded-lg flex items-center justify-center">
-                        <Calendar className="w-5 h-5 text-white" />
-                      </div>
-                      <div>
-                        <span className="font-medium">Outlook</span>
-                        <Badge variant="outline" className="ml-2">Bientôt</Badge>
-                      </div>
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      Synchronisation avec Microsoft Outlook
-                    </p>
-                  </div>
-
-                  <div className="p-4 bg-muted rounded-lg opacity-60">
-                    <div className="flex items-center gap-3 mb-2">
-                      <div className="w-10 h-10 shrink-0 bg-slate-400 rounded-lg flex items-center justify-center">
-                        <Calendar className="w-5 h-5 text-white" />
-                      </div>
-                      <div>
-                        <span className="font-medium">Flux iCal</span>
-                        <Badge variant="outline" className="ml-2">Bientôt</Badge>
-                      </div>
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      Import via URL iCal (lecture seule)
-                    </p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Calendar className="w-5 h-5 text-blue-600" />
+                Agenda externe
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3 text-sm">
+              <p>
+                Google Agenda est le seul agenda externe relié. L'envoi est éteint par défaut : l'administrateur
+                l'active dans Utilisateurs, onglet « Services externes », puis la connexion se fait depuis la page{' '}
+                <Link to={createPageUrl('Agenda')} className="font-semibold text-primary underline">Agenda</Link>.
+              </p>
+              <p>Seules la date et l'heure sont envoyées, sous le titre « Rendez-vous ».</p>
+              <p className="text-muted-foreground">Outlook, Doctolib et les flux iCal ne sont pas reliés.</p>
+            </CardContent>
+          </Card>
         </TabsContent>
       </Tabs>
 

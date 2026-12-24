@@ -5,8 +5,9 @@ import {
   checkPrescriptionSafety,
   getDrugName,
   isPrescriptionCurrent,
+  isTreatmentOver,
   normalizeText,
-  toAllergyList,
+  mergeAllergies,
   toDrugList
 } from './drugSafety';
 
@@ -63,14 +64,20 @@ export function usePatientSafetyData(patient) {
   const freeTextAllergies = patient?.allergies ?? data?.record?.allergies;
   const freeTextMeds = patient?.medicaments_actuels ?? data?.record?.medicaments_actuels;
 
-  const allergies = useMemo(() => toAllergyList([
-    ...toAllergyList(freeTextAllergies),
-    ...(data?.allergies || []).filter(a => !['INACTIVE', 'RESOLVED'].includes(a.status)),
-    ...(data?.histories || []).filter(h => h.is_active !== false)
-  ]), [freeTextAllergies, data]);
+  const allergies = useMemo(() => mergeAllergies({
+    freeText: freeTextAllergies,
+    allergies: data?.allergies,
+    histories: data?.histories
+  }), [freeTextAllergies, data]);
 
   const currentMeds = useMemo(
     () => collectCurrentMeds(freeTextMeds, data?.prescriptions),
+    [freeTextMeds, data]
+  );
+
+  /** À afficher : le traitement réellement en cours, sans les cures terminées. */
+  const ongoingMeds = useMemo(
+    () => collectCurrentMeds(freeTextMeds, data?.prescriptions?.filter((p) => !isTreatmentOver(p))),
     [freeTextMeds, data]
   );
 
@@ -82,7 +89,7 @@ export function usePatientSafetyData(patient) {
     allergies
   }), [freeTextMeds, data, allergies]);
 
-  return { allergies, currentMeds, checkSafety, isError, isLoading, dataUnavailable: !!patientId && !data };
+  return { allergies, currentMeds, ongoingMeds, checkSafety, isError, isLoading, dataUnavailable: !!patientId && !data };
 }
 
 /** Analyse de sécurité des médicaments prescrits pour ce patient. */

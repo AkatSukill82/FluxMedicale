@@ -2,10 +2,12 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 
 const DRAFT_KEY_PREFIX = 'consultation_draft_';
 const AUTOSAVE_DELAY_MS = 2000;
+const DRAFT_LINKED = 'fluxmed:brouillon-lie';
 
 /**
- * Hook to auto-save and recover consultation drafts from localStorage.
- * Key is scoped per patient so drafts don't collide.
+ * Brouillon gardé sur le poste, par patient, 2 secondes après chaque saisie. Il
+ * disparaît à la déconnexion : ConsultationWorkflow en garde aussi une copie dans
+ * le dossier.
  */
 export default function useConsultationDraft(patientId) {
   const [hasDraft, setHasDraft] = useState(false);
@@ -14,26 +16,40 @@ export default function useConsultationDraft(patientId) {
   const pendingRef = useRef(null);
   const storageKey = DRAFT_KEY_PREFIX + (patientId || 'unknown');
 
+  const readDraft = useCallback(() => {
+    try {
+      return JSON.parse(localStorage.getItem(storageKey));
+    } catch {
+      localStorage.removeItem(storageKey);
+      return null;
+    }
+  }, [storageKey]);
+
   // Check for existing draft on mount
   useEffect(() => {
-    if (!patientId) return;
-    const raw = localStorage.getItem(storageKey);
-    if (raw) {
-      try {
-        const parsed = JSON.parse(raw);
-        // Only offer recovery if draft is less than 24h old
-        const age = Date.now() - (parsed._savedAt || 0);
-        if (age < 24 * 60 * 60 * 1000) {
-          setDraftData(parsed);
-          setHasDraft(true);
-        } else {
-          localStorage.removeItem(storageKey);
-        }
-      } catch {
-        localStorage.removeItem(storageKey);
-      }
+    if (!patientId) return undefined;
+    const draft = readDraft();
+    if (draft) {
+      setDraftData(draft);
+      setHasDraft(true);
     }
-  }, [patientId, storageKey]);
+    // Fenêtre rouverte pendant que la précédente finissait sa copie dans le dossier.
+    const refresh = () => setDraftData((current) => current && (readDraft() || current));
+    window.addEventListener(DRAFT_LINKED, refresh);
+    return () => window.removeEventListener(DRAFT_LINKED, refresh);
+  }, [patientId, readDraft]);
+
+  /**
+   * Note sur le brouillon du poste ce qui existe déjà dans le dossier. Sans ce lien,
+   * le reprendre après une coupure créait une seconde consultation.
+   */
+  const linkDraft = useCallback((saved) => {
+    const draft = readDraft();
+    // Une autre consultation a pu être commencée entre-temps dans une nouvelle fenêtre.
+    if (!draft || (draft.saved?.consultationId && draft.saved.consultationId !== saved.consultationId)) return;
+    localStorage.setItem(storageKey, JSON.stringify({ ...draft, saved }));
+    window.dispatchEvent(new Event(DRAFT_LINKED));
+  }, [readDraft, storageKey]);
 
   // Save draft (debounced)
   const flushDraft = useCallback(() => {
@@ -63,18 +79,14 @@ export default function useConsultationDraft(patientId) {
     setDraftData(null);
   }, [storageKey]);
 
-  // Dismiss recovery without clearing — user chose to start fresh
-  const dismissDraft = useCallback(() => {
-    localStorage.removeItem(storageKey);
-    setHasDraft(false);
-    setDraftData(null);
-  }, [storageKey]);
+  // Brouillon repris : la copie du poste reste jusqu'à la prochaine écriture.
+  const acceptDraft = useCallback(() => setHasDraft(false), []);
 
   // Pas d'écriture au démontage : à la déconnexion, elle recréerait un brouillon
-  // juste après l'effacement des données du poste. handleClose s'en charge.
+  // juste après l'effacement des données du poste. ConsultationWorkflow s'en charge.
   useEffect(() => {
     return () => { if (timerRef.current) clearTimeout(timerRef.current); };
   }, []);
 
-  return { hasDraft, draftData, saveDraft, flushDraft, clearDraft, dismissDraft };
+  return { hasDraft, draftData, saveDraft, flushDraft, linkDraft, clearDraft, acceptDraft };
 }

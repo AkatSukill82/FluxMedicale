@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useId } from 'react';
 import { createPortal } from 'react-dom';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
@@ -18,6 +18,8 @@ import InsuranceVerification from './InsuranceVerification';
 import PayconiqQR, { generateStructuredComm } from './PayconiqQR';
 import BillingTypeSelector from './BillingTypeSelector';
 import InvoiceReceipt from './InvoiceReceipt';
+import { keepRecord } from '../consultation/keepRecord';
+import { recordPayment, toPaymentMethod } from './recordPayment';
 import { useI18n } from '../i18n/i18nContext';
 import {
   createInvoiceLines,
@@ -28,7 +30,9 @@ import {
   getPatientName,
   invalidateBilling,
   toEmbeddedLines,
+  defaultInvoiceType,
 } from './invoiceUtils';
+import { formatEuros } from '@/lib/money';
 
 /** Part de la mutuelle estimée pour un modèle rapide en eFact (tarif réel : onglet codes INAMI). */
 const ESTIMATED_INSURANCE_RATE = 0.75;
@@ -72,6 +76,17 @@ const buildBill = ({ template, codes, invoiceType, conventioned }) => {
   const insuranceShare = invoiceType === 'EFACT' ? Math.min(total, reimbursable) : 0;
   return { lines, total, insuranceShare, patientShare: total - insuranceShare };
 };
+
+/** Coché, le paiement est enregistré et le papier imprimé devient un reçu. */
+function PaidCheckbox({ amount, checked, onChange }) {
+  const id = useId();
+  return (
+    <div className="flex min-h-11 items-center gap-3 pt-2">
+      <Checkbox id={id} checked={checked} onCheckedChange={(value) => onChange(value === true)} />
+      <Label htmlFor={id} className="cursor-pointer text-base">Le patient a déjà payé {formatCents(amount)}</Label>
+    </div>
+  );
+}
 
 export default function QuickBilling({ patient, isOpen, onClose }) {
   const { t } = useI18n();
@@ -121,8 +136,9 @@ const QUICK_BILLING_TEMPLATES = [
   const [paymentMethod, setPaymentMethod] = useState('CARD');
   const [selectedCodes, setSelectedCodes] = useState([]);
   const [activeTab, setActiveTab] = useState('quick');
-  const [invoiceType, setInvoiceType] = useState('EFACT');
+  const [invoiceType, setInvoiceType] = useState(() => defaultInvoiceType());
   const [printOnClose, setPrintOnClose] = useState(true);
+  const [hasPaid, setHasPaid] = useState(false);
   const [insuranceVerified, setInsuranceVerified] = useState(false);
   const [insuranceResult, setInsuranceResult] = useState(null);
   const [showPayconiq, setShowPayconiq] = useState(false);
@@ -149,20 +165,19 @@ const QUICK_BILLING_TEMPLATES = [
   const handleInsuranceVerified = (result) => {
     setInsuranceVerified(true);
     setInsuranceResult(result);
-    // Si patient en ordre, recommander eFact (tiers payant) par défaut
+    // Patient en ordre : tiers payant proposé, si la facture peut vraiment partir.
     const isInsured = result?.status === 'EN_ORDRE' || result?.status === 'ACTIF';
-    if (isInsured) {
-      setInvoiceType('EFACT');
-    } else {
-      setInvoiceType('EATTEST');
-    }
+    setInvoiceType(defaultInvoiceType(isInsured));
   };
 
   // Vérifier si le patient peut être facturé normalement
-  const canBillNormally = insuranceResult?.status === 'EN_ORDRE' || insuranceResult?.status === 'ACTIF';
   const isNotInsured = insuranceResult?.regime === 'AUCUN' || 
                        insuranceResult?.status === 'PAS_EN_ORDRE' || 
                        insuranceResult?.status === 'EXPIRE';
+
+  // Un nouvel essai après une coupure retrouve la facture au lieu d'en créer une seconde.
+  // La fenêtre se ferme une fois la facture créée.
+  const [attempt] = useState(() => ({ ref: crypto.randomUUID(), invoiceNumber: generateInvoiceNumber(), records: {} }));
 
   const billMutation = useMutation({
     mutationFn: async (data) => {
@@ -171,8 +186,8 @@ const QUICK_BILLING_TEMPLATES = [
       const today = format(new Date(), 'yyyy-MM-dd');
 
       // Créer la facture
-      const invoice = await base44.entities.Invoice.create({
-        invoice_number: generateInvoiceNumber(),
+      const invoice = await keepRecord(base44.entities.Invoice, attempt.records, 'invoice', {
+        invoice_number: attempt.invoiceNumber,
         patient_id: patient.id,
         patient_name: patientName,
         provider_id: currentUser.email,
@@ -195,7 +210,7 @@ const QUICK_BILLING_TEMPLATES = [
           ? { payconiq_reference: generateStructuredComm(paymentReference) }
           : {}),
         created_by: currentUser.email
-      });
+      }, { ref: attempt.ref });
 
       // Créer les lignes de facture. La facture existe déjà et contient ses
       // lignes : un échec ici ne doit pas inciter à la facturer une seconde fois.
@@ -206,7 +221,22 @@ const QUICK_BILLING_TEMPLATES = [
         toast.warning('Facture créée, mais le détail par code INAMI n\'a pas pu être enregistré.');
       }
 
-      return { invoice, lines, doctor: currentUser, shouldPrint: data.printOnClose };
+      let current = invoice;
+      if (hasPaid && patientShare > 0) {
+        try {
+          current = await recordPayment({
+            invoiceId: invoice.id,
+            amountCents: patientShare,
+            method: toPaymentMethod(paymentMethod),
+            ref: `${invoice.id}/part-patient`
+          });
+        } catch (error) {
+          console.error('Paiement non enregistré :', error);
+          toast.warning("Facture créée, mais le paiement n'a pas été noté. Ajoutez-le dans Facturation.");
+        }
+      }
+
+      return { invoice: current, lines, doctor: currentUser, shouldPrint: data.printOnClose };
     },
     onSuccess: ({ invoice, lines, doctor, shouldPrint }) => {
       invalidateBilling(queryClient);
@@ -288,7 +318,7 @@ const QUICK_BILLING_TEMPLATES = [
                   <div className="flex-1">
                     <h3 className="font-semibold text-lg mb-1">{template.name}</h3>
                     <p className="text-3xl font-bold text-blue-600 mb-1">
-                      {template.amount.toFixed(2)}€
+                      {formatEuros(template.amount)}
                     </p>
                     <p className="text-xs text-muted-foreground">
                       {template.duration}
@@ -309,11 +339,7 @@ const QUICK_BILLING_TEMPLATES = [
 
             {selectedTemplate && (
           <div className="space-y-6 pt-6 border-t">
-            <BillingTypeSelector
-              invoiceType={invoiceType}
-              onTypeChange={setInvoiceType}
-              isTiersPayant={canBillNormally}
-            />
+            <BillingTypeSelector invoiceType={invoiceType} onTypeChange={setInvoiceType} />
 
             {/* Résumé du paiement selon le type */}
             <div className={`p-4 rounded-lg border ${invoiceType === 'EFACT' ? 'bg-green-50 border-green-200' : 'bg-blue-50 border-blue-200'}`}>
@@ -347,7 +373,7 @@ const QUICK_BILLING_TEMPLATES = [
                   <span className="text-xs">{t('billing.transfer')}</span>
                 </Button>
                 <Button variant={paymentMethod === 'PAYCONIQ' ? 'default' : 'outline'} onClick={() => { setPaymentMethod('PAYCONIQ'); setShowPayconiq(true); }} className="h-16 flex flex-col gap-1">
-                  <QrCode className="w-5 h-5" /><span className="text-xs">Payconiq QR</span>
+                  <QrCode className="w-5 h-5" /><span className="text-xs">Code QR</span>
                 </Button>
               </div>
 
@@ -362,6 +388,8 @@ const QUICK_BILLING_TEMPLATES = [
                 </div>
               )}
             </div>
+
+            <PaidCheckbox amount={templateBill.patientShare} checked={hasPaid} onChange={setHasPaid} />
 
             <div className="flex items-center space-x-2 pt-2">
               <Checkbox 
@@ -409,7 +437,6 @@ const QUICK_BILLING_TEMPLATES = [
                 <BillingTypeSelector
                   invoiceType={invoiceType}
                   onTypeChange={setInvoiceType}
-                  isTiersPayant={canBillNormally}
                 />
 
                 {/* Résumé paiement codes INAMI */}
@@ -445,7 +472,7 @@ const QUICK_BILLING_TEMPLATES = [
                       <span className="text-xs">{t('billing.transfer')}</span>
                     </Button>
                     <Button variant={paymentMethod === 'PAYCONIQ' ? 'default' : 'outline'} onClick={() => { setPaymentMethod('PAYCONIQ'); setShowPayconiq(true); }} className="h-16 flex flex-col gap-1">
-                      <QrCode className="w-5 h-5" /><span className="text-xs">Payconiq QR</span>
+                      <QrCode className="w-5 h-5" /><span className="text-xs">Code QR</span>
                     </Button>
                   </div>
 
@@ -460,6 +487,8 @@ const QUICK_BILLING_TEMPLATES = [
                     </div>
                   )}
                 </div>
+
+                <PaidCheckbox amount={customBill.patientShare} checked={hasPaid} onChange={setHasPaid} />
 
                 <div className="flex items-center space-x-2 pt-2">
                   <Checkbox 

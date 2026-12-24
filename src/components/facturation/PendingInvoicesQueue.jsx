@@ -10,7 +10,7 @@ import { toast } from 'sonner';
 import IntegrationStatusBanner from '@/components/integrations/IntegrationStatusBanner';
 import BatchSendDialog from './BatchSendDialog';
 import { useI18n } from '../i18n/i18nContext';
-import { formatDateSafe, invalidateBilling, useBillingAccess } from './invoiceUtils';
+import { formatDateSafe, invalidateBilling, invoiceTypeLabel, useBillingAccess } from './invoiceUtils';
 
 // Un code d'organisme assureur a trois chiffres. Certaines factures portent à la
 // place le numéro d'affiliation du patient : il ne doit pas servir à grouper.
@@ -121,9 +121,7 @@ export default function PendingInvoicesQueue({ invoices, isLoading }) {
       }
 
       if (totalSent > 0) {
-        toast.success(`${totalSent} facture(s) classée(s) en ${batchCount} lot(s)`, {
-          description: 'Enregistré localement : l\'envoi à la mutuelle est simulé.'
-        });
+        toast.success(`${totalSent} attestation(s) marquée(s) comme transmises, ${batchCount} lot(s)`);
       }
       if (totalFailed > 0) {
         toast.error(`${totalFailed} facture(s) n'ont pas pu être traitées`, {
@@ -135,7 +133,7 @@ export default function PendingInvoicesQueue({ invoices, isLoading }) {
       }
       setShowSendDialog(false);
     } catch (error) {
-      toast.error('L\'envoi n\'a pas pu démarrer', { description: error.message });
+      toast.error('Les attestations n\'ont pas pu être mises à jour', { description: error.message });
     } finally {
       invalidateBilling(queryClient);
       setIsSending(false);
@@ -184,7 +182,7 @@ export default function PendingInvoicesQueue({ invoices, isLoading }) {
                     {t('billing.attestPending', { count: pendingInvoices.length })}
                   </h2>
                   <p className="text-sm text-blue-700">
-                    {t('billing.mutuelles', { count: groups.length })} • Total: {formatAmount(totalAmount)}
+                    {t('billing.mutuelles', { count: groups.length })} • Total : {formatAmount(totalAmount)}
                   </p>
                 </div>
               </div>
@@ -222,7 +220,7 @@ export default function PendingInvoicesQueue({ invoices, isLoading }) {
                     <TableCell className="font-semibold">{inv.patient_name || 'Patient'}</TableCell>
                     <TableCell>{formatDateSafe(inv.invoice_date)}</TableCell>
                     <TableCell>{inv.oa_name || '-'}</TableCell>
-                    <TableCell><Badge variant="outline">{inv.type}</Badge></TableCell>
+                    <TableCell><Badge variant="outline">{invoiceTypeLabel(inv.type)}</Badge></TableCell>
                     <TableCell className="text-right font-semibold">{formatAmount(inv.total_amount)}</TableCell>
                   </TableRow>
                 ))}

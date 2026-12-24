@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
+import { useCabinetFeatures } from '@/lib/cabinetFeatures';
 import { cn } from '@/lib/utils';
 import { createPageUrl } from '@/utils';
 import { Button } from '@/components/ui/button';
@@ -186,7 +187,10 @@ export default function AppShell({ children }) {
   const { isOnline, pendingCount, isSyncing } = useSyncManager();
   const [user, setUser] = useState(null);
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSED_KEY) === 'true');
+  const { features } = useCabinetFeatures();
   const [showLogout, setShowLogout] = useState(false);
+  // La question des statistiques n'a de sens que si le cabinet les a activées.
+  const askLogout = () => (features.epi_collection_enabled && user?.role !== 'user' ? setShowLogout(true) : logout());
   const [showOfflinePanel, setShowOfflinePanel] = useState(false);
   const [showAssistant, setShowAssistant] = useState(false);
   const mainRef = useRef(null);
@@ -216,7 +220,7 @@ export default function AppShell({ children }) {
   return (
     <div className="flex h-dvh w-full bg-background">
       <aside className="no-print hidden shrink-0 py-2 pl-2 md:block xl:py-4 xl:pl-4">
-        <SideMenu user={user} collapsed={collapsed} onLogout={() => setShowLogout(true)} />
+        <SideMenu user={user} collapsed={collapsed} onLogout={askLogout} />
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -248,16 +252,18 @@ export default function AppShell({ children }) {
                 <span className="tabular rounded-full bg-amber-300 px-2 text-xs font-bold text-amber-950">{pendingCount}</span>
               )}
             </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => setShowAssistant(!showAssistant)}
-              aria-label="Assistant médical"
-              title="Assistant médical"
-              aria-pressed={showAssistant}
-            >
-              <Bot />
-            </Button>
+            {features.ai_text_enabled && (
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setShowAssistant(!showAssistant)}
+                aria-label="Assistant FluxMed"
+                title="Assistant FluxMed"
+                aria-pressed={showAssistant}
+              >
+                <Bot />
+              </Button>
+            )}
             {user && <NotificationBell />}
             <span className="hidden md:inline-flex"><LanguageSelector /></span>
           </div>
@@ -267,10 +273,10 @@ export default function AppShell({ children }) {
           {children}
         </main>
 
-        <PhoneBar user={user} onHomeVisit={() => setShowOfflinePanel(true)} onLogout={() => setShowLogout(true)} />
+        <PhoneBar user={user} onHomeVisit={() => setShowOfflinePanel(true)} onLogout={askLogout} />
       </div>
 
-      <MedicalAssistant isOpen={showAssistant} onClose={() => setShowAssistant(false)} />
+      <MedicalAssistant isOpen={showAssistant && features.ai_text_enabled} onClose={() => setShowAssistant(false)} />
 
       {showLogout && <ThinLogoutCollector isOpen onClose={() => setShowLogout(false)} onLogout={logout} />}
       <OfflineModePanel isOpen={showOfflinePanel} onClose={() => setShowOfflinePanel(false)} />

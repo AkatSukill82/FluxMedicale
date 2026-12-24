@@ -1,6 +1,7 @@
 import React from 'react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { AlertTriangle, ShieldAlert } from 'lucide-react';
+import { describeAllergies } from '../prescriptions/drugSafety';
 
 /**
  * Allergies et risques majeurs, en tête du plan de soins.
@@ -9,7 +10,7 @@ import { AlertTriangle, ShieldAlert } from 'lucide-react';
  * elle reconnaît les familles (allergie à la pénicilline et Augmentin), là où la
  * bannière ne comparait que les noms.
  */
-export default function AllergyInteractionBanner({ allergies, safety, isLoading, dataUnavailable }) {
+export default function AllergyInteractionBanner({ patient, allergies, safety, isLoading, dataUnavailable }) {
   if (dataUnavailable) {
     if (isLoading) return null;
     return (
@@ -36,15 +37,16 @@ export default function AllergyInteractionBanner({ allergies, safety, isLoading,
     );
   }
 
-  if (allergies.length === 0) return null;
+  const { status, label } = describeAllergies({ allergies, freeText: patient?.allergies });
+  if (status === 'none') return null;
 
   return (
     <Alert className="border-amber-400 bg-amber-50 mb-4">
       <AlertTriangle className="w-4 h-4 text-amber-600" />
       <AlertDescription className="text-sm text-amber-900">
-        <strong>Allergies connues :</strong>{' '}
-        {[...new Set(allergies.map((a) => a.label))].join(', ')}
-        <span className="text-amber-700 ml-1">— Vérifiez avant de prescrire.</span>
+        {status === 'known'
+          ? <><strong>Allergies connues :</strong> {label}. Vérifiez avant de prescrire.</>
+          : <><strong>{label}.</strong> Demandez-les au patient avant de prescrire.</>}
       </AlertDescription>
     </Alert>
   );

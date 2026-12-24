@@ -16,6 +16,8 @@ import {
 import { toast } from 'sonner';
 import { addDays, format } from 'date-fns';
 import { recordAudit } from '@/lib/auditLog';
+import { useCabinetFeatures } from '@/lib/cabinetFeatures';
+import { emailOf, emailPatient, emailRefusal } from '@/lib/patientEmail';
 import { escapeHtml } from '@/lib/sanitizeHtml';
 import { formatDate, getMaxDurationDays, toDate } from './drugSafety';
 import { invalidatePrescriptionQueries } from './usePatientSafetyData';
@@ -24,7 +26,7 @@ import { getPatientFullName, NOT_SENT_MESSAGE, savePrescription } from './prescr
 const STEPS = [
   { id: 'prescription', label: "1. Création de l'ordonnance", hint: 'Enregistrée dans FluxMed, sans transmission à Recip-e' },
   { id: 'document', label: '2. Document au dossier', hint: 'Brouillon à relire et à signer' },
-  { id: 'email', label: '3. Information du patient', hint: 'E-mail sans détail médical' },
+  { id: 'email', label: '3. Information du patient', hint: "E-mail sans détail médical, si le patient l'accepte" },
   { id: 'reminder', label: '4. Rappel de renouvellement', hint: 'Deux semaines avant la fin du traitement' }
 ];
 
@@ -62,6 +64,7 @@ const buildDocumentHtml = ({ prescription, patient, doctor }) => `
  */
 export default function AutomatedRenewalWorkflow({ renewalRequest, onClose }) {
   const queryClient = useQueryClient();
+  const { config } = useCabinetFeatures();
   const [status, setStatus] = useState('IDLE');
   const [steps, setSteps] = useState({});
   const [errorMessage, setErrorMessage] = useState('');
@@ -147,19 +150,13 @@ export default function AutomatedRenewalWorkflow({ renewalRequest, onClose }) {
 
       await tryStep('email', async () => {
         if (request?.notification_sent) return;
-        const to = patient.telecom?.find(t => t.system === 'email')?.value;
-        if (!to) return { skipped: "Aucune adresse e-mail : prévenez le patient d'une autre façon." };
-        await base44.integrations.Core.SendEmail({
-          to,
-          subject: 'Votre demande de renouvellement a été approuvée',
-          body: `Bonjour,
-
-Votre médecin a approuvé votre demande de renouvellement d'ordonnance.
-
-Contactez le cabinet pour recevoir l'ordonnance signée : c'est ce document que vous devrez présenter à la pharmacie.
-
-Cordialement,
-Dr ${doctor.full_name || ''}`
+        const refusal = emailRefusal(patient);
+        if (refusal) return { skipped: `${refusal} Prévenez-le d'une autre façon.` };
+        await emailPatient({
+          patient,
+          kind: 'renouvellement',
+          cabinet: config?.cabinet_name,
+          phone: config?.contact?.phone || doctor.telephone_cabinet
         });
         await base44.entities.PrescriptionRenewalRequest.update(renewalRequest.id, { notification_sent: true });
       });
@@ -177,11 +174,11 @@ Dr ${doctor.full_name || ''}`
           patient_name: getPatientFullName(patient),
           type: 'prescription',
           titre: "Renouvellement d'ordonnance bientôt nécessaire",
-          message: `Votre traitement se termine le ${format(treatmentEnd, 'dd/MM/yyyy')}. Contactez le cabinet pour le renouveler.`,
+          message: `Fin du traitement prévue le ${format(treatmentEnd, 'dd/MM/yyyy')}.`,
           date_rappel: reminderDate.toISOString(),
           canal: 'email',
           statut: 'planifie',
-          contact_email: patient.telecom?.find(t => t.system === 'email')?.value,
+          contact_email: emailOf(patient) || undefined,
           medecin_email: doctor.email,
           related_entity_type: 'Prescription',
           related_entity_id: saved.id,
@@ -229,7 +226,7 @@ Dr ${doctor.full_name || ''}`
         {(status === 'IDLE' || status === 'ERROR') && (
           <Button onClick={executeWorkflow} className="w-full bg-primary hover:bg-primary/90">
             <Sparkles className="w-4 h-4 mr-2" />
-            {status === 'ERROR' ? 'Reprendre les étapes manquantes' : "Créer l'ordonnance et prévenir le patient"}
+            {status === 'ERROR' ? 'Reprendre les étapes manquantes' : "Créer l'ordonnance"}
           </Button>
         )}
 

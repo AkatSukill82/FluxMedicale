@@ -212,6 +212,10 @@
     },
     "maitre_stage_nihii": {
       "type": "string"
+    },
+    "creation_ref": {
+      "type": "string",
+      "description": "R\u00e9f\u00e9rence unique pos\u00e9e \u00e0 la cr\u00e9ation, pour ne pas cr\u00e9er deux fois apr\u00e8s une coupure"
     }
   },
   "required": [
@@ -223,16 +227,33 @@
     "total_amount"
   ],
   "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "editor"
+          }
+        }
+      ]
+    },
     "read": {
       "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
         {
           "created_by": "{{user.email}}"
         },
         {
-          "stagiaire_email": "{{user.email}}"
+          "data.stagiaire_email": "{{user.email}}"
         },
         {
-          "maitre_stage_email": "{{user.email}}"
+          "data.maitre_stage_email": "{{user.email}}"
         },
         {
           "user_condition": {
@@ -241,16 +262,40 @@
         }
       ]
     },
-    "write": {
+    "update": {
       "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
         {
           "created_by": "{{user.email}}"
         },
         {
-          "stagiaire_email": "{{user.email}}"
+          "data.stagiaire_email": "{{user.email}}"
         },
         {
-          "maitre_stage_email": "{{user.email}}"
+          "data.maitre_stage_email": "{{user.email}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "created_by": "{{user.email}}"
+        },
+        {
+          "data.stagiaire_email": "{{user.email}}"
+        },
+        {
+          "data.maitre_stage_email": "{{user.email}}"
         },
         {
           "user_condition": {

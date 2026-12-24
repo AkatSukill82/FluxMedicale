@@ -1,0 +1,11 @@
+# Seul le site public peut être référencé. L'application demande une connexion.
+User-agent: *
+Allow: /$
+Allow: /fonctions
+Allow: /vos-donnees
+Allow: /etat-des-services
+Allow: /aide
+Allow: /mentions-legales
+Allow: /confidentialite
+Allow: /assets/
+Disallow: /

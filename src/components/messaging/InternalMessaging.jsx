@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
@@ -35,13 +35,17 @@ import { fr } from 'date-fns/locale';
 import { toast } from 'sonner';
 import NewThreadDialog from './NewThreadDialog';
 import { handleError } from '../utils/ErrorHandler';
+import { uploadPrivateFile } from '@/lib/privateFiles';
+import { fileOf, openPatientFile } from '../documents/fileAddress';
 
 const dateValide = (valeur) => {
   const date = new Date(valeur || NaN);
   return Number.isNaN(date.getTime()) ? null : date;
 };
 
-const lienSur = (url) => (/^https?:\/\//i.test(url || '') ? url : undefined);
+/** `email` a-t-il lu ce message ? Les anciens messages portent encore leurs lecteurs. */
+const estLu = (message, lectures, email) => message.read_by?.includes(email)
+  || (lectures || []).some((l) => l.email === email && l.at >= message.created_date);
 
 export default function InternalMessaging({ patientContext = null }) {
   const queryClient = useQueryClient();
@@ -53,6 +57,7 @@ export default function InternalMessaging({ patientContext = null }) {
   const [isUploading, setIsUploading] = useState(false);
   const messagesEndRef = useRef(null);
   const fileInputRef = useRef(null);
+  const conversationOuverte = useRef(null); // son identifiant, lu à la fin d'un envoi de fichier
   const brouillons = useRef({}); // texte et pièces jointes non envoyés, par conversation
   const lecturesTentees = useRef(new Set());
 
@@ -85,9 +90,10 @@ export default function InternalMessaging({ patientContext = null }) {
     setNewMessage(brouillon?.newMessage || '');
     setAttachments(brouillon?.attachments || []);
     setThreadOuvert(thread);
+    conversationOuverte.current = thread?.id;
   };
 
-  const { data: messages = [], isLoading: messagesLoading } = useQuery({
+  const { data: messages = [], isLoading: messagesLoading, isError: messagesError } = useQuery({
     queryKey: ['threadMessages', selectedThread?.id],
     queryFn: () => base44.entities.InternalMessage.filter(
       { thread_id: selectedThread.id },
@@ -97,31 +103,40 @@ export default function InternalMessaging({ patientContext = null }) {
     refetchInterval: 5000 // Polling toutes les 5 secondes
   });
 
-  const { data: users = [] } = useQuery({
-    queryKey: ['allUsers'],
-    queryFn: () => base44.entities.User.list()
+  // Messages reçus, pour compter les non lus de chaque conversation
+  const { data: recentMessages = [] } = useQuery({
+    queryKey: ['recentInternalMessages', currentUser?.email],
+    queryFn: () => base44.entities.InternalMessage.filter(
+      { participants: currentUser.email }, '-created_date', 300
+    ),
+    enabled: !!currentUser,
+    refetchInterval: 30000
   });
 
-  // Marquer les messages comme lus. Un message n'est modifiable que par son auteur ou un
-  // administrateur : on n'essaie donc qu'une fois, sinon l'échec se répéterait toutes les 5 s.
+  // La liste des utilisateurs peut être réservée à l'administrateur : sans elle, on
+  // affiche les adresses e-mail.
+  const { data: users = [] } = useQuery({
+    queryKey: ['messagingUsers'],
+    queryFn: () => base44.entities.User.list().catch(() => [])
+  });
+
+  // La lecture se note sur la conversation : seul l'auteur peut modifier un message.
+  // Une seule tentative par message, sinon un échec se répéterait toutes les 5 s.
   const threadId = selectedThread?.id;
   const monEmail = currentUser?.email;
+  const lectures = useMemo(() => selectedThread?.lectures || [], [selectedThread?.lectures]);
   useEffect(() => {
     if (!threadId || !monEmail) return;
-    const nonLus = messages.filter(m =>
-      m.sender_email !== monEmail && !m.read_by?.includes(monEmail) && !lecturesTentees.current.has(m.id)
-    );
-    if (nonLus.length === 0) return;
-    nonLus.forEach(m => lecturesTentees.current.add(m.id));
+    const dernier = messages.filter(m => m.sender_email !== monEmail).at(-1);
+    if (!dernier || estLu(dernier, lectures, monEmail) || lecturesTentees.current.has(dernier.id)) return;
+    lecturesTentees.current.add(dernier.id);
 
-    Promise.allSettled(nonLus.map(m =>
-      base44.entities.InternalMessage.update(m.id, { read_by: [...(m.read_by || []), monEmail] })
-    )).then(resultats => {
-      if (resultats.some(r => r.status === 'fulfilled')) {
-        queryClient.invalidateQueries({ queryKey: ['threadMessages', threadId] });
-      }
-    });
-  }, [messages, threadId, monEmail, queryClient]);
+    base44.entities.MessageThread.update(threadId, {
+      lectures: [...lectures.filter(l => l.email !== monEmail), { email: monEmail, at: dernier.created_date }]
+    })
+      .then(() => queryClient.invalidateQueries({ queryKey: ['messageThreads'] }))
+      .catch((error) => console.warn('Lecture non enregistrée :', error));
+  }, [messages, lectures, threadId, monEmail, queryClient]);
 
   // Scroll vers le bas quand nouveaux messages
   useEffect(() => {
@@ -139,11 +154,12 @@ export default function InternalMessaging({ patientContext = null }) {
         sender_name: currentUser.full_name || currentUser.email,
         content,
         attachments: messageData.attachments,
-        read_by: [currentUser.email]
+        read_by: [currentUser.email],
+        // Recopiés sur chaque message : les règles d'accès ne voient pas la conversation
+        participants: messageData.participants
       });
 
-      // L'aperçu n'est modifiable que par le créateur de la conversation : son échec
-      // ne doit pas faire passer pour perdu un message bien enregistré.
+      // L'échec de l'aperçu ne doit pas faire passer pour perdu un message bien enregistré
       await base44.entities.MessageThread.update(messageData.threadId, {
         last_message_at: new Date().toISOString(),
         last_message_preview: content.substring(0, 100)
@@ -166,7 +182,12 @@ export default function InternalMessaging({ patientContext = null }) {
   const handleSend = () => {
     if (!newMessage.trim() && attachments.length === 0) return;
     if (!currentUser || !selectedThread || sendMutation.isPending || isUploading) return;
-    sendMutation.mutate({ threadId: selectedThread.id, content: newMessage, attachments });
+    sendMutation.mutate({
+      threadId: selectedThread.id,
+      participants: [...new Set([currentUser.email, ...(selectedThread.participants || [])])],
+      content: newMessage,
+      attachments
+    });
   };
 
   const handleKeyDown = (e) => {
@@ -179,21 +200,29 @@ export default function InternalMessaging({ patientContext = null }) {
   const handleFileUpload = async (e) => {
     const files = Array.from(e.target.files);
     if (files.length === 0) return;
+    // Le fichier peut contenir l'identité d'un patient : il reste dans la conversation où il a
+    // été choisi, même si une autre est ouverte avant la fin de l'envoi.
+    const destination = threadOuvert.id;
 
     setIsUploading(true);
     try {
       const uploadedFiles = await Promise.all(
-        files.map(async (file) => {
-          const { file_url } = await base44.integrations.Core.UploadFile({ file });
-          return {
-            name: file.name,
-            url: file_url,
-            type: file.type,
-            size: file.size
-          };
-        })
+        files.map(async (file) => ({
+          name: file.name,
+          url: await uploadPrivateFile(file), // identifiant privé : le schéma n'a pas d'autre champ
+          type: file.type,
+          size: file.size
+        }))
       );
-      setAttachments(prev => [...prev, ...uploadedFiles]);
+      if (conversationOuverte.current === destination) {
+        setAttachments(prev => [...prev, ...uploadedFiles]);
+      } else {
+        const brouillon = brouillons.current[destination];
+        brouillons.current[destination] = {
+          newMessage: brouillon?.newMessage || '',
+          attachments: [...(brouillon?.attachments || []), ...uploadedFiles]
+        };
+      }
       toast.success(`${files.length} fichier(s) ajouté(s)`);
     } catch (error) {
       handleError(error, 'Ajout de la pièce jointe');
@@ -214,10 +243,6 @@ export default function InternalMessaging({ patientContext = null }) {
       handleError(error, 'Archivage de la conversation');
     }
   };
-
-  // Seuls le créateur et un administrateur peuvent modifier une conversation.
-  const peutArchiver = !!currentUser && !!selectedThread
-    && (currentUser.role === 'admin' || !selectedThread.created_by || selectedThread.created_by === currentUser.email);
 
   const filteredThreads = threads.filter(t => {
     if (!searchQuery) return true;
@@ -248,8 +273,10 @@ export default function InternalMessaging({ patientContext = null }) {
   };
 
   const getUnreadCount = (thread) => {
-    if (!thread.unread_count || !currentUser) return 0;
-    return thread.unread_count[currentUser.email] || 0;
+    if (!monEmail) return 0;
+    return recentMessages.filter(m =>
+      m.thread_id === thread.id && m.sender_email !== monEmail && !estLu(m, thread.lectures, monEmail)
+    ).length;
   };
 
   return (
@@ -375,7 +402,7 @@ export default function InternalMessaging({ patientContext = null }) {
                   </p>
                 </div>
               </div>
-              {peutArchiver && <DropdownMenu>
+              <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" size="icon" aria-label="Actions de la conversation">
                     <MoreVertical className="w-4 h-4" />
@@ -383,10 +410,10 @@ export default function InternalMessaging({ patientContext = null }) {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem onClick={() => archiveThread(selectedThread.id)}>
-                    <Archive className="w-4 h-4 mr-2" /> Archiver
+                    <Archive className="w-4 h-4 mr-2" /> Archiver pour tous
                   </DropdownMenuItem>
                 </DropdownMenuContent>
-              </DropdownMenu>}
+              </DropdownMenu>
             </div>
 
             {/* Messages */}
@@ -395,6 +422,8 @@ export default function InternalMessaging({ patientContext = null }) {
                 <div className="flex items-center justify-center h-full">
                   <Loader2 className="w-6 h-6 animate-spin" />
                 </div>
+              ) : messagesError ? (
+                <p role="alert" className="p-4 text-center text-red-600">Les messages n&apos;ont pas pu être chargés. Vérifiez votre connexion.</p>
               ) : (
                 <div className="space-y-4">
                   {messages.map((message, index) => {
@@ -434,18 +463,21 @@ export default function InternalMessaging({ patientContext = null }) {
                               {message.attachments?.length > 0 && (
                                 <div className="mt-2 space-y-1">
                                   {message.attachments.map((att, i) => (
-                                    <a
+                                    <button
                                       key={i}
-                                      href={lienSur(att.url)}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className={`flex items-center gap-2 text-sm underline ${
+                                      type="button"
+                                      onClick={() => openPatientFile(fileOf(att.url), {
+                                        patientId: selectedThread.patient_id,
+                                        resourceType: 'InternalMessage',
+                                        resourceId: message.id
+                                      })}
+                                      className={`flex min-h-11 items-center gap-2 text-left text-sm underline ${
                                         isOwn ? 'text-blue-100' : 'text-blue-600'
                                       }`}
                                     >
-                                      <Paperclip className="w-3 h-3" />
+                                      <Paperclip className="w-5 h-5 shrink-0" />
                                       {att.name}
-                                    </a>
+                                    </button>
                                   ))}
                                 </div>
                               )}
@@ -455,10 +487,10 @@ export default function InternalMessaging({ patientContext = null }) {
                                 {dateValide(message.created_date) ? format(dateValide(message.created_date), 'dd/MM HH:mm') : ''}
                               </span>
                               {isOwn && (
-                                message.read_by?.length > 1 ? (
-                                  <CheckCheck className="w-3 h-3 text-blue-500" />
+                                selectedThread.participants?.some(p => p !== monEmail && estLu(message, lectures, p)) ? (
+                                  <CheckCheck className="w-4 h-4 text-blue-500" aria-label="Lu" />
                                 ) : (
-                                  <Check className="w-3 h-3" />
+                                  <Check className="w-4 h-4" aria-label="Envoyé" />
                                 )
                               )}
                             </div>

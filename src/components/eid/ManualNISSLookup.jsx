@@ -122,7 +122,7 @@ export default function ManualNISSLookup({ isOpen, onClose, onPatientFound, onPa
       action: 'MANUAL_PATIENT_CREATED',
       target_entity: 'Patient',
       target_id: newPatient.id,
-      details: `Patient créé manuellement (NISS: ${nissValidator.format(normalized, true)})`,
+      details: 'Dossier créé par saisie du numéro national',
       timestamp: new Date().toISOString()
     }).catch(console.error);
 

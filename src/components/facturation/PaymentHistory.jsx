@@ -7,6 +7,7 @@ import { fr, enUS, nl } from 'date-fns/locale';
 import { Euro, Calendar, CreditCard, Banknote, FileText } from 'lucide-react';
 import { useI18n } from '../i18n/i18nContext';
 import { formatDateSafe } from './invoiceUtils';
+import { formatCents } from '@/lib/money';
 
 const CREDIT_NOTE_STATUS = {
   PENDING: 'En attente',
@@ -79,7 +80,7 @@ export default function PaymentHistory({ patient }) {
           <CardContent className="p-4">
             <p className="text-sm text-muted-foreground mb-1">{t('billing.totalPaidLabel')}</p>
             <p className="text-2xl font-bold text-green-600">
-              {(totalPaid / 100).toFixed(2)}€
+              {formatCents(totalPaid)}
             </p>
             <p className="text-xs text-muted-foreground mt-1">
               {t('billing.paymentsCount', { count: payments.length })}
@@ -91,7 +92,7 @@ export default function PaymentHistory({ patient }) {
           <CardContent className="p-4">
             <p className="text-sm text-muted-foreground mb-1">{t('billing.creditsApplied')}</p>
             <p className="text-2xl font-bold text-blue-600">
-              {(totalCredits / 100).toFixed(2)}€
+              {formatCents(totalCredits)}
             </p>
             <p className="text-xs text-muted-foreground mt-1">
               {t('billing.creditsCount', { count: creditNotes.filter(cn => cn.status === 'APPLIED').length })}
@@ -123,7 +124,7 @@ export default function PaymentHistory({ patient }) {
                     </div>
                     <div>
                       <p className="font-semibold">
-                        {(signedAmount(payment) / 100).toFixed(2)}€
+                        {formatCents(signedAmount(payment))}
                       </p>
                       <div className="flex items-center gap-2 text-sm text-muted-foreground">
                         <Calendar className="w-3 h-3" />
@@ -172,7 +173,7 @@ export default function PaymentHistory({ patient }) {
                     </div>
                     <div>
                       <p className="font-semibold">
-                        {((cn.amount || 0) / 100).toFixed(2)}€
+                        {formatCents(cn.amount)}
                       </p>
                       <p className="text-sm text-muted-foreground">
                         {cn.reason_details || 'Avoir'}

@@ -29,7 +29,9 @@ const hasTerm = (text, term) => ` ${text}`.includes(` ${term}`);
 // ─── Substances : [identifiant, classes, débuts de noms (DCI et marques)] ───
 const SUBSTANCES = [
   ['paracetamol', ['paracetamol'], ['paracetamol', 'dafalgan', 'doliprane', 'efferalgan', 'perdolan', 'panadol', 'algostase', 'zaldiar', 'algotra']],
-  ['ibuprofene', ['ains'], ['ibuprofen', 'advil', 'nurofen', 'brufen', 'spidifen', 'malafene', 'perviam']],
+  ['ibuprofene', ['ains'], ['ibuprofen', 'advil', 'nurofen', 'brufen', 'spidifen', 'malafene', 'perviam', 'ibu slow']],
+  ['aceclofenac', ['ains'], ['aceclofenac', 'biofenac', 'air tal']],
+  ['dexketoprofene', ['ains'], ['dexketoprofen']],
   ['diclofenac', ['ains'], ['diclofenac', 'voltaren', 'cataflam', 'motifene']],
   ['naproxene', ['ains'], ['naproxen', 'aleve', 'apranax', 'naprosyne']],
   ['ketoprofene', ['ains'], ['ketoprofen', 'profenid', 'rofenid', 'fastum']],
@@ -186,6 +188,9 @@ const ATC_CLASSES = [
   ['J01E', 'sulfamide_antibio'], ['H02AB', 'corticoide'], ['A02BC', 'ipp'],
 ];
 
+/** Catégories choisies à la main dans MedicationManager, quand elles ne portent pas le nom d'une classe. */
+const CUSTOM_CATEGORIES = { anticoagulant: 'anticoagulant_direct', 'antiagrégant': 'aspirine' };
+
 const CLASS_LABELS = {
   ains: 'AINS',
   aspirine: 'aspirine',
@@ -213,8 +218,8 @@ const DRUG_INTERACTIONS = [
   { drug1: 'warfarine', drug2: 'aspirine', severity: 'high', desc: 'Risque hémorragique majeur', action: 'Éviter ou surveillance INR étroite' },
   { drug1: 'warfarine', drug2: 'ains', severity: 'high', desc: 'Risque hémorragique par les AINS', action: 'Préférer paracétamol' },
   { drug1: 'warfarine', drug2: 'paracetamol', severity: 'low', desc: 'Légère augmentation INR si usage prolongé', action: 'Surveillance INR' },
-  { drug1: 'rivaroxaban', drug2: 'aspirine', severity: 'medium', desc: 'Risque saignement augmenté', action: 'Évaluer bénéfice/risque' },
-  { drug1: 'apixaban', drug2: 'aspirine', severity: 'medium', desc: 'Risque saignement augmenté', action: 'Évaluer bénéfice/risque' },
+  { drug1: 'anticoagulant_direct', drug2: 'ains', severity: 'high', desc: 'Risque hémorragique majoré par les AINS', action: 'Éviter ; préférer le paracétamol' },
+  { drug1: 'anticoagulant_direct', drug2: 'aspirine', severity: 'high', desc: 'Risque hémorragique majoré', action: 'Éviter, sauf indication cardiologique établie' },
   { drug1: 'digoxine', drug2: 'amiodarone', severity: 'high', desc: 'Toxicité digoxine augmentée', action: 'Réduire dose digoxine 50%' },
   { drug1: 'betabloquant', drug2: 'verapamil', severity: 'critical', desc: 'Bradycardie sévère, BAV', action: 'Association contre-indiquée' },
   { drug1: 'iec', drug2: 'potassium', severity: 'medium', desc: 'Risque hyperkaliémie', action: 'Surveillance kaliémie' },
@@ -261,7 +266,19 @@ const ALLERGEN_CLASS_TERMS = [
   ['morphinique', ['opioide']],
 ];
 
-const NO_ALLERGY = /^(aucun|pas d|neant|nihil|geen|ras\b|non connu|inconnu|nkda|non$|\d+$)/;
+/**
+ * Absence d'allergie notée par le médecin. La formule doit être complète : « Pas d'AINS »
+ * ou « Aucune, sauf la pénicilline » sont des allergies.
+ */
+const NO_ALLERGY = /^(aucune?s?|pas d|pas de|sans|neant|nihil|geen|non|no|ras|rien( a signaler)?|nkda|no known)( (allergies?|allergieen|allergy|intolerances?|connue?s?|bekende?|gekende?|signalee?s?|rapportee?s?|notee?s?|particulieres?|notoires?|medicamenteuses?|alimentaires?|drug|a ce jour|actuellement|et|ou|ni))*$/;
+/** On ne sait pas : ni une allergie, ni son absence. */
+const NO_INFORMATION = /^(inconnue?s?|non connue?s?|non renseignee?s?|non precisee?s?|onbekend|niet gekend|(pas d|aucune?) (informations?|infos?|donnees?|renseignements?)( (disponibles?|encodee?s?|connue?s?))?|\d+)$/;
+/** « Pas d' » seul ne dit rien : il manque le mot suivant. */
+const isAbsence = (text) => NO_ALLERGY.test(text) && !NO_INFORMATION.test(text) && !/^(pas de?|sans|no|no known)$/.test(text);
+
+/** À afficher quand l'analyse ne trouve rien : jamais un feu vert. */
+export const CBIP_URL = 'https://www.cbip.be';
+export const LIMITED_LIST_NOTICE = "Rien trouvé dans la liste du logiciel. Cette liste est courte : l'absence d'alerte ne prouve pas que l'association est sûre.";
 
 const SEVERITY_ORDER = { critical: 0, high: 1, medium: 2, low: 3 };
 export const bySeverity = (a, b) => (SEVERITY_ORDER[a.severity] ?? 4) - (SEVERITY_ORDER[b.severity] ?? 4);
@@ -299,6 +316,8 @@ export function identifyDrug(drug) {
     for (const [prefix, cat] of ATC_CLASSES) if (atc.startsWith(prefix)) classes.add(cat);
   }
 
+  if (drug?.interactionCategory) classes.add(CUSTOM_CATEGORIES[drug.interactionCategory] || drug.interactionCategory);
+
   // « Losartan potassium », « amoxicilline / clavulanate de potassium » : le
   // potassium n'y est qu'un sel, pas un apport potassique.
   if (substances.has('potassium') && substances.size > 1) {
@@ -311,26 +330,103 @@ export function identifyDrug(drug) {
   return { name, text, substances, classes, known: substances.size > 0 || classes.size > 0 };
 }
 
+/** Ni entre parenthèses (« Pénicilline (éruption, 2009) »), ni dans un nombre (« 2,5 mg »). */
+const SEPARATORS = /(?:[;\n]|,(?!\d)|(?<!\d),)+(?![^()]*\))/;
+
 const toList = (value) => {
   if (Array.isArray(value)) return value;
-  if (typeof value === 'string') return value.split(/[,;\n]+/);
+  if (typeof value === 'string') return value.split(SEPARATORS).map(item => item.trim()).filter(Boolean);
   return value ? [value] : [];
 };
 
-/** Médicaments (texte libre, tableau de noms ou d'objets) → éléments nommés. */
-export const toDrugList = (value) => toList(value).filter(item => getDrugName(item));
+/** « Metformine 850 mg, 2 par jour » : la suite est une posologie, pas un second médicament. */
+const POSOLOGY = /^(\d+(-\d+)+|[\d½/.,x× ]+(x|×|fois|par|le|la|au|dd|co|cp|caps?|comprim|g[eé]lule|goutte|bouff|inhal|sachet|patch|amp|inject|mg|g|ml|µg|mcg|ui|unit|matin|midi|soir|jour|dose|\/|$)|(le |au |a |à )?(matin|midi|soir|coucher|lever|repas|jeun)|avant|apr[eè]s|pendant|si (besoin|douleur|n[eé]cessaire)|une? |deux |demi)/i;
+
+const joinPosology = (items) => items.reduce((list, item) => {
+  if (typeof item === 'string' && list.length > 0 && typeof list.at(-1) === 'string' && POSOLOGY.test(item)) {
+    list[list.length - 1] += `, ${item}`;
+  } else {
+    list.push(item);
+  }
+  return list;
+}, []);
+
+/**
+ * `Patient.medicaments_actuels` contient soit un texte « a, b », soit le tableau
+ * JSON écrit par MedicationManager. Découpé sur ses virgules, ce tableau ne donne
+ * aucun nom de médicament lisible, et les traitements arrêtés y restent.
+ */
+const parseStoredDrugs = (value) => {
+  if (typeof value !== 'string' || !value.trim().startsWith('[')) return value;
+  try {
+    const parsed = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed : value;
+  } catch {
+    return value;
+  }
+};
+
+/** Médicaments (texte libre, JSON, tableau de noms ou d'objets) → éléments nommés, sans les traitements arrêtés. */
+export const toDrugList = (value) => joinPosology(toList(parseStoredDrugs(value)))
+  .filter(item => getDrugName(item) && !item?.archived);
 
 /** Allergies (texte libre, Allergy ou MedicalHistory) → { label, reaction, severity }. */
 export function toAllergyList(value) {
-  return toList(value).map(item => {
+  return toList(value).filter(item => !item?.deleted_at).map(item => {
     if (typeof item === 'string') return { label: item.trim() };
     if (!item || typeof item !== 'object') return { label: '' };
     const label = item.label || item.allergen || item.title || item.name || item.substance || '';
     return { label: String(label).trim(), reaction: item.reaction || '', severity: item.severity || '' };
   }).filter(a => {
     const text = normalizeText(a.label);
-    return text.length > 1 && !NO_ALLERGY.test(text);
+    return text.length > 1 && !isAbsence(text) && !NO_INFORMATION.test(text);
   });
+}
+
+/**
+ * Allergies d'un patient, toutes sources réunies : texte de la fiche, entité
+ * Allergy et antécédents de type allergie. Les éléments archivés, résolus ou
+ * inactifs sont écartés.
+ */
+export const mergeAllergies = ({ freeText, allergies = [], histories = [] }) => {
+  const known = new Map();
+  toAllergyList([
+    ...toAllergyList(freeText),
+    ...allergies.filter(a => !['INACTIVE', 'RESOLVED'].includes(a.status)),
+    ...histories.filter(h => h.type === 'allergie' && h.is_active !== false),
+  ]).forEach((allergy) => {
+    const key = normalizeText(allergy.label.replace(/\([^)]*\)/g, ' ')) || normalizeText(allergy.label);
+    const same = known.get(key);
+    // Citée deux fois : une seule ligne, sans perdre la réaction ni la gravité notées ailleurs.
+    known.set(key, same ? {
+      ...same,
+      label: same.label.length >= allergy.label.length ? same.label : allergy.label,
+      reaction: same.reaction || allergy.reaction,
+      severity: same.severity || allergy.severity,
+    } : allergy);
+  });
+  return [...known.values()];
+};
+
+/**
+ * Ce que l'écran peut dire des allergies d'un patient. Un champ vide ne vaut pas
+ * « aucune allergie » : seule une mention écrite par le médecin le permet.
+ *
+ * @param {object} source  `allergies` (liste de toAllergyList), `freeText` (Patient.allergies),
+ *                         `isLoading`, `dataUnavailable` (voir usePatientSafetyData)
+ * @returns {{status: 'known'|'none'|'unknown'|'loading'|'error', label: string}}
+ */
+export function describeAllergies({ allergies = [], freeText = '', isLoading = false, dataUnavailable = false }) {
+  const labels = new Map(allergies.map(a => [normalizeText(a.label), a.label]));
+  if (labels.size > 0) {
+    return { status: 'known', label: [...labels.values()].join(', ') + (dataUnavailable && !isLoading ? ' (liste incomplète : lecture impossible)' : '') };
+  }
+  if (isLoading) return { status: 'loading', label: 'Lecture des allergies…' };
+  if (dataUnavailable) return { status: 'error', label: "Les allergies n'ont pas pu être lues" };
+  if (toList(freeText).some((item) => typeof item === 'string' && isAbsence(normalizeText(item)))) {
+    return { status: 'none', label: 'Aucune allergie connue (noté au dossier)' };
+  }
+  return { status: 'unknown', label: 'Allergies non renseignées' };
 }
 
 /** Interactions connues entre les médicaments prescrits et le traitement en cours. */
@@ -544,6 +640,12 @@ export function isPrescriptionCurrent(prescription, now = new Date()) {
   const end = getTreatmentEnd(prescription);
   return !!end && end >= now;
 }
+
+/** Cure dont la fin est passée. Elle compte encore pour les interactions, plus comme traitement en cours. */
+export const isTreatmentOver = (prescription, now = new Date()) => {
+  const days = prescription?.is_recurring ? null : getDaysUntilTreatmentEnd(prescription, now);
+  return days !== null && days < 0;
+};
 
 /** Date affichable, ou `fallback` si elle est absente ou invalide. */
 export function formatDate(value, pattern = 'dd/MM/yyyy', fallback = '') {

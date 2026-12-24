@@ -6,7 +6,6 @@ import { Input } from '@/components/ui/input';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Shield, Copy, CheckCircle, Download, QrCode, Loader2, AlertTriangle } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
-import { recordAudit } from '@/lib/auditLog';
 import { toast } from 'sonner';
 
 /**
@@ -97,11 +96,6 @@ export default function TOTPEnrollment({ user, onComplete, requiresCurrentCode =
       }
 
       setBackupCodes(data.backup_codes || []);
-      await recordAudit({
-        action: 'MFA_ENROLL',
-        target_entity: 'MFADevice',
-        details: 'Enrôlement TOTP confirmé',
-      });
       setStep(3);
     } catch (err) {
       setError(err?.response?.data?.error || err.message || 'Vérification échouée');

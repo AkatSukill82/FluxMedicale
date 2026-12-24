@@ -13,6 +13,8 @@ import { Loader2, FileText, Download } from 'lucide-react';
 import { toast } from 'sonner';
 import { format, subMonths } from 'date-fns';
 import { jsPDF } from 'jspdf';
+import { uploadPrivateFile } from '@/lib/privateFiles';
+import { openPatientFile } from '../documents/fileAddress';
 
 export default function GenerateReportModal({ isOpen, onClose, plan, progressEntries = [] }) {
   const queryClient = useQueryClient();
@@ -125,11 +127,9 @@ export default function GenerateReportModal({ isOpen, onClose, plan, progressEnt
       const pdfBlob = doc.output('blob');
       const pdfFile = new File([pdfBlob], `rapport_suivi_${plan.id}_${Date.now()}.pdf`, { type: 'application/pdf' });
       
-      // Upload le PDF
-      const { file_url } = await base44.integrations.Core.UploadFile({ file: pdfFile });
-      
-      // Sauvegarder le rapport
-      const report = await base44.entities.FollowUpReport.create({
+      const file_uri = await uploadPrivateFile(pdfFile);
+
+      return base44.entities.FollowUpReport.create({
         plan_id: plan.id,
         patient_id: plan.patient_id,
         patient_name: plan.patient_name,
@@ -147,22 +147,26 @@ export default function GenerateReportModal({ isOpen, onClose, plan, progressEnt
           progress_percent: obj.progress_percent ?? 0
         })),
         medecin_email: currentUser.email,
-        pdf_url: file_url,
+        file_uri,
         sent_to_patient: false
       });
-
-      return { report, pdf_url: file_url };
     },
-    onSuccess: (data) => {
+    onSuccess: (report) => {
       queryClient.invalidateQueries({ queryKey: ['followUpReports'] });
-      toast.success('Rapport généré avec succès');
-      
-      // Ouvrir le PDF
-      window.open(data.pdf_url, '_blank', 'noopener');
+      // Ouvrir ici, après l'enregistrement, serait bloqué par le navigateur
+      toast.success('Rapport enregistré dans le dossier', {
+        duration: 10000,
+        action: {
+          label: 'Ouvrir',
+          onClick: () => openPatientFile(report, {
+            patientId: plan.patient_id, resourceType: 'FollowUpReport', resourceId: report.id, action: 'EXPORT'
+          })
+        }
+      });
       onClose();
     },
     onError: () => {
-      toast.error('Erreur lors de la génération');
+      toast.error("Le rapport n'a pas été enregistré. Réessayez.");
     }
   });
 

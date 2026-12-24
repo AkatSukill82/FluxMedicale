@@ -1,5 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
-import { sessionUser } from '../../shared/auth.ts';
+import { serverError, sessionUser } from '../../shared/auth.ts';
 
 /**
  * Recherche d'un patient par NISS, côté serveur.
@@ -121,7 +121,6 @@ export default async function (req: Request): Promise<Response> {
       truncated,
     });
   } catch (error) {
-    console.error('patientLookup error:', error);
-    return Response.json({ error: error.message }, { status: 500 });
+    return serverError('patientLookup', error);
   }
 }

@@ -6,19 +6,19 @@ import { Card, CardContent } from '@/components/ui/card';
 export const ROLES = {
   ADMIN: 'admin',      // Médecin chef / Administrateur — accès complet
   EDITOR: 'editor',    // Médecin / Collaborateur — accès clinique + édition
-  VIEWER: 'user'       // Secrétaire / Observateur — lecture seule + agenda
+  VIEWER: 'user'       // Secrétariat : ne voit pas les consultations
 };
 
 export const ROLE_LABELS = {
-  [ROLES.ADMIN]: 'Admin',
-  [ROLES.EDITOR]: 'Éditeur',
-  [ROLES.VIEWER]: 'Lecteur'
+  [ROLES.ADMIN]: 'Administrateur',
+  [ROLES.EDITOR]: 'Médecin',
+  [ROLES.VIEWER]: 'Secrétariat'
 };
 
 export const ROLE_DESCRIPTIONS = {
   [ROLES.ADMIN]: 'Accès complet : gestion utilisateurs, configuration, données cliniques et facturation',
   [ROLES.EDITOR]: 'Accès clinique : consultation, prescription, facturation, sans gestion utilisateurs/système',
-  [ROLES.VIEWER]: 'Lecture seule : consultation dossiers, agenda, pas de modification clinique'
+  [ROLES.VIEWER]: 'Secrétariat : agenda, fiches qu\'il encode, messagerie interne et stock. Ne voit pas les consultations'
 };
 
 export const ROLE_COLORS = {
@@ -101,7 +101,7 @@ const ROLE_PERMISSIONS = {
     PERMISSIONS.CREATE_APPOINTMENTS,
     PERMISSIONS.EDIT_APPOINTMENTS,
     PERMISSIONS.CANCEL_APPOINTMENTS,
-    // Lecture données médicales (sans édition)
+    // Ouvre les écrans ; les règles du serveur limitent ce qui s'y affiche
     PERMISSIONS.VIEW_MEDICAL_DATA,
     PERMISSIONS.VIEW_PRESCRIPTIONS,
     // Facturation lecture

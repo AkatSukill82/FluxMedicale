@@ -27,7 +27,9 @@ import { useI18n } from '../../i18n/i18nContext';
 import AIDocumentAnalyzer from '../../documents/AIDocumentAnalyzer';
 import PatientDocumentsManager from '../../documents/PatientDocumentsManager';
 import DocumentScanner from '../../documents/DocumentScanner';
+import { fileOf, openPatientFile } from '../../documents/fileAddress';
 import { usePermissions, PERMISSIONS } from '../../auth/RBACGuard';
+import { recordPatientAccess } from '@/lib/auditLog';
 
 const safeFormat = (value, pattern, options) => {
   const date = value ? new Date(value) : null;
@@ -266,18 +268,22 @@ export default function DocumentsTab({ patient }) {
                         onClick={() => {
                           setSelectedTemplate(doc);
                           setShowEditor(true);
+                          recordPatientAccess({ patientId: patient.id, action: 'VIEW', resourceType: 'Document', resourceId: doc.id });
                         }}
                       >
                         <Eye className="w-4 h-4 mr-2" />
                         {t('docs.view')}
                       </Button>
-                      {doc.file_ref_pdf && (
-                        <Button 
-                          variant="outline" 
-                          size="sm"
-                          onClick={() => window.open(doc.file_ref_pdf, '_blank', 'noopener')}
-                          aria-label="Télécharger le PDF"
-                          title="Télécharger le PDF"
+                      {(doc.file_uri || doc.file_ref_pdf) && (
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          onClick={() => openPatientFile(
+                            doc.file_uri ? doc : fileOf(doc.file_ref_pdf),
+                            { patientId: patient.id, resourceType: 'Document', resourceId: doc.id }
+                          )}
+                          aria-label="Ouvrir le PDF"
+                          title="Ouvrir le PDF"
                         >
                           <Download className="w-4 h-4" />
                         </Button>

@@ -3,7 +3,9 @@ import { base44 } from '@/api/base44Client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Calculator, Loader2, Download, FileSpreadsheet, History
 } from 'lucide-react';
@@ -14,14 +16,16 @@ import ExportHistoryList from '@/components/accounting/ExportHistoryList';
 import ExportPreview from '@/components/accounting/ExportPreview';
 import { getBalance, getCollected, isBillable } from '@/components/facturation/invoiceUtils';
 import { csvCell, downloadTextFile, inPeriod, plainField, selectExportable } from '@/components/facturation/exportUtils';
-import { logDataExport } from '@/components/security/AuditTrailService';
+import { fetchAll } from '@/components/gdpr/fetchAll';
+import { recordAudit } from '@/lib/auditLog';
+import { formatCents } from '@/lib/money';
 
 const EXPORT_FORMATS = [
-  { value: 'BOB', label: 'BOB Software', description: 'Format BOB 50/BOB Next', icon: '🅱️' },
-  { value: 'HORUS', label: 'Horus', description: 'Format Horus Comptabilité', icon: '🔵' },
-  { value: 'OCTOPUS', label: 'Octopus', description: 'Format Octopus Online', icon: '🐙' },
-  { value: 'WINBOOKS', label: 'WinBooks', description: 'Format WinBooks Classic/Connect', icon: '📗' },
-  { value: 'CSV_GENERIC', label: 'CSV Générique', description: 'Format CSV standard', icon: '📊' },
+  { value: 'BOB', label: 'BOB Software' },
+  { value: 'HORUS', label: 'Horus' },
+  { value: 'OCTOPUS', label: 'Octopus' },
+  { value: 'WINBOOKS', label: 'WinBooks' },
+  { value: 'CSV_GENERIC', label: 'CSV générique' },
 ];
 
 export default function ExportComptable() {
@@ -29,11 +33,16 @@ export default function ExportComptable() {
   const [periodStart, setPeriodStart] = useState(format(new Date(new Date().getFullYear(), new Date().getMonth(), 1), 'yyyy-MM-dd'));
   const [periodEnd, setPeriodEnd] = useState(format(new Date(), 'yyyy-MM-dd'));
   const [showPreview, setShowPreview] = useState(false);
+  const [withNames, setWithNames] = useState(false);
   const queryClient = useQueryClient();
 
   const { data: allInvoices, isLoading: loadingInvoices, isError } = useQuery({
     queryKey: ['invoices-export'],
-    queryFn: () => base44.entities.Invoice.list('-invoice_date', 5000),
+    queryFn: async () => {
+      const { records, complete } = await fetchAll('Invoice', {}, '-invoice_date');
+      if (!complete) throw new Error('Liste de factures incomplète');
+      return records;
+    },
   });
 
   const invoices = useMemo(
@@ -60,15 +69,20 @@ export default function ExportComptable() {
   const exportMutation = useMutation({
     mutationFn: async () => {
       const user = await base44.auth.me();
-      // Le fichier contient des noms de patients : il est généré et téléchargé
-      // localement, jamais déposé sur une URL publique.
-      const lines = generateExportData(invoices, exportType);
+      const logged = await recordAudit({
+        action: 'EXPORT_COMPTABLE',
+        target_entity: 'Invoice',
+        details: JSON.stringify({ format: exportType, du: periodStart, au: periodEnd, factures: invoices.length, noms: withNames }),
+      });
+      if (!logged) throw new Error('Le journal n\'a pas répondu. Aucun fichier n\'a été créé.');
+
+      // Le fichier est généré et téléchargé localement, jamais déposé en ligne.
+      const lines = generateExportData(invoices, exportType, withNames);
       downloadTextFile(
         lines.join('\r\n'),
         `export_${exportType}_${periodStart}_${periodEnd}.csv`,
         'text/csv;charset=utf-8'
       );
-      await logDataExport('GLOBAL', exportType, ['invoices']);
 
       await base44.entities.AccountingExportLog.create({
         export_type: exportType,
@@ -129,10 +143,7 @@ export default function ExportComptable() {
                 <SelectContent>
                   {EXPORT_FORMATS.map(f => (
                     <SelectItem key={f.value} value={f.value}>
-                      <span className="flex items-center gap-2">
-                        <span>{f.icon}</span>
-                        <span>{f.label}</span>
-                      </span>
+                      {f.label}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -147,19 +158,19 @@ export default function ExportComptable() {
               <p className="text-xs text-muted-foreground">Factures</p>
             </CardContent></Card>
             <Card className="bg-muted/50"><CardContent className="p-3 text-center">
-              <p className="text-lg font-bold">{(summary.totalHT / 100).toFixed(2)}€</p>
+              <p className="text-lg font-bold">{formatCents(summary.totalHT)}</p>
               <p className="text-xs text-muted-foreground">Total HT</p>
             </CardContent></Card>
             <Card className="bg-muted/50"><CardContent className="p-3 text-center">
-              <p className="text-lg font-bold">{(summary.totalTVA / 100).toFixed(2)}€</p>
+              <p className="text-lg font-bold">{formatCents(summary.totalTVA)}</p>
               <p className="text-xs text-muted-foreground">TVA</p>
             </CardContent></Card>
             <Card className="bg-green-50"><CardContent className="p-3 text-center">
-              <p className="text-lg font-bold text-green-600">{(summary.totalPaid / 100).toFixed(2)}€</p>
+              <p className="text-lg font-bold text-green-600">{formatCents(summary.totalPaid)}</p>
               <p className="text-xs text-muted-foreground">Payé</p>
             </CardContent></Card>
             <Card className={summary.totalDue > 0 ? 'bg-red-50' : 'bg-muted/50'}><CardContent className="p-3 text-center">
-              <p className={`text-lg font-bold ${summary.totalDue > 0 ? 'text-red-600' : ''}`}>{(summary.totalDue / 100).toFixed(2)}€</p>
+              <p className={`text-lg font-bold ${summary.totalDue > 0 ? 'text-red-600' : ''}`}>{formatCents(summary.totalDue)}</p>
               <p className="text-xs text-muted-foreground">Restant dû</p>
             </CardContent></Card>
           </div>
@@ -171,7 +182,20 @@ export default function ExportComptable() {
             <p className="mb-4 text-sm text-muted-foreground">Aucune facture à exporter sur cette période.</p>
           )}
 
-          <div className="flex gap-3">
+          <div className="mb-6 space-y-3 rounded-2xl bg-muted p-4">
+            <p className="text-sm">
+              Le fichier contient le numéro de facture, la date et les montants, sans numéro national ni prestation.
+            </p>
+            <Label htmlFor="accounting-names" className="flex min-h-11 cursor-pointer items-center gap-3">
+              <Checkbox id="accounting-names" checked={withNames} onCheckedChange={(c) => setWithNames(c === true)} />
+              Ajouter le nom des patients
+            </Label>
+            <p className="text-sm text-muted-foreground">
+              Le nom révèle que la personne est soignée ici. Ajoutez-le seulement si votre comptable en a besoin.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap gap-3">
             <Button
               variant="outline"
               onClick={() => setShowPreview(true)}
@@ -193,7 +217,7 @@ export default function ExportComptable() {
 
       {/* Export Preview */}
       {showPreview && (
-        <ExportPreview invoices={invoices} exportType={exportType} onClose={() => setShowPreview(false)} />
+        <ExportPreview invoices={invoices} exportType={exportType} withNames={withNames} onClose={() => setShowPreview(false)} />
       )}
 
       {/* Export History */}
@@ -208,13 +232,13 @@ export default function ExportComptable() {
   );
 }
 
-function generateExportData(invoices, exportType) {
+function generateExportData(invoices, exportType, withNames) {
   const headers = {
     BOB: 'Journal;Date;Numéro;Compte;Libellé;Montant;DC;TVA',
     HORUS: 'DATE;JOURNAL;PIECE;COMPTE;LIBELLE;DEBIT;CREDIT;TVA_CODE',
     OCTOPUS: 'BookingYear;BookingPeriod;Journal;DocNumber;DocDate;AccountNumber;Description;Amount;VATCode',
     WINBOOKS: 'DBK_CODE;DBK_TYPE;FIS_YEAR;FIS_PERIOD;DOC_NUMBER;DOC_DATE;ACCOUNT;DESCRIPTION;AMOUNT_EUR;VAT_CODE',
-    CSV_GENERIC: 'Date;Numéro Facture;Patient;Description;Montant HT;TVA;Montant TTC;Payé;Statut',
+    CSV_GENERIC: `Date;Numéro Facture;${withNames ? 'Patient;' : ''}Montant HT;TVA;Montant TTC;Payé;Mode de paiement;Statut`,
   };
 
   const lines = [headers[exportType] || headers.CSV_GENERIC];
@@ -223,7 +247,7 @@ function generateExportData(invoices, exportType) {
     const date = inv.invoice_date?.slice(0, 10) || '';
     const [year = '', period = ''] = date.split('-');
     const num = plainField(inv.invoice_number || inv.id);
-    const name = plainField(inv.patient_name);
+    const label = withNames ? plainField(`Honoraires ${inv.patient_name || ''}`) : 'Honoraires';
     const vatCents = inv.vat_amount || 0;
     const netCents = (inv.total_amount || 0) - vatCents;
     const ttc = ((inv.total_amount || 0) / 100).toFixed(2);
@@ -232,22 +256,22 @@ function generateExportData(invoices, exportType) {
 
     switch (exportType) {
       case 'BOB':
-        lines.push(`VEN;${date};${num};700000;Honoraires ${name};${ttc};C;${vatRate}`);
+        lines.push(`VEN;${date};${num};700000;${label};${ttc};C;${vatRate}`);
         break;
       case 'HORUS':
-        lines.push(`${date};VEN;${num};700000;Honoraires ${name};0;${ttc};${vatRate}`);
+        lines.push(`${date};VEN;${num};700000;${label};0;${ttc};${vatRate}`);
         break;
       case 'OCTOPUS':
-        lines.push(`${year};${period};VEN;${num};${date};700000;Honoraires ${name};${ttc};${vatRate}`);
+        lines.push(`${year};${period};VEN;${num};${date};700000;${label};${ttc};${vatRate}`);
         break;
       case 'WINBOOKS':
-        lines.push(`VEN;0;${year};${period};${num};${date};700000;Honoraires ${name};${ttc};${vatRate}`);
+        lines.push(`VEN;0;${year};${period};${num};${date};700000;${label};${ttc};${vatRate}`);
         break;
       default:
         lines.push([
-          date, num, inv.patient_name, 'Prestations médicales',
+          date, num, ...(withNames ? [inv.patient_name] : []),
           (netCents / 100).toFixed(2), (vatCents / 100).toFixed(2), ttc,
-          (getCollected(inv) / 100).toFixed(2), inv.status
+          (getCollected(inv) / 100).toFixed(2), inv.payment_method, inv.status
         ].map(csvCell).join(';'));
     }
   });

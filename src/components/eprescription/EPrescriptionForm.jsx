@@ -180,7 +180,7 @@ function EPrescriptionFormDialog({ isOpen, onClose, prescription, user }) {
 
   const saveMutation = useMutation({
     mutationFn: async (data) => {
-      const payload = { ...toPayload(data, user), statut: "brouillon" };
+      const payload = { ...toPayload(data, user), dossier_medecin: selectedPatient?.created_by, statut: "brouillon" };
 
       if (prescription?.id) {
         return base44.entities.EPrescription.update(prescription.id, payload);
@@ -203,7 +203,7 @@ function EPrescriptionFormDialog({ isOpen, onClose, prescription, user }) {
     mutationFn: async (data) => {
       setRecipEError(null);
       
-      const content = toPayload(data, user);
+      const content = { ...toPayload(data, user), dossier_medecin: selectedPatient?.created_by };
 
       // Appel au service Recip-e
       const recipEResult = await RecipEService.createPrescription(content, user.numero_inami);

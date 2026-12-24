@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from './AuthContext';
 import { base44 } from '@/api/base44Client';
+import { frameContext } from '@/lib/app-params';
 import { pagesConfig } from '@/pages.config';
 
 export default function NavigationTracker() {
@@ -10,12 +11,15 @@ export default function NavigationTracker() {
     const { Pages, mainPage } = pagesConfig;
     const mainPageKey = mainPage ?? Object.keys(Pages)[0];
 
-    // Post navigation changes to parent window
+    // L'éditeur Base44 suit la page affichée. L'adresse peut contenir
+    // l'identifiant d'un patient : elle n'est transmise à personne d'autre, et
+    // sans ses paramètres.
     useEffect(() => {
-        window.parent?.postMessage({
+        if (frameContext !== 'editeur') return;
+        window.parent.postMessage({
             type: "app_changed_url",
-            url: window.location.href
-        }, '*');
+            url: window.location.origin + location.pathname
+        }, window.location.ancestorOrigins?.[0] || new URL(document.referrer).origin);
     }, [location]);
 
     // Log user activity when navigating to a page

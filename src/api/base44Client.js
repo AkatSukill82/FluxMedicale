@@ -3,11 +3,15 @@ import { appParams } from '@/lib/app-params';
 
 const { appId, serverUrl, token, functionsVersion } = appParams;
 
-//Create a client with authentication required
 export const base44 = createClient({
   appId,
   serverUrl,
   token,
   functionsVersion,
-  requiresAuth: true
+  // La redirection vers la connexion est décidée par AuthContext : le SDK, lui,
+  // l'imposait aussi aux visiteurs du site public et y joignait l'adresse
+  // complète de la page, identifiant du patient compris.
+  requiresAuth: false,
+  // Pas de mesure d'audience dans un dossier médical.
+  analytics: { enabled: false },
 });

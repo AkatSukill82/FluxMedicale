@@ -4,36 +4,39 @@ import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { AlertTriangle, AlertCircle, Info, XCircle, Stethoscope, Brain } from 'lucide-react';
-import { base44 } from '@/api/base44Client';
 import { toast } from 'sonner';
+import { AiContentNotice } from '@/components/ai/AiGate';
+import { AiDisabledError, askAi } from '@/lib/ai';
+import { useCabinetFeatures } from '@/lib/cabinetFeatures';
+import { LimitedListNotice } from '../clinical/DrugInteractionChecker';
 import RealTimeInteractionAlert from '../prescriptions/RealTimeInteractionAlert';
 import { usePatientSafetyData } from '../prescriptions/usePatientSafetyData';
-import { getDrugName, normalizeText } from '../prescriptions/drugSafety';
+import { checkPrescriptionSafety, getDrugName, normalizeText } from '../prescriptions/drugSafety';
 
 const SEVERITY_CONFIG = {
   CONTRAINDICATED: {
     icon: XCircle,
     color: 'bg-red-100 border-red-500 text-red-900',
     badgeColor: 'bg-red-500 text-white',
-    label: 'CONTRE-INDIQUÉ'
+    label: 'Contre-indiqué'
   },
   MAJOR: {
     icon: AlertTriangle,
     color: 'bg-orange-100 border-orange-500 text-orange-900',
     badgeColor: 'bg-orange-500 text-white',
-    label: 'MAJEURE'
+    label: 'Majeure'
   },
   MODERATE: {
     icon: AlertCircle,
     color: 'bg-yellow-100 border-yellow-500 text-yellow-900',
     badgeColor: 'bg-yellow-500 text-white',
-    label: 'MODÉRÉE'
+    label: 'Modérée'
   },
   MINOR: {
     icon: Info,
     color: 'bg-blue-100 border-blue-500 text-blue-900',
     badgeColor: 'bg-blue-500 text-white',
-    label: 'MINEURE'
+    label: 'Mineure'
   }
 };
 
@@ -57,9 +60,16 @@ const matchesDrug = (drugName, target) => {
 export default function InteractionChecker({ selectedMedications, patientId, patient }) {
   const [aiResult, setAiResult] = useState(null);
   const [loadingAI, setLoadingAI] = useState(false);
+  const { features } = useCabinetFeatures();
 
   const { allergies, currentMeds, isError, isLoading, dataUnavailable } =
     usePatientSafetyData(patient || (patientId ? { id: patientId } : null));
+
+  // Contrôle fait et sans résultat : RealTimeInteractionAlert l'annoncerait en vert.
+  const nothingFound = useMemo(() => {
+    const safety = checkPrescriptionSafety({ prescribed: selectedMedications, current: currentMeds, allergies });
+    return [safety.interactions, safety.allergyAlerts, safety.duplicates, safety.unknownDrugs].every(list => list.length === 0);
+  }, [selectedMedications, currentMeds, allergies]);
 
   // L'analyse IA ne vaut que pour la liste de médicaments qui lui a été soumise
   const selectionKey = selectedMedications.map(m => `${getDrugName(m)}|${m.dosage_prescribed || m.posology || m.frequency || ''}`).join('\n');
@@ -118,10 +128,10 @@ NOUVEAUX MÉDICAMENTS:
 ${medicationList}
 
 MÉDICAMENTS ACTUELS DU PATIENT:
-${currentMedsList || 'Aucun renseigné'}
+${currentMedsList || 'Non renseignés dans le dossier'}
 
-ALLERGIES CONNUES:
-${allergiesList || 'Aucune renseignée'}
+ALLERGIES:
+${allergiesList || 'Non renseignées dans le dossier (ne pas en conclure qu\'il n\'y en a pas)'}
 
 Fournissez une analyse complète incluant:
 1. Interactions médicamenteuses potentielles (même non répertoriées dans la base)
@@ -132,9 +142,11 @@ Fournissez une analyse complète incluant:
 
 Soyez précis et basé sur les guidelines médicales belges.`;
 
-      const response = await base44.integrations.Core.InvokeLLM({
+      const response = await askAi({
+        purpose: 'analyse de prescription',
         prompt,
-        response_json_schema: {
+        patient,
+        schema: {
           type: "object",
           properties: {
             risk_level: { type: "string", enum: ["LOW", "MODERATE", "HIGH", "CRITICAL"] },
@@ -165,7 +177,7 @@ Soyez précis et basé sur les guidelines médicales belges.`;
       setAiResult({ key: selectionKey, data: response });
       toast.success('Analyse IA terminée');
     } catch (error) {
-      toast.error('Erreur lors de l\'analyse IA');
+      toast.error(error instanceof AiDisabledError ? error.message : "L'analyse IA a échoué");
       console.error(error);
     } finally {
       setLoadingAI(false);
@@ -186,26 +198,23 @@ Soyez précis et basé sur les guidelines médicales belges.`;
 
   return (
     <div className="space-y-4">
-      <RealTimeInteractionAlert
-        prescribedDrugs={selectedMedications}
-        patientCurrentMeds={currentMeds}
-        patientAllergies={allergies}
-        isLoading={isLoading}
-        isError={isError}
-      />
+      {nothingFound && !isLoading && !isError ? <LimitedListNotice /> : (
+        <RealTimeInteractionAlert
+          prescribedDrugs={selectedMedications}
+          patientCurrentMeds={currentMeds}
+          patientAllergies={allergies}
+          isLoading={isLoading}
+          isError={isError}
+        />
+      )}
 
-      <div className="flex justify-end">
-        <Button
-          type="button"
-          onClick={analyzeWithAI}
-          disabled={loadingAI}
-          size="sm"
-          variant="outline"
-        >
-          <Brain className="w-4 h-4 mr-2" />
-          {loadingAI ? 'Analyse...' : 'Analyse IA approfondie'}
-        </Button>
-      </div>
+      {features.ai_text_enabled && (
+        <div className="flex justify-end">
+          <Button type="button" onClick={analyzeWithAI} disabled={loadingAI} variant="outline">
+            <Brain /> {loadingAI ? 'Analyse en cours…' : "Demander l'avis d'une IA"}
+          </Button>
+        </div>
+      )}
 
       {interactions.length > 0 && (
       <Card className={`p-4 border-2 ${hasCriticalInteractions ? 'border-red-300 bg-red-50' : 'border-amber-300 bg-amber-50'}`}>
@@ -263,10 +272,10 @@ Soyez précis et basé sur les guidelines médicales belges.`;
         <Card className="p-4 border-2 border-purple-300 bg-purple-50">
           <h3 className="font-bold text-lg mb-3 flex items-center gap-2 text-purple-900">
             <Brain className="w-5 h-5" />
-            Analyse pharmacologique IA
+            Analyse proposée par une IA
           </h3>
-          <p className="text-xs text-purple-800 mb-3">Contenu généré par une IA : à vérifier avant toute décision.</p>
-          
+          <div className="mb-3"><AiContentNotice /></div>
+
           <div className="space-y-3">
             <div className={`p-3 rounded-lg ${
               aiAnalysis.risk_level === 'CRITICAL' ? 'bg-red-100 border-2 border-red-300' :
@@ -285,8 +294,8 @@ Soyez précis et basé sur les guidelines médicales belges.`;
                   {aiAnalysis.interactions.map((int, idx) => (
                     <div key={idx} className="p-2 bg-white rounded border text-sm">
                       <p className="font-semibold">{int.drugs}</p>
-                      <p className="text-xs text-slate-600 mt-1">Risque: {int.risk}</p>
-                      <p className="text-xs mt-1">{int.explanation}</p>
+                      <p className="text-slate-600 mt-1">Risque : {int.risk}</p>
+                      <p className="mt-1">{int.explanation}</p>
                     </div>
                   ))}
                 </div>

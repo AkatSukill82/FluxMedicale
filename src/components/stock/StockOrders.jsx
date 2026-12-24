@@ -29,6 +29,7 @@ import { formatDateSafe, generateInvoiceNumber } from '@/components/facturation/
 import {
   applyMovement, getMinQuantity, getQuantity, getSuggestedOrder, invalidateStock, todayStr
 } from './stockUtils';
+import { formatEuros } from '@/lib/money';
 
 const STATUS_CONFIG = {
   brouillon: { label: 'Brouillon', color: 'bg-slate-100 text-slate-800' },
@@ -425,7 +426,7 @@ function CreateOrderModal({ isOpen, onClose, stocks, initialItems = [] }) {
                         />
                       </TableCell>
                       <TableCell className="font-medium">
-                        {getOrderTotal([item]).toFixed(2)}€
+                        {formatEuros(getOrderTotal([item]))}
                       </TableCell>
                       <TableCell>
                         <Button
@@ -444,7 +445,7 @@ function CreateOrderModal({ isOpen, onClose, stocks, initialItems = [] }) {
               </Table>
               <div className="p-3 bg-slate-50 border-t flex justify-between">
                 <span className="font-medium">Total</span>
-                <span className="font-bold">{total.toFixed(2)}€</span>
+                <span className="font-bold">{formatEuros(total)}</span>
               </div>
             </div>
           )}

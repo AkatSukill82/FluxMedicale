@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { base44 } from '@/api/base44Client';
 import { isSimulated } from '@/lib/integrationStatus';
+import { uploadPrivateFile } from '@/lib/privateFiles';
 import { getPatientFullName, getPatientNISS } from '@/components/prescriptions/prescriptionService';
 import { formatDate, normalizeText } from '@/components/prescriptions/drugSafety';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -129,8 +130,8 @@ export default function ChapterIVRequestForm({
       // Upload files if any
       let uploadedAttachments = [];
       for (const file of formData.attachmentFiles) {
-        const { file_url } = await base44.integrations.Core.UploadFile({ file });
-        uploadedAttachments.push({ name: file.name, url: file_url, type: file.type });
+        // `url` porte l'identifiant privé du fichier : le schéma n'a pas d'autre champ
+        uploadedAttachments.push({ name: file.name, url: await uploadPrivateFile(file), type: file.type });
       }
 
       // Créer la demande ChapterIVRequest

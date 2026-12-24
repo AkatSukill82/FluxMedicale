@@ -53,40 +53,71 @@
     "unread_count": {
       "type": "object",
       "description": "Compteur de messages non lus par utilisateur"
+    },
+    "lectures": {
+      "type": "array",
+      "description": "Dernier message lu par chaque participant",
+      "items": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string"
+          }
+        }
+      }
     }
   },
   "required": [
     "participants"
   ],
   "rls": {
+    "create": {
+      "data.participants": {
+        "$in": [
+          "{{user.email}}"
+        ]
+      }
+    },
     "read": {
       "$or": [
         {
-          "user_condition": {
-            "role": "admin"
-          }
+          "created_by_id": "{{user.id}}"
         },
-        {
-          "user_condition": {
-            "role": "editor"
-          }
-        },
-        {
-          "user_condition": {
-            "role": "user"
-          }
-        }
-      ]
-    },
-    "write": {
-      "$or": [
         {
           "created_by": "{{user.email}}"
         },
         {
-          "user_condition": {
-            "role": "admin"
+          "data.participants": "{{user.email}}"
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "created_by": "{{user.email}}"
+        },
+        {
+          "data.participants": {
+            "$in": [
+              "{{user.email}}"
+            ]
           }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "created_by": "{{user.email}}"
         }
       ]
     }

@@ -53,6 +53,7 @@ import CabinetManager from '@/components/cabinet/CabinetManager';
 import ImportPanel from '@/components/import/ImportPanel';
 import LiaisonPanel from '@/components/liaison/LiaisonPanel';
 import ReferentialImportPanel from '@/components/referential/ReferentialImportPanel';
+import ExternalServicesPanel from '@/components/gdpr/ExternalServicesPanel';
 import { validateEmail } from '@/components/utils/validators';
 import StatStrip from '../components/StatStrip';
 
@@ -200,6 +201,7 @@ export default function Utilisateurs() {
           <TabsTrigger value="import">Import patients</TabsTrigger>
           <TabsTrigger value="liaison">Liaison méd./secr.</TabsTrigger>
           <TabsTrigger value="referentiel">Référentiel SAM</TabsTrigger>
+          <TabsTrigger value="services">Services externes</TabsTrigger>
         </TabsList>
 
         <TabsContent value="main">
@@ -207,8 +209,8 @@ export default function Utilisateurs() {
       {/* En-tête */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
-          <h1 className="text-2xl font-semibold">Utilisateurs</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Gérez les accès : Admin, Éditeur et Lecteur</p>
+          <h1 className="text-2xl font-extrabold leading-tight md:text-3xl">Utilisateurs</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Un compte par personne : administrateur, médecin ou secrétariat</p>
         </div>
         <Button 
           className="bg-blue-600 hover:bg-blue-700"
@@ -238,8 +240,8 @@ export default function Utilisateurs() {
       <StatStrip
         items={[
           { label: 'Administrateurs', value: users.filter(u => u.role === 'admin').length },
-          { label: 'Éditeurs', value: users.filter(u => u.role === 'editor').length },
-          { label: 'Lecteurs', value: users.filter(u => u.role === 'user').length },
+          { label: 'Médecins', value: users.filter(u => u.role === 'editor').length },
+          { label: 'Secrétariat', value: users.filter(u => u.role === 'user').length },
           { label: 'Total', value: users.length },
         ]}
       />
@@ -346,16 +348,14 @@ export default function Utilisateurs() {
         </CardContent>
       </Card>
 
-      {/* Note de conformité */}
       <Card className="bg-blue-50 border-blue-200">
         <CardContent className="p-4">
           <div className="flex items-start gap-3">
             <Shield className="w-5 h-5 text-blue-600 mt-0.5" />
             <div>
-              <h4 className="font-semibold text-blue-900 mb-1">Conformité RGPD & Législation Belge</h4>
+              <h4 className="font-semibold text-blue-900 mb-1">Journal et stockage</h4>
               <p className="text-sm text-blue-700">
-                Tous les accès sont tracés et auditables. Les données sont chiffrées en transit et au repos.
-                Les utilisateurs n'ont accès qu'aux données nécessaires à leur fonction (principe du moindre privilège).
+                Certaines actions sont enregistrées dans le journal. Le chiffrement du stockage est à confirmer auprès de l'hébergeur.
               </p>
             </div>
           </div>
@@ -392,19 +392,19 @@ export default function Utilisateurs() {
                   <SelectItem value="admin">
                     <div className="flex items-center gap-2">
                       <Crown className="w-4 h-4 text-red-600" />
-                      Admin — Accès complet
+                      Administrateur : tous les accès
                     </div>
                   </SelectItem>
                   <SelectItem value="editor">
                     <div className="flex items-center gap-2">
                       <Pencil className="w-4 h-4 text-blue-600" />
-                      Éditeur — Accès clinique
+                      Médecin : consultations, ordonnances, factures
                     </div>
                   </SelectItem>
                   <SelectItem value="user">
                     <div className="flex items-center gap-2">
                       <Eye className="w-4 h-4 text-green-600" />
-                      Lecteur — Lecture seule
+                      Secrétariat : agenda et messagerie
                     </div>
                   </SelectItem>
                 </SelectContent>
@@ -456,13 +456,13 @@ export default function Utilisateurs() {
                   <SelectItem value="editor">
                     <div className="flex items-center gap-2">
                       <Pencil className="w-4 h-4 text-blue-600" />
-                      Éditeur
+                      Médecin
                     </div>
                   </SelectItem>
                   <SelectItem value="user">
                     <div className="flex items-center gap-2">
                       <Eye className="w-4 h-4 text-green-600" />
-                      Lecteur
+                      Secrétariat
                     </div>
                   </SelectItem>
                 </SelectContent>
@@ -503,7 +503,7 @@ export default function Utilisateurs() {
             <AlertDialogDescription>
               Un compte ne peut pas être désactivé depuis l'application. Pour retirer l'accès de{' '}
               {selectedUser?.full_name || selectedUser?.email}, supprimez l'utilisateur dans les paramètres
-              Base44 du projet. En attendant, vous pouvez réduire ses droits au rôle Lecteur.
+              Base44 du projet. En attendant, vous pouvez réduire ses droits au rôle Secrétariat.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -528,6 +528,10 @@ export default function Utilisateurs() {
 
         <TabsContent value="referentiel">
           <ReferentialImportPanel />
+        </TabsContent>
+
+        <TabsContent value="services">
+          <ExternalServicesPanel />
         </TabsContent>
       </Tabs>
         </div>

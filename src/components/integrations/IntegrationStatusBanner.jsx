@@ -48,7 +48,7 @@ export default function IntegrationStatusBanner({ service, compact = false }) {
         : <CheckCircle2 className="w-4 h-4 text-amber-600" />}
       <AlertDescription className={simulated ? 'text-orange-900' : 'text-amber-900'}>
         <strong>
-          {integration.label} — {simulated ? 'non connecté' : 'connecté avec repli'}
+          {integration.label.replace(' — ', ', ')} : {simulated ? 'non connecté' : 'connecté avec repli'}
         </strong>
         <span className="block mt-1">{integration.impact}</span>
       </AlertDescription>

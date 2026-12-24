@@ -12,29 +12,31 @@ const hasAddress = (patient) =>
 /**
  * Ouvre le dossier correspondant à une carte lue, ou le crée.
  *
+ * Chaque étape est journalisée, sans numéro national. L'adresse n'est gardée que si
+ * le dossier n'en a pas ; la photo n'est jamais lue.
+ *
+ * @param {object} card    identité lue sur la carte
+ * @param {string} source  « Web eID » ou « fichier .eid », pour le journal
  * @returns {Promise<{status: 'MATCH'|'CREATED'|'DUPLICATES', patient?: object, addressAdded?: boolean}>}
  * @throws {Error} message affichable si la carte ou la recherche ne permet pas de conclure
  */
-export async function openPatientFromCard(card) {
+export async function openPatientFromCard(card, source) {
   const niss = nissValidator.normalize(card.nationalNumber);
   const validation = nissValidator.validate(niss);
   if (!validation.isValid) throw new Error(`Carte lue, mais ${validation.error.charAt(0).toLowerCase()}${validation.error.slice(1)}`);
 
-  const user = await base44.auth.me();
-  const audit = (action, details, targetId) => recordAudit({
-    user_email: user.email,
+  const audit = (action, details, patientId) => recordAudit({
     action,
     target_entity: 'Patient',
-    ...(targetId && { target_id: targetId }),
+    ...(patientId && { target_id: patientId, patient_id: patientId }),
     details,
-    timestamp: new Date().toISOString(),
-  }).catch(console.error);
-  await audit('EID_READ_SUCCESS', `Carte eID lue : NISS ${nissValidator.format(niss, true)}`);
+  });
+  await audit('EID_READ_SUCCESS', `Carte eID lue avec l'accord du patient (${source})`);
 
   const { matches, truncated } = await findPatientsByNiss(niss);
 
   if (matches.length > 1) {
-    await audit('EID_DUPLICATES_DETECTED', `${matches.length} dossiers portent le NISS ${nissValidator.format(niss, true)}`);
+    await audit('EID_DUPLICATES_DETECTED', `${matches.length} dossiers portent le même numéro national`);
     return { status: 'DUPLICATES', patients: matches, eidData: card, niss };
   }
 

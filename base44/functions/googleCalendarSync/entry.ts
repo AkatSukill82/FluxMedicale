@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
-import { sessionUser } from '../../shared/auth.ts';
+import { forbidden, isDoctor, serverError, sessionUser } from '../../shared/auth.ts';
+import { featureEnabled } from '../../shared/features.ts';
 import { localDateTime, timeToMinutes, TIME_ZONE } from '../../shared/brussels.ts';
 
 const API = 'https://www.googleapis.com/calendar/v3';
@@ -31,27 +32,37 @@ async function google(token: string, path: string, init: RequestInit = {}) {
 const eventsPath = (calendarId: string, eventId?: string) =>
   `/calendars/${encodeURIComponent(calendarId)}/events${eventId ? `/${encodeURIComponent(eventId)}` : ''}`;
 
+const EVENT_NOTE = 'Détails dans FluxMed.';
+
+/**
+ * L'événement a-t-il été créé par FluxMed pour ce rendez-vous ? L'identifiant vient du
+ * rendez-vous, que l'appelant peut modifier : sans ce contrôle, il pourrait remplacer
+ * n'importe quel événement de l'agenda commun.
+ */
+const isOwnEvent = (event: Record<string, any> | null, appointmentId: string) => {
+  const mark = event?.extendedProperties?.private?.fluxmed_rdv;
+  // Les événements créés avant la marque se reconnaissent à leur note ou à leur ancien titre.
+  return mark ? mark === appointmentId
+    : event?.description === EVENT_NOTE || /^RDV: /.test(event?.summary || '');
+};
+
 /**
  * Événement d'un rendez-vous.
  *
- * Le motif est une donnée de santé : il reste dans FluxMed et n'est pas transmis
- * à Google, comme pour la réservation en ligne.
+ * Google n'a pas à savoir qui consulte ni pourquoi : le créneau part sans nom,
+ * sans motif et sans type de consultation.
  */
-function appointmentEvent(appointment: Record<string, any>, patient?: Record<string, any>) {
-  const name = patient?.name?.[0];
-  const patientName = [...(name?.given || []), name?.family].filter(Boolean).join(' ')
-    || [appointment.patient_prenom, appointment.patient_nom].filter(Boolean).join(' ')
-    || 'Patient';
-
+function appointmentEvent(appointment: Record<string, any>) {
   const day = String(appointment.date).slice(0, 10);
   const start = timeToMinutes(appointment.heure_debut);
   let end = timeToMinutes(appointment.heure_fin);
   if (Number.isNaN(end) || end <= start) end = start + (Number(appointment.duree_estimee) || 30);
 
   return {
-    summary: `RDV: ${patientName} - ${appointment.type_consultation || 'Consultation'}`,
-    description: `Type: ${appointment.type_consultation || 'Consultation'}\n`
-      + `Statut: ${appointment.statut || 'Planifié'}\nDétails dans FluxMed.`,
+    summary: 'Rendez-vous',
+    description: EVENT_NOTE,
+    visibility: 'private',
+    extendedProperties: { private: { fluxmed_rdv: appointment.id } },
     // Heure locale + fuseau : le serveur est en UTC, convertir ici décalerait
     // le rendez-vous d'une ou deux heures.
     start: { dateTime: localDateTime(day, start), timeZone: TIME_ZONE },
@@ -74,8 +85,18 @@ export default async function (req: Request): Promise<Response> {
       return Response.json({ error: 'Non autorisé' }, { status: 401 });
     }
 
-    const { action, data = {} } = await req.json().catch(() => ({}));
-    const { calendarId = 'primary', eventId, event } = data || {};
+    if (!isDoctor(user)) return forbidden();
+    if (!await featureEnabled(base44, 'google_calendar_enabled')) {
+      return Response.json(
+        { error: 'La synchronisation avec Google Agenda est désactivée pour ce cabinet', disabled: true },
+        { status: 409 },
+      );
+    }
+
+    // Aucun agenda, événement ou contenu n'est repris de la requête : le compte
+    // Google est commun au cabinet, un appelant pourrait sinon y lire ou écrire
+    // n'importe quoi.
+    const { action, data } = await req.json().catch(() => ({}));
 
     const token = await base44.asServiceRole.connectors.getAccessToken('googlecalendar');
     if (!token) {
@@ -83,64 +104,51 @@ export default async function (req: Request): Promise<Response> {
     }
 
     switch (action) {
-      case 'list_calendars': {
-        const calendars = await google(token, '/users/me/calendarList');
-        return Response.json({ calendars: calendars?.items || [] });
-      }
+      case 'status':
+        return Response.json({ connected: true });
 
       case 'list_events': {
         const params = new URLSearchParams({
-          timeMin: data.timeMin || new Date().toISOString(),
-          timeMax: data.timeMax || new Date(Date.now() + 30 * 86_400_000).toISOString(),
+          timeMin: new Date().toISOString(),
+          timeMax: new Date(Date.now() + 30 * 86_400_000).toISOString(),
           singleEvents: 'true',
           orderBy: 'startTime',
         });
-        const events = await google(token, `${eventsPath(calendarId)}?${params}`);
-        return Response.json({ events: events?.items || [] });
-      }
-
-      case 'create_event': {
-        if (!event) return Response.json({ error: 'Événement requis' }, { status: 400 });
-        const created = await google(token, eventsPath(calendarId), {
-          method: 'POST', body: JSON.stringify(event),
+        const events = await google(token, `${eventsPath('primary')}?${params}`);
+        // Les intitulés appartiennent au titulaire du compte Google.
+        return Response.json({
+          events: (events?.items || []).map((e: Record<string, any>) => ({
+            id: e.id,
+            start: e.start,
+            end: e.end,
+            summary: user.role === 'admin' ? e.summary : 'Occupé',
+          })),
         });
-        return Response.json({ event: created });
-      }
-
-      case 'update_event': {
-        if (!eventId || !event) return Response.json({ error: 'Événement requis' }, { status: 400 });
-        const updated = await google(token, eventsPath(calendarId, eventId), {
-          method: 'PUT', body: JSON.stringify(event),
-        });
-        return Response.json({ event: updated });
-      }
-
-      case 'delete_event': {
-        if (!eventId) return Response.json({ error: 'Événement requis' }, { status: 400 });
-        try {
-          await google(token, eventsPath(calendarId, eventId), { method: 'DELETE' });
-        } catch (error) {
-          // Déjà supprimé côté Google : le résultat voulu est atteint.
-          if (!(error instanceof GoogleError) || ![404, 410].includes(error.status)) throw error;
-        }
-        return Response.json({ success: true });
       }
 
       case 'sync_appointment': {
-        const { appointment, patient } = data;
-        if (!appointment?.id || !appointment.date
+        const id = String(data?.appointment_id || '');
+        // Relu en base avec les droits de l'appelant.
+        const [appointment] = id ? await base44.entities.RendezVous.filter({ id }) : [];
+        if (!appointment) {
+          return Response.json({ error: 'Rendez-vous introuvable' }, { status: 404 });
+        }
+        if (!appointment.date
           || Number.isNaN(timeToMinutes(appointment.heure_debut))) {
           return Response.json({ error: 'Rendez-vous incomplet' }, { status: 400 });
         }
 
-        const body = JSON.stringify(appointmentEvent(appointment, patient));
+        const body = JSON.stringify(appointmentEvent(appointment));
         const known = appointment.google_calendar_event_id;
         let synced = null;
 
         // Déjà synchronisé : on met à jour au lieu de créer un doublon.
         if (known) {
           try {
-            synced = await google(token, eventsPath('primary', known), { method: 'PUT', body });
+            const current = await google(token, eventsPath('primary', known));
+            if (isOwnEvent(current, appointment.id)) {
+              synced = await google(token, eventsPath('primary', known), { method: 'PUT', body });
+            }
           } catch (error) {
             if (!(error instanceof GoogleError) || ![404, 410].includes(error.status)) throw error;
           }
@@ -155,24 +163,13 @@ export default async function (req: Request): Promise<Response> {
         return Response.json({ event: synced, success: true });
       }
 
-      case 'get_free_busy': {
-        const freeBusy = await google(token, '/freeBusy', {
-          method: 'POST',
-          body: JSON.stringify({
-            timeMin: data.timeMin || new Date().toISOString(),
-            timeMax: data.timeMax || new Date(Date.now() + 7 * 86_400_000).toISOString(),
-            items: [{ id: calendarId }],
-          }),
-        });
-        return Response.json({ freeBusy });
-      }
-
       default:
         return Response.json({ error: 'Action non reconnue' }, { status: 400 });
     }
   } catch (error) {
-    console.error('Erreur Google Calendar:', error);
-    const status = error instanceof GoogleError ? 502 : 500;
-    return Response.json({ error: (error as Error).message }, { status });
+    if (error instanceof GoogleError) {
+      return Response.json({ error: error.message }, { status: 502 });
+    }
+    return serverError('googleCalendarSync', error);
   }
 }

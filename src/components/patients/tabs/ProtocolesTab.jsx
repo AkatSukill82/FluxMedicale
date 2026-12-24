@@ -41,9 +41,6 @@ export default function ProtocolesTab({ patient }) {
           <span className="font-semibold text-indigo-900">{fullName}</span>
           {age !== null && <span className="text-sm text-indigo-700 ml-2">({age} {t('patient.years')}{patient?.gender === 'male' ? ', M' : patient?.gender === 'female' ? ', F' : ''})</span>}
         </div>
-        {patient?.allergies && (
-          <Badge variant="destructive" className="ml-auto text-xs">{t('patient.allergies')}: {patient.allergies}</Badge>
-        )}
       </div>
 
       {/* Recherche et filtres */}

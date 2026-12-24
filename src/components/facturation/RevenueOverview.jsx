@@ -40,6 +40,7 @@ import { format, subMonths, eachMonthOfInterval } from 'date-fns';
 import { fr, enUS, nl } from 'date-fns/locale';
 import { useI18n } from '../i18n/i18nContext';
 import { getBalance, getCollected, isBillable, isOverdue, isUnpaid } from './invoiceUtils';
+import { formatEuros } from '@/lib/money';
 
 export default function RevenueOverview() {
   const { t, locale } = useI18n();
@@ -173,7 +174,7 @@ export default function RevenueOverview() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-sm text-muted-foreground">{t('billing.billed')}</p>
-                <p className="text-3xl font-bold mt-1">{data.totalBilled.toFixed(2)}€</p>
+                <p className="text-3xl font-bold mt-1">{formatEuros(data.totalBilled)}</p>
                 {data.growth !== null && <div className="flex items-center gap-1 mt-2">
                   {data.growth >= 0 ? (
                     <ArrowUpRight className="w-4 h-4 text-green-600" />
@@ -198,7 +199,7 @@ export default function RevenueOverview() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-sm text-muted-foreground">{t('billing.collected')}</p>
-                <p className="text-3xl font-bold mt-1 text-green-600">{data.totalCollected.toFixed(2)}€</p>
+                <p className="text-3xl font-bold mt-1 text-green-600">{formatEuros(data.totalCollected)}</p>
                 <p className="text-sm text-muted-foreground mt-2">
                   {t('billing.rate')}: <span className="font-semibold">{data.collectionRate.toFixed(1)}%</span>
                 </p>
@@ -215,7 +216,7 @@ export default function RevenueOverview() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-sm text-muted-foreground">{t('billing.pending')}</p>
-                <p className="text-3xl font-bold mt-1 text-amber-600">{data.totalPending.toFixed(2)}€</p>
+                <p className="text-3xl font-bold mt-1 text-amber-600">{formatEuros(data.totalPending)}</p>
                 <p className="text-sm text-muted-foreground mt-2">
                   {data.pendingCount} {t('billing.invoicesWord')}
                 </p>
@@ -232,7 +233,7 @@ export default function RevenueOverview() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-sm text-muted-foreground">{t('billing.unpaidAmount')}</p>
-                <p className="text-3xl font-bold mt-1 text-red-600">{data.totalOverdue.toFixed(2)}€</p>
+                <p className="text-3xl font-bold mt-1 text-red-600">{formatEuros(data.totalOverdue)}</p>
                 <p className="text-sm text-muted-foreground mt-2">
                   {t('billing.invoicesOverdue', { count: data.overdueCount })}
                 </p>
@@ -262,7 +263,7 @@ export default function RevenueOverview() {
                 <XAxis dataKey="month" />
                 <YAxis />
                 <Tooltip 
-                  formatter={(value) => [`${value.toFixed(2)} €`]}
+                  formatter={(value) => [`${formatEuros(value)}`]}
                   labelFormatter={(label) => data.monthlyData.find(m => m.month === label)?.fullMonth}
                 />
                 <Legend />
@@ -342,7 +343,7 @@ export default function RevenueOverview() {
                 <CartesianGrid strokeDasharray="3 3" />
                 <XAxis type="number" />
                 <YAxis type="category" dataKey="name" />
-                <Tooltip formatter={(value) => [`${value.toFixed(2)} €`]} />
+                <Tooltip formatter={(value) => [`${formatEuros(value)}`]} />
                 <Bar dataKey="value" fill="#5A3FA0" />
               </BarChart>
             </ResponsiveContainer>
@@ -361,7 +362,7 @@ export default function RevenueOverview() {
               </div>
               <div className="flex justify-between items-center p-3 bg-slate-50 rounded-lg">
                 <span className="text-muted-foreground">{t('billing.avgAmount')}</span>
-                <span className="font-bold text-lg">{data.avgInvoiceAmount.toFixed(2)}€</span>
+                <span className="font-bold text-lg">{formatEuros(data.avgInvoiceAmount)}</span>
               </div>
               <div className="flex justify-between items-center p-3 bg-slate-50 rounded-lg">
                 <span className="text-muted-foreground">{t('billing.recoveryRate')}</span>
@@ -369,7 +370,7 @@ export default function RevenueOverview() {
               </div>
               <div className="flex justify-between items-center p-3 bg-slate-50 rounded-lg">
                 <span className="text-muted-foreground">{t('billing.totalReceivables')}</span>
-                <span className="font-bold text-lg text-amber-600">{(data.totalPending + data.totalOverdue).toFixed(2)}€</span>
+                <span className="font-bold text-lg text-amber-600">{formatEuros(data.totalPending + data.totalOverdue)}</span>
               </div>
             </div>
           </CardContent>

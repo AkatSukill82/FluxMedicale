@@ -19,42 +19,36 @@ const COMMON_VACCINES = [
     name: 'Grippe (Influenza)',
     code: '102735',
     type: 'GRIPPE',
-    icon: '💉',
     color: 'bg-blue-100 text-blue-800 hover:bg-blue-200'
   },
   {
     name: 'COVID-19',
     code: '102736',
     type: 'COVID',
-    icon: '🦠',
     color: 'bg-purple-100 text-purple-800 hover:bg-purple-200'
   },
   {
     name: 'Tétanos',
     code: '102010',
     type: 'TETANOS',
-    icon: '💉',
     color: 'bg-green-100 text-green-800 hover:bg-green-200'
   },
   {
     name: 'Hépatite B',
     code: '102015',
     type: 'HEPATITE_B',
-    icon: '💉',
     color: 'bg-yellow-100 text-yellow-800 hover:bg-yellow-200'
   },
   {
     name: 'Pneumocoque',
     code: '102020',
     type: 'PNEUMOCOQUE',
-    icon: '💉',
     color: 'bg-red-100 text-red-800 hover:bg-red-200'
   },
   {
     name: 'Zona',
     code: '102025',
     type: 'AUTRE',
-    icon: '💉',
     color: 'bg-orange-100 text-orange-800 hover:bg-orange-200'
   }
 ];
@@ -62,7 +56,8 @@ const COMMON_VACCINES = [
 export default function QuickVaccination({ patient, isOpen, onClose }) {
   const [selectedVaccine, setSelectedVaccine] = useState(null);
   const [lotNumber, setLotNumber] = useState('');
-  const [createInvoice, setCreateInvoice] = useState(true);
+  // Le code et le montant ne sont que des valeurs de départ : la facture se demande.
+  const [createInvoice, setCreateInvoice] = useState(false);
   // Ce qui est déjà enregistré : une nouvelle tentative ne crée que le reste
   const saved = useRef({});
   const queryClient = useQueryClient();
@@ -185,7 +180,7 @@ export default function QuickVaccination({ patient, isOpen, onClose }) {
 
         <div className="py-4">
           <p className="text-sm text-muted-foreground mb-6">
-            Sélectionnez le vaccin administré au patient
+            Notez le numéro de lot, puis touchez le vaccin administré aujourd&apos;hui.
           </p>
 
           <div className="mb-6 space-y-2">
@@ -206,11 +201,8 @@ export default function QuickVaccination({ patient, isOpen, onClose }) {
                 }`}
               >
                 <div className="flex items-center gap-4">
-                  <span className="text-4xl">{vaccine.icon}</span>
-                  <div className="text-left flex-1">
-                    <h3 className="font-semibold text-lg">{vaccine.name}</h3>
-                    <p className="text-xs opacity-70">Code: {vaccine.code}</p>
-                  </div>
+                  <Syringe className="h-8 w-8 shrink-0" />
+                  <h3 className="flex-1 text-left text-lg font-semibold">{vaccine.name}</h3>
                   {vaccinationMutation.isPending && selectedVaccine?.code === vaccine.code && (
                     <Loader2 className="w-5 h-5 animate-spin" />
                   )}
@@ -229,7 +221,7 @@ export default function QuickVaccination({ patient, isOpen, onClose }) {
               <Label htmlFor="vaccin-facture">Préparer une facture en brouillon (25 €)</Label>
             </div>
             <p className="text-sm text-muted-foreground">
-              Vérifiez le code de prestation et le montant avant d'envoyer la facture. L'attestation est créée en brouillon, à signer.
+              Le code de prestation et le montant de la facture sont à vérifier avant de l&apos;envoyer. L&apos;attestation est créée en brouillon, à signer.
             </p>
           </div>
         </div>

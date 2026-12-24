@@ -9,11 +9,11 @@ import { CheckCircle, Clock, QrCode, Copy, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 
 /**
- * PayconiqQR — Generates a Payconiq by Bancontact QR code for patient payment.
- * 
- * Uses the EPC QR code standard (European Payments Council) which is compatible
- * with Payconiq, Bancontact, and most Belgian banking apps.
- * 
+ * QR code de virement SEPA (norme EPC069-12), à scanner avec une application
+ * bancaire. Ce n'est pas un paiement Payconiq : aucun prestataire ne confirme
+ * l'encaissement, le médecin vérifie son compte. Le nom du composant est
+ * conservé parce que d'autres écrans l'importent.
+ *
  * Props:
  *  - amount: amount in cents
  *  - patientName: string
@@ -137,17 +137,18 @@ export default function PayconiqQR({
   const handleConfirm = () => {
     setPaymentStatus('confirmed');
     if (onPaymentConfirmed) {
+      // Valeur attendue par Invoice.payment_method, qui n'a pas de « virement par QR ».
       onPaymentConfirmed({ method: 'PAYCONIQ', reference: structuredComm });
     }
-    toast.success('Paiement confirmé');
+    toast.success('Paiement noté comme reçu');
   };
 
   if (paymentStatus === 'confirmed') {
     return (
       <Card className="p-5 bg-green-50 border-green-200 text-center">
         <CheckCircle className="w-12 h-12 text-green-600 mx-auto mb-3" />
-        <h3 className="text-lg font-bold text-green-900">Paiement reçu</h3>
-        <p className="text-green-700 text-sm">{formatAmount(amount)} via Payconiq/Bancontact</p>
+        <h3 className="text-lg font-bold text-green-900">Noté comme reçu</h3>
+        <p className="text-green-700 text-sm">{formatAmount(amount)} par virement (code QR)</p>
         <p className="text-xs text-green-600 mt-1 font-mono">{structuredComm}</p>
       </Card>
     );
@@ -159,7 +160,7 @@ export default function PayconiqQR({
         {/* Header */}
         <div className="flex items-center justify-center gap-2">
           <QrCode className="w-5 h-5 text-blue-600" />
-          <h3 className="font-bold text-lg">Paiement Payconiq / Bancontact</h3>
+          <h3 className="font-bold text-lg">Virement par code QR</h3>
         </div>
 
         {/* IBAN input if not provided */}
@@ -209,12 +210,12 @@ export default function PayconiqQR({
               </Button>
             </div>
 
-            <p className="text-xs text-slate-500">
-              Le patient scanne ce QR avec son app bancaire (Payconiq, Bancontact, KBC, Belfius, ING…)
+            <p className="text-sm text-slate-600">
+              Le patient scanne ce code avec l'application de sa banque et valide un virement SEPA.
             </p>
 
             {/* Status & actions */}
-            <div className="flex gap-3 justify-center pt-2">
+            <div className="flex flex-wrap gap-3 justify-center pt-2">
               <Button
                 variant="outline"
                 size="sm"
@@ -229,13 +230,13 @@ export default function PayconiqQR({
                 className="gap-2 bg-green-600 hover:bg-green-700"
               >
                 <CheckCircle className="w-4 h-4" />
-                Paiement reçu
+                Noter comme reçu
               </Button>
             </div>
 
-            <div className="flex items-center justify-center gap-2 text-xs text-amber-600">
-              <Clock className="w-3.5 h-3.5" />
-              En attente du paiement...
+            <div className="flex items-center justify-center gap-2 text-sm text-amber-800">
+              <Clock className="w-5 h-5 shrink-0" />
+              FluxMed ne voit pas l'arrivée du virement : vérifiez votre compte.
             </div>
           </>
         )}

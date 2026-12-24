@@ -1,5 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { serverError } from '../../shared/auth.ts';
 import { addDays, brusselsDate, daysBetween } from '../../shared/brussels.ts';
+import { completeOldRecords } from '../../shared/reprise.ts';
 
 // Génère les notifications automatiques : rappels RDV, prescriptions à
 // renouveler, résultats labo non lus, prochaines doses de vaccin.
@@ -17,6 +19,11 @@ export default async function (req) {
     }
 
     const db = base44.asServiceRole.entities;
+    // Un échec ici ne doit pas priver le cabinet de ses rappels.
+    const completed = await completeOldRecords(db).catch((e) => {
+      console.error('Anciens enregistrements non complétés :', e?.message);
+      return 0;
+    });
     // Dates du cabinet : à 0 h 30 en Belgique, le serveur UTC est encore la veille.
     const todayStr = brusselsDate();
     const tomorrowStr = addDays(todayStr, 1);
@@ -63,7 +70,7 @@ export default async function (req) {
         type: 'rdv_reminder',
         priority: isToday ? 'high' : 'normal',
         title: isToday ? `RDV aujourd'hui : ${name}` : `RDV demain : ${name}`,
-        message: `${rdv.type_consultation || 'Consultation'} à ${rdv.heure_debut || '—'}${rdv.motif ? ` - ${rdv.motif}` : ''}`,
+        message: `${rdv.type_consultation || 'Consultation'} à ${rdv.heure_debut || '—'}`,
         link: `Agenda?date=${rdv.date}`,
         related_entity_type: 'RendezVous', related_entity_id: rdv.id,
         patient_id: rdv.patient_id, patient_name: name,
@@ -126,8 +133,8 @@ export default async function (req) {
       await db.Notification.bulkCreate(toCreate.map((n) => ({ ...n, read: false, archived: false })));
     }
 
-    return Response.json({ success: true, message: 'Notifications générées', results });
+    return Response.json({ success: true, message: 'Notifications générées', results, completed });
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return serverError('notificationScheduler', error);
   }
 }

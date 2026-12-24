@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { base44 } from '@/api/base44Client';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Calendar } from '@/components/ui/calendar';
@@ -18,10 +18,12 @@ import {
 import { format, startOfMonth, endOfMonth, subMonths } from 'date-fns';
 import { fr, enUS, nl } from 'date-fns/locale';
 import { toast } from 'sonner';
-import { logDataExport } from '../security/AuditTrailService';
+import { recordAudit } from '@/lib/auditLog';
+import { fetchAll } from '../gdpr/fetchAll';
 import { useI18n } from '../i18n/i18nContext';
-import { formatDateSafe, getInvoiceLabel, getPatientName, resolveInvoiceLines } from './invoiceUtils';
-import { csvCell, downloadTextFile, inPeriod, plainField, prorate, selectExportable } from './exportUtils';
+import { formatDateSafe, getInvoiceLabel, getPatientName } from './invoiceUtils';
+import { csvCell, downloadTextFile, inPeriod, plainField, selectExportable } from './exportUtils';
+import { formatEuros } from '@/lib/money';
 
 export default function AccountingExport({ isOpen, onClose }) {
   const { t, locale } = useI18n();
@@ -30,8 +32,7 @@ export default function AccountingExport({ isOpen, onClose }) {
 const EXPORT_FORMATS = [
   { id: 'csv', label: 'CSV (Excel)', icon: FileSpreadsheet, description: 'Compatible Excel, Numbers, Google Sheets' },
   { id: 'bob50', label: 'BOB 50', icon: FileText, description: 'Fichier texte simplifié pour BOB' },
-  { id: 'winbooks', label: 'Winbooks', icon: FileText, description: 'CSV à associer dans l\'import Winbooks' },
-  { id: 'json', label: 'JSON', icon: FileText, description: 'Données complètes, pour un traitement informatique' }
+  { id: 'winbooks', label: 'Winbooks', icon: FileText, description: 'CSV à associer dans l\'import Winbooks' }
 ];
 
 const PERIOD_PRESETS = [
@@ -46,6 +47,7 @@ const PERIOD_PRESETS = [
   const [endDate, setEndDate] = useState(endOfMonth(subMonths(new Date(), 1)));
   const [isExporting, setIsExporting] = useState(false);
   const [exportResult, setExportResult] = useState(null);
+  const [withNames, setWithNames] = useState(false);
 
   const handlePeriodChange = (preset) => {
     setPeriodPreset(preset);
@@ -69,44 +71,25 @@ const PERIOD_PRESETS = [
     }
   };
 
-  const generateCSV = (invoices, lines) => {
+  // Une ligne par facture, sans numéro national ni prestation : le comptable
+  // n'en a pas besoin et elles disent pourquoi la personne a consulté.
+  const generateCSV = (invoices, names) => {
     const headers = [
-      'Date', 'N° Facture', 'Patient', 'NISS', 'Code Nomenclature', 
-      'Libellé', 'Montant HT', 'Part Mutuelle', 'Part Patient', 
+      'Date', 'N° Facture', ...(names ? ['Patient'] : []), 'Montant HT', 'Part Mutuelle', 'Part Patient',
       'Mode Paiement', 'Statut'
     ];
 
     // Virgule décimale : c'est ce qu'Excel attend avec le séparateur « ; »
     const euros = (cents) => ((cents || 0) / 100).toFixed(2).replace('.', ',');
 
-    const rows = invoices.flatMap(inv => {
-      const common = [inv.invoice_date, getInvoiceLabel(inv), inv.patient_name, inv.patient_niss];
+    const rows = invoices.map(inv => {
       const total = inv.total_amount || 0;
       const insurance = inv.insurance_contribution || 0;
-      const invLines = resolveInvoiceLines(lines.get(inv.id), inv);
-      const detailed = invLines.reduce((sum, l) => sum + l.amount, 0);
-
-      // Sans détail, ou si le détail ne correspond pas au total, exporter la
-      // facture en une ligne : le total exporté doit rester celui de la facture.
-      if (invLines.length === 0 || detailed !== total) {
-        return [[
-          ...common,
-          [...new Set(invLines.map(l => l.nomenclature_code).filter(Boolean))].join(' + '),
-          invLines.map(l => l.nomenclature_label).filter(Boolean).join(' + ') || 'Prestations médicales',
-          euros(total), euros(insurance), euros(total - insurance),
-          inv.payment_method, inv.status
-        ]];
-      }
-
-      // Parts réelles de la facture, réparties au prorata des lignes
-      const insuranceShares = prorate(insurance, invLines.map(l => l.amount));
-      return invLines.map((line, i) => [
-        ...common,
-        line.nomenclature_code,
-        line.nomenclature_label,
-        euros(line.amount), euros(insuranceShares[i]), euros(line.amount - insuranceShares[i]),
+      return [
+        inv.invoice_date, getInvoiceLabel(inv), ...(names ? [names.get(inv.patient_id) || inv.patient_name || ''] : []),
+        euros(total), euros(insurance), euros(total - insurance),
         inv.payment_method, inv.status
-      ]);
+      ];
     });
 
     const csvContent = [
@@ -144,64 +127,48 @@ const PERIOD_PRESETS = [
       const endDay = format(endDate, 'yyyy-MM-dd');
       if (startDay > endDay) throw new Error('La date de début est postérieure à la date de fin.');
 
-      // Limites explicites : sans elles, l'API tronque la liste et l'export est incomplet.
-      const [allInvoices, allLines, patients] = await Promise.all([
-        base44.entities.Invoice.list('-invoice_date', 5000),
-        base44.entities.InvoiceLine.list('-created_date', 5000),
-        base44.entities.Patient.list('-created_date', 5000)
+      const includeNames = withNames && exportFormat !== 'bob50';
+      const [allInvoices, patients] = await Promise.all([
+        fetchAll('Invoice', {}, '-invoice_date'),
+        includeNames ? fetchAll('Patient', {}) : null
       ]);
+      if (!allInvoices.complete) throw new Error('Toutes les factures n\'ont pas pu être lues. Réessayez.');
 
       // Récupérer les factures de la période, dans l'ordre chronologique
-      const invoices = selectExportable(allInvoices)
+      const invoices = selectExportable(allInvoices.records)
         .filter(inv => inPeriod(inv, startDay, endDay))
         .sort((a, b) => a.invoice_date.localeCompare(b.invoice_date));
 
       if (invoices.length === 0) throw new Error('Aucune facture à exporter sur cette période.');
 
-      const lines = new Map();
-      for (const line of allLines) {
-        if (!lines.has(line.invoice_id)) lines.set(line.invoice_id, []);
-        lines.get(line.invoice_id).push(line);
-      }
-
-      // Enrichir avec les données patient
-      const patientsById = new Map(patients.map(p => [p.id, p]));
-      const enrichedInvoices = invoices.map(inv => {
-        const patient = patientsById.get(inv.patient_id);
-        return {
-          ...inv,
-          patient_name: getPatientName(patient, inv.patient_name || ''),
-          patient_niss: patient?.identifier?.find(id => id.system?.includes('ssin'))?.value || ''
-        };
-      });
+      const names = patients && new Map(patients.records.map(p => [p.id, getPatientName(p)]));
 
       // Générer le fichier selon le format
       let content, filename, mimeType;
 
       switch (exportFormat) {
-        case 'csv':
-          content = generateCSV(enrichedInvoices, lines);
-          filename = `export_comptable_${format(startDate, 'yyyy-MM')}_${format(endDate, 'yyyy-MM')}.csv`;
-          mimeType = 'text/csv;charset=utf-8';
-          break;
         case 'bob50':
-          content = generateBOB50(enrichedInvoices);
+          content = generateBOB50(invoices);
           filename = `bob50_${format(startDate, 'yyyyMM')}.txt`;
           mimeType = 'text/plain;charset=utf-8';
           break;
         case 'winbooks':
-          content = generateCSV(enrichedInvoices, lines); // Simplifié
+          content = generateCSV(invoices, names); // Simplifié
           filename = `winbooks_${format(startDate, 'yyyyMM')}.csv`;
           mimeType = 'text/csv;charset=utf-8';
           break;
         default:
-          content = JSON.stringify(enrichedInvoices, null, 2);
-          filename = `export_${format(startDate, 'yyyy-MM')}.json`;
-          mimeType = 'application/json';
+          content = generateCSV(invoices, names);
+          filename = `export_comptable_${format(startDate, 'yyyy-MM')}_${format(endDate, 'yyyy-MM')}.csv`;
+          mimeType = 'text/csv;charset=utf-8';
       }
 
-      // Logger l'export pour audit
-      await logDataExport('GLOBAL', exportFormat, ['invoices', 'invoice_lines']);
+      const logged = await recordAudit({
+        action: 'EXPORT_COMPTABLE',
+        target_entity: 'Invoice',
+        details: JSON.stringify({ format: exportFormat, du: startDay, au: endDay, factures: invoices.length, noms: includeNames })
+      });
+      if (!logged) throw new Error('L\'export n\'a pas pu être inscrit au journal. Réessayez.');
 
       // Télécharger
       downloadTextFile(content, filename, mimeType);
@@ -309,6 +276,25 @@ const PERIOD_PRESETS = [
             </p>
           </div>
 
+          {/* Contenu */}
+          <div className="space-y-3 rounded-2xl bg-muted p-4">
+            <p className="text-sm">
+              Le fichier contient le numéro de facture, la date, les montants et le mode de paiement.
+              Il ne contient ni numéro national, ni code, ni libellé de prestation.
+            </p>
+            {exportFormat !== 'bob50' && (
+              <>
+                <Label htmlFor="export-names" className="flex min-h-11 cursor-pointer items-center gap-3">
+                  <Checkbox id="export-names" checked={withNames} onCheckedChange={(c) => setWithNames(c === true)} />
+                  Ajouter le nom des patients
+                </Label>
+                <p className="text-sm text-muted-foreground">
+                  Le nom révèle que la personne est soignée ici. Ajoutez-le seulement si votre comptable en a besoin.
+                </p>
+              </>
+            )}
+          </div>
+
           {/* Résultat */}
           {exportResult && (
             <Card className={exportResult.success ? 'border-green-200 bg-green-50' : 'border-red-200 bg-red-50'}>
@@ -319,7 +305,7 @@ const PERIOD_PRESETS = [
                     <div>
                       <p className="font-semibold text-green-800">{t('billing.exportSuccess')}</p>
                       <p className="text-sm text-green-700">
-                        {exportResult.invoiceCount} factures • Total: {exportResult.total.toFixed(2)} €
+                        {exportResult.invoiceCount} factures • Total: {formatEuros(exportResult.total)}
                       </p>
                     </div>
                   </div>

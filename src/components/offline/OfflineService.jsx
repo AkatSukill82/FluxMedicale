@@ -18,6 +18,23 @@ const STORES = {
 
 let db = null;
 
+/** Compte connecté, écrit par sessionPurge.rememberAccount(). */
+export const ACCOUNT_KEY = 'fluxmed_compte';
+
+const currentAccount = () => {
+  try {
+    return localStorage.getItem(ACCOUNT_KEY);
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Une consultation non envoyée survit à la déconnexion de son auteur. Sur un
+ * poste partagé, elle ne doit être ni montrée ni envoyée au nom d'un autre.
+ */
+const isMine = (action) => !action.owner || action.owner === currentAccount();
+
 const OFFLINE_ID_PREFIX = 'offline_';
 
 /** Identifiant provisoire d'un enregistrement créé hors-ligne, inconnu du serveur. */
@@ -319,6 +336,7 @@ async function saveOfflineRecord(entity, record) {
     queue.add({
       type: `${isCreation ? 'CREATE' : 'UPDATE'}_${entity.toUpperCase()}`,
       entity,
+      owner: currentAccount(),
       recordId: id,
       originalId: isCreation ? undefined : id,
       data: local,
@@ -375,6 +393,7 @@ export async function addPendingAction(action) {
 
   const actionData = {
     ...action,
+    owner: currentAccount(),
     timestamp: new Date().toISOString(),
     status: 'pending',
     retryCount: 0
@@ -395,12 +414,26 @@ async function getAllActions() {
 
 /** Actions à envoyer, dans l'ordre où elles ont été créées (clé auto-incrémentée). */
 export async function getPendingActions() {
-  return (await getAllActions()).filter(a => a.status === 'pending');
+  return (await getAllActions()).filter(a => a.status === 'pending' && isMine(a));
 }
 
 /** Actions bloquées : refusées par le serveur ou en conflit. À traiter par l'utilisateur. */
 export async function getBlockedActions() {
-  return (await getAllActions()).filter(a => a.status === 'failed' || a.status === 'conflict');
+  return (await getAllActions()).filter(a =>
+    (a.status === 'failed' || a.status === 'conflict') && isMine(a));
+}
+
+/**
+ * Nombre de modifications locales que le serveur n'a pas encore. Ne crée pas la
+ * base si ce poste n'a jamais servi hors ligne.
+ */
+export async function countUnsentActions() {
+  if (typeof indexedDB === 'undefined') return 0;
+  if (!db && indexedDB.databases) {
+    const known = await indexedDB.databases();
+    if (!known.some(({ name }) => name === DB_NAME)) return 0;
+  }
+  return (await getAllActions()).filter(a => a.status !== 'synced').length;
 }
 
 async function patchAction(actionId, patch) {

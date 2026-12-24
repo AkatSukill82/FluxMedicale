@@ -152,6 +152,10 @@
         }
       },
       "description": "Analyse IA du document (pour documents externes)"
+    },
+    "file_uri": {
+      "type": "string",
+      "description": "Identifiant du fichier dans le stockage priv\u00e9"
     }
   },
   "required": [
@@ -161,8 +165,25 @@
     "created_by"
   ],
   "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "editor"
+          }
+        }
+      ]
+    },
     "read": {
       "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
         {
           "created_by": "{{user.email}}"
         },
@@ -173,8 +194,11 @@
         }
       ]
     },
-    "write": {
+    "update": {
       "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
         {
           "created_by": "{{user.email}}"
         },
@@ -184,6 +208,11 @@
           }
         }
       ]
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
     }
   }
 }

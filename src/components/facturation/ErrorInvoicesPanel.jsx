@@ -11,7 +11,7 @@ import { toast } from 'sonner';
 import InvoiceDetailsModal from './InvoiceDetailsModal';
 import ErrorExplanationCard from './ErrorExplanationCard';
 import { useI18n } from '../i18n/i18nContext';
-import { formatDateSafe, invalidateBilling, isInsuranceError, useBillingAccess } from './invoiceUtils';
+import { formatDateSafe, invalidateBilling, invoiceTypeLabel, isInsuranceError, useBillingAccess } from './invoiceUtils';
 
 const formatAmount = (cents) => {
   if (!cents) return '0,00 €';
@@ -140,7 +140,7 @@ export default function ErrorInvoicesPanel({ invoices, patients, isLoading }) {
                       <span>•</span>
                       <span>{inv.oa_name || '-'}</span>
                       <span>•</span>
-                      <span>{inv.type}</span>
+                      <span>{invoiceTypeLabel(inv.type)}</span>
                       <span>•</span>
                       <span className="font-mono">{inv.invoice_number || inv.id.slice(0, 10)}</span>
                     </div>

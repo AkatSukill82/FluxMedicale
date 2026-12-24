@@ -56,7 +56,7 @@ export default function InvoicesTable({ invoices, currentUser, patient, onRefres
       CASH: 'Espèces',
       BANK: 'Virement',
       PAPER: 'Papier',
-      PAYCONIQ: 'Payconiq'
+      PAYCONIQ: 'Code QR'
     };
     return labels[method] || method;
   };

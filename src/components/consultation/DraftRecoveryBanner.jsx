@@ -1,36 +1,34 @@
 import React from 'react';
-import { Alert, AlertDescription } from '@/components/ui/alert';
+import { RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { RotateCcw, X } from 'lucide-react';
-import { format } from 'date-fns';
-import { fr } from 'date-fns/locale';
+import { formatDate } from '../prescriptions/drugSafety';
 
-export default function DraftRecoveryBanner({ draftData, onRestore, onDiscard }) {
-  if (!draftData) return null;
-
-  const savedAt = draftData._savedAt 
-    ? format(new Date(draftData._savedAt), "dd/MM à HH:mm", { locale: fr })
-    : 'date inconnue';
+/**
+ * Consultation non terminée trouvée sur ce poste. Le choix passe avant la saisie :
+ * commencer à écrire sans répondre effaçait l'ancien brouillon.
+ */
+export default function DraftRecoveryBanner({ draftData, onRestore, onDiscard, discardLabel = 'Commencer une nouvelle' }) {
+  const motif = draftData.consultationData?.motif;
+  const inRecord = !!draftData.saved?.consultationId;
 
   return (
-    <Alert className="border-amber-400 bg-amber-50 mx-6 mt-4">
-      <RotateCcw className="w-4 h-4 text-amber-600" />
-      <AlertDescription className="flex items-center justify-between gap-3 w-full">
-        <span className="text-sm text-amber-900">
-          <strong>Brouillon récupéré</strong> — Consultation non terminée du {savedAt}.
-          {draftData.consultationData?.motif && (
-            <span className="text-amber-700"> Motif : « {draftData.consultationData.motif.substring(0, 40)}... »</span>
-          )}
-        </span>
-        <div className="flex gap-2 ml-4 shrink-0">
-          <Button size="sm" variant="outline" onClick={onDiscard} className="border-amber-400">
-            <X className="w-3 h-3 mr-1" /> Ignorer
-          </Button>
-          <Button size="sm" onClick={onRestore} className="bg-amber-600 hover:bg-amber-700">
-            <RotateCcw className="w-3 h-3 mr-1" /> Restaurer
-          </Button>
+    <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-6">
+      <div className="mx-auto max-w-2xl space-y-4 rounded-2xl bg-orange-50 p-5 text-orange-950">
+        <h3 className="text-xl font-bold">Une consultation n&apos;est pas terminée</h3>
+        <p>
+          Saisie du {formatDate(draftData._savedAt && new Date(draftData._savedAt), "dd/MM/yyyy 'à' HH:mm", 'date inconnue')}
+          {motif && <>, motif : « {motif} »</>}
+        </p>
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <Button size="lg" onClick={onRestore}><RotateCcw /> La reprendre</Button>
+          <Button size="lg" variant="outline" onClick={onDiscard}>{discardLabel}</Button>
         </div>
-      </AlertDescription>
-    </Alert>
+        <p className="text-sm">
+          {inRecord
+            ? 'Sinon, elle reste dans le dossier, en texte.'
+            : "Sinon, elle est effacée : elle n'existe que sur cet appareil."}
+        </p>
+      </div>
+    </div>
   );
 }

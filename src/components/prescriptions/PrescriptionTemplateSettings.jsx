@@ -17,10 +17,12 @@ import {
   FileText
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { uploadPrivateFile } from '@/lib/privateFiles';
+import PrivateImage from '../documents/PrivateImage';
 
 const TEMPLATE_FIELDS = [
   'cabinet_name', 'logo_url', 'header_text', 'address', 'phone', 'email',
-  'inami_number', 'footer_text', 'primary_color', 'show_qr_code', 'signature_url'
+  'inami_number', 'footer_text', 'primary_color', 'show_qr_code', 'signature_url', 'signature_uri'
 ];
 
 export default function PrescriptionTemplateSettings({ onClose }) {
@@ -88,9 +90,10 @@ export default function PrescriptionTemplateSettings({ onClose }) {
 
     setIsUploading(true);
     try {
+      // Un logo est destiné à être vu : il peut rester public
       const { file_url } = await base44.integrations.Core.UploadFile({ file });
       setFormData(prev => ({ ...prev, logo_url: file_url }));
-      toast.success('Logo uploadé');
+      toast.success('Logo ajouté. Sauvegardez le modèle pour le garder.');
     } catch (error) {
       toast.error("Le fichier n'a pas pu être envoyé");
     } finally {
@@ -104,9 +107,9 @@ export default function PrescriptionTemplateSettings({ onClose }) {
 
     setIsUploading(true);
     try {
-      const { file_url } = await base44.integrations.Core.UploadFile({ file });
-      setFormData(prev => ({ ...prev, signature_url: file_url }));
-      toast.success('Signature uploadée');
+      const signature_uri = await uploadPrivateFile(file);
+      setFormData(prev => ({ ...prev, signature_uri }));
+      toast.success('Signature ajoutée. Sauvegardez le modèle pour la garder.');
     } catch (error) {
       toast.error("Le fichier n'a pas pu être envoyé");
     } finally {
@@ -196,7 +199,7 @@ export default function PrescriptionTemplateSettings({ onClose }) {
             Logo et signature
           </h3>
           
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid sm:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label>Logo du cabinet</Label>
               <div className="flex items-center gap-2">
@@ -214,7 +217,7 @@ export default function PrescriptionTemplateSettings({ onClose }) {
                   <Button variant="outline" size="sm" asChild disabled={isUploading}>
                     <span>
                       {isUploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4 mr-1" />}
-                      {formData.logo_url ? 'Changer' : 'Uploader'}
+                      {formData.logo_url ? 'Changer' : 'Choisir une image'}
                     </span>
                   </Button>
                 </label>
@@ -224,8 +227,13 @@ export default function PrescriptionTemplateSettings({ onClose }) {
             <div className="space-y-2">
               <Label>Signature numérisée</Label>
               <div className="flex items-center gap-2">
-                {formData.signature_url && (
-                  <img src={formData.signature_url} alt="Signature" className="w-24 h-12 object-contain border rounded" />
+                {(formData.signature_uri || formData.signature_url) && (
+                  <PrivateImage
+                    key={formData.signature_uri || formData.signature_url}
+                    file={{ file_uri: formData.signature_uri, file_url: formData.signature_url }}
+                    alt="Signature"
+                    className="w-24 h-12 object-contain border rounded"
+                  />
                 )}
                 <label className="cursor-pointer">
                   <input
@@ -238,11 +246,16 @@ export default function PrescriptionTemplateSettings({ onClose }) {
                   <Button variant="outline" size="sm" asChild disabled={isUploading}>
                     <span>
                       {isUploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4 mr-1" />}
-                      {formData.signature_url ? 'Changer' : 'Uploader'}
+                      {formData.signature_uri || formData.signature_url ? 'Changer' : 'Choisir une image'}
                     </span>
                   </Button>
                 </label>
               </div>
+              {formData.signature_url && !formData.signature_uri && (
+                <p className="text-sm text-orange-900">
+                  Cette signature est enregistrée à une adresse publique. Choisissez de nouveau l&apos;image pour la protéger.
+                </p>
+              )}
             </div>
           </div>
         </div>

@@ -51,6 +51,7 @@ import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
 import { recordAudit } from '@/lib/auditLog';
+import { uploadPrivateFile } from '@/lib/privateFiles';
 import { isSimulated } from '@/lib/integrationStatus';
 import IntegrationStatusBanner from '@/components/integrations/IntegrationStatusBanner';
 import { handleError } from '../utils/ErrorHandler';
@@ -132,10 +133,9 @@ export default function EHealthDocumentSender({ patient }) {
 
     setIsUploading(true);
     try {
-      const { file_url } = await base44.integrations.Core.UploadFile({ file });
       setUploadedFile({
         name: file.name,
-        url: file_url,
+        uri: await uploadPrivateFile(file),
         type: file.type,
         size: file.size
       });
@@ -162,7 +162,8 @@ export default function EHealthDocumentSender({ patient }) {
         type: TYPES_MESSAGE[formData.document_type] || 'OTHER',
         priorite: PRIORITES_MESSAGE[formData.urgency],
         piecesJointes: uploadedFile
-          ? [{ filename: uploadedFile.name, content_type: uploadedFile.type, file_url: uploadedFile.url }]
+          // Le schéma n'a qu'un champ d'adresse : il porte l'identifiant privé du fichier
+          ? [{ filename: uploadedFile.name, content_type: uploadedFile.type, file_url: uploadedFile.uri }]
           : []
       }));
 
@@ -172,6 +173,10 @@ export default function EHealthDocumentSender({ patient }) {
         action: 'EHEALTHBOX_SEND',
         target_entity: 'EHealthBoxMessage',
         target_id: message.id,
+        patient_id: patient?.id,
+        access_action: 'EXPORT',
+        resource_type: 'EHealthBoxMessage',
+        resource_id: message.id,
         details: `Message eHealthBox${simulation ? ' (envoi simulé)' : ''} - Type : ${formData.document_type || 'non précisé'}, destinataire : ${selectedRecipient.nom} (INAMI ${selectedRecipient.nihii})`,
         timestamp: new Date().toISOString()
       });

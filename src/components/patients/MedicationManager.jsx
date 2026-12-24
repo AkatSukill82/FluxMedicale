@@ -39,7 +39,6 @@ import {
   Plus,
   Archive,
   Edit,
-  Trash2,
   Check,
   ChevronsUpDown,
   Clock,
@@ -52,8 +51,7 @@ import { toast } from 'sonner';
 import { format, isValid } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
-import DrugInteractionChecker, { useInteractionChecker } from '../clinical/DrugInteractionChecker';
-import { Alert, AlertDescription } from '@/components/ui/alert';
+import DrugInteractionChecker from '../clinical/DrugInteractionChecker';
 import { usePermissions, PERMISSIONS } from '../auth/RBACGuard';
 
 // Radix Select interdit une valeur vide : sentinelle pour « Aucune catégorie »
@@ -213,12 +211,6 @@ export default function MedicationManager({ patient }) {
   const medications = parseMedications();
   const activeMedications = medications.filter(m => !m.archived);
   const archivedMedications = medications.filter(m => m.archived);
-  
-  // Vérifier les interactions entre tous les médicaments actifs
-  const medicationNamesForInteraction = activeMedications.map(m => 
-    m.interactionCategory || m.name
-  );
-  const { interactions, hasInteractions, hasCritical, hasHigh } = useInteractionChecker(medicationNamesForInteraction);
 
   const updatePatientMutation = useMutation({
     mutationFn: (newMedications) => {
@@ -229,6 +221,7 @@ export default function MedicationManager({ patient }) {
     onSuccess: async () => {
       // Attendre le dossier à jour : la prochaine modification repart de cette liste
       await queryClient.invalidateQueries({ queryKey: ['patient', patient.id] });
+      queryClient.invalidateQueries({ queryKey: ['patient-safety', patient.id] });
       toast.success('Médicaments mis à jour');
     },
     onError: () => {
@@ -294,12 +287,6 @@ export default function MedicationManager({ patient }) {
     const newMedications = medications.map(m => 
       m.id === medication.id ? { ...m, archived: false, endDate: '' } : m
     );
-    updatePatientMutation.mutate(newMedications);
-  };
-
-  const handleDelete = (medication) => {
-    if (!confirm('Supprimer définitivement ce médicament ?')) return;
-    const newMedications = medications.filter(m => m.id !== medication.id);
     updatePatientMutation.mutate(newMedications);
   };
 
@@ -374,19 +361,9 @@ export default function MedicationManager({ patient }) {
         </div>
       </CardHeader>
       <CardContent>
-        {/* Alertes d'interactions */}
-        {hasInteractions && (
-          <Alert className={`mb-4 ${hasCritical ? 'border-red-600 bg-red-50' : hasHigh ? 'border-orange-500 bg-orange-50' : 'border-yellow-500 bg-yellow-50'}`}>
-            <AlertTriangle className={`w-4 h-4 ${hasCritical ? 'text-red-600' : hasHigh ? 'text-orange-600' : 'text-yellow-600'}`} />
-            <AlertDescription>
-              <strong>{interactions.length} interaction(s) détectée(s)</strong> entre les médicaments actuels.
-              <DrugInteractionChecker 
-                medications={medicationNamesForInteraction}
-                showInline={true}
-              />
-            </AlertDescription>
-          </Alert>
-        )}
+        <div className="mb-4 empty:hidden">
+          <DrugInteractionChecker medications={activeMedications} />
+        </div>
 
         {activeMedications.length === 0 ? (
           <p className="text-sm text-muted-foreground italic text-center py-4">
@@ -442,24 +419,23 @@ export default function MedicationManager({ patient }) {
                     <Button 
                       variant="ghost" 
                       size="icon" 
-                      className="h-10 w-10"
                       onClick={() => handleEdit(med)}
                       disabled={updatePatientMutation.isPending}
                       title="Modifier"
                       aria-label={`Modifier ${med.name}`}
                     >
-                      <Edit className="w-3.5 h-3.5" />
+                      <Edit className="w-5 h-5" />
                     </Button>
                     <Button 
                       variant="ghost" 
                       size="icon" 
-                      className="h-10 w-10 text-orange-600 hover:text-orange-700 hover:bg-orange-100"
+                      className="text-orange-600 hover:text-orange-700 hover:bg-orange-100"
                       onClick={() => handleArchive(med)}
                       disabled={updatePatientMutation.isPending}
-                      title="Archiver"
-                      aria-label={`Archiver ${med.name}`}
+                      title="Arrêter ce traitement"
+                      aria-label={`Arrêter ${med.name}`}
                     >
-                      <Archive className="w-3.5 h-3.5" />
+                      <Archive className="w-5 h-5" />
                     </Button>
                   </div>}
                 </div>
@@ -501,24 +477,13 @@ export default function MedicationManager({ patient }) {
                       <Button 
                         variant="ghost" 
                         size="icon" 
-                        className="h-10 w-10 text-green-600 hover:text-green-700 hover:bg-green-100"
+                        className="text-green-600 hover:text-green-700 hover:bg-green-100"
                         onClick={() => handleRestore(med)}
                         disabled={updatePatientMutation.isPending}
                         title="Restaurer"
                         aria-label={`Restaurer ${med.name}`}
                       >
-                        <ArchiveRestore className="w-3.5 h-3.5" />
-                      </Button>
-                      <Button 
-                        variant="ghost" 
-                        size="icon" 
-                        className="h-10 w-10 text-red-600 hover:text-red-700 hover:bg-red-100"
-                        onClick={() => handleDelete(med)}
-                        disabled={updatePatientMutation.isPending}
-                        title="Supprimer définitivement"
-                        aria-label={`Supprimer définitivement ${med.name}`}
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <ArchiveRestore className="w-5 h-5" />
                       </Button>
                     </div>}
                   </div>
@@ -551,7 +516,7 @@ export default function MedicationManager({ patient }) {
               />
               <Label htmlFor="isCustom" className="flex items-center gap-2 cursor-pointer text-purple-800">
                 <Sparkles className="w-4 h-4" />
-                Médicament personnalisé (non trouvé dans SAMv2)
+                Médicament absent de la liste proposée
               </Label>
             </div>
 

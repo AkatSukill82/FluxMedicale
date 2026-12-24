@@ -186,6 +186,14 @@
     "renewal_reminder_date": {
       "type": "string",
       "format": "date-time"
+    },
+    "dossier_medecin": {
+      "type": "string",
+      "description": "Compte qui tient le dossier du patient, recopi\u00e9 pour la r\u00e8gle de lecture"
+    },
+    "creation_ref": {
+      "type": "string",
+      "description": "R\u00e9f\u00e9rence unique pos\u00e9e \u00e0 la cr\u00e9ation, pour ne pas cr\u00e9er deux fois apr\u00e8s une coupure"
     }
   },
   "required": [
@@ -195,13 +203,40 @@
     "medicaments"
   ],
   "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            },
+            {
+              "data.medecin_email": "{{user.email}}"
+            }
+          ]
+        }
+      ]
+    },
     "read": {
       "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
         {
           "created_by": "{{user.email}}"
         },
         {
-          "medecin_email": "{{user.email}}"
+          "data.medecin_email": "{{user.email}}"
+        },
+        {
+          "data.dossier_medecin": "{{user.email}}"
         },
         {
           "user_condition": {
@@ -210,13 +245,19 @@
         }
       ]
     },
-    "write": {
+    "update": {
       "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
         {
           "created_by": "{{user.email}}"
         },
         {
-          "medecin_email": "{{user.email}}"
+          "data.medecin_email": "{{user.email}}"
+        },
+        {
+          "data.dossier_medecin": "{{user.email}}"
         },
         {
           "user_condition": {
@@ -224,6 +265,11 @@
           }
         }
       ]
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
     }
   }
 }

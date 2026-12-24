@@ -12,11 +12,25 @@
     },
     "stamp_url": {
       "type": "string",
-      "description": "URL du tampon/cachet"
+      "description": "URL du tampon/cachet",
+      "rls": {
+        "read": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     },
     "signature_url": {
       "type": "string",
-      "description": "URL de la signature"
+      "description": "URL de la signature",
+      "rls": {
+        "read": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     },
     "address": {
       "type": "object",
@@ -68,9 +82,39 @@
           "type": "string"
         }
       }
+    },
+    "ai_text_enabled": {
+      "type": "boolean",
+      "default": false,
+      "description": "IA sur du texte dont l'identit\u00e9 est retir\u00e9e"
+    },
+    "ai_media_enabled": {
+      "type": "boolean",
+      "default": false,
+      "description": "IA sur photo, voix ou document scann\u00e9, non anonymisables"
+    },
+    "google_calendar_enabled": {
+      "type": "boolean",
+      "default": false,
+      "description": "Envoi des cr\u00e9neaux vers Google Agenda, sans nom ni motif"
+    },
+    "epi_collection_enabled": {
+      "type": "boolean",
+      "default": false,
+      "description": "Statistiques \u00e9pid\u00e9miologiques, avec accord du patient pour la recherche"
+    },
+    "online_booking_enabled": {
+      "type": "boolean",
+      "default": false,
+      "description": "Prise de rendez-vous par la page publique"
     }
   },
   "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
     "read": {
       "$or": [
         {
@@ -90,7 +134,12 @@
         }
       ]
     },
-    "write": {
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
       "user_condition": {
         "role": "admin"
       }

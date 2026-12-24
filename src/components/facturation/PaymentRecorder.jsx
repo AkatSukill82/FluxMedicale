@@ -43,8 +43,8 @@ import {
   getPatientName as formatPatientName,
   invalidateBilling,
   isUnpaid,
-  statusAfterPayment,
 } from './invoiceUtils';
+import { recordPayment } from './recordPayment';
 
 export default function PaymentRecorder({ isOpen, onClose, invoice = null, onRecorded }) {
   const { t } = useI18n();
@@ -60,6 +60,7 @@ const PAYMENT_METHODS = [
   const queryClient = useQueryClient();
   const [selectedInvoice, setSelectedInvoice] = useState(invoice);
   const [invoiceSearch, setInvoiceSearch] = useState('');
+  const [paymentRef] = useState(() => crypto.randomUUID()); // la fenêtre se ferme après un paiement
 
   const [paymentData, setPaymentData] = useState({
     amount: invoice ? centsToInput(getBalance(invoice)) : '', // saisie en euros
@@ -97,55 +98,16 @@ const PAYMENT_METHODS = [
   });
 
   const recordMutation = useMutation({
-    mutationFn: async (data) => {
-      const user = await base44.auth.me();
-
-      // Relire la facture : un autre paiement a pu être enregistré entre-temps.
-      const [current] = await base44.entities.Invoice.filter({ id: selectedInvoice.id });
-      if (!current) throw new Error('Cette facture n\'existe plus.');
-      const balance = getBalance(current);
-      if (amountCents > balance) {
-        throw new Error(`Le reste à payer de cette facture est maintenant de ${formatCents(balance)}.`);
-      }
-
-      const newAmountPaid = (current.amount_paid || 0) + amountCents;
-      const newAmountDue = balance - amountCents;
-      const newStatus = statusAfterPayment(current, newAmountDue);
-
-      // Créer le paiement
-      const payment = await base44.entities.Payment.create({
-        invoice_id: current.id,
-        patient_id: current.patient_id,
-        amount: amountCents,
-        payment_method: data.payment_method,
-        payment_date: data.payment_date,
-        payment_type: newAmountDue > 0 ? 'PARTIAL' : 'FULL',
-        reference: data.reference,
-        notes: data.notes,
-        reconciled: true,
-        reconciled_by: user.email,
-        reconciled_at: new Date().toISOString()
-      });
-
-      // Mettre à jour la facture ; si elle échoue, retirer le paiement pour ne
-      // pas laisser un encaissement qui ne se retrouve sur aucune facture.
-      try {
-        await base44.entities.Invoice.update(current.id, {
-          amount_paid: newAmountPaid,
-          amount_due: newAmountDue,
-          status: newStatus,
-          ...(newAmountDue <= 0 ? { paid_at: new Date().toISOString() } : {})
-        });
-      } catch (error) {
-        await base44.entities.Payment.delete(payment.id).catch((rollbackError) => {
-          console.error('Paiement orphelin à supprimer:', payment.id, rollbackError);
-        });
-        throw error;
-      }
-
-      return { payment, newAmountDue };
-    },
-    onSuccess: ({ newAmountDue }) => {
+    mutationFn: (data) => recordPayment({
+      invoiceId: selectedInvoice.id,
+      amountCents,
+      method: data.payment_method,
+      date: data.payment_date,
+      reference: data.reference,
+      notes: data.notes,
+      ref: `${paymentRef}/${selectedInvoice.id}`
+    }),
+    onSuccess: ({ amount_due: newAmountDue }) => {
       invalidateBilling(queryClient);
 
       toast.success(

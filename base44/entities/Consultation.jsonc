@@ -42,10 +42,9 @@
     "fichiers_joints": {
       "type": "array",
       "items": {
-        "type": "string",
-        "format": "uri"
+        "type": "string"
       },
-      "description": "Liste des URLs des fichiers joints."
+      "description": "Fichiers joints : identifiant du stockage priv\u00e9, ou adresse pour les anciens"
     },
     "statut": {
       "type": "string",
@@ -65,6 +64,14 @@
     "last_updated_by": {
       "type": "string",
       "description": "Email de l'utilisateur ayant fait la derni\u00e8re modification."
+    },
+    "draft_data": {
+      "type": "string",
+      "description": "Brouillon : saisie compl\u00e8te (JSON), vid\u00e9e \u00e0 la fin de la consultation"
+    },
+    "creation_ref": {
+      "type": "string",
+      "description": "R\u00e9f\u00e9rence unique pos\u00e9e \u00e0 la cr\u00e9ation, pour ne pas cr\u00e9er deux fois apr\u00e8s une coupure"
     }
   },
   "required": [
@@ -73,11 +80,72 @@
     "date_consultation"
   ],
   "rls": {
-    "read": {
-      "created_by": "{{user.email}}"
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            },
+            {
+              "data.medecin_email": "{{user.email}}"
+            }
+          ]
+        }
+      ]
     },
-    "write": {
-      "created_by": "{{user.email}}"
+    "read": {
+      "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "created_by": "{{user.email}}"
+        }
+      ]
+    },
+    "update": {
+      "$and": [
+        {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "created_by": "{{user.email}}"
+            }
+          ]
+        },
+        {
+          "data.statut": {
+            "$ne": "Verrouillee"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$and": [
+        {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "created_by": "{{user.email}}"
+            }
+          ]
+        },
+        {
+          "data.statut": "Brouillon"
+        }
+      ]
     }
   }
 }

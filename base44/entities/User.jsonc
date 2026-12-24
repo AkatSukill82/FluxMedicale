@@ -18,7 +18,14 @@
     },
     "numero_inami": {
       "type": "string",
-      "description": "Num\u00e9ro INAMI (Belgique)"
+      "description": "Num\u00e9ro INAMI (Belgique)",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     },
     "telephone_cabinet": {
       "type": "string",
@@ -81,7 +88,14 @@
     "mfa_enabled": {
       "type": "boolean",
       "default": false,
-      "description": "2FA activ\u00e9e"
+      "description": "2FA activ\u00e9e",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     },
     "consultation_templates": {
       "type": "array",

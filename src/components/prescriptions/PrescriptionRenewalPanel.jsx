@@ -41,7 +41,7 @@ export default function PrescriptionRenewalPanel({ patient }) {
   const queryClient = useQueryClient();
   const [renewingId, setRenewingId] = useState(null);
 
-  const { data: prescriptions = [], isLoading, isError, refetch } = useQuery({
+  const { data: prescriptions = [], isLoading, isPending, refetch } = useQuery({
     queryKey: ['patientPrescriptions', patient.id],
     queryFn: () => base44.entities.Prescription.filter(
       { patient_id: patient.id },
@@ -171,7 +171,8 @@ export default function PrescriptionRenewalPanel({ patient }) {
     );
   }
 
-  if (isError) {
+  // En erreur, ou en pause sans connexion : dans les deux cas, rien n'a été lu.
+  if (isPending) {
     return (
       <Card>
         <CardContent className="p-5 text-center space-y-3">

@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { useOnlineStatus } from '../OfflineIndicator';
@@ -20,6 +21,11 @@ const OFFLINE_CAPABLE = { networkMode: 'always' };
 /** Le cache local n'est pas trié : même ordre (décroissant) que la version en ligne. */
 const sortDesc = (items, field) =>
   [...items].sort((a, b) => String(b[field] ?? '').localeCompare(String(a[field] ?? '')));
+
+/** Un dossier jamais téléchargé n'est pas un dossier vide : l'écran doit dire qu'il n'a rien lu. */
+async function requireCachedPatient(patientId) {
+  if (!(await getCachedPatient(patientId))) throw new Error("Ce dossier n'est pas sur cet appareil");
+}
 
 /**
  * Hook to fetch patients — uses API when online, IndexedDB cache when offline.
@@ -45,12 +51,16 @@ export function useOfflinePatients(sortField = '-created_date', limit = 500) {
 }
 
 /**
- * Hook to fetch a single patient by ID — API or cache.
+ * Un patient, lu en ligne ou dans la copie du poste.
+ *
+ * Une coupure du réseau change la source et relance la lecture. Le patient déjà lu reste
+ * alors affiché : repasser par « chargement » fermait la consultation en cours de saisie.
  */
 export function useOfflinePatient(patientId) {
   const isOnline = useOnlineStatus();
+  const last = useRef(null);
 
-  return useQuery({
+  const query = useQuery({
     ...OFFLINE_CAPABLE,
     queryKey: ['patient', patientId, isOnline ? 'online' : 'offline'],
     queryFn: async () => {
@@ -63,6 +73,15 @@ export function useOfflinePatient(patientId) {
     enabled: !!patientId,
     meta: { isOffline: !isOnline }
   });
+
+  if (query.data) last.current = query.data;
+  const known = last.current?.id === patientId ? last.current : undefined;
+  const isGone = isOnline && query.isSuccess && !query.data;
+  return {
+    ...query,
+    data: isGone ? null : query.data || known,
+    isLoading: query.isLoading && !known
+  };
 }
 
 /**
@@ -78,6 +97,7 @@ export function useOfflineConsultations(patientId) {
       if (isOnline) {
         return await base44.entities.Consultation.filter({ patient_id: patientId }, '-date_consultation', 100);
       }
+      await requireCachedPatient(patientId);
       return sortDesc(await getCachedConsultations(patientId), 'date_consultation');
     },
     enabled: !!patientId,
@@ -98,6 +118,7 @@ export function useOfflinePrescriptions(patientId) {
       if (isOnline) {
         return await base44.entities.Prescription.filter({ patient_id: patientId }, '-date_prescription', 100);
       }
+      await requireCachedPatient(patientId);
       return sortDesc(await getCachedPrescriptions(patientId), 'date_prescription');
     },
     enabled: !!patientId,

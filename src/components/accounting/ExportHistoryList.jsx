@@ -5,6 +5,10 @@ import { Button } from '@/components/ui/button';
 import { Download, History, CheckCircle2, AlertTriangle, Loader2, RotateCcw } from 'lucide-react';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
+import { toast } from 'sonner';
+import { openFile } from '@/lib/privateFiles';
+import { fileOf } from '../documents/fileAddress';
+import { formatCents } from '@/lib/money';
 
 const statusConfig = {
   completed: { label: 'Terminé', color: 'bg-green-100 text-green-700', icon: CheckCircle2 },
@@ -35,7 +39,7 @@ export default function ExportHistoryList({ history, onReuse }) {
                 <div>
                   <p className="font-medium text-sm">{exp.export_type}</p>
                   <p className="text-xs text-muted-foreground">
-                    {exp.period_start} → {exp.period_end} • {exp.invoice_count} facture(s) • {((exp.total_amount || 0) / 100).toFixed(2)}€
+                    {exp.period_start} → {exp.period_end} • {exp.invoice_count} facture(s) • {formatCents(exp.total_amount)}
                   </p>
                 </div>
               </div>
@@ -47,10 +51,13 @@ export default function ExportHistoryList({ history, onReuse }) {
                   </span>
                 )}
                 {exp.file_url && exp.status === 'completed' && (
-                  <Button variant="ghost" size="sm" asChild>
-                    <a href={exp.file_url} target="_blank" rel="noopener noreferrer" aria-label="Télécharger l'export">
-                      <Download className="w-4 h-4" />
-                    </a>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label="Ouvrir l'export"
+                    onClick={() => openFile(fileOf(exp.file_url)).catch(() => toast.error("L'export n'a pas pu être ouvert. Réessayez."))}
+                  >
+                    <Download className="w-4 h-4" />
                   </Button>
                 )}
                 {onReuse && (

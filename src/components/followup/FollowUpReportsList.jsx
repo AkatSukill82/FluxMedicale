@@ -12,13 +12,18 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { FileText, Download, Eye, CheckCircle2 } from 'lucide-react';
+import { FileText, ExternalLink, CheckCircle2 } from 'lucide-react';
 import { format } from 'date-fns';
+import { hasFile } from '@/lib/privateFiles';
+import { openPatientFile } from '../documents/fileAddress';
 
 const formatDate = (value, pattern = 'dd/MM/yyyy') => {
   const date = value ? new Date(value) : null;
   return date && !isNaN(date.getTime()) ? format(date, pattern) : '-';
 };
+
+// Les anciens rapports n'ont qu'une adresse publique
+const fichierDe = (report) => ({ file_uri: report.file_uri, file_url: report.pdf_url });
 
 const REPORT_TYPES = {
   weekly: 'Hebdomadaire',
@@ -105,23 +110,19 @@ export default function FollowUpReportsList({ patientId }) {
                 )}
               </TableCell>
               <TableCell>
-                {!report.pdf_url && <span className="text-sm text-muted-foreground">Pas de PDF</span>}
-                <div className="flex gap-1">
-                  {report.pdf_url && (
-                    <Button size="sm" variant="ghost" asChild>
-                      <a href={report.pdf_url} target="_blank" rel="noopener noreferrer" title="Ouvrir le rapport" aria-label="Ouvrir le rapport">
-                        <Eye className="w-4 h-4" />
-                      </a>
-                    </Button>
-                  )}
-                  {report.pdf_url && (
-                    <Button size="sm" variant="ghost" asChild>
-                      <a href={report.pdf_url} download target="_blank" rel="noopener noreferrer" title="Télécharger le rapport" aria-label="Télécharger le rapport">
-                        <Download className="w-4 h-4" />
-                      </a>
-                    </Button>
-                  )}
-                </div>
+                {hasFile(fichierDe(report)) ? (
+                  <Button
+                    variant="ghost"
+                    onClick={() => openPatientFile(fichierDe(report), {
+                      patientId: report.patient_id, resourceType: 'FollowUpReport', resourceId: report.id, action: 'EXPORT'
+                    })}
+                  >
+                    <ExternalLink />
+                    Ouvrir
+                  </Button>
+                ) : (
+                  <span className="text-sm text-muted-foreground">Pas de PDF</span>
+                )}
               </TableCell>
             </TableRow>
           ))}

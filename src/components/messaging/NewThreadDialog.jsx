@@ -60,9 +60,11 @@ function UserRow({ user, selected, onToggle, getInitials, isCabinetMember = fals
             Cabinet
           </Badge>
         )}
-        <Badge variant="outline" className="text-xs">
-          {ROLES[user.role] || ROLES.user}
-        </Badge>
+        {user.role && (
+          <Badge variant="outline" className="text-xs">
+            {ROLES[user.role] || ROLES.user}
+          </Badge>
+        )}
       </div>
     </div>
   );
@@ -98,7 +100,7 @@ export default function NewThreadDialog({
 
   const createMutation = useMutation({
     mutationFn: async () => {
-      const participants = [currentUser.email, ...selectedUsers];
+      const participants = [...new Set([currentUser.email, ...selectedUsers])];
       
       // Un patient choisi puis abandonné (changement de type) ne doit pas rester lié.
       const patientLie = threadType === 'patient' ? selectedPatient : null;
@@ -152,7 +154,14 @@ export default function NewThreadDialog({
   // Find cabinets the current user belongs to
   const myCabinets = cabinets.filter(c => c.medecins?.includes(currentUser?.email));
   
-  const filteredUsers = users.filter(u => {
+  // La liste des utilisateurs peut être refusée à qui n'est pas administrateur : les
+  // médecins inscrits dans les cabinets restent joignables par leur adresse.
+  const known = new Set(users.map(u => u.email));
+  const cabinetOnly = [...new Set(cabinets.flatMap(c => c.medecins || []))]
+    .filter(email => !known.has(email))
+    .map(email => ({ email }));
+
+  const filteredUsers = [...users, ...cabinetOnly].filter(u => {
     if (u.email === currentUser?.email) return false;
     if (!searchQuery) return true;
     return (
@@ -351,7 +360,9 @@ export default function NewThreadDialog({
               ))}
               {filteredUsers.length === 0 && (
                 <p className="text-center text-sm text-slate-500 py-4">
-                  Aucun utilisateur trouvé
+                  {searchQuery
+                    ? 'Aucun collègue ne correspond.'
+                    : "Aucun collègue à afficher. L'administrateur peut ajouter les médecins dans la fiche du cabinet."}
                 </p>
               )}
             </div>

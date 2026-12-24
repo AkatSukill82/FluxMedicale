@@ -21,36 +21,21 @@ import {
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { toast } from 'sonner';
-import { getPatientDisplayName, getRdvPatientName, intervalleRdv, parseLocalDate } from './agendaUtils';
+import { getRdvPatientName, parseLocalDate } from './agendaUtils';
 
 /**
- * Crée l'événement Google d'un rendez-vous puis mémorise son identifiant.
- *
- * L'événement est construit ici plutôt que par l'action `sync_appointment` :
- * celle-ci interprète l'heure locale en UTC (décalage d'une à deux heures) et
- * transmet le motif de consultation, une donnée de santé, à Google.
+ * Envoie le créneau à Google. La fonction serveur relit le rendez-vous en base,
+ * l'intitule « Rendez-vous » et mémorise l'identifiant : ni nom ni motif ne part.
  */
-async function envoyerVersGoogle(rdv, patients) {
-  const plage = intervalleRdv(rdv);
-  if (!plage) throw new Error('date ou heure du rendez-vous invalide');
-  const patient = patients.find(p => p.id === rdv.patient_id);
-  const nom = getPatientDisplayName(patient) || getRdvPatientName(rdv);
-
-  const response = await base44.functions.invoke('googleCalendarSync', {
-    action: 'create_event',
-    data: {
-      event: {
-        summary: `RDV : ${nom}`,
-        start: { dateTime: plage.debut.toISOString(), timeZone: 'Europe/Brussels' },
-        end: { dateTime: plage.fin.toISOString(), timeZone: 'Europe/Brussels' },
-        reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 30 }] }
-      }
-    }
-  });
-  const event = (response?.data ?? response)?.event;
-  // La fonction répond 200 même si Google a refusé : seul l'identifiant fait foi.
-  if (!event?.id) throw new Error(event?.error?.message || "Google n'a pas créé l'événement");
-  await base44.entities.RendezVous.update(rdv.id, { google_calendar_event_id: event.id });
+async function envoyerVersGoogle(rdv) {
+  try {
+    await base44.functions.invoke('googleCalendarSync', {
+      action: 'sync_appointment',
+      data: { appointment_id: rdv.id }
+    });
+  } catch (error) {
+    throw new Error(error?.response?.data?.error || error.message);
+  }
 }
 
 export default function GoogleCalendarSync({ isOpen, onClose }) {
@@ -61,7 +46,7 @@ export default function GoogleCalendarSync({ isOpen, onClose }) {
   const { data: calendarsData, isLoading: loadingCalendars, error: calendarsError } = useQuery({
     queryKey: ['googleCalendars'],
     queryFn: async () => {
-      const response = await base44.functions.invoke('googleCalendarSync', { action: 'list_calendars' });
+      const response = await base44.functions.invoke('googleCalendarSync', { action: 'status' });
       return response.data || response;
     },
     enabled: isOpen,
@@ -74,7 +59,6 @@ export default function GoogleCalendarSync({ isOpen, onClose }) {
     queryFn: async () => {
       const response = await base44.functions.invoke('googleCalendarSync', { 
         action: 'list_events',
-        data: { calendarId: selectedCalendar }
       });
       return response.data || response;
     },
@@ -110,7 +94,7 @@ export default function GoogleCalendarSync({ isOpen, onClose }) {
 
   // Synchroniser un RDV vers Google
   const syncToGoogleMutation = useMutation({
-    mutationFn: (appointment) => envoyerVersGoogle(appointment, patients),
+    mutationFn: (appointment) => envoyerVersGoogle(appointment),
     onSuccess: () => {
       rafraichir();
       toast.success('RDV synchronisé avec Google Calendar');
@@ -127,7 +111,7 @@ export default function GoogleCalendarSync({ isOpen, onClose }) {
       const erreurs = [];
       for (const rdv of rdvs) {
         try {
-          await envoyerVersGoogle(rdv, patients);
+          await envoyerVersGoogle(rdv);
           reussis++;
         } catch (error) {
           erreurs.push(error.message);
@@ -149,7 +133,7 @@ export default function GoogleCalendarSync({ isOpen, onClose }) {
   };
   const syncedAppointments = localAppointments.filter(apt => apt.google_calendar_event_id);
 
-  const isConnected = !calendarsError && calendarsData?.calendars?.length > 0;
+  const isConnected = !calendarsError && calendarsData?.connected === true;
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -216,7 +200,7 @@ export default function GoogleCalendarSync({ isOpen, onClose }) {
                     <div className="flex-1 min-w-0">
                       <p className="font-semibold text-green-800">Connecté</p>
                       <p className="text-sm text-green-600">
-                        {calendarsData?.calendars?.length || 0} calendrier(s) • {syncedAppointments.length} RDV synchronisés
+                        {syncedAppointments.length} rendez-vous synchronisés. Google ne reçoit que la date et l'heure, sans nom ni motif.
                       </p>
                     </div>
                     <Button 

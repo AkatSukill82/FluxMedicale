@@ -12,6 +12,7 @@ import { formatDateSafe, getBalance, isBillable, isInsuranceError } from '@/comp
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid
 } from 'recharts';
+import { formatEuros } from '@/lib/money';
 
 const STATUS_FLOW = [
   { key: 'PENDING', label: 'En file', color: '#857A9E', icon: Clock },
@@ -170,7 +171,7 @@ export default function MyCareNetPaymentTracker() {
                   <CartesianGrid strokeDasharray="3 3" />
                   <XAxis type="number" tickFormatter={v => `${v}€`} />
                   <YAxis type="category" dataKey="name" width={100} fontSize={11} />
-                  <Tooltip formatter={v => `${v.toFixed(2)} €`} />
+                  <Tooltip formatter={v => `${formatEuros(v)}`} />
                   <Bar dataKey="paid" stackId="a" fill="#1C6C40" name="Payé" />
                   <Bar dataKey="accepted" stackId="a" fill="#25804D" name="Accepté" />
                   <Bar dataKey="sent" stackId="a" fill="#5A3FA0" name="En file ou envoyé" />

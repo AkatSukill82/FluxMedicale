@@ -3,7 +3,6 @@ import { base44 } from '@/api/base44Client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { 
-  FileText, 
   Download, 
   Loader2, 
   Mail, 
@@ -12,14 +11,13 @@ import {
   Printer
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { formatDate, formatDuration } from './drugSafety';
+import { recordPatientAccess } from '@/lib/auditLog';
+import { useCabinetFeatures } from '@/lib/cabinetFeatures';
+import { emailOf, emailPatient, emailRefusal } from '@/lib/patientEmail';
+import { uploadPrivateFile } from '@/lib/privateFiles';
+import { formatDate } from './drugSafety';
 import { buildPrescriptionPdf } from './prescriptionPdf';
-import { getPatientFullName } from './prescriptionService';
 import { invalidatePrescriptionQueries } from './usePatientSafetyData';
-
-const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, c => (
-  { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
-));
 
 export default function PrescriptionPDFGenerator({ 
   prescription, 
@@ -28,11 +26,11 @@ export default function PrescriptionPDFGenerator({
   showActions = true 
 }) {
   const queryClient = useQueryClient();
-  const [isGenerating, setIsGenerating] = useState(false);
+  const [isDownloading, setIsDownloading] = useState(false);
   const [isPrinting, setIsPrinting] = useState(false);
-  const [pdfUrl, setPdfUrl] = useState(prescription?.pdf_url);
+  const { config } = useCabinetFeatures();
   // L'ordonnance reçue n'est pas rechargée après ces actions : sans état local,
-  // « Archiver » et « Envoyer » resteraient actifs et se répéteraient.
+  // « Enregistrer » et « Prévenir » resteraient actifs et se répéteraient.
   const [isArchived, setIsArchived] = useState(!!prescription?.archived_in_patient_file);
   const [isEmailed, setIsEmailed] = useState(!!prescription?.email_sent);
 
@@ -54,16 +52,17 @@ export default function PrescriptionPDFGenerator({
     queryFn: () => base44.auth.me()
   });
 
-  const patientName = getPatientFullName(patient);
-
   // Le médecin connecté n'est pas toujours l'auteur de l'ordonnance
   const isAuthor = !prescription?.medecin_email || currentUser?.email === prescription.medecin_email;
   const doctor = isAuthor
     ? { name: currentUser?.full_name ? `Dr ${currentUser.full_name}` : '', inami: currentUser?.numero_inami }
     : { name: prescription.medecin_email };
-  const signatureName = template?.cabinet_name || doctor.name || 'Votre médecin';
 
   const buildPdf = () => buildPrescriptionPdf({ prescription, patient, template, doctor });
+  const jour = formatDate(prescription?.date_prescription, 'yyyy-MM-dd', 'sans-date');
+  const tracer = (action) => recordPatientAccess({
+    patientId: patient?.id || prescription.patient_id, action, resourceType: 'Prescription', resourceId: prescription.id
+  });
 
   const handlePrint = async () => {
     // Fenêtre ouverte pendant le clic, sinon le navigateur la bloque
@@ -74,8 +73,10 @@ export default function PrescriptionPDFGenerator({
       const url = URL.createObjectURL(doc.output('blob'));
       if (printWindow) {
         printWindow.location.href = url;
+        tracer('PRINT');
       } else {
-        doc.save(`ordonnance_${formatDate(prescription.date_prescription, 'yyyy-MM-dd', 'sans-date')}.pdf`);
+        doc.save(`ordonnance_${jour}.pdf`);
+        tracer('EXPORT');
         toast.info("Fenêtre bloquée par le navigateur : l'ordonnance a été téléchargée");
       }
       setTimeout(() => URL.revokeObjectURL(url), 5 * 60 * 1000);
@@ -88,48 +89,35 @@ export default function PrescriptionPDFGenerator({
     }
   };
 
-  const generatePDF = async () => {
-    setIsGenerating(true);
-    
+  // Le PDF est refait à la demande : rien n'est déposé pour un simple téléchargement
+  const handleDownload = async () => {
+    setIsDownloading(true);
     try {
       const doc = await buildPdf();
-
-      // Générer le PDF
-      const pdfBlob = doc.output('blob');
-      const pdfFile = new File([pdfBlob], `prescription_${prescription.id}.pdf`, { type: 'application/pdf' });
-
-      // Uploader le fichier
-      const { file_url } = await base44.integrations.Core.UploadFile({ file: pdfFile });
-
-      // Mettre à jour la prescription avec l'URL du PDF
-      await base44.entities.Prescription.update(prescription.id, {
-        pdf_url: file_url,
-        pdf_generated_at: new Date().toISOString()
-      });
-
-      setPdfUrl(file_url);
-      invalidatePrescriptionQueries(queryClient);
-      toast.success('PDF généré avec succès');
-      onGenerated?.(file_url);
-
-      return file_url;
+      doc.save(`ordonnance_${jour}.pdf`);
+      tracer('EXPORT');
     } catch (error) {
-      console.error('Erreur génération PDF:', error);
-      toast.error('Erreur lors de la génération du PDF');
+      console.error('Erreur téléchargement ordonnance:', error);
+      toast.error("L'ordonnance n'a pas pu être téléchargée");
     } finally {
-      setIsGenerating(false);
+      setIsDownloading(false);
     }
   };
 
-  // Archiver dans le dossier patient
+  // Dépose le PDF en privé et le range parmi les documents du patient
   const archiveMutation = useMutation({
     mutationFn: async () => {
-      // Créer un document dans le dossier patient
+      const doc = await buildPdf();
+      const fileName = `Prescription_${jour}.pdf`;
+      const file = new File([doc.output('blob')], fileName, { type: 'application/pdf' });
+      const file_uri = await uploadPrivateFile(file);
+
       await base44.entities.PatientDocument.create({
         patient_id: patient.id,
-        file_url: pdfUrl,
-        file_name: `Prescription_${formatDate(prescription.date_prescription, 'yyyy-MM-dd', 'sans-date')}.pdf`,
+        file_uri,
+        file_name: fileName,
         file_type: 'application/pdf',
+        file_size: file.size,
         document_type: 'ordonnance',
         title: `Prescription du ${formatDate(prescription.date_prescription, 'dd/MM/yyyy', '(date inconnue)')}`,
         description: `${prescription.medicaments?.length || 0} médicament(s) : ${(prescription.medicaments || []).map(m => m.nom_produit).filter(Boolean).join(', ')}`,
@@ -137,68 +125,54 @@ export default function PrescriptionPDFGenerator({
         medecin_email: prescription.medecin_email
       });
 
-      // Marquer comme archivé
-      await base44.entities.Prescription.update(prescription.id, {
-        archived_in_patient_file: true
+      return base44.entities.Prescription.update(prescription.id, {
+        archived_in_patient_file: true,
+        pdf_generated_at: new Date().toISOString()
+      }).catch((error) => {
+        // Le document est bien au dossier : recommencer en créerait un second
+        console.error('Ordonnance non marquée comme enregistrée:', error);
       });
     },
     onSuccess: () => {
       setIsArchived(true);
       invalidatePrescriptionQueries(queryClient);
       queryClient.invalidateQueries({ queryKey: ['patientDocuments', patient?.id] });
-      toast.success('Prescription archivée dans le dossier patient');
+      toast.success('Ordonnance enregistrée dans les documents du patient');
+      onGenerated?.();
     },
     onError: (error) => {
-      toast.error('Erreur lors de l\'archivage');
+      console.error('Erreur enregistrement ordonnance:', error);
+      toast.error("L'ordonnance n'a pas été enregistrée dans le dossier. Réessayez.");
     }
   });
 
-  // Envoyer par email
-  const sendEmailMutation = useMutation({
+  // L'e-mail prévient seulement qu'un document attend : ni médicament, ni pièce jointe, ni lien
+  const refusal = emailRefusal(patient);
+  const emailMutation = useMutation({
     mutationFn: async () => {
-      const patientEmail = patient?.telecom?.find(t => t.system === 'email')?.value;
-      
-      if (!patientEmail) {
-        throw new Error('Email du patient non disponible');
-      }
-
-      if (!pdfUrl) {
-        throw new Error('PDF non généré');
-      }
-
-      // Envoyer l'email via l'intégration Core
-      await base44.integrations.Core.SendEmail({
-        to: patientEmail,
-        subject: `Votre prescription médicale du ${formatDate(prescription.date_prescription)}`,
-        body: `
-          <h2>Votre prescription médicale</h2>
-          <p>Bonjour ${escapeHtml(patientName)},</p>
-          <p>Voici le détail de votre prescription médicale. Ce message est informatif : en pharmacie, présentez l'ordonnance signée remise par votre médecin.</p>
-          <p><strong>Médicaments prescrits:</strong></p>
-          <ul>
-            ${(prescription.medicaments || []).map(m => `<li>${escapeHtml([m.nom_produit, m.posologie, formatDuration(m.duree_traitement)].filter(Boolean).join(' - '))}</li>`).join('')}
-          </ul>
-          <p>Cordialement,<br/>
-          ${escapeHtml(signatureName)}</p>
-          <hr/>
-          <p><a href="${escapeHtml(pdfUrl)}">Télécharger la prescription (PDF)</a></p>
-        `
+      await emailPatient({
+        patient,
+        kind: 'document',
+        cabinet: config?.cabinet_name || template?.cabinet_name,
+        phone: config?.contact?.phone || template?.phone
       });
-
-      // Mettre à jour la prescription
       await base44.entities.Prescription.update(prescription.id, {
         email_sent: true,
         email_sent_at: new Date().toISOString(),
-        email_recipient: patientEmail
+        email_recipient: emailOf(patient)
+      }).catch((error) => {
+        // L'e-mail est parti : ne pas l'annoncer comme un échec
+        console.error('Ordonnance non marquée comme signalée:', error);
       });
     },
     onSuccess: () => {
       setIsEmailed(true);
       invalidatePrescriptionQueries(queryClient);
-      toast.success('Prescription envoyée par email');
+      toast.success("Patient prévenu par e-mail. L'ordonnance est à lui remettre au cabinet.");
     },
     onError: (error) => {
-      toast.error(error.message || 'Erreur lors de l\'envoi');
+      console.error('E-mail au patient :', error);
+      toast.error("L'e-mail n'est pas parti. Réessayez ou appelez le patient.");
     }
   });
 
@@ -207,80 +181,42 @@ export default function PrescriptionPDFGenerator({
   }
 
   return (
-    <div className="flex flex-wrap gap-2">
-      {/* Imprimer : rien n'est envoyé ni enregistré */}
-      <Button size="sm" onClick={handlePrint} disabled={isPrinting || isLoadingTemplate}>
-        {isPrinting ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Printer className="w-4 h-4 mr-1" />}
-        Imprimer
-      </Button>
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-2">
+        {/* Imprimer : rien n'est envoyé ni enregistré */}
+        <Button size="sm" onClick={handlePrint} disabled={isPrinting || isLoadingTemplate}>
+          {isPrinting ? <Loader2 className="animate-spin" /> : <Printer />}
+          Imprimer
+        </Button>
 
-      {/* Générer PDF */}
-      <Button
-        size="sm"
-        variant="outline"
-        onClick={generatePDF}
-        disabled={isGenerating || isLoadingTemplate}
-      >
-        {isGenerating ? (
-          <Loader2 className="w-4 h-4 mr-1 animate-spin" />
-        ) : (
-          <FileText className="w-4 h-4 mr-1" />
-        )}
-        {pdfUrl ? 'Régénérer le PDF' : 'Enregistrer le PDF'}
-      </Button>
-
-      {/* Télécharger */}
-      {pdfUrl && (
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => window.open(pdfUrl, '_blank', 'noopener')}
-        >
-          <Download className="w-4 h-4 mr-1" />
+        <Button size="sm" variant="outline" onClick={handleDownload} disabled={isDownloading || isLoadingTemplate}>
+          {isDownloading ? <Loader2 className="animate-spin" /> : <Download />}
           Télécharger
         </Button>
-      )}
 
-      {/* Archiver */}
-      {pdfUrl && patient?.id && !isArchived && (
+        {patient?.id && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => archiveMutation.mutate()}
+            disabled={isArchived || archiveMutation.isPending || isLoadingTemplate}
+          >
+            {archiveMutation.isPending ? <Loader2 className="animate-spin" /> : isArchived ? <CheckCircle /> : <Archive />}
+            {isArchived ? 'Enregistrée au dossier' : 'Enregistrer au dossier'}
+          </Button>
+        )}
+
         <Button
           size="sm"
           variant="outline"
-          onClick={() => archiveMutation.mutate()}
-          disabled={archiveMutation.isPending}
+          onClick={() => emailMutation.mutate()}
+          disabled={isEmailed || !!refusal || emailMutation.isPending || isLoadingTemplate}
         >
-          {archiveMutation.isPending ? (
-            <Loader2 className="w-4 h-4 mr-1 animate-spin" />
-          ) : (
-            <Archive className="w-4 h-4 mr-1" />
-          )}
-          Archiver
+          {emailMutation.isPending ? <Loader2 className="animate-spin" /> : isEmailed ? <CheckCircle /> : <Mail />}
+          {isEmailed ? 'Patient prévenu' : 'Prévenir par e-mail'}
         </Button>
-      )}
-
-      {isArchived && (
-        <Button size="sm" variant="ghost" disabled className="text-green-600">
-          <CheckCircle className="w-4 h-4 mr-1" />
-          Archivé
-        </Button>
-      )}
-
-      {/* Envoyer par email */}
-      {pdfUrl && (
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => sendEmailMutation.mutate()}
-          disabled={sendEmailMutation.isPending || isEmailed}
-        >
-          {sendEmailMutation.isPending ? (
-            <Loader2 className="w-4 h-4 mr-1 animate-spin" />
-          ) : (
-            <Mail className="w-4 h-4 mr-1" />
-          )}
-          {isEmailed ? 'Envoyé' : 'Envoyer par email'}
-        </Button>
-      )}
+      </div>
+      {refusal && !isEmailed && <p className="text-sm text-muted-foreground">{refusal}</p>}
     </div>
   );
 }

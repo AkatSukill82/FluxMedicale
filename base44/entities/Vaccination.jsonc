@@ -64,6 +64,19 @@
     },
     "notes": {
       "type": "string"
+    },
+    "deleted_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Retir\u00e9 du dossier affich\u00e9 ; conserv\u00e9 pour la dur\u00e9e l\u00e9gale"
+    },
+    "deleted_by": {
+      "type": "string",
+      "description": "Compte ayant retir\u00e9 l'\u00e9l\u00e9ment"
+    },
+    "deletion_reason": {
+      "type": "string",
+      "description": "Motif du retrait"
     }
   },
   "required": [
@@ -72,8 +85,25 @@
     "vaccination_date"
   ],
   "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "editor"
+          }
+        }
+      ]
+    },
     "read": {
       "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
         {
           "created_by": "{{user.email}}"
         },
@@ -84,8 +114,11 @@
         }
       ]
     },
-    "write": {
+    "update": {
       "$or": [
+        {
+          "created_by_id": "{{user.id}}"
+        },
         {
           "created_by": "{{user.email}}"
         },
@@ -95,6 +128,11 @@
           }
         }
       ]
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
     }
   }
 }

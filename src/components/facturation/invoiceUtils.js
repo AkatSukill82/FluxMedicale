@@ -9,6 +9,7 @@ import { useQuery } from '@tanstack/react-query';
 import { addDays, format, isValid, parseISO } from 'date-fns';
 import { base44 } from '@/api/base44Client';
 import { PERMISSIONS, usePermissions } from '@/components/auth/RBACGuard';
+import { isSimulated } from '@/lib/integrationStatus';
 
 /** Statuts qui ne représentent pas une créance : ni facturés, ni dus. */
 const NON_BILLABLE = ['DRAFT', 'CANCELLED', 'CREDIT_NOTE'];
@@ -16,10 +17,36 @@ const NON_BILLABLE = ['DRAFT', 'CANCELLED', 'CREDIT_NOTE'];
 const TRANSMISSION_STATUSES = ['PENDING', 'NOT_SENT', 'ERROR', 'ERROR_CORRECTED', 'REJECTED'];
 const ELECTRONIC_TYPES = ['EFACT', 'EATTEST'];
 
+const TYPE_LABELS = { EFACT: 'eFact', EATTEST: 'eAttest', PAPER: 'Papier', STANDARD: 'Facture' };
+const STATUS_LABELS = {
+  DRAFT: 'Brouillon',
+  PENDING: 'À transmettre',
+  NOT_SENT: 'Non transmise',
+  ERROR: 'En erreur',
+  ERROR_CORRECTED: 'Erreur corrigée',
+  PARTIAL: 'Partielle',
+  SENT: 'Transmise',
+  ACCEPTED: 'Acceptée',
+  REJECTED: 'Refusée',
+  PAID: 'Payée',
+  CANCELLED: 'Annulée',
+  CREDIT_NOTE: 'Note de crédit',
+};
+
+export const invoiceTypeLabel = (type) => TYPE_LABELS[type] || type || '-';
+export const invoiceStatusLabel = (status) => STATUS_LABELS[status] || status || '-';
+
+/**
+ * Type proposé d'office. Tant que MyCareNet n'est pas relié, pas de tiers payant :
+ * la part de la mutuelle ne serait réclamée par personne.
+ */
+export const defaultInvoiceType = (tiersPayant = true) => (
+  tiersPayant && !isSimulated('myCareNet') ? 'EFACT' : 'EATTEST'
+);
+
 // --- Montants ---------------------------------------------------------------
 
-export const formatCents = (cents) =>
-  `${((Number(cents) || 0) / 100).toFixed(2).replace('.', ',')} €`;
+export { formatCents } from '@/lib/money';
 
 /** « 25,50 » ou « 25.50 » (euros) → 2550 (centimes). Renvoie 0 si illisible. */
 export const eurosToCents = (value) => {
@@ -40,6 +67,12 @@ export const getCollected = (invoice) => {
 /** Reste à payer, jamais négatif. */
 export const getBalance = (invoice) =>
   Math.max(0, (invoice?.total_amount || 0) - getCollected(invoice));
+
+/** Le patient a-t-il réglé sa part ? Une facture gratuite n'a rien à prouver. */
+export const isPatientPaid = (invoice) => {
+  const share = invoice?.patient_contribution ?? invoice?.total_amount ?? 0;
+  return share > 0 && getCollected(invoice) >= share;
+};
 
 export const isBillable = (invoice) => !NON_BILLABLE.includes(invoice?.status);
 

@@ -25,6 +25,7 @@ import { recordAudit } from '@/lib/auditLog';
 import { isSimulated } from '@/lib/integrationStatus';
 import IntegrationStatusBanner from '@/components/integrations/IntegrationStatusBanner';
 import { getPatientNiss } from './ehealthBoxUtils';
+import { formatEuros } from '@/lib/money';
 
 // Simulation des données MyCareNet
 const simulateMyCareNetData = (patientNiss) => {
@@ -275,7 +276,7 @@ export default function MyCareNetDataPanel({ patient }) {
                       />
                     </div>
                     <span className="text-sm">
-                      {mcnData.assurabilite.maf.montant_actuel.toFixed(2)}€ / {mcnData.assurabilite.maf.plafond.toFixed(2)}€
+                      {formatEuros(mcnData.assurabilite.maf.montant_actuel)} / {formatEuros(mcnData.assurabilite.maf.plafond)}
                     </span>
                   </div>
                 </div>
@@ -319,9 +320,9 @@ export default function MyCareNetDataPanel({ patient }) {
                         </p>
                       </div>
                       <div className="text-right">
-                        <p className="font-medium">{soin.montant.toFixed(2)}€</p>
+                        <p className="font-medium">{formatEuros(soin.montant)}</p>
                         <p className="text-xs text-green-600">
-                          Remb: {soin.rembourse.toFixed(2)}€
+                          Remb: {formatEuros(soin.rembourse)}
                         </p>
                       </div>
                     </div>

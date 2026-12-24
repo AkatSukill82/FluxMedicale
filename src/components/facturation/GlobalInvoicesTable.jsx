@@ -101,7 +101,7 @@ export default function GlobalInvoicesTable({
       BANK: 'Virement',
       PAPER: 'Papier',
       DOMICILIATION: 'Domiciliation',
-      PAYCONIQ: 'Payconiq'
+      PAYCONIQ: 'Code QR'
     };
     return labels[method] || method;
   };

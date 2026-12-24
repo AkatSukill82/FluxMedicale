@@ -39,6 +39,7 @@ import {
   XCircle
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { formatCents } from '@/lib/money';
 
 const CATEGORIES = [
   { value: 'CONSULTATION', label: 'Consultation' },
@@ -183,10 +184,10 @@ export default function TarifManager() {
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right font-medium">
-                      {((tarif.base_price || 0) / 100).toFixed(2)}€
+                      {formatCents(tarif.base_price)}
                     </TableCell>
                     <TableCell className="text-right">
-                      {tarif.patient_share ? `${(tarif.patient_share / 100).toFixed(2)}€` : '-'}
+                      {tarif.patient_share ? `${formatCents(tarif.patient_share)}` : '-'}
                     </TableCell>
                     <TableCell>
                       {tarif.is_convention ? (
@@ -365,7 +366,7 @@ function TarifFormModal({ isOpen, onClose, tarif, onSave, isLoading }) {
                 onChange={(e) => setFormData({ ...formData, base_price: parseInt(e.target.value) || 0 })}
               />
               <p className="text-xs text-muted-foreground">
-                = {(formData.base_price / 100).toFixed(2)}€
+                = {formatCents(formData.base_price)}
               </p>
             </div>
             <div className="space-y-2">

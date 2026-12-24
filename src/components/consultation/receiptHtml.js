@@ -1,14 +1,16 @@
 import { format, parseISO } from 'date-fns';
 import { escapeHtml } from '@/lib/sanitizeHtml';
+import { formatCents as euros } from '@/lib/money';
+import { isPatientPaid } from '../facturation/invoiceUtils';
 import { invoiceTotals, lineAmount } from './consultationPayload';
 
-const euros = (cents) => `${((cents || 0) / 100).toFixed(2).replace('.', ',')} €`;
+const TYPES = { EFACT: 'eFact, à transmettre par le médecin', EATTEST: 'eAttest, à transmettre par le médecin' };
+const PAYMENTS = { CARD: 'Bancontact', CASH: 'Espèces', BANK: 'Virement', PAYCONIQ: 'QR de virement' };
 
-const TYPES = { EFACT: 'eFact', EATTEST: 'eAttest' };
-const PAYMENTS = { CARD: 'Bancontact', CASH: 'Espèces', BANK: 'Virement', PAYCONIQ: 'Payconiq / QR' };
-
-/** Reçu remis au patient. Toute valeur saisie est échappée. */
+/** Papier remis au patient : un reçu si le paiement est noté, sinon le montant à payer. Toute valeur saisie est échappée. */
 export function receiptHtml({ invoice, codes, conventioned, doctor, patientName, niss }) {
+  const paid = isPatientPaid(invoice);
+  const title = paid ? 'Reçu' : 'Montant à payer';
   const totals = invoiceTotals(codes, { conventioned, type: invoice.type });
   const digits = String(niss || '').replace(/\D/g, '');
   const maskedNiss = digits ? `***.**.***.${digits.slice(-2)}` : 'N/A';
@@ -24,7 +26,7 @@ export function receiptHtml({ invoice, codes, conventioned, doctor, patientName,
 <html lang="fr">
 <head>
   <meta charset="UTF-8">
-  <title>Reçu ${escapeHtml(invoice.invoice_number)}</title>
+  <title>${title} ${escapeHtml(invoice.invoice_number)}</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body { font-family: Arial, sans-serif; padding: 20mm; font-size: 11pt; color: #000; }
@@ -53,7 +55,7 @@ export function receiptHtml({ invoice, codes, conventioned, doctor, patientName,
     ${doctor?.numero_inami ? `<p class="code">N° INAMI : ${escapeHtml(doctor.numero_inami)}</p>` : ''}
   </div>
   <div class="title">
-    <h2>Reçu</h2>
+    <h2>${title}</h2>
     <p>Date : ${format(parseISO(invoice.invoice_date), 'dd/MM/yyyy')}</p>
     <p class="code">N° ${escapeHtml(invoice.invoice_number)}</p>
   </div>
@@ -61,8 +63,8 @@ export function receiptHtml({ invoice, codes, conventioned, doctor, patientName,
     <p><strong>Patient :</strong> ${escapeHtml(patientName)}</p>
     <p><strong>NISS :</strong> ${maskedNiss}</p>
   </div>
-  <p><strong>Type :</strong> ${TYPES[invoice.type] || 'Papier'}</p>
-  <p><strong>Paiement :</strong> ${PAYMENTS[invoice.payment_method] || 'N/A'}</p>
+  <p><strong>Attestation de soins :</strong> ${TYPES[invoice.type] || 'papier, remise à part'}</p>
+  <p><strong>${paid ? 'Payé par' : 'Mode de paiement prévu'} :</strong> ${PAYMENTS[invoice.payment_method] || 'non précisé'}</p>
   <table>
     <thead><tr><th>Code</th><th>Description</th><th class="amount">Montant</th></tr></thead>
     <tbody>${rows}</tbody>
@@ -72,9 +74,9 @@ export function receiptHtml({ invoice, codes, conventioned, doctor, patientName,
     ${invoice.type === 'EFACT'
     ? `<div class="row"><span>Part de la mutuelle (tiers payant)</span><span>${euros(totals.insurance)}</span></div>`
     : `<div class="row"><span>Remboursement estimé par la mutuelle</span><span>${euros(totals.reimbursed)}</span></div>`}
-    <div class="row due"><span>À charge du patient</span><span>${euros(totals.patient)}</span></div>
+    <div class="row due"><span>${paid ? 'Payé par le patient' : 'À payer par le patient'}</span><span>${euros(totals.patient)}</span></div>
   </div>
-  <div class="footer"><p>Conservez ce reçu pour vos remboursements.</p></div>
+  <div class="footer"><p>${paid ? 'Ce reçu prouve votre paiement.' : "Ce document n'est pas une preuve de paiement."} Le remboursement dépend de l'attestation de soins, pas de ce papier.</p></div>
 </body>
 </html>`;
 }

@@ -24,7 +24,6 @@ import TOTPEnrollment from '../components/auth/TOTPEnrollment';
 import { toast } from 'sonner';
 import { format, isValid } from 'date-fns';
 import { fr } from 'date-fns/locale';
-import { recordAudit } from '@/lib/auditLog';
 import EHealthCertificateManager from '@/components/ehealth/EHealthCertificateManager';
 import EIDDiagnostic from '../components/eid/EIDDiagnostic';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'; // New import
@@ -100,11 +99,6 @@ export default function SecuritePage() {
       const result = await callMfa({ action: 'disable', code: disableCode.trim().toUpperCase() });
       if (result?.disabled !== true) throw new Error('La désactivation n\'a pas été confirmée par le serveur');
 
-      recordAudit({
-        action: 'MFA_REVOKE',
-        target_entity: 'MFADevice',
-        details: 'Désactivation de l\'authentification à deux facteurs'
-      });
       toast.success('Authentification à deux facteurs désactivée');
       closeDisable();
       loadData();
@@ -140,7 +134,7 @@ export default function SecuritePage() {
     <div className="mx-auto max-w-7xl space-y-6 px-4 pb-6 pt-2 lg:px-8">
       {/* En-tête */}
       <div>
-        <h1 className="text-2xl font-semibold">Paramètres de sécurité</h1>
+        <h1 className="text-2xl font-extrabold leading-tight md:text-3xl">Paramètres de sécurité</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Gérez votre authentification à deux facteurs (2FA) et vos autres paramètres de sécurité.
         </p>
@@ -183,8 +177,7 @@ export default function SecuritePage() {
                         Authentification à deux facteurs activée
                       </h3>
                       <p className="text-green-700 text-sm">
-                        Votre compte est protégé par un second facteur d'authentification (TOTP).
-                        Niveau de sécurité: <strong>AAL2 (NIST SP 800-63B)</strong>
+                        À chaque connexion, FluxMed demande un code de votre application d'authentification.
                       </p>
                     </div>
                   </>
@@ -241,13 +234,6 @@ export default function SecuritePage() {
                   <span>Assurez-vous que l'heure de votre appareil est synchronisée (NTP)</span>
                 </li>
               </ul>
-
-              <div className="mt-6 p-4 bg-white rounded-lg border border-border">
-                <p className="text-xs text-muted-foreground text-center">
-                  <strong>Conformité:</strong> TOTP (RFC 6238) • Clock-skew tolérance ±30s • Rate-limit 5/15min<br />
-                  NIST SP 800-63B (AAL2) • OWASP Authentication Guidelines
-                </p>
-              </div>
             </CardContent>
           </Card>
         </TabsContent>
@@ -301,7 +287,7 @@ export default function SecuritePage() {
                       </div>
                       <div className="mt-2">
                         <Badge className="bg-green-100 text-green-800">
-                          RFC 6238 • 6 chiffres • 30s
+                          Code à 6 chiffres, renouvelé toutes les 30 secondes
                         </Badge>
                       </div>
                     </div>

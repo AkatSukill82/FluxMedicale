@@ -1,0 +1,315 @@
+import React, { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { base44 } from '@/api/base44Client';
+import { recordAudit } from '@/lib/auditLog';
+import { EXTERNAL_SERVICES, getCabinetFeatures } from '@/lib/cabinetFeatures';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import {
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+} from '@/components/ui/dialog';
+import { ClipboardList, Loader2, Pencil, Plus, Printer } from 'lucide-react';
+import { toast } from 'sonner';
+import { escapeHtml } from '@/lib/sanitizeHtml';
+import { cn } from '@/lib/utils';
+import { fetchAll } from './fetchAll';
+import { fields, paragraphs, printDoc } from './printDoc';
+import { showDate, today } from './rightsRequests';
+
+const TODO = 'À compléter';
+
+/**
+ * Lignes de départ. Seul ce que FluxMed fait réellement est écrit ; hébergeur,
+ * contrats, pays et mesures sont inconnus d'ici et restent à compléter.
+ */
+const STARTERS = [
+  {
+    name: 'Dossier patient',
+    purpose: 'Soigner le patient et assurer la continuité des soins',
+    legal_basis: 'RGPD, art. 6.1.c et 9.2.h',
+    data_categories: ['Identité et coordonnées', 'Numéro national', 'Données de santé'],
+    data_subjects: ['Patients'],
+    retention: 'Au moins 30 ans et au plus 50 ans après le dernier contact (loi du 22 avril 2019, art. 35)',
+  },
+  {
+    name: 'Facturation',
+    purpose: 'Facturer les prestations et suivre les paiements',
+    data_categories: ['Identité et coordonnées', 'Numéro national', 'Prestations et codes INAMI', 'Montants'],
+    data_subjects: ['Patients'],
+  },
+  {
+    name: 'Agenda',
+    purpose: 'Fixer et suivre les rendez-vous',
+    data_categories: ['Identité et coordonnées', 'Date, heure et motif du rendez-vous'],
+    data_subjects: ['Patients'],
+  },
+  {
+    name: 'Messagerie interne',
+    purpose: "Échanger des informations entre les membres du cabinet",
+    data_categories: ['Messages et pièces jointes, avec parfois des données de santé'],
+    data_subjects: ['Patients', 'Membres du cabinet'],
+  },
+  {
+    name: 'Journal des accès',
+    purpose: "Savoir qui a fait quoi dans l'application et protéger les dossiers",
+    data_categories: ['Adresse de connexion', 'Adresse IP', 'Date, heure et action'],
+    data_subjects: ['Membres du cabinet', 'Patients'],
+  },
+];
+
+const starterFor = ({ label, description }) => ({
+  name: `Service externe : ${label}`,
+  purpose: description,
+  data_subjects: ['Patients'],
+});
+
+const TEXT_FIELDS = [
+  { key: 'name', label: 'Nom du traitement', required: true },
+  { key: 'purpose', label: 'Finalité', required: true, long: true },
+  { key: 'legal_basis', label: 'Base légale (RGPD, art. 6 et 9)', required: true },
+  { key: 'data_categories', label: 'Catégories de données, une par ligne', list: true, long: true },
+  { key: 'data_subjects', label: 'Personnes concernées, une catégorie par ligne', list: true, long: true },
+  { key: 'recipients', label: 'Destinataires et sous-traitants, un par ligne', list: true, long: true },
+  { key: 'retention', label: 'Durée de conservation' },
+  { key: 'security_measures', label: 'Mesures de sécurité', long: true },
+  { key: 'transfer_safeguards', label: "Garanties en cas de transfert hors de l'Union européenne" },
+];
+
+const FLAGS = [
+  { key: 'transfer_outside_eu', label: "Des données partent hors de l'Union européenne" },
+  { key: 'dpia_required', label: "Une analyse d'impact est nécessaire" },
+];
+
+const REQUIRED_TO_VALIDATE = ['data_categories', 'data_subjects', 'recipients', 'retention', 'security_measures'];
+
+const toForm = (activity) => ({
+  ...Object.fromEntries(TEXT_FIELDS.map(({ key, list }) => [key, list ? (activity?.[key] || []).join('\n') : activity?.[key] || ''])),
+  ...Object.fromEntries(FLAGS.map(({ key }) => [key, activity?.[key] === true])),
+  validated: activity?.status === 'VALIDE',
+});
+
+const lines = (text) => text.split('\n').map((line) => line.trim()).filter(Boolean);
+
+const shown = (activity, { key, list }) => (list ? (activity[key] || []).join(', ') : activity[key]) || TODO;
+
+// Une case non cochée d'une fiche non relue ne dit pas « non » : personne n'a répondu.
+const shownFlag = (activity, key) => (activity.status !== 'VALIDE' && !activity[key] ? 'À vérifier' : activity[key] ? 'Oui' : 'Non');
+
+const statusText = (activity) => (activity.status === 'VALIDE'
+  ? `Relu le ${showDate(activity.reviewed_at)}${activity.reviewed_by ? ` par ${activity.reviewed_by}` : ''}`
+  : TODO);
+
+function ActivityDialog({ activity, onClose }) {
+  const queryClient = useQueryClient();
+  const [form, setForm] = useState(() => toForm(activity));
+  const set = (key) => (value) => setForm((f) => ({ ...f, [key]: value }));
+
+  const incomplete = REQUIRED_TO_VALIDATE.some((key) => !form[key].trim())
+    || [form.purpose, form.legal_basis].some((value) => value.trim() === TODO);
+  const missingRequired = TEXT_FIELDS.some(({ key, required }) => required && !form[key].trim());
+
+  const save = useMutation({
+    mutationFn: async () => {
+      const validated = form.validated && !incomplete;
+      const user = validated ? await base44.auth.me() : null;
+      const record = {
+        ...Object.fromEntries(TEXT_FIELDS.map(({ key, list }) => [key, list ? lines(form[key]) : form[key].trim()])),
+        ...Object.fromEntries(FLAGS.map(({ key }) => [key, form[key]])),
+        status: validated ? 'VALIDE' : 'A_COMPLETER',
+        ...(validated && { reviewed_at: today(), reviewed_by: user.email }),
+      };
+      const saved = activity
+        ? await base44.entities.ProcessingActivity.update(activity.id, record)
+        : await base44.entities.ProcessingActivity.create(record);
+      await recordAudit({
+        action: activity ? 'REGISTRE_TRAITEMENT_MODIFIE' : 'REGISTRE_TRAITEMENT_AJOUTE',
+        target_entity: 'ProcessingActivity',
+        target_id: activity?.id || saved.id,
+        details: JSON.stringify({ traitement: record.name, etat: record.status }),
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['processingActivities'] });
+      toast.success('Traitement enregistré');
+      onClose();
+    },
+    onError: (error) => {
+      console.error('Registre des traitements :', error);
+      toast.error("Le traitement n'a pas été enregistré");
+    },
+  });
+
+  return (
+    <Dialog open onOpenChange={(open) => { if (!open && !save.isPending) onClose(); }}>
+      <DialogContent className="max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>{activity ? 'Modifier le traitement' : 'Nouveau traitement'}</DialogTitle>
+          <DialogDescription>Décrivez ce que le cabinet fait vraiment de ces données.</DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-5">
+          {TEXT_FIELDS.map(({ key, label, long }) => {
+            const Field = long ? Textarea : Input;
+            return (
+              <div key={key} className="space-y-2">
+                <Label htmlFor={`activity-${key}`}>{label}</Label>
+                <Field
+                  id={`activity-${key}`}
+                  value={form[key]}
+                  onChange={(e) => set(key)(e.target.value)}
+                  {...(long && { rows: 3 })}
+                />
+              </div>
+            );
+          })}
+          {FLAGS.map(({ key, label }) => (
+            <Label key={key} htmlFor={`activity-${key}`} className="flex min-h-11 cursor-pointer items-center gap-3">
+              <Checkbox id={`activity-${key}`} checked={form[key]} onCheckedChange={(v) => set(key)(v === true)} />
+              {label}
+            </Label>
+          ))}
+          <div className="rounded-2xl bg-muted p-4">
+            <Label htmlFor="activity-validated" className="flex min-h-11 cursor-pointer items-center gap-3">
+              <Checkbox
+                id="activity-validated"
+                checked={form.validated && !incomplete}
+                disabled={incomplete}
+                onCheckedChange={(v) => set('validated')(v === true)}
+              />
+              J'ai relu cette fiche, elle est exacte
+            </Label>
+            {incomplete && (
+              <p className="text-sm text-muted-foreground">
+                Remplissez d'abord la finalité, la base légale, les données, les personnes, les destinataires, la durée et les mesures.
+              </p>
+            )}
+          </div>
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose} disabled={save.isPending}>Annuler</Button>
+          <Button onClick={() => save.mutate()} disabled={missingRequired || save.isPending}>
+            {save.isPending && <Loader2 className="animate-spin" />}
+            Enregistrer
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Registre des activités de traitement (RGPD, art. 30), tenu par l'administrateur. */
+export default function ProcessingRegister() {
+  const queryClient = useQueryClient();
+  const [editing, setEditing] = useState(null); // { activity } ; activity absent pour un ajout
+
+  const { data, isLoading, isError, refetch } = useQuery({
+    queryKey: ['processingActivities'],
+    queryFn: () => fetchAll('ProcessingActivity', {}, 'name'),
+  });
+  const activities = data?.records || [];
+
+  const addStarters = useMutation({
+    mutationFn: async () => {
+      const [{ records }, features] = await Promise.all([
+        fetchAll('ProcessingActivity', {}, 'name'),
+        getCabinetFeatures(),
+      ]);
+      const existing = new Set(records.map((a) => a.name));
+      const missing = [
+        ...STARTERS,
+        ...Object.keys(EXTERNAL_SERVICES).filter((key) => features[key]).map((key) => starterFor(EXTERNAL_SERVICES[key])),
+      ].filter(({ name }) => !existing.has(name));
+      if (missing.length) {
+        await base44.entities.ProcessingActivity.bulkCreate(
+          missing.map((line) => ({ legal_basis: TODO, ...line, status: 'A_COMPLETER' })));
+        await recordAudit({
+          action: 'REGISTRE_TRAITEMENT_AJOUTE',
+          target_entity: 'ProcessingActivity',
+          details: JSON.stringify({ lignes_de_depart: missing.length }),
+        });
+      }
+      return missing.length;
+    },
+    onSuccess: (count) => {
+      queryClient.invalidateQueries({ queryKey: ['processingActivities'] });
+      if (count) toast.success(`${count} ligne${count > 1 ? 's' : ''} à compléter`);
+      else toast.info('Les lignes de départ sont déjà dans le registre');
+    },
+    onError: (error) => {
+      console.error('Lignes de départ du registre :', error);
+      toast.error("Les lignes de départ n'ont pas été créées");
+    },
+  });
+
+  const print = () => printDoc({
+    title: 'Registre des activités de traitement',
+    body: paragraphs([`Imprimé le ${showDate(today())}`, !data.complete && 'Registre incomplet : tout n\'a pas pu être lu.'])
+      + activities.map((activity) => `<article><h2>${escapeHtml(activity.name)}</h2>${fields([
+        ['État', statusText(activity)],
+        ...TEXT_FIELDS.slice(1).map((field) => [field.label.replace(/, une? .*$/, ''), shown(activity, field)]),
+        ...FLAGS.map(({ key, label }) => [label, shownFlag(activity, key)]),
+      ])}</article>`).join(''),
+  });
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-lg">
+          <ClipboardList className="h-6 w-6 text-blue-600" />
+          Registre des traitements
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-5">
+        <p className="text-sm text-muted-foreground">
+          Le cabinet tient la liste de ce qu'il fait des données personnelles (RGPD, art. 30). Les lignes de départ
+          restent « À compléter » tant qu'une personne ne les a pas relues.
+        </p>
+        <div className="flex flex-wrap gap-3">
+          <Button onClick={() => setEditing({})}><Plus /> Ajouter un traitement</Button>
+          <Button variant="outline" onClick={() => addStarters.mutate()} disabled={addStarters.isPending || !data}>
+            {addStarters.isPending ? <Loader2 className="animate-spin" /> : <ClipboardList />}
+            Créer les lignes de départ
+          </Button>
+          <Button variant="outline" onClick={print} disabled={!activities.length}><Printer /> Imprimer</Button>
+        </div>
+
+        {isLoading && <p className="text-sm">Chargement</p>}
+        {isError && (
+          <div role="alert" className="text-sm text-red-700">
+            Le registre n'a pas pu être chargé.
+            <Button variant="outline" className="ml-3" onClick={() => refetch()}>Réessayer</Button>
+          </div>
+        )}
+        {data && !data.complete && <p role="alert" className="text-sm text-red-700">La liste est incomplète.</p>}
+        {data && !activities.length && <p className="text-sm">Le registre est vide.</p>}
+
+        <ul className="space-y-3">
+          {activities.map((activity) => (
+            <li key={activity.id} className="flex flex-wrap items-start justify-between gap-3 rounded-2xl bg-muted p-4">
+              <div className="min-w-0 flex-1 basis-60 space-y-1">
+                <p className="font-semibold">{activity.name}</p>
+                <p className="break-words text-sm">{activity.purpose}</p>
+                <p className="break-words text-sm text-muted-foreground">
+                  Base légale : {activity.legal_basis}. Conservation : {activity.retention || TODO}.
+                </p>
+                <span className={cn('inline-block rounded-full px-3 py-1 text-sm font-semibold',
+                  activity.status === 'VALIDE' ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800')}
+                >
+                  {statusText(activity)}
+                </span>
+              </div>
+              <Button variant="outline" onClick={() => setEditing({ activity })}><Pencil /> Modifier</Button>
+            </li>
+          ))}
+        </ul>
+
+        {editing && <ActivityDialog activity={editing.activity} onClose={() => setEditing(null)} />}
+      </CardContent>
+    </Card>
+  );
+}

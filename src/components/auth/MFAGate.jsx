@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import TOTPVerification from '@/components/auth/TOTPVerification';
+import { Button } from '@/components/ui/button';
 
 /**
  * Exige le second facteur avant de laisser accéder à l'application.
@@ -34,8 +35,9 @@ function hasFreshVerification() {
 
 export default function MFAGate({ children }) {
   const { isAuthenticated, user, logout } = useAuth();
-  // 'checking' | 'not_enrolled' | 'required' | 'verified'
+  // 'checking' | 'not_enrolled' | 'required' | 'verified' | 'unavailable'
   const [state, setState] = useState('checking');
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -58,15 +60,15 @@ export default function MFAGate({ children }) {
         if (cancelled) return;
         setState(data?.enrolled ? 'required' : 'not_enrolled');
       } catch {
-        // Statut MFA indéterminable : on n'enferme pas l'utilisateur dehors,
-        // la RLS reste la barrière qui protège réellement les données.
-        if (!cancelled) setState('not_enrolled');
+        // Statut indéterminable : on demande un nouvel essai. Laisser passer ici
+        // suffirait à sauter le second facteur en bloquant cette requête.
+        if (!cancelled) setState('unavailable');
       }
     };
 
     check();
     return () => { cancelled = true; };
-  }, [isAuthenticated]);
+  }, [isAuthenticated, attempt]);
 
   const handleSuccess = useCallback(() => {
     try {
@@ -87,6 +89,21 @@ export default function MFAGate({ children }) {
       <div role="status" className="fixed inset-0 flex items-center justify-center">
         <div className="w-8 h-8 border-4 border-slate-200 border-t-slate-800 rounded-full animate-spin" />
         <span className="sr-only">Vérification de la session…</span>
+      </div>
+    );
+  }
+  if (state === 'unavailable') {
+    return (
+      <div role="alert" className="min-h-screen flex flex-col items-center justify-center text-center gap-4 p-6">
+        <h1 className="text-xl font-semibold">La double authentification ne répond pas</h1>
+        <p className="text-sm text-muted-foreground max-w-md">
+          FluxMed ne peut pas vérifier si votre compte demande un code. Réessayez
+          dans un instant ; si le problème persiste, prévenez l&apos;administrateur du cabinet.
+        </p>
+        <div className="flex flex-wrap justify-center gap-3">
+          <Button variant="outline" onClick={() => logout()}>Se déconnecter</Button>
+          <Button onClick={() => { setState('checking'); setAttempt((n) => n + 1); }}>Réessayer</Button>
+        </div>
       </div>
     );
   }

@@ -9,12 +9,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
-import { Upload, Download, FileText, Trash2, Lock, File, Search } from 'lucide-react';
+import { Upload, ExternalLink, FileText, Archive, Lock, File, Search } from 'lucide-react';
 import { format } from 'date-fns';
 import { fr, enUS, nl } from 'date-fns/locale';
 import { toast } from 'sonner';
 import { useI18n } from '../i18n/i18nContext';
 import { usePermissions, PERMISSIONS } from '../auth/RBACGuard';
+import { recordPatientAccess } from '@/lib/auditLog';
+import { openFile, uploadPrivateFile } from '@/lib/privateFiles';
+import ArchiveDialog from './ArchiveDialog';
 
 export default function SecureDocuments({ patient }) {
   const { t, locale } = useI18n();
@@ -22,6 +25,7 @@ export default function SecureDocuments({ patient }) {
   const queryClient = useQueryClient();
   const [uploading, setUploading] = useState(false);
   const [selectedFile, setSelectedFile] = useState(null);
+  const [archivingDoc, setArchivingDoc] = useState(null);
   const [showUploadDialog, setShowUploadDialog] = useState(false);
   const [filterType, setFilterType] = useState('ALL');
   const [searchTerm, setSearchTerm] = useState('');
@@ -40,21 +44,22 @@ export default function SecureDocuments({ patient }) {
 
   const { data: documents = [], isLoading, isError } = useQuery({
     queryKey: ['secure_documents', patient.id],
-    queryFn: () => base44.entities.SecureDocument.filter({ patient_id: patient.id }, '-created_date', 200)
+    queryFn: async () => {
+      const docs = await base44.entities.SecureDocument.filter({ patient_id: patient.id }, '-created_date', 200);
+      return docs.filter(doc => !doc.deleted_at);
+    }
   });
 
   const uploadMutation = useMutation({
     mutationFn: async () => {
       const user = await base44.auth.me();
       
-      // Upload file to private storage
-      const { file_uri } = await base44.integrations.Core.UploadPrivateFile({ file: selectedFile });
-      
-      // Create secure document record
+      const file_uri = await uploadPrivateFile(selectedFile);
+
       return await base44.entities.SecureDocument.create({
         patient_id: patient.id,
         file_name: selectedFile.name,
-        file_uri: file_uri,
+        file_uri,
         file_size: selectedFile.size,
         mime_type: selectedFile.type,
         document_type: uploadData.document_type,
@@ -86,29 +91,21 @@ export default function SecureDocuments({ patient }) {
     }
   });
 
-  const deleteMutation = useMutation({
-    mutationFn: (id) => base44.entities.SecureDocument.delete(id),
-    onSuccess: () => {
+  const archiveMutation = useMutation({
+    mutationFn: ({ doc, fields }) => base44.entities.SecureDocument.update(doc.id, fields),
+    onSuccess: (_, { doc }) => {
+      recordPatientAccess({ patientId: patient.id, action: 'ARCHIVE', resourceType: 'SecureDocument', resourceId: doc.id });
       queryClient.invalidateQueries({ queryKey: ['secure_documents'] });
-      toast.success('Document supprimé');
+      toast.success('Document archivé');
+      setArchivingDoc(null);
     },
-    onError: (error) => toast.error(`Suppression impossible : ${error.message}`)
+    onError: (error) => toast.error(`Archivage impossible : ${error.message}`)
   });
 
-  const handleDelete = (doc) => {
-    if (confirm(`Supprimer définitivement « ${doc.file_name || 'ce document'} » ?`)) {
-      deleteMutation.mutate(doc.id);
-    }
-  };
-
-  const downloadMutation = useMutation({
-    mutationFn: async (doc) => {
-      // Create signed URL for download
-      const { signed_url } = await base44.integrations.Core.CreateFileSignedUrl({
-        file_uri: doc.file_uri,
-        expires_in: 300 // 5 minutes
-      });
-
+  const openMutation = useMutation({
+    mutationFn: (doc) => openFile(doc),
+    onSuccess: (_, doc) => {
+      recordPatientAccess({ patientId: patient.id, action: 'EXPORT', resourceType: 'SecureDocument', resourceId: doc.id });
       // Compteur d'accès : non bloquant (un lecteur n'a pas le droit d'écriture)
       base44.entities.SecureDocument.update(doc.id, {
         last_accessed_at: new Date().toISOString(),
@@ -116,26 +113,9 @@ export default function SecureDocuments({ patient }) {
       })
         .then(() => queryClient.invalidateQueries({ queryKey: ['secure_documents'] }))
         .catch(() => {});
-
-      return signed_url;
     },
-    onError: () => {
-      toast.error('Erreur lors du téléchargement du fichier');
-    }
+    onError: () => toast.error("Le fichier n'a pas pu être ouvert. Réessayez.")
   });
-
-  const handleDownload = (doc) => {
-    // Ouvrir l'onglet pendant le clic, sinon le navigateur le bloque après l'attente
-    const tab = window.open('about:blank', '_blank');
-    if (tab) tab.opener = null;
-    downloadMutation.mutate(doc, {
-      onSuccess: (url) => {
-        if (tab) tab.location.href = url;
-        else window.location.assign(url);
-      },
-      onError: () => tab?.close()
-    });
-  };
 
   const handleFileSelect = (e) => {
     const file = e.target.files[0];
@@ -296,24 +276,22 @@ export default function SecureDocuments({ patient }) {
                             <Button
                               variant="ghost"
                               size="icon"
-                              onClick={() => handleDownload(doc)}
-                              disabled={downloadMutation.isPending}
-                              title="Télécharger"
-                              aria-label={`Télécharger ${doc.file_name || 'le document'}`}
+                              onClick={() => openMutation.mutate(doc)}
+                              disabled={openMutation.isPending}
+                              title="Ouvrir le fichier"
+                              aria-label={`Ouvrir ${doc.file_name || 'le document'}`}
                             >
-                              <Download className="w-4 h-4" />
+                              <ExternalLink className="w-4 h-4" />
                             </Button>
                             {canEdit && (
                               <Button
                                 variant="ghost"
                                 size="icon"
-                                onClick={() => handleDelete(doc)}
-                                disabled={deleteMutation.isPending}
-                                title="Supprimer"
-                                aria-label={`Supprimer ${doc.file_name || 'le document'}`}
-                                className="text-red-500 hover:text-red-700"
+                                onClick={() => setArchivingDoc(doc)}
+                                title="Archiver"
+                                aria-label={`Archiver ${doc.file_name || 'le document'}`}
                               >
-                                <Trash2 className="w-4 h-4" />
+                                <Archive className="w-4 h-4" />
                               </Button>
                             )}
                           </div>
@@ -349,6 +327,14 @@ export default function SecureDocuments({ patient }) {
           <p>{t('secure.noDocuments')}</p>
         </div>
       )}
+
+      <ArchiveDialog
+        title={archivingDoc && (archivingDoc.file_name || 'Document')}
+        userEmail={currentUser?.email}
+        isPending={archiveMutation.isPending}
+        onConfirm={(fields) => archiveMutation.mutate({ doc: archivingDoc, fields })}
+        onClose={() => setArchivingDoc(null)}
+      />
 
       {/* Dialog d'upload */}
       <Dialog open={showUploadDialog} onOpenChange={setShowUploadDialog}>

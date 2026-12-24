@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
+import { emailRefusal } from '@/lib/patientEmail';
 import SendMessageModal from './SendMessageModal';
 import { getPatientDisplayName } from '../agenda/agendaUtils';
 
@@ -33,6 +34,13 @@ const CATEGORY_CONFIG = {
   personnalise: { label: 'Personnalisé', icon: MessageSquare, color: 'bg-indigo-100 text-indigo-800' }
 };
 
+const QUICK_EMAILS = [
+  { kind: 'rendezvous', label: 'Rappel de rendez-vous', icon: Calendar },
+  { kind: 'document', label: 'Document prêt', icon: FileText },
+  { kind: 'renouvellement', label: 'Réponse à une demande', icon: Pill },
+  { kind: 'rappel', label: 'Reprendre rendez-vous', icon: User }
+];
+
 const STATUS_CONFIG = {
   pending: { label: 'En attente', icon: Clock, color: 'bg-yellow-100 text-yellow-800' },
   sent: { label: 'Envoyé', icon: Send, color: 'bg-blue-100 text-blue-800' },
@@ -44,7 +52,7 @@ export default function PatientCommunicationPanel({ patient }) {
   const queryClient = useQueryClient();
   const [showSendModal, setShowSendModal] = useState(false);
   const [messageType, setMessageType] = useState('email');
-  const [presetCategory, setPresetCategory] = useState(null);
+  const [presetKind, setPresetKind] = useState(null);
 
   // Récupérer l'historique des communications
   const { data: communications = [], isLoading, isError } = useQuery({
@@ -57,16 +65,16 @@ export default function PatientCommunicationPanel({ patient }) {
   });
 
   // Extraire les coordonnées du patient
-  const patientEmail = patient.telecom?.find(t => t.system === 'email')?.value;
+  const refusal = emailRefusal(patient);
   const patientPhone = patient.telecom?.find(t => t.system === 'phone')?.value;
   const patientName = getPatientDisplayName(patient) || 'Patient';
 
   const emailCount = communications.filter(c => c.type === 'email').length;
   const smsCount = communications.filter(c => c.type === 'sms').length;
 
-  const handleOpenSendModal = (type, category = null) => {
+  const handleOpenSendModal = (type, kind = null) => {
     setMessageType(type);
-    setPresetCategory(category);
+    setPresetKind(kind);
     setShowSendModal(true);
   };
 
@@ -102,11 +110,10 @@ export default function PatientCommunicationPanel({ patient }) {
             <Button
               size="sm"
               onClick={() => handleOpenSendModal('email')}
-              disabled={!patientEmail}
-              title={!patientEmail ? 'Aucun email enregistré' : ''}
+              disabled={Boolean(refusal)}
             >
               <Mail className="w-4 h-4 mr-1" />
-              Email
+              E-mail
             </Button>
           </div>
         </div>
@@ -114,47 +121,24 @@ export default function PatientCommunicationPanel({ patient }) {
 
       <CardContent>
         {/* Quick actions */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 mb-4">
-          <Button
-            variant="outline"
-            size="sm"
-            className="justify-start"
-            onClick={() => handleOpenSendModal('email', 'rappel_rdv')}
-            disabled={!patientEmail}
-          >
-            <Calendar className="w-3 h-3 mr-1" />
-            Rappel RDV
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className="justify-start"
-            onClick={() => handleOpenSendModal('email', 'resultat')}
-            disabled={!patientEmail}
-          >
-            <FileText className="w-3 h-3 mr-1" />
-            Résultats
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className="justify-start"
-            onClick={() => handleOpenSendModal('email', 'prescription')}
-            disabled={!patientEmail}
-          >
-            <Pill className="w-3 h-3 mr-1" />
-            Prescription
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className="justify-start"
-            onClick={() => handleOpenSendModal('email', 'suivi')}
-            disabled={!patientEmail}
-          >
-            <User className="w-3 h-3 mr-1" />
-            Suivi
-          </Button>
+        {refusal && (
+          <p className="mb-4 rounded-2xl bg-amber-50 p-4 text-sm text-amber-900">
+            Aucun e-mail ne peut partir. {refusal}
+          </p>
+        )}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-4">
+          {QUICK_EMAILS.map(({ kind, label, icon: Icon }) => (
+            <Button
+              key={kind}
+              variant="outline"
+              className="justify-start"
+              onClick={() => handleOpenSendModal('email', kind)}
+              disabled={Boolean(refusal)}
+            >
+              <Icon />
+              {label}
+            </Button>
+          ))}
         </div>
 
         {/* Historique */}
@@ -245,14 +229,13 @@ export default function PatientCommunicationPanel({ patient }) {
         isOpen={showSendModal}
         onClose={() => {
           setShowSendModal(false);
-          setPresetCategory(null);
+          setPresetKind(null);
         }}
         patient={patient}
         patientName={patientName}
-        patientEmail={patientEmail}
         patientPhone={patientPhone}
         defaultType={messageType}
-        presetCategory={presetCategory}
+        presetKind={presetKind}
       />
     </Card>
   );

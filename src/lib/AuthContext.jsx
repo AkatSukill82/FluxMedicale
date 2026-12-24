@@ -1,10 +1,20 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
-import { appParams } from '@/lib/app-params';
+import { appParams, markLoginRequested } from '@/lib/app-params';
 import { createAxiosClient } from '@base44/sdk/dist/utils/axios-client';
-import { purgeLocalData } from '@/lib/sessionPurge';
+import { purgeLocalData, rememberAccount } from '@/lib/sessionPurge';
+import { markActivity, sessionLeftIdle } from '@/lib/inactivity';
 
 const AuthContext = createContext();
+
+/**
+ * Ouvre la page de connexion. Le chemin demandé reste dans l'onglet : la page de
+ * connexion ne reçoit que l'adresse d'accueil de l'application.
+ */
+export function requestLogin(returnPath) {
+  markLoginRequested(returnPath);
+  base44.auth.redirectToLogin(`${window.location.origin}/Dashboard`);
+}
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
@@ -22,6 +32,13 @@ export const AuthProvider = ({ children }) => {
     try {
       setIsLoadingPublicSettings(true);
       setAuthError(null);
+
+      if (appParams.tokenIsNew) {
+        markActivity();
+      } else if (appParams.token && sessionLeftIdle()) {
+        await logout();
+        return;
+      }
       
       // First, check app public settings (with token if available)
       // This will tell us if auth is required, user not registered, etc.
@@ -93,6 +110,7 @@ export const AuthProvider = ({ children }) => {
       // Now check if the user is authenticated
       setIsLoadingAuth(true);
       const currentUser = await base44.auth.me();
+      rememberAccount(currentUser?.email);
       setUser(currentUser);
       setIsAuthenticated(true);
       setIsLoadingAuth(false);
@@ -126,18 +144,16 @@ export const AuthProvider = ({ children }) => {
     await purgeLocalData();
 
     if (shouldRedirect) {
-      // Use the SDK's logout method which handles token cleanup and redirect
-      base44.auth.logout(window.location.href);
+      // Retour à l'accueil, jamais à la page quittée : son adresse peut contenir
+      // l'identifiant d'un patient.
+      base44.auth.logout(`${window.location.origin}/`);
     } else {
       // Just remove the token without redirect
       base44.auth.logout();
     }
   };
 
-  const navigateToLogin = () => {
-    // Use the SDK's redirectToLogin method
-    base44.auth.redirectToLogin(window.location.href);
-  };
+  const navigateToLogin = () => requestLogin(window.location.pathname + window.location.search);
 
   return (
     <AuthContext.Provider value={{ 

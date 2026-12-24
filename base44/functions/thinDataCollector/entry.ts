@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
-import { sessionUser } from '../../shared/auth.ts';
+import { forbidden, isDoctor, serverError, sessionUser } from '../../shared/auth.ts';
+import { featureEnabled } from '../../shared/features.ts';
 import { brusselsDate, brusselsMidnight } from '../../shared/brussels.ts';
 
 /**
@@ -14,7 +15,8 @@ import { brusselsDate, brusselsMidnight } from '../../shared/brussels.ts';
  * reste soumise au RGPD dans son intégralité.
  *
  * Ce que fait cette version :
- *  - consentement explicite au partage vérifié patient par patient ;
+ *  - fonction désactivée par défaut, activée par l'administrateur du cabinet ;
+ *  - accord explicite pour la recherche vérifié patient par patient ;
  *  - âge réduit à une tranche, date réduite à la semaine ISO ;
  *  - diagnostic en texte libre supprimé ; seuls des symptômes issus d'un
  *    vocabulaire fermé sont conservés ;
@@ -92,17 +94,18 @@ function isoWeek(date: Date): string {
 }
 
 /**
- * Le patient a-t-il consenti au partage de ses données avec un tiers ?
+ * Le patient a-t-il accepté l'usage de ses données pour la recherche ?
  *
- * `data_processing_consent` couvre le traitement pour les soins ; il ne vaut
- * pas autorisation de transmettre à un projet de recherche. C'est
- * `data_sharing_consent` qui est requis ici, et l'absence vaut refus.
+ * Ni l'accord pour les soins, ni l'accord pour le partage entre soignants ne
+ * valent accord pour des statistiques. L'absence de réponse vaut refus, et une
+ * limitation ou une opposition l'emporte sur un ancien accord.
  */
-function hasSharingConsent(patient: Record<string, any>): boolean {
+function hasResearchConsent(patient: Record<string, any>): boolean {
   const consent = patient?.gdpr_consent;
-  if (!consent) return false;
-  if (consent.revoked) return false;
-  return consent.has_consented === true && consent.data_sharing_consent === true;
+  if (!consent || consent.revoked || consent.research_consent !== true) return false;
+  if (patient.processing_restricted) return false;
+  // Même libellé que OBJECTIONS.statistiques, dans src/lib/patientChoices.js.
+  return !(patient.objections || []).some((o: any) => o?.subject === 'Statistiques et recherche');
 }
 
 /** Supprime les modalités observées sur moins de K individus. */
@@ -125,6 +128,11 @@ export default async function (req: Request): Promise<Response> {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
+    if (!isDoctor(user)) return forbidden();
+    if (!await featureEnabled(base44, 'epi_collection_enabled')) {
+      return Response.json({ error: 'Collecte désactivée pour ce cabinet', disabled: true }, { status: 409 });
+    }
+
     const { action } = await req.json().catch(() => ({}));
 
     if (action === 'collect_daily_data') {
@@ -143,6 +151,8 @@ export default async function (req: Request): Promise<Response> {
           $lte: collectedAt,
         },
         medecin_email: user.email,
+        // Le diagnostic d'un brouillon n'est pas confirmé.
+        statut: { $ne: 'Brouillon' },
       }, '-date_consultation', 500);
 
       if (!consultations?.length) {
@@ -170,7 +180,7 @@ export default async function (req: Request): Promise<Response> {
         const patient = patientMap[consultation.patient_id];
         if (!patient) continue;
 
-        if (!hasSharingConsent(patient)) {
+        if (!hasResearchConsent(patient)) {
           skippedNoConsent += 1;
           continue;
         }
@@ -207,7 +217,7 @@ export default async function (req: Request): Promise<Response> {
         skipped_no_consent: skippedNoConsent,
         skipped_no_signal: skippedNoSignal,
         message: `${rows.length} entrée(s) agrégée(s). `
-          + `${skippedNoConsent} patient(s) sans consentement au partage exclu(s).`,
+          + `${skippedNoConsent} patient(s) sans accord pour la recherche exclu(s).`,
       });
     }
 
@@ -254,7 +264,6 @@ export default async function (req: Request): Promise<Response> {
 
     return Response.json({ error: 'Action non reconnue' }, { status: 400 });
   } catch (error) {
-    console.error('THIN Error:', error);
-    return Response.json({ error: error.message }, { status: 500 });
+    return serverError('thinDataCollector', error);
   }
 }
