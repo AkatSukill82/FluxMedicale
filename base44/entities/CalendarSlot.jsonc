@@ -39,6 +39,17 @@
     "rendez_vous_id": {
       "type": "string",
       "description": "ID du rendez-vous si le cr\u00e9neau est r\u00e9serv\u00e9."
+    },
+    "cabinet_id": {
+      "type": "string",
+      "description": "Cabinet qui partage la fiche, ou identifiant du m\u00e9decin qui travaille seul. Vide : le patient refuse le partage.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     }
   },
   "required": [
@@ -55,45 +66,180 @@
           }
         },
         {
-          "user_condition": {
-            "role": "editor"
-          }
-        },
-        {
-          "user_condition": {
-            "role": "user"
-          }
+          "$and": [
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "role": "editor"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "user"
+                  }
+                }
+              ]
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         }
       ]
     },
     "read": {
       "$or": [
         {
-          "created_by_id": "{{user.id}}"
+          "$and": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
-          "created_by": "{{user.email}}"
+          "$and": [
+            {
+              "created_by": "{{user.email}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
-          "data.medecin_email": "{{user.email}}"
+          "$and": [
+            {
+              "data.medecin_email": "{{user.email}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
           "user_condition": {
             "role": "admin"
           }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.cabinet_membre": "oui"
+              }
+            },
+            {
+              "data.cabinet_id": "{{user.data.cabinet_id}}"
+            }
+          ]
         }
       ]
     },
     "update": {
       "$or": [
         {
-          "created_by_id": "{{user.id}}"
+          "$and": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
-          "created_by": "{{user.email}}"
+          "$and": [
+            {
+              "created_by": "{{user.email}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
-          "data.medecin_email": "{{user.email}}"
+          "$and": [
+            {
+              "data.medecin_email": "{{user.email}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
           "user_condition": {
@@ -105,13 +251,64 @@
     "delete": {
       "$or": [
         {
-          "created_by_id": "{{user.id}}"
+          "$and": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
-          "created_by": "{{user.email}}"
+          "$and": [
+            {
+              "created_by": "{{user.email}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
-          "data.medecin_email": "{{user.email}}"
+          "$and": [
+            {
+              "data.medecin_email": "{{user.email}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
           "user_condition": {

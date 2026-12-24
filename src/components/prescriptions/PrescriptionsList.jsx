@@ -35,8 +35,12 @@ const describe = (prescription, status) => {
   return { label: daysLeft === 0 ? "Se termine aujourd'hui" : `Se termine dans ${daysLeft} j`, color: 'bg-orange-100 text-orange-900' };
 };
 
-/** Une ligne par ordonnance ; toucher la ligne montre le détail et l'impression. */
-export default function PrescriptionsList({ prescriptions, patientsMap, onRefresh }) {
+/**
+ * Une ligne par ordonnance ; toucher la ligne montre le détail et l'impression.
+ *
+ * @param {(email: string) => string | undefined} [doctorName]  ajoute qui a prescrit
+ */
+export default function PrescriptionsList({ prescriptions, patientsMap, onRefresh, doctorName }) {
   const queryClient = useQueryClient();
   const canPrescribe = useCanPrescribe();
   const [selectedPrescription, setSelectedPrescription] = useState(null);
@@ -86,6 +90,7 @@ export default function PrescriptionsList({ prescriptions, patientsMap, onRefres
                 <span className="block break-words font-medium">{patientName}</span>
                 <span className="block break-words text-sm text-muted-foreground">
                   {formatDate(prescription.date_prescription, 'dd/MM/yyyy', 'Date inconnue')}, {(prescription.medicaments || []).map((med) => med.nom_produit).filter(Boolean).join(', ') || 'médicament non précisé'}
+                  {doctorName && `, Dr ${doctorName(prescription.medecin_email) || prescription.medecin_email}`}
                 </span>
               </button>
               {state && <Badge className={state.color}>{state.label}</Badge>}

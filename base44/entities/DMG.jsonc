@@ -4,7 +4,14 @@
   "properties": {
     "patient_id": {
       "type": "string",
-      "description": "ID du patient"
+      "description": "ID du patient",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     },
     "patient_niss": {
       "type": "string",
@@ -12,11 +19,11 @@
     },
     "medecin_dmg_nihii": {
       "type": "string",
-      "description": "NIHII du m\u00e9decin DMG"
+      "description": "NIHII du médecin DMG"
     },
     "medecin_dmg_nom": {
       "type": "string",
-      "description": "Nom du m\u00e9decin DMG"
+      "description": "Nom du médecin DMG"
     },
     "statut": {
       "type": "string",
@@ -41,7 +48,7 @@
     "date_derniere_consultation": {
       "type": "string",
       "format": "date",
-      "description": "Derni\u00e8re consultation DMG"
+      "description": "Dernière consultation DMG"
     },
     "mutuelle_code": {
       "type": "string",
@@ -52,7 +59,7 @@
       "items": {
         "type": "string"
       },
-      "description": "Conditions sp\u00e9ciales DMG"
+      "description": "Conditions spéciales DMG"
     },
     "transaction_id": {
       "type": "string",
@@ -64,15 +71,26 @@
     },
     "verified_by": {
       "type": "string",
-      "description": "M\u00e9decin ayant v\u00e9rifi\u00e9"
+      "description": "Médecin ayant vérifié"
     },
     "can_open_dmg": {
       "type": "boolean",
-      "description": "Le m\u00e9decin peut-il ouvrir un DMG pour ce patient"
+      "description": "Le médecin peut-il ouvrir un DMG pour ce patient"
     },
     "can_renew_dmg": {
       "type": "boolean",
-      "description": "Le m\u00e9decin peut-il renouveler le DMG"
+      "description": "Le médecin peut-il renouveler le DMG"
+    },
+    "cabinet_id": {
+      "type": "string",
+      "description": "Cabinet qui partage la fiche, ou identifiant du médecin qui travaille seul. Vide : le patient refuse le partage.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     }
   },
   "required": [
@@ -89,9 +107,26 @@
           }
         },
         {
-          "user_condition": {
-            "role": "editor"
-          }
+          "$and": [
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         }
       ]
     },
@@ -107,21 +142,131 @@
           "user_condition": {
             "role": "admin"
           }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.cabinet_membre": "oui"
+              }
+            },
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "role": "editor"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                }
+              ]
+            },
+            {
+              "data.cabinet_id": "{{user.data.cabinet_id}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            },
+            {
+              "data.cabinet_id": "{{user.id}}"
+            }
+          ]
         }
       ]
     },
     "update": {
       "$or": [
         {
-          "created_by_id": "{{user.id}}"
+          "$and": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
-          "created_by": "{{user.email}}"
+          "$and": [
+            {
+              "created_by": "{{user.email}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
           "user_condition": {
             "role": "admin"
           }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.cabinet_membre": "oui"
+              }
+            },
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "role": "editor"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                }
+              ]
+            },
+            {
+              "data.cabinet_id": "{{user.data.cabinet_id}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            },
+            {
+              "data.cabinet_id": "{{user.id}}"
+            }
+          ]
         }
       ]
     },

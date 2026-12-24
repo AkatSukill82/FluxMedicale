@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import React, { useEffect, useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Banknote, CreditCard, Landmark, Pencil, QrCode, TriangleAlert, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
@@ -9,14 +9,16 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { isSimulated } from '@/lib/integrationStatus';
 import BillingTypeSelector from '../facturation/BillingTypeSelector';
-import ETarification from '../facturation/ETarification';
 import MemoCodeSelector from '../facturation/MemoCodeSelector';
 import PayconiqQR from '../facturation/PayconiqQR';
+import SituationChoices from '../facturation/SituationChoices';
 import { formatCents } from '../facturation/invoiceUtils';
+import { hasForbiddenSupplement, mustUseThirdParty, priceLine, rateFactors } from '../facturation/tarifs';
+import { usePatientStatus } from '../facturation/usePatientStatus';
 import { validateAllActs } from '../nomenclature/ActCompatibilityRules';
 import NomenSearch from '../nomenclature/NomenSearch';
 import { invoiceTotals, lineAmount } from './consultationPayload';
-import { billingLine } from './usualBilling';
+import { billingLine, knownSituation } from './usualBilling';
 
 export const PAYMENT_METHODS = [
   { value: 'CARD', label: 'Bancontact', icon: CreditCard },
@@ -24,24 +26,6 @@ export const PAYMENT_METHODS = [
   { value: 'BANK', label: 'Virement', icon: Landmark },
   { value: 'PAYCONIQ', label: 'QR de virement', icon: QrCode },
 ];
-
-/** Le résultat d'eTarification remplace le tarif, en gardant celui de départ pour un nouveau calcul. */
-const applyTariffs = (codes, results) => codes.map((code) => {
-  const tariff = !code.is_memo && results.find((r) => r.code_id === code.id);
-  if (!tariff || !(tariff.changed || code.etar_base)) return code;
-  return {
-    ...code,
-    etar_base: code.etar_base || {
-      honorarium: code.honorarium,
-      original_honorarium: code.original_honorarium,
-      reimbursed: code.reimbursed,
-    },
-    honorarium: tariff.tarif_honoraire,
-    original_honorarium: tariff.tarif_honoraire,
-    reimbursed: tariff.tarif_remboursement,
-    etar_adjusted: true,
-  };
-});
 
 /** Une prestation : son nom, son prix, et de quoi changer l'un ou retirer l'autre. */
 function ServiceRow({ code, conventioned, onChange, onRemove }) {
@@ -55,6 +39,7 @@ function ServiceRow({ code, conventioned, onChange, onRemove }) {
           <p className="tabular text-sm text-muted-foreground">
             {code.is_memo ? 'Frais fixe, non remboursé' : `Code ${code.code}, ${formatCents(Math.min(code.reimbursed || 0, amount))} remboursés`}
           </p>
+          {code.rate_reason && <p className="text-sm text-muted-foreground">{code.rate_reason}</p>}
         </div>
         <span className="tabular font-semibold">{formatCents(amount)}</span>
         {!conventioned && !code.is_memo && (
@@ -88,30 +73,35 @@ function ServiceRow({ code, conventioned, onChange, onRemove }) {
 /**
  * Ce que le patient paie. Tout est prêt d'avance : on n'ouvre cette partie que pour changer
  * quelque chose. Les réglages rares (tarif libre, tiers payant, frais fixes) sont repliés.
+ *
+ * @param {string} [date]  jour de la visite (AAAA-MM-JJ), qui décide du tarif ; aujourd'hui par défaut
  */
 export default function BillingSection({
   patient, patientName, user, codes, setCodes, conventioned, setConventioned, type, setType,
-  payment, setPayment, paymentReference,
+  payment, setPayment, paymentReference, date,
 }) {
   const queryClient = useQueryClient();
   const services = codes.filter((c) => !c.is_memo);
   const totals = invoiceTotals(codes, { conventioned, type });
   const remove = (id) => setCodes(codes.filter((c) => c.id !== id));
 
-  // La dernière vérification connue fait foi.
-  const { data: insured } = useQuery({
-    queryKey: ['billingRights', patient?.id],
-    queryFn: async () => (await base44.entities.Assurabilite.filter({ patient_id: patient.id }, '-last_checked_at', 1))[0] || null,
-    enabled: !!patient?.id,
-  });
-  const hasReducedShare = (insured?.special_rights || []).some((right) => /bim|omnio|increased/i.test(right));
+  // Le statut enregistré donne le tarif ; le choix du médecin, gardé avec les prestations, l'emporte.
+  const { status, isReady } = usePatientStatus(patient, { doctorInami: user?.numero_inami, date });
+  const situation = services.find((c) => c.situation?.isManual)?.situation || knownSituation(status);
+  const price = (line, forSituation = situation) => priceLine(line, forSituation, { date, birthDate: patient?.birthDate });
+  useEffect(() => {
+    if (!isReady) return;
+    const priced = codes.map((code) => price(code));
+    if (JSON.stringify(priced) !== JSON.stringify(codes)) setCodes(priced);
+  }, [isReady, status, codes, date]);
 
   // Le médecin garde la main : ces règles préviennent, elles n'empêchent pas d'enregistrer.
-  const { errors, warnings } = validateAllActs(services);
-  const notices = [...new Set([...errors, ...warnings].map((issue) => issue.message))];
-  if (hasReducedShare && services.length > 0 && !services.some((c) => c.etar_adjusted)) {
-    notices.push('Patient BIM : les montants affichés sont ceux du tarif normal. Vérifiez la part du patient.');
+  const notices = [...new Set([...validateAllActs(services), ...services.map((c) => c.rate_check)])].filter(Boolean);
+  if (services.some((c) => hasForbiddenSupplement(c, lineAmount(c, conventioned), date))) {
+    notices.push('Patient BIM : aucun supplément n\'est permis au cabinet, même sans convention. Gardez le tarif officiel.');
   }
+  const thirdPartyMissing = type !== 'EFACT' && mustUseThirdParty(services);
+  const balance = totals.total - totals.reimbursed;
 
   const current = services.map((c) => c.code);
   const isUsual = current.length > 0 && current.join() === (user?.prestations_habituelles || []).join()
@@ -132,7 +122,7 @@ export default function BillingSection({
     <div className="space-y-4">
       <NomenSearch
         selectedCodes={codes}
-        onSelect={(code) => !codes.some((c) => c.id === code.id) && setCodes([...codes, billingLine(code)])}
+        onSelect={(code) => !codes.some((c) => c.id === code.id) && setCodes([...codes, price(billingLine(code))])}
       />
 
       {codes.length === 0 ? (
@@ -147,6 +137,12 @@ export default function BillingSection({
               />
             ))}
           </ul>
+          {services.length > 0 && (
+            <SituationChoices
+              patient={patient} situation={situation} status={status} factors={rateFactors(services.map((c) => c.code), date)} date={date}
+              onChange={(changes) => setCodes(codes.map((code) => price(code, { ...situation, ...changes, isManual: true })))}
+            />
+          )}
           {notices.length > 0 && (
             <ul role="alert" className="space-y-1 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-950">
               {notices.map((notice) => (
@@ -154,10 +150,22 @@ export default function BillingSection({
               ))}
             </ul>
           )}
-          <p className="flex flex-wrap items-baseline justify-between gap-x-4">
-            <span className="text-lg font-semibold">Le patient paie {formatCents(totals.patient)}</span>
-            {totals.insurance > 0 && <span className="text-sm text-muted-foreground">et la mutuelle {formatCents(totals.insurance)}</span>}
-          </p>
+          <div>
+            <p className="text-lg font-semibold">Le patient paie {formatCents(totals.patient)}</p>
+            {totals.reimbursed > 0 && (
+              <p className="tabular text-sm text-muted-foreground">
+                {totals.insurance > 0
+                  ? `La mutuelle vous paie ${formatCents(totals.insurance)}.`
+                  : `Sa mutuelle lui rembourse ${formatCents(totals.reimbursed)} : il lui reste ${formatCents(balance)}.`}
+              </p>
+            )}
+            {thirdPartyMissing && (
+              <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-secondary px-4 py-3 text-sm">
+                <span className="min-w-0 flex-1 basis-60">Patient BIM : pour une consultation, le tiers payant est obligatoire. Il vous paie {formatCents(balance)}, la mutuelle le reste.</span>
+                <Button variant="outline" onClick={() => setType('EFACT')}>Appliquer</Button>
+              </p>
+            )}
+          </div>
 
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label="Mode de paiement">
             {PAYMENT_METHODS.map(({ value, label, icon: Icon }) => (
@@ -196,21 +204,14 @@ export default function BillingSection({
             onSelect={(memo) => !codes.some((c) => c.id === memo.id) && setCodes([...codes, memo])}
             onRemove={remove}
           />
-          {services.length > 0 && (
-            <ETarification
-              patient={patient}
-              // Toujours calculé depuis le tarif de départ : relancer le calcul cumulait les suppléments.
-              codes={services.map((c) => ({ ...c, ...c.etar_base }))}
-              isConventionne={conventioned}
-              onTariffResult={(results) => setCodes((prev) => applyTariffs(prev, results))}
-            />
-          )}
         </div>
       </details>
 
       {type !== 'PAPER' && isSimulated('myCareNet') && codes.length > 0 && (
         <p className="text-sm text-muted-foreground">
-          MyCareNet n&apos;est pas encore relié : remettez l&apos;attestation papier au patient.
+          MyCareNet n&apos;est pas encore relié : {type === 'EFACT'
+            ? `réclamez vous-même ${formatCents(totals.insurance)} à la mutuelle.`
+            : "remettez l'attestation papier au patient."}
         </p>
       )}
     </div>

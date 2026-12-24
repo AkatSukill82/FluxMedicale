@@ -4,16 +4,18 @@
   "properties": {
     "file_name": {
       "type": "string",
-      "description": "Nom du fichier import\u00e9"
+      "description": "Nature de l'export. Jamais le nom du fichier : il contient souvent celui du patient"
     },
     "file_type": {
       "type": "string",
       "enum": [
         "PMF",
         "SMF",
-        "KMEHR"
+        "KMEHR",
+        "SUMEHR",
+        "CSV"
       ],
-      "description": "Type de fichier m\u00e9dical"
+      "description": "Format de l'export"
     },
     "file_size": {
       "type": "number",
@@ -21,7 +23,7 @@
     },
     "file_url": {
       "type": "string",
-      "description": "URL s\u00e9curis\u00e9e du fichier original"
+      "description": "Anciens d\u00e9p\u00f4ts seulement. Le fichier n'est plus conserv\u00e9"
     },
     "status": {
       "type": "string",
@@ -32,29 +34,10 @@
         "Matching",
         "Importing",
         "Completed",
-        "Error"
+        "Error",
+        "Stopped"
       ],
       "default": "Uploaded"
-    },
-    "validation_report": {
-      "type": "object",
-      "properties": {
-        "is_valid": {
-          "type": "boolean"
-        },
-        "errors": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "warnings": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        }
-      }
     },
     "content_summary": {
       "type": "object",
@@ -70,43 +53,18 @@
         },
         "documents_count": {
           "type": "number"
-        }
-      }
-    },
-    "matching_results": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "properties": {
-          "external_patient_id": {
-            "type": "string"
-          },
-          "niss": {
-            "type": "string"
-          },
-          "match_type": {
-            "type": "string",
-            "enum": [
-              "NISS",
-              "NameDobGender",
-              "Manual",
-              "NoMatch"
-            ]
-          },
-          "confidence": {
-            "type": "number"
-          },
-          "matched_patient_id": {
-            "type": "string"
-          },
-          "requires_review": {
-            "type": "boolean"
-          }
+        },
+        "known_count": {
+          "type": "number"
+        },
+        "to_check_count": {
+          "type": "number"
         }
       }
     },
     "import_statistics": {
       "type": "object",
+      "description": "Des nombres seulement : aucune donn\u00e9e de patient",
       "properties": {
         "imported_patients": {
           "type": "number"
@@ -122,12 +80,40 @@
         },
         "errors": {
           "type": "number"
+        },
+        "completed_patients": {
+          "type": "number"
+        },
+        "imported_allergies": {
+          "type": "number"
+        },
+        "imported_history": {
+          "type": "number"
+        },
+        "imported_vaccinations": {
+          "type": "number"
+        },
+        "imported_labs": {
+          "type": "number"
+        },
+        "imported_documents": {
+          "type": "number"
+        },
+        "not_imported": {
+          "type": "number"
+        },
+        "to_review": {
+          "type": "number"
         }
       }
     },
     "user_email": {
       "type": "string",
       "description": "Utilisateur ayant lanc\u00e9 l'import"
+    },
+    "source_software": {
+      "type": "string",
+      "description": "Logiciel d'origine, s'il est indiqu\u00e9 dans l'export"
     }
   },
   "required": [

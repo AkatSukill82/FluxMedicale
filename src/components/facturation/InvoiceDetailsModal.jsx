@@ -27,7 +27,7 @@ import {
 import { fr } from 'date-fns/locale';
 import { toast } from 'sonner';
 import NomenSearch from '../nomenclature/NomenSearch';
-import OAErrorExplainer from './OAErrorExplainer';
+import RefusalExplanation from './insurerErrors/RefusalExplanation';
 import EAttestCancelButton from './EAttestCancelButton';
 import { downloadBillingPdf, pdfAmount } from './billingPdf';
 import {
@@ -259,6 +259,13 @@ export default function InvoiceDetailsModal({ invoice, patient, isOpen, onClose 
         </DialogHeader>
 
         <div className="flex-1 overflow-y-auto space-y-6">
+          {isInsuranceError(invoice) && (
+            <section aria-label="Raison du refus" className="space-y-2 rounded-2xl border border-red-200 bg-card px-4 py-3">
+              <p className="text-sm font-medium text-red-700">{invoice.status === 'PARTIAL' ? 'Refusée en partie par la mutuelle' : 'Refusée par la mutuelle'}</p>
+              <RefusalExplanation code={invoice.oa_error_code} message={invoice.oa_response} patientId={invoice.patient_id} withSource />
+            </section>
+          )}
+
           {/* En-tête facture */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <Card>
@@ -312,22 +319,6 @@ export default function InvoiceDetailsModal({ invoice, patient, isOpen, onClose 
               </CardContent>
             </Card>
           </div>
-
-          {/* Erreurs mutualité */}
-          {(invoice.status === 'REJECTED' || invoice.status === 'ERROR') && (invoice.oa_error_code || invoice.oa_response) && (
-            <Card className="border-red-200">
-              <CardContent className="p-4">
-                <h3 className="font-semibold text-sm mb-3 flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 text-red-500" />
-                  Motif de rejet de la mutualité
-                </h3>
-                <OAErrorExplainer
-                  errorCode={invoice.oa_error_code}
-                  errorMessage={invoice.oa_response}
-                />
-              </CardContent>
-            </Card>
-          )}
 
           {/* Codes nomenclature */}
           <Card>

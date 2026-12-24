@@ -45,6 +45,9 @@ import {
 import { format, addDays } from 'date-fns';
 import { toast } from 'sonner';
 import { useI18n } from '../i18n/i18nContext';
+import SituationChoices from './SituationChoices';
+import { getOfficialRate, rateFactors } from './tarifs';
+import { usePatientStatus } from './usePatientStatus';
 import {
   createInvoiceLines,
   eurosToCents,
@@ -64,7 +67,9 @@ export default function InvoiceCreator({ isOpen, onClose, patient, onCreated }) 
   const queryClient = useQueryClient();
   const [selectedPatient, setSelectedPatient] = useState(patient || null);
   const [patientSearch, setPatientSearch] = useState('');
-  
+  // Choix du médecin (BIM, DMG…) pour ce patient ; sinon, le statut enregistré au dossier.
+  const [chosen, setChosen] = useState(null);
+
   const [invoiceData, setInvoiceData] = useState({
     type: 'STANDARD',
     payment_method: 'BANK',
@@ -186,13 +191,34 @@ export default function InvoiceCreator({ isOpen, onClose, patient, onCreated }) 
     }));
   };
 
+  const { status } = usePatientStatus(selectedPatient, { date: invoiceData.invoice_date });
+  const situation = chosen?.patientId === selectedPatient?.id && chosen?.situation
+    || { preferential: status.preferential, hasDmg: status.hasDmg };
+  const rateOf = (line) => (line.nomenclature_code && invoiceData.invoice_date
+    ? getOfficialRate(line.nomenclature_code, { ...situation, date: invoiceData.invoice_date, birthDate: selectedPatient?.birthDate })
+    : null);
+
   // Totaux en centimes
   const totalCents = lines.reduce((sum, l) => sum + (l.amount_cents || 0), 0);
-  // Part patient : tout, sauf en eFact quand le tarif précise la part patient type
+  // Part patient : tout, sauf en eFact, où le tarif officiel du code l'emporte sur la part
+  // notée dans la liste de tarifs du cabinet.
   const patientCents = lines.reduce((sum, l) => {
-    if (invoiceData.type !== 'EFACT' || !Number.isFinite(l.patient_share)) return sum + l.amount_cents;
+    if (invoiceData.type !== 'EFACT') return sum + l.amount_cents;
+    const rate = rateOf(l);
+    if (rate) return sum + Math.max(0, l.amount_cents - l.quantity * rate.reimbursed);
+    if (!Number.isFinite(l.patient_share)) return sum + l.amount_cents;
     return sum + Math.min(l.amount_cents, l.quantity * l.patient_share);
   }, 0);
+  const codedLines = lines.filter((l) => l.nomenclature_code);
+  const rateNotices = [...new Set(codedLines.flatMap((l) => {
+    const rate = rateOf(l);
+    if (!rate) return situation.preferential ? [`Code ${l.nomenclature_code} : pas de tarif BIM connu. Vérifiez la part du patient.`] : [];
+    const price = eurosToCents(l.unit_price_eur);
+    return [
+      rate.aVerifier,
+      price !== rate.honorarium && `Code ${l.nomenclature_code} : le tarif officiel est de ${formatCents(rate.honorarium)}, votre liste dit ${formatCents(price)}.`,
+    ].filter(Boolean);
+  }))];
 
   const handleSubmit = () => {
     if (!selectedPatient) {
@@ -431,6 +457,12 @@ export default function InvoiceCreator({ isOpen, onClose, patient, onCreated }) 
             </AlertDescription>
           </Alert>
 
+          {rateNotices.length > 0 && (
+            <ul role="alert" className="space-y-1 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-950">
+              {rateNotices.map((notice) => <li key={notice}>{notice}</li>)}
+            </ul>
+          )}
+
           {/* Totaux */}
           <div className="bg-slate-50 rounded-lg p-4">
             <div className="flex justify-end">
@@ -451,6 +483,13 @@ export default function InvoiceCreator({ isOpen, onClose, patient, onCreated }) 
                 </div>
                 {invoiceData.type === 'EFACT' && (
                   <>
+                    {codedLines.length > 0 && selectedPatient && (
+                      <SituationChoices
+                        patient={selectedPatient} situation={situation} status={status} date={invoiceData.invoice_date || undefined}
+                        factors={rateFactors(codedLines.map((l) => l.nomenclature_code), invoiceData.invoice_date || undefined)}
+                        onChange={(changes) => setChosen({ patientId: selectedPatient.id, situation: { ...situation, ...changes, isManual: true } })}
+                      />
+                    )}
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">Part patient</span>
                       <span>{formatCents(patientCents)}</span>

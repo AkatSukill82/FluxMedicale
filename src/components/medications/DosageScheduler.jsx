@@ -203,7 +203,7 @@ export default function DosageScheduler({ medication, onChange }) {
           />
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <Label htmlFor={`${fieldId}-duration`} className="text-xs mb-1 block">Durée du traitement *</Label>
             <div className="flex gap-2">
@@ -218,7 +218,7 @@ export default function DosageScheduler({ medication, onChange }) {
                   setDuration(value);
                   emit({ duration: value });
                 }}
-                className="h-9 flex-1"
+                className="h-9 min-w-0 flex-1"
               />
               <Select
                 value={durationUnit}
@@ -227,7 +227,7 @@ export default function DosageScheduler({ medication, onChange }) {
                   emit({ durationUnit: unit });
                 }}
               >
-                <SelectTrigger className="h-9 w-24" aria-label="Unité de durée">
+                <SelectTrigger className="h-9 w-32 shrink-0" aria-label="Unité de durée">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

@@ -206,6 +206,28 @@
       "type": "boolean",
       "default": false,
       "description": "Recevoir notifications par SMS"
+    },
+    "cabinet_id": {
+      "type": "string",
+      "description": "Cabinet dont la personne voit les dossiers",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
+    },
+    "cabinet_membre": {
+      "type": "string",
+      "description": "\u00ab oui \u00bb : les dossiers du cabinet lui sont ouverts",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     }
   },
   "required": [

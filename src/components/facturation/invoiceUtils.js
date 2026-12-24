@@ -10,6 +10,7 @@ import { addDays, format, isValid, parseISO } from 'date-fns';
 import { base44 } from '@/api/base44Client';
 import { PERMISSIONS, usePermissions } from '@/components/auth/RBACGuard';
 import { isSimulated } from '@/lib/integrationStatus';
+import { insuranceAfterEdit } from './tarifs';
 
 /** Statuts qui ne représentent pas une créance : ni facturés, ni dus. */
 const NON_BILLABLE = ['DRAFT', 'CANCELLED', 'CREDIT_NOTE'];
@@ -93,27 +94,19 @@ export const isUnpaid = (invoice) => isBillable(invoice) && getBalance(invoice) 
 
 /**
  * Répartit un nouveau total entre mutuelle et patient en conservant la
- * proportion existante. La part patient est obtenue par différence pour que
- * la somme des deux parts soit toujours exactement le total.
+ * proportion existante, sauf si les tarifs officiels donnent la part exacte de la mutuelle.
+ * La part patient est obtenue par différence pour que la somme des deux parts soit toujours
+ * exactement le total.
  */
-export const splitShares = (invoice, newTotal) => {
+export const splitShares = (invoice, newTotal, officialInsurance = null) => {
+  if (officialInsurance !== null) {
+    return { insurance_contribution: officialInsurance, patient_contribution: newTotal - officialInsurance };
+  }
   const total = invoice?.total_amount || 0;
   const insurance = invoice?.insurance_contribution || 0;
   const ratio = total > 0 ? Math.min(1, Math.max(0, insurance / total)) : 0;
   const insurance_contribution = Math.round(newTotal * ratio);
   return { insurance_contribution, patient_contribution: newTotal - insurance_contribution };
-};
-
-/**
- * Prix unitaires (centimes) et quantité d'un code INAMI sélectionné. Les prix
- * personnalisés sont dans code.custom ; honoraire = mutuelle + patient, toujours.
- */
-export const getCodeAmounts = (code, conventioned = true) => {
-  const quantity = Math.max(1, Number(code.quantity) || 1);
-  const honorarium = code.custom?.honorarium ?? code.honorarium ?? 0;
-  const standard = conventioned ? (code.reimbursed || 0) : Math.floor((code.reimbursed || 0) * 0.75);
-  const reimbursed = Math.min(honorarium, Math.max(0, code.custom?.reimbursed ?? standard));
-  return { quantity, honorarium, reimbursed, patient_share: honorarium - reimbursed };
 };
 
 // --- Échéances --------------------------------------------------------------
@@ -270,6 +263,12 @@ export const createInvoiceLines = async (invoiceId, lines, date) => {
  */
 export const saveInvoiceWithLines = async ({ invoice, lines, previousLines = [], changes = {} }) => {
   const total = lines.reduce((sum, l) => sum + l.amount, 0);
+  const officialInsurance = invoice.insurance_contribution > 0
+    ? insuranceAfterEdit(
+      resolveInvoiceLines(previousLines, invoice), lines, invoice.insurance_contribution,
+      previousLines[0]?.date_prestation || invoice.invoice_date,
+    )
+    : null;
 
   for (const line of lines) {
     if (!line.nomenclature_code) continue;
@@ -293,7 +292,7 @@ export const saveInvoiceWithLines = async ({ invoice, lines, previousLines = [],
   const amountPaid = changes.amount_paid ?? invoice.amount_paid ?? 0;
   const updated = await base44.entities.Invoice.update(invoice.id, {
     ...changes,
-    ...splitShares(invoice, total),
+    ...splitShares(invoice, total, officialInsurance),
     invoice_lines: toEmbeddedLines(lines),
     subtotal: total,
     total_amount: total,

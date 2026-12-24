@@ -22,8 +22,10 @@ import DoctorAvailabilityView from '../components/agenda/DoctorAvailabilityView'
 import GoogleCalendarSync from '../components/agenda/GoogleCalendarSync';
 import RecurringSlotManager from '../components/agenda/RecurringSlotManager';
 import UnavailabilityManager from '../components/agenda/UnavailabilityManager';
+import WaitingRoom from '../components/agenda/WaitingRoom';
+import { usePractice } from '../components/cabinet/usePractice';
 import {
-  decrireConflits, dureeRdv, genererCreneaux, getRdvPatientName, heureEnMinutes, minutesEnHeure, parseLocalDate, trouverConflits,
+  decrireConflits, dureeRdv, enAttente, genererCreneaux, getRdvPatientName, heureEnMinutes, minutesEnHeure, parseLocalDate, trouverConflits,
 } from '../components/agenda/agendaUtils';
 import { PERMISSIONS, usePermissions } from '../components/auth/RBACGuard';
 import OfflineBanner from '../components/offline/OfflineBanner';
@@ -94,6 +96,7 @@ export default function Agenda() {
   }, [enDeplacement]);
 
   const { data: currentUser } = useQuery({ queryKey: ['currentUser'], queryFn: () => base44.auth.me() });
+  const { members } = usePractice();
   const canConsult = usePermissions(currentUser).hasPermission(PERMISSIONS.CREATE_CONSULTATIONS);
   const estPraticien = ['admin', 'editor'].includes(currentUser?.role);
 
@@ -172,6 +175,9 @@ export default function Agenda() {
     }
   };
 
+  const noterArrivee = (rdv) =>
+    updateMutation.mutate({ id: rdv.id, data: { arrive_a: enAttente(rdv) ? '' : format(new Date(), 'HH:mm') } });
+
   // Praticien dont on gère les heures : celui du filtre, sinon l'utilisateur connecté.
   const praticienCreneaux = filterPraticien !== 'all' ? filterPraticien : currentUser?.email;
 
@@ -190,8 +196,8 @@ export default function Agenda() {
   };
 
   // La liste des utilisateurs n'est lisible que par un administrateur : on complète
-  // avec les praticiens déjà présents dans les rendez-vous et l'utilisateur connecté.
-  const praticiens = [...(agendaData?.users || [])];
+  // avec les collègues du cabinet, les praticiens déjà présents dans les rendez-vous et l'utilisateur connecté.
+  const praticiens = agendaData?.users.length ? [...agendaData.users] : members.filter((m) => ['admin', 'editor'].includes(m.role));
   const ajouterPraticien = (email, nom) => {
     if (email && !praticiens.some((p) => p.email === email)) praticiens.push({ email, full_name: nom || email });
   };
@@ -276,6 +282,8 @@ export default function Agenda() {
         </DropdownMenu>
       </div>
 
+      <WaitingRoom rendezVous={rendezVous} patients={agendaData?.patients} canConsult={canConsult} />
+
       {isPhone && (
         <div className="grid shrink-0 grid-cols-7" role="group" aria-label="Jour affiché">
           {semaine.map((jour) => {
@@ -320,7 +328,7 @@ export default function Agenda() {
             enDeplacement={enDeplacement} canConsult={canConsult}
             onPick={(date, time) => setFormulaire({ creneau: { date, time } })} onMove={deplacer}
             onSelectDay={(jour) => { setCurrentDate(jour); choisirVue('jour'); }}
-            onEdit={(rdv) => setFormulaire({ rdv })} onCancel={annuler} onRestore={retablir} onStartMove={setEnDeplacement}
+            onEdit={(rdv) => setFormulaire({ rdv })} onCancel={annuler} onRestore={retablir} onArrival={noterArrivee} onStartMove={setEnDeplacement}
           />
         )}
       </div>

@@ -12,6 +12,8 @@ export function receiptHtml({ invoice, codes, conventioned, doctor, patientName,
   const paid = isPatientPaid(invoice);
   const title = paid ? 'Reçu' : 'Montant à payer';
   const totals = invoiceTotals(codes, { conventioned, type: invoice.type });
+  const isBim = codes.some((code) => code.situation?.preferential && code.rate_reason);
+  const rateLabel = isBim ? ' au tarif BIM' : '';
   const digits = String(niss || '').replace(/\D/g, '');
   const maskedNiss = digits ? `***.**.***.${digits.slice(-2)}` : 'N/A';
 
@@ -72,8 +74,9 @@ export function receiptHtml({ invoice, codes, conventioned, doctor, patientName,
   <div class="totals">
     <div class="row"><span>Honoraires totaux</span><span>${euros(totals.total)}</span></div>
     ${invoice.type === 'EFACT'
-    ? `<div class="row"><span>Part de la mutuelle (tiers payant)</span><span>${euros(totals.insurance)}</span></div>`
-    : `<div class="row"><span>Remboursement estimé par la mutuelle</span><span>${euros(totals.reimbursed)}</span></div>`}
+    ? `<div class="row"><span>Part de la mutuelle${rateLabel} (tiers payant)</span><span>${euros(totals.insurance)}</span></div>`
+    : `<div class="row"><span>Remboursement estimé par la mutuelle${rateLabel}</span><span>${euros(totals.reimbursed)}</span></div>
+    <div class="row"><span>Reste à votre charge ensuite</span><span>${euros(totals.total - totals.reimbursed)}</span></div>`}
     <div class="row due"><span>${paid ? 'Payé par le patient' : 'À payer par le patient'}</span><span>${euros(totals.patient)}</span></div>
   </div>
   <div class="footer"><p>${paid ? 'Ce reçu prouve votre paiement.' : "Ce document n'est pas une preuve de paiement."} Le remboursement dépend de l'attestation de soins, pas de ce papier.</p></div>

@@ -1,11 +1,18 @@
 import { useQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import { base44 } from '@/api/base44Client';
+import { withOfficialRates } from '../facturation/tarifs';
 
-/** Toute la nomenclature. Limite explicite : sans elle, l'API tronque la liste et des codes sont introuvables. */
+const withTodaysRates = (rows) => withOfficialRates(rows);
+
+/**
+ * Toute la nomenclature, avec les tarifs officiels du jour pour les codes du généraliste.
+ * Limite explicite : sans elle, l'API tronque la liste et des codes sont introuvables.
+ */
 export const useNomenclature = (options) => useQuery({
   queryKey: ['nomenclature'],
   queryFn: () => base44.entities.NomenCode.list('code', 5000),
+  select: withTodaysRates,
   staleTime: 1000 * 60 * 30,
   ...options,
 });

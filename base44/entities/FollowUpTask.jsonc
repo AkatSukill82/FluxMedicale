@@ -4,7 +4,14 @@
   "properties": {
     "patient_id": {
       "type": "string",
-      "description": "ID du patient"
+      "description": "ID du patient",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     },
     "consultation_id": {
       "type": "string",
@@ -21,7 +28,7 @@
         "VITAL_SIGNS_CHECK",
         "CUSTOM"
       ],
-      "description": "Type de t\u00e2che de suivi"
+      "description": "Type de tâche de suivi"
     },
     "priority": {
       "type": "string",
@@ -35,16 +42,16 @@
     },
     "title": {
       "type": "string",
-      "description": "Titre de la t\u00e2che"
+      "description": "Titre de la tâche"
     },
     "description": {
       "type": "string",
-      "description": "Description d\u00e9taill\u00e9e"
+      "description": "Description détaillée"
     },
     "due_date": {
       "type": "string",
       "format": "date",
-      "description": "Date d'\u00e9ch\u00e9ance"
+      "description": "Date d'échéance"
     },
     "status": {
       "type": "string",
@@ -59,12 +66,12 @@
     },
     "assigned_to": {
       "type": "string",
-      "description": "Email du m\u00e9decin/secr\u00e9taire assign\u00e9"
+      "description": "Email du médecin/secrétaire assigné"
     },
     "auto_generated": {
       "type": "boolean",
       "default": false,
-      "description": "T\u00e2che g\u00e9n\u00e9r\u00e9e automatiquement par IA"
+      "description": "Tâche générée automatiquement par IA"
     },
     "ai_suggestion": {
       "type": "object",
@@ -79,7 +86,7 @@
           "type": "string"
         }
       },
-      "description": "Suggestion IA pour la t\u00e2che"
+      "description": "Suggestion IA pour la tâche"
     },
     "execution_details": {
       "type": "object",
@@ -114,7 +121,18 @@
     },
     "creation_ref": {
       "type": "string",
-      "description": "R\u00e9f\u00e9rence unique pos\u00e9e \u00e0 la cr\u00e9ation, pour ne pas cr\u00e9er deux fois apr\u00e8s une coupure"
+      "description": "Référence unique posée à la création, pour ne pas créer deux fois après une coupure"
+    },
+    "cabinet_id": {
+      "type": "string",
+      "description": "Cabinet qui partage la fiche, ou identifiant du médecin qui travaille seul. Vide : le patient refuse le partage.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     }
   },
   "required": [
@@ -132,9 +150,26 @@
           }
         },
         {
-          "user_condition": {
-            "role": "editor"
-          }
+          "$and": [
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         }
       ]
     },
@@ -147,43 +182,238 @@
           "created_by": "{{user.email}}"
         },
         {
-          "data.assigned_to": "{{user.email}}"
+          "$and": [
+            {
+              "data.assigned_to": "{{user.email}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
           "user_condition": {
             "role": "admin"
           }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.cabinet_membre": "oui"
+              }
+            },
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "role": "editor"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                }
+              ]
+            },
+            {
+              "data.cabinet_id": "{{user.data.cabinet_id}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            },
+            {
+              "data.cabinet_id": "{{user.id}}"
+            }
+          ]
         }
       ]
     },
     "update": {
       "$or": [
         {
-          "created_by_id": "{{user.id}}"
+          "$and": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
-          "created_by": "{{user.email}}"
+          "$and": [
+            {
+              "created_by": "{{user.email}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
-          "data.assigned_to": "{{user.email}}"
+          "$and": [
+            {
+              "data.assigned_to": "{{user.email}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
           "user_condition": {
             "role": "admin"
           }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.cabinet_membre": "oui"
+              }
+            },
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "role": "editor"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                }
+              ]
+            },
+            {
+              "data.cabinet_id": "{{user.data.cabinet_id}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            },
+            {
+              "data.cabinet_id": "{{user.id}}"
+            }
+          ]
         }
       ]
     },
     "delete": {
       "$or": [
         {
-          "created_by_id": "{{user.id}}"
+          "$and": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
-          "created_by": "{{user.email}}"
+          "$and": [
+            {
+              "created_by": "{{user.email}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
-          "data.assigned_to": "{{user.email}}"
+          "$and": [
+            {
+              "data.assigned_to": "{{user.email}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
           "user_condition": {

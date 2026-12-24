@@ -4,7 +4,14 @@
   "properties": {
     "patient_id": {
       "type": "string",
-      "description": "ID du patient"
+      "description": "ID du patient",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     },
     "type": {
       "type": "string",
@@ -22,7 +29,7 @@
     },
     "subtype": {
       "type": "string",
-      "description": "Sous-type sp\u00e9cifique (ex: IRM, CT, Incapacit\u00e9)"
+      "description": "Sous-type spécifique (ex: IRM, CT, Incapacité)"
     },
     "title": {
       "type": "string",
@@ -45,7 +52,7 @@
     },
     "file_ref_pdf": {
       "type": "string",
-      "description": "URL du PDF g\u00e9n\u00e9r\u00e9"
+      "description": "URL du PDF généré"
     },
     "file_ref_xml": {
       "type": "string",
@@ -53,7 +60,7 @@
     },
     "template_used": {
       "type": "string",
-      "description": "Nom du template utilis\u00e9"
+      "description": "Nom du template utilisé"
     },
     "signature": {
       "type": "object",
@@ -79,7 +86,7 @@
         },
         "qes_compliant": {
           "type": "boolean",
-          "description": "Signature \u00e9lectronique qualifi\u00e9e conforme eIDAS"
+          "description": "Signature électronique qualifiée conforme eIDAS"
         }
       }
     },
@@ -133,7 +140,7 @@
     },
     "variables_snapshot": {
       "type": "object",
-      "description": "Snapshot des variables patient au moment de la cr\u00e9ation"
+      "description": "Snapshot des variables patient au moment de la création"
     },
     "ai_analysis": {
       "type": "object",
@@ -144,18 +151,29 @@
         },
         "summary": {
           "type": "string",
-          "description": "R\u00e9sum\u00e9 ex\u00e9cutif g\u00e9n\u00e9r\u00e9 par IA"
+          "description": "Résumé exécutif généré par IA"
         },
         "extracted_data": {
           "type": "object",
-          "description": "Donn\u00e9es structur\u00e9es extraites (diagnostics, m\u00e9dicaments, r\u00e9sultats)"
+          "description": "Données structurées extraites (diagnostics, médicaments, résultats)"
         }
       },
       "description": "Analyse IA du document (pour documents externes)"
     },
     "file_uri": {
       "type": "string",
-      "description": "Identifiant du fichier dans le stockage priv\u00e9"
+      "description": "Identifiant du fichier dans le stockage privé"
+    },
+    "cabinet_id": {
+      "type": "string",
+      "description": "Cabinet qui partage la fiche, ou identifiant du médecin qui travaille seul. Vide : le patient refuse le partage.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     }
   },
   "required": [
@@ -173,9 +191,26 @@
           }
         },
         {
-          "user_condition": {
-            "role": "editor"
-          }
+          "$and": [
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         }
       ]
     },
@@ -191,16 +226,88 @@
           "user_condition": {
             "role": "admin"
           }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.cabinet_membre": "oui"
+              }
+            },
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "role": "editor"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                }
+              ]
+            },
+            {
+              "data.cabinet_id": "{{user.data.cabinet_id}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            },
+            {
+              "data.cabinet_id": "{{user.id}}"
+            }
+          ]
         }
       ]
     },
     "update": {
       "$or": [
         {
-          "created_by_id": "{{user.id}}"
+          "$and": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
-          "created_by": "{{user.email}}"
+          "$and": [
+            {
+              "created_by": "{{user.email}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
           "user_condition": {

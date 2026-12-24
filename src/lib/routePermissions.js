@@ -32,9 +32,8 @@ export const ROUTE_PERMISSIONS = {
 
   // --- Dossiers patients ---
   Patients: PERMISSIONS.VIEW_PATIENTS,
-  Inbox: PERMISSIONS.VIEW_MEDICAL_DATA,
+  Inbox: PERMISSIONS.VIEW_MESSAGES,
   Statistiques: PERMISSIONS.VIEW_MEDICAL_DATA,
-
 
   // --- Prescription ---
   Prescriptions: PERMISSIONS.VIEW_PRESCRIPTIONS,
@@ -49,6 +48,11 @@ export const ROUTE_PERMISSIONS = {
  */
 export function permissionForPage(pageName) {
   return ROUTE_PERMISSIONS[pageName];
+}
+
+/** La personne peut-elle ouvrir cette page ? Les menus ne montrent que celles-là. */
+export function canOpenPage(pageName, hasPermission) {
+  return isKnownPage(pageName) && (permissionForPage(pageName) === null || hasPermission(permissionForPage(pageName)));
 }
 
 export function isKnownPage(pageName) {

@@ -4,11 +4,18 @@
   "properties": {
     "patient_id": {
       "type": "string",
-      "description": "ID du patient"
+      "description": "ID du patient",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     },
     "medecin_prescripteur": {
       "type": "string",
-      "description": "Email du m\u00e9decin prescripteur"
+      "description": "Email du médecin prescripteur"
     },
     "type_examen": {
       "type": "string",
@@ -20,11 +27,11 @@
         "MAMMOGRAPHIE",
         "DENSITOMETRIE"
       ],
-      "description": "Type d'examen demand\u00e9"
+      "description": "Type d'examen demandé"
     },
     "region_anatomique": {
       "type": "string",
-      "description": "R\u00e9gion anatomique \u00e0 examiner"
+      "description": "Région anatomique à examiner"
     },
     "indication_clinique": {
       "type": "string",
@@ -32,11 +39,11 @@
     },
     "renseignements_cliniques": {
       "type": "string",
-      "description": "Renseignements cliniques d\u00e9taill\u00e9s"
+      "description": "Renseignements cliniques détaillés"
     },
     "question_clinique": {
       "type": "string",
-      "description": "Question clinique pr\u00e9cise"
+      "description": "Question clinique précise"
     },
     "urgence": {
       "type": "boolean",
@@ -56,7 +63,7 @@
     },
     "creatinine": {
       "type": "number",
-      "description": "Taux de cr\u00e9atinine si produit de contraste"
+      "description": "Taux de créatinine si produit de contraste"
     },
     "date_creatinine": {
       "type": "string",
@@ -64,7 +71,7 @@
     },
     "examens_anterieurs": {
       "type": "string",
-      "description": "Examens ant\u00e9rieurs pertinents"
+      "description": "Examens antérieurs pertinents"
     },
     "traitement_en_cours": {
       "type": "string",
@@ -72,7 +79,7 @@
     },
     "radiologue_prefere": {
       "type": "string",
-      "description": "Radiologue ou service pr\u00e9f\u00e9r\u00e9"
+      "description": "Radiologue ou service préféré"
     },
     "statut": {
       "type": "string",
@@ -87,7 +94,7 @@
     },
     "pdf_generated_url": {
       "type": "string",
-      "description": "URL du PDF g\u00e9n\u00e9r\u00e9"
+      "description": "URL du PDF généré"
     },
     "xml_eforms_url": {
       "type": "string",
@@ -95,7 +102,7 @@
     },
     "numero_demande": {
       "type": "string",
-      "description": "Num\u00e9ro unique de la demande"
+      "description": "Numéro unique de la demande"
     },
     "date_creation": {
       "type": "string",
@@ -108,6 +115,17 @@
     "destinataire_nihii": {
       "type": "string",
       "description": "NIHII du radiologue destinataire"
+    },
+    "cabinet_id": {
+      "type": "string",
+      "description": "Cabinet qui partage la fiche, ou identifiant du médecin qui travaille seul. Vide : le patient refuse le partage.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     }
   },
   "required": [
@@ -126,9 +144,26 @@
           }
         },
         {
-          "user_condition": {
-            "role": "editor"
-          }
+          "$and": [
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         }
       ]
     },
@@ -141,25 +176,131 @@
           "created_by": "{{user.email}}"
         },
         {
-          "data.medecin_prescripteur": "{{user.email}}"
+          "$and": [
+            {
+              "data.medecin_prescripteur": "{{user.email}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
           "user_condition": {
             "role": "admin"
           }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.cabinet_membre": "oui"
+              }
+            },
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "role": "editor"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                }
+              ]
+            },
+            {
+              "data.cabinet_id": "{{user.data.cabinet_id}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            },
+            {
+              "data.cabinet_id": "{{user.id}}"
+            }
+          ]
         }
       ]
     },
     "update": {
       "$or": [
         {
-          "created_by_id": "{{user.id}}"
+          "$and": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
-          "created_by": "{{user.email}}"
+          "$and": [
+            {
+              "created_by": "{{user.email}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
-          "data.medecin_prescripteur": "{{user.email}}"
+          "$and": [
+            {
+              "data.medecin_prescripteur": "{{user.email}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
           "user_condition": {

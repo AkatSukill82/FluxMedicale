@@ -36,9 +36,27 @@ const STARTERS = [
     retention: 'Au moins 30 ans et au plus 50 ans après le dernier contact (loi du 22 avril 2019, art. 35)',
   },
   {
+    name: 'Partage des dossiers dans le cabinet',
+    purpose: 'Soigner le patient à plusieurs médecins ; le secrétariat gère les rendez-vous',
+    data_categories: ['Dossier patient, pour les médecins du cabinet', 'Identité, coordonnées et rendez-vous avec leur motif, pour le secrétariat', "Choix du patient, date et personne qui l'a noté"],
+    data_subjects: ['Patients'],
+  },
+  {
+    name: 'Rappels et dépistages',
+    purpose: 'Rappeler les patients pour un contrôle, un vaccin ou un dépistage proposé selon l\'âge et le sexe',
+    data_categories: ['Identité et coordonnées', 'Vaccins, dépistages et tâches de suivi'],
+    data_subjects: ['Patients'],
+  },
+  {
+    name: 'Reprise de dossiers d\'un autre logiciel',
+    purpose: 'Reprendre les dossiers des patients suivis au cabinet lors d\'un changement de logiciel',
+    data_categories: ['Dossier patient', 'Fichier d\'origine : ne pas le garder après contrôle'],
+    data_subjects: ['Patients'],
+  },
+  {
     name: 'Facturation',
     purpose: 'Facturer les prestations et suivre les paiements',
-    data_categories: ['Identité et coordonnées', 'Numéro national', 'Prestations et codes INAMI', 'Montants'],
+    data_categories: ['Identité et coordonnées', 'Numéro national', 'Prestations et codes INAMI', 'Montants', "Droit à l'intervention majorée (BIM) et dossier médical global"],
     data_subjects: ['Patients'],
   },
   {

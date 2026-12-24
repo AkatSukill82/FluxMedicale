@@ -71,8 +71,13 @@ export async function savePrescription({ patient, currentUser, medicaments, ...e
   return { ...data.prescription, id: data.prescription_id, ...fields };
 }
 
-/** Médecin d'un enregistrement : son nom si c'est l'utilisateur connecté, sinon son adresse, jamais un nom deviné. */
-export const getDoctorLabel = (email, currentUser) => {
+/**
+ * Médecin d'un enregistrement : son nom s'il est connu, sinon son adresse, jamais un nom deviné.
+ *
+ * @param {(email: string) => string | undefined} [nameOf]  noms des collègues, voir usePractice
+ */
+export const getDoctorLabel = (email, currentUser, nameOf) => {
   if (!email) return 'médecin non renseigné';
-  return email === currentUser?.email && currentUser.full_name ? `Dr ${currentUser.full_name}` : email;
+  const name = email === currentUser?.email ? currentUser.full_name : nameOf?.(email);
+  return name ? `Dr ${name}` : email;
 };

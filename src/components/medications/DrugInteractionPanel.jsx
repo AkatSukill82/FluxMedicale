@@ -15,7 +15,9 @@ import {
   Pill,
   Trash2
 } from 'lucide-react';
+import { InteractionBaseNotice, InteractionList, InteractionText, LimitedListNotice } from '../clinical/DrugInteractionChecker';
 import { checkPrescriptionSafety } from '../prescriptions/drugSafety';
+import { useInteractionBase } from '../prescriptions/usePatientSafetyData';
 
 const SEVERITY_CONFIG = {
   critical: { label: 'Contre-indication', color: 'bg-red-600', icon: AlertCircle, bgColor: 'bg-red-50', borderColor: 'border-red-500' },
@@ -26,11 +28,12 @@ const SEVERITY_CONFIG = {
 
 export default function DrugInteractionPanel({ drugs, onRemoveDrug, onClear, onAddDrug }) {
   const [customName, setCustomName] = useState('');
+  const baseStatus = useInteractionBase();
 
   // Mêmes règles que les écrans de prescription
-  const { interactions, duplicates, unknownDrugs } = useMemo(
+  const { interactions, duplicates, unknownDrugs, partialDrugs } = useMemo(
     () => checkPrescriptionSafety({ prescribed: drugs }),
-    [drugs]
+    [drugs, baseStatus]
   );
 
   const addCustomDrug = (e) => {
@@ -136,9 +139,12 @@ export default function DrugInteractionPanel({ drugs, onRemoveDrug, onClear, onA
               <AlertTriangle className="w-5 h-5 text-orange-600" />
               <AlertTitle className="text-orange-900">Vérification incomplète</AlertTitle>
               <AlertDescription className="text-orange-800">
-                Non reconnu{unknownDrugs.length > 1 ? 's' : ''}, donc non vérifié{unknownDrugs.length > 1 ? 's' : ''} : {unknownDrugs.join(', ')}.
+                Absent{unknownDrugs.length > 1 ? 's' : ''} du thésaurus de l&apos;ANSM ou non reconnu{unknownDrugs.length > 1 ? 's' : ''}, donc non vérifié{unknownDrugs.length > 1 ? 's' : ''} : {unknownDrugs.join(', ')}.
               </AlertDescription>
             </Alert>
+          )}
+          {drugs.length >= 2 && partialDrugs.length > 0 && (
+            <p className="mb-3 text-sm text-muted-foreground">Vérifié en partie, une substance est absente du thésaurus : {partialDrugs.join(', ')}.</p>
           )}
           {duplicates.map((dup, idx) => (
             <Alert key={idx} className="mb-3 border-orange-400 bg-orange-50">
@@ -153,15 +159,10 @@ export default function DrugInteractionPanel({ drugs, onRemoveDrug, onClear, onA
               <p>Ajoutez au moins 2 médicaments pour analyser les interactions</p>
             </div>
           ) : interactions.length === 0 ? (
-            <Alert className="border-slate-300 bg-slate-50">
-              <Info className="w-5 h-5 text-slate-600" />
-              <AlertTitle className="text-slate-800">Aucune interaction trouvée dans la liste interne</AlertTitle>
-              <AlertDescription className="text-slate-700">
-                Cette liste n'est pas exhaustive : consultez le CBIP en cas de doute.
-              </AlertDescription>
-            </Alert>
+            <LimitedListNotice />
           ) : (
             <div className="space-y-3">
+              <InteractionBaseNotice />
               <Alert className={hasCritical ? 'border-red-500 bg-red-50' : hasHigh ? 'border-orange-500 bg-orange-50' : 'border-yellow-500 bg-yellow-50'}>
                 <AlertTriangle className={`w-5 h-5 ${hasCritical ? 'text-red-600' : hasHigh ? 'text-orange-600' : 'text-yellow-600'}`} />
                 <AlertTitle className={hasCritical ? 'text-red-800' : hasHigh ? 'text-orange-800' : 'text-yellow-800'}>
@@ -171,11 +172,11 @@ export default function DrugInteractionPanel({ drugs, onRemoveDrug, onClear, onA
 
               <ScrollArea className="h-[400px]">
                 <div className="space-y-3">
-                  {interactions.map((interaction, idx) => {
+                  <InteractionList interactions={interactions} renderItem={(interaction) => {
                     const config = SEVERITY_CONFIG[interaction.severity];
                     const Icon = config.icon;
                     return (
-                      <div key={idx} className={`p-4 rounded-lg ${config.bgColor} border ${config.borderColor}`}>
+                      <div key={`${interaction.drug1Name}+${interaction.drug2Name}`} className={`p-4 rounded-lg ${config.bgColor} border ${config.borderColor}`}>
                         <div className="flex items-start gap-3">
                           <Icon className="w-5 h-5 mt-0.5 flex-shrink-0" />
                           <div className="flex-1">
@@ -183,17 +184,14 @@ export default function DrugInteractionPanel({ drugs, onRemoveDrug, onClear, onA
                               <Badge variant="outline">{interaction.drug1Name}</Badge>
                               <span className="text-slate-400">+</span>
                               <Badge variant="outline">{interaction.drug2Name}</Badge>
-                              <Badge className={config.color}>{config.label}</Badge>
+                              <Badge className={config.color}>{interaction.levelLabel || config.label}</Badge>
                             </div>
-                            <p className="text-sm font-medium">{interaction.desc}</p>
-                            <p className="text-sm text-slate-600 mt-1">
-                              <strong>Conduite à tenir:</strong> {interaction.action}
-                            </p>
+                            <InteractionText interaction={interaction} />
                           </div>
                         </div>
                       </div>
                     );
-                  })}
+                  }} />
                 </div>
               </ScrollArea>
             </div>

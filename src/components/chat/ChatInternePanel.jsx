@@ -9,6 +9,7 @@ import { Send, AlertTriangle, MessageCircle, Loader2 } from 'lucide-react';
 import ChatMessageBubble from '@/components/chat/ChatMessageBubble';
 import ChatChannelList from '@/components/chat/ChatChannelList';
 import { handleError } from '@/components/utils/ErrorHandler';
+import { isMember } from '@/lib/practice';
 
 export default function ChatInterne() {
   const [user, setUser] = useState(null);
@@ -88,6 +89,11 @@ export default function ChatInterne() {
           Chat interne
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">Messagerie temps réel entre praticiens du cabinet</p>
+        {user && !isMember(user) && (
+          <p className="mt-3 rounded-2xl bg-orange-100 px-4 py-2.5 text-orange-900">
+            Vous ne faites partie d&apos;aucun cabinet : vos messages ne sont lus par personne. L&apos;administrateur choisit qui y travaille dans Utilisateurs, onglet Cabinets.
+          </p>
+        )}
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-4 h-[calc(100vh-16rem)]">

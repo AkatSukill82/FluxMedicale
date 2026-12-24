@@ -3,13 +3,22 @@ import { formatCents } from '@/components/facturation/invoiceUtils';
 import { fetchAll } from './fetchAll';
 import { paragraphs, fields, table } from './printDoc';
 import { showDate } from './rightsRequests';
+import { getPatientNISS } from '@/components/prescriptions/prescriptionService';
+import { isPrivatePatient } from '@/lib/practice';
 
 const medicines = (list, name, duration) => (list || [])
   .map((m) => [m[name], m.posologie, m[duration] && `pendant ${m[duration]}`].filter(Boolean).join(', '))
   .join('\n');
 
+const norms = (r) => {
+  if (r.reference_range) return r.reference_range;
+  if (r.reference_low != null && r.reference_high != null) return `de ${r.reference_low} à ${r.reference_high}`;
+  if (r.reference_low != null) return `à partir de ${r.reference_low}`;
+  return r.reference_high != null ? `jusqu'à ${r.reference_high}` : '';
+};
+
 const results = (list) => (list || [])
-  .map((r) => `${r.name || r.code || 'Analyse'} : ${[r.value, r.unit].filter(Boolean).join(' ')}${r.reference_range ? ` (référence ${r.reference_range})` : ''}`)
+  .map((r) => `${r.name || r.code || 'Analyse'} : ${[r.value ?? r.numeric_value, r.unit].filter((v) => v != null && v !== '').join(' ')}${norms(r) ? ` (référence ${norms(r)})` : ''}${r.comment ? `, ${r.comment}` : ''}`)
   .join('\n');
 
 const yesNo = (value) => (value === undefined || value === null ? '' : value ? 'Oui' : 'Non');
@@ -50,8 +59,11 @@ const SECTIONS = [
   { entity: 'EPrescription', label: 'Ordonnances électroniques', date: 'date_prescription', rows: (r) => [
     ['Médecin', r.medecin_nom || r.medecin_email], ['Médicaments', medicines((r.medicaments || []).map((m) => ({ ...m, duree: m.duree_jours && `${m.duree_jours} jours` })), 'nom', 'duree')],
   ] },
-  { entity: 'LabResult', label: 'Résultats de laboratoire', date: 'result_date', rows: (r) => [
-    ['Laboratoire', r.laboratory_name], ['Prélèvement', showDate(r.sample_date)], ['Résultats', results(r.results)], ['Notes', r.notes],
+  { entity: 'LabResult', label: 'Résultats de laboratoire', date: 'sample_date', rows: (r) => [
+    ['Laboratoire', r.laboratory_name], ['Reçu le', showDate(r.result_date || r.received_date)], ['Résultats', results(r.results)], ['Document joint', r.pdf_url && 'oui, à demander au cabinet'], ['Notes', r.notes],
+  ] },
+  { entity: 'Screening', label: 'Dépistages', date: 'done_at', rows: (r) => [
+    ['Programme', { SEIN: 'Cancer du sein', COLORECTAL: 'Cancer colorectal', COL_UTERUS: "Cancer du col de l'utérus" }[r.program]], ['Non concerné', r.status === 'NON_CONCERNE' && 'oui'], ['Test', r.test], ['Prochain', showDate(r.next_due)], ['Notes', r.notes],
   ] },
   { entity: 'TreatmentPlan', label: 'Plans de traitement', date: 'start_date', rows: (r) => [
     ['Titre', r.title], ['Affection', r.condition], ['Description', r.description], ['Notes', r.notes],
@@ -69,7 +81,7 @@ const SECTIONS = [
   { entity: 'PatientDocument', label: 'Documents reçus', date: 'document_date', list: true, name: (r) => r.title || r.file_name, type: (r) => r.document_type },
   { entity: 'SecureDocument', label: 'Fichiers privés', date: 'document_date', list: true, name: (r) => r.file_name, type: (r) => r.document_type },
   { entity: 'RendezVous', label: 'Rendez-vous', date: 'date', rows: (r) => [
-    ['Heure', r.heure_debut], ['Type', r.type_consultation], ['Motif', r.motif], ['État', r.statut],
+    ['Heure', r.heure_debut], ['Arrivée', r.arrive_a && new Date(r.arrive_a).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' })], ['Médecin', r.medecin_assigne], ['Type', r.type_consultation], ['Motif', r.motif], ['Notes', r.notes_rdv], ['État', r.statut],
   ] },
   { entity: 'PatientCommunication', label: 'Messages au patient', date: 'sent_at', rows: (r) => [
     ['Objet', r.subject], ['Contenu', r.content], ['État', r.status],
@@ -89,6 +101,11 @@ const SECTIONS = [
   { entity: 'TreatmentProgress', label: 'Suivi des traitements' },
   { entity: 'PatientMessage', label: 'Messages du suivi' },
   { entity: 'PatientReminder', label: 'Rappels' },
+  { entity: 'PrescriptionReminder', label: 'Rappels de traitement' },
+  { entity: 'PrescriptionRenewalRequest', label: 'Demandes de renouvellement' },
+  { entity: 'PatientPathwayEnrollment', label: 'Trajets de soins' },
+  { entity: 'TimelineEvent', label: 'Historique du dossier' },
+  { entity: 'Assurabilite', label: 'Assurabilité' },
   { entity: 'Payment', label: 'Paiements' },
   { entity: 'CreditNote', label: 'Notes de crédit' },
   { entity: 'PatientRightsRequest', label: 'Demandes liées aux droits du patient' },
@@ -153,6 +170,20 @@ const sectionHtml = ({ label, records, complete, date, list, name, type, rows })
     .join('');
 };
 
+/** Traitement en cours : une liste structurée, ou un ancien texte libre. */
+const currentTreatment = (value) => {
+  try {
+    const list = JSON.parse(value);
+    if (Array.isArray(list)) return list.filter(Boolean).map((m) => (typeof m === 'string' ? m : [m.name, m.dosage, m.frequency, m.archived && 'arrêté'].filter(Boolean).join(', '))).join('\n');
+  } catch { /* texte libre */ }
+  return value;
+};
+
+const sharingChoice = (patient) => {
+  const when = patient.partage_note_le ? `, noté le ${showDate(patient.partage_note_le)}` : '';
+  return `${isPrivatePatient(patient) ? 'refusé' : 'accepté ou non demandé'}${when}`;
+};
+
 const identityHtml = (patient, name) => {
   const address = (patient.address || [])[0];
   return fields([
@@ -160,6 +191,18 @@ const identityHtml = (patient, name) => {
     ['Date de naissance', showDate(patient.birthDate)],
     ['Adresse', address && [(address.line || []).join(' '), address.postalCode, address.city].filter(Boolean).join(', ')],
     ['Coordonnées', (patient.telecom || []).map((t) => t?.value).filter(Boolean).join(', ')],
+    ['Numéro national', getPatientNISS(patient)],
+    ['Mutuelle', [patient.mutuelle, patient.numero_mutuelle].filter(Boolean).join(', ')],
+    ['Intervention majorée (BIM)', patient.bim === undefined || patient.bim === null ? '' : `${yesNo(patient.bim)}${patient.bim_note_le ? `, noté le ${showDate(patient.bim_note_le)}` : ''}`],
+    ['Dossier médical global au cabinet', yesNo(patient.dmg_au_cabinet)],
+    ['Médecin traitant', patient.attending_physician],
+    ['Groupe sanguin', patient.groupe_sanguin],
+    ['Allergies notées', patient.allergies],
+    ['Antécédents notés', patient.antecedents_medicaux],
+    ['Traitement en cours', currentTreatment(patient.medicaments_actuels)],
+    ['Notes importantes', patient.notes_importantes],
+    ['Volontés de soins', patient.care_wishes],
+    ['Partage avec les médecins du cabinet', sharingChoice(patient)],
   ]);
 };
 

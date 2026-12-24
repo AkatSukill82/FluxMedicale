@@ -392,6 +392,7 @@ function EPrescriptionFormDialog({ isOpen, onClose, prescription, user }) {
                 <Select
                   value={formData.patient_id}
                   onValueChange={handlePatientSelect}
+                  disabled={!!prescription?.id}
                 >
                   <SelectTrigger id="eprescription-patient">
                     <SelectValue placeholder="Sélectionner un patient" />

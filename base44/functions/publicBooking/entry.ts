@@ -3,6 +3,7 @@ import { secrets } from 'base44:runtime';
 import { clientIp } from '../../shared/auth.ts';
 import { featureEnabled } from '../../shared/features.ts';
 import { addDays, brusselsDate, brusselsMidnight, brusselsMinutes, localDateTime, TIME_ZONE } from '../../shared/brussels.ts';
+import { practiceStamp } from '../../shared/practice.ts';
 
 /**
  * Prise de rendez-vous depuis la page publique.
@@ -361,6 +362,7 @@ export default async function (req: Request): Promise<Response> {
           patient_email,
           duree_estimee: SLOT_MINUTES,
           booking_ip_hash: ipHash,
+          ...practiceStamp(doctor),
         });
 
         // 5. Détection d'une réservation concurrente sur le même créneau.

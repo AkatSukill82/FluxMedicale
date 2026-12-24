@@ -10,6 +10,7 @@ import { useCabinetFeatures } from '@/lib/cabinetFeatures';
 import { glide } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 import { createPageUrl } from '@/utils';
+import { canOpenPage } from '@/lib/routePermissions';
 import { PERMISSIONS, usePermissions } from './auth/RBACGuard';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -39,13 +40,13 @@ const MORE_ITEMS = [
   { label: 'nav.guard', path: 'Garde', icon: Phone },
   { label: 'nav.stocks', path: 'Stock', icon: Package },
   { label: 'nav.statistics', path: 'Statistiques', icon: BarChart3 },
-  { label: 'nav.users', path: 'Utilisateurs', icon: UserCog, adminOnly: true },
-  { label: 'nav.audit', path: 'Audit', icon: Activity, adminOnly: true },
+  { label: 'nav.users', path: 'Utilisateurs', icon: UserCog },
+  { label: 'nav.audit', path: 'Audit', icon: Activity },
   { label: 'nav.security', path: 'Securite', icon: Shield },
   { label: 'nav.documentation', path: 'Documentation', icon: BookOpen },
 ];
 // Toujours sous le pouce sur téléphone.
-const PHONE_ITEMS = MAIN_ITEMS.slice(0, 4);
+const PHONE_COUNT = 4;
 
 const LANGUAGES = [['fr', 'Français'], ['nl', 'Nederlands'], ['en', 'English']];
 
@@ -119,7 +120,7 @@ const railItem = (active) => cn(
 const ABOVE_PILL = 'relative z-10';
 
 /** Menu de côté : une icône et son nom, six pages, puis « Plus » et le compte. */
-function SideRail({ user, more, account }) {
+function SideRail({ user, items, more, account }) {
   const { t } = useI18n();
   const isActive = useIsActive();
   const [open, setOpen] = useState(null); // 'more' ou 'account'
@@ -134,7 +135,7 @@ function SideRail({ user, more, account }) {
       <div className="flex min-h-0 w-full flex-1 flex-col rounded-[2rem] bg-primary p-2">
         <nav aria-label="FluxMed" className="min-h-0 flex-1">
           <ul className="flex h-full flex-col gap-0.5">
-            {MAIN_ITEMS.map(({ label, path, icon: Icon }) => {
+            {items.map(({ label, path, icon: Icon }) => {
               const active = isActive(path);
               return (
                 <li key={path} className="flex max-h-[4.5rem] min-h-[2.75rem] flex-1">
@@ -240,12 +241,12 @@ function AccountPanel({ user, onHomeVisit, onLogout }) {
 }
 
 /** Téléphone : quatre pages au pouce, les autres et le compte dans « Plus ». */
-function PhoneBar({ more, account }) {
+function PhoneBar({ items, more, account }) {
   const { t } = useI18n();
   const isActive = useIsActive();
   const [open, setOpen] = useState(false);
   const pill = useRef(null);
-  const inBar = PHONE_ITEMS.some(({ path }) => isActive(path));
+  const inBar = items.some(({ path }) => isActive(path));
   const cell = (active) => cn(
     'relative flex min-h-[3.25rem] flex-col items-center justify-center gap-1 rounded-full text-[0.6875rem] leading-none transition-colors duration-150',
     FOCUS,
@@ -256,7 +257,7 @@ function PhoneBar({ more, account }) {
     <>
       <nav aria-label="FluxMed" className="no-print shrink-0 px-2 pt-1 [padding-bottom:max(0.5rem,env(safe-area-inset-bottom))] md:hidden">
         <div className="grid grid-cols-[1fr_1fr_1fr_1.35fr_1fr] gap-0.5 rounded-full bg-primary p-1">
-          {PHONE_ITEMS.map(({ label, path, icon: Icon }) => (
+          {items.map(({ label, path, icon: Icon }) => (
             <Link key={path} to={createPageUrl(path)} aria-current={isActive(path) ? 'page' : undefined} className={cell(isActive(path))}>
               {isActive(path) && <ActivePill memory={pill} className="rounded-full" />}
               <Icon className={cn('h-5 w-5', ABOVE_PILL)} />
@@ -323,13 +324,16 @@ export default function AppShell({ children }) {
   const canSearch = !!user && hasPermission(PERMISSIONS.VIEW_PATIENTS);
   const openOffline = () => setShowOfflinePanel(true);
   const account = <AccountPanel user={user} onHomeVisit={openOffline} onLogout={askLogout} />;
-  const moreItems = MORE_ITEMS.filter((item) => user?.role === 'admin' || !item.adminOnly);
+  // Un menu qui mène à « accès refusé » ne sert à rien.
+  const canOpen = ({ path }) => !!user && canOpenPage(path, hasPermission);
+  const mainItems = MAIN_ITEMS.filter(canOpen);
+  const moreItems = MORE_ITEMS.filter(canOpen);
 
   return (
     <div className="fond-app flex h-dvh w-full md:p-2.5 lg:p-4">
       <div className="flex min-w-0 flex-1 overflow-hidden bg-background md:rounded-[2rem]">
         <aside className="no-print hidden shrink-0 md:block">
-          <SideRail user={user} more={<PageTiles items={moreItems} />} account={account} />
+          <SideRail user={user} items={mainItems} more={<PageTiles items={moreItems} />} account={account} />
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
@@ -371,7 +375,7 @@ export default function AppShell({ children }) {
             {children}
           </main>
 
-          <PhoneBar more={<PageTiles items={[...MAIN_ITEMS.slice(PHONE_ITEMS.length), ...moreItems]} />} account={account} />
+          <PhoneBar items={mainItems.slice(0, PHONE_COUNT)} more={<PageTiles items={[...mainItems.slice(PHONE_COUNT), ...moreItems]} />} account={account} />
         </div>
       </div>
 

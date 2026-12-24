@@ -6,7 +6,7 @@ import { Card, CardContent } from '@/components/ui/card';
 export const ROLES = {
   ADMIN: 'admin',      // Médecin chef / Administrateur — accès complet
   EDITOR: 'editor',    // Médecin / Collaborateur — accès clinique + édition
-  VIEWER: 'user'       // Secrétariat : ne voit pas les consultations
+  VIEWER: 'user'       // Secrétariat : identité, coordonnées et rendez-vous, rien de médical
 };
 
 export const ROLE_LABELS = {
@@ -18,7 +18,7 @@ export const ROLE_LABELS = {
 export const ROLE_DESCRIPTIONS = {
   [ROLES.ADMIN]: 'Accès complet : gestion utilisateurs, configuration, données cliniques et facturation',
   [ROLES.EDITOR]: 'Accès clinique : consultation, prescription, facturation, sans gestion utilisateurs/système',
-  [ROLES.VIEWER]: 'Secrétariat : agenda, fiches qu\'il encode, messagerie interne et stock. Ne voit pas les consultations'
+  [ROLES.VIEWER]: 'Agenda, identité et coordonnées des patients, messagerie interne et stock. Rien de médical, aucune facture'
 };
 
 export const ROLE_COLORS = {
@@ -55,6 +55,9 @@ export const PERMISSIONS = {
   VIEW_PRESCRIPTIONS: 'view_prescriptions',
   CREATE_PRESCRIPTIONS: 'create_prescriptions',
 
+  // Messagerie interne du cabinet
+  VIEW_MESSAGES: 'view_messages',
+
   // Facturation
   VIEW_INVOICES: 'view_invoices',
   CREATE_INVOICES: 'create_invoices',
@@ -84,6 +87,7 @@ const ROLE_PERMISSIONS = {
     PERMISSIONS.EDIT_CONSULTATIONS,
     PERMISSIONS.VIEW_PRESCRIPTIONS,
     PERMISSIONS.CREATE_PRESCRIPTIONS,
+    PERMISSIONS.VIEW_MESSAGES,
     // Facturation
     PERMISSIONS.VIEW_INVOICES,
     PERMISSIONS.CREATE_INVOICES,
@@ -101,11 +105,7 @@ const ROLE_PERMISSIONS = {
     PERMISSIONS.CREATE_APPOINTMENTS,
     PERMISSIONS.EDIT_APPOINTMENTS,
     PERMISSIONS.CANCEL_APPOINTMENTS,
-    // Ouvre les écrans ; les règles du serveur limitent ce qui s'y affiche
-    PERMISSIONS.VIEW_MEDICAL_DATA,
-    PERMISSIONS.VIEW_PRESCRIPTIONS,
-    // Facturation lecture
-    PERMISSIONS.VIEW_INVOICES,
+    PERMISSIONS.VIEW_MESSAGES,
   ]
 };
 

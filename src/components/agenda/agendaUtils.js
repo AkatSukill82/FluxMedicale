@@ -90,6 +90,13 @@ export function getRdvPatientName(rdv, patients = []) {
     || 'Patient inconnu';
 }
 
+/** L'arrivée se note le jour même, tant que la consultation n'a pas commencé. */
+export const peutArriver = (rdv, aujourdhui = format(new Date(), 'yyyy-MM-dd')) =>
+  rdv.date === aujourdhui && !['En cours', 'Terminé', ...STATUTS_LIBERES].includes(rdv.statut);
+
+/** Patient arrivé, que le médecin n'a pas encore vu. */
+export const enAttente = (rdv, aujourdhui) => !!rdv.arrive_a && peutArriver(rdv, aujourdhui);
+
 /** Intervalle local [début, fin[ d'un créneau, ou null si les dates sont inexploitables. */
 export function intervalleCreneau(slot) {
   const debut = new Date(slot?.start_time || NaN);

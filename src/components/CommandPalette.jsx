@@ -32,7 +32,7 @@ import { Badge } from '@/components/ui/badge';
 import { DialogTitle } from '@/components/ui/dialog';
 import { format } from 'date-fns';
 import { PERMISSIONS, usePermissions } from './auth/RBACGuard';
-import { isKnownPage, permissionForPage } from '@/lib/routePermissions';
+import { canOpenPage } from '@/lib/routePermissions';
 import { useEIDReader } from './eid/useEIDReader';
 import { getPatientDisplayName, getRdvPatientName } from './agenda/agendaUtils';
 
@@ -66,8 +66,7 @@ export default function CommandPalette() {
     queryFn: () => base44.auth.me()
   });
   const { hasPermission } = usePermissions(currentUser);
-  const peutOuvrir = (page) =>
-    isKnownPage(page) && (permissionForPage(page) === null || hasPermission(permissionForPage(page)));
+  const peutOuvrir = (page) => canOpenPage(page, hasPermission);
 
   const { data: patients = [], isLoading: chargementPatients } = useQuery({
     queryKey: ['patients', 'palette'],

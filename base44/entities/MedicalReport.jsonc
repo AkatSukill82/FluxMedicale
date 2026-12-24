@@ -4,7 +4,14 @@
   "properties": {
     "patient_id": {
       "type": "string",
-      "description": "ID du patient concern\u00e9"
+      "description": "ID du patient concerné",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     },
     "patient_name": {
       "type": "string",
@@ -22,7 +29,7 @@
         "autre"
       ],
       "default": "consultation",
-      "description": "Type de rapport m\u00e9dical"
+      "description": "Type de rapport médical"
     },
     "title": {
       "type": "string",
@@ -35,15 +42,15 @@
     },
     "diagnostic": {
       "type": "string",
-      "description": "Diagnostic m\u00e9dical"
+      "description": "Diagnostic médical"
     },
     "traitement": {
       "type": "string",
-      "description": "Traitement prescrit ou recommand\u00e9"
+      "description": "Traitement prescrit ou recommandé"
     },
     "pronostic": {
       "type": "string",
-      "description": "Pronostic m\u00e9dical"
+      "description": "Pronostic médical"
     },
     "observations": {
       "type": "string",
@@ -51,11 +58,11 @@
     },
     "antecedents": {
       "type": "string",
-      "description": "Ant\u00e9c\u00e9dents pertinents"
+      "description": "Antécédents pertinents"
     },
     "examens_complementaires": {
       "type": "string",
-      "description": "Examens compl\u00e9mentaires r\u00e9alis\u00e9s ou demand\u00e9s"
+      "description": "Examens complémentaires réalisés ou demandés"
     },
     "conclusion": {
       "type": "string",
@@ -63,11 +70,11 @@
     },
     "medecin_email": {
       "type": "string",
-      "description": "Email du m\u00e9decin r\u00e9dacteur"
+      "description": "Email du médecin rédacteur"
     },
     "medecin_nom": {
       "type": "string",
-      "description": "Nom du m\u00e9decin r\u00e9dacteur"
+      "description": "Nom du médecin rédacteur"
     },
     "statut": {
       "type": "string",
@@ -81,7 +88,7 @@
     },
     "destinataire": {
       "type": "string",
-      "description": "Destinataire du rapport (m\u00e9decin, sp\u00e9cialiste, etc.)"
+      "description": "Destinataire du rapport (médecin, spécialiste, etc.)"
     },
     "custom_fields": {
       "type": "array",
@@ -96,7 +103,18 @@
           }
         }
       },
-      "description": "Champs personnalis\u00e9s additionnels"
+      "description": "Champs personnalisés additionnels"
+    },
+    "cabinet_id": {
+      "type": "string",
+      "description": "Cabinet qui partage la fiche, ou identifiant du médecin qui travaille seul. Vide : le patient refuse le partage.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     }
   },
   "required": [
@@ -122,6 +140,19 @@
             },
             {
               "data.medecin_email": "{{user.email}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
             }
           ]
         }
@@ -136,25 +167,131 @@
           "created_by": "{{user.email}}"
         },
         {
-          "data.medecin_email": "{{user.email}}"
+          "$and": [
+            {
+              "data.medecin_email": "{{user.email}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
           "user_condition": {
             "role": "admin"
           }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.cabinet_membre": "oui"
+              }
+            },
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "role": "editor"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                }
+              ]
+            },
+            {
+              "data.cabinet_id": "{{user.data.cabinet_id}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            },
+            {
+              "data.cabinet_id": "{{user.id}}"
+            }
+          ]
         }
       ]
     },
     "update": {
       "$or": [
         {
-          "created_by_id": "{{user.id}}"
+          "$and": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
-          "created_by": "{{user.email}}"
+          "$and": [
+            {
+              "created_by": "{{user.email}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
-          "data.medecin_email": "{{user.email}}"
+          "$and": [
+            {
+              "data.medecin_email": "{{user.email}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
           "user_condition": {

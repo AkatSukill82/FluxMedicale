@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { CalendarPlus, Check, ClipboardList } from 'lucide-react';
@@ -7,17 +7,32 @@ import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { createPageUrl } from '@/utils';
 import { formatDate } from '../prescriptions/drugSafety';
+import { dueScreenings, dueVaccines, OPEN_TASKS } from '../recalls/recalls';
+import ScreeningDialog from '../recalls/ScreeningDialog';
+import { useVaccinations } from '../vaccinations/useVaccinations';
 
-const OPEN = ['PENDING', 'IN_PROGRESS'];
-
-/** Tâches de suivi ouvertes pour ce patient, créées à la fin d'une consultation. Rien à faire : rien à l'écran. */
-export default function PatientTasks({ patientId, currentUser }) {
+/**
+ * Ce qu'il y a à faire pour ce patient : tâches de suivi, vaccins à compléter et dépistages.
+ * Rien à faire : rien à l'écran.
+ */
+export default function PatientTasks({ patient, currentUser }) {
+  const patientId = patient.id;
+  const [screening, setScreening] = useState(null);
   const queryClient = useQueryClient();
   const { data: tasks = [], isError } = useQuery({
     queryKey: ['follow-up-tasks', patientId],
     queryFn: () => base44.entities.FollowUpTask.filter({ patient_id: patientId }, 'due_date', 100),
-    select: (all) => all.filter((task) => OPEN.includes(task.status)),
+    select: (all) => all.filter((task) => OPEN_TASKS.includes(task.status)),
   });
+
+  const { data: screenings } = useQuery({
+    queryKey: ['screenings', patientId],
+    queryFn: () => base44.entities.Screening.filter({ patient_id: patientId }, '-done_at', 100),
+  });
+  const { data: vaccinations = [] } = useVaccinations(patientId);
+  const vaccines = dueVaccines(vaccinations);
+  // Tant que les dépistages ne sont pas lus, on ne propose rien : il a peut-être été fait.
+  const toScreen = screenings ? dueScreenings(patient, screenings) : [];
 
   const complete = useMutation({
     mutationFn: (task) => base44.entities.FollowUpTask.update(task.id, {
@@ -27,13 +42,14 @@ export default function PatientTasks({ patientId, currentUser }) {
     }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['follow-up-tasks'] });
+      queryClient.invalidateQueries({ queryKey: ['recalls'] });
       toast.success('Tâche terminée');
     },
     onError: () => toast.error("La tâche n'a pas pu être mise à jour"),
   });
 
   if (isError) return <p className="text-orange-900">Les tâches de suivi n&apos;ont pas pu être lues.</p>;
-  if (tasks.length === 0) return null;
+  if (tasks.length + vaccines.length + toScreen.length === 0) return null;
   const today = formatDate(new Date(), 'yyyy-MM-dd');
 
   return (
@@ -61,7 +77,23 @@ export default function PatientTasks({ patientId, currentUser }) {
             <Button variant="outline" onClick={() => complete.mutate(task)} disabled={complete.isPending}><Check /> Fait</Button>
           </li>
         ))}
+        {vaccines.map((vaccine) => (
+          <li key={vaccine.id}>
+            <span className="block font-semibold">{vaccine.title}</span>
+            <span className={`block text-sm ${vaccine.due < today ? 'font-semibold text-red-700' : 'text-muted-foreground'}`}>Dose suivante prévue le {formatDate(vaccine.due)}</span>
+          </li>
+        ))}
+        {toScreen.map(({ program, title, last, due }) => (
+          <li key={program} className="flex flex-wrap items-center gap-3">
+            <span className="min-w-0 flex-1 basis-56">
+              <span className="block font-semibold">Dépistage à proposer : {title.replace(/^C/, 'c')}</span>
+              <span className="block text-sm text-muted-foreground">{last ? `Dernier le ${formatDate(last)}, suivant prévu le ${formatDate(due)}` : 'Aucun dépistage noté au dossier'}</span>
+            </span>
+            <Button variant="outline" onClick={() => setScreening(program)}>Noter</Button>
+          </li>
+        ))}
       </ul>
+      {screening && <ScreeningDialog patient={patient} program={screening} onClose={() => setScreening(null)} />}
     </section>
   );
 }

@@ -8,10 +8,9 @@ import { toast } from 'sonner';
 import { AiContentNotice } from '@/components/ai/AiGate';
 import { AiDisabledError, askAi } from '@/lib/ai';
 import { useCabinetFeatures } from '@/lib/cabinetFeatures';
-import { LimitedListNotice } from '../clinical/DrugInteractionChecker';
 import RealTimeInteractionAlert from '../prescriptions/RealTimeInteractionAlert';
 import { usePatientSafetyData } from '../prescriptions/usePatientSafetyData';
-import { checkPrescriptionSafety, getDrugName, normalizeText } from '../prescriptions/drugSafety';
+import { getDrugName, normalizeText } from '../prescriptions/drugSafety';
 
 const SEVERITY_CONFIG = {
   CONTRAINDICATED: {
@@ -64,12 +63,6 @@ export default function InteractionChecker({ selectedMedications, patientId, pat
 
   const { allergies, currentMeds, isError, isLoading, dataUnavailable } =
     usePatientSafetyData(patient || (patientId ? { id: patientId } : null));
-
-  // Contrôle fait et sans résultat : RealTimeInteractionAlert l'annoncerait en vert.
-  const nothingFound = useMemo(() => {
-    const safety = checkPrescriptionSafety({ prescribed: selectedMedications, current: currentMeds, allergies });
-    return [safety.interactions, safety.allergyAlerts, safety.duplicates, safety.unknownDrugs].every(list => list.length === 0);
-  }, [selectedMedications, currentMeds, allergies]);
 
   // L'analyse IA ne vaut que pour la liste de médicaments qui lui a été soumise
   const selectionKey = selectedMedications.map(m => `${getDrugName(m)}|${m.dosage_prescribed || m.posology || m.frequency || ''}`).join('\n');
@@ -198,15 +191,13 @@ Soyez précis et basé sur les guidelines médicales belges.`;
 
   return (
     <div className="space-y-4">
-      {nothingFound && !isLoading && !isError ? <LimitedListNotice /> : (
-        <RealTimeInteractionAlert
-          prescribedDrugs={selectedMedications}
-          patientCurrentMeds={currentMeds}
-          patientAllergies={allergies}
-          isLoading={isLoading}
-          isError={isError}
-        />
-      )}
+      <RealTimeInteractionAlert
+        prescribedDrugs={selectedMedications}
+        patientCurrentMeds={currentMeds}
+        patientAllergies={allergies}
+        isLoading={isLoading}
+        isError={isError}
+      />
 
       {features.ai_text_enabled && (
         <div className="flex justify-end">

@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { forbidden, isDoctor, serverError, sessionUser } from '../../shared/auth.ts';
+import { practiceStamp } from '../../shared/practice.ts';
 
 // MyCareNet Chapter IV - Demandes d'autorisation préalable
 // Documentation: https://www.mycarenet.be
@@ -75,6 +76,9 @@ export default async function (req: Request): Promise<Response> {
           }, { status: 400 });
         }
 
+        const [patient] = await base44.entities.Patient.filter({ id: patient_id });
+        if (!patient) return Response.json({ error: 'Patient introuvable' }, { status: 404 });
+
         // Créer la demande dans notre système
         const request = await base44.entities.ChapterIVRequest.create({
           patient_id,
@@ -90,7 +94,8 @@ export default async function (req: Request): Promise<Response> {
           prescriber_email: user.email,
           duration_requested: duration_months || 12,
           status: 'PENDING',
-          attachments: attachments || []
+          attachments: attachments || [],
+          ...practiceStamp(user, patient),
         });
 
         // En production : envoi via MyCareNet AskAgreement, puis enregistrement de

@@ -20,7 +20,6 @@ import {
   RefreshCw,
   Plus,
   ShieldAlert,
-  Sparkles,
   TrendingDown
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
@@ -121,6 +120,15 @@ export default function SAMv2Search({ onSelect, selectedMedications = [], patien
     setSearchQuery('');
   };
 
+  /** Absent de la liste : le médecin prescrit quand même ce qu'il a tapé. */
+  const typedName = searchQuery.trim();
+  const canAddTyped = hasQuery && !isSearching && (searchResults.length === 0 || searchRequest.data?.source === 'fallback')
+    && !searchResults.some((med) => med.product_name?.toLowerCase() === typedName.toLowerCase());
+  const addTyped = () => {
+    onSelect?.({ product_name: typedName, source: 'manual' });
+    setSearchQuery('');
+  };
+
   const handleChapterIVSuccess = (result) => {
     // Ajouter le médicament après demande Chapitre IV
     if (onSelect && chapterIVMed) {
@@ -152,14 +160,6 @@ export default function SAMv2Search({ onSelect, selectedMedications = [], patien
         {isSearching && (
           <RefreshCw className="absolute right-3 top-1/2 transform -translate-y-1/2 text-blue-500 w-5 h-5 animate-spin" />
         )}
-      </div>
-
-      {/* Source indicator */}
-      <div className="flex items-center gap-2 text-xs text-slate-500">
-        <Badge variant="outline" className="gap-1">
-          <Sparkles className="w-3 h-3" />
-          SAM v2 - Source Authentique des Médicaments
-        </Badge>
       </div>
 
       {searchResults.length > 0 && searchRequest.data?.source === 'fallback' && (
@@ -202,10 +202,15 @@ export default function SAMv2Search({ onSelect, selectedMedications = [], patien
           <Info className="w-4 h-4" />
           <AlertDescription>
             {searchRequest.data?.source === 'fallback'
-              ? `Référentiel SAM indisponible ou sans résultat, et « ${searchQuery} » est absent de la liste interne. Utilisez la saisie manuelle si nécessaire.`
-              : `Aucun médicament trouvé pour « ${searchQuery} ». Vérifiez l'orthographe ou essayez le nom DCI.`}
+              ? `« ${typedName} » n'est pas dans la liste interne, et le référentiel officiel SAM ne répond pas. Vérifiez l'orthographe : ce nom sera imprimé tel quel.`
+              : `Aucun médicament trouvé pour « ${typedName} ». Vérifiez l'orthographe ou essayez le nom DCI.`}
           </AlertDescription>
         </Alert>
+      )}
+      {canAddTyped && (
+        <Button type="button" variant="outline" className="h-auto min-h-10 max-w-full whitespace-normal break-words py-2 text-left" onClick={addTyped}>
+          <Plus /> Ajouter « {typedName} » tel quel
+        </Button>
       )}
 
       {/* Modal détails */}

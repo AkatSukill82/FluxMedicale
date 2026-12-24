@@ -1,0 +1,277 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Exemple FICTIF écrit pour les tests de FluxMed : personnes, numéros et données inventés. Conforme au XSD KMEHR 1.43. -->
+<kmehrmessage xmlns="http://www.ehealth.fgov.be/standards/kmehr/schema/v1">
+  <header>
+    <standard>
+      <cd S="CD-STANDARD" SV="1.4">20160601</cd>
+      <specialisation>
+        <cd S="CD-MESSAGE" SV="1.1">gpsoftwaremigration</cd>
+        <version>2.0</version>
+      </specialisation>
+    </standard>
+    <id S="ID-KMEHR" SV="1.0">19999999999.1</id>
+    <date>2024-03-02</date>
+    <time>09:00:00</time>
+    <sender>
+      <hcparty>
+        <cd S="CD-HCPARTY" SV="1.10">application</cd>
+        <name>Logiciel Fictif</name>
+      </hcparty>
+    </sender>
+    <recipient>
+      <hcparty>
+        <cd S="CD-HCPARTY" SV="1.10">application</cd>
+        <name>FluxMed</name>
+      </hcparty>
+    </recipient>
+  </header>
+  <folder>
+    <id S="ID-KMEHR" SV="1.0">1</id>
+    <patient>
+      <id S="ID-PATIENT" SV="1.0">01020399517</id>
+      <id S="LOCAL" SV="1.0" SL="Fictif-Id">1001</id>
+      <firstname>Élodie</firstname>
+      <firstname>Zoé</firstname>
+      <familyname>Noël-Lefèvre</familyname>
+      <birthdate><date>1901-02-03</date></birthdate>
+      <sex><cd S="CD-SEX" SV="1.1">female</cd></sex>
+      <address>
+        <cd S="CD-ADDRESS" SV="1.1">home</cd>
+        <country><cd S="CD-FED-COUNTRY" SV="1.2">be</cd></country>
+        <zip>4000</zip>
+        <city>Liège</city>
+        <street>Rue de l'Été</street>
+        <housenumber>7</housenumber>
+        <postboxnumber>3</postboxnumber>
+      </address>
+      <telecom>
+        <cd S="CD-ADDRESS" SV="1.1">home</cd>
+        <cd S="CD-TELECOM" SV="1.0">phone</cd>
+        <telecomnumber>040000001</telecomnumber>
+      </telecom>
+      <telecom>
+        <cd S="CD-ADDRESS" SV="1.1">home</cd>
+        <cd S="CD-TELECOM" SV="1.0">fax</cd>
+        <telecomnumber>040000002</telecomnumber>
+      </telecom>
+      <usuallanguage>fr</usuallanguage>
+    </patient>
+    <transaction>
+      <id S="ID-KMEHR" SV="1.0">1</id>
+      <id S="LOCAL" SV="1.0" SL="MF-ID">T1</id>
+      <cd S="CD-TRANSACTION" SV="1.9">clinicalsummary</cd>
+      <date>2024-03-01</date>
+      <time>08:30:00</time>
+      <author><hcparty><cd S="CD-HCPARTY" SV="1.10">persphysician</cd><firstname>Ann</firstname><familyname>Fictief</familyname></hcparty></author>
+      <iscomplete>true</iscomplete>
+      <isvalidated>true</isvalidated>
+      <item>
+        <id S="ID-KMEHR" SV="1.0">1</id>
+        <id S="LOCAL" SV="1.0" SL="MF-ID">A1</id>
+        <cd S="CD-ITEM" SV="1.11">allergy</cd>
+        <content><text L="fr">Pénicilline : œdème</text></content>
+        <beginmoment><yearmonth>1995-06</yearmonth></beginmoment>
+        <lifecycle><cd S="CD-LIFECYCLE" SV="1.9">active</cd></lifecycle>
+      </item>
+      <item>
+        <id S="ID-KMEHR" SV="1.0">2</id>
+        <id S="LOCAL" SV="1.0" SL="MF-ID">A2</id>
+        <cd S="CD-ITEM" SV="1.11">allergy</cd>
+        <content><cd S="ICPC" SV="2">A92</cd></content>
+      </item>
+      <item>
+        <id S="ID-KMEHR" SV="1.0">3</id>
+        <id S="LOCAL" SV="1.0" SL="MF-ID">A3</id>
+        <cd S="CD-ITEM" SV="1.11">allergy</cd>
+        <content><text L="fr">Latex</text></content>
+        <certainty><cd S="CD-CERTAINTY" SV="1.0">excluded</cd></certainty>
+      </item>
+      <item>
+        <id S="ID-KMEHR" SV="1.0">4</id>
+        <id S="LOCAL" SV="1.0" SL="MF-ID">H1</id>
+        <cd S="CD-ITEM" SV="1.11">healthcareelement</cd>
+        <content><cd S="ICD" SV="10">I10</cd></content>
+        <content><text L="fr">Hypertension artérielle</text></content>
+        <beginmoment><year>2009</year></beginmoment>
+        <lifecycle><cd S="CD-LIFECYCLE" SV="1.9">active</cd></lifecycle>
+      </item>
+      <item>
+        <id S="ID-KMEHR" SV="1.0">5</id>
+        <id S="LOCAL" SV="1.0" SL="MF-ID">H2</id>
+        <cd S="CD-ITEM" SV="1.11">treatment</cd>
+        <content><text L="fr">Appendicectomie</text></content>
+        <beginmoment><date>1915-05-04</date></beginmoment>
+        <lifecycle><cd S="CD-LIFECYCLE" SV="1.9">inactive</cd></lifecycle>
+      </item>
+      <item>
+        <id S="ID-KMEHR" SV="1.0">6</id>
+        <id S="LOCAL" SV="1.0" SL="MF-ID">F1</id>
+        <cd S="CD-ITEM" SV="1.11">familyrisk</cd>
+        <content><text L="fr">Diabète chez la mère</text></content>
+      </item>
+      <item>
+        <id S="ID-KMEHR" SV="1.0">7</id>
+        <id S="LOCAL" SV="1.0" SL="MF-ID">M1</id>
+        <cd S="CD-ITEM" SV="1.11">medication</cd>
+        <content>
+          <medicinalproduct>
+            <intendedcd S="CD-DRUG-CNK" SV="2024-01-01">0000001</intendedcd>
+            <intendedname>MEDICAMENT FICTIF A 10MG</intendedname>
+          </medicinalproduct>
+        </content>
+        <beginmoment><date>2020-01-15</date></beginmoment>
+        <lifecycle><cd S="CD-LIFECYCLE" SV="1.9">active</cd></lifecycle>
+        <temporality><cd S="CD-TEMPORALITY" SV="1.0">chronic</cd></temporality>
+        <regimen>
+          <daytime><dayperiod><cd S="CD-DAYPERIOD" SV="1.1">morning</cd></dayperiod></daytime>
+          <quantity><decimal>1</decimal><unit><cd S="CD-ADMINISTRATIONUNIT" SV="1.2">00005</cd></unit></quantity>
+          <daytime><dayperiod><cd S="CD-DAYPERIOD" SV="1.1">evening</cd></dayperiod></daytime>
+          <quantity><decimal>0.5</decimal><unit><cd S="CD-ADMINISTRATIONUNIT" SV="1.2">00005</cd></unit></quantity>
+        </regimen>
+        <instructionforpatient L="fr">Avec un grand verre d'eau</instructionforpatient>
+      </item>
+      <item>
+        <id S="ID-KMEHR" SV="1.0">8</id>
+        <id S="LOCAL" SV="1.0" SL="MF-ID">M2</id>
+        <cd S="CD-ITEM" SV="1.11">medication</cd>
+        <content><text L="fr">Médicament fictif B</text></content>
+        <lifecycle><cd S="CD-LIFECYCLE" SV="1.9">stopped</cd></lifecycle>
+        <posology><text L="fr">1 par jour au souper</text></posology>
+      </item>
+      <item>
+        <id S="ID-KMEHR" SV="1.0">9</id>
+        <id S="LOCAL" SV="1.0" SL="MF-ID">V1</id>
+        <cd S="CD-ITEM" SV="1.11">vaccine</cd>
+        <content><cd S="CD-VACCINEINDICATION" SV="1.0">seasonalinfluenza</cd></content>
+        <beginmoment><date>2023-10-12</date></beginmoment>
+        <lifecycle><cd S="CD-LIFECYCLE" SV="1.9">administrated</cd></lifecycle>
+        <batch>LOT-1</batch>
+      </item>
+      <item>
+        <id S="ID-KMEHR" SV="1.0">10</id>
+        <id S="LOCAL" SV="1.0" SL="MF-ID">V2</id>
+        <cd S="CD-ITEM" SV="1.11">vaccine</cd>
+        <content><cd S="CD-VACCINEINDICATION" SV="1.0">tetanus</cd></content>
+        <beginmoment><year>2015</year></beginmoment>
+        <lifecycle><cd S="CD-LIFECYCLE" SV="1.9">administrated</cd></lifecycle>
+      </item>
+      <item>
+        <id S="ID-KMEHR" SV="1.0">11</id>
+        <cd S="CD-ITEM" SV="1.11">patientwill</cd>
+        <content><cd S="CD-PATIENTWILL" SV="1.1">omissionofmedicaldata</cd></content>
+      </item>
+    </transaction>
+    <transaction>
+      <id S="ID-KMEHR" SV="1.0">2</id>
+      <id S="LOCAL" SV="1.0" SL="MF-ID">T2</id>
+      <cd S="CD-TRANSACTION" SV="1.9">contactreport</cd>
+      <date>2024-02-10</date>
+      <time>11:15:00</time>
+      <author><hcparty><cd S="CD-HCPARTY" SV="1.10">persphysician</cd><firstname>Ann</firstname><familyname>Fictief</familyname></hcparty></author>
+      <iscomplete>true</iscomplete>
+      <isvalidated>true</isvalidated>
+      <item>
+        <id S="ID-KMEHR" SV="1.0">1</id>
+        <cd S="CD-ITEM" SV="1.11">transactionreason</cd>
+        <content><text L="fr">Toux depuis 3 jours</text></content>
+      </item>
+      <heading>
+        <id S="ID-KMEHR" SV="1.0">2</id>
+        <cd S="CD-HEADING" SV="1.2">anamnesis</cd>
+        <text L="fr">Pas de fièvre &amp; pas de dyspnée</text>
+      </heading>
+      <heading>
+        <id S="ID-KMEHR" SV="1.0">3</id>
+        <cd S="CD-HEADING" SV="1.2">examination</cd>
+        <text L="fr">Auscultation claire</text>
+        <item>
+          <id S="ID-KMEHR" SV="1.0">1</id>
+          <cd S="CD-ITEM" SV="1.11">parameter</cd>
+          <cd S="CD-PARAMETER" SV="1.1">weight</cd>
+          <content><decimal>61.5</decimal><unit><cd S="CD-UNIT" SV="1.7">kg</cd></unit></content>
+        </item>
+        <item>
+          <id S="ID-KMEHR" SV="1.0">2</id>
+          <cd S="CD-ITEM" SV="1.11">parameter</cd>
+          <cd S="CD-PARAMETER" SV="1.1">height</cd>
+          <content><decimal>1.62</decimal></content>
+        </item>
+      </heading>
+      <item>
+        <id S="ID-KMEHR" SV="1.0">4</id>
+        <id S="LOCAL" SV="1.0" SL="MF-ID">M1</id>
+        <cd S="CD-ITEM" SV="1.11">medication</cd>
+        <content>
+          <medicinalproduct>
+            <intendedcd S="CD-DRUG-CNK" SV="2024-01-01">0000001</intendedcd>
+            <intendedname>MEDICAMENT FICTIF A 10MG</intendedname>
+          </medicinalproduct>
+        </content>
+        <lifecycle><cd S="CD-LIFECYCLE" SV="1.9">active</cd></lifecycle>
+      </item>
+    </transaction>
+    <transaction>
+      <id S="ID-KMEHR" SV="1.0">3</id>
+      <id S="LOCAL" SV="1.0" SL="MF-ID">T3</id>
+      <cd S="CD-TRANSACTION" SV="1.9">labresult</cd>
+      <date>2024-02-12</date>
+      <time>07:00:00</time>
+      <author><hcparty><cd S="CD-HCPARTY" SV="1.10">orglaboratory</cd><name>Labo Fictif</name></hcparty></author>
+      <iscomplete>true</iscomplete>
+      <isvalidated>true</isvalidated>
+      <item>
+        <id S="ID-KMEHR" SV="1.0">1</id>
+        <cd S="CD-ITEM" SV="1.11">lab</cd>
+        <content><cd S="LOCAL" SV="1.0" SL="Fictif-Labo" DN="Hémoglobine" L="fr">HB</cd></content>
+        <content>
+          <decimal>9.8</decimal>
+          <unit><cd S="CD-UNIT" SV="1.7">g/dl</cd></unit>
+          <minref><decimal>12</decimal></minref>
+          <maxref><decimal>16</decimal></maxref>
+        </content>
+        <severity><cd S="CD-SEVERITY" SV="1.0">low</cd></severity>
+      </item>
+      <item>
+        <id S="ID-KMEHR" SV="1.0">2</id>
+        <cd S="CD-ITEM" SV="1.11">conclusion</cd>
+        <content><text L="fr">Anémie à contrôler</text></content>
+      </item>
+    </transaction>
+    <transaction>
+      <confidentiality><hcparty><cd S="CD-HCPARTY" SV="1.10">persphysician</cd></hcparty></confidentiality>
+      <id S="ID-KMEHR" SV="1.0">4</id>
+      <id S="LOCAL" SV="1.0" SL="MF-ID">T4</id>
+      <cd S="CD-TRANSACTION" SV="1.9">note</cd>
+      <date>2024-02-20</date>
+      <time>00:00:00</time>
+      <author><hcparty><cd S="CD-HCPARTY" SV="1.10">persphysician</cd><cd S="CD-HCPARTY" SV="1.10">deptcardiology</cd><firstname>Luc</firstname><familyname>Spécialiste</familyname></hcparty></author>
+      <iscomplete>true</iscomplete>
+      <isvalidated>true</isvalidated>
+      <text L="fr">Cher confrère, tout va bien.</text>
+      <lnk TYPE="multimedia" MEDIATYPE="audio/mp3">AAAA</lnk>
+      <lnk TYPE="multimedia" MEDIATYPE="application/pdf" URL="https://exemple.invalid/lettre.pdf"/>
+    </transaction>
+  </folder>
+  <folder>
+    <id S="ID-KMEHR" SV="1.0">2</id>
+    <patient>
+      <id S="ID-PATIENT" SV="1.0">01020399518</id>
+      <id S="LOCAL" SV="1.0" SL="Fictif-Id">1002</id>
+      <firstname>Jörg</firstname>
+      <familyname>D'Hondt</familyname>
+      <birthdate><year>1920</year></birthdate>
+      <deathdate><date>2023-12-24</date></deathdate>
+      <sex><cd S="CD-SEX" SV="1.1">male</cd></sex>
+    </patient>
+    <transaction>
+      <id S="ID-KMEHR" SV="1.0">1</id>
+      <cd S="CD-TRANSACTION" SV="1.9">clinicalsummary</cd>
+      <date>2024-03-01</date>
+      <time>08:30:00</time>
+      <author><hcparty><cd S="CD-HCPARTY" SV="1.10">persphysician</cd><firstname>Ann</firstname><familyname>Fictief</familyname></hcparty></author>
+      <iscomplete>true</iscomplete>
+      <isvalidated>true</isvalidated>
+      <text L="fr">Suivi interrompu.</text>
+    </transaction>
+  </folder>
+</kmehrmessage>

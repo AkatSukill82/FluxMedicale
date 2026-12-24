@@ -41,6 +41,7 @@ import AnalysesMedicales from '../components/statistics/AnalysesMedicales';
 import { usePermissions, PERMISSIONS } from '../components/auth/RBACGuard';
 import { toast } from 'sonner';
 import StatStrip from '../components/StatStrip';
+import { usePractice } from '../components/cabinet/usePractice';
 
 const COLORS = ['#5A3FA0', '#25804D', '#C78F0A', '#CF3347', '#8A3A7B', '#C46FB3', '#967BDA', '#74CC93'];
 
@@ -61,13 +62,16 @@ const celluleCsv = (valeur) => {
 
 export default function Statistiques() {
   const [dateRange, setDateRange] = useState(() => derniersMois(3));
-  const [selectedPraticien, setSelectedPraticien] = useState('all');
+  const [chosenPraticien, setSelectedPraticien] = useState(null);
+  const { shared, members } = usePractice();
 
   const { data: currentUser } = useQuery({
     queryKey: ['currentUser'],
     queryFn: () => base44.auth.me()
   });
   const { hasPermission } = usePermissions(currentUser);
+  // À plusieurs, un médecin arrive sur ses propres chiffres.
+  const selectedPraticien = chosenPraticien ?? (shared && currentUser?.role === 'editor' ? currentUser.email : 'all');
 
   // Toutes les données sont chargées une fois ; période et praticien filtrent en mémoire.
   const { data, isLoading, isError, isFetching, refetch } = useQuery({
@@ -105,7 +109,8 @@ export default function Statistiques() {
   ) || [];
 
   // Praticiens proposés : comptes accessibles, complétés par ceux présents dans les données.
-  const praticiens = [...(data?.users || [])];
+  const isDoctor = (person) => person.role === 'admin' || person.role === 'editor';
+  const praticiens = data?.users?.length ? [...data.users] : members.filter(isDoctor);
   [...(data?.consultations || []), ...(data?.prescriptions || [])].forEach(({ medecin_email: email }) => {
     if (email && !praticiens.some(p => p.email === email)) praticiens.push({ email, full_name: email });
   });
@@ -136,7 +141,7 @@ export default function Statistiques() {
 
   // Consultations by praticien
   const consultationsByPraticien = filteredConsultations.reduce((acc, c) => {
-    const praticien = data?.users?.find(u => u.email === c.medecin_email)?.full_name || c.medecin_email || 'Non assigné';
+    const praticien = praticiens.find(u => u.email === c.medecin_email)?.full_name || c.medecin_email || 'Non assigné';
     acc[praticien] = (acc[praticien] || 0) + 1;
     return acc;
   }, {});

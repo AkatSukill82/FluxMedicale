@@ -4,7 +4,14 @@
   "properties": {
     "patient_id": {
       "type": "string",
-      "description": "ID du patient"
+      "description": "ID du patient",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     },
     "event_type": {
       "type": "string",
@@ -16,7 +23,7 @@
         "DOCUMENT",
         "HUB_ACCESS"
       ],
-      "description": "Type d'\u00e9v\u00e9nement m\u00e9dical"
+      "description": "Type d'événement médical"
     },
     "event_date": {
       "type": "string",
@@ -24,19 +31,19 @@
     },
     "title": {
       "type": "string",
-      "description": "Titre de l'\u00e9v\u00e9nement"
+      "description": "Titre de l'événement"
     },
     "description": {
       "type": "string",
-      "description": "Description d\u00e9taill\u00e9e"
+      "description": "Description détaillée"
     },
     "source": {
       "type": "string",
-      "description": "Source de l'\u00e9v\u00e9nement (notre syst\u00e8me, HUB, eHealthBox...)"
+      "description": "Source de l'événement (notre système, HUB, eHealthBox...)"
     },
     "source_id": {
       "type": "string",
-      "description": "ID dans le syst\u00e8me source"
+      "description": "ID dans le système source"
     },
     "provider": {
       "type": "string",
@@ -44,7 +51,7 @@
     },
     "category": {
       "type": "string",
-      "description": "Cat\u00e9gorie m\u00e9dicale"
+      "description": "Catégorie médicale"
     },
     "attachments": {
       "type": "array",
@@ -69,7 +76,18 @@
     },
     "created_by": {
       "type": "string",
-      "description": "Utilisateur cr\u00e9ateur"
+      "description": "Utilisateur créateur"
+    },
+    "cabinet_id": {
+      "type": "string",
+      "description": "Cabinet qui partage la fiche, ou identifiant du médecin qui travaille seul. Vide : le patient refuse le partage.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     }
   },
   "required": [
@@ -87,9 +105,26 @@
           }
         },
         {
-          "user_condition": {
-            "role": "editor"
-          }
+          "$and": [
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         }
       ]
     },
@@ -105,16 +140,88 @@
           "user_condition": {
             "role": "admin"
           }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.cabinet_membre": "oui"
+              }
+            },
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "role": "editor"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                }
+              ]
+            },
+            {
+              "data.cabinet_id": "{{user.data.cabinet_id}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            },
+            {
+              "data.cabinet_id": "{{user.id}}"
+            }
+          ]
         }
       ]
     },
     "update": {
       "$or": [
         {
-          "created_by_id": "{{user.id}}"
+          "$and": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
-          "created_by": "{{user.email}}"
+          "$and": [
+            {
+              "created_by": "{{user.email}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
           "user_condition": {

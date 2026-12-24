@@ -4,16 +4,23 @@
   "properties": {
     "patient_id": {
       "type": "string",
-      "description": "ID du patient"
+      "description": "ID du patient",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     },
     "consultation_id": {
       "type": "string",
-      "description": "ID de la consultation associ\u00e9e (optionnel)"
+      "description": "ID de la consultation associée (optionnel)"
     },
     "file_url": {
       "type": "string",
       "format": "uri",
-      "description": "URL du fichier upload\u00e9"
+      "description": "URL du fichier uploadé"
     },
     "file_name": {
       "type": "string",
@@ -44,7 +51,7 @@
         "autre"
       ],
       "default": "autre",
-      "description": "Type de document m\u00e9dical"
+      "description": "Type de document médical"
     },
     "title": {
       "type": "string",
@@ -68,12 +75,12 @@
     },
     "medecin_email": {
       "type": "string",
-      "description": "Email du m\u00e9decin qui a upload\u00e9"
+      "description": "Email du médecin qui a uploadé"
     },
     "is_confidential": {
       "type": "boolean",
       "default": false,
-      "description": "Document confidentiel (acc\u00e8s restreint)"
+      "description": "Document confidentiel (accès restreint)"
     },
     "source": {
       "type": "string",
@@ -90,20 +97,20 @@
     },
     "external_reference": {
       "type": "string",
-      "description": "R\u00e9f\u00e9rence externe (n\u00b0 labo, etc.)"
+      "description": "Référence externe (n° labo, etc.)"
     },
     "file_uri": {
       "type": "string",
-      "description": "Identifiant du fichier dans le stockage priv\u00e9"
+      "description": "Identifiant du fichier dans le stockage privé"
     },
     "deleted_at": {
       "type": "string",
       "format": "date-time",
-      "description": "Retir\u00e9 du dossier affich\u00e9 ; conserv\u00e9 pour la dur\u00e9e l\u00e9gale"
+      "description": "Retiré du dossier affiché ; conservé pour la durée légale"
     },
     "deleted_by": {
       "type": "string",
-      "description": "Compte ayant retir\u00e9 l'\u00e9l\u00e9ment"
+      "description": "Compte ayant retiré l'élément"
     },
     "deletion_reason": {
       "type": "string",
@@ -111,7 +118,22 @@
     },
     "creation_ref": {
       "type": "string",
-      "description": "R\u00e9f\u00e9rence unique pos\u00e9e \u00e0 la cr\u00e9ation, pour ne pas cr\u00e9er deux fois apr\u00e8s une coupure"
+      "description": "Référence unique posée à la création, pour ne pas créer deux fois après une coupure"
+    },
+    "import_ref": {
+      "type": "string",
+      "description": "Clé de l'élément dans l'export d'un autre logiciel, pour ne pas le reprendre deux fois"
+    },
+    "cabinet_id": {
+      "type": "string",
+      "description": "Cabinet qui partage la fiche, ou identifiant du médecin qui travaille seul. Vide : le patient refuse le partage.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     }
   },
   "required": [
@@ -128,9 +150,26 @@
           }
         },
         {
-          "user_condition": {
-            "role": "editor"
-          }
+          "$and": [
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         }
       ]
     },
@@ -143,25 +182,131 @@
           "created_by": "{{user.email}}"
         },
         {
-          "data.medecin_email": "{{user.email}}"
+          "$and": [
+            {
+              "data.medecin_email": "{{user.email}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
           "user_condition": {
             "role": "admin"
           }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.cabinet_membre": "oui"
+              }
+            },
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "role": "editor"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                }
+              ]
+            },
+            {
+              "data.cabinet_id": "{{user.data.cabinet_id}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            },
+            {
+              "data.cabinet_id": "{{user.id}}"
+            }
+          ]
         }
       ]
     },
     "update": {
       "$or": [
         {
-          "created_by_id": "{{user.id}}"
+          "$and": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
-          "created_by": "{{user.email}}"
+          "$and": [
+            {
+              "created_by": "{{user.email}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
-          "data.medecin_email": "{{user.email}}"
+          "$and": [
+            {
+              "data.medecin_email": "{{user.email}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
           "user_condition": {

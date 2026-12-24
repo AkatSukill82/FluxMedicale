@@ -1,0 +1,154 @@
+import React, { useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { addMonths, format, parseISO } from 'date-fns';
+import { Link } from 'react-router-dom';
+import { CalendarPlus, Check, Ellipsis, Phone, Plus } from 'lucide-react';
+import { toast } from 'sonner';
+import { base44 } from '@/api/base44Client';
+import { Button } from '@/components/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { cn } from '@/lib/utils';
+import { createPageUrl } from '@/utils';
+import { getPatientDisplayName } from '../agenda/agendaUtils';
+import NewRecallDialog from './NewRecallDialog';
+import ScreeningDialog from './ScreeningDialog';
+
+const PAGE = 50;
+const today = () => format(new Date(), 'yyyy-MM-dd');
+const frenchDate = (date) => date.split('-').reverse().join('/');
+
+/** Échéance en clair ; un dépistage jamais noté n'est pas un retard. */
+function Due({ item }) {
+  if (!item.due) return <span className="text-sm text-muted-foreground">{item.kind === 'screening' ? 'Jamais noté' : 'Sans date'}</span>;
+  const isLate = item.due < today();
+  return (
+    <span className={cn('tabular text-sm', isLate ? 'font-medium text-red-700' : 'text-muted-foreground')}>
+      {isLate ? 'En retard, prévu le' : 'Pour le'} {frenchDate(item.due)}
+    </span>
+  );
+}
+
+function RecallItem({ item, patient, onScreening }) {
+  const queryClient = useQueryClient();
+  const update = useMutation({
+    mutationFn: ({ data }) => base44.entities.FollowUpTask.update(item.id, data),
+    onSuccess: (_, { message }) => {
+      queryClient.invalidateQueries({ queryKey: ['recalls'] });
+      queryClient.invalidateQueries({ queryKey: ['follow-up-tasks'] });
+      toast.success(message);
+    },
+    onError: (error) => toast.error("Le rappel n'a pas changé", { description: error?.message }),
+  });
+  const complete = async () => {
+    const user = await base44.auth.me();
+    update.mutate({ message: 'Rappel terminé', data: { status: 'COMPLETED', completed_at: new Date().toISOString(), completed_by: user.email } });
+  };
+  const postpone = (months) => {
+    const from = item.due > today() ? parseISO(item.due) : new Date();
+    const date = format(addMonths(from, months), 'yyyy-MM-dd');
+    update.mutate({ message: `Reporté au ${frenchDate(date)}`, data: { due_date: date } });
+  };
+
+  return (
+    <li className="flex items-center gap-3">
+      <span className="min-w-0 flex-1">
+        <span className="block break-words">{item.title}</span>
+        <Due item={item} />
+      </span>
+      {item.kind === 'task' && (
+        <>
+          <Button size="sm" variant="outline" onClick={complete} disabled={update.isPending} aria-label={`Fait : ${item.title}`}><Check /> Fait</Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild><Button size="icon" variant="ghost" aria-label={`Autres choix : ${item.title}`}><Ellipsis /></Button></DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => postpone(1)}>Reporter d&apos;un mois</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => postpone(6)}>Reporter de six mois</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => update.mutate({ message: 'Rappel retiré', data: { status: 'CANCELLED' } })}>Retirer</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </>
+      )}
+      {item.kind === 'vaccine' && (
+        <Button asChild size="sm" variant="outline"><Link to={createPageUrl(`Patients?patient=${patient.id}&tab=vaccinations`)}>Vaccins</Link></Button>
+      )}
+      {item.kind === 'screening' && <Button size="sm" variant="outline" onClick={() => onScreening({ patient, program: item.program })} aria-label={`Noter : ${item.title}`}>Noter</Button>}
+    </li>
+  );
+}
+
+/** Tous les patients à rappeler, une ligne chacun avec ce qu'il y a à faire. */
+export default function RecallList({ recalls }) {
+  const { followUps, screenings, patients, hasColleagues, showsPractice, showPractice, isLoading, isError, refetch } = recalls;
+  const [view, setView] = useState('followUps');
+  const [limit, setLimit] = useState(PAGE);
+  const [screening, setScreening] = useState(null);
+  const [isAdding, setIsAdding] = useState(false);
+  const groups = view === 'followUps' ? followUps : screenings;
+
+  if (isLoading) return <p className="py-16 text-center text-muted-foreground">Chargement des rappels…</p>;
+  if (isError) {
+    return (
+      <div role="alert" className="flex flex-col items-center gap-3 py-16 text-center">
+        <p>Les rappels n&apos;ont pas pu être chargés.</p>
+        <Button variant="outline" onClick={() => refetch()}>Réessayer</Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4 duration-200 animate-in fade-in">
+      <div className="flex flex-wrap items-center gap-2">
+        {[['followUps', 'Suivi et vaccins', followUps.length], ['screenings', 'Dépistages', screenings.length]].map(([key, label, count]) => (
+          <Button key={key} variant={view === key ? 'default' : 'secondary'} aria-pressed={view === key} onClick={() => { setView(key); setLimit(PAGE); }}>
+            {label} <span className="tabular opacity-70">{count}</span>
+          </Button>
+        ))}
+        <div className="ml-auto flex flex-wrap gap-2">
+          {hasColleagues && (
+            <Button variant="outline" onClick={() => { showPractice(!showsPractice); setLimit(PAGE); }}>
+              {showsPractice ? 'Mes patients' : 'Tout le cabinet'}
+            </Button>
+          )}
+          <Button variant="outline" onClick={() => setIsAdding(true)}><Plus /> Rappel</Button>
+        </div>
+      </div>
+      <p className="text-sm text-muted-foreground">
+        {view === 'followUps'
+          ? `En retard ou à faire dans le mois${hasColleagues ? (showsPractice ? ', pour tout le cabinet' : ', pour vos patients') : ''}.`
+          : 'Patients dans l\'âge des programmes belges : sein de 50 à 69 ans, côlon de 50 à 74 ans, col de l\'utérus de 25 à 64 ans. Pour un risque accru, suivez le calendrier du spécialiste.'}
+      </p>
+
+      {groups.length === 0 ? (
+        <p className="rounded-3xl bg-secondary px-5 py-10 text-center text-muted-foreground">{view === 'followUps' ? 'Personne à rappeler ce mois-ci.' : 'Aucun dépistage à proposer.'}</p>
+      ) : (
+        <ul className="divide-y rounded-3xl border bg-card">
+          {groups.slice(0, limit).map(({ patient, items }) => {
+            const phone = patient.telecom?.find((c) => c.system === 'phone')?.value;
+            return (
+              <li key={patient.id} className="grid gap-x-6 gap-y-3 px-5 py-4 md:grid-cols-[14rem_minmax(0,1fr)_auto] md:items-center">
+                <div className="min-w-0">
+                  <Link to={createPageUrl(`Patients?patient=${patient.id}`)} className="rounded font-semibold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    {getPatientDisplayName(patient) || 'Patient sans nom'}
+                  </Link>
+                  {phone
+                    ? <a href={`tel:${phone.replace(/[^\d+]/g, '')}`} className="tabular flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:underline"><Phone className="h-3.5 w-3.5" /> {phone}</a>
+                    : <p className="text-sm text-muted-foreground">Pas de téléphone</p>}
+                </div>
+                <ul className="space-y-2">{items.map((item) => <RecallItem key={item.id} item={item} patient={patient} onScreening={setScreening} />)}</ul>
+                <Button asChild variant="secondary" className="max-md:w-full">
+                  <Link to={createPageUrl(`Agenda?patient=${patient.id}&date=${today()}`)}><CalendarPlus /> Rendez-vous</Link>
+                </Button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {groups.length > limit && (
+        <div className="text-center"><Button variant="outline" onClick={() => setLimit(limit + PAGE)}>Afficher plus</Button></div>
+      )}
+
+      {screening && <ScreeningDialog {...screening} onClose={() => setScreening(null)} />}
+      {isAdding && <NewRecallDialog patients={patients} onClose={() => setIsAdding(false)} />}
+    </div>
+  );
+}

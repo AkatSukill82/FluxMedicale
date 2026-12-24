@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { openPatientFile, fileOf } from '../documents/fileAddress';
 import { formatDate, toDate } from '../prescriptions/drugSafety';
+import { usePractice } from '../cabinet/usePractice';
 import { getDoctorLabel } from '../prescriptions/prescriptionService';
 
 const VITALS = [
@@ -45,6 +46,7 @@ function canResume(consultation, currentUser) {
  * @param {(consultation: object) => void} [onResume]  absent si l'utilisateur ne peut pas consulter
  */
 export default function ConsultationDetail({ consultation, patientId, currentUser, onBack, onResume }) {
+  const { nameOf } = usePractice();
   const { data: vitals = [], isError } = useQuery({
     queryKey: ['vitalSigns', patientId, 'consultation', consultation.id],
     queryFn: () => base44.entities.VitalSigns.filter({ consultation_id: consultation.id }, '-measured_at', 5),
@@ -59,7 +61,7 @@ export default function ConsultationDetail({ consultation, patientId, currentUse
           <div className="min-w-0 flex-1 basis-60">
             <h3 className="text-xl font-bold">{consultation.motif || 'Consultation'}</h3>
             <p className="text-muted-foreground">
-              {formatDate(consultation.date_consultation, "d MMMM yyyy 'à' HH:mm", 'Date inconnue')}, {getDoctorLabel(consultation.medecin_email, currentUser)}
+              {formatDate(consultation.date_consultation, "d MMMM yyyy 'à' HH:mm", 'Date inconnue')}, {getDoctorLabel(consultation.medecin_email, currentUser, nameOf)}
               {consultation.statut === 'Brouillon' && ', brouillon à compléter'}
             </p>
           </div>

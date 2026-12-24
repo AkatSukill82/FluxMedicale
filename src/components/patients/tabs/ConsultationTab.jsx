@@ -9,6 +9,7 @@ import { useI18n } from '../../i18n/i18nContext';
 import ConsultationDetail from '../ConsultationDetail';
 import MedicalSummary from '../MedicalSummary';
 import PatientTasks from '../PatientTasks';
+import { usePractice } from '../../cabinet/usePractice';
 import { getDoctorLabel } from '../../prescriptions/prescriptionService';
 import { useOfflineConsultations } from '../../offline/useOfflineData';
 import { base44 } from '@/api/base44Client';
@@ -21,10 +22,12 @@ const RECENT = 6;
  * @param {object} safetyData  allergies et traitement en cours (usePatientSafetyData)
  * @param {object} currentUser
  * @param {() => void} onOpenHistory  ouvre les antécédents et le traitement pour les modifier
+ * @param {() => void} onOpenLab  ouvre le laboratoire
  * @param {(consultation: object) => void} [onResume]  absent si l'utilisateur ne peut pas consulter
  */
-export default function ConsultationTab({ patient, safetyData, currentUser, onOpenHistory, onResume }) {
+export default function ConsultationTab({ patient, safetyData, currentUser, onOpenHistory, onOpenLab, onResume }) {
   const { t, locale } = useI18n();
+  const { nameOf } = usePractice();
   const dateLocale = locale === 'nl' ? nl : locale === 'en' ? enUS : fr;
   const [selectedConsultation, setSelectedConsultation] = useState(null);
   const [showAll, setShowAll] = useState(false);
@@ -52,11 +55,11 @@ export default function ConsultationTab({ patient, safetyData, currentUser, onOp
   return (
     <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_16rem] lg:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="min-w-0 space-y-4 md:col-start-2 md:row-start-1">
-        <MedicalSummary patientId={patient.id} safetyData={safetyData} onOpen={onOpenHistory} />
+        <MedicalSummary patientId={patient.id} safetyData={safetyData} onOpen={onOpenHistory} onOpenLab={onOpenLab} />
       </div>
 
       <section className="min-w-0 space-y-2.5 md:col-start-1 md:row-start-1">
-        <PatientTasks patientId={patient.id} currentUser={currentUser} />
+        <PatientTasks patient={patient} currentUser={currentUser} />
         <h2 className="text-lg font-semibold">Consultations précédentes</h2>
         {isLoading ? (
           <div className="flex justify-center p-8"><Loader2 className="animate-spin" /></div>
@@ -88,7 +91,7 @@ export default function ConsultationTab({ patient, safetyData, currentUser, onOp
                   <span className="block text-sm text-muted-foreground">
                     {isValidDate
                       ? format(consultDate, 'd MMMM yyyy, HH:mm', { locale: dateLocale })
-                      : t('consultation.dateUnavailable')}, {getDoctorLabel(consult.medecin_email, currentUser)}
+                      : t('consultation.dateUnavailable')}, {getDoctorLabel(consult.medecin_email, currentUser, nameOf)}
                   </span>
                 </span>
                 <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />

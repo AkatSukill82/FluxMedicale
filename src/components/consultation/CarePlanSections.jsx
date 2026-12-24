@@ -15,7 +15,6 @@ import DosageScheduler from '../medications/DosageScheduler';
 import GenericAlternatives from '../medications/GenericAlternatives';
 import { addWeeks, format } from 'date-fns';
 import { toast } from 'sonner';
-import AllergyInteractionBanner from './AllergyInteractionBanner';
 import { CERTIFICATE_LABELS, followUpDate } from './consultationPayload';
 import { formatDate } from '../prescriptions/drugSafety';
 
@@ -52,7 +51,7 @@ export default function CarePlanSection({ id, ...props }) {
   }
 }
 
-function MedicationsSection({ patient, selectedMedications, setSelectedMedications, consultationData, prescriptionSafety, onChapterIV }) {
+function MedicationsSection({ patient, selectedMedications, setSelectedMedications, consultationData, onChapterIV }) {
   const queryClient = useQueryClient();
   const [showTemplates, setShowTemplates] = useState(false);
   const [newTemplate, setNewTemplate] = useState(null);
@@ -88,8 +87,6 @@ function MedicationsSection({ patient, selectedMedications, setSelectedMedicatio
 
   return (
     <div className="space-y-4">
-      <AllergyInteractionBanner patient={patient} {...prescriptionSafety} />
-
       {!showTemplates ? (
         <div className="space-y-2">
           <SAMv2Search onSelect={onAdd} selectedMedications={selectedMedications} patient={patient} />

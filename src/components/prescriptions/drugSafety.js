@@ -6,13 +6,16 @@
  * avec des défauts différents (accents, marques belges, une seule classe par
  * médicament). Une règle ajoutée ici vaut pour tous.
  *
- * La base est volontairement limitée : elle ne remplace ni le RCP ni un
- * logiciel certifié. Les écrans doivent donc toujours afficher `unknownDrugs`
- * et ne jamais conclure à l'absence de risque.
+ * Les interactions viennent du thésaurus de l'ANSM (interactionBase.js), chargé à
+ * la demande. Tant qu'il ne l'est pas, seules les règles de secours ci-dessous
+ * servent, et `baseStatus` permet de le dire. Rien de tout cela ne remplace le RCP
+ * ni un logiciel certifié : les écrans doivent toujours afficher `unknownDrugs` et
+ * ne jamais conclure à l'absence de risque.
  */
 
 import { addDays, differenceInCalendarDays, format, isValid, parseISO } from 'date-fns';
 import { fr } from 'date-fns/locale';
+import { getInteractionBase, getInteractionBaseStatus } from './interactionBase.js';
 
 // ─── Texte ───
 export const normalizeText = (value) =>
@@ -213,33 +216,38 @@ const CLASS_LABELS = {
   ipp: 'IPP',
 };
 
-// ─── Interactions entre classes ou substances ───
-const DRUG_INTERACTIONS = [
-  { drug1: 'warfarine', drug2: 'aspirine', severity: 'high', desc: 'Risque hémorragique majeur', action: 'Éviter ou surveillance INR étroite' },
-  { drug1: 'warfarine', drug2: 'ains', severity: 'high', desc: 'Risque hémorragique par les AINS', action: 'Préférer paracétamol' },
-  { drug1: 'warfarine', drug2: 'paracetamol', severity: 'low', desc: 'Légère augmentation INR si usage prolongé', action: 'Surveillance INR' },
-  { drug1: 'anticoagulant_direct', drug2: 'ains', severity: 'high', desc: 'Risque hémorragique majoré par les AINS', action: 'Éviter ; préférer le paracétamol' },
-  { drug1: 'anticoagulant_direct', drug2: 'aspirine', severity: 'high', desc: 'Risque hémorragique majoré', action: 'Éviter, sauf indication cardiologique établie' },
-  { drug1: 'digoxine', drug2: 'amiodarone', severity: 'high', desc: 'Toxicité digoxine augmentée', action: 'Réduire dose digoxine 50%' },
-  { drug1: 'betabloquant', drug2: 'verapamil', severity: 'critical', desc: 'Bradycardie sévère, BAV', action: 'Association contre-indiquée' },
-  { drug1: 'iec', drug2: 'potassium', severity: 'medium', desc: 'Risque hyperkaliémie', action: 'Surveillance kaliémie' },
-  { drug1: 'iec', drug2: 'ains', severity: 'medium', desc: 'Diminution effet antihypertenseur, risque IRA', action: 'Surveillance TA et fonction rénale' },
-  { drug1: 'statine', drug2: 'fibrate', severity: 'medium', desc: 'Risque rhabdomyolyse', action: 'Surveillance CPK' },
-  { drug1: 'simvastatine', drug2: 'amiodarone', severity: 'high', desc: 'Risque myopathie sévère', action: 'Max 20mg simvastatine/j' },
-  { drug1: 'macrolide', drug2: 'statine', severity: 'medium', desc: 'Risque rhabdomyolyse par CYP3A4', action: 'Préférer azithromycine ou suspendre statine' },
-  { drug1: 'clarithromycine', drug2: 'simvastatine', severity: 'high', desc: 'Myopathie sévère', action: 'Suspendre statine' },
-  { drug1: 'isrs', drug2: 'imao', severity: 'critical', desc: 'Syndrome sérotoninergique fatal', action: 'CI absolue, délai 14 jours' },
-  { drug1: 'isrs', drug2: 'tramadol', severity: 'medium', desc: 'Risque syndrome sérotoninergique', action: 'Surveillance clinique' },
-  { drug1: 'benzodiazepine', drug2: 'opioide', severity: 'high', desc: 'Dépression respiratoire', action: 'Éviter ou réduire doses' },
-  { drug1: 'lithium', drug2: 'ains', severity: 'high', desc: 'Toxicité lithium', action: 'Éviter AINS ou surveillance lithiémie' },
-  { drug1: 'lithium', drug2: 'diuretique', severity: 'high', desc: 'Toxicité lithium par déshydratation', action: 'Surveillance lithiémie' },
-  { drug1: 'fluoroquinolone', drug2: 'corticoide', severity: 'medium', desc: 'Risque tendinopathie/rupture', action: 'Information patient' },
-  { drug1: 'metronidazole', drug2: 'alcool', severity: 'high', desc: 'Effet antabuse', action: 'Éviter alcool pendant traitement' },
-  { drug1: 'metformine', drug2: 'iode', severity: 'high', desc: 'Acidose lactique', action: 'Arrêt 48h avant/après contraste iodé' },
-  { drug1: 'sulfamide', drug2: 'fluconazole', severity: 'medium', desc: 'Hypoglycémie', action: 'Surveillance glycémie' },
-  { drug1: 'allopurinol', drug2: 'azathioprine', severity: 'critical', desc: 'Toxicité hématologique majeure', action: 'Réduire azathioprine 75%' },
-  { drug1: 'methotrexate', drug2: 'ains', severity: 'high', desc: 'Toxicité méthotrexate', action: 'Éviter AINS' },
-  { drug1: 'isrs', drug2: 'ains', severity: 'medium', desc: 'Risque hémorragique GI augmenté', action: 'Associer IPP si nécessaire' },
+// ─── Règles de secours ───
+/**
+ * Elles servent seules si le thésaurus n'est pas chargé, puis restent un filet : une
+ * alerte d'ici ne s'efface que devant une alerte officielle au moins aussi grave sur
+ * le même risque (`about`).
+ */
+export const DRUG_INTERACTIONS = [
+  { drug1: 'warfarine', drug2: 'aspirine', about: /hémorrag/i, severity: 'high', desc: 'Risque hémorragique majeur', action: 'Éviter ou surveillance INR étroite' },
+  { drug1: 'warfarine', drug2: 'ains', about: /hémorrag/i, severity: 'high', desc: 'Risque hémorragique par les AINS', action: 'Préférer paracétamol' },
+  { drug1: 'warfarine', drug2: 'paracetamol', about: /antivitamine|hémorrag/i, severity: 'low', desc: 'Légère augmentation INR si usage prolongé', action: 'Surveillance INR' },
+  { drug1: 'anticoagulant_direct', drug2: 'ains', about: /hémorrag/i, severity: 'high', desc: 'Risque hémorragique majoré par les AINS', action: 'Éviter ; préférer le paracétamol' },
+  { drug1: 'anticoagulant_direct', drug2: 'aspirine', about: /hémorrag/i, severity: 'high', desc: 'Risque hémorragique majoré', action: 'Éviter, sauf indication cardiologique établie' },
+  { drug1: 'digoxine', drug2: 'amiodarone', about: /digox/i, severity: 'high', desc: 'Toxicité digoxine augmentée', action: 'Réduire dose digoxine 50%' },
+  { drug1: 'betabloquant', drug2: 'verapamil', about: /automatisme|conduction|bradycard/i, severity: 'critical', desc: 'Bradycardie sévère, BAV', action: 'Association contre-indiquée' },
+  { drug1: 'iec', drug2: 'potassium', about: /hyperkali/i, severity: 'medium', desc: 'Risque hyperkaliémie', action: 'Surveillance kaliémie' },
+  { drug1: 'iec', drug2: 'ains', about: /rénal/i, severity: 'medium', desc: 'Diminution effet antihypertenseur, risque IRA', action: 'Surveillance TA et fonction rénale' },
+  { drug1: 'statine', drug2: 'fibrate', about: /rhabdo|muscul/i, severity: 'medium', desc: 'Risque rhabdomyolyse', action: 'Surveillance CPK' },
+  { drug1: 'simvastatine', drug2: 'amiodarone', about: /rhabdo|muscul/i, severity: 'high', desc: 'Risque myopathie sévère', action: 'Max 20mg simvastatine/j' },
+  { drug1: 'macrolide', drug2: 'statine', about: /rhabdo|muscul/i, severity: 'medium', desc: 'Risque rhabdomyolyse par CYP3A4', action: 'Préférer azithromycine ou suspendre statine' },
+  { drug1: 'clarithromycine', drug2: 'simvastatine', about: /rhabdo|muscul/i, severity: 'high', desc: 'Myopathie sévère', action: 'Suspendre statine' },
+  { drug1: 'isrs', drug2: 'imao', about: /sérotonin/i, severity: 'critical', desc: 'Syndrome sérotoninergique fatal', action: 'CI absolue, délai 14 jours' },
+  { drug1: 'isrs', drug2: 'tramadol', about: /sérotonin/i, severity: 'medium', desc: 'Risque syndrome sérotoninergique', action: 'Surveillance clinique' },
+  { drug1: 'benzodiazepine', drug2: 'opioide', about: /respiratoire/i, severity: 'high', desc: 'Dépression respiratoire', action: 'Éviter ou réduire doses' },
+  { drug1: 'lithium', drug2: 'ains', about: /lithi/i, severity: 'high', desc: 'Toxicité lithium', action: 'Éviter AINS ou surveillance lithiémie' },
+  { drug1: 'lithium', drug2: 'diuretique', about: /lithi/i, severity: 'high', desc: 'Toxicité lithium par déshydratation', action: 'Surveillance lithiémie' },
+  { drug1: 'fluoroquinolone', drug2: 'corticoide', about: /tend/i, severity: 'medium', desc: 'Risque tendinopathie/rupture', action: 'Information patient' },
+  { drug1: 'metronidazole', drug2: 'alcool', about: /antabuse|chaleur|rougeur/i, severity: 'high', desc: 'Effet antabuse', action: 'Éviter alcool pendant traitement' },
+  { drug1: 'metformine', drug2: 'iode', about: /lactique/i, severity: 'high', desc: 'Acidose lactique', action: 'Arrêt 48h avant/après contraste iodé' },
+  { drug1: 'sulfamide', drug2: 'fluconazole', about: /hypoglyc/i, severity: 'medium', desc: 'Hypoglycémie', action: 'Surveillance glycémie' },
+  { drug1: 'allopurinol', drug2: 'azathioprine', about: /médullaire|hématolog/i, severity: 'critical', desc: 'Toxicité hématologique majeure', action: 'Réduire azathioprine 75%' },
+  { drug1: 'methotrexate', drug2: 'ains', about: /méthotrexate/i, severity: 'high', desc: 'Toxicité méthotrexate', action: 'Éviter AINS' },
+  { drug1: 'isrs', drug2: 'ains', about: /hémorrag/i, severity: 'medium', desc: 'Risque hémorragique GI augmenté', action: 'Associer IPP si nécessaire' },
 ];
 
 // Classes dont l'association de deux représentants signale un doublon.
@@ -278,7 +286,9 @@ const isAbsence = (text) => NO_ALLERGY.test(text) && !NO_INFORMATION.test(text) 
 
 /** À afficher quand l'analyse ne trouve rien : jamais un feu vert. */
 export const CBIP_URL = 'https://www.cbip.be';
-export const LIMITED_LIST_NOTICE = "Rien trouvé dans la liste du logiciel. Cette liste est courte : l'absence d'alerte ne prouve pas que l'association est sûre.";
+export const LIMITED_LIST_NOTICE = "Rien trouvé dans le thésaurus de l'ANSM, l'agence française du médicament (édition du 15 septembre 2023, la dernière parue). L'absence d'alerte ne prouve pas l'absence de risque.";
+/** Thésaurus absent : il ne reste que les règles de secours. */
+export const FALLBACK_NOTICE = `La base d'interactions n'est pas chargée. Seules ${DRUG_INTERACTIONS.length} associations courantes sont vérifiées.`;
 
 const SEVERITY_ORDER = { critical: 0, high: 1, medium: 2, low: 3 };
 export const bySeverity = (a, b) => (SEVERITY_ORDER[a.severity] ?? 4) - (SEVERITY_ORDER[b.severity] ?? 4);
@@ -429,33 +439,70 @@ export function describeAllergies({ allergies = [], freeText = '', isLoading = f
   return { status: 'unknown', label: 'Allergies non renseignées' };
 }
 
-/** Interactions connues entre les médicaments prescrits et le traitement en cours. */
+/** Substances du thésaurus dans un médicament déjà passé par identifyDrug, ou null si la base n'est pas chargée. */
+function identifyOfficial(drug, { name, substances }) {
+  const base = getInteractionBase();
+  if (!base) return null;
+  const field = (...keys) => keys.map(key => drug?.[key]).filter(v => typeof v === 'string' || typeof v === 'number');
+  const text = [name, ...field('substance_name', 'substance', 'dci', 'generic_name')].join(' ; ');
+  return base.identify(text, [...substances], field('dosage_prescribed', 'strength', 'unit', 'dosage', 'form', 'forme').join(' '));
+}
+
+/** Règle de secours la plus grave pour ce couple, si elle existe. */
+const findFallbackRule = (a, b) => DRUG_INTERACTIONS
+  .filter(rule => (a.classes.has(rule.drug1) && b.classes.has(rule.drug2)) || (a.classes.has(rule.drug2) && b.classes.has(rule.drug1)))
+  .sort(bySeverity)[0];
+
+/**
+ * Interactions connues entre les médicaments prescrits et le traitement en cours.
+ *
+ * Une alerte par couple de médicaments, la plus grave ; `more` contient les autres.
+ * `source` vaut « ansm » (texte officiel, avec `levelLabel`, `official` et la page
+ * du thésaurus) ou « app » (règle de secours).
+ */
 export function findInteractions(prescribed, current = []) {
-  const items = [
-    ...toDrugList(prescribed).map(d => ({ ...identifyDrug(d), isNew: true })),
-    ...toDrugList(current).map(d => ({ ...identifyDrug(d), isNew: false })),
-  ];
+  const read = (isNew) => (drug) => {
+    const identified = identifyDrug(drug);
+    return { ...identified, official: identifyOfficial(drug, identified), isNew };
+  };
+  const items = [...toDrugList(prescribed).map(read(true)), ...toDrugList(current).map(read(false))];
+  const base = getInteractionBase();
   const found = new Map();
+  const keep = (key, list, context) => {
+    if (list.length === 0) return;
+    const [main, ...more] = list;
+    const previous = found.get(key);
+    if (!previous || bySeverity(main, previous) < 0) found.set(key, { ...main, ...context, more });
+  };
   for (let i = 0; i < items.length; i++) {
     for (let j = i + 1; j < items.length; j++) {
       const a = items[i];
       const b = items[j];
-      for (const rule of DRUG_INTERACTIONS) {
-        const match = (a.classes.has(rule.drug1) && b.classes.has(rule.drug2))
-          || (a.classes.has(rule.drug2) && b.classes.has(rule.drug1));
-        if (!match) continue;
-        // Une seule alerte par couple : la plus grave.
-        const key = [a.text, b.text].sort().join('|');
-        const previous = found.get(key);
-        if (!previous || bySeverity(rule, previous) < 0) {
-          found.set(key, {
-            ...rule,
-            drug1Name: a.name,
-            drug2Name: b.name,
-            isNewVsCurrent: a.isNew !== b.isNew,
-            isCurrentOnly: !a.isNew && !b.isNew,
-          });
-        }
+      const list = base ? base.findBetween(a.official, b.official).map(i => ({ ...i, source: 'ansm' })) : [];
+      const rule = findFallbackRule(a, b);
+      if (rule && !list.some(i => bySeverity(i, rule) <= 0 && rule.about.test(`${i.desc} ${i.action}`))) {
+        const { about: _about, ...own } = rule;
+        list.push({ ...own, source: 'app' });
+        list.sort(bySeverity);
+      }
+      keep([a.text, b.text].sort().join('|'), list, {
+        drug1Name: a.name,
+        drug2Name: b.name,
+        isNewVsCurrent: a.isNew !== b.isNew,
+        isCurrentOnly: !a.isNew && !b.isNew,
+      });
+    }
+  }
+  // « À distance de tout autre médicament pris par la bouche » : dit une fois, sans répéter chaque couple.
+  if (base && new Set(items.map(i => i.text)).size > 1) {
+    for (const item of items) {
+      for (const { others, ...open } of base.findOpen(item.official)) {
+        keep(`${item.text}|${others}`, [{ ...open, source: 'ansm' }], {
+          drug1Name: item.name,
+          drug2Name: others,
+          isNewVsCurrent: false,
+          isCurrentOnly: !item.isNew && !items.some(i => i.isNew),
+        });
       }
     }
   }
@@ -538,23 +585,43 @@ export function findDuplicates(prescribed, current = []) {
     && normalizeText(g.drug2Name) === normalizeText(f.drug2Name)) === i).sort(bySeverity);
 }
 
-/** Analyse complète d'une prescription. */
+/** Début d'un texte officiel, pour une fenêtre de confirmation ; le texte entier est à l'écran. */
+const summary = (text) => {
+  const first = text.split('\n')[0].split(/(?<=\.)\s/)[0];
+  return first.length > 180 ? `${first.slice(0, 180).replace(/\s+\S*$/, '')}…` : first;
+};
+
+/**
+ * Analyse complète d'une prescription.
+ *
+ * `unknownDrugs` : médicaments que le contrôle n'a pas pu vérifier. `partialDrugs` :
+ * une de leurs substances est absente du thésaurus. `baseStatus` : 'ready' quand le
+ * thésaurus est chargé ; sinon le contrôle se limite aux règles de secours.
+ */
 export function checkPrescriptionSafety({ prescribed = [], current = [], allergies = [] } = {}) {
   const interactions = findInteractions(prescribed, current);
   const allergyAlerts = findAllergyAlerts(prescribed, allergies);
   const duplicates = findDuplicates(prescribed, current);
   const unique = (list) => [...new Set(list)];
+  const read = (list) => toDrugList(list).map(drug => {
+    const identified = identifyDrug(drug);
+    const official = identifyOfficial(drug, identified);
+    return { name: identified.name, known: official ? official.known : identified.known, partial: !!official?.partial };
+  });
+  const [news, olds] = [read(prescribed), read(current)];
   return {
     interactions,
     allergyAlerts,
     duplicates,
-    unknownDrugs: unique(toDrugList(prescribed).map(identifyDrug).filter(d => !d.known).map(d => d.name)),
-    unknownCurrent: unique(toDrugList(current).map(identifyDrug).filter(d => !d.known).map(d => d.name)),
+    unknownDrugs: unique(news.filter(d => !d.known).map(d => d.name)),
+    unknownCurrent: unique(olds.filter(d => !d.known).map(d => d.name)),
+    partialDrugs: unique([...news, ...olds].filter(d => d.partial).map(d => d.name)),
+    baseStatus: getInteractionBaseStatus(),
     /** Risques qui exigent une confirmation explicite avant d'enregistrer. */
     blocking: [
       ...allergyAlerts.map(a => `Allergie — ${a.message}`),
       ...interactions.filter(i => !i.isCurrentOnly && (i.severity === 'critical' || i.severity === 'high'))
-        .map(i => `${i.severity === 'critical' ? 'Contre-indication' : 'Interaction majeure'} — ${i.drug1Name} + ${i.drug2Name} : ${i.desc}`),
+        .map(i => `${i.levelLabel || (i.severity === 'critical' ? 'Contre-indication' : 'Interaction majeure')} — ${i.drug1Name} + ${i.drug2Name} : ${summary(i.desc)}`),
       ...duplicates.filter(d => d.severity === 'high')
         .map(d => `Doublon — ${d.drug1Name} + ${d.drug2Name} : ${d.desc}`),
     ],
@@ -570,6 +637,7 @@ export function confirmPrescriptionSafety(safety, { dataUnavailable = false } = 
   if (dataUnavailable) {
     lines.push("Les allergies et le traitement en cours n'ont pas pu être chargés : le contrôle est incomplet.");
   }
+  if (safety.baseStatus !== 'ready') lines.push(FALLBACK_NOTICE);
   if (lines.length === 0) return true;
   return window.confirm(`Vérification avant prescription :\n\n• ${lines.join('\n• ')}\n\nConfirmer malgré tout ?`);
 }

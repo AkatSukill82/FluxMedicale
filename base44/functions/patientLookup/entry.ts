@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
-import { serverError, sessionUser } from '../../shared/auth.ts';
+import { isDoctor, serverError, sessionUser } from '../../shared/auth.ts';
+import { isMember } from '../../shared/practice.ts';
 
 /**
  * Recherche d'un patient par NISS, côté serveur.
@@ -62,7 +63,24 @@ export default async function (req: Request): Promise<Response> {
       return Response.json({ error: 'Non autorisé' }, { status: 401 });
     }
 
-    const { action, niss } = await req.json().catch(() => ({}));
+    const { action, niss, numbers } = await req.json().catch(() => ({}));
+
+    // Parmi ces numéros, ceux de patients du cabinet qui refusent le partage. Un second dossier
+    // ouvert par un collègue doit rester privé aussi. Rien d'autre n'est dit de ces patients.
+    if (action === 'sharing_refusals') {
+      if (!isDoctor(user)) return Response.json({ error: 'Action réservée aux médecins' }, { status: 403 });
+      const wanted = (Array.isArray(numbers) ? numbers.slice(0, 500) : []).map(normalizeNiss).filter(isValidNiss);
+      if (!isMember(user) || wanted.length === 0) return Response.json({ refused: [] });
+      const db = base44.asServiceRole.entities;
+      const colleagues = await db.User.filter({ cabinet_id: user.cabinet_id, cabinet_membre: 'oui' }, 'email', 200);
+      const ids = colleagues.map((u: { id: string }) => u.id);
+      const written = wanted.flatMap((n) => [n, `${n.slice(0, 2)}.${n.slice(2, 4)}.${n.slice(4, 6)}-${n.slice(6, 9)}.${n.slice(9)}`]);
+      const patients = await db.Patient.filter({
+        $and: [{ cabinet_id: '' }, { $or: [{ created_by_id: { $in: ids } }, { partage_medecin_id: { $in: ids } }] }, { 'identifier.value': { $in: written } }],
+      }, 'created_date', 1000);
+      const refused = wanted.filter((n) => patients.some((p: Record<string, any>) => matchesNiss(p, n)));
+      return Response.json({ refused });
+    }
 
     if (action !== 'by_niss') {
       return Response.json({ error: 'Action non reconnue' }, { status: 400 });

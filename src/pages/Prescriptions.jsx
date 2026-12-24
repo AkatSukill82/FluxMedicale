@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
+import { usePractice } from '@/components/cabinet/usePractice';
 import ChapterIVPage from '@/components/chapterIV/ChapterIVPage';
 import ChapterIVRequestDetail from '@/components/chapterIV/ChapterIVRequestDetail';
 import EPrescriptionsPanel from '@/components/eprescription/EPrescriptionsPanel';
@@ -44,7 +45,9 @@ const drugNames = (record) => (record.medications || []).map((m) => m.nom_produi
 export default function PrescriptionsPage() {
   const queryClient = useQueryClient();
   const canPrescribe = useCanPrescribe();
-  const { tasks, isLoading: isLoadingTasks, isError: isTasksError, refetch: refetchTasks } = useMedicationTasks();
+  const { user, shared, nameOf: doctorName } = usePractice();
+  const [onlyMine, setOnlyMine] = useState(true);
+  const { tasks: allTasks, isLoading: isLoadingTasks, isError: isTasksError, refetch: refetchTasks } = useMedicationTasks();
   const [searchParams] = useSearchParams();
   const [tool, setTool] = useState(() => (searchParams.get('vue') in TOOLS ? searchParams.get('vue') : null));
   const [renewal, setRenewal] = useState(null);
@@ -83,8 +86,16 @@ export default function PrescriptionsPage() {
   }
 
   const words = normalizeText(search);
+  // À plusieurs, chacun voit d'abord ce qu'il a prescrit. Une demande sans médecin connu reste
+  // visible de tous : personne ne doit croire qu'un autre s'en occupe.
+  const isMine = (email) => !shared || !onlyMine || !email || email === user.email;
+  const ownerOf = ({ kind, record }) => ({
+    chapterIV: record.prescriber_email, expiring: record.prescriber_email, reminder: record.medecin_email,
+  })[kind] || prescriptions.find((p) => p.id === record.original_prescription_id)?.medecin_email;
+  const tasks = allTasks.filter((task) => isMine(ownerOf(task)));
+
   // Une recherche regarde partout, même dans les ordonnances terminées.
-  const visible = prescriptions.filter((p) => (words
+  const visible = prescriptions.filter((p) => isMine(p.medecin_email) && (words
     ? normalizeText(nameOf(p.patient_id)).includes(words) || p.medicaments?.some((m) => normalizeText(m.nom_produit).includes(words))
     : isFinished(p) === showFinished));
 
@@ -123,6 +134,16 @@ export default function PrescriptionsPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-6 px-4 pb-6 pt-2 lg:px-8">
       <PageHeader title="Ordonnances">
+        {shared && (
+          <div role="group" aria-label="Médecins affichés" className="flex rounded-full bg-secondary p-1">
+            {[[true, 'Les miennes'], [false, 'Tout le cabinet']].map(([value, label]) => (
+              <button
+                key={label} type="button" aria-pressed={onlyMine === value} onClick={() => setOnlyMine(value)}
+                className={cn('min-h-8 rounded-full px-3.5 text-sm font-medium text-muted-foreground transition-colors [@media(pointer:coarse)]:min-h-10', onlyMine === value && 'bg-card text-foreground shadow-md')}
+              >{label}</button>
+            ))}
+          </div>
+        )}
         {canPrescribe && <Button onClick={() => setIsCreating(true)}><Plus /> Nouvelle ordonnance</Button>}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -181,7 +202,7 @@ export default function PrescriptionsPage() {
         ) : isLoading ? <Loader2 className="animate-spin" /> : visible.length === 0 ? (
           <p className="text-muted-foreground">{words ? 'Aucune ordonnance trouvée.' : showFinished ? 'Aucune ordonnance terminée.' : 'Aucune ordonnance en cours.'}</p>
         ) : (
-          <PrescriptionsList prescriptions={showAll ? visible : visible.slice(0, RECENT)} patientsMap={patientsMap} onRefresh={refetch} />
+          <PrescriptionsList prescriptions={showAll ? visible : visible.slice(0, RECENT)} patientsMap={patientsMap} onRefresh={refetch} doctorName={onlyMine || !shared ? undefined : doctorName} />
         )}
         {!showAll && visible.length > RECENT && <Button variant="outline" onClick={() => setShowAll(true)}>Voir les {visible.length} ordonnances</Button>}
       </section>

@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { serverError } from '../../shared/auth.ts';
 import { addDays, brusselsDate, daysBetween } from '../../shared/brussels.ts';
+import { canOpenPatient, canOpenRecord } from '../../shared/practice.ts';
 import { completeOldRecords } from '../../shared/reprise.ts';
 
 // Génère les notifications automatiques : rappels RDV, prescriptions à
@@ -58,11 +59,16 @@ export default async function (req) {
     const patients = patientIds.length ? await db.Patient.filter({ id: { $in: patientIds } }, '-created_date', 1000) : [];
     const byId = new Map(patients.map((p) => [p.id, p]));
 
+    // Un médecin parti, ou qui n'a pas accès au dossier, ne doit pas recevoir le nom du patient.
+    const people = new Map((await db.User.list('email', 1000)).map((u) => [u.email, u]));
+    const canRead = (email, patientId) => !byId.has(patientId) || canOpenPatient(people.get(email), byId.get(patientId));
+    const mayTell = (email, record) => people.has(email) && canOpenRecord(people.get(email), record);
+
     const toCreate = [];
 
     for (const rdv of rdvs) {
-      if (!rdv.medecin_assigne || already.has(`RendezVous:${rdv.id}`)) continue;
-      const name = rdv.patient_id ? patientName(byId.get(rdv.patient_id))
+      if (!mayTell(rdv.medecin_assigne, rdv) || already.has(`RendezVous:${rdv.id}`)) continue;
+      const name = rdv.patient_id && canRead(rdv.medecin_assigne, rdv.patient_id) ? patientName(byId.get(rdv.patient_id))
         : `${rdv.patient_prenom || ''} ${rdv.patient_nom || 'Patient'}`.trim();
       const isToday = rdv.date === todayStr;
       toCreate.push({
@@ -79,7 +85,7 @@ export default async function (req) {
     }
 
     for (const p of prescriptions) {
-      if (!p.medecin_email || renewalNotified(p)) continue;
+      if (!mayTell(p.medecin_email, p) || !canRead(p.medecin_email, p.patient_id) || renewalNotified(p)) continue;
       const name = patientName(byId.get(p.patient_id));
       const daysUntil = daysBetween(todayStr, String(p.next_renewal_date).slice(0, 10));
       toCreate.push({
@@ -97,7 +103,7 @@ export default async function (req) {
     }
 
     for (const lab of unreadLabs) {
-      if (!lab.prescriber_email || already.has(`LabResult:${lab.id}`)) continue;
+      if (!mayTell(lab.prescriber_email, lab) || !canRead(lab.prescriber_email, lab.patient_id) || already.has(`LabResult:${lab.id}`)) continue;
       const name = patientName(byId.get(lab.patient_id));
       const critical = lab.has_critical === true;
       toCreate.push({
@@ -114,7 +120,7 @@ export default async function (req) {
     }
 
     for (const v of vaccinations) {
-      if (!v.administered_by || already.has(`Vaccination:${v.id}`)) continue;
+      if (!mayTell(v.administered_by, v) || !canRead(v.administered_by, v.patient_id) || already.has(`Vaccination:${v.id}`)) continue;
       const name = patientName(byId.get(v.patient_id));
       toCreate.push({
         recipient_email: v.administered_by,

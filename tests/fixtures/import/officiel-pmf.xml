@@ -1,0 +1,1388 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- GPSM Format Working Party - ProRec-BE/eHealth Platform -->
+<!-- Only designed for illustration purpose. No valuable medical content -->
+<!-- Example: does not have the ambition to be comprehensive nor to address all possible scenarios -->
+<kmehrmessage xmlns="http://www.ehealth.fgov.be/standards/kmehr/schema/v1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.ehealth.fgov.be/standards/kmehr/schema/v1">
+  <header>
+    <standard>
+      <cd S="CD-STANDARD" SV="1.7">20130701</cd>
+      <specialisation>
+        <cd SV="1.0" S="CD-MESSAGE">gppatientmigration</cd>
+        <version>1.0</version>
+      </specialisation>
+    </standard>
+    <id S="ID-KMEHR" SV="1.0">11530231003.201008150930000000</id>
+    <date>2012-06-05</date>
+    <time>00:35:47</time>
+    <sender>
+      <hcparty>
+        <id SV="5.2.1" S="LOCAL" SL="MyUsualSoftware">MyUsualSofware-v1.2.3</id>
+        <cd SV="1.2" S="CD-HCPARTY">application</cd>
+        <name>MyUsualSoftware</name>
+      </hcparty>
+      <hcparty>
+        <id S="ID-HCPARTY" SV="1.0">11530231003</id>
+        <id S="INSS" SV="1.0">49112002395</id>
+        <cd S="CD-HCPARTY" SV="1.2">persphysician</cd>
+        <firstname>GP</firstname>
+        <familyname>ForTestingPurpose</familyname>
+      </hcparty>
+    </sender>
+    <recipient>
+      <hcparty>
+        <cd S="CD-HCPARTY" SV="1.2">application</cd>
+        <name>gp-patient-migration</name>
+      </hcparty>
+    </recipient>
+  </header>
+  <folder>
+    <id S="ID-KMEHR" SV="1.0">1</id>
+    <patient>
+      <id S="ID-PATIENT" SV="1.0">7031966696</id>
+      <id S="LOCAL" SV="5.2.1" SL="MyUsualSoftware-Person-Id">32190</id>
+      <firstname>Patient</firstname>
+      <familyname>ForTestingPurpose</familyname>
+      <birthdate>
+        <date>1970-03-19</date>
+      </birthdate>
+      <birthlocation>
+        <country>
+          <cd SV="1.0" S="CD-FED-COUNTRY">bn</cd>
+        </country>
+        <city>Cotonou</city>
+      </birthlocation>
+      <sex>
+        <cd S="CD-SEX" SV="1.0">male</cd>
+      </sex>
+      <address>
+        <cd S="CD-ADDRESS" SV="1.0">home</cd>
+        <country>
+          <cd S="CD-FED-COUNTRY" SV="1.0">be</cd>
+        </country>
+        <zip>5000</zip>
+        <city>Namur</city>
+        <street>Rue de La Gare</street>
+        <housenumber>12</housenumber>
+      </address>
+      <telecom>
+        <cd S="CD-ADDRESS" SV="1.0">home</cd>
+        <cd S="CD-TELECOM" SV="1.0">phone</cd>
+        <telecomnumber>022345678</telecomnumber>
+      </telecom>
+      <telecom>
+        <cd S="CD-ADDRESS" SV="1.0">home</cd>
+        <cd S="CD-TELECOM" SV="1.0">email</cd>
+        <telecomnumber>patient.fortestingpurpose@provider.org</telecomnumber>
+      </telecom>
+      <telecom>
+        <cd S="CD-ADDRESS" SV="1.0">other</cd>
+        <cd S="CD-TELECOM" SV="1.0">mobile</cd>
+        <telecomnumber>047777778</telecomnumber>
+      </telecom>
+      <usuallanguage>fr</usuallanguage>
+      <profession>
+        <text L="fr">plombier</text>
+      </profession>
+      <recorddatetime>2012-07-04T22:33:00</recorddatetime>
+    </patient>
+    <transaction>
+      <id S="ID-KMEHR" SV="1.0">1</id>
+      <id S="LOCAL" SV="1.0" SL="MF-ID">T0001</id>
+      <cd S="CD-TRANSACTION" SV="1.4">clinicalsummary</cd>
+      <date>2011-06-11</date>
+      <time>10:09:00</time>
+      <author>
+        <hcparty>
+          <id S="ID-HCPARTY" SV="1.0">11530231003</id>
+          <id SV="1.0" S="INSS">49112002395</id>
+          <cd S="CD-HCPARTY" SV="1.2">persphysician</cd>
+          <firstname>GP</firstname>
+          <familyname>ForTestingPurpose</familyname>
+        </hcparty>
+      </author>
+      <iscomplete>true</iscomplete>
+      <isvalidated>true</isvalidated>
+      <item>
+        <id S="ID-KMEHR" SV="1.0">1</id>
+        <id SV="5.2.1" S="LOCAL" SL="MyUsualSoftware-Element-Id">1</id>
+ 		<id S="LOCAL" SV="1.0" SL="DDDPMF-ID">0001</id>
+ 		<cd S="CD-ITEM" SV="1.4">gmdmanager</cd>
+        <content>
+          <hcparty>
+            <id S="ID-HCPARTY" SV="1.0">11530231003</id>
+            <id SV="1.0" S="INSS">49112002395</id>
+            <cd S="CD-HCPARTY" SV="1.2">persphysician</cd>
+            <firstname>GP</firstname>
+            <familyname>ForTestingPurpose</familyname>
+            <address>
+              <cd SV="1.0" S="CD-ADDRESS">work</cd>
+              <country>
+                <cd SV="1.0" S="CD-FED-COUNTRY">be</cd>
+              </country>
+              <zip>5000</zip>
+              <city>Namur</city>
+              <street>Avenue de l'Ange</street>
+              <housenumber>237</housenumber>
+              <postboxnumber>B</postboxnumber>
+            </address>
+            <telecom>
+              <cd SV="1.0" S="CD-ADDRESS">work</cd>
+              <cd SV="1.0" S="CD-TELECOM">phone</cd>
+              <telecomnumber>081917125</telecomnumber>
+            </telecom>
+          </hcparty>
+        </content>
+        <beginmoment>
+          <date>2011-05-01</date>
+        </beginmoment>
+        <recorddatetime>2012-05-01T10:01:10</recorddatetime>
+      </item>
+      <item>
+        <id S="ID-KMEHR" SV="1.0">2</id>
+        <id SV="5.2.1" S="LOCAL" SL="MyUsualSoftware-Element-Id">2</id>
+ 		<id S="LOCAL" SV="1.0" SL="kkkkkkkkkkMF-ID">0002</id>
+        <cd S="CD-ITEM" SV="1.4">contactperson</cd>
+        <cd S="CD-CONTACT-PERSON" SV="1.2">tutor</cd>
+        <content>
+          <person>
+            <id S="LOCAL" SV="5.2.1" SL="MyUsualSoftware-Person-Id">ABC12345DEF</id>
+            <id S="INSS" SV="1.0">47111746985</id>
+            <firstname>Jean</firstname>
+            <familyname>Dupont</familyname>
+            <sex>
+              <cd S="CD-SEX" SV="1.0">unknown</cd>
+            </sex>
+            <address>
+              <cd S="CD-ADDRESS" SV="1.0">home</cd>
+              <country>
+                <cd S="CD-FED-COUNTRY" SV="1.0">be</cd>
+              </country>
+              <zip>5000</zip>
+              <city>Namur</city>
+              <street>Place du théâtre</street>
+              <housenumber>5</housenumber>
+            </address>
+            <telecom>
+              <cd S="CD-ADDRESS" SV="1.0">work</cd>
+              <cd S="CD-TELECOM" SV="1.0">mobile</cd>
+              <telecomnumber>0477454545</telecomnumber>
+            </telecom>
+          </person>
+        </content>
+        <recorddatetime>2012-03-02T12:11:13</recorddatetime>
+      </item>
+      <item>
+        <id S="ID-KMEHR" SV="1.0">3</id>
+        <id SV="5.2.1" S="LOCAL" SL="MyUsualSoftware-Element-Id">3</id>
+        <id S="LOCAL" SV="1.0" SL="MF-ID">0003</id>
+        <cd S="CD-ITEM" SV="1.4">contactperson</cd>
+        <cd S="CD-CONTACT-PERSON" SV="1.2">brotherinlaw</cd>
+        <content>
+          <person>
+            <id S="LOCAL" SV="5.2.1" SL="MyUsualSoftware-Person-Id">ABC54321DEF</id>
+            <firstname>Jules</firstname>
+            <familyname>Destroopert</familyname>
+            <sex>
+              <cd S="CD-SEX" SV="1.0">male</cd>
+            </sex>
+            <address>
+              <cd S="CD-ADDRESS" SV="1.0">home</cd>
+              <country>
+                <cd S="CD-FED-COUNTRY" SV="1.0">be</cd>
+              </country>
+              <zip>5000</zip>
+              <city>Namur</city>
+              <street>Chaussée de Charleroi</street>
+              <housenumber>63</housenumber>
+            </address>            
+            <telecom>
+              <cd S="CD-ADDRESS" SV="1.0">work</cd>
+              <cd S="CD-TELECOM" SV="1.0">mobile</cd>
+              <telecomnumber>0486232323</telecomnumber>
+            </telecom>
+          </person>
+        </content>
+        <recorddatetime>2012-05-02T12:11:13</recorddatetime>
+      </item>
+      <item>
+        <id S="ID-KMEHR" SV="1.0">4</id>
+        <id SV="5.2.1" S="LOCAL" SL="MyUsualSoftware-Element-Id">4</id>
+ 		<id S="LOCAL" SV="1.0" SL="dddddddddddddddMF-ID">0004</id>
+        <cd S="CD-ITEM" SV="1.4">contacthcparty</cd>
+        <content>
+          <hcparty>
+            <id S="ID-HCPARTY" SV="1.0">11530231003</id>
+            <id S="LOCAL" SV="1.0" SL="MyUsualSofware-Person-ID">ABC12345DEG</id>
+            <cd S="CD-HCPARTY" SV="1.2">persphysician</cd>
+            <cd SV="1.2" S="CD-HCPARTY">deptoncology</cd>
+            <firstname>Physician</firstname>
+            <familyname>ForTestingPurpose</familyname>
+            <address>
+              <cd SV="1.0" S="CD-ADDRESS">work</cd>
+              <country>
+                <cd SV="1.0" S="CD-FED-COUNTRY">be</cd>
+              </country>
+              <zip>8400</zip>
+              <city>Oostende</city>
+              <street>Zwaluwenstraat</street>
+              <housenumber>98</housenumber>
+              <postboxnumber>4</postboxnumber>
+            </address>
+            <telecom>
+              <cd SV="1.0" S="CD-ADDRESS">work</cd>
+              <cd SV="1.0" S="CD-TELECOM">phone</cd>
+              <telecomnumber>059802284</telecomnumber>
+            </telecom>
+          </hcparty>
+        </content>
+        <recorddatetime>2012-03-02T12:11:13</recorddatetime>
+      </item>
+      <item>
+        <id S="ID-KMEHR" SV="1.0">5</id>
+        <id SV="5.2.1" S="LOCAL" SL="MyUsualSoftware-Element-Id">5</id>
+ 		<id S="LOCAL" SV="1.0" SL="MF-ID">0005</id>
+        <cd S="CD-ITEM" SV="1.4">insurancystatus</cd>
+        <content>
+          <insurance>
+            <id S="ID-INSURANCE" SV="1.0">302</id>
+            <membership>123456</membership>
+            <siscard>1758499809889908F9D980098</siscard>
+            <cg1>110</cg1>
+            <cg2>110</cg2>
+          </insurance>
+        </content>
+        <recorddatetime>2012-03-02T12:11:13</recorddatetime>
+      </item>
+      <item>
+        <id S="ID-KMEHR" SV="1.0">6</id>
+        <id SV="5.2.1" S="LOCAL" SL="MyUsualSoftware-Element-Id">6</id>
+        <id S="LOCAL" SV="1.0" SL="MF-ID">0006</id>
+        <cd S="CD-ITEM" SV="1.4">patientwill</cd>
+        <content>
+          <cd SV="1.1" S="CD-PATIENTWILL">ntbr</cd>
+        </content>
+        <beginmoment>
+          <year>1990</year>
+        </beginmoment>
+        <recorddatetime>2012-05-01T10:00:05</recorddatetime>
+      </item>
+      <item>
+        <id S="ID-KMEHR" SV="1.0">7</id>
+        <id SV="5.2.1" S="LOCAL" SL="MyUsualSoftware-Element-Id">7</id>
+        <id S="LOCAL" SV="1.0" SL="MF-ID">0007</id>
+        <cd S="CD-ITEM" SV="1.4">patientwill</cd>
+        <content>
+          <cd SV="1.1" S="CD-PATIENTWILL">intubationrefusal</cd>
+        </content>
+        <beginmoment>
+          <date>2011-05-01</date>
+        </beginmoment>
+        <recorddatetime>2011-05-01T10:01:10</recorddatetime>
+      </item>
+      <item>
+        <id S="ID-KMEHR" SV="1.0">8</id>
+        <id SV="5.2.1" S="LOCAL" SL="MyUsualSoftware-Element-Id">8</id>
+        <id S="LOCAL" SV="1.0" SL="MF-ID">0008</id>
+        <cd S="CD-ITEM" SV="1.4">patientwill</cd>
+        <content>
+          <cd SV="1.1" S="CD-PATIENTWILL">euthanasiarequest</cd>
+        </content>
+        <beginmoment>
+          <yearmonth>2006-02</yearmonth>
+        </beginmoment>
+        <recorddatetime>2011-11-11T10:02:15</recorddatetime>
+      </item>
+      <item>
+        <id SV="1.0" S="ID-KMEHR">9</id>
+        <id S="LOCAL" SV="1.0" SL="MF-ID">0009</id>
+        <cd SV="1.4" S="CD-ITEM">careplansubscription</cd>
+        <content>
+          <cd SV="1.1" S="CD-CAREPATH">101</cd>
+        </content>
+        <author>
+          <hcparty>
+            <id S="ID-HCPARTY" SV="1.1">14323435004</id>
+            <cd S="CD-HCPARTY" SV="1.2">persphysician</cd>
+            <firstname>Amédée</firstname>
+            <familyname>Depend</familyname>
+            <telecom>
+              <cd SV="1.0" S="CD-ADDRESS">work</cd>
+              <cd SV="1.0" S="CD-TELECOM">phone</cd>
+              <telecomnumber>059802284</telecomnumber>
+            </telecom>
+          </hcparty>
+        </author>
+        <beginmoment>
+          <date>2008-01-05</date>
+        </beginmoment>
+        <endmoment>
+          <date>2018-05-31</date>
+        </endmoment>
+        <lifecycle>
+          <cd S="CD-LIFECYCLE" SV="1.2">active</cd>
+        </lifecycle>
+        <isrelevant>true</isrelevant>       
+        <local>
+          <cd S="LOCAL" SV="1.0" SL="HCPARTY" DN="contacthcparty" L="en"/>
+          <content>
+            <hcparty>
+              <id S="ID-HCPARTY" SV="1.1">18227585121</id>
+              <id S="LOCAL" SV="1.0" SL="MyUsualSofware-Person-ID">NEPHRO2345</id>
+              <cd S="CD-HCPARTY" SV="1.2">persphysician</cd>
+              <cd SV="1.2" S="CD-HCPARTY">deptnephrology</cd>
+              <firstname>Joseph</firstname>
+              <familyname>Néphrolo</familyname>
+              <telecom>
+                <cd SV="1.0" S="CD-ADDRESS">work</cd>
+                <cd SV="1.0" S="CD-TELECOM">phone</cd>
+                <telecomnumber>023332324</telecomnumber>
+              </telecom>
+            </hcparty>
+          </content>
+        </local>
+        <recorddatetime>2012-05-31T15:57:57</recorddatetime>        
+      </item>
+      <item>
+        <id S="ID-KMEHR" SV="1.0">10</id>
+        <id SV="5.2.1" S="LOCAL" SL="MyUsualSoftware-Element-Id">10</id>
+        <id S="LOCAL" SV="1.0" SL="MF-ID">0010</id>
+        <cd S="CD-ITEM" SV="1.4">allergy</cd>
+        <content>
+          <cd S="ICPC" SV="2">R97</cd>
+          <cd S="CD-CLINICAL" SV="1.0">10004837</cd>
+          <cd S="ICD" SV="10">J30.1</cd>
+        </content>
+        <content>
+          <text L="nl">pollenallergie</text>
+        </content>
+        <beginmoment>
+          <year>1986</year>
+        </beginmoment>
+        <recorddatetime>2009-01-01T10:03:05</recorddatetime>
+      </item>
+      <item>
+        <id S="ID-KMEHR" SV="1.0">11</id>
+        <id SV="5.2.1" S="LOCAL" SL="MyUsualSoftware-Element-Id">8</id>
+        <id S="LOCAL" SV="1.0" SL="MF-ID">0011</id>
+        <cd S="CD-ITEM" SV="1.4">allergy</cd>
+        <content>
+          <cd S="ICPC" SV="2">A92</cd>
+          <cd S="CD-CLINICAL" SV="1.0">10004850</cd>
+          <cd S="ICD" SV="10">T78.1</cd>
+        </content>
+        <content>
+          <text L="fr">allergie alimentaire</text>
+        </content>
+        <beginmoment>
+          <date>2006-06-04</date>
+        </beginmoment>
+        <lifecycle>
+          <cd S="CD-LIFECYCLE" SV="1.2">active</cd>
+        </lifecycle>
+        <recorddatetime>2011-05-01T10:03:05</recorddatetime>
+      </item>
+      <item>
+        <id S="ID-KMEHR" SV="1.0">12</id>
+        <id SV="5.2.1" S="LOCAL" SL="MyUsualSoftware-Element-Id">24</id>
+        <id S="LOCAL" SV="1.0" SL="MF-ID">0012</id>
+        <cd S="CD-ITEM" SV="1.4">vaccine</cd>
+        <content>
+          <cd SV="1.0" S="CD-VACCINEINDICATION">hepatitisa</cd>
+          <cd SV="1.0" S="CD-VACCINEINDICATION">hepatitisb</cd>
+        </content>
+        <content>
+          <medicinalproduct>
+            <intendedcd S="CD-DRUG-CNK" SV="2010-07-01">1149939</intendedcd>
+            <intendedname>HAVRIX 1440 SER INJ IM 1ML</intendedname>
+          </medicinalproduct>
+        </content>
+        <beginmoment>
+          <date>2011-07-15</date>
+        </beginmoment>
+        <lifecycle>
+          <cd S="CD-LIFECYCLE" SV="1.2">administrated</cd>
+        </lifecycle>
+        <batch>15272AE3</batch>
+        <recorddatetime>2011-07-15T09:03:05</recorddatetime>
+      </item>
+      <item>
+        <id S="ID-KMEHR" SV="1.0">13</id>
+        <id SV="5.2.1" S="LOCAL" SL="MyUsualSoftware-Element-Id">25</id>
+        <id S="LOCAL" SV="1.0" SL="MF-ID">0013</id>
+        <cd S="CD-ITEM" SV="1.4">vaccine</cd>
+        <content>
+          <cd SV="1.0" S="CD-VACCINEINDICATION">hepatitisa</cd>
+          <cd SV="1.0" S="CD-VACCINEINDICATION">hepatitisb</cd>
+        </content>
+        <content>
+			<medicinalproduct>
+				<intendedcd S="CD-DRUG-CNK" SV="1999">1149939</intendedcd>
+				<intendedname>HAVRIX 1440 SER INJ IM 1ML</intendedname>
+			</medicinalproduct>
+		</content>
+        <beginmoment>
+          <date>2011-10-15</date>
+        </beginmoment>
+        <lifecycle>
+          <cd S="CD-LIFECYCLE" SV="1.2">planned</cd>
+        </lifecycle>
+        <recorddatetime>2011-07-15T09:03:05</recorddatetime>
+      </item>
+     <recorddatetime>2012-06-05T10:03:05</recorddatetime>
+    </transaction>
+    <transaction>
+      <id S="ID-KMEHR" SV="1.0">2</id>
+      <id S="LOCAL" SV="1.0" SL="MF-ID">T0002</id>
+      <cd S="CD-TRANSACTION" SV="1.4">contactreport</cd>
+      <date>2011-01-05</date>
+      <time>00:35:47</time>
+      <author>
+        <hcparty>
+          <id S="ID-HCPARTY" SV="1.0">11530231003</id>
+          <id SV="1.0" S="INSS">49112002395</id>
+          <cd S="CD-HCPARTY" SV="1.2">persphysician</cd>
+          <firstname>GP</firstname>
+          <familyname>ForTestingPurpose</familyname>
+        </hcparty>
+      </author>
+      <iscomplete>true</iscomplete>
+      <isvalidated>true</isvalidated>
+      <item>
+        <id SV="1.0" S="ID-KMEHR">1</id>
+        <cd SV="1.4" S="CD-ITEM">encounterdatetime</cd>
+        <content>
+          <date>2011-05-01</date>
+          <time>09:00:00</time>
+        </content>
+      </item>
+      <item>
+        <id SV="1.0" S="ID-KMEHR">2</id>
+        <cd SV="1.4" S="CD-ITEM">encounterlocation</cd>
+        <content>
+          <text L="en">Consultation office</text>
+        </content>
+      </item>
+      <item>
+        <id SV="1.0" S="ID-KMEHR">3</id>
+        <cd SV="1.4" S="CD-ITEM">encountertype</cd>
+        <content>
+          <cd SV="1.0" S="CD-ENCOUNTER">consultation</cd>
+        </content>
+      </item>
+      <item>
+        <id S="ID-KMEHR" SV="1.0">4</id>
+        <id SV="5.2.1" S="LOCAL" SL="MyUsualSoftware-Element-Id">14</id>
+        <id S="LOCAL" SV="1.0" SL="MF-ID">0014</id>
+        <cd S="CD-ITEM" SV="1.4">healthcareelement</cd>
+        <content>
+          <cd S="CD-CLINICAL" SV="1.0">10123186</cd>
+          <cd S="ICPC" SV="2">S85</cd>
+          <cd S="ICD" SV="10">L05.0</cd>
+        </content>
+        <content>
+          <text L="fr">sinusite</text>
+        </content>
+        <beginmoment>
+          <year>2006</year>
+        </beginmoment>
+        <endmoment>
+          <yearmonth>2009-10</yearmonth>
+        </endmoment>
+        <lifecycle>
+          <cd S="CD-LIFECYCLE" SV="1.2">inactive</cd>
+        </lifecycle>
+        <isrelevant>true</isrelevant>
+        <recorddatetime>2012-05-01T10:04:05</recorddatetime>
+      </item>
+      <item>
+        <id S="ID-KMEHR" SV="1.0">5</id>
+        <id SV="5.2.1" S="LOCAL" SL="MyUsualSoftware-Element-Id">8</id>
+        <id S="LOCAL" SV="1.0" SL="MF-ID">0011</id>
+        <cd S="CD-ITEM" SV="1.4">allergy</cd>
+        <content>
+          <cd S="ICPC" SV="2">A92</cd>
+          <cd S="CD-CLINICAL" SV="1.0">10004850</cd>
+          <cd S="ICD" SV="10">T78.1</cd>
+        </content>
+        <content>
+          <text L="fr">allergie alimentaire</text>
+        </content>
+        <beginmoment>
+          <date>2006-06-04</date>
+        </beginmoment>
+        <lifecycle>
+          <cd S="CD-LIFECYCLE" SV="1.2">active</cd>
+        </lifecycle>
+        <recorddatetime>2012-05-01T10:03:05</recorddatetime>
+      </item>
+      <item>
+        <id S="ID-KMEHR" SV="1.0">6</id>
+        <id SV="5.2.1" S="LOCAL" SL="MyUsualSoftware-Element-Id">8</id>
+        <id S="LOCAL" SV="1.0" SL="MF-ID">0015</id>
+        <cd S="CD-ITEM" SV="1.4">healthcareelement</cd>
+        <content>
+          <cd S="ICPC" SV="2">A92</cd>
+          <cd S="CD-CLINICAL" SV="1.0">10004850</cd>
+          <cd S="ICD" SV="10">T78.1</cd>
+        </content>
+        <content>
+          <text L="fr">allergie alimentaire</text>
+        </content>
+        <beginmoment>
+          <date>2006-06-04</date>
+        </beginmoment>
+        <lifecycle>
+          <cd S="CD-LIFECYCLE" SV="1.2">active</cd>
+        </lifecycle>
+        <isrelevant>true</isrelevant>
+        <recorddatetime>2012-05-01T10:03:05</recorddatetime>
+      </item>
+      <item>
+        <id S="ID-KMEHR" SV="1.0">7</id>
+        <id SV="5.2.1" S="LOCAL" SL="MyUsualSoftware-Element-Id">17</id>
+        <id S="LOCAL" SV="1.0" SL="MF-ID">0016</id>
+        <cd S="CD-ITEM" SV="1.4">healthcareelement</cd>
+        <content>
+          <cd S="CD-CLINICAL" SV="1.0">10008140</cd>
+          <cd S="ICPC" SV="2">R99</cd>
+          <cd S="ICD" SV="10">J80</cd>
+        </content>
+        <content>
+          <text L="fr">ards</text>
+        </content>
+        <beginmoment>
+          <date>2001-04-10</date>
+        </beginmoment>
+        <lifecycle>
+          <cd S="CD-LIFECYCLE" SV="1.2">active</cd>
+        </lifecycle>
+        <isrelevant>true</isrelevant>
+        <recorddatetime>2012-05-01T10:05:05</recorddatetime>
+      </item>
+      <item>
+        <id SV="1.0" S="ID-KMEHR">8</id>
+        <id SV="5.2.1" S="LOCAL" SL="MyUsualSoftware-Element-Id">18</id>
+        <id S="LOCAL" SV="1.0" SL="MF-ID">0017</id>
+        <cd SV="1.4" S="CD-ITEM">medication</cd>
+        <content>
+          <text L="fr">Medrol 32</text>
+        </content>
+        <content>
+          <cd S="CD-ATC" SV="2011">0015</cd>
+        </content>
+        <content>
+          <medicinalproduct>
+            <intendedcd S="CD-DRUG-CNK" SV="2010-08-01">0895540</intendedcd>
+            <intendedname>MEDROL  32 (20 tabletten 32 mg)</intendedname>
+          </medicinalproduct>
+        </content>
+        <beginmoment>
+          <date>2011-05-01</date>
+        </beginmoment>
+        <lifecycle>
+          <cd S="CD-LIFECYCLE" SV="1.2">active</cd>
+        </lifecycle>
+        <isrelevant>true</isrelevant>
+        <frequency>
+          <periodicity>
+            <cd S="CD-PERIODICITY" SV="1.0">D</cd>
+          </periodicity>
+        </frequency>
+        <posology>
+          <high>0.5</high>
+          <unit>
+            <cd S="CD-ADMINISTRATIONUNIT" SV="1.0">00005</cd>
+          </unit>
+          <takes>
+            <high>2</high>
+          </takes>
+        </posology>
+        <recorddatetime>2012-05-01T10:03:05</recorddatetime>
+      </item>
+      <item>
+        <id SV="1.0" S="ID-KMEHR">9</id>
+        <id S="LOCAL" SV="1.0" SL="MF-ID">0018</id>
+        <cd SV="1.4" S="CD-ITEM">parameter</cd>
+        <cd SV="1.0" S="CD-PARAMETER">weight</cd>
+        <content>
+          <decimal>90</decimal>
+          <unit>
+            <cd SV="1.3" S="CD-UNIT">kg</cd>
+          </unit>
+        </content>
+        <beginmoment>
+          <date>2011-05-01</date>
+        </beginmoment>
+        <recorddatetime>2012-05-01T10:03:05</recorddatetime>
+      </item>
+      <item>
+        <id SV="1.0" S="ID-KMEHR">10</id>
+        <id S="LOCAL" SV="1.0" SL="MF-ID">0019</id>
+        <cd SV="1.4" S="CD-ITEM">parameter</cd>
+        <cd SV="1.0" S="CD-PARAMETER">dbp</cd>
+        <content>
+          <decimal>90</decimal>
+          <unit>
+            <cd SV="1.3" S="CD-UNIT">mmhg</cd>
+          </unit>
+        </content>
+        <beginmoment>
+          <date>2011-05-01</date>
+        </beginmoment>
+        <recorddatetime>2012-05-01T10:03:05</recorddatetime>
+      </item>
+      <item>
+        <id SV="1.0" S="ID-KMEHR">11</id>
+        <id S="LOCAL" SV="1.0" SL="MF-ID">0020</id>
+        <cd SV="1.4" S="CD-ITEM">parameter</cd>
+        <cd SV="1.0" S="CD-PARAMETER">sbp</cd>
+        <content>
+          <decimal>130</decimal>
+          <unit>
+            <cd SV="1.3" S="CD-UNIT">mmhg</cd>
+          </unit>
+        </content>
+        <beginmoment>
+          <date>2011-05-01</date>
+        </beginmoment>
+        <recorddatetime>2012-05-01T10:03:05</recorddatetime>
+      </item>
+      <recorddatetime>2012-05-01T10:03:05</recorddatetime>
+    </transaction>
+    <transaction>
+      <id S="ID-KMEHR" SV="1.0">3</id>
+      <id S="LOCAL" SV="1.0" SL="MF-ID">T0003</id>
+      <cd S="CD-TRANSACTION" SV="1.4">contactreport</cd>
+      <date>2011-07-15</date>
+      <time>00:35:47</time>
+      <author>
+        <hcparty>
+          <id S="ID-HCPARTY" SV="1.0">11530231003</id>
+          <id SV="1.0" S="INSS">49112002395</id>
+          <cd S="CD-HCPARTY" SV="1.2">persphysician</cd>
+          <firstname>GP</firstname>
+          <familyname>ForTestingPurpose</familyname>
+        </hcparty>
+      </author>
+      <iscomplete>true</iscomplete>
+      <isvalidated>true</isvalidated>
+      <item>
+        <id SV="1.0" S="ID-KMEHR">1</id>
+        <cd SV="1.4" S="CD-ITEM">encounterdatetime</cd>
+        <content>
+          <date>2011-07-15</date>
+          <time>09:00:00</time>
+        </content>
+      </item>
+      <item>
+        <id SV="1.0" S="ID-KMEHR">2</id>
+        <cd SV="1.4" S="CD-ITEM">encounterlocation</cd>
+        <content>
+          <text L="en">Consultation office</text>
+        </content>
+      </item>
+      <item>
+        <id SV="1.0" S="ID-KMEHR">3</id>
+        <cd SV="1.4" S="CD-ITEM">encountertype</cd>
+        <content>
+          <cd SV="1.0" S="CD-ENCOUNTER">consultation</cd>
+        </content>
+      </item>
+      <item>
+        <id S="ID-KMEHR" SV="1.0">4</id>
+        <id SV="5.2.1" S="LOCAL" SL="MyUsualSoftware-Element-Id">24</id>
+        <id S="LOCAL" SV="1.0" SL="MF-ID">0012</id>
+        <cd S="CD-ITEM" SV="1.4">vaccine</cd>
+        <content>
+          <cd SV="1.0" S="CD-VACCINEINDICATION">hepatitisa</cd>
+          <cd SV="1.0" S="CD-VACCINEINDICATION">hepatitisb</cd>
+        </content>
+        <content>
+          <medicinalproduct>
+            <intendedcd S="CD-DRUG-CNK" SV="2010-07-01">1149939</intendedcd>
+            <intendedname>HAVRIX 1440 SER INJ IM 1ML</intendedname>
+          </medicinalproduct>
+        </content>
+        <beginmoment>
+          <date>2011-07-15</date>
+        </beginmoment>
+        <lifecycle>
+          <cd S="CD-LIFECYCLE" SV="1.2">administrated</cd>
+        </lifecycle>
+        <batch>15272AE3</batch>
+        <recorddatetime>2011-07-15T09:03:05</recorddatetime>
+      </item>
+      <item>
+        <id S="ID-KMEHR" SV="1.0">5</id>
+        <id SV="5.2.1" S="LOCAL" SL="MyUsualSoftware-Element-Id">24</id>
+        <id S="LOCAL" SV="1.0" SL="MF-ID">0013</id>
+        <cd S="CD-ITEM" SV="1.4">vaccine</cd>
+        <content>
+          <cd SV="1.0" S="CD-VACCINEINDICATION">hepatitisa</cd>
+          <cd SV="1.0" S="CD-VACCINEINDICATION">hepatitisb</cd>
+        </content>
+        <beginmoment>
+          <date>2011-10-15</date>
+        </beginmoment>
+        <lifecycle>
+          <cd S="CD-LIFECYCLE" SV="1.2">planned</cd>
+        </lifecycle>
+        <recorddatetime>2011-07-15T09:03:05</recorddatetime>
+      </item>
+      <recorddatetime>2011-07-15T09:04:00</recorddatetime>
+    </transaction>
+    <transaction>
+      <id S="ID-KMEHR" SV="1.0">4</id>
+      <id S="LOCAL" SV="1.0" SL="MF-ID">T0004</id>
+      <cd S="CD-TRANSACTION" SV="1.4">contactreport</cd>
+      <date>2011-03-05</date>
+      <time>00:35:47</time>
+      <author>
+        <hcparty>
+          <id S="ID-HCPARTY" SV="1.0">11530231003</id>
+          <id SV="1.0" S="INSS">49112002395</id>
+          <cd S="CD-HCPARTY" SV="1.2">persphysician</cd>
+          <firstname>GP</firstname>
+          <familyname>ForTestingPurpose</familyname>
+        </hcparty>
+      </author>
+      <iscomplete>true</iscomplete>
+      <isvalidated>true</isvalidated>
+      <item>
+        <id SV="1.0" S="ID-KMEHR">1</id>
+        <cd SV="1.4" S="CD-ITEM">encounterdatetime</cd>
+        <content>
+          <date>2011-08-06</date>
+          <time>09:00:00</time>
+        </content>
+      </item>
+      <item>
+        <id SV="1.0" S="ID-KMEHR">2</id>
+        <cd SV="1.4" S="CD-ITEM">encounterlocation</cd>
+        <content>
+          <text L="en">patient home</text>
+        </content>
+      </item>
+      <item>
+        <id SV="1.0" S="ID-KMEHR">3</id>
+        <cd SV="1.4" S="CD-ITEM">encountertype</cd>
+        <content>
+          <cd SV="1.0" S="CD-ENCOUNTER">homevisit</cd>
+        </content>
+      </item>
+      <item>
+        <id SV="1.0" S="ID-KMEHR">4</id>
+        <id S="LOCAL" SV="1.0" SL="MF-ID">0021</id>
+        <cd SV="1.4" S="CD-ITEM">transactionreason</cd>
+        <content>
+          <text L="en">sore throat</text>
+        </content>
+        <beginmoment>
+          <date>2011-08-04</date>
+        </beginmoment>
+      </item>
+      <item>
+        <id SV="1.0" S="ID-KMEHR">5</id>
+        <id SV="5.2.1" S="LOCAL" SL="MyUsualSoftware-Element-Id">35</id>
+        <id S="LOCAL" SV="1.0" SL="MF-ID">0022</id>
+        <cd SV="1.4" S="CD-ITEM">healthcareelement</cd>
+        <content>
+          <cd SV="2" S="ICPC">R72</cd>
+          <cd S="CD-CLINICAL" SV="1.0">10032255</cd>
+          <cd S="ICD" SV="10">J02.0</cd>
+        </content>
+        <content>
+          <text L="fr">Pharyngite aux streptocoques</text>
+        </content>
+        <beginmoment>
+          <date>2011-08-04</date>
+        </beginmoment>
+        <lifecycle>
+          <cd S="CD-LIFECYCLE" SV="1.2">active</cd>
+        </lifecycle>
+        <isrelevant>true</isrelevant>
+        <recorddatetime>2011-08-06T10:03:05</recorddatetime>
+      </item>
+      <item>
+        <id SV="1.0" S="ID-KMEHR">6</id>
+        <id SV="5.2.1" S="LOCAL" SL="MyUsualSoftware-Element-Id">36</id>
+        <id S="LOCAL" SV="1.0" SL="MF-ID">0023</id>
+        <cd SV="1.4" S="CD-ITEM">healthcareapproach</cd>
+        <content>
+          <text L="fr">prise en charge</text>
+        </content>
+        <content>
+          <cd S="LOCAL" SV="1.0" SL="CD-HEALTHCAREAPPROACH" DN="takecareof">takecareof</cd>
+        </content>
+        <beginmoment>
+          <date>2011-08-06</date>
+        </beginmoment>
+        <recorddatetime>2011-08-06T10:03:05</recorddatetime>
+      </item>
+      <item>
+        <id SV="1.0" S="ID-KMEHR">7</id>
+        <id SV="5.2.1" S="LOCAL" SL="MyUsualSoftware-Element-Id">37</id>
+        <id S="LOCAL" SV="1.0" SL="MF-ID">0024</id>
+        <cd SV="1.4" S="CD-ITEM">medication</cd>
+        <content>
+          <text L="fr">Amoxicillin 1g</text>
+        </content>
+        <content>
+          <medicinalproduct>
+            <intendedcd S="CD-DRUG-CNK" SV="2011">2257103</intendedcd>
+            <intendedname>Amoxicilline EG compr efferv 20x 1 g</intendedname>
+          </medicinalproduct>
+        </content>
+        <content>
+          <cd S="CD-ATC" SV="2011">J01CA04</cd>
+        </content>
+        <beginmoment>
+          <date>2011-08-06</date>
+        </beginmoment>
+        <duration>
+          <decimal>5</decimal>
+          <unit>
+            <cd SV="2.0" S="CD-TIMEUNIT">d</cd>
+          </unit>
+        </duration>
+        <posology>
+          <text L="nl">3 tabl per dag</text>
+        </posology>
+        <recorddatetime>2011-08-06T10:03:06</recorddatetime>
+      </item>
+      <item>
+        <id SV="1.0" S="ID-KMEHR">8</id>
+        <id S="LOCAL" SV="1.0" SL="MF-ID">0025</id>
+        <cd SV="1.4" S="CD-ITEM">medication</cd>
+        <content>
+          <medicinalproduct>
+            <intendedcd S="CD-DRUG-CNK" SV="2010-08-01">1517200</intendedcd>
+            <intendedname>METFORMAX (120 TABL 850mg)</intendedname>
+          </medicinalproduct>
+        </content>
+        <content>
+          <cd SV="2011" S="CD-ATC">A10BA02</cd>
+        </content>
+        <beginmoment>
+          <date>2011-05-01</date>
+          <time>10:00:00</time>
+        </beginmoment>
+        <recorddatetime>2011-05-01T10:12:13</recorddatetime>
+      </item>
+      <item>
+        <id SV="1.0" S="ID-KMEHR">9</id>
+        <id S="LOCAL" SV="1.0" SL="MF-ID">0026</id>
+        <cd SV="1.4" S="CD-ITEM">medication</cd>
+        <content>
+          <medicinalproduct>
+            <intendedcd S="CD-DRUG-CNK" SV="2010-08-01">2408771</intendedcd>
+            <intendedname>JANUVIA (98 TABL 100mg)</intendedname>
+          </medicinalproduct>
+        </content>
+        <content>
+          <cd SV="2011" S="CD-ATC">A10BH01</cd>
+        </content>
+        <beginmoment>
+          <date>2011-05-01</date>
+          <time>10:00:00</time>
+        </beginmoment>
+         <frequency>
+          <periodicity>
+            <cd S="CD-PERIODICITY" SV="1.0">D</cd>
+          </periodicity>
+        </frequency>
+        <posology>
+          <high>1</high>
+          <unit>
+            <cd S="CD-ADMINISTRATIONUNIT" SV="1.0">00005</cd>
+          </unit>
+          <takes>
+            <high>1</high>
+          </takes>
+        </posology>
+       <recorddatetime>2011-05-01T10:12:13</recorddatetime>
+      </item>
+      <item>
+        <id SV="1.0" S="ID-KMEHR">10</id>
+        <id S="LOCAL" SV="1.0" SL="MF-ID">0027</id>
+        <cd SV="1.4" S="CD-ITEM">medication</cd>
+        <content>
+          <medicinalproduct>
+            <intendedcd S="CD-DRUG-CNK" SV="2010-08-01">1720598</intendedcd>
+            <intendedname>BISOPROLOL EG 5MG(56 TABL 5mg)</intendedname>
+          </medicinalproduct>
+        </content>
+        <content>
+          <cd SV="2011" S="CD-ATC">C08CA01</cd>
+        </content>
+        <beginmoment>
+          <date>2011-05-01</date>
+          <time>10:00:00</time>
+        </beginmoment>
+        <frequency>
+          <nominator>
+            <quantity>
+              <decimal>5</decimal>
+              <unit>
+                <cd S="CD-TIMEUNIT" SV="2.0">d</cd>
+              </unit>
+            </quantity>
+          </nominator>
+          <denominator>
+            <quantity>
+              <decimal>7</decimal>
+              <unit>
+                <cd S="CD-TIMEUNIT" SV="2.0">d</cd>
+              </unit>
+            </quantity>
+          </denominator>
+        </frequency>
+        <duration>
+          <decimal>3</decimal>
+          <unit>
+            <cd S="CD-TIMEUNIT" SV="2.0">w</cd>
+          </unit>
+        </duration>
+        <posology>
+          <high>0.5</high>
+          <unit>
+            <cd S="CD-ADMINISTRATIONUNIT" SV="1.0">00005</cd>
+          </unit>
+          <takes>
+            <low>1</low>
+            <high>2</high>
+          </takes>
+        </posology>
+        <instructionforpatient L="en">no alcohol please</instructionforpatient>
+        <recorddatetime>2011-05-01T10:12:13</recorddatetime>
+      </item>
+      <item>
+        <id SV="1.0" S="ID-KMEHR">11</id>
+        <id S="LOCAL" SV="1.0" SL="MF-ID">0028</id>
+        <cd SV="1.4" S="CD-ITEM">incapacity</cd>
+        <content>
+          <incapacity>
+            <cd SV="1.0" S="CD-INCAPACITY">work</cd>
+            <incapacityreason>
+              <cd SV="1.0" S="CD-INCAPACITYREASON">sickness</cd>
+            </incapacityreason>
+            <percentage>100</percentage>
+            <outofhomeallowed>true</outofhomeallowed>
+          </incapacity>
+        </content>
+        <text L="nl">verlenging mogelijk</text>
+        <beginmoment>
+          <date>2011-08-06</date>
+        </beginmoment>
+        <endmoment>
+          <date>2011-08-26</date>
+        </endmoment>
+        <recorddatetime>2011-05-01T10:12:14</recorddatetime>
+      </item>
+      <item>
+        <id SV="1.0" S="ID-KMEHR">12</id>
+        <id S="LOCAL" SV="1.0" SL="MF-ID">0029</id>
+        <cd SV="1.4" S="CD-ITEM">parameter</cd>
+        <cd SV="1.0" S="CD-PARAMETER">weight</cd>
+        <content>
+          <decimal>85</decimal>
+          <unit>
+            <cd SV="1.3" S="CD-UNIT">kg</cd>
+          </unit>
+        </content>
+        <beginmoment>
+          <date>2011-03-05</date>
+        </beginmoment>
+        <recorddatetime>2011-05-01T10:12:15</recorddatetime>
+      </item>
+      <item>
+        <id SV="1.0" S="ID-KMEHR">13</id>
+        <id S="LOCAL" SV="1.0" SL="MF-ID">0030</id>
+        <cd SV="1.4" S="CD-ITEM">parameter</cd>
+        <cd SV="1.0" S="CD-PARAMETER">dbp</cd>
+        <content>
+          <decimal>80</decimal>
+          <unit>
+            <cd SV="1.3" S="CD-UNIT">mmhg</cd>
+          </unit>
+        </content>
+        <beginmoment>
+          <date>2011-03-05</date>
+        </beginmoment>
+        <recorddatetime>2011-05-01T10:12:16</recorddatetime>
+      </item>
+      <item>
+        <id SV="1.0" S="ID-KMEHR">14</id>
+        <id S="LOCAL" SV="1.0" SL="MF-ID">0031</id>
+        <cd SV="1.4" S="CD-ITEM">parameter</cd>
+        <cd SV="1.0" S="CD-PARAMETER">sbp</cd>
+        <content>
+          <decimal>120</decimal>
+          <unit>
+            <cd SV="1.3" S="CD-UNIT">mmhg</cd>
+          </unit>
+        </content>
+        <beginmoment>
+          <date>2011-03-05</date>
+        </beginmoment>
+        <recorddatetime>2011-05-01T10:12:17</recorddatetime>
+      </item>
+      <recorddatetime>2011-08-06T10:04:05</recorddatetime>
+    </transaction>
+    <transaction>
+      <id SV="1.0" S="ID-KMEHR">5</id>
+      <id S="LOCAL" SV="1.0" SL="MF-ID">T0005</id>
+      <cd SV="1.4" S="CD-TRANSACTION">contactreport</cd>
+      <date>2012-05-11</date>
+      <time>00:35:47</time>
+      <author>
+        <hcparty>
+          <id S="ID-HCPARTY" SV="1.0">11530231003</id>
+          <id SV="1.0" S="INSS">49112002395</id>
+          <cd S="CD-HCPARTY" SV="1.2">persphysician</cd>
+          <firstname>GP</firstname>
+          <familyname>ForTestingPurpose</familyname>
+        </hcparty>
+      </author>
+      <iscomplete>true</iscomplete>
+      <isvalidated>true</isvalidated>
+      <item>
+        <id SV="1.0" S="ID-KMEHR">1</id>
+        <cd SV="1.4" S="CD-ITEM">encounterdatetime</cd>
+        <content>
+          <date>2012-05-11</date>
+          <time>09:00:00</time>
+        </content>
+      </item>
+      <item>
+        <id SV="1.0" S="ID-KMEHR">2</id>
+        <cd SV="1.4" S="CD-ITEM">encounterlocation</cd>
+        <content>
+          <text L="en">practice</text>
+        </content>
+      </item>
+      <item>
+        <id SV="1.0" S="ID-KMEHR">3</id>
+        <cd SV="1.4" S="CD-ITEM">encountertype</cd>
+        <content>
+          <cd SV="1.0" S="CD-ENCOUNTER">consultation</cd>
+        </content>
+      </item>
+      <item>
+        <id SV="1.0" S="ID-KMEHR">4</id>
+        <id S="LOCAL" SV="1.0" SL="MF-ID">0032</id>
+        <cd SV="1.4" S="CD-ITEM">incapacity</cd>
+        <content>
+          <incapacity>
+            <cd SV="1.0" S="CD-INCAPACITY">work</cd>
+            <incapacityreason>
+              <cd SV="1.0" S="CD-INCAPACITYREASON">accident</cd>
+            </incapacityreason>
+            <percentage>100</percentage>
+            <outofhomeallowed>true</outofhomeallowed>
+          </incapacity>
+        </content>
+        <text L="nl">verlenging</text>
+        <beginmoment>
+          <date>2012-05-11</date>
+        </beginmoment>
+        <endmoment>
+          <date>2012-05-31</date>
+        </endmoment>
+        <recorddatetime>2012-05-11T13:12:11</recorddatetime>
+      </item>
+      <item>
+        <id SV="1.0" S="ID-KMEHR">5</id>
+        <id S="LOCAL" SV="1.0" SL="MF-ID">0033</id>
+        <cd SV="1.4" S="CD-ITEM">careplansubscription</cd>
+        <content>
+          <cd SV="1.1" S="CD-CAREPATH">001</cd>
+        </content>
+        <beginmoment>
+          <date>2011-08-11</date>
+        </beginmoment>
+        <lifecycle>
+          <cd S="CD-LIFECYCLE" SV="1.2">active</cd>
+        </lifecycle>
+        <isrelevant>true</isrelevant>
+      </item>
+      <item>
+        <id S="ID-KMEHR" SV="1.0">6</id>
+        <id S="LOCAL" SV="1.0" SL="MF-ID">0033</id>
+        <cd S="CD-ITEM" SV="1.4">clinical</cd>
+        <content>
+          <text L="EN">glycaemia</text>
+        </content>
+        <beginmoment>
+          <date>2012-06-12</date>
+        </beginmoment>
+        <lifecycle>
+          <cd S="CD-LIFECYCLE" SV="1.2">planned</cd>
+        </lifecycle>
+        <recorddatetime>2012-05-11T13:12:11</recorddatetime>
+      </item>
+     <recorddatetime>2012-05-12T13:12:11</recorddatetime>
+    </transaction>
+    <transaction>
+      <id SV="1.0" S="ID-KMEHR">6</id>
+      <id S="LOCAL" SV="1.0" SL="MF-ID">T0006</id>
+      <cd SV="1.4" S="CD-TRANSACTION">labresult</cd>
+      <date>2012-05-08</date>
+      <time>15:57:00</time>
+      <author>
+        <hcparty>
+          <id SV="1.0" S="ID-HCPARTY">85260822383</id>
+          <cd SV="1.2" S="CD-HCPARTY">orglaboratory</cd>
+          <name>My Usual Laboratory</name>
+        </hcparty>
+      </author>
+      <iscomplete>true</iscomplete>
+      <isvalidated>true</isvalidated>
+      <lnk TYPE="multimedia" MEDIATYPE="application/pdf">JVBERi0xLjQKJcfsj6IKNSAwIG9iago8PC9MZW5ndGggNiAwIFIvRmlsdGVyIC9GbGF0ZURlY29k
+ZT4+CnN0cmVhbQp4nHVSTU/DMAy951fkRoKoifPhJNcJhIS4MOU2cZgGG5MoMBhI/HvcljaVgEaN
+7CTv+eXFB2kArTTdGINNK4y84n8nDiKB675+Yx5vWrko4nwZJSJQzEmWrTCQc/Yu9CdQpggkow08
+l1as1IW24E0IWT1ohEzOBrWeojftwXgbopLagU0WrVrqBgFzsJEhDddHMhMmJXWvGwcRA6WRkhcH
+Ikaps54IEzHlXbkW6MB7WW4E5ydd5myXldOVKgzyydusHgdOcqj22jDAOu/Ue6eEHOXE2Ib4ojH9
+uz/Kr0KHNfRZvVbJHzWsmus9nnSTITlmUl8aCRKXGosnLrmdMIMOZCq1meDHurivTJ+aIJC3flao
+imM/2ZWcA6mXKm7gDOhY8Yhuu20bXaYZ0XPFzKpDT2/+foTO+8X8lcd2mBl6rDZX72u7jJ1BUe0m
+n9Z/tMOsW37YI+GvJull1emyiFse3/O9pQVlbmRzdHJlYW0KZW5kb2JqCjYgMCBvYmoKMzU3CmVu
+ZG9iago0IDAgb2JqCjw8L1R5cGUvUGFnZS9NZWRpYUJveCBbMCAwIDU5NSA4NDJdCi9Sb3RhdGUg
+MC9QYXJlbnQgMyAwIFIKL1Jlc291cmNlczw8L1Byb2NTZXRbL1BERiAvVGV4dF0KL0ZvbnQgOCAw
+IFIKPj4KL0NvbnRlbnRzIDUgMCBSCj4+CmVuZG9iagozIDAgb2JqCjw8IC9UeXBlIC9QYWdlcyAv
+S2lkcyBbCjQgMCBSCl0gL0NvdW50IDEKPj4KZW5kb2JqCjEgMCBvYmoKPDwvVHlwZSAvQ2F0YWxv
+ZyAvUGFnZXMgMyAwIFIKL01ldGFkYXRhIDkgMCBSCj4+CmVuZG9iago4IDAgb2JqCjw8L1I3Cjcg
+MCBSPj4KZW5kb2JqCjcgMCBvYmoKPDwvQmFzZUZvbnQvVGltZXMtUm9tYW4vVHlwZS9Gb250Ci9T
+dWJ0eXBlL1R5cGUxPj4KZW5kb2JqCjkgMCBvYmoKPDwvVHlwZS9NZXRhZGF0YQovU3VidHlwZS9Y
+TUwvTGVuZ3RoIDE3MDI+PnN0cmVhbQo8P3hwYWNrZXQgYmVnaW49J++7vycgaWQ9J1c1TTBNcENl
+aGlIenJlU3pOVGN6a2M5ZCc/Pgo8P2Fkb2JlLXhhcC1maWx0ZXJzIGVzYz0iQ1JMRiI/Pgo8eDp4
+bXBtZXRhIHhtbG5zOng9J2Fkb2JlOm5zOm1ldGEvJyB4OnhtcHRrPSdYTVAgdG9vbGtpdCAyLjku
+MS0xMywgZnJhbWV3b3JrIDEuNic+CjxyZGY6UkRGIHhtbG5zOnJkZj0naHR0cDovL3d3dy53My5v
+cmcvMTk5OS8wMi8yMi1yZGYtc3ludGF4LW5zIycgeG1sbnM6aVg9J2h0dHA6Ly9ucy5hZG9iZS5j
+b20vaVgvMS4wLyc+CjxyZGY6RGVzY3JpcHRpb24gcmRmOmFib3V0PSdmNzJlOWUyNC1hOTM5LTEx
+ZGYtMDAwMC1kMWU4NTRmYTBhNDUnIHhtbG5zOnBkZj0naHR0cDovL25zLmFkb2JlLmNvbS9wZGYv
+MS4zLyc+PHBkZjpQcm9kdWNlcj5HUEwgR2hvc3RzY3JpcHQgOC43MDwvcGRmOlByb2R1Y2VyPgo8
+cGRmOktleXdvcmRzPigpPC9wZGY6S2V5d29yZHM+CjwvcmRmOkRlc2NyaXB0aW9uPgo8cmRmOkRl
+c2NyaXB0aW9uIHJkZjphYm91dD0nZjcyZTllMjQtYTkzOS0xMWRmLTAwMDAtZDFlODU0ZmEwYTQ1
+JyB4bWxuczp4bXA9J2h0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC8nPjx4bXA6TW9kaWZ5RGF0
+ZT4yMDEwLTA4LTEzVDE1OjI2OjMyKzAyOjAwPC94bXA6TW9kaWZ5RGF0ZT4KPHhtcDpDcmVhdGVE
+YXRlPjIwMTAtMDgtMTNUMTU6MjY6MzIrMDI6MDA8L3htcDpDcmVhdGVEYXRlPgo8eG1wOkNyZWF0
+b3JUb29sPlwzNzZcMzc3XDAwMFBcMDAwRFwwMDBGXDAwMENcMDAwclwwMDBlXDAwMGFcMDAwdFww
+MDBvXDAwMHJcMDAwIFwwMDBWXDAwMGVcMDAwclwwMDBzXDAwMGlcMDAwb1wwMDBuXDAwMCBcMDAw
+MFwwMDAuXDAwMDlcMDAwLlwwMDA5PC94bXA6Q3JlYXRvclRvb2w+PC9yZGY6RGVzY3JpcHRpb24+
+CjxyZGY6RGVzY3JpcHRpb24gcmRmOmFib3V0PSdmNzJlOWUyNC1hOTM5LTExZGYtMDAwMC1kMWU4
+NTRmYTBhNDUnIHhtbG5zOnhhcE1NPSdodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvbW0vJyB4
+YXBNTTpEb2N1bWVudElEPSdmNzJlOWUyNC1hOTM5LTExZGYtMDAwMC1kMWU4NTRmYTBhNDUnLz4K
+PHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9J2Y3MmU5ZTI0LWE5MzktMTFkZi0wMDAwLWQxZTg1
+NGZhMGE0NScgeG1sbnM6ZGM9J2h0dHA6Ly9wdXJsLm9yZy9kYy9lbGVtZW50cy8xLjEvJyBkYzpm
+b3JtYXQ9J2FwcGxpY2F0aW9uL3BkZic+PGRjOnRpdGxlPjxyZGY6QWx0PjxyZGY6bGkgeG1sOmxh
+bmc9J3gtZGVmYXVsdCc+XDM3NlwzNzdcMDAwbFwwMDBhXDAwMGJcMDAwclwwMDBlXDAwMHNcMDAw
+dVwwMDBsXDAwMHQ8L3JkZjpsaT48L3JkZjpBbHQ+PC9kYzp0aXRsZT48ZGM6Y3JlYXRvcj48cmRm
+OlNlcT48cmRmOmxpPlwzNzZcMzc3XDAwMEVcMDAwSFwwMDAwXDAwMDVcMDAwNjwvcmRmOmxpPjwv
+cmRmOlNlcT48L2RjOmNyZWF0b3I+PGRjOmRlc2NyaXB0aW9uPjxyZGY6U2VxPjxyZGY6bGk+KCk8
+L3JkZjpsaT48L3JkZjpTZXE+PC9kYzpkZXNjcmlwdGlvbj48L3JkZjpEZXNjcmlwdGlvbj4KPC9y
+ZGY6UkRGPgo8L3g6eG1wbWV0YT4KICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAg
+ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgCiAgICAgICAgICAgICAgICAgICAg
+ICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIAo8P3hw
+YWNrZXQgZW5kPSd3Jz8+CmVuZHN0cmVhbQplbmRvYmoKMiAwIG9iago8PC9Qcm9kdWNlcihHUEwg
+R2hvc3RzY3JpcHQgOC43MCkKL0NyZWF0aW9uRGF0ZShEOjIwMTAwODEzMTUyNjMyKzAyJzAwJykK
+L01vZERhdGUoRDoyMDEwMDgxMzE1MjYzMiswMicwMCcpCi9UaXRsZShcMzc2XDM3N1wwMDBsXDAw
+MGFcMDAwYlwwMDByXDAwMGVcMDAwc1wwMDB1XDAwMGxcMDAwdCkKL0NyZWF0b3IoXDM3NlwzNzdc
+MDAwUFwwMDBEXDAwMEZcMDAwQ1wwMDByXDAwMGVcMDAwYVwwMDB0XDAwMG9cMDAwclwwMDAgXDAw
+MFZcMDAwZVwwMDByXDAwMHNcMDAwaVwwMDBvXDAwMG5cMDAwIFwwMDAwXDAwMC5cMDAwOVwwMDAu
+XDAwMDkpCi9BdXRob3IoXDM3NlwzNzdcMDAwRVwwMDBIXDAwMDBcMDAwNVwwMDA2KQovS2V5d29y
+ZHMoKQovU3ViamVjdCgpPj5lbmRvYmoKeHJlZgowIDEwCjAwMDAwMDAwMDAgNjU1MzUgZiAKMDAw
+MDAwMDY2MSAwMDAwMCBuIAowMDAwMDAyNTk4IDAwMDAwIG4gCjAwMDAwMDA2MDIgMDAwMDAgbiAK
+MDAwMDAwMDQ2MSAwMDAwMCBuIAowMDAwMDAwMDE1IDAwMDAwIG4gCjAwMDAwMDA0NDIgMDAwMDAg
+biAKMDAwMDAwMDc1NCAwMDAwMCBuIAowMDAwMDAwNzI1IDAwMDAwIG4gCjAwMDAwMDA4MjAgMDAw
+MDAgbiAKdHJhaWxlcgo8PCAvU2l6ZSAxMCAvUm9vdCAxIDAgUiAvSW5mbyAyIDAgUgovSUQgWzwz
+NzQyMkY0OTE5QTUxMjMxM0U0NzVGQkNCNTc2NkQwND48Mzc0MjJGNDkxOUE1MTIzMTNFNDc1RkJD
+QjU3NjZEMDQ+XQo+PgpzdGFydHhyZWYKMjk4OAolJUVPRgo=</lnk>
+      <recorddatetime>2011-05-09T14:00:00</recorddatetime>
+    </transaction>
+    <transaction>
+      <id S="ID-KMEHR" SV="1.0">7</id>
+      <id S="LOCAL" SV="1.0" SL="MF-ID">T0008</id>
+      <cd S="CD-TRANSACTION" SV="1.4">pharmaceuticalprescription</cd>
+      <date>2011-05-01</date>
+      <time>10:00:00</time>
+      <author>
+        <hcparty>
+          <id S="ID-HCPARTY" SV="1.0">11530231003</id>
+          <id SV="1.0" S="INSS">49112002395</id>
+          <cd S="CD-HCPARTY" SV="1.2">persphysician</cd>
+          <firstname>GP</firstname>
+          <familyname>ForTestingPurpose</familyname>
+        </hcparty>
+      </author>
+      <iscomplete>true</iscomplete>
+      <isvalidated>true</isvalidated>
+      <item>
+        <id SV="1.0" S="ID-KMEHR">1</id>
+        <id S="LOCAL" SV="1.0" SL="MF-ID">0034</id>
+        <cd SV="1.4" S="CD-ITEM">medication</cd>
+        <content>
+          <medicinalproduct>
+            <intendedcd S="CD-DRUG-CNK" SV="2010-08-01">0895540</intendedcd>
+            <intendedname>MEDROL  32 (20 tabletten 32 mg)</intendedname>
+          </medicinalproduct>
+        </content>
+        <content>
+          <cd SV="2011" S="CD-ATC">H02AB04</cd>
+        </content>
+        <beginmoment>
+          <date>2011-05-01</date>
+          <time>10:00:00</time>
+        </beginmoment>
+        <lifecycle>
+          <cd S="CD-LIFECYCLE" SV="1.2">prescribed</cd>
+        </lifecycle>
+        <quantity>
+          <decimal>2</decimal>
+          <unit>
+            <cd SV="1.3" S="CD-UNIT">pkg</cd>
+          </unit>
+        </quantity>
+        <frequency>
+          <periodicity>
+            <cd S="CD-PERIODICITY" SV="1.0">D</cd>
+          </periodicity>
+        </frequency>
+        <posology>
+          <high>0.5</high>
+          <unit>
+            <cd S="CD-ADMINISTRATIONUNIT" SV="1.0">00005</cd>
+          </unit>
+          <takes>
+            <high>2</high>
+          </takes>
+        </posology>
+        <deliverydate>2010-05-15</deliverydate>
+        <renewal>
+          <decimal>3</decimal>
+          <duration>
+            <decimal>2</decimal>
+            <unit>
+              <cd SV="2.0" S="CD-TIMEUNIT">w</cd>
+            </unit>
+          </duration>
+        </renewal>
+        <instructionforoverdosing L="FR">posologie confirmée</instructionforoverdosing>
+        <instructionforpatient L="NL">geen alcohol gebruiken zolang je onder behandeling bent</instructionforpatient>
+        <recorddatetime>2011-05-01T10:12:13</recorddatetime>
+      </item>
+      <item>
+        <id SV="1.0" S="ID-KMEHR">2</id>
+        <id S="LOCAL" SV="1.0" SL="MF-ID">0035</id>
+        <cd SV="1.4" S="CD-ITEM">medication</cd>
+        <content>
+          <medicinalproduct>
+            <intendedcd S="CD-DRUG-CNK" SV="2010-08-01">1517200</intendedcd>
+            <intendedname>METFORMAX (120 TABL 850mg)</intendedname>
+          </medicinalproduct>
+        </content>
+        <content>
+          <cd SV="2011" S="CD-ATC">A10BA02</cd>
+        </content>
+        <beginmoment>
+          <date>2011-05-01</date>
+          <time>10:00:00</time>
+        </beginmoment>
+        <quantity>
+          <decimal>1</decimal>
+          <unit>
+            <cd SV="1.3" S="CD-UNIT">pkg</cd>
+          </unit>
+        </quantity>
+        <recorddatetime>2011-05-01T10:12:13</recorddatetime>
+      </item>
+      <item>
+        <id SV="1.0" S="ID-KMEHR">3</id>
+        <id S="LOCAL" SV="1.0" SL="MF-ID">0036</id>
+        <cd SV="1.4" S="CD-ITEM">medication</cd>
+        <content>
+          <medicinalproduct>
+            <intendedcd S="CD-DRUG-CNK" SV="2010-08-01">2408771</intendedcd>
+            <intendedname>JANUVIA (98 TABL 100mg)</intendedname>
+          </medicinalproduct>
+        </content>
+        <content>
+          <cd SV="2011" S="CD-ATC">A10BH01</cd>
+        </content>
+        <beginmoment>
+          <date>2011-05-01</date>
+          <time>10:00:00</time>
+        </beginmoment>
+        <quantity>
+          <decimal>1</decimal>
+          <unit>
+            <cd SV="1.3" S="CD-UNIT">pkg</cd>
+          </unit>
+        </quantity>
+        <recorddatetime>2011-05-01T10:12:13</recorddatetime>
+      </item>
+      <item>
+        <id SV="1.0" S="ID-KMEHR">4</id>
+        <id S="LOCAL" SV="1.0" SL="MF-ID">M0089</id>
+        <cd SV="1.4" S="CD-ITEM">medication</cd>
+        <content>
+          <medicinalproduct>
+            <intendedcd S="CD-DRUG-CNK" SV="2010-08-01">1720598</intendedcd>
+            <intendedname>BISOPROLOL EG 5MG(56 TABL 5mg)</intendedname>
+          </medicinalproduct>
+        </content>
+        <content>
+          <cd SV="2011" S="CD-ATC">C08CA01</cd>
+        </content>
+        <beginmoment>
+          <date>2011-05-01</date>
+          <time>10:00:00</time>
+        </beginmoment>
+        <quantity>
+          <decimal>3</decimal>
+          <unit>
+            <cd SV="1.3" S="CD-UNIT">pkg</cd>
+          </unit>
+        </quantity>
+        <frequency>
+          <nominator>
+            <quantity>
+              <decimal>5</decimal>
+              <unit>
+                <cd S="CD-TIMEUNIT" SV="2.0">d</cd>
+              </unit>
+            </quantity>
+          </nominator>
+          <denominator>
+            <quantity>
+              <decimal>7</decimal>
+              <unit>
+                <cd S="CD-TIMEUNIT" SV="2.0">d</cd>
+              </unit>
+            </quantity>
+          </denominator>
+        </frequency>
+        <duration>
+          <decimal>3</decimal>
+          <unit>
+            <cd S="CD-TIMEUNIT" SV="2.0">w</cd>
+          </unit>
+        </duration>
+        <posology>
+          <high>0.5</high>
+          <unit>
+            <cd S="CD-ADMINISTRATIONUNIT" SV="1.0">00005</cd>
+          </unit>
+          <takes>
+            <low>1</low>
+            <high>2</high>
+          </takes>
+        </posology>
+        <instructionforpatient L="en">no alcohol please</instructionforpatient>
+        <recorddatetime>2011-05-01T10:12:13</recorddatetime>
+	  <lnk TYPE="isachildof" URL="//transaction[id[@SL=&quot;MF-ID&quot; and .=&quot;T0002&quot;]]"/>
+	  </item>
+	  <recorddatetime>2011-05-01T11:12:13</recorddatetime>
+    </transaction>
+  </folder>
+</kmehrmessage>
+

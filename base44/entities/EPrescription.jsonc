@@ -4,7 +4,14 @@
   "properties": {
     "patient_id": {
       "type": "string",
-      "description": "ID du patient"
+      "description": "ID du patient",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     },
     "patient_name": {
       "type": "string",
@@ -16,15 +23,15 @@
     },
     "medecin_email": {
       "type": "string",
-      "description": "Email du m\u00e9decin prescripteur"
+      "description": "Email du médecin prescripteur"
     },
     "medecin_nom": {
       "type": "string",
-      "description": "Nom du m\u00e9decin"
+      "description": "Nom du médecin"
     },
     "medecin_inami": {
       "type": "string",
-      "description": "Num\u00e9ro INAMI du m\u00e9decin"
+      "description": "Numéro INAMI du médecin"
     },
     "date_prescription": {
       "type": "string",
@@ -34,12 +41,12 @@
     "date_validite_debut": {
       "type": "string",
       "format": "date",
-      "description": "Date de d\u00e9but de validit\u00e9"
+      "description": "Date de début de validité"
     },
     "date_validite_fin": {
       "type": "string",
       "format": "date",
-      "description": "Date de fin de validit\u00e9"
+      "description": "Date de fin de validité"
     },
     "medicaments": {
       "type": "array",
@@ -78,7 +85,7 @@
           }
         }
       },
-      "description": "Liste des m\u00e9dicaments prescrits"
+      "description": "Liste des médicaments prescrits"
     },
     "statut": {
       "type": "string",
@@ -104,7 +111,7 @@
     "signature_date": {
       "type": "string",
       "format": "date-time",
-      "description": "Date de signature \u00e9lectronique"
+      "description": "Date de signature électronique"
     },
     "signature_hash": {
       "type": "string",
@@ -117,7 +124,7 @@
     },
     "pharmacie_destinataire": {
       "type": "string",
-      "description": "Pharmacie destinataire si sp\u00e9cifi\u00e9e"
+      "description": "Pharmacie destinataire si spécifiée"
     },
     "notes_pharmacien": {
       "type": "string",
@@ -149,7 +156,18 @@
     },
     "dossier_medecin": {
       "type": "string",
-      "description": "Compte qui tient le dossier du patient, recopi\u00e9 pour la r\u00e8gle de lecture"
+      "description": "Compte qui tient le dossier du patient, recopié pour la règle de lecture"
+    },
+    "cabinet_id": {
+      "type": "string",
+      "description": "Cabinet qui partage la fiche, ou identifiant du médecin qui travaille seul. Vide : le patient refuse le partage.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     }
   },
   "required": [
@@ -174,6 +192,19 @@
             },
             {
               "data.medecin_email": "{{user.email}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
             }
           ]
         }
@@ -188,31 +219,151 @@
           "created_by": "{{user.email}}"
         },
         {
-          "data.medecin_email": "{{user.email}}"
+          "$and": [
+            {
+              "data.medecin_email": "{{user.email}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
-          "data.dossier_medecin": "{{user.email}}"
+          "$and": [
+            {
+              "data.dossier_medecin": "{{user.email}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
           "user_condition": {
             "role": "admin"
           }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.cabinet_membre": "oui"
+              }
+            },
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "role": "editor"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                }
+              ]
+            },
+            {
+              "data.cabinet_id": "{{user.data.cabinet_id}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            },
+            {
+              "data.cabinet_id": "{{user.id}}"
+            }
+          ]
         }
       ]
     },
     "update": {
       "$or": [
         {
-          "created_by_id": "{{user.id}}"
+          "$and": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
-          "created_by": "{{user.email}}"
+          "$and": [
+            {
+              "created_by": "{{user.email}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
-          "data.medecin_email": "{{user.email}}"
-        },
-        {
-          "data.dossier_medecin": "{{user.email}}"
+          "$and": [
+            {
+              "data.medecin_email": "{{user.email}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
           "user_condition": {

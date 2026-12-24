@@ -13,15 +13,17 @@ const MOMENTS = [
     points: [
       ['Agenda du cabinet', 'La semaine ou le jour, avec les congés et les indisponibilités de chaque médecin. Un rendez-vous se déplace en le glissant.'],
       ['Carte eID', 'Sur un ordinateur Windows, insérer la carte ouvre le dossier, sans code PIN. Les doublons sont signalés.'],
-      ['Secrétariat', 'Un accès à part pour encoder les rendez-vous et suivre le stock, sans le contenu des consultations.'],
+      ['Reprise d\'un autre logiciel', 'Les fichiers KMEHR (SMF, PMF, SumEHR) et les tableaux CSV sont lus et comparés aux dossiers existants. Vous voyez ce qui sera repris avant d\'enregistrer. Pas encore essayé avec les exports réels des autres logiciels.'],
+      ['Secrétariat', 'Un accès à part pour encoder les rendez-vous et suivre le stock. Il voit le motif des rendez-vous, pas le dossier médical.'],
     ],
   },
   {
     titre: 'Pendant la consultation',
     points: [
-      ['Dossier du patient', 'Allergies en rouge sous le nom, antécédents, traitement en cours et dernières consultations.'],
+      ['Dossier du patient', 'Allergies en rouge sous le nom, antécédents, traitement en cours, derniers résultats de laboratoire et consultations. Partagé entre les médecins du cabinet.'],
       ['Consultation sur un écran', 'Tout se note au même endroit et s\'enregistre à tout moment. La saisie en cours est gardée si la connexion tombe.'],
-      ['Ordonnances et certificats', 'Rédigés avec vos modèles, puis imprimés. Le papier signé fait foi.'],
+      ['Ordonnances et certificats', 'Rédigés avec vos modèles, puis imprimés. Le papier signé fait foi. Les interactions connues avec le traitement en cours et les allergies notées sont signalées ; un médicament non reconnu est indiqué comme non vérifié.'],
+      ['Laboratoire', 'Les résultats s\'encodent à la main, avec la courbe de chaque analyse. Leur réception automatique n\'est pas encore reliée.'],
       ['Vaccins et documents', 'Suivi des doses et classement des documents reçus.'],
     ],
   },
@@ -30,7 +32,9 @@ const MOMENTS = [
     image: facturation, telephone: facturationTel, alt: 'Écran de facturation de FluxMed, factures fictives',
     points: [
       ['Demandes de médicaments', 'Une liste courte à traiter. Vous acceptez ou vous refusez, dans une seule fenêtre.'],
-      ['Factures', 'L\'attestation se prépare pendant la consultation. Il reste à noter qui a payé. L\'export pour le comptable est sans donnée de santé par défaut.'],
+      ['Factures', 'L\'attestation se prépare pendant la consultation. La part du patient tient compte du tarif BIM et du dossier médical global. Il reste à noter qui a payé. L\'export pour le comptable est sans donnée de santé par défaut.'],
+      ['Refus de la mutuelle', 'Entrez le code reçu : FluxMed explique la raison du refus et ce qu\'il faut corriger. La liste officielle des codes de l\'INAMI est comprise.'],
+      ['Patients à rappeler', 'Une liste, pour vos patients ou pour tout le cabinet : contrôles prévus, vaccins à compléter et dépistages des cancers.'],
       ['Garde et stock', 'Les services de garde, les produits du cabinet et ce qui va manquer.'],
     ],
   },

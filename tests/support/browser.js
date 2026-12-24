@@ -1,0 +1,72 @@
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright-core';
+import data from '../e2e/data.js';
+import { startServer } from '../e2e/server.js';
+
+const DIST = fileURLToPath(new URL('../../node_modules/.cache/fluxmed-e2e/', import.meta.url));
+export const SIZES = {
+  computer: { viewport: { width: 1366, height: 768 } },
+  tablet: { viewport: { width: 1180, height: 820 }, hasTouch: true, isMobile: true },
+  phone: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true },
+};
+const PLATFORM = 'https://base44.app';
+/** Bruits du navigateur sans rapport avec l'application. */
+const NOISE = /favicon|net::ERR_|Failed to load resource|websocket|TransportError/i;
+
+/** Edge ou Chrome déjà installé ; `BROWSER_PATH` pour en choisir un autre. */
+async function launch() {
+  const options = { args: ['--disable-gpu'] };
+  if (process.env.BROWSER_PATH) return chromium.launch({ ...options, executablePath: process.env.BROWSER_PATH });
+  return chromium.launch({ ...options, channel: 'chrome' }).catch(() => chromium.launch({ ...options, channel: 'msedge' }));
+}
+
+/**
+ * Démarre le faux Base44 et un navigateur pour un fichier d'essais.
+ *
+ * @param {import('node:test').TestContext} t
+ * @returns {Promise<{ server: object, open: (person: string | null, path: string, options?: object) => Promise<import('playwright-core').Page>, problems: string[] }>}
+ *   `problems` reçoit les erreurs JavaScript, les refus d'accès et les écritures non conformes
+ */
+export async function startApp(t, { changes = {}, faults } = {}) {
+  if (!fs.existsSync(`${DIST}index.html`)) throw new Error('Application non compilée : lancez « npm run test:e2e ».');
+  globalThis.fetch = () => Promise.reject(new Error('réseau coupé pendant les essais'));
+  const problems = [];
+  const server = await startServer({ dist: DIST, data: { ...data, ...changes }, faults });
+  const browser = await launch();
+  t.after(async () => { await browser.close(); await server.stop(); });
+
+  const open = async (person, path, { size = 'computer' } = {}) => {
+    const context = await browser.newContext({ ...SIZES[size], locale: 'fr-BE', timezoneId: 'Europe/Brussels' });
+    // Une session ouverte la veille se ferme : celle-ci vient de commencer.
+    await context.addInitScript(() => { try { sessionStorage.setItem('fluxmed_connexion', String(Date.now())); } catch { /* page vide */ } });
+    // Rien ne sort de l'ordinateur pendant un essai ; l'adresse de Base44 mène au faux serveur.
+    await context.route((url) => url.origin !== server.url, async (route) => {
+      const address = route.request().url();
+      if (!address.startsWith(PLATFORM)) return route.abort();
+      return route.fulfill({ response: await route.fetch({ url: address.replace(PLATFORM, server.url) }) });
+    });
+    const page = await context.newPage();
+    page.setDefaultTimeout(8000);
+    page.on('pageerror', (error) => problems.push(`${path} : ${error.message}`));
+    page.on('console', (message) => {
+      if (message.type() === 'error' && !NOISE.test(message.text())) problems.push(`${path} : ${message.text().slice(0, 300)}`);
+    });
+    const query = new URLSearchParams({ app_id: 'test', server_url: server.url, ...(person && { access_token: person }) });
+    await page.goto(`${server.url}/${path}${path.includes('?') ? '&' : '?'}${query}`);
+    return page;
+  };
+  const serverProblems = () => server.events.filter(([kind]) => ['ERR', 'WARN', 'REFUS'].includes(kind)).map((event) => event.join(' '));
+  return { server, open, problems, serverProblems };
+}
+
+/** Attend une condition côté serveur, par exemple une fiche enregistrée. */
+export async function eventually(check, message, timeout = 8000) {
+  const end = Date.now() + timeout;
+  for (;;) {
+    const result = await check();
+    if (result) return result;
+    if (Date.now() > end) throw new Error(`Délai dépassé : ${message}`);
+    await new Promise((done) => { setTimeout(done, 100); });
+  }
+}

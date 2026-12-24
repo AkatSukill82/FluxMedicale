@@ -38,7 +38,7 @@ export default function QuickBilling({ patient, isOpen, onClose }) {
   const [attempt] = useState(() => ({ ref: crypto.randomUUID(), invoiceNumber: generateInvoiceNumber(), records: {} }));
   const [isReady, setIsReady] = useState(false);
 
-  const usual = useUsualBilling(user);
+  const usual = useUsualBilling(user, patient);
   useEffect(() => {
     if (!user || isReady) return;
     if (!user.prestations_habituelles?.length) setIsReady(true);

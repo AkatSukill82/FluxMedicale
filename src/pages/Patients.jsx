@@ -51,6 +51,8 @@ import QuickPrescription from '../components/prescriptions/QuickPrescription';
 import QuickVaccination from '../components/vaccinations/QuickVaccination';
 import SumehrEditor from '../components/sumehr/SumehrEditor';
 import EIDReaderButton from '../components/patients/EIDReaderButton';
+import RecallList from '../components/recalls/RecallList';
+import { useRecalls } from '../components/recalls/useRecalls';
 import MedicalDocumentGenerator from '../components/documents/MedicalDocumentGenerator';
 import NewPatientDialog from '../components/patients/NewPatientDialog';
 import LabResultsManager from '@/components/lab/LabResultsManager';
@@ -118,6 +120,7 @@ export default function Patients() {
   const patientId = urlParams.get('patient');
   const requestedTab = urlParams.get('tab');
   // Lien de l'agenda : ouvrir le dossier et commencer aussitôt la consultation.
+  const showRecalls = urlParams.get('vue') === 'rappels';
   const startConsultation = urlParams.get('action') === 'consultation';
   
   const [currentUser, setCurrentUser] = React.useState(null);
@@ -166,6 +169,7 @@ export default function Patients() {
   const canEditMedical = permissions.hasPermission(PERMISSIONS.EDIT_MEDICAL_DATA);
   const canConsult = permissions.hasPermission(PERMISSIONS.CREATE_CONSULTATIONS);
   const canCreatePatient = permissions.hasPermission(PERMISSIONS.CREATE_PATIENTS);
+  const canSeeMedical = permissions.hasPermission(PERMISSIONS.VIEW_MEDICAL_DATA);
 
   const { data: patient, isLoading } = useOfflinePatient(patientId);
 
@@ -182,12 +186,12 @@ export default function Patients() {
     navigate(createPageUrl(`Patients?patient=${openedId}`), { replace: true });
   }, [startConsultation, canConsult, openedId, navigate]);
 
-  const safetyData = usePatientSafetyData(patient);
+  const safetyData = usePatientSafetyData(canSeeMedical ? patient : null);
   const allergyInfo = describeAllergies({ ...safetyData, freeText: patient?.allergies });
   const { data: allergyRecords, isLoading: isLoadingAllergies } = useQuery({
     queryKey: ['allergy-records'],
     queryFn: loadAllergyRecords,
-    enabled: !patientId,
+    enabled: !patientId && canSeeMedical,
   });
 
   const noAllergyMutation = useMutation({
@@ -278,13 +282,15 @@ export default function Patients() {
     });
   }, [allPatients, search]);
 
+  const recalls = useRecalls({ enabled: !patientId && canSeeMedical });
+
   if (!patientId) {
     return (
       <div className="mx-auto max-w-7xl space-y-5 px-4 pb-6 pt-2 lg:px-8">
         <OfflineBanner />
         <PageHeader
-          title={t('patient.allPatients')}
-          description={isLoadingList || isListError ? undefined
+          title={showRecalls ? 'Patients à rappeler' : t('patient.allPatients')}
+          description={showRecalls || isLoadingList || isListError ? undefined
             : `${visiblePatients.length}${mayHaveMore ? '+' : ''} dossier${visiblePatients.length > 1 ? 's' : ''}${search.trim() ? ' pour cette recherche' : ''}`}
         >
           {canCreatePatient && (
@@ -297,6 +303,21 @@ export default function Patients() {
           )}
         </PageHeader>
 
+        {canSeeMedical && (
+          <nav aria-label="Liste affichée" className="flex w-fit rounded-full bg-secondary p-1">
+            {[['Patients', 'Tous les patients', false], ['Patients?vue=rappels', 'À rappeler', true]].map(([path, label, isRecalls]) => (
+              <Link
+                key={path} to={createPageUrl(path)} aria-current={showRecalls === isRecalls ? 'page' : undefined}
+                className={cn('flex min-h-9 items-center gap-2 rounded-full px-4 font-medium text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:min-h-11', showRecalls === isRecalls && 'bg-card text-foreground shadow-md')}
+              >
+                {label}
+                {isRecalls && recalls.followUps.length > 0 && <span className="tabular rounded-full bg-blush px-2 text-sm text-foreground">{recalls.followUps.length}</span>}
+              </Link>
+            ))}
+          </nav>
+        )}
+
+        {showRecalls && canSeeMedical ? <RecallList recalls={recalls} /> : <>
         <div className="relative max-w-xl">
           <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-primary" />
           <Input
@@ -335,7 +356,7 @@ export default function Patients() {
                     <TableHead className="hidden sm:table-cell">Sexe</TableHead>
                     <TableHead className="hidden md:table-cell">NISS</TableHead>
                     <TableHead className="hidden lg:table-cell">Localité</TableHead>
-                    <TableHead className="pr-5">Allergies</TableHead>
+                    {canSeeMedical ? <TableHead className="pr-5">Allergies</TableHead> : <TableHead className="pr-5">Téléphone</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -364,7 +385,9 @@ export default function Patients() {
                         <TableCell className="hidden whitespace-nowrap text-muted-foreground md:table-cell">{niss && nissValidator.format(niss, true)}</TableCell>
                         <TableCell className="hidden lg:table-cell">{p.address?.[0]?.city}</TableCell>
                         <TableCell className="max-w-[16rem] break-words pr-5">
-                          <AllergyCell patient={p} records={allergyRecords} isLoading={isLoadingAllergies} />
+                          {canSeeMedical
+                            ? <AllergyCell patient={p} records={allergyRecords} isLoading={isLoadingAllergies} />
+                            : p.telecom?.find((c) => c.system === 'phone')?.value}
                         </TableCell>
                       </TableRow>
                     );
@@ -382,6 +405,7 @@ export default function Patients() {
           )}
           </>
         )}
+        </>}
 
         <NewPatientDialog
           isOpen={showNewPatientDialog}
@@ -411,24 +435,23 @@ export default function Patients() {
   const fullName = getFullName(patient);
   const age = getAge(patient);
 
-  const canSeeMedical = permissions.hasPermission(PERMISSIONS.VIEW_MEDICAL_DATA);
   const mainTabs = [
     canSeeMedical && { key: 'consultation', label: t('patient.file') },
     permissions.hasPermission(PERMISSIONS.VIEW_PRESCRIPTIONS) && { key: 'ordonnances', label: t('nav.prescriptions') },
-    { key: 'documents', label: t('patient.documents') },
-    { key: 'admin', label: t('patient.identity'), className: 'max-sm:hidden' },
+    canSeeMedical && { key: 'documents', label: t('patient.documents') },
+    { key: 'admin', label: t('patient.identity'), className: cn(canSeeMedical && 'max-sm:hidden') },
   ].filter(Boolean);
   // Ce dont on se sert de temps en temps.
   const moreTabs = [
     canSeeMedical && { key: 'antecedents', label: t('patient.background') },
     canSeeMedical && { key: 'labo', label: t('patient.lab') },
-    { key: 'billing', label: t('patient.receipts') },
+    permissions.hasPermission(PERMISSIONS.VIEW_INVOICES) && { key: 'billing', label: t('patient.receipts') },
     canSeeMedical && { key: 'suivi', label: t('patient.goals') },
-    { key: 'history', label: t('patient.history') },
+    canSeeMedical && { key: 'history', label: t('patient.history') },
     canSeeMedical && { key: 'secure-files', label: t('patient.secureFiles') },
-    { key: 'protocoles', label: t('patient.protocols') },
-    { key: 'hubs', label: t('patient.hubs') },
-    { key: 'admin', label: t('patient.identity'), className: 'sm:hidden' },
+    canSeeMedical && { key: 'protocoles', label: t('patient.protocols') },
+    canSeeMedical && { key: 'hubs', label: t('patient.hubs') },
+    canSeeMedical && { key: 'admin', label: t('patient.identity'), className: 'sm:hidden' },
   ].filter(Boolean);
 
   // Onglet non autorisé pour ce rôle : on affiche le premier disponible.
@@ -444,6 +467,7 @@ export default function Patients() {
           safetyData={safetyData}
           currentUser={currentUser}
           onOpenHistory={() => setActiveTab('antecedents')}
+          onOpenLab={() => setActiveTab('labo')}
           onResume={canConsult ? openConsultation : undefined}
         />
       );
@@ -502,7 +526,7 @@ export default function Patients() {
               {identity}{identity && niss && ', '}
               {niss && <span className="whitespace-nowrap">NISS {nissValidator.format(niss, true)}</span>}
             </p>
-            <AllergyPill info={allergyInfo} className={cn('w-fit', allergyInfo.status === 'known' && 'max-sm:flex-nowrap')}>
+            {canSeeMedical && <AllergyPill info={allergyInfo} className={cn('w-fit', allergyInfo.status === 'known' && 'max-sm:flex-nowrap')}>
               {canEditMedical && allergyInfo.status === 'unknown' && (
                 <Button size="sm" variant="outline" onClick={handleConfirmNoAllergy} disabled={noAllergyMutation.isPending}>Aucune allergie connue</Button>
               )}
@@ -515,7 +539,7 @@ export default function Patients() {
                   <Plus /> <span className={cn(allergyInfo.status === 'known' && 'max-sm:sr-only')}>Allergie</span>
                 </Button>
               )}
-            </AllergyPill>
+            </AllergyPill>}
           </div>
 
           <div className="col-span-2 mt-2 flex flex-wrap gap-2 lg:col-span-1 lg:col-start-3 lg:row-start-1 lg:mt-0">
@@ -525,7 +549,7 @@ export default function Patients() {
             {canPrescribe && (
               <Button size="lg" variant="outline" className="max-sm:flex-1 max-sm:px-3" onClick={() => setShowQuickPrescription(true)}><Pill /> Ordonnance</Button>
             )}
-            <Button size="lg" variant="outline" className="max-sm:flex-1 max-sm:px-3" onClick={() => setShowDocumentGenerator(true)}><FileText /> Document</Button>
+            {canSeeMedical && <Button size="lg" variant="outline" className="max-sm:flex-1 max-sm:px-3" onClick={() => setShowDocumentGenerator(true)}><FileText /> Document</Button>}
             {(canBill || canEditMedical) && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -546,7 +570,7 @@ export default function Patients() {
           </p>
         )}
 
-        <nav aria-label="Dossier du patient" className="flex flex-wrap gap-1.5">
+        {moreTabs.length > 0 && <nav aria-label="Dossier du patient" className="flex flex-wrap gap-1.5">
           {mainTabs.map(({ key, label, className }) => (
             <Button
               key={key} variant={currentTab === key ? 'default' : 'secondary'} className={cn('max-sm:px-2.5', className)}
@@ -565,7 +589,7 @@ export default function Patients() {
               {moreTabs.map(({ key, label, className }) => <DropdownMenuItem key={key} className={className} onSelect={() => setActiveTab(key)}>{label}</DropdownMenuItem>)}
             </DropdownMenuContent>
           </DropdownMenu>
-        </nav>
+        </nav>}
       </header>
 
       <div className="min-w-0 flex-1 px-4 pb-6 pt-2 md:min-h-0 md:overflow-y-auto lg:px-6">

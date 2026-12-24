@@ -5,9 +5,9 @@ import { getPatientDisplayName } from '../agenda/agendaUtils';
 
 /**
  * Choix d'un patient par recherche : reste utilisable avec toute la patientèle,
- * là où une liste déroulante oblige à la tronquer.
+ * là où une liste déroulante oblige à la tronquer. `isFixed` : fiche déjà enregistrée, son patient ne change plus.
  */
-export default function PatientPicker({ id, patients, value, valueName, onSelect, isLoading = false }) {
+export default function PatientPicker({ id, patients, value, valueName, onSelect, isLoading = false, isFixed = false }) {
   const [recherche, setRecherche] = useState('');
   const terme = recherche.trim().toLowerCase();
   const actif = terme.length >= 2;
@@ -24,9 +24,11 @@ export default function PatientPicker({ id, patients, value, valueName, onSelect
     return (
       <div className="flex h-10 items-center justify-between gap-2 rounded-md border px-3 text-sm">
         <span className="truncate">{nom}</span>
-        <button type="button" aria-label="Changer de patient" onClick={() => onSelect(null)}>
-          <X className="w-4 h-4" />
-        </button>
+        {!isFixed && (
+          <button type="button" aria-label="Changer de patient" onClick={() => onSelect(null)}>
+            <X className="w-4 h-4" />
+          </button>
+        )}
       </div>
     );
   }

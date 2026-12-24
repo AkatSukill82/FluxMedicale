@@ -9,6 +9,7 @@ export const OBJECTIONS = {
   email: 'Contact par e-mail',
   ia: 'Intelligence artificielle',
   statistiques: 'Statistiques et recherche',
+  rappels: 'Rappels de vaccins et de dépistages',
 };
 
 /** Pourquoi cet usage est refusé, ou null s'il est possible. */

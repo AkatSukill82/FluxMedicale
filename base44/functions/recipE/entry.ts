@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { forbidden, isDoctor, serverError, sessionUser } from '../../shared/auth.ts';
 import { addDays, brusselsDate } from '../../shared/brussels.ts';
+import { practiceStamp } from '../../shared/practice.ts';
 
 // Recip-e v4 - Prescription Électronique Belgique
 //
@@ -54,6 +55,7 @@ export default async function (req: Request): Promise<Response> {
           patient_id,
           medecin_email: user.email,
           dossier_medecin: patient.created_by,
+          ...practiceStamp(user, patient),
           date_prescription: new Date().toISOString(),
           medicaments: medications.map((med: Record<string, any>) => ({
             nom_produit: med.product_name || med.nom_produit,

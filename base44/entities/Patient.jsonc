@@ -9,7 +9,7 @@
         "properties": {
           "system": {
             "type": "string",
-            "description": "URI du syst\u00e8me d'identification FHIR BE"
+            "description": "URI du système d'identification FHIR BE"
           },
           "value": {
             "type": "string",
@@ -42,7 +42,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Pr\u00e9nom(s)"
+            "description": "Prénom(s)"
           }
         }
       },
@@ -105,7 +105,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Rue et num\u00e9ro"
+            "description": "Rue et numéro"
           },
           "city": {
             "type": "string",
@@ -135,7 +135,7 @@
         "AUCUN"
       ],
       "default": "MUTUELLE_BE",
-      "description": "R\u00e9gime d'assurance du patient"
+      "description": "Régime d'assurance du patient"
     },
     "insurance_status": {
       "type": "string",
@@ -148,35 +148,35 @@
         "PAS_EN_ORDRE"
       ],
       "default": "NON_VERIFIE",
-      "description": "Statut d'assurabilit\u00e9"
+      "description": "Statut d'assurabilité"
     },
     "insurance_verified_at": {
       "type": "string",
       "format": "date-time",
-      "description": "Date de derni\u00e8re v\u00e9rification"
+      "description": "Date de dernière vérification"
     },
     "insurance_details": {
       "type": "object",
       "properties": {
         "rcam_number": {
           "type": "string",
-          "description": "Num\u00e9ro personnel RCAM"
+          "description": "Numéro personnel RCAM"
         },
         "rcam_category": {
           "type": "string",
-          "description": "Cat\u00e9gorie RCAM (1, 2, 3)"
+          "description": "Catégorie RCAM (1, 2, 3)"
         },
         "sncb_number": {
           "type": "string",
-          "description": "Num\u00e9ro HR Rail/SNCB"
+          "description": "Numéro HR Rail/SNCB"
         },
         "private_insurer": {
           "type": "string",
-          "description": "Nom assureur priv\u00e9 (DKV, AG, etc.)"
+          "description": "Nom assureur privé (DKV, AG, etc.)"
         },
         "private_policy_number": {
           "type": "string",
-          "description": "Num\u00e9ro de police"
+          "description": "Numéro de police"
         },
         "reimbursement_rate": {
           "type": "number",
@@ -190,27 +190,168 @@
     },
     "numero_mutuelle": {
       "type": "string",
-      "description": "Num\u00e9ro d'affiliation"
+      "description": "Numéro d'affiliation"
+    },
+    "bim": {
+      "type": "boolean",
+      "description": "Patient BIM (intervention majorée), noté par le médecin. Vide : pas renseigné.",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "bim_note_le": {
+      "type": "string",
+      "format": "date",
+      "description": "Jour où le statut BIM a été noté",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "dmg_au_cabinet": {
+      "type": "boolean",
+      "description": "DMG tenu par ce médecin ou dans son cabinet, noté par le médecin",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            }
+          ]
+        }
+      }
     },
     "antecedents_medicaux": {
       "type": "string",
-      "description": "Ant\u00e9c\u00e9dents m\u00e9dicaux"
+      "description": "Antécédents médicaux",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            }
+          ]
+        }
+      }
     },
     "allergies": {
       "type": "string",
-      "description": "Allergies connues"
+      "description": "Allergies connues",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            }
+          ]
+        }
+      }
     },
     "medicaments_actuels": {
       "type": "string",
-      "description": "M\u00e9dicaments actuels"
+      "description": "Médicaments actuels",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            }
+          ]
+        }
+      }
     },
     "groupe_sanguin": {
       "type": "string",
-      "description": "Groupe sanguin"
+      "description": "Groupe sanguin",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            }
+          ]
+        }
+      }
     },
     "notes_importantes": {
       "type": "string",
-      "description": "Notes importantes"
+      "description": "Notes importantes",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            }
+          ]
+        }
+      }
     },
     "gdpr_consent": {
       "type": "object",
@@ -338,38 +479,38 @@
           ]
         }
       },
-      "description": "Lien th\u00e9rapeutique"
+      "description": "Lien thérapeutique"
     },
     "statut": {
       "type": "string",
       "enum": [
         "Actif",
         "Inactif",
-        "D\u00e9c\u00e9d\u00e9"
+        "Décédé"
       ],
       "default": "Actif"
     },
     "data_retention_until": {
       "type": "string",
       "format": "date",
-      "description": "Date de fin de conservation des donn\u00e9es"
+      "description": "Date de fin de conservation des données"
     },
     "last_accessed_at": {
       "type": "string",
       "format": "date-time",
-      "description": "Dernier acc\u00e8s au dossier"
+      "description": "Dernier accès au dossier"
     },
     "last_accessed_by": {
       "type": "string",
-      "description": "Dernier utilisateur ayant acc\u00e9d\u00e9"
+      "description": "Dernier utilisateur ayant accédé"
     },
     "attending_physician": {
       "type": "string",
-      "description": "M\u00e9decin g\u00e9n\u00e9raliste habituel"
+      "description": "Médecin généraliste habituel"
     },
     "trusted_person": {
       "type": "object",
-      "description": "Personne de confiance d\u00e9sign\u00e9e par le patient",
+      "description": "Personne de confiance désignée par le patient",
       "properties": {
         "name": {
           "type": "string"
@@ -384,17 +525,33 @@
     },
     "care_wishes": {
       "type": "string",
-      "description": "Volont\u00e9s de soins exprim\u00e9es par le patient (d\u00e9claration anticip\u00e9e, refus)"
+      "description": "Volontés de soins exprimées par le patient (déclaration anticipée, refus)",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            }
+          ]
+        }
+      }
     },
     "last_contact_at": {
       "type": "string",
       "format": "date",
-      "description": "Dernier contact de soins, point de d\u00e9part des 30 ans de conservation"
+      "description": "Dernier contact de soins, point de départ des 30 ans de conservation"
     },
     "processing_restricted": {
       "type": "boolean",
       "default": false,
-      "description": "Traitement limit\u00e9 \u00e0 la demande du patient (RGPD, art. 18)"
+      "description": "Traitement limité à la demande du patient (RGPD, art. 18)"
     },
     "objections": {
       "type": "array",
@@ -414,6 +571,77 @@
           }
         }
       }
+    },
+    "import_ref": {
+      "type": "string",
+      "description": "Clé de l'élément dans l'export d'un autre logiciel, pour ne pas le reprendre deux fois"
+    },
+    "cabinet_id": {
+      "type": "string",
+      "description": "Cabinet qui partage la fiche, ou identifiant du médecin qui travaille seul. Vide : le patient refuse le partage.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
+    },
+    "partage_note_le": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Quand le patient a accepté ou refusé le partage de son dossier dans le cabinet",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
+    },
+    "partage_note_par": {
+      "type": "string",
+      "description": "Qui a noté ce choix",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
+    },
+    "partage_medecin_id": {
+      "type": "string",
+      "description": "Médecin qui garde seul le dossier quand le patient refuse le partage",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
+    },
+    "partage_cabinet_id": {
+      "type": "string",
+      "description": "Cabinet où le dossier était partagé avant le refus du patient",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
+    },
+    "partage_en_cours": {
+      "type": "boolean",
+      "description": "Vrai tant que toutes les fiches n'ont pas suivi le choix du patient",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     }
   },
   "required": [
@@ -429,9 +657,33 @@
           }
         },
         {
-          "user_condition": {
-            "role": "editor"
-          }
+          "$and": [
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "$and": [
+                    {
+                      "data.cabinet_id": ""
+                    },
+                    {
+                      "data.partage_medecin_id": "{{user.id}}"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
         }
       ]
     },
@@ -447,21 +699,131 @@
           "user_condition": {
             "role": "admin"
           }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.cabinet_membre": "oui"
+              }
+            },
+            {
+              "data.cabinet_id": "{{user.data.cabinet_id}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "data.partage_medecin_id": "{{user.id}}"
+            },
+            {
+              "data.cabinet_id": ""
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            },
+            {
+              "data.cabinet_id": "{{user.id}}"
+            }
+          ]
         }
       ]
     },
     "update": {
       "$or": [
         {
-          "created_by_id": "{{user.id}}"
+          "$and": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                }
+              ]
+            }
+          ]
         },
         {
-          "created_by": "{{user.email}}"
+          "$and": [
+            {
+              "created_by": "{{user.email}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                }
+              ]
+            }
+          ]
         },
         {
           "user_condition": {
             "role": "admin"
           }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.cabinet_membre": "oui"
+              }
+            },
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "role": "editor"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                }
+              ]
+            },
+            {
+              "data.cabinet_id": "{{user.data.cabinet_id}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "data.partage_medecin_id": "{{user.id}}"
+            },
+            {
+              "data.cabinet_id": ""
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            },
+            {
+              "data.cabinet_id": "{{user.id}}"
+            }
+          ]
         }
       ]
     },

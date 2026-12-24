@@ -1,9 +1,10 @@
 import { createClient } from '@base44/sdk';
 import { appParams } from '@/lib/app-params';
+import { sharePracticeRecords } from '@/lib/practice';
 
 const { appId, serverUrl, token, functionsVersion } = appParams;
 
-export const base44 = createClient({
+export const base44 = sharePracticeRecords(createClient({
   appId,
   serverUrl,
   token,
@@ -14,4 +15,4 @@ export const base44 = createClient({
   requiresAuth: false,
   // Pas de mesure d'audience dans un dossier médical.
   analytics: { enabled: false },
-});
+}));

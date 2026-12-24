@@ -1,0 +1,86 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { dueScreenings, dueTasks, dueVaccines, groupByPatient, horizon, isMine, nextScreening } from '../../src/components/recalls/recalls.js';
+
+const today = new Date(2026, 11, 24);
+const person = (birthDate, gender = 'female', more) => ({ id: 'p', birthDate, gender, ...more });
+const programs = (patient, records) => dueScreenings(patient, records, today).map((s) => s.program);
+
+test('programmes selon l’âge et le sexe', () => {
+  assert.deepEqual(programs(person('2002-12-24')), [], '24 ans');
+  assert.deepEqual(programs(person('2001-12-24')), ['COL_UTERUS'], '25 ans aujourd’hui');
+  assert.deepEqual(programs(person('1976-12-24')), ['SEIN', 'COLORECTAL', 'COL_UTERUS'], '50 ans aujourd’hui');
+  assert.deepEqual(programs(person('1976-12-25')), ['COL_UTERUS'], '50 ans demain');
+  assert.deepEqual(programs(person('1960-01-01')), ['SEIN', 'COLORECTAL'], '66 ans');
+  assert.deepEqual(programs(person('1956-01-01')), ['COLORECTAL'], '70 ans');
+  assert.deepEqual(programs(person('1951-12-24')), [], '75 ans');
+  assert.deepEqual(programs(person('1966-01-01', 'male')), ['COLORECTAL']);
+});
+
+test('rien à proposer sans date de naissance, ni à un patient décédé, inactif ou au traitement limité', () => {
+  assert.deepEqual(programs(person(undefined)), []);
+  for (const more of [{ statut: 'Décédé' }, { statut: 'Inactif' }, { processing_restricted: true }]) {
+    assert.deepEqual(programs(person('1966-01-01', 'female', more)), []);
+  }
+});
+
+test('un dépistage noté repousse le rappel, le plus récent compte', () => {
+  const patient = person('1966-01-01', 'male');
+  const done = (done_at, next_due, status = 'FAIT') => ({ program: 'COLORECTAL', status, done_at, next_due });
+  assert.deepEqual(programs(patient, [done('2026-06-01', '2028-06-01')]), []);
+  assert.deepEqual(programs(patient, [done('2024-12-20', '2026-12-20')]), ['COLORECTAL'], 'échu');
+  assert.deepEqual(programs(patient, [done('2025-01-24', '2027-01-24')]), ['COLORECTAL'], 'un mois à l’avance');
+  assert.deepEqual(programs(patient, [done('2025-01-25', '2027-01-25')]), []);
+  assert.deepEqual(programs(patient, [done('2022-01-01', '2024-01-01'), done('2026-01-01', '2028-01-01')]), []);
+  assert.deepEqual(programs(patient, [done('2024-01-01', '')]), [], 'après une coloscopie, le médecin décide');
+  assert.deepEqual(programs(patient, [done('', '', 'NON_CONCERNE')]), []);
+});
+
+test('date du dépistage suivant', () => {
+  assert.equal(nextScreening('SEIN', 'Mammotest', '2026-06-10'), '2028-06-10');
+  assert.equal(nextScreening('COL_UTERUS', 'Test HPV', '2026-06-10'), '2031-06-10');
+  assert.equal(nextScreening('COL_UTERUS', 'Cytologie (frottis)', '2026-06-10'), '2029-06-10');
+  assert.equal(nextScreening('COLORECTAL', 'Coloscopie', '2026-06-10'), '');
+  assert.equal(nextScreening('SEIN', 'Mammotest', '2028-02-29'), '2030-02-28');
+});
+
+test('vaccins : dose due, sauf si la suivante est déjà encodée ou si la fiche est effacée', () => {
+  const dose = (id, vaccination_date, next_dose_date, more) => ({ id, patient_id: 'p', vaccine_name: 'Tedivax', vaccination_date, next_dose_date, ...more });
+  assert.deepEqual(dueVaccines([dose('a', '2016-12-01', '2026-12-01')], today).map((v) => v.id), ['a']);
+  assert.deepEqual(dueVaccines([dose('a', '2016-12-01', '2027-03-01')], today), []);
+  assert.deepEqual(dueVaccines([dose('a', '2016-12-01', '2026-12-01'), dose('b', '2026-12-02', '', { vaccine_name: ' tedivax ' })], today), []);
+  assert.equal(dueVaccines([dose('a', '2016-12-01', '2026-12-01'), dose('b', '2026-12-02', '', { patient_id: 'autre' })], today).length, 1);
+  assert.deepEqual(dueVaccines([dose('a', '2016-12-01', '2026-12-01', { deleted_at: '2026-01-01' })], today), []);
+});
+
+test('tâches ouvertes, regroupées par patient, les plus en retard d’abord', () => {
+  assert.equal(horizon(today), '2027-01-24');
+  const task = (id, patient_id, due_date, status = 'PENDING') => ({ id, patient_id, title: id, due_date, status });
+  const due = dueTasks([
+    task('tard', 'a', '2027-01-20'), task('retard', 'b', '2026-11-01'), task('sans date', 'a'),
+    task('loin', 'a', '2027-02-01'), task('faite', 'a', '2026-01-01', 'COMPLETED'), task('décédé', 'c', '2026-01-01'), task('illisible', 'z', '2026-01-01'),
+  ], today);
+  const groups = groupByPatient(due, [{ id: 'a' }, { id: 'b' }, { id: 'c', statut: 'Décédé' }]);
+  assert.deepEqual(groups.map((g) => [g.patient.id, g.items.map((i) => i.id)]), [['b', ['retard']], ['a', ['tard', 'sans date']]]);
+});
+
+test('ni vaccin ni dépistage proposé à qui s’y oppose ou est parti, mais une tâche du médecin reste', () => {
+  const items = [{ kind: 'vaccine', id: 'v', patientId: 'p', due: '' }, { kind: 'task', id: 't', patientId: 'p', due: '' }];
+  const kinds = (patient) => groupByPatient(items, [{ id: 'p', ...patient }]).flatMap((g) => g.items.map((i) => i.kind));
+  assert.deepEqual(kinds({}), ['vaccine', 'task']);
+  assert.deepEqual(kinds({ statut: 'Inactif' }), ['task']);
+  assert.deepEqual(kinds({ processing_restricted: true }), ['task']);
+  assert.deepEqual(kinds({ objections: [{ subject: 'Rappels de vaccins et de dépistages' }] }), ['task']);
+  assert.deepEqual(kinds({ statut: 'Décédé' }), []);
+});
+
+test('« mes patients » n’oublie personne', () => {
+  const me = { id: 'tom', email: 'tom@test.be' };
+  const members = [{ email: 'tom@test.be', role: 'editor' }, { email: 'ann@test.be', role: 'admin' }, { email: 'desk@test.be', role: 'user' }];
+  const mine = (created_by, task) => isMine({ patient: { created_by }, items: task ? [{ task }] : [] }, me, members);
+  assert.equal(mine('tom@test.be'), true);
+  assert.equal(mine('ann@test.be'), false, 'patient d’une collègue');
+  assert.equal(mine('ann@test.be', { assigned_to: 'tom@test.be' }), true, 'tâche confiée');
+  assert.equal(mine('desk@test.be'), true, 'dossier créé par le secrétariat');
+  assert.equal(mine('gone@test.be'), true, 'médecin parti');
+});

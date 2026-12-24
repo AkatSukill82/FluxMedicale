@@ -4,11 +4,18 @@
   "properties": {
     "patient_id": {
       "type": "string",
-      "description": "ID du patient"
+      "description": "ID du patient",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     },
     "consultation_id": {
       "type": "string",
-      "description": "Consultation associ\u00e9e"
+      "description": "Consultation associée"
     },
     "measured_at": {
       "type": "string",
@@ -17,27 +24,27 @@
     },
     "systolic_bp": {
       "type": "number",
-      "description": "Pression art\u00e9rielle systolique (mmHg)"
+      "description": "Pression artérielle systolique (mmHg)"
     },
     "diastolic_bp": {
       "type": "number",
-      "description": "Pression art\u00e9rielle diastolique (mmHg)"
+      "description": "Pression artérielle diastolique (mmHg)"
     },
     "heart_rate": {
       "type": "number",
-      "description": "Fr\u00e9quence cardiaque (bpm)"
+      "description": "Fréquence cardiaque (bpm)"
     },
     "temperature": {
       "type": "number",
-      "description": "Temp\u00e9rature corporelle (\u00b0C)"
+      "description": "Température corporelle (°C)"
     },
     "respiratory_rate": {
       "type": "number",
-      "description": "Fr\u00e9quence respiratoire (/min)"
+      "description": "Fréquence respiratoire (/min)"
     },
     "oxygen_saturation": {
       "type": "number",
-      "description": "Saturation en oxyg\u00e8ne (%)"
+      "description": "Saturation en oxygène (%)"
     },
     "weight": {
       "type": "number",
@@ -49,7 +56,7 @@
     },
     "bmi": {
       "type": "number",
-      "description": "IMC calcul\u00e9 automatiquement"
+      "description": "IMC calculé automatiquement"
     },
     "notes": {
       "type": "string",
@@ -57,11 +64,26 @@
     },
     "measured_by": {
       "type": "string",
-      "description": "Professionnel ayant effectu\u00e9 les mesures"
+      "description": "Professionnel ayant effectué les mesures"
     },
     "creation_ref": {
       "type": "string",
-      "description": "R\u00e9f\u00e9rence unique pos\u00e9e \u00e0 la cr\u00e9ation, pour ne pas cr\u00e9er deux fois apr\u00e8s une coupure"
+      "description": "Référence unique posée à la création, pour ne pas créer deux fois après une coupure"
+    },
+    "import_ref": {
+      "type": "string",
+      "description": "Clé de l'élément dans l'export d'un autre logiciel, pour ne pas le reprendre deux fois"
+    },
+    "cabinet_id": {
+      "type": "string",
+      "description": "Cabinet qui partage la fiche, ou identifiant du médecin qui travaille seul. Vide : le patient refuse le partage.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     }
   },
   "required": [
@@ -78,9 +100,26 @@
           }
         },
         {
-          "user_condition": {
-            "role": "editor"
-          }
+          "$and": [
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         }
       ]
     },
@@ -96,21 +135,131 @@
           "user_condition": {
             "role": "admin"
           }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.cabinet_membre": "oui"
+              }
+            },
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "role": "editor"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                }
+              ]
+            },
+            {
+              "data.cabinet_id": "{{user.data.cabinet_id}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            },
+            {
+              "data.cabinet_id": "{{user.id}}"
+            }
+          ]
         }
       ]
     },
     "update": {
       "$or": [
         {
-          "created_by_id": "{{user.id}}"
+          "$and": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
-          "created_by": "{{user.email}}"
+          "$and": [
+            {
+              "created_by": "{{user.email}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
           "user_condition": {
             "role": "admin"
           }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.cabinet_membre": "oui"
+              }
+            },
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "role": "editor"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                }
+              ]
+            },
+            {
+              "data.cabinet_id": "{{user.data.cabinet_id}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            },
+            {
+              "data.cabinet_id": "{{user.id}}"
+            }
+          ]
         }
       ]
     },

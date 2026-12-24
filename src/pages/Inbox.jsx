@@ -46,6 +46,9 @@ export default function InboxPage() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const { hasPermission } = usePermissions(currentUser);
   const canEdit = hasPermission(PERMISSIONS.EDIT_MEDICAL_DATA);
+  // La boîte eHealth contient des courriers médicaux : le secrétariat n'a que la messagerie du cabinet.
+  const canSeeMedical = hasPermission(PERMISSIONS.VIEW_MEDICAL_DATA);
+  const [tab, setTab] = useState(null);
   // Dérivé de la liste : le visualiseur suit ainsi l'assignation et les changements de statut.
   const selectedMessage = messages.find(m => m.id === selectedId) || null;
   const [showAssignment, setShowAssignment] = useState(false);
@@ -210,9 +213,9 @@ export default function InboxPage() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 px-4 pb-6 pt-2 lg:px-8">
-      <Tabs defaultValue="main">
+      <Tabs value={tab || (canSeeMedical ? 'main' : 'chat')} onValueChange={setTab}>
         <TabsList>
-          <TabsTrigger value="main">Boîte de réception</TabsTrigger>
+          {canSeeMedical && <TabsTrigger value="main">Boîte de réception</TabsTrigger>}
           <TabsTrigger value="chat">Chat interne</TabsTrigger>
           <TabsTrigger value="messages">Messages internes</TabsTrigger>
         </TabsList>

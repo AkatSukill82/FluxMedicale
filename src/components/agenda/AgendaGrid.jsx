@@ -31,7 +31,7 @@ const useMaintenant = () => {
  * @param {(rdv: object, date: string, heure: string) => void} onMove  rendez-vous déposé
  */
 export default function AgendaGrid({
-  jours, rendezVous, patients, slots, enDeplacement, onPick, onMove, onSelectDay, onEdit, onCancel, onRestore, onStartMove, canConsult,
+  jours, rendezVous, patients, slots, enDeplacement, onPick, onMove, onSelectDay, onEdit, onCancel, onRestore, onArrival, onStartMove, canConsult,
 }) {
   const maintenant = useMaintenant();
   const defilement = useRef(null);
@@ -179,7 +179,7 @@ export default function AgendaGrid({
                   >
                     <AgendaEvent
                       rdv={rdv} nom={getRdvPatientName(rdv, patients)} court={fin - debut < 30} detaille={jours.length === 1}
-                      canConsult={canConsult} onEdit={onEdit} onCancel={onCancel} onRestore={onRestore} onStartMove={onStartMove}
+                      canConsult={canConsult} onEdit={onEdit} onCancel={onCancel} onRestore={onRestore} onArrival={onArrival} onStartMove={onStartMove}
                       onDragStart={commencerGlisse} onDragEnd={() => { glisse.current = null; effacer(); }}
                     />
                   </div>

@@ -176,6 +176,7 @@ export default function MedicalReportForm({ isOpen, onClose, report, user }) {
                   value={formData.patient_id}
                   valueName={formData.patient_name}
                   onSelect={handlePatientSelect}
+                  isFixed={!!report?.id}
                 />
               </div>
               <div>

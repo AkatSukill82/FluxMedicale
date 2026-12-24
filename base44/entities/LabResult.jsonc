@@ -4,7 +4,14 @@
   "properties": {
     "patient_id": {
       "type": "string",
-      "description": "ID du patient"
+      "description": "ID du patient",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     },
     "patient_niss": {
       "type": "string"
@@ -19,22 +26,22 @@
     },
     "order_number": {
       "type": "string",
-      "description": "Num\u00e9ro de commande/demande"
+      "description": "Numéro de commande/demande"
     },
     "sample_date": {
       "type": "string",
       "format": "date-time",
-      "description": "Date du pr\u00e9l\u00e8vement"
+      "description": "Date du prélèvement"
     },
     "result_date": {
       "type": "string",
       "format": "date-time",
-      "description": "Date des r\u00e9sultats"
+      "description": "Date des résultats"
     },
     "received_date": {
       "type": "string",
       "format": "date-time",
-      "description": "Date de r\u00e9ception dans le logiciel"
+      "description": "Date de réception dans le logiciel"
     },
     "status": {
       "type": "string",
@@ -124,16 +131,16 @@
     "has_abnormal": {
       "type": "boolean",
       "default": false,
-      "description": "Contient des r\u00e9sultats anormaux"
+      "description": "Contient des résultats anormaux"
     },
     "has_critical": {
       "type": "boolean",
       "default": false,
-      "description": "Contient des r\u00e9sultats critiques"
+      "description": "Contient des résultats critiques"
     },
     "read_by": {
       "type": "string",
-      "description": "Email du m\u00e9decin qui a lu"
+      "description": "Email du médecin qui a lu"
     },
     "read_at": {
       "type": "string",
@@ -150,6 +157,21 @@
     },
     "notes": {
       "type": "string"
+    },
+    "import_ref": {
+      "type": "string",
+      "description": "Clé de l'élément dans l'export d'un autre logiciel, pour ne pas le reprendre deux fois"
+    },
+    "cabinet_id": {
+      "type": "string",
+      "description": "Cabinet qui partage la fiche, ou identifiant du médecin qui travaille seul. Vide : le patient refuse le partage.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     }
   },
   "required": [
@@ -166,9 +188,26 @@
           }
         },
         {
-          "user_condition": {
-            "role": "editor"
-          }
+          "$and": [
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         }
       ]
     },
@@ -181,30 +220,174 @@
           "created_by": "{{user.email}}"
         },
         {
-          "data.prescriber_email": "{{user.email}}"
+          "$and": [
+            {
+              "data.prescriber_email": "{{user.email}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
           "user_condition": {
             "role": "admin"
           }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.cabinet_membre": "oui"
+              }
+            },
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "role": "editor"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                }
+              ]
+            },
+            {
+              "data.cabinet_id": "{{user.data.cabinet_id}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            },
+            {
+              "data.cabinet_id": "{{user.id}}"
+            }
+          ]
         }
       ]
     },
     "update": {
       "$or": [
         {
-          "created_by_id": "{{user.id}}"
+          "$and": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
-          "created_by": "{{user.email}}"
+          "$and": [
+            {
+              "created_by": "{{user.email}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
-          "data.prescriber_email": "{{user.email}}"
+          "$and": [
+            {
+              "data.prescriber_email": "{{user.email}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
           "user_condition": {
             "role": "admin"
           }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.cabinet_membre": "oui"
+              }
+            },
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "role": "editor"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                }
+              ]
+            },
+            {
+              "data.cabinet_id": "{{user.data.cabinet_id}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            },
+            {
+              "data.cabinet_id": "{{user.id}}"
+            }
+          ]
         }
       ]
     },

@@ -15,6 +15,7 @@ import AccountingExport from '../components/facturation/AccountingExport';
 import ErrorInvoicesPanel from '../components/facturation/ErrorInvoicesPanel';
 import InvoiceCreator from '../components/facturation/InvoiceCreator';
 import InvoiceList from '../components/facturation/InvoiceList';
+import UnderstandRefusal from '../components/facturation/insurerErrors/UnderstandRefusal';
 import PaymentReminderSystem from '../components/facturation/PaymentReminderSystem';
 import PendingInvoicesQueue from '../components/facturation/PendingInvoicesQueue';
 import RecurringInvoiceManager from '../components/facturation/RecurringInvoiceManager';
@@ -41,7 +42,8 @@ const TOOLS = [
   { id: 'reminders', label: 'Rappels de paiement', needs: 'canCreate' },
   { id: 'recurring', label: 'Factures répétées', needs: 'canCreate' },
   { id: 'tariffs', label: 'Tarifs', needs: 'canCreate' },
-  { id: 'pending', label: 'Envois aux mutuelles', group: true },
+  { id: 'understand', label: 'Comprendre un refus', group: true },
+  { id: 'pending', label: 'Envois aux mutuelles' },
   { id: 'batches', label: 'Envois déjà faits' },
   { id: 'thirdparty', label: 'Tiers payant' },
   { id: 'mycarenet', label: 'MyCareNet' },
@@ -110,6 +112,7 @@ export default function FacturationPage() {
         backLabel="Retour à la facturation" onBack={() => setTool(null)}
       >
         {tool === 'refused' && <ErrorInvoicesPanel invoices={invoices} patients={patients} isLoading={isLoading} />}
+        {tool === 'understand' && <UnderstandRefusal />}
         {tool === 'pending' && <PendingInvoicesQueue invoices={invoices} isLoading={isLoading} />}
         {tool === 'batches' && <SentBatchesPanel />}
         {tool === 'thirdparty' && <TiersPayantDashboard />}

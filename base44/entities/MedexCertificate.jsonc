@@ -3,7 +3,14 @@
   "type": "object",
   "properties": {
     "patient_id": {
-      "type": "string"
+      "type": "string",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     },
     "patient_niss": {
       "type": "string"
@@ -25,12 +32,12 @@
     "date_debut": {
       "type": "string",
       "format": "date",
-      "description": "Date de d\u00e9but d'incapacit\u00e9"
+      "description": "Date de début d'incapacité"
     },
     "date_fin": {
       "type": "string",
       "format": "date",
-      "description": "Date de fin pr\u00e9vue"
+      "description": "Date de fin prévue"
     },
     "date_reprise": {
       "type": "string",
@@ -44,24 +51,24 @@
     },
     "certificat_precedent_id": {
       "type": "string",
-      "description": "ID du certificat pr\u00e9c\u00e9dent si prolongation"
+      "description": "ID du certificat précédent si prolongation"
     },
     "motif_code": {
       "type": "string",
-      "description": "Code diagnostic (pas envoy\u00e9 \u00e0 l'employeur)"
+      "description": "Code diagnostic (pas envoyé à l'employeur)"
     },
     "motif_description": {
       "type": "string",
-      "description": "Description m\u00e9dicale (confidentielle)"
+      "description": "Description médicale (confidentielle)"
     },
     "sortie_autorisee": {
       "type": "boolean",
       "default": true,
-      "description": "Patient autoris\u00e9 \u00e0 sortir"
+      "description": "Patient autorisé à sortir"
     },
     "horaires_sortie": {
       "type": "string",
-      "description": "Horaires de sortie autoris\u00e9s"
+      "description": "Horaires de sortie autorisés"
     },
     "reprise_progressive": {
       "type": "boolean",
@@ -109,7 +116,7 @@
         "itsme",
         "manual"
       ],
-      "description": "M\u00e9thode de signature"
+      "description": "Méthode de signature"
     },
     "sent_employer_date": {
       "type": "string",
@@ -121,7 +128,7 @@
     },
     "medex_reference": {
       "type": "string",
-      "description": "R\u00e9f\u00e9rence MEDEX si transmis \u00e9lectroniquement"
+      "description": "Référence MEDEX si transmis électroniquement"
     },
     "pdf_url": {
       "type": "string",
@@ -129,6 +136,17 @@
     },
     "notes": {
       "type": "string"
+    },
+    "cabinet_id": {
+      "type": "string",
+      "description": "Cabinet qui partage la fiche, ou identifiant du médecin qui travaille seul. Vide : le patient refuse le partage.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     }
   },
   "required": [
@@ -154,6 +172,19 @@
             },
             {
               "data.medecin_email": "{{user.email}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
             }
           ]
         }
@@ -168,25 +199,131 @@
           "created_by": "{{user.email}}"
         },
         {
-          "data.medecin_email": "{{user.email}}"
+          "$and": [
+            {
+              "data.medecin_email": "{{user.email}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
           "user_condition": {
             "role": "admin"
           }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.cabinet_membre": "oui"
+              }
+            },
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "role": "editor"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                }
+              ]
+            },
+            {
+              "data.cabinet_id": "{{user.data.cabinet_id}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            },
+            {
+              "data.cabinet_id": "{{user.id}}"
+            }
+          ]
         }
       ]
     },
     "update": {
       "$or": [
         {
-          "created_by_id": "{{user.id}}"
+          "$and": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
-          "created_by": "{{user.email}}"
+          "$and": [
+            {
+              "created_by": "{{user.email}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
-          "data.medecin_email": "{{user.email}}"
+          "$and": [
+            {
+              "data.medecin_email": "{{user.email}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
           "user_condition": {

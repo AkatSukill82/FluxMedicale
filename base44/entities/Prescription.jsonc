@@ -4,11 +4,25 @@
   "properties": {
     "patient_id": {
       "type": "string",
-      "description": "ID du patient"
+      "description": "ID du patient",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     },
     "medecin_email": {
       "type": "string",
-      "description": "Email du m\u00e9decin prescripteur"
+      "description": "Email du médecin prescripteur",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     },
     "date_prescription": {
       "type": "string",
@@ -16,6 +30,13 @@
     },
     "medicaments": {
       "type": "array",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      },
       "items": {
         "type": "object",
         "properties": {
@@ -49,10 +70,10 @@
       "type": "string",
       "enum": [
         "Brouillon",
-        "Envoy\u00e9",
-        "Valid\u00e9",
-        "D\u00e9livr\u00e9",
-        "Annul\u00e9",
+        "Envoyé",
+        "Validé",
+        "Délivré",
+        "Annulé",
         "Erreur"
       ],
       "default": "Brouillon"
@@ -68,16 +89,16 @@
     "recip_e_validity_start": {
       "type": "string",
       "format": "date",
-      "description": "Date de d\u00e9but de validit\u00e9"
+      "description": "Date de début de validité"
     },
     "recip_e_validity_end": {
       "type": "string",
       "format": "date",
-      "description": "Date de fin de validit\u00e9"
+      "description": "Date de fin de validité"
     },
     "recip_e_response": {
       "type": "string",
-      "description": "R\u00e9ponse JSON de Recip-e"
+      "description": "Réponse JSON de Recip-e"
     },
     "feedback_recip_e": {
       "type": "string"
@@ -110,7 +131,7 @@
     "pdf_url": {
       "type": "string",
       "format": "uri",
-      "description": "URL du PDF g\u00e9n\u00e9r\u00e9"
+      "description": "URL du PDF généré"
     },
     "pdf_generated_at": {
       "type": "string",
@@ -139,7 +160,7 @@
     "is_recurring": {
       "type": "boolean",
       "default": false,
-      "description": "Prescription r\u00e9currente pour traitement chronique"
+      "description": "Prescription récurrente pour traitement chronique"
     },
     "recurring_frequency": {
       "type": "string",
@@ -150,12 +171,12 @@
         "biannual",
         "annual"
       ],
-      "description": "Fr\u00e9quence de renouvellement"
+      "description": "Fréquence de renouvellement"
     },
     "recurring_end_date": {
       "type": "string",
       "format": "date",
-      "description": "Date de fin de la prescription r\u00e9currente"
+      "description": "Date de fin de la prescription récurrente"
     },
     "next_renewal_date": {
       "type": "string",
@@ -169,15 +190,15 @@
     "renewal_count": {
       "type": "number",
       "default": 0,
-      "description": "Nombre de renouvellements effectu\u00e9s"
+      "description": "Nombre de renouvellements effectués"
     },
     "max_renewals": {
       "type": "number",
-      "description": "Nombre maximum de renouvellements autoris\u00e9s"
+      "description": "Nombre maximum de renouvellements autorisés"
     },
     "chronic_condition": {
       "type": "string",
-      "description": "Pathologie chronique associ\u00e9e"
+      "description": "Pathologie chronique associée"
     },
     "renewal_reminder_sent": {
       "type": "boolean",
@@ -189,11 +210,22 @@
     },
     "dossier_medecin": {
       "type": "string",
-      "description": "Compte qui tient le dossier du patient, recopi\u00e9 pour la r\u00e8gle de lecture"
+      "description": "Compte qui tient le dossier du patient, recopié pour la règle de lecture"
     },
     "creation_ref": {
       "type": "string",
-      "description": "R\u00e9f\u00e9rence unique pos\u00e9e \u00e0 la cr\u00e9ation, pour ne pas cr\u00e9er deux fois apr\u00e8s une coupure"
+      "description": "Référence unique posée à la création, pour ne pas créer deux fois après une coupure"
+    },
+    "cabinet_id": {
+      "type": "string",
+      "description": "Cabinet qui partage la fiche, ou identifiant du médecin qui travaille seul. Vide : le patient refuse le partage.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     }
   },
   "required": [
@@ -219,6 +251,19 @@
             },
             {
               "data.medecin_email": "{{user.email}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
             }
           ]
         }
@@ -233,36 +278,214 @@
           "created_by": "{{user.email}}"
         },
         {
-          "data.medecin_email": "{{user.email}}"
+          "$and": [
+            {
+              "data.medecin_email": "{{user.email}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
-          "data.dossier_medecin": "{{user.email}}"
+          "$and": [
+            {
+              "data.dossier_medecin": "{{user.email}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
           "user_condition": {
             "role": "admin"
           }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.cabinet_membre": "oui"
+              }
+            },
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "role": "editor"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                }
+              ]
+            },
+            {
+              "data.cabinet_id": "{{user.data.cabinet_id}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            },
+            {
+              "data.cabinet_id": "{{user.id}}"
+            }
+          ]
         }
       ]
     },
     "update": {
       "$or": [
         {
-          "created_by_id": "{{user.id}}"
+          "$and": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
-          "created_by": "{{user.email}}"
+          "$and": [
+            {
+              "created_by": "{{user.email}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
-          "data.medecin_email": "{{user.email}}"
+          "$and": [
+            {
+              "data.medecin_email": "{{user.email}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
-          "data.dossier_medecin": "{{user.email}}"
+          "$and": [
+            {
+              "data.dossier_medecin": "{{user.email}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
           "user_condition": {
             "role": "admin"
           }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.cabinet_membre": "oui"
+              }
+            },
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "role": "editor"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                }
+              ]
+            },
+            {
+              "data.cabinet_id": "{{user.data.cabinet_id}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            },
+            {
+              "data.cabinet_id": "{{user.id}}"
+            }
+          ]
         }
       ]
     },

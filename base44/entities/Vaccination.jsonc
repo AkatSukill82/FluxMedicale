@@ -4,7 +4,14 @@
   "properties": {
     "patient_id": {
       "type": "string",
-      "description": "ID du patient"
+      "description": "ID du patient",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     },
     "vaccine_name": {
       "type": "string",
@@ -34,7 +41,7 @@
     },
     "lot_number": {
       "type": "string",
-      "description": "Num\u00e9ro de lot"
+      "description": "Numéro de lot"
     },
     "expiry_date": {
       "type": "string",
@@ -47,20 +54,20 @@
     },
     "dose_number": {
       "type": "number",
-      "description": "Num\u00e9ro de dose (1, 2, 3...)"
+      "description": "Numéro de dose (1, 2, 3...)"
     },
     "next_dose_date": {
       "type": "string",
       "format": "date",
-      "description": "Date pr\u00e9vue prochaine dose"
+      "description": "Date prévue prochaine dose"
     },
     "administered_by": {
       "type": "string",
-      "description": "Email du m\u00e9decin"
+      "description": "Email du médecin"
     },
     "side_effects": {
       "type": "string",
-      "description": "Effets secondaires observ\u00e9s"
+      "description": "Effets secondaires observés"
     },
     "notes": {
       "type": "string"
@@ -68,15 +75,30 @@
     "deleted_at": {
       "type": "string",
       "format": "date-time",
-      "description": "Retir\u00e9 du dossier affich\u00e9 ; conserv\u00e9 pour la dur\u00e9e l\u00e9gale"
+      "description": "Retiré du dossier affiché ; conservé pour la durée légale"
     },
     "deleted_by": {
       "type": "string",
-      "description": "Compte ayant retir\u00e9 l'\u00e9l\u00e9ment"
+      "description": "Compte ayant retiré l'élément"
     },
     "deletion_reason": {
       "type": "string",
       "description": "Motif du retrait"
+    },
+    "import_ref": {
+      "type": "string",
+      "description": "Clé de l'élément dans l'export d'un autre logiciel, pour ne pas le reprendre deux fois"
+    },
+    "cabinet_id": {
+      "type": "string",
+      "description": "Cabinet qui partage la fiche, ou identifiant du médecin qui travaille seul. Vide : le patient refuse le partage.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     }
   },
   "required": [
@@ -93,9 +115,26 @@
           }
         },
         {
-          "user_condition": {
-            "role": "editor"
-          }
+          "$and": [
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         }
       ]
     },
@@ -111,21 +150,131 @@
           "user_condition": {
             "role": "admin"
           }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.cabinet_membre": "oui"
+              }
+            },
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "role": "editor"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                }
+              ]
+            },
+            {
+              "data.cabinet_id": "{{user.data.cabinet_id}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            },
+            {
+              "data.cabinet_id": "{{user.id}}"
+            }
+          ]
         }
       ]
     },
     "update": {
       "$or": [
         {
-          "created_by_id": "{{user.id}}"
+          "$and": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
-          "created_by": "{{user.email}}"
+          "$and": [
+            {
+              "created_by": "{{user.email}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
           "user_condition": {
             "role": "admin"
           }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.cabinet_membre": "oui"
+              }
+            },
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "role": "editor"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                }
+              ]
+            },
+            {
+              "data.cabinet_id": "{{user.data.cabinet_id}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            },
+            {
+              "data.cabinet_id": "{{user.id}}"
+            }
+          ]
         }
       ]
     },

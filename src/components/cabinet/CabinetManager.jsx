@@ -24,12 +24,11 @@ import {
   Edit,
   Trash2,
   Star,
-  Users,
-  Loader2,
-  RefreshCw
+  Loader2
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { validateEmail } from '@/components/utils/validators';
+import CabinetMembers from './CabinetMembers';
 
 const COLORS = [
   '#5A3FA0', '#25804D', '#C78F0A', '#CF3347', '#8A3A7B', 
@@ -82,10 +81,7 @@ export default function CabinetManager() {
 
   const createMutation = useMutation({
     mutationFn: async (data) => {
-      const created = await base44.entities.Cabinet.create({
-        ...data,
-        medecins: currentUser?.email ? [currentUser.email] : []
-      });
+      const created = await base44.entities.Cabinet.create(data);
       if (data.est_principal) await demoteOthers(created.id);
     },
     onSuccess: () => {
@@ -208,23 +204,6 @@ export default function CabinetManager() {
         )}
       </div>
 
-      {/* Indicateur de synchronisation */}
-      {cabinets.length > 1 && (
-        <Card className="bg-blue-50 border-blue-200">
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <RefreshCw className="w-5 h-5 text-blue-600" />
-              <div>
-                <p className="font-medium text-blue-900">Pratique multi-cabinet</p>
-                <p className="text-sm text-blue-700">
-                  {cabinets.length} cabinets partagent les mêmes dossiers
-                </p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
       {/* Liste des cabinets */}
       <div className="grid gap-4 md:grid-cols-2">
         {cabinets.map(cabinet => (
@@ -275,12 +254,7 @@ export default function CabinetManager() {
                 </div>
               )}
 
-              {cabinet.medecins?.length > 0 && (
-                <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <Users className="w-4 h-4" />
-                  <span>{cabinet.medecins.length} médecin(s)</span>
-                </div>
-              )}
+              {canEdit && <CabinetMembers cabinet={cabinet} />}
 
               {canEdit && <div className="flex gap-2 pt-2 border-t">
                 <Button 
@@ -302,7 +276,8 @@ export default function CabinetManager() {
                     <Star className="w-3 h-3" />
                   </Button>
                 )}
-                {cabinets.length > 1 && (
+                {/* Un cabinet encore occupé garde ses dossiers partagés : on retire d'abord les personnes. */}
+                {cabinets.length > 1 && !cabinet.medecins?.length && (
                   <Button 
                     variant="outline" 
                     size="sm"

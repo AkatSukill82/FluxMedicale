@@ -4,7 +4,7 @@ import { Cadre, LienTexte, TitrePage } from '../elements';
 import { EDITEUR } from '../editeur';
 
 const EN_PLACE = [
-  ['Chacun voit ce qui le concerne', 'Le serveur vérifie chaque demande selon le rôle. Un médecin accède aux dossiers qu\'il tient, le secrétariat aux rendez-vous qu\'il encode et au stock. L\'administrateur du cabinet a un accès plus large, sauf aux consultations des autres médecins.'],
+  ['Chacun voit ce qui le concerne', 'Le serveur vérifie chaque demande selon le rôle. Un médecin accède à ses dossiers et à ceux que ses collègues du cabinet partagent. Un patient peut refuser ce partage : un seul médecin garde alors son dossier. L\'administrateur a accès à tous les dossiers, sauf aux consultations des autres médecins qui ne sont pas partagées. Le secrétariat voit l\'identité, les coordonnées, le stock et les rendez-vous avec leur motif, pas le dossier médical.'],
   ['Les fichiers des patients sont privés', 'Un document déposé dans un dossier ne s\'ouvre que par un lien temporaire, valable cinq minutes.'],
   ['Une session oubliée se ferme', 'Après 15 minutes sans activité, la session prend fin et les données gardées sur l\'appareil sont effacées. Une session laissée ouverte la veille ne se rouvre pas.'],
   ['Un second code à la connexion', 'Chaque personne peut ajouter un code à usage unique, donné par une application sur son téléphone.'],

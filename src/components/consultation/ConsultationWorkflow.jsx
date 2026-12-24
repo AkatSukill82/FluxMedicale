@@ -44,6 +44,7 @@ import { confirmPrescriptionSafety, describeAllergies, formatDate } from '../pre
 import { usePrescriptionSafety } from '../prescriptions/usePatientSafetyData';
 import { defaultInvoiceType, formatCents as formatAmount, generateInvoiceNumber } from '../facturation/invoiceUtils';
 import { buildCertificatePdf, CERTIFICATE_LABELS } from './certificatePdf';
+import { followAppointment } from './appointmentStatus';
 import { keepRecord } from './keepRecord';
 import {
   addText,
@@ -276,6 +277,15 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
     findConflict().then(setConflict).catch((error) => console.warn('Dossier non relu :', error));
   };
 
+  // Le patient noté arrivé quitte la salle d'attente dès que sa consultation s'ouvre.
+  useEffect(() => {
+    if (resume || !patient?.id) return;
+    base44.auth.me()
+      .then((doctor) => followAppointment({ patientId: patient.id, day: format(new Date(), 'yyyy-MM-dd'), doctorEmail: doctor.email, statut: 'En cours' }))
+      .then((moved) => { if (moved) queryClient.invalidateQueries({ queryKey: ['agendaData'] }); })
+      .catch(() => {}); // hors ligne : le statut se corrige depuis l'agenda
+  }, [patient?.id]);
+
   // La fenêtre précédente finissait encore sa copie : le brouillon repris s'y rattache,
   // sinon il créerait une seconde consultation.
   const restored = useRef(false);
@@ -474,7 +484,7 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
   }, [currentUser]);
 
   // Consultation neuve : la prestation habituelle du médecin est déjà là.
-  const usual = useUsualBilling(currentUser);
+  const usual = useUsualBilling(currentUser, patient);
   useEffect(() => {
     if (resume || hasDraft || restored.current || proposedBilling !== null || !usual) return;
     setSelectedCodes((current) => (current.length ? current : usual.codes));
@@ -712,6 +722,9 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
         await base44.entities.Patient.update(patient.id, { last_contact_at: visitDay })
           .catch((error) => console.warn('Dernier contact non mis à jour :', error));
       }
+      if (visitDay === format(new Date(), 'yyyy-MM-dd')) {
+        await followAppointment({ patientId: patient.id, day: visitDay, doctorEmail: doctor.email, statut: 'Terminé' });
+      }
 
       return {
         doctor,
@@ -940,7 +953,7 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
                 codes={selectedCodes} setCodes={setSelectedCodes}
                 conventioned={isConventionne} setConventioned={setIsConventionne}
                 type={invoiceType} setType={setInvoiceType}
-                payment={paymentMethod} setPayment={setPaymentMethod} paymentReference={paymentReference}
+                payment={paymentMethod} setPayment={setPaymentMethod} paymentReference={paymentReference} date={visitDay}
               />
             </section>
           )}

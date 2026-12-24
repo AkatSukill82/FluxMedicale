@@ -32,6 +32,7 @@ import GDPRConsentManager from '../../gdpr/GDPRConsentManager';
 import { recordAudit } from '@/lib/auditLog';
 import { findPatientsByNiss } from '@/lib/patientLookup';
 import { usePermissions, PERMISSIONS } from '../../auth/RBACGuard';
+import PatientSharing from '../PatientSharing';
 
 const SSIN_SYSTEM = 'https://www.ehealth.fgov.be/standards/fhir/core/NamingSystem/ssin';
 
@@ -83,6 +84,7 @@ export default function FicheAdministrativeTab({ patient }) {
   const { hasPermission } = usePermissions(currentUser);
   const canEdit = hasPermission(PERMISSIONS.EDIT_PATIENTS);
   const canEditMedical = hasPermission(PERMISSIONS.EDIT_MEDICAL_DATA);
+  const canSeeMedical = hasPermission(PERMISSIONS.VIEW_MEDICAL_DATA);
   const [isSaving, setIsSaving] = useState(false);
 
   const [formData, setFormData] = useState(() => buildFormData(patient));
@@ -309,6 +311,8 @@ export default function FicheAdministrativeTab({ patient }) {
           </div>
         )}
       </div>
+
+      <PatientSharing patient={patient} />
 
       {/* Identité */}
       <Card>
@@ -542,7 +546,7 @@ export default function FicheAdministrativeTab({ patient }) {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <HeartHandshake className="w-6 h-6 text-blue-600" />
-            Entourage et soins
+            {canSeeMedical ? 'Entourage et soins' : 'Entourage'}
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -585,7 +589,7 @@ export default function FicheAdministrativeTab({ patient }) {
               />
             </div>
           </div>
-          <div>
+          {canSeeMedical && <><div>
             <Label htmlFor="care_wishes">Volontés de soins (déclaration anticipée, refus)</Label>
             <Textarea
               id="care_wishes"
@@ -607,7 +611,7 @@ export default function FicheAdministrativeTab({ patient }) {
             <p className="mt-1 text-sm text-muted-foreground">
               Séparer par des virgules. Le détail (réaction, gravité) se note dans Antécédents.
             </p>
-          </div>
+          </div></>}
         </CardContent>
       </Card>
 
@@ -618,7 +622,7 @@ export default function FicheAdministrativeTab({ patient }) {
       />
 
       {/* Rappels ordonnances */}
-      <PrescriptionReminders patient={patient} />
+      {canSeeMedical && <PrescriptionReminders patient={patient} />}
 
       {/* Communications patient */}
       <PatientCommunicationPanel patient={patient} />

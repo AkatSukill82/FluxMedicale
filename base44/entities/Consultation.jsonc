@@ -4,15 +4,22 @@
   "properties": {
     "patient_id": {
       "type": "string",
-      "description": "ID du patient concern\u00e9."
+      "description": "ID du patient concerné.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     },
     "rendez_vous_id": {
       "type": "string",
-      "description": "ID du rendez-vous associ\u00e9 (optionnel)."
+      "description": "ID du rendez-vous associé (optionnel)."
     },
     "medecin_email": {
       "type": "string",
-      "description": "Email du m\u00e9decin responsable."
+      "description": "Email du médecin responsable."
     },
     "date_consultation": {
       "type": "string",
@@ -25,15 +32,15 @@
     },
     "anamnese": {
       "type": "string",
-      "description": "Anamn\u00e8se et histoire de la maladie."
+      "description": "Anamnèse et histoire de la maladie."
     },
     "examen_clinique": {
       "type": "string",
-      "description": "R\u00e9sultats de l'examen clinique."
+      "description": "Résultats de l'examen clinique."
     },
     "diagnostic": {
       "type": "string",
-      "description": "Diagnostic(s) pos\u00e9(s)."
+      "description": "Diagnostic(s) posé(s)."
     },
     "prescriptions": {
       "type": "string",
@@ -44,7 +51,7 @@
       "items": {
         "type": "string"
       },
-      "description": "Fichiers joints : identifiant du stockage priv\u00e9, ou adresse pour les anciens"
+      "description": "Fichiers joints : identifiant du stockage privé, ou adresse pour les anciens"
     },
     "statut": {
       "type": "string",
@@ -59,19 +66,34 @@
     "version": {
       "type": "number",
       "default": 1,
-      "description": "Num\u00e9ro de version de la note."
+      "description": "Numéro de version de la note."
     },
     "last_updated_by": {
       "type": "string",
-      "description": "Email de l'utilisateur ayant fait la derni\u00e8re modification."
+      "description": "Email de l'utilisateur ayant fait la dernière modification."
     },
     "draft_data": {
       "type": "string",
-      "description": "Brouillon : saisie compl\u00e8te (JSON), vid\u00e9e \u00e0 la fin de la consultation"
+      "description": "Brouillon : saisie complète (JSON), vidée à la fin de la consultation"
     },
     "creation_ref": {
       "type": "string",
-      "description": "R\u00e9f\u00e9rence unique pos\u00e9e \u00e0 la cr\u00e9ation, pour ne pas cr\u00e9er deux fois apr\u00e8s une coupure"
+      "description": "Référence unique posée à la création, pour ne pas créer deux fois après une coupure"
+    },
+    "import_ref": {
+      "type": "string",
+      "description": "Clé de l'élément dans l'export d'un autre logiciel, pour ne pas le reprendre deux fois"
+    },
+    "cabinet_id": {
+      "type": "string",
+      "description": "Cabinet qui partage la fiche, ou identifiant du médecin qui travaille seul. Vide : le patient refuse le partage.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     }
   },
   "required": [
@@ -96,6 +118,19 @@
             },
             {
               "data.medecin_email": "{{user.email}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
             }
           ]
         }
@@ -108,6 +143,69 @@
         },
         {
           "created_by": "{{user.email}}"
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.cabinet_membre": "oui"
+              }
+            },
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "role": "editor"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                }
+              ]
+            },
+            {
+              "data.cabinet_id": "{{user.data.cabinet_id}}"
+            },
+            {
+              "data.statut": {
+                "$in": [
+                  "Completee",
+                  "Verrouillee"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "role": "editor"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                }
+              ]
+            },
+            {
+              "data.cabinet_id": "{{user.id}}"
+            },
+            {
+              "data.statut": {
+                "$in": [
+                  "Completee",
+                  "Verrouillee"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -127,6 +225,22 @@
           "data.statut": {
             "$ne": "Verrouillee"
           }
+        },
+        {
+          "$or": [
+            {
+              "data.cabinet_id": "{{user.data.cabinet_id}}"
+            },
+            {
+              "data.cabinet_id": "{{user.id}}"
+            },
+            {
+              "data.cabinet_id": ""
+            },
+            {
+              "data.statut": "Brouillon"
+            }
+          ]
         }
       ]
     },

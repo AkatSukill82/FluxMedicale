@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import {
@@ -10,6 +10,17 @@ import {
   mergeAllergies,
   toDrugList
 } from './drugSafety';
+import { getInteractionBaseStatus, loadInteractionBase, subscribeInteractionBase } from './interactionBase';
+
+/**
+ * Charge le thésaurus des interactions et suit son état ('loading', 'ready', 'error').
+ * Tout calcul d'interactions mémorisé doit dépendre de cet état : le même appel
+ * donne plus d'alertes une fois la base arrivée.
+ */
+export function useInteractionBase() {
+  useEffect(() => { loadInteractionBase(); }, []);
+  return useSyncExternalStore(subscribeInteractionBase, getInteractionBaseStatus);
+}
 
 /** Traitement déclaré et ordonnances en cours, sans doublon de nom. */
 function collectCurrentMeds(freeText, prescriptions, excludePrescriptionId) {
@@ -61,6 +72,7 @@ export function usePatientSafetyData(patient) {
     enabled: !!patientId
   });
   const { data, isError, isLoading } = query;
+  const baseStatus = useInteractionBase();
   const freeTextAllergies = patient?.allergies ?? data?.record?.allergies;
   const freeTextMeds = patient?.medicaments_actuels ?? data?.record?.medicaments_actuels;
 
@@ -68,11 +80,13 @@ export function usePatientSafetyData(patient) {
     freeText: freeTextAllergies,
     allergies: data?.allergies,
     histories: data?.histories
-  }), [freeTextAllergies, data]);
+    // `baseStatus` : ces listes changent d'identité quand la base arrive, ce qui relance
+    // les analyses mémorisées des écrans qui les reçoivent.
+  }), [freeTextAllergies, data, baseStatus]);
 
   const currentMeds = useMemo(
     () => collectCurrentMeds(freeTextMeds, data?.prescriptions),
-    [freeTextMeds, data]
+    [freeTextMeds, data, baseStatus]
   );
 
   /** À afficher : le traitement réellement en cours, sans les cures terminées. */
@@ -89,7 +103,7 @@ export function usePatientSafetyData(patient) {
     allergies
   }), [freeTextMeds, data, allergies]);
 
-  return { allergies, currentMeds, ongoingMeds, checkSafety, isError, isLoading, dataUnavailable: !!patientId && !data };
+  return { allergies, currentMeds, ongoingMeds, checkSafety, isError, isLoading, baseStatus, dataUnavailable: !!patientId && !data };
 }
 
 /** Analyse de sécurité des médicaments prescrits pour ce patient. */
@@ -97,7 +111,7 @@ export function usePrescriptionSafety(patient, prescribed) {
   const data = usePatientSafetyData(patient);
   const safety = useMemo(
     () => checkPrescriptionSafety({ prescribed, current: data.currentMeds, allergies: data.allergies }),
-    [prescribed, data.currentMeds, data.allergies]
+    [prescribed, data.currentMeds, data.allergies, data.baseStatus]
   );
   return { ...data, safety };
 }

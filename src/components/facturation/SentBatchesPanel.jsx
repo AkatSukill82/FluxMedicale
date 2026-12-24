@@ -8,6 +8,7 @@ import { fr, enUS, nl } from 'date-fns/locale';
 import IntegrationStatusBanner from '@/components/integrations/IntegrationStatusBanner';
 import { useI18n } from '../i18n/i18nContext';
 import { formatDateSafe } from './invoiceUtils';
+import RefusalExplanation from './insurerErrors/RefusalExplanation';
 
 const formatAmount = (cents) => {
   if (!cents) return '0,00 €';
@@ -107,8 +108,8 @@ const TRIGGER_LABELS = {
                 </div>
               </div>
               {batch.error_message && (
-                <div className="mt-2 p-2 bg-red-50 rounded text-xs text-red-800">
-                  {batch.error_message}
+                <div className="mt-2 rounded-2xl bg-red-50 px-4 py-3 text-sm">
+                  <RefusalExplanation message={batch.error_message} isInternal />
                 </div>
               )}
             </CardContent>

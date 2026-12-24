@@ -4,7 +4,14 @@
   "properties": {
     "patient_id": {
       "type": "string",
-      "description": "ID du patient"
+      "description": "ID du patient",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     },
     "type": {
       "type": "string",
@@ -15,20 +22,20 @@
         "chirurgie",
         "antecedent_familial"
       ],
-      "description": "Type d'ant\u00e9c\u00e9dent m\u00e9dical"
+      "description": "Type d'antécédent médical"
     },
     "title": {
       "type": "string",
-      "description": "Titre/Nom de l'ant\u00e9c\u00e9dent"
+      "description": "Titre/Nom de l'antécédent"
     },
     "description": {
       "type": "string",
-      "description": "Description d\u00e9taill\u00e9e"
+      "description": "Description détaillée"
     },
     "date_onset": {
       "type": "string",
       "format": "date",
-      "description": "Date de d\u00e9but/diagnostic"
+      "description": "Date de début/diagnostic"
     },
     "date_end": {
       "type": "string",
@@ -48,7 +55,7 @@
         "severe",
         "critique"
       ],
-      "description": "S\u00e9v\u00e9rit\u00e9 (pour allergies)"
+      "description": "Sévérité (pour allergies)"
     },
     "allergen_type": {
       "type": "string",
@@ -59,11 +66,11 @@
         "contact",
         "autre"
       ],
-      "description": "Type d'allerg\u00e8ne"
+      "description": "Type d'allergène"
     },
     "reaction": {
       "type": "string",
-      "description": "Type de r\u00e9action allergique"
+      "description": "Type de réaction allergique"
     },
     "family_member": {
       "type": "string",
@@ -77,7 +84,7 @@
         "oncle_tante",
         "autre"
       ],
-      "description": "Membre de la famille concern\u00e9 (ant\u00e9c\u00e9dents familiaux)"
+      "description": "Membre de la famille concerné (antécédents familiaux)"
     },
     "surgery_type": {
       "type": "string",
@@ -85,7 +92,7 @@
     },
     "hospital": {
       "type": "string",
-      "description": "H\u00f4pital/Clinique"
+      "description": "Hôpital/Clinique"
     },
     "surgeon": {
       "type": "string",
@@ -105,16 +112,16 @@
         "type": "string",
         "format": "uri"
       },
-      "description": "Documents associ\u00e9s"
+      "description": "Documents associés"
     },
     "deleted_at": {
       "type": "string",
       "format": "date-time",
-      "description": "Retir\u00e9 du dossier affich\u00e9 ; conserv\u00e9 pour la dur\u00e9e l\u00e9gale"
+      "description": "Retiré du dossier affiché ; conservé pour la durée légale"
     },
     "deleted_by": {
       "type": "string",
-      "description": "Compte ayant retir\u00e9 l'\u00e9l\u00e9ment"
+      "description": "Compte ayant retiré l'élément"
     },
     "deletion_reason": {
       "type": "string",
@@ -122,7 +129,22 @@
     },
     "dossier_medecin": {
       "type": "string",
-      "description": "Compte qui tient le dossier du patient, recopi\u00e9 pour la r\u00e8gle de lecture"
+      "description": "Compte qui tient le dossier du patient, recopié pour la règle de lecture"
+    },
+    "import_ref": {
+      "type": "string",
+      "description": "Clé de l'élément dans l'export d'un autre logiciel, pour ne pas le reprendre deux fois"
+    },
+    "cabinet_id": {
+      "type": "string",
+      "description": "Cabinet qui partage la fiche, ou identifiant du médecin qui travaille seul. Vide : le patient refuse le partage.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     }
   },
   "required": [
@@ -139,9 +161,26 @@
           }
         },
         {
-          "user_condition": {
-            "role": "editor"
-          }
+          "$and": [
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         }
       ]
     },
@@ -154,30 +193,174 @@
           "created_by": "{{user.email}}"
         },
         {
-          "data.dossier_medecin": "{{user.email}}"
+          "$and": [
+            {
+              "data.dossier_medecin": "{{user.email}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
           "user_condition": {
             "role": "admin"
           }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.cabinet_membre": "oui"
+              }
+            },
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "role": "editor"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                }
+              ]
+            },
+            {
+              "data.cabinet_id": "{{user.data.cabinet_id}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            },
+            {
+              "data.cabinet_id": "{{user.id}}"
+            }
+          ]
         }
       ]
     },
     "update": {
       "$or": [
         {
-          "created_by_id": "{{user.id}}"
+          "$and": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
-          "created_by": "{{user.email}}"
+          "$and": [
+            {
+              "created_by": "{{user.email}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
-          "data.dossier_medecin": "{{user.email}}"
+          "$and": [
+            {
+              "data.dossier_medecin": "{{user.email}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
         },
         {
           "user_condition": {
             "role": "admin"
           }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.cabinet_membre": "oui"
+              }
+            },
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "role": "editor"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                }
+              ]
+            },
+            {
+              "data.cabinet_id": "{{user.data.cabinet_id}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            },
+            {
+              "data.cabinet_id": "{{user.id}}"
+            }
+          ]
         }
       ]
     },

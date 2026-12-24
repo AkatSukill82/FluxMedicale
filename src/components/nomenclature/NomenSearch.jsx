@@ -97,11 +97,9 @@ export default function NomenSearch({ onSelect, selectedCodes = [] }) {
                           )}
                         </div>
                         <p className="text-sm">{title}</p>
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1 text-xs text-muted-foreground">
-                          <span>Remb: {formatAmount(code.reimbursed)}</span>
-                          <span>•</span>
-                          <span>Ticket mod: {formatAmount(code.patient_share)}</span>
-                        </div>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          Tarif normal : {formatAmount(code.reimbursed)} remboursés, reste {formatAmount(code.patient_share)}
+                        </p>
                       </div>
                       {!isSelected && (
                         <Button type="button" size="sm" variant="ghost" aria-label={`Ajouter le code ${code.code}`}>

@@ -16,7 +16,8 @@ const QUESTIONS = [
   ['Le texte est trop petit ou trop grand. Où le changer ?', <>Dans FluxMed, à la page Paramètres, sous Affichage. Le réglage vaut pour l&apos;appareil que vous utilisez.</>],
   ['Puis-je l\'utiliser avec de vrais patients ?', <>Non. FluxMed est une version de démonstration : utilisez des patients inventés. La page <LienPage to="/vos-donnees">Vos données</LienPage> explique ce qui manque encore.</>],
   ['Les ordonnances partent-elles par Recip-e ?', <>Non, aucune. La page <LienPage to="/etat-des-services">État des services</LienPage> donne la situation de chaque liaison.</>],
-  ['Puis-je récupérer mes données ?', <>Chaque dossier s&apos;exporte dans une version lisible et imprimable et dans un fichier de données. Le transfert direct vers un autre logiciel médical n&apos;existe pas encore.</>],
+  ['Puis-je reprendre les patients de mon logiciel actuel ?', <>Oui, à partir d&apos;un export KMEHR (SMF, PMF ou SumEHR) ou d&apos;un tableau CSV. L&apos;administrateur le fait depuis FluxMed, à la page Utilisateurs, onglet Import patients. Les patients déjà présents sont reconnus et leur fiche n&apos;est pas remplacée. Cette reprise n&apos;a pas encore été essayée avec les exports réels des autres logiciels.</>],
+  ['Puis-je récupérer mes données ?', <>Oui. Chaque dossier s&apos;exporte dans une version lisible et imprimable et dans un fichier de données. L&apos;envoi direct vers un autre logiciel médical n&apos;existe pas encore.</>],
   ['Combien coûte FluxMed ?', <>Aucun prix n&apos;est fixé et rien n&apos;est en vente sur ce site.</>],
 ];
 

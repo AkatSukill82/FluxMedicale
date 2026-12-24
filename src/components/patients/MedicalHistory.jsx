@@ -11,11 +11,13 @@ import { fr, enUS, nl } from 'date-fns/locale';
 import { useI18n } from '../i18n/i18nContext';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useLocation } from 'react-router-dom';
+import { canCorrect } from '@/lib/practice';
 import ConsultationEditModal from './ConsultationEditModal';
 import InvoiceEditModal from '../facturation/InvoiceEditModal';
 import { useOfflineConsultations, useOfflinePrescriptions } from '../offline/useOfflineData';
 import { usePermissions, PERMISSIONS } from '../auth/RBACGuard';
 import PrescriptionPDFGenerator from '../prescriptions/PrescriptionPDFGenerator';
+import { usePractice } from '../cabinet/usePractice';
 import { getDoctorLabel } from '../prescriptions/prescriptionService';
 import { formatCents, invoiceTypeLabel } from '../facturation/invoiceUtils';
 
@@ -50,6 +52,7 @@ const PRESCRIPTION_STATUS = {
 };
 
 export default function MedicalHistory({ patient, onOpenConsultations }) {
+  const { nameOf } = usePractice();
   const { t, locale } = useI18n();
   const dateLocale = locale === 'nl' ? nl : locale === 'en' ? enUS : fr;
   const location = useLocation();
@@ -179,7 +182,7 @@ export default function MedicalHistory({ patient, onOpenConsultations }) {
                           <span className="font-medium">
                             {!isNaN(consultDate.getTime()) && format(consultDate, 'dd MMMM yyyy', { locale: dateLocale })}
                           </span>
-                          <Badge variant="outline">{getDoctorLabel(consult.medecin_email, currentUser)}</Badge>
+                          <Badge variant="outline">{getDoctorLabel(consult.medecin_email, currentUser, nameOf)}</Badge>
                           {consult.statut === 'Brouillon' && <Badge className="bg-orange-100 text-orange-900">Brouillon, non terminé</Badge>}
                           {highlighted && <Badge className="bg-blue-600">{t('history.thisDay')}</Badge>}
                         </div>
@@ -205,7 +208,7 @@ export default function MedicalHistory({ patient, onOpenConsultations }) {
                       {canEditConsultations && consult.statut === 'Brouillon' && onOpenConsultations && (
                         <Button variant="outline" onClick={onOpenConsultations}>Reprendre</Button>
                       )}
-                      {canEditConsultations && consult.statut !== 'Brouillon' && (
+                      {canEditConsultations && consult.statut !== 'Brouillon' && canCorrect(currentUser, consult) && (
                         <Button 
                           variant="outline" 
                           size="sm"
