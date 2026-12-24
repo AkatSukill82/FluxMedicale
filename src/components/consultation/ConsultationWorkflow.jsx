@@ -28,6 +28,7 @@ import ChapterIVRequestForm from '../chapterIV/ChapterIVRequestForm';
 import QuickVaccination from '../vaccinations/QuickVaccination';
 import AllergyPill from '../patients/AllergyPill';
 import MedicalSummary from '../patients/MedicalSummary';
+import QuestionnaireCard from '../questionnaire/QuestionnaireCard';
 import { PERMISSIONS, usePermissions } from '../auth/RBACGuard';
 import BillingSection, { PAYMENT_METHODS } from './BillingSection';
 import CarePlanSection, { PLAN_FIELDS, addDrug } from './CarePlanSections';
@@ -891,6 +892,8 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
                 nouveau ci-dessous pour les créer, puis effacez-les du texte « Traitement et conseils ».
               </p>
             )}
+
+            <QuestionnaireCard patientId={patient.id} day={visitDay} anamnesis={consultationData.anamnese} onReuse={(text) => appendTo('anamnese', text)} />
 
             <section id="consultation-note" className="scroll-mt-2 space-y-3">
               {[

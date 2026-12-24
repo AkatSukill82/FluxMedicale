@@ -2,12 +2,13 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Armchair } from 'lucide-react';
 import { createPageUrl } from '@/utils';
+import { describeStatus } from '../questionnaire/answers';
 import { enAttente, getRdvPatientName, heureEnMinutes } from './agendaUtils';
 
 const minutesNow = () => { const now = new Date(); return now.getHours() * 60 + now.getMinutes(); };
 
 /** Patients arrivés, dans l'ordre d'arrivée. Rien ne s'affiche quand personne n'attend. */
-export default function WaitingRoom({ rendezVous, patients, canConsult }) {
+export default function WaitingRoom({ rendezVous, patients, canConsult, questionnaires }) {
   const [now, setNow] = useState(minutesNow);
   useEffect(() => {
     const timer = setInterval(() => setNow(minutesNow()), 30_000);
@@ -23,7 +24,13 @@ export default function WaitingRoom({ rendezVous, patients, canConsult }) {
       <ul className="flex flex-wrap gap-2">
         {waiting.map((rdv) => {
           const minutes = Math.max(0, now - (heureEnMinutes(rdv.arrive_a) ?? now));
-          const content = <>{getRdvPatientName(rdv, patients)} <span className="tabular text-muted-foreground">{minutes < 1 ? 'à l’instant' : `${minutes} min`}</span></>;
+          const questionnaire = questionnaires[rdv.patient_id];
+          const content = (
+            <span className="py-1">
+              {getRdvPatientName(rdv, patients)} <span className="tabular text-muted-foreground">{minutes < 1 ? 'à l’instant' : `${minutes} min`}</span>
+              {questionnaire && <span className="text-sm text-muted-foreground">. {describeStatus(questionnaire)}</span>}
+            </span>
+          );
           const style = 'flex min-h-9 items-center gap-1.5 rounded-full bg-card px-3.5 [@media(pointer:coarse)]:min-h-11';
           return (
             <li key={rdv.id}>

@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Armchair, CalendarX, Check, FolderOpen, Move, Pencil, RotateCcw, Stethoscope } from 'lucide-react';
+import { Armchair, CalendarX, Check, ClipboardList, Ellipsis, FolderOpen, Move, Pencil, RotateCcw, Stethoscope } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
 import { createPageUrl } from '@/utils';
+import { describeStatus } from '../questionnaire/answers';
 import { enAttente, peutArriver } from './agendaUtils';
 
 const COULEURS = {
@@ -27,8 +29,9 @@ const couleur = (rdv) => {
  *
  * @param {boolean} court    trop peu de hauteur pour plus d'une ligne
  * @param {boolean} detaille vue du jour : le type et le motif suivent le nom
+ * @param {object} [questionnaire] questionnaire du jour de ce patient, sans ses réponses
  */
-export default function AgendaEvent({ rdv, nom, court, detaille, canConsult, onEdit, onCancel, onRestore, onArrival, onStartMove, onDragStart, onDragEnd }) {
+export default function AgendaEvent({ rdv, nom, court, detaille, canConsult, onEdit, onCancel, onRestore, onArrival, onStartMove, questionnaire, onQuestionnaire, onDragStart, onDragEnd }) {
   const [ouvert, setOuvert] = useState(false);
   const estAnnule = ['Annulé', 'Report'].includes(rdv.statut);
   const heures = rdv.heure_fin ? `${rdv.heure_debut} - ${rdv.heure_fin}` : rdv.heure_debut;
@@ -61,9 +64,22 @@ export default function AgendaEvent({ rdv, nom, court, detaille, canConsult, onE
       </PopoverTrigger>
       <PopoverContent className="w-72 space-y-3 text-sm" side={detaille ? 'bottom' : 'right'} align="start" collisionPadding={12}>
         <div>
-          <h3 className="text-lg font-semibold">{nom}</h3>
+          <div className="flex items-start justify-between gap-2">
+            <h3 className="text-lg font-semibold">{nom}</h3>
+            {rdv.patient_id && !estAnnule && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" className="-mr-2 -mt-2 shrink-0" aria-label="Autres actions"><Ellipsis /></Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onSelect={puis(onQuestionnaire)}><ClipboardList /> Questionnaire avant la visite</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </div>
           <p className="tabular text-muted-foreground">{heures}, {rdv.type_consultation.toLowerCase()}, {attend ? `arrivé à ${rdv.arrive_a}` : statut.toLowerCase()}</p>
           {rdv.motif && <p className="mt-1">{rdv.motif}</p>}
+          {questionnaire && <p className="mt-1 font-medium">{describeStatus(questionnaire)}</p>}
           {rdv.medecin_assigne && <p className="mt-1 text-muted-foreground">Avec {rdv.medecin_assigne.split('@')[0]}</p>}
           {!rdv.patient_id && (
             <p className="mt-1 text-muted-foreground">

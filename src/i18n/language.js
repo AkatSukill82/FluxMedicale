@@ -35,3 +35,6 @@ export function saveLanguage(code) {
 export function setLanguage(code) {
   if (saveLanguage(code)) window.location.reload();
 }
+
+/** Deux-points entre un nom et une valeur : « Taille : 180 cm », mais « Lengte: 180 cm ». */
+export const COLON = LANG === 'fr' ? ' : ' : ': ';

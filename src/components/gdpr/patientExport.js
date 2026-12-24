@@ -8,6 +8,7 @@ import { isPrivatePatient } from '@/lib/practice';
 import { showNumber } from '@/components/measures/measures';
 import { relationLabel } from '@/components/patients/family';
 import { LOCALE } from '@/i18n/language';
+import { kindLabel, readableAnswers } from '@/components/questionnaire/answers';
 
 const medicines = (list, name, duration) => (list || [])
   .map((m) => [m[name], m.posologie, m[duration] && `pendant ${m[duration]}`].filter(Boolean).join(', '))
@@ -55,6 +56,10 @@ const SECTIONS = [
   { entity: 'ClinicalNote', label: 'Notes cliniques', date: 'created_date', rows: (r) => [
     ['Titre', r.title], ['Contenu', r.content],
   ] },
+  { entity: 'VisitQuestionnaire', label: 'Questionnaires remplis par le patient', date: 'submitted_at',
+    query: (id) => ({ patient_id: id, status: 'rempli' }), rows: (r) => [
+      ['Questionnaire', kindLabel(r.kind)], ...readableAnswers(r).map(({ label, value }) => [label, value]),
+    ] },
   { entity: 'VitalSigns', label: 'Paramètres mesurés', date: 'measured_at', rows: (r) => [
     ['Tension', r.systolic_bp && r.diastolic_bp && `${r.systolic_bp}/${r.diastolic_bp} mmHg`], ['Pouls', r.heart_rate], ['Température (°C)', r.temperature], ['Saturation (%)', r.oxygen_saturation], ['Poids (kg)', r.weight], ['Taille (cm)', r.height], ['IMC', r.bmi && showNumber(r.bmi)], ['Respiration (/min)', r.respiratory_rate], ['Glycémie (mg/dL)', r.glycemia], ['Douleur', r.pain_score != null && `${r.pain_score} sur 10`],
     ...(r.own_values || []).map((own) => [own.unit ? `${own.name} (${own.unit})` : own.name, [own.text || showNumber(own.value), own.formula && `(${own.formula})`].filter(Boolean).join(' ')]), ['Notes', r.notes],

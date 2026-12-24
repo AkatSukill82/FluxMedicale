@@ -9,6 +9,7 @@ import { ask } from '@/components/ask';
 import { PERMISSIONS, usePermissions } from '@/components/auth/RBACGuard';
 import { importWord } from '@/components/letters/importWord';
 import { modelOf, modelsFor, reportOf } from '@/components/letters/models';
+import { COLON } from '@/i18n/language';
 import { tr } from '@/i18n/translate';
 import { keepRecipients, keptRecipients } from '@/components/letters/recipients';
 import { useLetterList, useMyMacros, useSenders } from '@/components/letters/useLetters';
@@ -148,7 +149,7 @@ async function readReport(id, patientId) {
   ]);
   if (!consultation || consultation.statut === 'Brouillon') return null;
   recordPatientAccess({ patientId, action: 'VIEW', resourceType: 'Consultation', resourceId: id });
-  return reportOf(consultation, vitals.flatMap(vitalLines).map(([label, value]) => tr(`${label} : ${value}`)).join('\n'));
+  return reportOf(consultation, vitals.flatMap(vitalLines).map(([label, value]) => `${tr(label)}${COLON}${value}`).join('\n'));
 }
 
 /** Ce que l'adresse de la page demande d'ouvrir. */

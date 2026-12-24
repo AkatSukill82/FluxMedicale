@@ -90,6 +90,7 @@ const BACKUP_ENTITIES = [
   'PrescriptionRenewalRequest',
   'PatientReminder',
   'PatientPathwayEnrollment',
+  'VisitQuestionnaire',
   'Invoice',
   'InvoiceLine',
   'CreditNote',
