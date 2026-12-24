@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Search, X, Tag } from 'lucide-react';
+import { matchesSearch } from '@/lib/searchText';
 
 // Codes CISP-2 courants (médecine générale)
 const CISP2_CODES = [
@@ -112,11 +113,7 @@ export default function DiagnosisCodeSearch({ value, onChange, codeSystem = 'bot
 
   const codes = activeSystem === 'cisp2' ? CISP2_CODES : ICD10_CODES;
 
-  const filteredCodes = codes.filter(c => 
-    c.code.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    c.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    c.category.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredCodes = codes.filter(c => matchesSearch(searchTerm, c.code, c.description, c.category));
 
   const categories = [...new Set(codes.map(c => c.category))];
 

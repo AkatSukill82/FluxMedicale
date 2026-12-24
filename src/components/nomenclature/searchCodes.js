@@ -1,11 +1,9 @@
 import { findSpecialty, fitOf } from '../../data/specialites.js';
+import { plain } from '../../lib/searchText.js';
 import { competencesOf } from '../facturation/tarifs.js';
 
 const MAX_RESULTS = 50;
 const RANKS = { own: 0, open: 1, other: 2 };
-
-/** Sans accents ni majuscules : « echographie » trouve « Échographie ». */
-const plain = (text) => String(text || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 /** Texte de recherche de chaque code, préparé une fois : la liste en compte près de 3 000. */
 const texts = new WeakMap();

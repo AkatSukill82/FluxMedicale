@@ -29,7 +29,7 @@ const isLowDose = (text) => {
   return list.every((dose) => dose >= 50 && dose <= 375);
 };
 /** Mots d'une posologie ou d'une forme, après « / » ou « + » : pas une seconde substance. */
-const NOT_A_DRUG = /^(comprim|gelule|sachet|ampoule|goutte|bouffee|dose|jour|semaine|heure|mois|matin|midi|soir|coucher|prise|inhal|patch|sirop|solution|suspension|poudre|unite|tablet|capsule|week|maand|stuk|druppel|besoin|codis|forte|retard|retar|junior|enfant|adulte|solub|efferv|matinal|repas|flacon|spray|mcg|mmol|suppo)/;
+const NOT_A_DRUG = /^(comprim|gelule|sachet|ampoule|goutte|bouffee|dose|jour|semaine|heure|mois|matin|midi|soir|coucher|prise|inhal|patch|sirop|solution|suspension|poudre|unite|tablet|capsule|week|maand|stuk|druppel|besoin|codis|forte|retard|retar|junior|enfant|adulte|solub|efferv|matinal|repas|flacon|spray|mcg|mmol|suppo|dag|uur|ochtend|morgen|middag|avond|nacht|maaltijd|inname|puf|zakje|ampul|zetpil|pleister|siroop|oplossing|poeder|eenhe)/;
 
 const MAX_WORDS = 6;
 

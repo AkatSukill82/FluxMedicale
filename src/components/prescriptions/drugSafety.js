@@ -47,7 +47,7 @@ const SUBSTANCES = [
   ['aspirine', ['aspirine'], ['aspirin', 'aspegic', 'cardioaspirin', 'asaflow', 'acide acetylsalicylique', 'acetylsalicyl', 'cardiphar', 'sedergine']],
   ['warfarine', ['warfarine'], ['warfarin', 'coumadine', 'marevan']],
   ['acenocoumarol', ['warfarine'], ['acenocoumarol', 'sintrom']],
-  ['phenprocoumone', ['warfarine'], ['phenprocoumon', 'marcoumar']],
+  ['phenprocoumone', ['warfarine'], ['phenprocoumon', 'fenprocoumon', 'marcoumar']],
   ['rivaroxaban', ['rivaroxaban', 'anticoagulant_direct'], ['rivaroxaban', 'xarelto']],
   ['apixaban', ['apixaban', 'anticoagulant_direct'], ['apixaban', 'eliquis']],
   ['dabigatran', ['anticoagulant_direct'], ['dabigatran', 'pradaxa']],
@@ -81,10 +81,10 @@ const SUBSTANCES = [
   ['rosuvastatine', ['statine'], ['rosuvastatin', 'crestor']],
   ['pravastatine', ['statine'], ['pravastatin', 'pravasine', 'elisor']],
   ['fluvastatine', ['statine'], ['fluvastatin', 'lescol']],
-  ['fenofibrate', ['fibrate'], ['fenofibrat', 'lipanthyl']],
+  ['fenofibrate', ['fibrate'], ['fenofibrat', 'fenofibraat', 'lipanthyl']],
   ['gemfibrozil', ['fibrate'], ['gemfibrozil', 'lipur']],
-  ['ciprofibrate', ['fibrate'], ['ciprofibrat', 'hyperlipen']],
-  ['bezafibrate', ['fibrate'], ['bezafibrat', 'cedur']],
+  ['ciprofibrate', ['fibrate'], ['ciprofibrat', 'ciprofibraat', 'hyperlipen']],
+  ['bezafibrate', ['fibrate'], ['bezafibrat', 'bezafibraat', 'cedur']],
   ['metformine', ['metformine'], ['metformin', 'glucophage', 'stagid', 'metformax', 'janumet', 'eucreas']],
   ['glibenclamide', ['sulfamide'], ['glibenclamid', 'daonil', 'euglucon']],
   ['gliclazide', ['sulfamide'], ['gliclazid', 'diamicron', 'uni diamicron']],
@@ -100,7 +100,7 @@ const SUBSTANCES = [
   ['venlafaxine', ['isrs'], ['venlafaxin', 'effexor', 'efexor']],
   ['duloxetine', ['isrs'], ['duloxetin', 'cymbalta']],
   ['moclobemide', ['imao'], ['moclobemid', 'aurorix']],
-  ['phenelzine', ['imao'], ['phenelzin', 'nardelzine']],
+  ['phenelzine', ['imao'], ['phenelzin', 'fenelzin', 'nardelzine']],
   ['tranylcypromine', ['imao'], ['tranylcypromin', 'parnate']],
   ['selegiline', ['imao'], ['selegilin', 'eldepryl']],
   ['rasagiline', ['imao'], ['rasagilin', 'azilect']],
@@ -113,17 +113,17 @@ const SUBSTANCES = [
   ['oxazepam', ['benzodiazepine'], ['oxazepam', 'seresta']],
   ['lormetazepam', ['benzodiazepine'], ['lormetazepam', 'loramet', 'noctamid', 'stilaze']],
   ['prazepam', ['benzodiazepine'], ['prazepam', 'lysanxia']],
-  ['clorazepate', ['benzodiazepine'], ['clorazepat', 'tranxene']],
+  ['clorazepate', ['benzodiazepine'], ['clorazepat', 'clorazepaat', 'tranxene']],
   ['midazolam', ['benzodiazepine'], ['midazolam', 'dormicum', 'buccolam']],
   ['nitrazepam', ['benzodiazepine'], ['nitrazepam', 'mogadon']],
   ['clobazam', ['benzodiazepine'], ['clobazam', 'frisium']],
   ['tramadol', ['tramadol', 'opioide'], ['tramadol', 'contramal', 'topalgic', 'tradonal', 'dolzam', 'zaldiar', 'algotra']],
-  ['morphine', ['opioide'], ['morphin', 'ms contin', 'ms direct', 'oramorph']],
+  ['morphine', ['opioide'], ['morphin', 'morfin', 'ms contin', 'ms direct', 'oramorph']],
   ['codeine', ['opioide'], ['codein', 'bronchodine']],
   ['oxycodone', ['opioide'], ['oxycodon', 'oxycontin', 'oxynorm', 'targinact']],
   ['fentanyl', ['opioide'], ['fentanyl', 'durogesic', 'matrifen']],
-  ['hydromorphone', ['opioide'], ['hydromorphon', 'palladone']],
-  ['buprenorphine', ['opioide'], ['buprenorphin', 'temgesic', 'transtec', 'subutex', 'suboxone']],
+  ['hydromorphone', ['opioide'], ['hydromorphon', 'hydromorfon', 'palladone']],
+  ['buprenorphine', ['opioide'], ['buprenorphin', 'buprenorfin', 'temgesic', 'transtec', 'subutex', 'suboxone']],
   ['methadone', ['opioide'], ['methadon', 'mephenon']],
   ['tilidine', ['opioide'], ['tilidin', 'valtran', 'tinalox']],
   ['tapentadol', ['opioide'], ['tapentadol', 'palexia']],
@@ -132,10 +132,10 @@ const SUBSTANCES = [
   ['moxifloxacine', ['fluoroquinolone'], ['moxifloxacin', 'avelox']],
   ['ofloxacine', ['fluoroquinolone'], ['ofloxacin', 'tarivid']],
   ['norfloxacine', ['fluoroquinolone'], ['norfloxacin', 'zoroxin']],
-  ['clarithromycine', ['macrolide', 'clarithromycine'], ['clarithromycin', 'zeclar', 'biclar', 'heliclar']],
-  ['erythromycine', ['macrolide'], ['erythromycin', 'erythroforte']],
-  ['azithromycine', ['macrolide'], ['azithromycin', 'zithromax', 'zitromax']],
-  ['roxithromycine', ['macrolide'], ['roxithromycin', 'rulid']],
+  ['clarithromycine', ['macrolide', 'clarithromycine'], ['clarithromycin', 'claritromycin', 'zeclar', 'biclar', 'heliclar']],
+  ['erythromycine', ['macrolide'], ['erythromycin', 'erytromycin', 'erythroforte']],
+  ['azithromycine', ['macrolide'], ['azithromycin', 'azitromycin', 'zithromax', 'zitromax']],
+  ['roxithromycine', ['macrolide'], ['roxithromycin', 'roxitromycin', 'rulid']],
   ['amoxicilline', ['penicilline'], ['amoxicillin', 'amoxiclav', 'augmentin', 'clamoxyl', 'amoxypen']],
   ['ampicilline', ['penicilline'], ['ampicillin', 'penbritin']],
   ['flucloxacilline', ['penicilline'], ['flucloxacillin', 'floxapen', 'staphycid']],
@@ -160,7 +160,7 @@ const SUBSTANCES = [
   ['lithium', ['lithium'], ['lithium', 'teralithe', 'maniprex', 'camcolit']],
   ['allopurinol', ['allopurinol'], ['allopurinol', 'zyloric']],
   ['azathioprine', ['azathioprine'], ['azathioprin', 'imurel', 'imuran']],
-  ['methotrexate', ['methotrexate'], ['methotrexat', 'novatrex', 'metoject', 'ledertrexate']],
+  ['methotrexate', ['methotrexate'], ['methotrexat', 'methotrexaat', 'novatrex', 'metoject', 'ledertrexate']],
   ['fluconazole', ['fluconazole'], ['fluconazol', 'triflucan', 'diflucan']],
   ['omeprazole', ['ipp'], ['omeprazol', 'losec', 'acidozol']],
   ['pantoprazole', ['ipp'], ['pantoprazol', 'pantomed']],
@@ -170,14 +170,14 @@ const SUBSTANCES = [
   ['furosemide', ['diuretique'], ['furosemid', 'lasix']],
   ['bumetanide', ['diuretique'], ['bumetanid', 'burinex']],
   ['torasemide', ['diuretique'], ['torasemid', 'torrem']],
-  ['hydrochlorothiazide', ['diuretique'], ['hydrochlorothiazid', 'zestoretic']],
-  ['chlortalidone', ['diuretique'], ['chlortalidon', 'chlorthalidon', 'hygroton']],
+  ['hydrochlorothiazide', ['diuretique'], ['hydrochlorothiazid', 'hydrochloorthiazid', 'zestoretic']],
+  ['chlortalidone', ['diuretique'], ['chlortalidon', 'chlorthalidon', 'chloortalidon', 'chloorthalidon', 'hygroton']],
   ['indapamide', ['diuretique'], ['indapamid', 'fludex', 'coversyl plus']],
   ['spironolactone', ['diuretique'], ['spironolacton', 'aldactone']],
-  ['potassium', ['potassium'], ['potassium', 'diffu k', 'kaleorid', 'ultra k']],
+  ['potassium', ['potassium'], ['potassium', 'kalium', 'diffu k', 'kaleorid', 'ultra k']],
   ['levothyroxine', ['levothyroxine'], ['levothyroxin', 'euthyrox', 'l thyroxine', 'thyrax', 'elthyrone']],
-  ['alcool', ['alcool'], ['alcool', 'ethanol']],
-  ['iode', ['iode'], ['iode', 'iohexol', 'omnipaque', 'visipaque', 'iodixanol', 'ultravist', 'iomeron']],
+  ['alcool', ['alcool'], ['alcool', 'alcohol', 'ethanol']],
+  ['iode', ['iode'], ['iode', 'jodium', 'jood', 'iohexol', 'omnipaque', 'visipaque', 'iodixanol', 'ultravist', 'iomeron']],
 ];
 
 // Codes ATC → classes : utiles quand le nom commercial n'est pas répertorié.
@@ -256,20 +256,28 @@ const DUPLICATE_CLASSES = ['ains', 'warfarine', 'anticoagulant_direct', 'iec', '
 // Classes pour lesquelles une allergie à un représentant vaut alerte pour la classe.
 const ALLERGY_CLASSES = ['penicilline', 'cephalosporine', 'ains', 'aspirine', 'macrolide', 'fluoroquinolone', 'sulfamide_antibio', 'opioide'];
 
-// Termes de classe saisis par les médecins dans le champ « allergène ».
+// Termes de classe saisis par les médecins dans le champ « allergène », en français ou en néerlandais.
 const ALLERGEN_CLASS_TERMS = [
   ['penicillin', ['penicilline']],
   ['betalactam', ['penicilline', 'cephalosporine']],
   ['beta lactam', ['penicilline', 'cephalosporine']],
   ['cephalosporin', ['cephalosporine']],
+  ['cefalosporin', ['cephalosporine']],
   ['ains', ['ains', 'aspirine']],
   ['nsaid', ['ains', 'aspirine']],
-  ['anti inflammatoire', ['ains', 'aspirine']],
+  ['anti inflammatoir', ['ains', 'aspirine']],
+  ['ontstekingsremmer', ['ains', 'aspirine']],
   ['macrolide', ['macrolide']],
   ['quinolone', ['fluoroquinolone']],
   ['fluoroquinolone', ['fluoroquinolone']],
+  ['chinolon', ['fluoroquinolone']],
+  ['fluorchinolon', ['fluoroquinolone']],
+  ['fluorochinolon', ['fluoroquinolone']],
   ['sulfa', ['sulfamide_antibio']],
+  ['sulfonamid', ['sulfamide_antibio']],
   ['opiace', ['opioide']],
+  ['opiaat', ['opioide']],
+  ['opiaten', ['opioide']],
   ['opioid', ['opioide']],
   ['morphinique', ['opioide']],
 ];
@@ -278,9 +286,9 @@ const ALLERGEN_CLASS_TERMS = [
  * Absence d'allergie notée par le médecin. La formule doit être complète : « Pas d'AINS »
  * ou « Aucune, sauf la pénicilline » sont des allergies.
  */
-const NO_ALLERGY = /^(aucune?s?|pas d|pas de|sans|neant|nihil|geen|non|no|ras|rien( a signaler)?|nkda|no known)( (allergies?|allergieen|allergy|intolerances?|connue?s?|bekende?|gekende?|signalee?s?|rapportee?s?|notee?s?|particulieres?|notoires?|medicamenteuses?|alimentaires?|drug|a ce jour|actuellement|et|ou|ni))*$/;
+const NO_ALLERGY = /^(aucune?s?|pas d|pas de|sans|neant|nihil|geen|non|no|ras|rien( a signaler)?|nkda|no known|niets( te melden)?)( (allergies?|allergieen|allergy|geneesmiddelenallergie(en)?|voedselallergie(en)?|bekend|gekend|genoteerd|intolerances?|connue?s?|bekende?|gekende?|signalee?s?|rapportee?s?|notee?s?|particulieres?|notoires?|medicamenteuses?|alimentaires?|drug|a ce jour|actuellement|et|ou|ni))*$/;
 /** On ne sait pas : ni une allergie, ni son absence. */
-const NO_INFORMATION = /^(inconnue?s?|non connue?s?|non renseignee?s?|non precisee?s?|onbekend|niet gekend|(pas d|aucune?) (informations?|infos?|donnees?|renseignements?)( (disponibles?|encodee?s?|connue?s?))?|\d+)$/;
+const NO_INFORMATION = /^(inconnue?s?|non connue?s?|non renseignee?s?|non precisee?s?|onbekend|niet (gekend|bekend|ingevuld)|geen (informatie|info|gegevens)( (beschikbaar|bekend|gekend))?|(pas d|aucune?) (informations?|infos?|donnees?|renseignements?)( (disponibles?|encodee?s?|connue?s?))?|\d+)$/;
 /** « Pas d' » seul ne dit rien : il manque le mot suivant. */
 const isAbsence = (text) => NO_ALLERGY.test(text) && !NO_INFORMATION.test(text) && !/^(pas de?|sans|no|no known)$/.test(text);
 

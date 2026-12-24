@@ -1,4 +1,5 @@
 import { LANG } from '../../i18n/language.js';
+import { tr } from '../../i18n/translate.js';
 import { escapeHtml, sanitizeRichText } from '../../lib/sanitizeHtml';
 import { LETTER_CSS, pageBox, widestImage } from './letterStyle';
 import { doctorName, formatInami, valueOf } from './macros';
@@ -8,8 +9,8 @@ import { findBreaks, splitPages } from './paginate';
 export function letterhead(doctor) {
   if (!doctor) return '';
   const inami = formatInami(doctor.numero_inami);
-  const left = [doctor.specialite, inami && `INAMI ${inami}`].filter(Boolean).map((line) => `<div>${escapeHtml(line)}</div>`).join('');
-  const right = [doctor.adresse_cabinet?.trim().replace(/,\s*(?=\d{4}\b)/, '\n'), doctor.telephone_cabinet && `Tél. ${doctor.telephone_cabinet}`, doctor.email, doctor.site_web].filter(Boolean).join('\n');
+  const left = [doctor.specialite, inami && `INAMI ${inami}`].filter(Boolean).map((line) => `<div>${escapeHtml(tr(line))}</div>`).join('');
+  const right = [doctor.adresse_cabinet?.trim().replace(/,\s*(?=\d{4}\b)/, '\n'), doctor.telephone_cabinet && tr(`Tél. ${doctor.telephone_cabinet}`), doctor.email, doctor.site_web].filter(Boolean).join('\n');
   const logo = /^(https:|data:image\/)/.test(doctor.logo_url || '') ? `<img src="${escapeHtml(doctor.logo_url)}" alt="">` : '';
   return `<div class="entete">${logo}<div><div class="nom">${escapeHtml(doctorName(doctor))}</div>${left}</div><div class="coordonnees">${escapeHtml(right)}</div></div>`;
 }
@@ -17,7 +18,7 @@ export function letterhead(doctor) {
 /** Bas de page : le texte choisi à gauche, le numéro à droite dès qu'il y a deux pages. */
 export const footer = (settings, page, total) => {
   const text = (settings.footer || '').trim();
-  const number = total > 1 ? `Page ${page} sur ${total}` : '';
+  const number = total > 1 ? tr(`Page ${page} sur ${total}`) : '';
   return text || number ? `<span>${escapeHtml(text)}</span><span>${number}</span>` : '';
 };
 

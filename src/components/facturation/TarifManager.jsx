@@ -42,6 +42,7 @@ import { toast } from 'sonner';
 import { ask } from '@/components/ask';
 import { plainError } from '@/lib/plainError';
 import { formatCents } from '@/lib/money';
+import { matchesSearch } from '@/lib/searchText';
 
 const CATEGORIES = [
   { value: 'CONSULTATION', label: 'Consultation' },
@@ -97,11 +98,8 @@ export default function TarifManager() {
   });
 
   const filteredTarifs = tarifs.filter(t => {
-    const matchesSearch = !searchQuery || 
-      t.code?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      t.label?.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesCategory = filterCategory === 'ALL' || t.category === filterCategory;
-    return matchesSearch && matchesCategory;
+    return matchesCategory && matchesSearch(searchQuery, t.code, t.label);
   });
 
   const handleEdit = (tarif) => {

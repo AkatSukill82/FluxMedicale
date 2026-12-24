@@ -1,18 +1,20 @@
 import { escapeHtml } from '../../lib/escapeHtml.js';
-import { MACROS } from './macros.js';
+import { joinPhrases, tr } from '../../i18n/translate.js';
+import { labelOf, MACROS } from './macros.js';
 
-const m = (key) => `<span data-macro="${key}" data-nom="${MACROS[key].label}">${MACROS[key].label}</span>`;
-const p = (text = '', style = '') => `<p${style && ` style="${style}"`}>${text}</p>`;
+// Une lettre s'écrit dans la langue de l'interface : chaque paragraphe est traduit ici, avant d'être modifié.
+const m = (key) => `<span data-macro="${key}" data-nom="${labelOf(key)}">${labelOf(key)}</span>`;
+const p = (text = '', style = '') => `<p${style && ` style="${style}"`}>${tr(text)}</p>`;
 const row = (cells, tag = 'td') => `<tr>${cells.map((cell) => `<${tag}>${p(cell)}</${tag}>`).join('')}</tr>`;
 const table = (rows, className = '') => `<table${className && ` class="${className}"`}><tbody>${rows.join('')}</tbody></table>`;
 
 /** Fenêtre d'une enveloppe belge à droite : l'adresse commence au milieu de la page. */
 const ADDRESS = p(`${m('patient.destinataire')}<br>${m('patient.adresse')}`, 'margin-left: 8.75cm');
-const DATE = p(`${m('medecin.ville')}, le ${m('date.jour')}`);
+const DATE = p(joinPhrases([m('medecin.ville'), m('date.jour')], ', le '));
 const HELLO = p(`${m('patient.appel')},`);
 const SIGNATURE = p() + p() + p(m('medecin.nom'));
 const OPENING = ADDRESS + p() + DATE;
-const subject = (text) => p(`<strong>${text}</strong>`);
+const subject = (text) => p(`<strong>${tr(text)}</strong>`);
 const CONCERNS = subject(`Concerne : ${m('patient.nom_complet')}, ${m('patient.ne')} le ${m('patient.naissance')}`);
 
 const SECTIONS = [['motif', 'Motif'], ['anamnese', 'Anamnèse'], ['constantes', 'Constantes'], ['examen', 'Examen'], ['diagnostic', 'Diagnostic'], ['traitement', 'Traitement et suivi']];
@@ -20,7 +22,7 @@ const SECTIONS = [['motif', 'Motif'], ['anamnese', 'Anamnèse'], ['constantes', 
 const report = (parts) => p(m('patient.medecin_traitant'), 'margin-left: 8.75cm') + p() + DATE + CONCERNS
   + p('Cher confrère, chère consœur,')
   + p(`J’ai reçu ${m('patient.nom_complet')} en consultation le ${parts.date}.`)
-  + SECTIONS.filter(([key]) => parts[key]).map(([key, title]) => p(`<strong>${title}</strong><br>${parts[key]}`)).join('')
+  + SECTIONS.filter(([key]) => parts[key]).map(([key, title]) => p(`<strong>${tr(title)}</strong><br>${parts[key]}`)).join('')
   + p('Je reste à votre disposition et vous prie d’agréer mes salutations confraternelles.')
   + p() + p() + p(`${m('medecin.nom')}<br>${m('medecin.specialite')}`);
 

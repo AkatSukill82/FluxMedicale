@@ -7,6 +7,7 @@ import { CARE_PROTOCOLS, PROTOCOL_CATEGORIES } from '../../protocols/protocolsDa
 import ProtocolViewer from '../../protocols/ProtocolViewer';
 import { differenceInYears } from 'date-fns';
 import { useI18n } from '../../i18n/i18nContext';
+import { matchesSearch } from '@/lib/searchText';
 
 export default function ProtocolesTab({ patient }) {
   const { t } = useI18n();
@@ -19,11 +20,8 @@ export default function ProtocolesTab({ patient }) {
   const age = patient?.birthDate ? differenceInYears(new Date(), new Date(patient.birthDate)) : null;
 
   const filtered = CARE_PROTOCOLS.filter(p => {
-    const matchSearch = !searchTerm ||
-      p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      p.description.toLowerCase().includes(searchTerm.toLowerCase());
     const matchCat = selectedCategory === 'all' || p.category === selectedCategory;
-    return matchSearch && matchCat;
+    return matchCat && matchesSearch(searchTerm, p.name, p.description);
   });
 
   const groupedByCategory = filtered.reduce((acc, p) => {

@@ -3,6 +3,7 @@ import { recordAudit } from '@/lib/auditLog';
 import { EXTERNAL_SERVICES, getCabinetFeatures } from '@/lib/cabinetFeatures';
 import { usageRefusal } from '@/lib/patientChoices';
 import { signedUrl, uploadPrivateFile } from '@/lib/privateFiles';
+import { LANG } from '@/i18n/language';
 
 /**
  * Seul point d'appel de l'IA.
@@ -135,6 +136,9 @@ export function removeIdentity(text, patient) {
     .replace(EMAIL, '[e-mail]')
     .replace(PHONE, '[téléphone]');
 }
+
+/** Langue demandée à l'IA dans les consignes : celle de l'interface. */
+export const IN_LANGUAGE = LANG === 'nl' ? 'en néerlandais' : 'en français';
 
 async function requireFeature(feature) {
   const features = await getCabinetFeatures();

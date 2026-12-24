@@ -18,6 +18,7 @@ import PathwayDetailView from '@/components/pathways/PathwayDetailView';
 import EnrollPatientDialog from '@/components/pathways/EnrollPatientDialog';
 import EnrollmentsList from '@/components/pathways/EnrollmentsList';
 import { PATHWAY_TEMPLATES } from '@/components/pathways/PathwayTemplates';
+import { matchesSearch } from '@/lib/searchText';
 
 export default function ParcoursPatient() {
   const [tab, setTab] = useState('pathways');
@@ -63,9 +64,7 @@ export default function ParcoursPatient() {
   }, [enrollments]);
 
   const filteredPathways = useMemo(() => {
-    if (!search) return pathways;
-    const term = search.toLowerCase();
-    return pathways.filter(p => (p.name || '').toLowerCase().includes(term) || (p.description || '').toLowerCase().includes(term));
+    return pathways.filter(p => matchesSearch(search, p.name, p.description));
   }, [pathways, search]);
 
   const activeEnrollments = enrollments.filter(e => e.status === 'active');

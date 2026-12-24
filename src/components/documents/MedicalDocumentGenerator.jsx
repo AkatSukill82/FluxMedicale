@@ -22,6 +22,8 @@ import { recordPatientAccess } from '@/lib/auditLog';
 import { describeAllergies } from '../prescriptions/drugSafety';
 import { usePatientSafetyData } from '../prescriptions/usePatientSafetyData';
 import { LOCALE } from '@/i18n/language';
+import { tr } from '@/i18n/translate';
+import { matchesSearch } from '@/lib/searchText';
 
 // Templates prédéfinis complets
 const DOCUMENT_TEMPLATES = {
@@ -277,7 +279,7 @@ export default function MedicalDocumentGenerator({ isOpen, onClose, patient }) {
       // Titre du document
       doc.setFontSize(16);
       doc.setFont('helvetica', 'bold');
-      doc.text(selectedTemplate.name.toUpperCase(), pageWidth / 2, y, { align: 'center' });
+      doc.text(tr(selectedTemplate.name).toUpperCase(), pageWidth / 2, y, { align: 'center' });
       y += 15;
 
       // Informations patient
@@ -378,10 +380,7 @@ export default function MedicalDocumentGenerator({ isOpen, onClose, patient }) {
   ];
 
   const filteredTemplates = searchTerm
-    ? allTemplates.filter(t => 
-        t.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        t.category.toLowerCase().includes(searchTerm.toLowerCase())
-      )
+    ? allTemplates.filter(t => matchesSearch(searchTerm, t.name, t.category))
     : null;
 
   const getTemplatesByTab = () => {

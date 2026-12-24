@@ -9,6 +9,7 @@ import { ask } from '@/components/ask';
 import { PERMISSIONS, usePermissions } from '@/components/auth/RBACGuard';
 import { importWord } from '@/components/letters/importWord';
 import { modelOf, modelsFor, reportOf } from '@/components/letters/models';
+import { tr } from '@/i18n/translate';
 import { keepRecipients, keptRecipients } from '@/components/letters/recipients';
 import { useLetterList, useMyMacros, useSenders } from '@/components/letters/useLetters';
 import PageHeader from '@/components/PageHeader';
@@ -147,7 +148,7 @@ async function readReport(id, patientId) {
   ]);
   if (!consultation || consultation.statut === 'Brouillon') return null;
   recordPatientAccess({ patientId, action: 'VIEW', resourceType: 'Consultation', resourceId: id });
-  return reportOf(consultation, vitals.flatMap(vitalLines).map(([label, value]) => `${label} : ${value}`).join('\n'));
+  return reportOf(consultation, vitals.flatMap(vitalLines).map(([label, value]) => tr(`${label} : ${value}`)).join('\n'));
 }
 
 /** Ce que l'adresse de la page demande d'ouvrir. */
@@ -157,7 +158,7 @@ async function readSource({ lettre, copie, document, patient, modele, consultati
     if (!record) return null;
     const source = { kind: 'letter', title: record.title, html: record.content_html || '<p></p>', settings: record.settings || {} };
     if (lettre && isMine(record, user)) return { ...source, record };
-    return { ...source, record: null, title: isMine(record, user) ? `${record.title} (copie)` : record.title, settings: { ...source.settings, medecin: undefined } };
+    return { ...source, record: null, title: isMine(record, user) ? tr(`${record.title} (copie)`) : record.title, settings: { ...source.settings, medecin: undefined } };
   }
   if (document) {
     const [record] = await base44.entities.Document.filter({ id: document });
@@ -171,9 +172,9 @@ async function readSource({ lettre, copie, document, patient, modele, consultati
   const model = modelOf(modele);
   if (patient && rights.records) {
     const html = consultation && rights.medical ? await readReport(consultation, patient) : model.html;
-    return html && { kind: 'document', record: null, patientId: patient, title: model.title, html, settings: { medecin: doctors[0]?.id } };
+    return html && { kind: 'document', record: null, patientId: patient, title: tr(model.title), html, settings: { medecin: doctors[0]?.id } };
   }
-  return { kind: 'letter', record: null, title: model.title, html: model.html, settings: {} };
+  return { kind: 'letter', record: null, title: tr(model.title), html: model.html, settings: {} };
 }
 
 /** Une lettre ouverte. La première lecture suffit : ensuite, c'est l'écran qui fait foi. */

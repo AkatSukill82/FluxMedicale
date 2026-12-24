@@ -1,5 +1,7 @@
 import { addDays, differenceInYears, format, isValid, parseISO } from 'date-fns';
 import { dateLocale } from '../../i18n/dateLocale.js';
+import { LANG } from '../../i18n/language.js';
+import { tr } from '../../i18n/translate.js';
 import { formatInami } from '../../lib/inami.js';
 import { formatCents } from '../../lib/money.js';
 import { findSpecialty } from '../../data/specialites.js';
@@ -20,7 +22,9 @@ const day = (value) => {
   const date = typeof value === 'string' ? parseISO(value) : value;
   return date && isValid(date) ? date : null;
 };
-const long = (value) => (day(value) ? format(day(value), 'd MMMM yyyy', { locale: dateLocale }).replace(/^1 /, '1er ') : '');
+/** « 1er janvier », mais « 1 januari ». */
+const first = (text) => (LANG === 'fr' ? text.replace(/(^| )1 /, '$11er ') : text);
+const long = (value) => (day(value) ? first(format(day(value), 'd MMMM yyyy', { locale: dateLocale })) : '');
 const short = (value) => (day(value) ? format(day(value), 'dd/MM/yyyy') : '');
 const lines = (...parts) => parts.filter(Boolean).join('\n');
 const words = (...parts) => parts.filter(Boolean).join(' ');
@@ -61,15 +65,15 @@ const niss = (value) => {
  * proposées qu'aux personnes qui ont accès à ces données.
  */
 export const MACROS = {
-  'patient.destinataire': { group: 'Patient', label: 'Destinataire', hint: 'M. Marc Dubois, ou « Aux parents de… » avant 16 ans', value: (c) => (isChild(c) ? `Aux parents de ${fullName(c.patient)}` : words(fullName(c.patient) && byGender(c.patient, 'M.', 'Mme', ''), fullName(c.patient))) },
+  'patient.destinataire': { group: 'Patient', label: 'Destinataire', hint: 'M. Marc Dubois, ou « Aux parents de… » avant 16 ans', value: (c) => (isChild(c) ? tr(`Aux parents de ${fullName(c.patient)}`) : words(fullName(c.patient) && byGender(c.patient, 'M.', 'Mme', ''), fullName(c.patient))) },
   'patient.adresse': { group: 'Patient', label: 'Adresse complète', hint: 'Rue, code postal et commune', value: (c) => (street(c.patient) && town(c.patient) ? lines(street(c.patient), town(c.patient), country(c.patient)) : '') },
-  'patient.appel': { group: 'Patient', label: 'Formule d’appel', hint: 'Madame, Monsieur ou Chers parents', value: (c) => (isChild(c) ? 'Chers parents' : byGender(c.patient, 'Monsieur', 'Madame', 'Madame, Monsieur')) },
+  'patient.appel': { group: 'Patient', label: 'Formule d’appel', hint: 'Madame, Monsieur ou Chers parents', value: (c) => tr(isChild(c) ? 'Chers parents' : byGender(c.patient, 'Monsieur', 'Madame', 'Madame, Monsieur')) },
   'patient.prenom': { group: 'Patient', label: 'Prénom', value: (c) => nameOf(c.patient).first },
   'patient.nom': { group: 'Patient', label: 'Nom', value: (c) => nameOf(c.patient).last },
   'patient.nom_complet': { group: 'Patient', label: 'Prénom et nom', value: (c) => fullName(c.patient) },
   'patient.naissance': { group: 'Patient', label: 'Date de naissance', value: (c) => short(c.patient?.birthDate) },
-  'patient.age': { group: 'Patient', label: 'Âge', hint: 'Par exemple « 67 ans »', value: (c) => { const n = age(c.patient, c.today); return n === null ? '' : `${n} ${n > 1 ? 'ans' : 'an'}`; } },
-  'patient.ne': { group: 'Patient', label: 'né / née', value: (c) => byGender(c.patient, 'né', 'née', 'né(e)') },
+  'patient.age': { group: 'Patient', label: 'Âge', hint: 'Par exemple « 67 ans »', value: (c) => { const n = age(c.patient, c.today); return n === null ? '' : tr(`${n} ${n > 1 ? 'ans' : 'an'}`); } },
+  'patient.ne': { group: 'Patient', label: 'né / née', value: (c) => tr(byGender(c.patient, 'né', 'née', 'né(e)')) },
   'patient.niss': { group: 'Patient', label: 'Numéro national', value: (c) => niss(c.patient?.identifier?.find((i) => SSIN.test(i?.system || ''))?.value) },
   'patient.rue': { group: 'Patient', label: 'Rue et numéro', value: (c) => street(c.patient) },
   'patient.commune': { group: 'Patient', label: 'Code postal et commune', value: (c) => town(c.patient) },
@@ -80,7 +84,7 @@ export const MACROS = {
   'patient.medecin_traitant': { group: 'Patient', label: 'Médecin traitant', hint: 'Le généraliste noté dans la fiche', value: (c) => c.patient?.attending_physician || '' },
 
   'medecin.nom': { group: 'Médecin', label: 'Nom du médecin', value: (c) => doctorName(c.doctor) },
-  'medecin.specialite': { group: 'Médecin', label: 'Spécialité', value: (c) => findSpecialty(c.doctor?.specialite)?.label || c.doctor?.specialite || '' },
+  'medecin.specialite': { group: 'Médecin', label: 'Spécialité', value: (c) => tr(findSpecialty(c.doctor?.specialite)?.label || c.doctor?.specialite || '') },
   'medecin.inami': { group: 'Médecin', label: 'Numéro INAMI', value: (c) => formatInami(c.doctor?.numero_inami) },
   'medecin.adresse': { group: 'Médecin', label: 'Adresse du cabinet', value: (c) => (c.doctor?.adresse_cabinet || '').trim() },
   'medecin.ville': { group: 'Médecin', label: 'Commune du cabinet', hint: 'Pour « Namur, le 24 décembre 2026 »', value: (c) => townOf(c.doctor?.adresse_cabinet) },
@@ -94,11 +98,11 @@ export const MACROS = {
   'date.echeance': { group: 'Date', label: 'Dans 30 jours', hint: 'Pour une échéance', value: (c) => long(addDays(c.today, 30)) },
   'date.annee': { group: 'Date', label: 'Année', value: (c) => format(c.today, 'yyyy') },
 
-  'rdv.date': { group: 'Rendez-vous', label: 'Date du prochain rendez-vous', needs: 'appointments', value: (c) => (c.data?.appointment ? format(day(c.data.appointment.date), 'EEEE d MMMM yyyy', { locale: dateLocale }).replace(/ 1 /, ' 1er ') : '') },
+  'rdv.date': { group: 'Rendez-vous', label: 'Date du prochain rendez-vous', needs: 'appointments', value: (c) => (c.data?.appointment ? first(format(day(c.data.appointment.date), 'EEEE d MMMM yyyy', { locale: dateLocale })) : '') },
   'rdv.heure': { group: 'Rendez-vous', label: 'Heure du prochain rendez-vous', needs: 'appointments', value: (c) => c.data?.appointment?.heure_debut || '' },
 
   'facture.du': { group: 'Paiement', label: 'Montant à payer', needs: 'invoices', level: 'billing', value: (c) => (c.data?.due ? formatCents(c.data.due) : '') },
-  'facture.liste': { group: 'Paiement', label: 'Factures à payer', hint: 'Une ligne par facture', needs: 'invoices', level: 'billing', value: (c) => lines(...(c.data?.invoices || []).map((i) => `${i.label} du ${short(i.date)} : ${formatCents(i.due)}`)) },
+  'facture.liste': { group: 'Paiement', label: 'Factures à payer', hint: 'Une ligne par facture', needs: 'invoices', level: 'billing', value: (c) => lines(...(c.data?.invoices || []).map((i) => tr(`${i.label} du ${short(i.date)} : ${formatCents(i.due)}`))) },
   'facture.numeros': { group: 'Paiement', label: 'Communication du virement', hint: 'Les numéros des factures', needs: 'invoices', level: 'billing', value: (c) => (c.data?.invoices || []).map((i) => i.label).join(', ') },
 
   'dossier.problemes': { group: 'Dossier médical', label: 'Antécédents et problèmes', needs: 'medical', level: 'medical', value: (c) => lines(...(c.data?.problems || [])) },
@@ -117,8 +121,8 @@ export const OWN = 'perso.';
 export const isOwnMacro = (key) => key.startsWith(OWN);
 
 /** Nom affiché : celui de la macro, ou celui gardé dans la lettre si elle n'existe plus. */
-export const labelOf = (key, own = [], fallback = '') => MACROS[key]?.label
-  || own.find((m) => OWN + m.id === key)?.name || fallback || 'Champ inconnu';
+export const labelOf = (key, own = [], fallback = '') => (MACROS[key] ? tr(MACROS[key].label)
+  : own.find((m) => OWN + m.id === key)?.name || fallback || tr('Champ inconnu'));
 
 /**
  * Valeur d'une macro pour une lettre.

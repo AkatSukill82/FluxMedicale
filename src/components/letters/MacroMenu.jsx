@@ -11,6 +11,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { plainError } from '@/lib/plainError';
 import { normalizeText } from '../prescriptions/drugSafety';
 import { macroGroups, OWN, valueOf } from './macros';
+import { tr } from '@/i18n/translate';
 
 const ITEM = 'flex min-h-10 w-full flex-col justify-center rounded-xl px-3 py-1.5 text-left hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:min-h-11';
 
@@ -70,7 +71,7 @@ export default function MacroMenu({ editor, rights, own, onSaveOwn, context, onU
   const list = useRef(null);
   const groups = useMemo(() => macroGroups(rights), [rights]);
   const wanted = normalizeText(filter);
-  const shown = groups.map(({ group, macros }) => ({ group, macros: macros.filter((m) => !wanted || normalizeText(`${m.label} ${group} ${m.hint || ''}`).includes(wanted)) })).filter(({ macros }) => macros.length);
+  const shown = groups.map(({ group, macros }) => ({ group, macros: macros.filter((m) => !wanted || normalizeText([m.label, group, m.hint || ''].map(tr).join(' ')).includes(wanted)) })).filter(({ macros }) => macros.length);
   const mine = own.filter((m) => !wanted || normalizeText(m.name).includes(wanted));
 
   const insert = (key, label) => {
@@ -104,7 +105,7 @@ export default function MacroMenu({ editor, rights, own, onSaveOwn, context, onU
               <section key={group} aria-label={group}>
                 <h3 className="px-3 pb-0.5 pt-2 text-sm text-muted-foreground">{group}</h3>
                 {macros.map((macro) => (
-                  <button key={macro.key} type="button" className={ITEM} onClick={() => insert(macro.key, macro.label)}>
+                  <button key={macro.key} type="button" className={ITEM} onClick={() => insert(macro.key, tr(macro.label))}>
                     <span>{macro.label}</span>
                     {example(macro) && <span className="w-full truncate text-sm text-muted-foreground">{example(macro)}</span>}
                   </button>

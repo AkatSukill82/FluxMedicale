@@ -12,7 +12,7 @@ import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import { AiContentNotice, aiMention } from '@/components/ai/AiGate';
-import { askAiAboutFile, isAiRefusal } from '@/lib/ai';
+import { askAiAboutFile, IN_LANGUAGE, isAiRefusal } from '@/lib/ai';
 import { useCabinetFeatures } from '@/lib/cabinetFeatures';
 import { uploadPrivateFile } from '@/lib/privateFiles';
 import { plainError } from '@/lib/plainError';
@@ -192,7 +192,7 @@ export default function DocumentScanner({ isOpen, onClose, patient, onSaved }) {
         purpose: 'lecture de document scanné',
         patient,
         files,
-        prompt: `Voici les pages d'un document médical scanné. Résume en deux ou trois phrases, en français, ce qui y est écrit.
+        prompt: `Voici les pages d'un document médical scanné. Résume en deux ou trois phrases, ${IN_LANGUAGE}, ce qui y est écrit.
 Reprends les valeurs et les noms de médicaments exactement comme ils sont écrits.
 N'ajoute aucune interprétation, aucun diagnostic et aucun conseil qui ne figure pas dans le document.
 Si une partie est illisible, dis-le. N'écris ni le nom, ni l'adresse, ni le numéro national du patient.`,

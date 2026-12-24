@@ -165,7 +165,7 @@ const isFinished = (consultation) => consultation.statut !== 'Brouillon';
 function posedOnly(diagnosis) {
   let isHypothesis = false;
   return String(diagnosis).split('\n').filter((line) => {
-    if (/^\s*Diagnostics? différentiels?\s*:/i.test(line)) isHypothesis = true;
+    if (/^\s*(Diagnostics? différentiels?|Differenti(ële|aal)[ -]?diagnoses?)\s*:/i.test(line)) isHypothesis = true;
     else if (/\([A-Z][A-Z0-9-]*\)\s*$/.test(line)) isHypothesis = false;
     return !isHypothesis;
   }).join('\n');

@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { askAi } from '@/lib/ai';
+import { askAi, IN_LANGUAGE } from '@/lib/ai';
 import { findSpecialty } from '../../data/specialites';
 import { describeAllergies, getDrugName, toDate } from '../prescriptions/drugSafety';
 
@@ -54,7 +54,7 @@ Constantes : ${vitals || 'non notées'}
 Diagnostic : ${currentData.diagnostic || 'non noté'}
 Autres notes : ${notes || 'aucune'}
 
-Réponds en français, en phrases courtes :
+Réponds ${IN_LANGUAGE}, en phrases courtes :
 - anamnese : l'anamnèse mise en forme à partir des seules notes ci-dessus.
 - diagnostic : deux ou trois hypothèses à discuter, présentées comme des hypothèses.
 - traitement : conseils non médicamenteux et suivi à envisager. Aucun nom de médicament, aucune dose.

@@ -23,7 +23,7 @@ import { handleError } from '../utils/ErrorHandler';
 import { getPatientDisplayName, parseLocalDate } from '../agenda/agendaUtils';
 import PatientPicker from '../communication/PatientPicker';
 import { AiContentNotice, AiGate, aiMention } from '@/components/ai/AiGate';
-import { askAi, isAiRefusal } from '@/lib/ai';
+import { askAi, IN_LANGUAGE, isAiRefusal } from '@/lib/ai';
 import { recordPatientAccess } from '@/lib/auditLog';
 import { useCabinetFeatures } from '@/lib/cabinetFeatures';
 import { emailPatient, emailRefusal } from '@/lib/patientEmail';
@@ -193,7 +193,7 @@ ${periodProgress.slice(0, 10).map(p => `- ${jourMois(p.date)} : ${p.type} = ${p.
       const result = await askAi({
         purpose: 'rapport de suivi périodique',
         patient: patientData,
-        prompt: `Rédige en français un projet de rapport de suivi pour un dossier médical belge, à partir des données ci-dessous. Le médecin le relira et le corrigera.
+        prompt: `Rédige ${IN_LANGUAGE} un projet de rapport de suivi pour un dossier médical belge, à partir des données ci-dessous. Le médecin le relira et le corrigera.
 
 Règles :
 - n'utilise que ces données et dis ce qui manque ;

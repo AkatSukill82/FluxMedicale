@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { AiContentNotice, aiMention } from '@/components/ai/AiGate';
-import { askAiAboutFile, isAiRefusal } from '@/lib/ai';
+import { askAiAboutFile, IN_LANGUAGE, isAiRefusal } from '@/lib/ai';
 import { recordPatientAccess } from '@/lib/auditLog';
 import { useCabinetFeatures } from '@/lib/cabinetFeatures';
 import { fileUrlOf, uploadPrivateFile } from '@/lib/privateFiles';
@@ -109,7 +109,7 @@ export default function ImageAttachments({ images = [], onChange, isUploading, o
         purpose: 'description de photo',
         patient,
         fileUrls: [await fileUrlOf(fileOf(image.url))],
-        prompt: `Décris en français, en deux ou trois phrases, ce qui est visible sur cette photo médicale : couleur, forme, aspect, zone du corps si elle est reconnaissable.
+        prompt: `Décris ${IN_LANGUAGE}, en deux ou trois phrases, ce qui est visible sur cette photo médicale : couleur, forme, aspect, zone du corps si elle est reconnaissable.
 Ne donne aucun diagnostic, aucune hypothèse, aucun conseil et aucune mesure. Si la photo est floue ou illisible, dis-le.`,
         schema: { type: 'object', properties: { description: { type: 'string' } }, required: ['description'] }
       });

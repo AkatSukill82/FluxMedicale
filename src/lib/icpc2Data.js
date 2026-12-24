@@ -1,3 +1,5 @@
+import { matchesSearch } from './searchText.js';
+
 /**
  * Codes ICPC-2 (International Classification of Primary Care, 2nd edition)
  * Classification utilisée en médecine générale belge (recommandée par le SSMG/WVVH)
@@ -112,11 +114,5 @@ export const ICPC2_FREQUENT = [
  */
 export function searchICPC2(query) {
   if (!query || query.length < 2) return [];
-  const q = query.toLowerCase();
-  return ICPC2_FREQUENT.filter(
-    (item) =>
-      item.code.toLowerCase().includes(q) ||
-      item.label.toLowerCase().includes(q) ||
-      (ICPC2_CHAPTERS[item.chapter] || '').toLowerCase().includes(q)
-  ).slice(0, 15);
+  return ICPC2_FREQUENT.filter((item) => matchesSearch(query, item.code, item.label, ICPC2_CHAPTERS[item.chapter])).slice(0, 15);
 }

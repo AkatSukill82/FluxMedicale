@@ -5,7 +5,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Mic, Square, Loader2, AlertTriangle } from 'lucide-react';
 import { AiContentNotice, AiGate, aiMention } from '@/components/ai/AiGate';
-import { askAiAboutFile, isAiRefusal, requireFileConsent } from '@/lib/ai';
+import { askAiAboutFile, IN_LANGUAGE, isAiRefusal, requireFileConsent } from '@/lib/ai';
 
 const formatTime = (seconds) => {
   const mins = Math.floor(seconds / 60);
@@ -89,7 +89,7 @@ export default function VoiceDictation({ onTranscript, targetField = null, patie
         purpose: 'transcription de dictée',
         patient,
         files: [file],
-        prompt: `Transcris cette dictée médicale en français, mot pour mot, en paragraphes clairs.
+        prompt: `Transcris cette dictée médicale ${IN_LANGUAGE}, mot pour mot, en paragraphes clairs.
 Corrige seulement l'orthographe. N'ajoute, ne résume et n'interprète rien.
 Si un passage est inaudible, écris [inaudible].${targetField ? `\nRubrique dictée : ${targetField}.` : ''}`,
         schema: {

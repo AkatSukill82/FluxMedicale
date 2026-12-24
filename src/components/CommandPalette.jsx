@@ -35,6 +35,7 @@ import { PERMISSIONS, usePermissions } from './auth/RBACGuard';
 import { canOpenPage } from '@/lib/routePermissions';
 import { useEIDReader } from './eid/useEIDReader';
 import { getPatientDisplayName, getRdvPatientName } from './agenda/agendaUtils';
+import { tr } from '@/i18n/translate';
 
 /**
  * Lance une lecture eID au montage puis se retire. Isolé dans son propre composant
@@ -186,7 +187,7 @@ export default function CommandPalette() {
             {pages.map((page) => (
               <CommandItem
                 key={page.value}
-                value={`page ${page.label} ${page.keywords.join(' ')}`}
+                value={`page ${page.label} ${tr(page.label)} ${page.keywords.join(' ')}`}
                 onSelect={() => handleSelect(() => navigate(createPageUrl(page.value)))}
               >
                 <page.icon className="mr-2 h-4 w-4" />
@@ -202,7 +203,7 @@ export default function CommandPalette() {
             {actions.map((action, index) => (
               <CommandItem
                 key={index}
-                value={`action ${action.label} ${action.keywords.join(' ')}`}
+                value={`action ${action.label} ${tr(action.label)} ${action.keywords.join(' ')}`}
                 onSelect={() => handleSelect(action.action)}
               >
                 <action.icon className="mr-2 h-4 w-4" />

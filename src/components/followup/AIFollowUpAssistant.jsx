@@ -16,7 +16,7 @@ import {
 import { toast } from 'sonner';
 import { differenceInDays, subDays } from 'date-fns';
 import { AiContentNotice, AiGate } from '@/components/ai/AiGate';
-import { askAi, isAiRefusal } from '@/lib/ai';
+import { askAi, IN_LANGUAGE, isAiRefusal } from '@/lib/ai';
 
 const list = (values) => (Array.isArray(values) ? values : []);
 
@@ -73,7 +73,7 @@ const statsOf = (plan, progressEntries) => {
   };
 };
 
-const buildPrompt = (plan, progressEntries, stats) => `Voici les données de suivi d'un plan de traitement. Résume-les en français pour le médecin qui le suit.
+const buildPrompt = (plan, progressEntries, stats) => `Voici les données de suivi d'un plan de traitement. Résume-les ${IN_LANGUAGE} pour le médecin qui le suit.
 
 Règles :
 - appuie-toi seulement sur les données ci-dessous et dis ce qui manque ;

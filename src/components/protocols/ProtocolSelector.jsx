@@ -6,18 +6,15 @@ import { Card, CardContent } from '@/components/ui/card';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Search, BookOpen, ArrowRight } from 'lucide-react';
 import { CARE_PROTOCOLS, PROTOCOL_CATEGORIES } from './protocolsData';
+import { matchesSearch } from '@/lib/searchText';
 
 export default function ProtocolSelector({ isOpen, onClose, onSelect }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
 
   const filtered = CARE_PROTOCOLS.filter(p => {
-    const matchSearch = !searchTerm ||
-      p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      p.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      p.category.toLowerCase().includes(searchTerm.toLowerCase());
     const matchCat = selectedCategory === 'all' || p.category === selectedCategory;
-    return matchSearch && matchCat;
+    return matchCat && matchesSearch(searchTerm, p.name, p.description, p.category);
   });
 
   return (

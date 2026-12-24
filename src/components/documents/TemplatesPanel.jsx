@@ -20,6 +20,7 @@ import {
 import { toast } from 'sonner';
 import TemplateEditor, { pickTemplateFields } from '@/components/templates/TemplateEditor';
 import { plainError } from '@/lib/plainError';
+import { matchesSearch } from '@/lib/searchText';
 
 export default function Templates() {
   const queryClient = useQueryClient();
@@ -66,10 +67,8 @@ export default function Templates() {
   });
 
   const filteredTemplates = templates.filter(t => {
-    const matchesSearch = (t.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-                          t.description?.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesCategory = selectedCategory === 'ALL' || t.category === selectedCategory;
-    return matchesSearch && matchesCategory;
+    return matchesCategory && matchesSearch(searchTerm, t.name, t.description);
   });
 
   const categories = {

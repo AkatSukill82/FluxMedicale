@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { FileText, Search, Plus } from 'lucide-react';
+import { matchesSearch } from '@/lib/searchText';
 
 export default function TemplateSelector({ onSelectTemplate, onCreateTemplate, currentMedications }) {
   const [searchTerm, setSearchTerm] = useState('');
@@ -18,10 +19,7 @@ export default function TemplateSelector({ onSelectTemplate, onCreateTemplate, c
     queryFn: () => base44.entities.TherapeuticScheme.list('-created_date', 100)
   });
 
-  const filteredSchemes = schemes.filter(s => 
-    s.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    s.condition?.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredSchemes = schemes.filter(s => matchesSearch(searchTerm, s.name, s.condition));
 
   const getCategoryColor = (category) => {
     const colors = {

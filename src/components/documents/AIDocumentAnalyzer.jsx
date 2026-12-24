@@ -7,7 +7,7 @@ import { Sparkles, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
 import { AiContentNotice, AiGate, aiMention } from '@/components/ai/AiGate';
-import { askAi, isAiRefusal } from '@/lib/ai';
+import { askAi, IN_LANGUAGE, isAiRefusal } from '@/lib/ai';
 import { recordPatientAccess } from '@/lib/auditLog';
 
 // medicaments_actuels est un tableau JSON (MedicationManager) ou un ancien texte
@@ -126,7 +126,7 @@ export default function AIDocumentAnalyzer({ document, patient, onAnalysisComple
         purpose: 'analyse de document',
         patient,
         schema: RESPONSE_SCHEMA,
-        prompt: `Relève, en français, ce qui est écrit dans ce document médical.
+        prompt: `Relève, ${IN_LANGUAGE}, ce qui est écrit dans ce document médical.
 
 Règles :
 - ne reprends que ce qui figure dans le texte, avec les mêmes mots et les mêmes valeurs ;

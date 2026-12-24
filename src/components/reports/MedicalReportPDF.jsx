@@ -16,6 +16,7 @@ import { jsPDF } from '@/lib/pdf';
 import { parseLocalDate } from "../agenda/agendaUtils";
 import { handleError } from "../utils/ErrorHandler";
 import { recordPatientAccess } from "@/lib/auditLog";
+import { tr } from '@/i18n/translate';
 
 // Pas de « Dr. Dr. » quand le nom du profil contient déjà le titre.
 const avecTitre = (nom) => (nom ? `Dr. ${nom.replace(/^(dr\.?|docteur)\s+/i, "")}` : "");
@@ -107,7 +108,7 @@ export default function MedicalReportPDF({ report, onClose }) {
 
         doc.setFontSize(11);
         doc.setTextColor(0);
-        doc.text(title.toUpperCase(), margin, y);
+        doc.text(tr(title).toUpperCase(), margin, y);
         y += 7;
 
         doc.setFontSize(10);
