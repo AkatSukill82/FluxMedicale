@@ -1,0 +1,240 @@
+{
+  "name": "FamilyLink",
+  "type": "object",
+  "properties": {
+    "patient_id": {
+      "type": "string",
+      "description": "Patient dont on note la famille",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
+    },
+    "related_patient_id": {
+      "type": "string",
+      "description": "Dossier de l'autre personne. Vide : elle n'a pas de dossier ici. Son nom n'est jamais recopié, il se lit dans sa fiche.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
+    },
+    "relation": {
+      "type": "string",
+      "enum": [
+        "PARENT",
+        "ENFANT",
+        "FRATRIE",
+        "EPOUX",
+        "PARTENAIRE",
+        "GRAND_PARENT",
+        "PETIT_ENFANT",
+        "TUTEUR",
+        "SOUS_TUTELLE",
+        "AUTRE"
+      ],
+      "description": "Ce que l'autre personne est pour patient_id : PARENT veut dire « son père ou sa mère »"
+    },
+    "relation_note": {
+      "type": "string",
+      "description": "Lien en toutes lettres quand relation vaut AUTRE"
+    },
+    "related_name": {
+      "type": "string",
+      "description": "Nom de la personne sans dossier ici"
+    },
+    "related_phone": {
+      "type": "string",
+      "description": "Téléphone de la personne sans dossier ici"
+    },
+    "related_gender": {
+      "type": "string",
+      "enum": [
+        "male",
+        "female"
+      ],
+      "description": "Sexe de la personne sans dossier ici, pour écrire « mère » ou « père »"
+    },
+    "creation_ref": {
+      "type": "string",
+      "description": "Référence unique de l'ajout : un nouvel essai après une coupure ne crée pas de doublon"
+    },
+    "cabinet_id": {
+      "type": "string",
+      "description": "Cabinet qui partage la fiche, ou identifiant du médecin qui travaille seul. Suit le plus fermé des deux dossiers. Vide : personne n'a accès aux deux, sauf l'administrateur.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
+    }
+  },
+  "required": [
+    "patient_id",
+    "relation"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.cabinet_membre": "oui"
+              }
+            },
+            {
+              "data.cabinet_id": "{{user.data.cabinet_id}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            },
+            {
+              "data.cabinet_id": "{{user.id}}"
+            }
+          ]
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.cabinet_membre": "oui"
+              }
+            },
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "role": "editor"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                }
+              ]
+            },
+            {
+              "data.cabinet_id": "{{user.data.cabinet_id}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            },
+            {
+              "data.cabinet_id": "{{user.id}}"
+            }
+          ]
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.cabinet_membre": "oui"
+              }
+            },
+            {
+              "$or": [
+                {
+                  "user_condition": {
+                    "role": "editor"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                }
+              ]
+            },
+            {
+              "data.cabinet_id": "{{user.data.cabinet_id}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            },
+            {
+              "data.cabinet_id": "{{user.id}}"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

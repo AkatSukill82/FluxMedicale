@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { X } from 'lucide-react';
 import { getPatientDisplayName } from '../agenda/agendaUtils';
+import { matchesPatient } from '../patients/patientMatch';
 
 /**
  * Choix d'un patient par recherche : reste utilisable avec toute la patientèle,
@@ -9,15 +10,10 @@ import { getPatientDisplayName } from '../agenda/agendaUtils';
  */
 export default function PatientPicker({ id, patients, value, valueName, onSelect, isLoading = false, isFixed = false }) {
   const [recherche, setRecherche] = useState('');
-  const terme = recherche.trim().toLowerCase();
+  const terme = recherche.trim();
   const actif = terme.length >= 2;
 
-  const trouves = actif
-    ? patients.filter(p => {
-        const nom = getPatientDisplayName(p).toLowerCase();
-        return terme.split(/\s+/).every(mot => nom.includes(mot));
-      })
-    : [];
+  const trouves = actif ? patients.filter((p) => matchesPatient(p, terme)) : [];
 
   if (value) {
     const nom = getPatientDisplayName(patients.find(p => p.id === value)) || valueName || 'Patient sans nom';
@@ -49,7 +45,7 @@ export default function PatientPicker({ id, patients, value, valueName, onSelect
               type="button"
               key={patient.id}
               onClick={() => { onSelect(patient); setRecherche(''); }}
-              className="flex w-full justify-between gap-2 px-3 py-2 text-left hover:bg-slate-50"
+              className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-slate-50 [@media(pointer:coarse)]:min-h-11"
             >
               <span>{getPatientDisplayName(patient)}</span>
               <span className="text-slate-500">{patient.birthDate?.split('-').reverse().join('/')}</span>

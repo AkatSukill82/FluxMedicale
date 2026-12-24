@@ -1,633 +1,308 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { format } from 'date-fns';
-import { base44 } from '@/api/base44Client';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Badge } from '@/components/ui/badge';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import {
-  User,
-  MapPin,
-  Phone,
-  CreditCard,
-  Save,
-  CheckCircle,
-  XCircle,
-  AlertTriangle,
-  Shield,
-  HeartHandshake
-} from 'lucide-react';
-import { Textarea } from '@/components/ui/textarea';
-import { nissValidator } from '../../eid/nissValidator';
+import { Loader2, Pencil } from 'lucide-react';
 import { toast } from 'sonner';
-import { useI18n } from '../../i18n/i18nContext';
-
-import IdSupportButton from '../../idsupport/IdSupportButton';
-import PrescriptionReminders from '../../prescriptions/PrescriptionReminders';
-import PatientCommunicationPanel from '../../communication/PatientCommunicationPanel';
-import GDPRConsentManager from '../../gdpr/GDPRConsentManager';
+import { base44 } from '@/api/base44Client';
+import { ask } from '@/components/ask';
+import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
 import { recordAudit } from '@/lib/auditLog';
 import { findPatientsByNiss } from '@/lib/patientLookup';
-import { plainError } from '@/lib/plainError';
+import { plainError, statusOf } from '@/lib/plainError';
+import { isMember } from '@/lib/practice';
 import { usePermissions, PERMISSIONS } from '../../auth/RBACGuard';
+import PatientCommunicationPanel from '../../communication/PatientCommunicationPanel';
+import { nissValidator } from '../../eid/nissValidator';
+import GDPRConsentManager from '../../gdpr/GDPRConsentManager';
+import IdSupportButton from '../../idsupport/IdSupportButton';
+import PrescriptionReminders from '../../prescriptions/PrescriptionReminders';
+import { ageText } from '../family';
+import FamilySection, { telHref } from '../FamilySection';
+import { ChoiceField, Field, TextField } from '../PatientField';
+import {
+  addressText, checkPatientForm, countryChoices, formFromPatient, isSameAddress, nissOf, otherContacts, patientChanges,
+} from '../patientFields';
 import PatientSharing from '../PatientSharing';
+import { useFamily } from '../useFamily';
 
-const SSIN_SYSTEM = 'https://www.ehealth.fgov.be/standards/fhir/core/NamingSystem/ssin';
+const GENDERS = { female: 'Femme', male: 'Homme', other: 'Autre', unknown: 'Inconnu' };
+const frenchDate = (value) => value.split('-').reverse().join('/');
 
-// Entrées du dossier affichées et modifiées par ce formulaire
-const getOfficialName = (patient) => patient.name?.find(n => n.use === 'official') || patient.name?.[0];
-const getTelecom = (patient, system) => patient.telecom?.find(c => c.system === system);
-const getNiss = (patient) => patient.identifier?.find(id => id.system === SSIN_SYSTEM)?.value || '';
+function Block({ title, children }) {
+  return (
+    <section className="carte rounded-3xl bg-sidebar p-5">
+      <h3 className="mb-3 text-lg font-semibold">{title}</h3>
+      {children}
+    </section>
+  );
+}
 
-const buildFormData = (patient) => {
-  const name = getOfficialName(patient);
-  const address = patient.address?.[0];
-  return {
-    given: name?.given?.[0] || '',
-    family: name?.family || '',
-    birthDate: patient.birthDate || '',
-    gender: patient.gender || 'unknown',
-    niss: getNiss(patient),
-    address_line: address?.line?.[0] || '',
-    city: address?.city || '',
-    postalCode: address?.postalCode || '',
-    phone: getTelecom(patient, 'phone')?.value || '',
-    email: getTelecom(patient, 'email')?.value || '',
-    mutuelle: patient.mutuelle || '',
-    numero_mutuelle: patient.numero_mutuelle || '',
-    attending_physician: patient.attending_physician || '',
-    trusted_name: patient.trusted_person?.name || '',
-    trusted_phone: patient.trusted_person?.phone || '',
-    trusted_relation: patient.trusted_person?.relation || '',
-    care_wishes: patient.care_wishes || '',
-    allergies: patient.allergies || ''
-  };
-};
+/** Une ligne de lecture. Une valeur absente se remplit d'un geste, pour qui en a le droit. */
+function Row({ label, field, value, onAdd, children }) {
+  let shown = children || value;
+  if (!value) {
+    shown = onAdd
+      ? <Button type="button" variant="link" className="-my-2 h-auto px-0 py-2 font-normal text-muted-foreground underline [@media(pointer:coarse)]:-my-3 [@media(pointer:coarse)]:py-3" aria-label={`Ajouter : ${label}`} onClick={() => onAdd(field)}>Ajouter</Button>
+      : <span className="text-muted-foreground">Non renseigné</span>;
+  }
+  return (
+    <>
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="min-w-0 whitespace-pre-line [overflow-wrap:anywhere]">{shown}</dd>
+    </>
+  );
+}
+const Rows = ({ children }) => <dl className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-x-4 gap-y-2.5 sm:grid-cols-[10.5rem_minmax(0,1fr)]">{children}</dl>;
+const contactLink = 'rounded underline decoration-input underline-offset-4 hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
-const buildNissValidation = (niss) => ({
-  isValid: niss ? nissValidator.validate(niss).isValid : null,
-  error: null
-});
+function Reading({ patient, canSeeMedical, onAdd }) {
+  const form = formFromPatient(patient);
+  const row = (field) => ({ field, value: form[field], onAdd });
+  const phoneLink = (number) => <a href={telHref(number)} className={`tabular ${contactLink}`}>{number}</a>;
+  const age = ageText(form.birthDate);
+  const others = otherContacts(patient);
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      <Block title="Identité">
+        <Rows>
+          <Row label="Nom" {...row('family')} />
+          <Row label="Prénom" {...row('given')} />
+          <Row label="Naissance" {...row('birthDate')}><span className="tabular">{form.birthDate && frenchDate(form.birthDate)}{age && `, ${age}`}</span></Row>
+          <Row label="Sexe" field="gender" value={form.gender !== 'unknown' && GENDERS[form.gender]} onAdd={onAdd} />
+          <Row label="Numéro national" {...row('niss')}><span className="tabular">{nissValidator.format(form.niss, true)}</span></Row>
+        </Rows>
+        {nissOf(patient) && <div className="mt-4"><IdSupportButton patient={patient} /></div>}
+      </Block>
+      <Block title="Coordonnées">
+        <Rows>
+          <Row label="GSM" {...row('mobile')}>{phoneLink(form.mobile)}</Row>
+          <Row label="Fixe ou autre" {...row('phone')}>{phoneLink(form.phone)}</Row>
+          {others.length > 0 && <Row label="Aussi noté" value={others.join('\n')} />}
+          <Row label="E-mail" {...row('email')}><a href={`mailto:${form.email}`} className={contactLink}>{form.email}</a></Row>
+          <Row label="Adresse" field="street" value={addressText(form)} onAdd={onAdd} />
+        </Rows>
+      </Block>
+      <Block title="Mutuelle">
+        <Rows>
+          <Row label="Mutuelle" {...row('mutuelle')} />
+          <Row label="N° d'affiliation" {...row('numero_mutuelle')} />
+        </Rows>
+      </Block>
+      <Block title={canSeeMedical ? 'Entourage et soins' : 'Entourage'}>
+        <Rows>
+          <Row label="Médecin traitant" {...row('attending_physician')} />
+          <Row label="Personne de confiance" {...row('trusted_name')} value={form.trusted_name || form.trusted_phone}>
+            {[form.trusted_name, form.trusted_relation].filter(Boolean).join(', ')}
+            {form.trusted_phone && <span className="block">{phoneLink(form.trusted_phone)}</span>}
+          </Row>
+          {canSeeMedical && <Row label="Volontés de soins" {...row('care_wishes')} />}
+          {canSeeMedical && <Row label="Allergies" {...row('allergies')} />}
+        </Rows>
+      </Block>
+    </div>
+  );
+}
 
-export default function FicheAdministrativeTab({ patient }) {
-  const { t } = useI18n();
+function Editing({ form, errors, canEditMedical, onChange, onSubmit, onCancel, isSaving, focusOn }) {
+  const formRef = useRef(null);
+  useEffect(() => {
+    // Au doigt, le clavier ne s'ouvre que pour la case demandée.
+    if (focusOn || window.matchMedia('(pointer: fine)').matches) formRef.current?.querySelector(`#fiche-${focusOn || 'family'}`)?.focus();
+  }, [focusOn]);
+  const field = (name) => ({ id: `fiche-${name}`, value: form[name], error: errors[name], onChange: (value) => onChange(name, value) });
+  const area = (name, rows) => <Textarea id={`fiche-${name}`} rows={rows} value={form[name]} onChange={(e) => onChange(name, e.target.value)} />;
+  return (
+    <form ref={formRef} onSubmit={onSubmit} noValidate aria-label="Fiche du patient">
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Block title="Identité">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <TextField label="Nom" {...field('family')} />
+            <TextField label="Prénom" {...field('given')} />
+            <TextField label="Date de naissance" type="date" max={format(new Date(), 'yyyy-MM-dd')} {...field('birthDate')} />
+            <ChoiceField label="Sexe" options={Object.entries(GENDERS)} {...field('gender')} />
+            <TextField label="Numéro national" inputMode="numeric" maxLength={15} className="sm:col-span-2" {...field('niss')} />
+          </div>
+        </Block>
+        <Block title="Coordonnées">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <TextField label="GSM" type="tel" {...field('mobile')} />
+            <TextField label="Fixe ou autre numéro" type="tel" {...field('phone')} />
+            <TextField label="E-mail" type="email" className="sm:col-span-2" {...field('email')} />
+            <TextField label="Rue et numéro" className="sm:col-span-2" {...field('street')} />
+            <div className="grid grid-cols-[7rem_minmax(0,1fr)] gap-4 sm:col-span-2 sm:grid-cols-[7rem_minmax(0,1.4fr)_minmax(0,1fr)]">
+              <TextField label="Code postal" {...field('postalCode')} />
+              <TextField label="Commune" {...field('city')} />
+              <ChoiceField label="Pays" options={countryChoices(form.country)} className="max-sm:col-span-2" {...field('country')} />
+            </div>
+          </div>
+        </Block>
+        <Block title="Mutuelle">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <TextField label="Mutuelle" {...field('mutuelle')} />
+            <TextField label="N° d'affiliation" {...field('numero_mutuelle')} />
+          </div>
+        </Block>
+        <Block title={canEditMedical ? 'Entourage et soins' : 'Entourage'}>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <TextField label="Médecin traitant" className="sm:col-span-2" {...field('attending_physician')} />
+            <TextField label="Personne de confiance" className="sm:col-span-2" {...field('trusted_name')} />
+            <TextField label="Son lien avec le patient" {...field('trusted_relation')} />
+            <TextField label="Son téléphone" type="tel" {...field('trusted_phone')} />
+            {canEditMedical && (
+              <>
+                <Field id="fiche-care_wishes" label="Volontés de soins (déclaration anticipée, refus)" className="sm:col-span-2">{area('care_wishes', 3)}</Field>
+                <Field id="fiche-allergies" label="Allergies" className="sm:col-span-2">
+                  {area('allergies', 2)}
+                  <p className="mt-1.5 text-sm text-muted-foreground">Séparez par des virgules. La réaction et la gravité se notent dans Antécédents.</p>
+                </Field>
+              </>
+            )}
+          </div>
+        </Block>
+      </div>
+      <div className="sticky bottom-0 z-10 -mx-4 mt-4 flex justify-end gap-2 border-t bg-background px-4 py-3 md:-bottom-6 md:-mb-6 lg:-mx-6 lg:px-6">
+        <Button type="button" variant="outline" className="max-sm:flex-1" onClick={onCancel} disabled={isSaving}>Annuler</Button>
+        <Button type="submit" className="max-sm:flex-1" disabled={isSaving}>{isSaving && <Loader2 className="animate-spin" />} Enregistrer</Button>
+      </div>
+    </form>
+  );
+}
+
+/**
+ * Identité, coordonnées, famille, accords et messages d'un patient.
+ *
+ * @param {boolean} [startEditing]   ouvrir directement la modification, demandée depuis l'en-tête
+ * @param {() => void} [onStarted]   la demande est prise en compte
+ * @param {(isDirty: boolean) => void} [onDirtyChange]  la saisie contient des changements pas encore enregistrés
+ */
+export default function FicheAdministrativeTab({ patient, startEditing = false, onStarted, onDirtyChange }) {
   const queryClient = useQueryClient();
-  const [isEditing, setIsEditing] = useState(false);
-
-  const { data: currentUser } = useQuery({
-    queryKey: ['currentUser'],
-    queryFn: () => base44.auth.me()
-  });
-
+  const { data: currentUser } = useQuery({ queryKey: ['currentUser'], queryFn: () => base44.auth.me() });
   const { hasPermission } = usePermissions(currentUser);
   const canEdit = hasPermission(PERMISSIONS.EDIT_PATIENTS);
   const canEditMedical = hasPermission(PERMISSIONS.EDIT_MEDICAL_DATA);
   const canSeeMedical = hasPermission(PERMISSIONS.VIEW_MEDICAL_DATA);
-  const [isSaving, setIsSaving] = useState(false);
+  const family = useFamily(patient);
 
-  const [formData, setFormData] = useState(() => buildFormData(patient));
-  const [nissValidation, setNissValidation] = useState(() => buildNissValidation(getNiss(patient)));
-
-  // Hors édition (chargement, annulation, dossier rafraîchi) : refléter le dossier
+  // Saisie en cours : { before, form, focusOn }. `before` dit ce que la personne a vraiment changé.
+  const [editing, setEditing] = useState(null);
+  const [errors, setErrors] = useState({});
+  const edit = useCallback((focusOn) => {
+    const before = formFromPatient(patient);
+    setErrors({});
+    setEditing({ before, form: before, focusOn });
+  }, [patient]);
   useEffect(() => {
-    if (isEditing) return;
-    setFormData(buildFormData(patient));
-    setNissValidation(buildNissValidation(getNiss(patient)));
-  }, [patient, isEditing]);
+    if (!startEditing || !canEdit) return;
+    edit();
+    onStarted?.();
+  }, [startEditing, canEdit, edit, onStarted]);
 
-  const updatePatientMutation = useMutation({
-    mutationFn: (data) => base44.entities.Patient.update(patient.id, data),
-    onSuccess: async () => {
-      // Attendre le dossier à jour avant de quitter l'édition
+  const isDirty = !!editing && Object.keys(patientChanges(patient, editing.form, editing.before)).length > 0;
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+    return () => onDirtyChange?.(false);
+  }, [isDirty, onDirtyChange]);
+
+  /** Un parent, un enfant qui habitait au même endroit : proposer la même nouvelle adresse. */
+  const offerSameAddress = async ([oldAddress], [newAddress]) => {
+    if (!newAddress?.line?.length) return;
+    const housemates = family.family.filter((member) => member.patient && isSameAddress(oldAddress, member.patient.address?.[0]) && !isSameAddress(newAddress, member.patient.address?.[0]));
+    if (!housemates.length) return;
+    const [first] = housemates;
+    const isOne = housemates.length === 1;
+    const isAccepted = await ask({
+      title: isOne ? `Changer aussi l'adresse de ${first.name} ?` : 'Changer aussi l\'adresse de ces personnes ?',
+      text: isOne ? `${first.label}, à la même adresse jusqu'ici.` : 'Elles étaient à la même adresse jusqu\'ici.',
+      items: isOne ? undefined : housemates.map((member) => `${member.name}, ${member.label.toLowerCase()}`),
+      confirm: isOne ? 'Changer son adresse' : 'Changer leur adresse', cancel: 'Non',
+    });
+    if (!isAccepted) return;
+    const { line, postalCode, city, country } = newAddress;
+    const results = await Promise.allSettled(housemates.map(async ({ patient: relative }) => {
+      const [current, ...others] = relative.address;
+      await base44.entities.Patient.update(relative.id, { address: [{ ...current, line, postalCode, city, country }, ...others] });
+      await recordAudit({ action: 'UPDATE_PATIENT_ADMIN', target_entity: 'Patient', target_id: relative.id, patient_id: relative.id, access_action: 'UPDATE', details: 'Adresse changée avec celle d\'un proche' });
+    }));
+    ['patient', 'allPatients', 'family'].forEach((key) => queryClient.invalidateQueries({ queryKey: [key] }));
+    const failed = housemates.filter((_, i) => results[i].status === 'rejected');
+    if (failed.length) {
+      toast.error(`L'adresse n'a pas changé pour ${failed.map((member) => member.name).join(', ')}`, { description: plainError(results.find((r) => r.status === 'rejected').reason) });
+    } else toast.success(isOne ? `Adresse de ${first.name} changée` : `Adresse changée pour ${housemates.length} proches`);
+  };
+
+  const save = useMutation({
+    mutationFn: async (changes) => {
+      const niss = nissValidator.normalize(editing.form.niss);
+      if (changes.identifier && niss) {
+        const { matches, truncated } = await findPatientsByNiss(niss);
+        if (matches.some((match) => match.id !== patient.id)) throw new Error('Ce numéro national se trouve déjà dans un autre dossier.');
+        if (truncated) throw new Error('La recherche d\'un autre dossier avec ce numéro national n\'est pas complète. Laissez l\'ancien numéro, puis réessayez plus tard.');
+      }
+      const oldAddresses = patient.address || [];
+      await base44.entities.Patient.update(patient.id, changes);
+      await recordAudit({ action: 'UPDATE_PATIENT_ADMIN', target_entity: 'Patient', target_id: patient.id, patient_id: patient.id, access_action: 'UPDATE', details: `Fiche modifiée : ${Object.keys(changes).join(', ')}` });
+      // Le dossier à jour d'abord : la lecture ne doit pas remontrer l'ancienne valeur.
       await queryClient.invalidateQueries({ queryKey: ['patient', patient.id] });
-      queryClient.invalidateQueries({ queryKey: ['allPatients'] });
-      toast.success(t('admin.updateSuccess'));
-      setIsEditing(false);
+      ['allPatients', 'family'].forEach((key) => queryClient.invalidateQueries({ queryKey: [key] }));
+      return { changes, oldAddresses };
     },
-    onError: () => {
-      toast.error(t('errors.savingData'));
-    }
+    onSuccess: ({ changes, oldAddresses }) => {
+      toast.success('Fiche enregistrée');
+      setEditing(null);
+      if (changes.address) offerSameAddress(oldAddresses, changes.address);
+    },
+    onError: (error) => {
+      const isNotShared = statusOf(error) === 403 && patient.cabinet_id == null && isMember(currentUser);
+      toast.error("La fiche n'a pas été enregistrée. Votre saisie est conservée.", {
+        description: isNotShared
+          ? 'Cet ancien dossier n\'est pas encore rattaché au cabinet. L\'administrateur le fait dans Utilisateurs, onglet Cabinets : ouvrir la liste des personnes, puis « Enregistrer ».'
+          : plainError(error),
+        duration: 12000,
+      });
+    },
   });
 
-  const handleNissChange = (value) => {
-    setFormData({ ...formData, niss: value });
-
-    // Validation en temps réel
-    if (value.length === 0) {
-      setNissValidation({ isValid: null, error: null });
-      return;
-    }
-
-    const normalized = nissValidator.normalize(value);
-
-    if (normalized.length < 11) {
-      setNissValidation({ isValid: false, error: t('admin.nissIncomplete') });
-      return;
-    }
-
-    const validation = nissValidator.validate(normalized);
-    setNissValidation({
-      isValid: validation.isValid,
-      error: validation.error
-    });
+  const submit = (event) => {
+    event.preventDefault();
+    if (save.isPending) return;
+    const found = checkPatientForm(editing.form, editing.before);
+    setErrors(found);
+    const [first] = Object.keys(editing.form).filter((name) => found[name]);
+    const changes = patientChanges(patient, editing.form, editing.before);
+    if (first) document.getElementById(`fiche-${first}`)?.focus();
+    else if (!Object.keys(changes).length) setEditing(null);
+    else save.mutate(changes);
+  };
+  const cancel = async () => {
+    if (!isDirty || await ask({ title: 'Annuler vos changements ?', confirm: 'Annuler les changements', cancel: 'Continuer' })) setEditing(null);
+  };
+  const change = (name, value) => {
+    setEditing((current) => ({ ...current, form: { ...current.form, [name]: value } }));
+    setErrors((current) => ({ ...current, [name]: undefined }));
   };
 
-  const handleVerifyNiss = () => {
-    const validation = nissValidator.validate(formData.niss);
-    setNissValidation(validation);
-
-    if (validation.isValid) {
-      toast.success(t('admin.nissValid'));
-    } else {
-      toast.error(validation.error || t('admin.nissInvalid'));
-    }
-  };
-
-  const handleSave = async () => {
-    if (isSaving) return;
-    if (!formData.family.trim()) {
-      toast.error('Le nom du patient est obligatoire');
-      return;
-    }
-    if (!formData.birthDate || formData.birthDate > format(new Date(), 'yyyy-MM-dd')) {
-      toast.error('Veuillez indiquer une date de naissance valide');
-      return;
-    }
-    // Vérifier le NISS s'il a été modifié : un ancien NISS erroné ne doit pas
-    // empêcher de corriger l'adresse ou le téléphone.
-    if (formData.niss && formData.niss !== getNiss(patient)) {
-      const validation = nissValidator.validate(formData.niss);
-      if (!validation.isValid) {
-        toast.error(validation.error || t('admin.nissInvalid'));
-        return;
-      }
-    }
-
-    setIsSaving(true);
-    try {
-      const normalizedNiss = nissValidator.normalize(formData.niss);
-
-      // Vérifier les doublons côté serveur, si le NISS a changé
-      if (normalizedNiss && normalizedNiss !== nissValidator.normalize(getNiss(patient))) {
-        let lookup;
-        try {
-          lookup = await findPatientsByNiss(normalizedNiss);
-        } catch (lookupError) {
-          toast.error("Le nouveau NISS n'a pas pu être vérifié", { description: plainError(lookupError) });
-          return;
-        }
-        const duplicates = lookup.matches.filter(p => p.id !== patient.id);
-
-        if (duplicates.length > 0) {
-          toast.error(t('admin.nissDuplicate', { count: duplicates.length }));
-          return;
-        }
-        if (lookup.truncated) {
-          toast.error('Recherche de doublon incomplète : le nouveau NISS n\'a pas été enregistré.');
-          return;
-        }
-      }
-
-      // Ne remplacer que l'entrée éditée : les autres noms, numéros,
-      // identifiants et adresses du dossier sont conservés.
-      const currentName = getOfficialName(patient);
-      const given = [formData.given.trim(), ...(currentName?.given || []).slice(1)].filter(Boolean);
-      const newName = { ...currentName, use: 'official', family: formData.family.trim(), given };
-
-      const mergeTelecom = (list, system, use, value) => {
-        const current = getTelecom(patient, system);
-        const others = list.filter(c => c !== current);
-        return value.trim() ? [{ use, ...current, system, value: value.trim() }, ...others] : others;
-      };
-      let telecom = patient.telecom || [];
-      telecom = mergeTelecom(telecom, 'email', 'home', formData.email);
-      telecom = mergeTelecom(telecom, 'phone', 'mobile', formData.phone);
-
-      const [currentAddress, ...otherAddresses] = patient.address || [];
-      const hasAddress = [formData.address_line, formData.city, formData.postalCode].some(v => v.trim());
-      const newAddress = {
-        country: 'BE',
-        ...currentAddress,
-        line: [formData.address_line.trim(), ...(currentAddress?.line || []).slice(1)].filter(Boolean),
-        city: formData.city.trim(),
-        postalCode: formData.postalCode.trim()
-      };
-
-      const updatedPatient = {
-        name: patient.name?.length
-          ? patient.name.map(n => (n === currentName ? newName : n))
-          : [newName],
-        birthDate: formData.birthDate,
-        gender: formData.gender,
-        identifier: [
-          ...(normalizedNiss ? [{ system: SSIN_SYSTEM, value: normalizedNiss }] : []),
-          ...(patient.identifier || []).filter(id => id.system !== SSIN_SYSTEM)
-        ],
-        address: hasAddress ? [newAddress, ...otherAddresses] : otherAddresses,
-        telecom,
-        mutuelle: formData.mutuelle,
-        numero_mutuelle: formData.numero_mutuelle,
-        attending_physician: formData.attending_physician.trim(),
-        trusted_person: {
-          name: formData.trusted_name.trim(),
-          phone: formData.trusted_phone.trim(),
-          relation: formData.trusted_relation.trim()
-        },
-        ...(canEditMedical && {
-          care_wishes: formData.care_wishes.trim(),
-          allergies: formData.allergies.trim()
-        })
-      };
-
-      try {
-        await updatePatientMutation.mutateAsync(updatedPatient);
-      } catch {
-        return; // message affiché par onError, saisie conservée
-      }
-
-      // Audit log
-      if (currentUser) {
-        await recordAudit({
-          user_email: currentUser.email,
-          action: 'UPDATE_PATIENT_ADMIN',
-          target_entity: 'Patient',
-          target_id: patient.id,
-          patient_id: patient.id,
-          access_action: 'UPDATE',
-          details: 'Mise à jour de la fiche administrative',
-          timestamp: new Date().toISOString()
-        }).catch(console.error);
-      }
-    } catch (error) {
-      console.error('Save error:', error);
-      toast.error(t('errors.savingData'));
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
-  const getNissBadge = () => {
-    if (nissValidation.isValid === null) return null;
-
-    if (nissValidation.isValid) {
-      return (
-        <Badge className="bg-green-100 text-green-800 flex items-center gap-1">
-          <CheckCircle className="w-3 h-3" />
-          {t('admin.nissValid')}
-        </Badge>
-      );
-    } else {
-      return (
-        <Badge className="bg-red-100 text-red-800 flex items-center gap-1">
-          <XCircle className="w-3 h-3" />
-          {t('admin.nissInvalid')}
-        </Badge>
-      );
-    }
-  };
+  if (editing) {
+    return (
+      <Editing
+        form={editing.form} errors={errors} focusOn={editing.focusOn} canEditMedical={canEditMedical}
+        onChange={change} onSubmit={submit} onCancel={cancel} isSaving={save.isPending}
+      />
+    );
+  }
 
   return (
     <div className="space-y-6">
-      {/* En-tête */}
-      <div className="flex flex-wrap justify-between items-center gap-3">
-        <h3 className="text-lg font-semibold text-slate-900">{t('admin.title')}</h3>
-        {!isEditing ? (
-          canEdit && (
-            <Button onClick={() => setIsEditing(true)}>
-              {t('common.modify')}
-            </Button>
-          )
-        ) : (
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={() => setIsEditing(false)} disabled={isSaving}>
-              {t('actions.cancel')}
-            </Button>
-            <Button onClick={handleSave} disabled={isSaving}>
-              <Save className="w-4 h-4 mr-2" />
-              {isSaving ? t('admin.saving') : t('admin.save')}
-            </Button>
-          </div>
-        )}
+      <div className="space-y-3">
+        {canEdit && <Button onClick={() => edit()}><Pencil /> Modifier la fiche</Button>}
+        <Reading patient={patient} canSeeMedical={canSeeMedical} onAdd={canEdit ? edit : undefined} />
       </div>
-
+      <FamilySection patient={patient} family={family} canEdit={canEdit} />
       <PatientSharing patient={patient} />
-
-      {/* Identité */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <User className="w-5 h-5 text-blue-600" />
-            {t('admin.identity')}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <Label htmlFor="given">{t('admin.firstName')}</Label>
-              <Input
-                id="given"
-                value={formData.given}
-                onChange={(e) => setFormData({ ...formData, given: e.target.value })}
-                disabled={!isEditing}
-              />
-            </div>
-            <div>
-              <Label htmlFor="family">{t('admin.lastName')}</Label>
-              <Input
-                id="family"
-                value={formData.family}
-                onChange={(e) => setFormData({ ...formData, family: e.target.value })}
-                disabled={!isEditing}
-              />
-            </div>
-            <div>
-              <Label htmlFor="birthDate">{t('admin.birthDate')}</Label>
-              <Input
-                id="birthDate"
-                type="date"
-                value={formData.birthDate}
-                onChange={(e) => setFormData({ ...formData, birthDate: e.target.value })}
-                disabled={!isEditing}
-              />
-            </div>
-            <div>
-              <Label htmlFor="gender">{t('admin.gender')}</Label>
-              <select
-                id="gender"
-                value={formData.gender}
-                onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
-                disabled={!isEditing}
-                className="w-full p-2 border rounded-md"
-              >
-                <option value="male">{t('admin.male')}</option>
-                <option value="female">{t('admin.female')}</option>
-                <option value="other">{t('admin.other')}</option>
-                <option value="unknown">{t('admin.unknown')}</option>
-              </select>
-            </div>
-          </div>
-
-          {/* NISS + IdSupport */}
-          <div className="pt-4 border-t">
-            <div className="space-y-4"> {/* Changed to space-y-4 to match new structure */}
-              {/* NISS - Section dédiée */}
-              <div className="space-y-2">
-                <div className="flex items-center gap-2">
-                  <Label htmlFor="niss" className="flex items-center gap-2">
-                    <Shield className="w-4 h-4 text-blue-600" />
-                    {t('admin.nissLabel')}
-                  </Label>
-                  {getNissBadge()}
-                </div>
-
-                <div className="flex gap-2">
-                  <Input
-                    id="niss"
-                    value={formData.niss}
-                    onChange={(e) => handleNissChange(e.target.value)}
-                    disabled={!isEditing}
-                    placeholder={t('admin.nissPlaceholder')}
-                    className="font-mono"
-                    maxLength={15}
-                  />
-                  {isEditing && formData.niss && (
-                    <Button
-                      onClick={handleVerifyNiss}
-                      variant="outline"
-                      className="whitespace-nowrap"
-                    >
-                      <CheckCircle className="w-4 h-4 mr-2" />
-                      {t('admin.verify')}
-                    </Button>
-                  )}
-                </div>
-
-                {nissValidation.error && (
-                  <Alert className="bg-red-50 border-red-200">
-                    <AlertTriangle className="w-4 h-4 text-red-600" />
-                    <AlertDescription className="text-red-900">
-                      {nissValidation.error}
-                    </AlertDescription>
-                  </Alert>
-                )}
-
-                {formData.niss && nissValidation.isValid && (
-                  <p className="text-sm text-slate-600">
-                    {t('admin.normalizedFormat')}: <code className="bg-slate-100 px-2 py-1 rounded font-mono text-xs">
-                      {nissValidator.format(formData.niss)}
-                    </code>
-                  </p>
-                )}
-
-                <p className="text-xs text-slate-500">
-                  {t('admin.nissValidationRules')}
-                </p>
-              </div>
-
-              {/* Bouton IdSupport */}
-              {!isEditing && getNiss(patient) && (
-                <IdSupportButton patient={patient} />
-              )}
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Adresse */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <MapPin className="w-5 h-5 text-blue-600" />
-            {t('admin.addressFhir')}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div>
-            <Label htmlFor="address_line">{t('admin.streetNumber')}</Label>
-            <Input
-              id="address_line"
-              value={formData.address_line}
-              onChange={(e) => setFormData({ ...formData, address_line: e.target.value })}
-              disabled={!isEditing}
-            />
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <Label htmlFor="postalCode">{t('admin.postalCode')}</Label>
-              <Input
-                id="postalCode"
-                value={formData.postalCode}
-                onChange={(e) => setFormData({ ...formData, postalCode: e.target.value })}
-                disabled={!isEditing}
-              />
-            </div>
-            <div>
-              <Label htmlFor="city">{t('admin.city')}</Label>
-              <Input
-                id="city"
-                value={formData.city}
-                onChange={(e) => setFormData({ ...formData, city: e.target.value })}
-                disabled={!isEditing}
-              />
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Contact */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Phone className="w-5 h-5 text-blue-600" />
-            {t('admin.contactFhir')}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <Label htmlFor="phone">{t('admin.phone')}</Label>
-              <Input
-                id="phone"
-                value={formData.phone}
-                onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                disabled={!isEditing}
-              />
-            </div>
-            <div>
-              <Label htmlFor="email">{t('admin.email')}</Label>
-              <Input
-                id="email"
-                type="email"
-                value={formData.email}
-                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                disabled={!isEditing}
-              />
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Mutuelle */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <CreditCard className="w-5 h-5 text-blue-600" />
-            {t('admin.insuranceTitle')}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <Label htmlFor="mutuelle">{t('admin.mutuelle')}</Label>
-              <Input
-                id="mutuelle"
-                value={formData.mutuelle}
-                onChange={(e) => setFormData({ ...formData, mutuelle: e.target.value })}
-                disabled={!isEditing}
-              />
-            </div>
-            <div>
-              <Label htmlFor="numero_mutuelle">{t('admin.affiliationNumber')}</Label>
-              <Input
-                id="numero_mutuelle"
-                value={formData.numero_mutuelle}
-                onChange={(e) => setFormData({ ...formData, numero_mutuelle: e.target.value })}
-                disabled={!isEditing}
-              />
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Entourage et volontés de soins */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <HeartHandshake className="w-6 h-6 text-blue-600" />
-            {canSeeMedical ? 'Entourage et soins' : 'Entourage'}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <Label htmlFor="attending_physician">Médecin traitant habituel</Label>
-              <Input
-                id="attending_physician"
-                value={formData.attending_physician}
-                onChange={(e) => setFormData({ ...formData, attending_physician: e.target.value })}
-                disabled={!isEditing}
-              />
-            </div>
-            <div>
-              <Label htmlFor="trusted_name">Personne de confiance</Label>
-              <Input
-                id="trusted_name"
-                value={formData.trusted_name}
-                onChange={(e) => setFormData({ ...formData, trusted_name: e.target.value })}
-                disabled={!isEditing}
-              />
-            </div>
-            <div>
-              <Label htmlFor="trusted_relation">Lien avec le patient</Label>
-              <Input
-                id="trusted_relation"
-                value={formData.trusted_relation}
-                onChange={(e) => setFormData({ ...formData, trusted_relation: e.target.value })}
-                disabled={!isEditing}
-              />
-            </div>
-            <div>
-              <Label htmlFor="trusted_phone">Téléphone de cette personne</Label>
-              <Input
-                id="trusted_phone"
-                type="tel"
-                value={formData.trusted_phone}
-                onChange={(e) => setFormData({ ...formData, trusted_phone: e.target.value })}
-                disabled={!isEditing}
-              />
-            </div>
-          </div>
-          {canSeeMedical && <><div>
-            <Label htmlFor="care_wishes">Volontés de soins (déclaration anticipée, refus)</Label>
-            <Textarea
-              id="care_wishes"
-              rows={3}
-              value={formData.care_wishes}
-              onChange={(e) => setFormData({ ...formData, care_wishes: e.target.value })}
-              disabled={!isEditing || !canEditMedical}
-            />
-          </div>
-          <div>
-            <Label htmlFor="allergies">Allergies notées sur la fiche (texte libre)</Label>
-            <Textarea
-              id="allergies"
-              rows={2}
-              value={formData.allergies}
-              onChange={(e) => setFormData({ ...formData, allergies: e.target.value })}
-              disabled={!isEditing || !canEditMedical}
-            />
-            <p className="mt-1 text-sm text-muted-foreground">
-              Séparer par des virgules. Le détail (réaction, gravité) se note dans Antécédents.
-            </p>
-          </div></>}
-        </CardContent>
-      </Card>
-
-      {/* Consentement RGPD */}
-      <GDPRConsentManager 
-        patient={patient} 
-        onUpdate={() => queryClient.invalidateQueries({ queryKey: ['patient', patient.id] })}
-      />
-
-      {/* Rappels ordonnances */}
+      <GDPRConsentManager patient={patient} onUpdate={() => queryClient.invalidateQueries({ queryKey: ['patient', patient.id] })} />
       {canSeeMedical && <PrescriptionReminders patient={patient} />}
-
-      {/* Communications patient */}
       <PatientCommunicationPanel patient={patient} />
-
     </div>
   );
 }

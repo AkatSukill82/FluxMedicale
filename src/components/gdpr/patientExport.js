@@ -6,6 +6,7 @@ import { showDate } from './rightsRequests';
 import { getPatientNISS } from '@/components/prescriptions/prescriptionService';
 import { isPrivatePatient } from '@/lib/practice';
 import { showNumber } from '@/components/measures/measures';
+import { relationLabel } from '@/components/patients/family';
 
 const medicines = (list, name, duration) => (list || [])
   .map((m) => [m[name], m.posologie, m[duration] && `pendant ${m[duration]}`].filter(Boolean).join(', '))
@@ -28,8 +29,13 @@ const yesNo = (value) => (value === undefined || value === null ? '' : value ? '
  * Ce que contient l'export d'un patient, dans l'ordre d'impression.
  * `date` : champ de date du titre. `rows` : libellé et valeur de chaque ligne.
  * `list` : une ligne de tableau par élément, sans son contenu.
+ * `query` : recherche à faire quand `patient_id` ne suffit pas. `isHis` : faux pour ce qui concerne aussi un autre patient.
  */
 const SECTIONS = [
+  { entity: 'FamilyLink', label: 'Famille et proches', date: 'created_date',
+    query: (id) => ({ $or: [{ patient_id: id }, { related_patient_id: id }] }), isHis: (r) => !r.related_patient_id, rows: (r) => [
+      ['Lien', relationLabel(r.relation, r.related_gender, r.relation_note)], ['Nom', r.related_name], ['Téléphone', r.related_phone],
+    ] },
   { entity: 'Allergy', label: 'Allergies et intolérances', date: 'onset_date', rows: (r) => [
     ['Allergène', r.allergen], ['Réaction', r.reaction], ['Gravité', r.severity], ['État', r.status], ['Vérifiée', yesNo(r.verified)], ['Notes', r.notes],
   ] },
@@ -122,8 +128,9 @@ export async function collectPatientData(patientId) {
   // Une lecture après l'autre : une trentaine de demandes à la fois seraient refusées.
   for (const section of SECTIONS) {
     try {
-      const { records, complete } = await fetchAll(section.entity, { patient_id: patientId });
-      sections.push({ ...section, records, complete });
+      const { records, complete } = await fetchAll(section.entity, section.query?.(patientId) || { patient_id: patientId });
+      const his = section.isHis ? records.filter(section.isHis) : records;
+      sections.push({ ...section, records: his, complete, leftOut: records.length - his.length });
     } catch (error) {
       console.error(`Export du patient, ${section.entity} illisible :`, error);
       sections.push({ ...section, records: [], complete: false });
@@ -133,6 +140,8 @@ export async function collectPatientData(patientId) {
     patient,
     sections,
     incomplete: sections.filter((s) => !s.complete).map((s) => s.label),
+    // À dire à l'écran seulement : l'écrire dans la copie révélerait que ces personnes sont aussi patientes.
+    relatives: sections.find((s) => s.entity === 'FamilyLink').leftOut || 0,
   };
 }
 
