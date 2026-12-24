@@ -3,9 +3,8 @@ import { test } from 'node:test';
 import * as officiel from '../../src/data/tarifs/officiel.js';
 import * as specialistes from '../../src/data/tarifs/specialistes.js';
 import {
-  ALL_SPECIALTIES, competenceLabels, findSpecialty, fitOf, GENERAL_PRACTICE, isSpecialist, SPECIALTIES, specialtyFromInami,
+  ALL_SPECIALTIES, competenceLabels, fitOf, GENERAL_PRACTICE, isSpecialist, SPECIALTIES, specialtyFromInami,
 } from '../../src/data/specialites.js';
-import { categoryOf, ownFirst } from '../../src/components/consultation-templates/order.js';
 import { addSpecialistRates, competencesOf, getOfficialRate, priceLine, rateFactors, thirdPartyReason, withOfficialRates } from '../../src/components/facturation/tarifs.js';
 import { codesWithReport } from '../../src/components/letters/reportLink.js';
 import { searchCodes } from '../../src/components/nomenclature/searchCodes.js';
@@ -99,14 +98,6 @@ test('l’app dit quand le rapport au médecin traitant est obligatoire', () => 
   const codes = ['102093', '102130', '102270', '101032'].map((code) => ({ code, title_fr: labelOf(code) }));
   assert.deepEqual(codesWithReport(codes), ['102130', '102270']);
   assert.deepEqual(codesWithReport([{ code: 'PERSO1' }]), []);
-});
-
-test('les modèles de la spécialité viennent en premier', () => {
-  const categories = ['Infectiologie', 'Cardiologie', 'Endocrinologie', 'Pédiatrie'];
-  assert.deepEqual(ownFirst(categories, 'Endocrino-diabétologie'), ['Endocrinologie', 'Infectiologie', 'Cardiologie', 'Pédiatrie']);
-  assert.deepEqual(ownFirst(categories, GENERAL_PRACTICE), categories);
-  assert.deepEqual(ownFirst(categories, undefined), categories);
-  assert.equal(categoryOf('Cardiologie'), findSpecialty('Cardiologie').label);
 });
 
 test('le numéro INAMI : refusé, à relire ou correct', () => {

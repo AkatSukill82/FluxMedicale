@@ -1,130 +1,69 @@
 import React, { useState } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { ALL_SPECIALTIES } from '@/data/specialites';
 
-const CATEGORIES = [
-  'Infectiologie', 'Cardiologie', 'Endocrinologie', 'Pneumologie',
-  'Pédiatrie', 'Dermatologie', 'Rhumatologie', 'Psychiatrie',
-  'Gastro-entérologie', 'Médecine générale', 'Administratif', 'Autre'
+const FIELDS = [
+  { key: 'motif', label: 'Motif', example: 'Suivi hypertension artérielle' },
+  { key: 'anamnese', label: 'Anamnèse', example: 'Patient suivi pour [pathologie]. Traitement actuel: [traitement].', rows: 4 },
+  { key: 'examen_clinique', label: 'Examen clinique', example: 'PA: [pa] mmHg, FC: [fc]/min', rows: 4 },
+  { key: 'diagnostic', label: 'Diagnostic', example: 'HTA [équilibrée/non équilibrée]' },
+  { key: 'prescriptions', label: 'Traitement et conseils', example: 'Prochain contrôle: [délai]', rows: 3 },
 ];
 
-export default function TemplateFormDialog({ template, category = 'Médecine générale', onSave, onClose, isEditing = !!template?.id, isSaving = false }) {
-  const [formData, setFormData] = useState({
-    name: template?.name || '',
-    category: template?.category || category,
-    content: {
-      motif: '',
-      anamnese: '',
-      examen_clinique: '',
-      diagnostic: '',
-      prescriptions: '',
-      ...template?.content
-    }
-  });
-
-  const handleContentChange = (field, value) => {
-    setFormData(prev => ({
-      ...prev,
-      content: { ...prev.content, [field]: value }
-    }));
-  };
+export default function TemplateFormDialog({ template, category = 'Médecine générale', onSave, onClose, isEditing, isSaving }) {
+  const [name, setName] = useState(template?.name || '');
+  const [chosen, setChosen] = useState(template?.category || category);
+  const [content, setContent] = useState(template?.content || {});
+  // Une ancienne catégorie écrite à la main reste proposée.
+  const categories = [...new Set([...ALL_SPECIALTIES.map((s) => s.label), chosen])];
 
   return (
-    <Dialog open onOpenChange={onClose}>
-      <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+    <Dialog open onOpenChange={(open) => { if (!open && !isSaving) onClose(); }}>
+      <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>
-            {isEditing ? 'Modifier le modèle' : 'Nouveau modèle de consultation'}
-          </DialogTitle>
+          <DialogTitle>{isEditing ? 'Modifier le modèle' : 'Nouveau modèle de consultation'}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <Label>Nom du modèle</Label>
-              <Input
-                value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                placeholder="Ex: Suivi diabète type 2"
-              />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="modele-nom">Nom du modèle</Label>
+              <Input id="modele-nom" value={name} onChange={(e) => setName(e.target.value)} placeholder="Suivi diabète type 2" />
             </div>
-            <div>
-              <Label>Catégorie</Label>
-              <Select
-                value={formData.category}
-                onValueChange={(v) => setFormData({ ...formData, category: v })}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {[...new Set([...CATEGORIES, category, formData.category])].map(cat => (
-                    <SelectItem key={cat} value={cat}>{cat}</SelectItem>
-                  ))}
-                </SelectContent>
+            <div className="space-y-1.5">
+              <Label htmlFor="modele-categorie">Spécialité</Label>
+              <Select value={chosen} onValueChange={setChosen}>
+                <SelectTrigger id="modele-categorie"><SelectValue /></SelectTrigger>
+                <SelectContent>{categories.map((each) => <SelectItem key={each} value={each}>{each}</SelectItem>)}</SelectContent>
               </Select>
             </div>
           </div>
-
-          <div>
-            <Label>Motif de consultation</Label>
-            <Input
-              value={formData.content.motif}
-              onChange={(e) => handleContentChange('motif', e.target.value)}
-              placeholder="Ex: Suivi hypertension artérielle"
-            />
-          </div>
-          <div>
-            <Label>Anamnèse / Antécédents</Label>
-            <Textarea
-              value={formData.content.anamnese}
-              onChange={(e) => handleContentChange('anamnese', e.target.value)}
-              placeholder="Patient suivi pour [pathologie]. Traitement actuel: [traitement]..."
-              rows={4}
-            />
-          </div>
-          <div>
-            <Label>Examen clinique</Label>
-            <Textarea
-              value={formData.content.examen_clinique}
-              onChange={(e) => handleContentChange('examen_clinique', e.target.value)}
-              placeholder="PA: [pa] mmHg, FC: [fc]/min, SpO2: [spo2]%..."
-              rows={4}
-            />
-          </div>
-          <div>
-            <Label>Diagnostic</Label>
-            <Input
-              value={formData.content.diagnostic}
-              onChange={(e) => handleContentChange('diagnostic', e.target.value)}
-              placeholder="Ex: HTA équilibrée"
-            />
-          </div>
-          <div>
-            <Label>Prescriptions</Label>
-            <Textarea
-              value={formData.content.prescriptions}
-              onChange={(e) => handleContentChange('prescriptions', e.target.value)}
-              placeholder="Prescriptions habituelles pour cette pathologie..."
-              rows={3}
-            />
-          </div>
-
-          <p className="text-xs text-muted-foreground bg-amber-50 border border-amber-200 rounded p-2">
-            <strong>Astuce :</strong> Utilisez <code>[variable]</code> pour créer des champs à remplir rapidement (ex: <code>[température]</code>, <code>[poids]</code>, <code>[pa]</code>).
+          <p className="text-sm text-muted-foreground">
+            Écrivez entre crochets ce qui reste à remplir, par exemple [température]. Le logiciel le rappelle avant d&apos;enregistrer la consultation.
           </p>
-
-          <div className="flex justify-end gap-3 pt-2 border-t">
-            <Button variant="outline" onClick={onClose}>Annuler</Button>
-            <Button onClick={() => onSave(formData)} disabled={!formData.name.trim() || isSaving}>
-              {isSaving ? 'Enregistrement...' : 'Sauvegarder'}
-            </Button>
-          </div>
+          {FIELDS.map(({ key, label, example, rows }) => {
+            const Field = rows ? Textarea : Input;
+            return (
+              <div key={key} className="space-y-1.5">
+                <Label htmlFor={`modele-${key}`}>{label}</Label>
+                <Field
+                  id={`modele-${key}`} rows={rows} placeholder={example}
+                  value={content[key] || ''} onChange={(e) => setContent((known) => ({ ...known, [key]: e.target.value }))}
+                />
+              </div>
+            );
+          })}
         </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose} disabled={isSaving}>Annuler</Button>
+          <Button onClick={() => onSave({ name: name.trim(), category: chosen, content })} disabled={!name.trim() || isSaving}>Enregistrer</Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
