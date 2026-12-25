@@ -2,6 +2,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { forbidden, isDoctor, serverError, sessionUser } from '../../shared/auth.ts';
 import { brusselsDate } from '../../shared/brussels.ts';
 import { asId, readBody } from '../../shared/input.ts';
+import { notifyAdmins } from '../../shared/notify.ts';
 import { practiceStamp } from '../../shared/practice.ts';
 import { batches } from '../../shared/records.ts';
 import {
@@ -52,6 +53,12 @@ export default async function (req: Request): Promise<Response> {
     const finish = async (erasure: Row) => {
       await journal('PATIENT_ERASED', erasure.patient_id, { dernier_contact: erasure.dernier_contact.slice(0, 4), fiches: erasure.fiches || 0, fichiers_restants: erasure.fichiers || 0 });
       await db.PatientErasure.delete(erasure.id);
+      if (erasure.fichiers) {
+        await notifyAdmins(db, {
+          title: 'Des fichiers sont à effacer dans Base44', link: 'Securite',
+          message: `Un dossier en fin de conservation est effacé, mais ses documents joints restent (${erasure.fichiers}). Effacez dans Base44 les fichiers notés dans « FileToErase », et videz la corbeille.`,
+        });
+      }
     };
 
     switch (body.action) {

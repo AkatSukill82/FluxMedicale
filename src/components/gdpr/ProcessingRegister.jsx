@@ -63,8 +63,8 @@ const STARTERS = [
   {
     name: 'Dossiers reçus et transmis',
     purpose: 'Ajouter au dossier ce qu\'un confrère, un hôpital ou un laboratoire envoie, et remettre une copie du dossier au patient ou au médecin qu\'il choisit',
-    data_categories: ['Dossier patient complet, sauf les factures, les rendez-vous et les documents confidentiels non choisis', 'Laboratoire : nom, numéro INAMI et numéro de la demande', 'Destinataire : nom et numéro INAMI', 'Fichier reçu : lu sur l\'appareil du médecin, gardé dans les documents du patient si c\'est un PDF'],
-    data_subjects: ['Patients', 'Médecins et laboratoires'],
+    data_categories: ['Dossier médical, sauf les notes et fichiers privés, les SumEHR, les demandes d\'imagerie, les factures, les rendez-vous et ce qui est marqué confidentiel et non choisi', 'Proches notés dans la fiche : nom, lien, téléphone (SMF seulement)', 'Laboratoire : nom, numéro INAMI et numéro de la demande', 'Destinataire : nom et numéro INAMI', 'Fichier reçu : lu sur l\'appareil du médecin, gardé dans les documents du patient si c\'est un PDF'],
+    data_subjects: ['Patients', 'Proches des patients', 'Médecins et laboratoires'],
     recipients: ['Le patient, ou le médecin qu\'il choisit', 'eHealthBox : pas encore reliée, envoi simulé'],
     retention: 'Fiches ajoutées : avec le dossier. Fichiers exportés : à effacer de l\'ordinateur après leur remise',
   },
@@ -139,7 +139,7 @@ const STARTERS = [
   {
     name: 'Journal des accès',
     purpose: "Savoir qui a fait quoi dans l'application et protéger les dossiers",
-    data_categories: ['Adresse de connexion', 'Adresse IP', 'Date, heure et action', 'Empreintes des appareils qui ont ouvert FluxMed, 90 jours'],
+    data_categories: ['Adresse de connexion', 'Adresse IP', 'Date, heure et action', 'Début et fin de chaque séance, et empreinte de l\'appareil : 90 jours après la fin'],
     retention: "Tant que le dossier existe. Une fois le dossier effacé : 10 ans au total, sans texte ni nom",
     data_subjects: ['Membres du cabinet', 'Patients'],
   },

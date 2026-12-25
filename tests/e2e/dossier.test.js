@@ -26,9 +26,11 @@ const pick = async (page, files) => {
 };
 
 test('exporter un dossier : le PDF et le SMF s’enregistrent, avec une trace', async (t) => {
-  const { open, server, problems, serverProblems } = await startApp(t, { changes: { PatientDocument: [letter] }, files: { 'prive/lettre': pdf('Cher confrère') } });
+  const secret = { ...letter, id: 'doc-secret', title: 'Compte rendu privé', is_confidential: true, file_uri: 'prive/secret' };
+  const { open, server, problems, serverProblems } = await startApp(t, { changes: { PatientDocument: [letter, secret] }, files: { 'prive/lettre': pdf('Cher confrère') } });
   const page = await open('claire', 'Patients?patient=marc', { size: 'tablet' });
   await openMenu(page, 'Exporter le dossier');
+  await page.getByText("Joindre aussi l'élément marqué confidentiel").waitFor();
   const downloads = [];
   page.on('download', (download) => downloads.push(download));
   await page.getByRole('button', { name: 'Enregistrer ici' }).click();
@@ -44,7 +46,9 @@ test('exporter un dossier : le PDF et le SMF s’enregistrent, avec une trace', 
   assert.ok(printed.lines.some(({ text }) => text === 'Dossier de Marc Delvaux') && !printed.lines.some(({ text }) => /undefined|null|false|NaN/.test(text)), 'un PDF lisible, sans mot de programme');
   assert.ok(read.documents.some((d) => d.file.mime === 'application/pdf' && Buffer.from(d.file.base64, 'base64').subarray(0, 5).toString() === '%PDF-'), 'la lettre est jointe');
   assert.ok(!JSON.stringify(read).includes('Brouillon de Claire'));
+  assert.ok(!JSON.stringify(read).includes('Compte rendu privé'), 'un document confidentiel reste ici sans choix du médecin');
   await page.getByText('1 consultation non terminée').waitFor();
+  await page.getByText('1 élément marqué confidentiel').waitFor();
   assert.ok(server.tables.DataAccessLog.some((log) => log.patient_id === 'marc' && log.action === 'EXPORT'));
   assert.deepEqual([problems, serverProblems()], [[], []]);
 });
@@ -62,7 +66,8 @@ test('envoyer un dossier par eHealthBox : l’accord du patient d’abord, et l�
   await send.click();
   await page.getByRole('heading', { name: 'Envoi simulé' }).waitFor();
   const [sent] = server.tables.EHealthBoxMessage;
-  assert.deepEqual([sent.recipient, sent.assigned_to_patient_id, sent.attachments.map((a) => a.content_type)], ['10000001004', 'marc', ['application/pdf', 'application/xml']]);
+  assert.deepEqual([sent.recipient, sent.assigned_to_patient_id, sent.attachments.map((a) => [a.content_type, a.file_url])], ['10000001004', 'marc', [['application/pdf', undefined], ['application/xml', undefined]]], 'aucune copie du dossier ne reste sur le serveur');
+  assert.ok(server.tables.AuditLog.some((log) => log.action === 'EXPORT_DOSSIER' && JSON.parse(log.details).accord_patient === true));
   assert.deepEqual([problems, serverProblems()], [[], []]);
 });
 

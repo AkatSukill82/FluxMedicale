@@ -219,7 +219,7 @@ export default function ReceiveDialog({ patient: opened, load, origin = { source
             )}
             {!isStructured && !isScan && (
               <>
-                <p className="text-muted-foreground">Relisez chaque ligne : un PDF peut être mal compris. Changez la rubrique si elle est fausse.</p>
+                <p className="text-muted-foreground">Relisez chaque ligne : un PDF peut être mal compris. Changez la rubrique si elle est fausse. Le PDF entier est gardé dans les documents.</p>
                 {pdfs.map(({ pdf }, i) => <PdfLines key={`${pdf.file.name}-${i}`} entries={pdf.found.entries} today={today()} onChange={(id, kind) => changeKind(id, kind, people.findIndex((person) => person.pdf === pdf))} />)}
               </>
             )}

@@ -7,7 +7,7 @@ import { markRemindersDone } from '../../shared/automation.ts';
 import { addDays, brusselsDate, daysBetween } from '../../shared/brussels.ts';
 import { canOpenPatient, canOpenRecord } from '../../shared/practice.ts';
 import { purgeQuestionnaires } from '../../shared/questionnaires.ts';
-import { warnOldRecords } from '../../shared/retention.ts';
+import { purgeTraces, warnOldRecords } from '../../shared/retention.ts';
 import { completeOldRecords } from '../../shared/reprise.ts';
 
 // Génère les notifications automatiques : rappels RDV, prescriptions à
@@ -34,6 +34,7 @@ export default async function (req) {
       console.error('Anciens enregistrements non complétés :', e?.message);
       return 0;
     });
+    await purgeTraces(db).catch((e) => console.error('Traces périmées non effacées :', e?.message));
     await purgeQuestionnaires(db).catch((e) => console.error('Questionnaires expirés non effacés :', e?.message));
     await purgeOldAppointments(db).catch((e) => console.error('Anciens rendez-vous externes non effacés :', e?.message));
     // Dates du cabinet : à 0 h 30 en Belgique, le serveur UTC est encore la veille.

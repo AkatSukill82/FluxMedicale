@@ -159,7 +159,10 @@ export default function InboxPage() {
         action: 'ASSIGN_MESSAGE_TO_PATIENT',
         target_entity: 'EHealthBoxMessage',
         target_id: message.id,
-        details: `Message assigné au patient ID: ${patientId}`,
+        patient_id: patientId,
+        access_action: 'UPDATE',
+        resource_type: 'Message eHealthBox',
+        details: 'Message assigné à un patient',
         timestamp: new Date().toISOString()
       });
 

@@ -48,7 +48,7 @@ export default function OldRecordsDialog({ onClose }) {
     },
     onSuccess: ({ files }) => {
       toast.success('Dossier effacé', files > 0 && {
-        description: files > 1 ? `${files} documents joints restent chez Base44, sans lien avec le patient. L'éditeur doit les effacer.` : "Un document joint reste chez Base44, sans lien avec le patient. L'éditeur doit l'effacer.",
+        description: files > 1 ? `${files} documents joints restent chez Base44, avec ce qu'ils contiennent. L'éditeur est prévenu : il doit les effacer.` : "Un document joint reste chez Base44, avec ce qu'il contient. L'éditeur est prévenu : il doit l'effacer.",
         duration: 15000,
       });
       setChosen(null);

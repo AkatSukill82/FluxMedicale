@@ -97,6 +97,16 @@ test('PMF : même contenu, autre en-tête ; un dossier presque vide reste valabl
   assert.ok(read.missing.includes('allergies'), 'jamais « aucune allergie » sans que le médecin l\'ait écrit');
 });
 
+test('ce qui est marqué confidentiel le reste chez le destinataire', async () => {
+  const secret = { MedicalHistory: [{ ...records.MedicalHistory[0], isSecret: true }], PatientDocument: [{ ...records.PatientDocument[0], isSecret: true }, records.PatientDocument[1]] };
+  const { patient: read } = await reread(toKmehr(data({ records: secret })));
+  assert.match(read.history[0].notes, /Marqué confidentiel/);
+  assert.deepEqual(read.documents.filter((d) => /Lettre|Vidéo/.test(d.title)).map((d) => d.is_confidential), [true, true, false]);
+  const pmf = toKmehr(data({ records: secret, format: 'PMF' }));
+  assert.ok(!pmf.includes('<confidentiality>'), 'le PMF ne connaît pas cette marque');
+  assert.match(JSON.stringify((await reread(pmf)).patient.documents), /Document confidentiel/);
+});
+
 test('un texte piégé ou abîmé ne casse pas le fichier', async () => {
   const nasty = 'a\u0000b\u001f </text><item> ]]> & "c" \ud800 é😀';
   const { patient: read } = await reread(toKmehr(data({ records: { Consultation: [{ id: 'c', statut: 'Completee', date_consultation: '2026-01-01T10:00:00.000Z', motif: nasty }] } })));
@@ -105,10 +115,10 @@ test('un texte piégé ou abîmé ne casse pas le fichier', async () => {
 
 /** Ordre imposé par le schéma officiel KMEHR 1.43 (kmehr_elements-1_43.xsd), pour les éléments écrits ici. */
 const ORDER = {
-  item: ['id', 'cd', 'content', 'text', 'beginmoment', 'endmoment', 'lifecycle', 'severity', 'temporality', 'posology', 'batch'],
+  item: ['confidentiality', 'id', 'cd', 'content', 'text', 'beginmoment', 'endmoment', 'lifecycle', 'severity', 'temporality', 'posology', 'batch'],
   content: ['id', 'cd', 'decimal', 'text', 'date', 'time', 'hcparty', 'person', 'insurance', 'medicinalproduct', 'unit', 'minref', 'maxref'],
   patient: ['id', 'firstname', 'familyname', 'birthdate', 'sex', 'address', 'telecom', 'usuallanguage', 'recorddatetime'],
-  transaction: ['id', 'cd', 'date', 'time', 'author', 'iscomplete', 'isvalidated', 'heading', 'item', 'text', 'lnk'],
+  transaction: ['confidentiality', 'id', 'cd', 'date', 'time', 'author', 'iscomplete', 'isvalidated', 'heading', 'item', 'text', 'lnk'],
   hcparty: ['id', 'cd', 'name', 'firstname', 'familyname'], minref: ['decimal'], maxref: ['decimal'],
 };
 test('les éléments suivent l’ordre du schéma officiel', () => {

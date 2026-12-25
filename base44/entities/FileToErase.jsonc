@@ -1,7 +1,7 @@
 {
   "name": "FileToErase",
   "type": "object",
-  "description": "Fichier dont le dossier est effacé. FluxMed ne peut pas l'effacer lui-même dans Base44 : l'éditeur le fait avec cette liste, sans savoir à qui il était. Écrit et lu par le serveur seul.",
+  "description": "Fichier dont le dossier est effacé. FluxMed ne peut pas l'effacer lui-même dans Base44 : l'éditeur le fait avec cette liste. Le fichier, lui, porte souvent le nom du patient. Écrit et lu par le serveur seul.",
   "properties": {
     "adresse": {
       "type": "string",

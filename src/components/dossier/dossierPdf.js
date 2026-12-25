@@ -134,7 +134,7 @@ export function dossierPdf({ patient, name, niss, records, medications, notes, a
 
   table('Ordonnances', ['Date', 'Description'], [...kept(records.Prescription), ...kept(records.EPrescription).filter((r) => r.statut !== 'brouillon')].sort(recent('date_prescription'))
     .map((r) => [day(r.date_prescription), (r.medicaments || []).map((m) => joined(m.nom_produit || m.nom, m.posologie, (m.duree_traitement && say(`pendant ${m.duree_traitement}`)) || (m.duree_jours && say(`pendant ${m.duree_jours} jours`)))).join('\n')]));
-  table('Documents', ['Date', 'Titre', 'Remarque'], kept(records.PatientDocument).sort(recent('document_date')).map((r) => [day(r.document_date || r.created_date), r.title || r.file_name, r.description]));
+  table('Documents', ['Date', 'Titre', 'Remarque'], kept(records.PatientDocument).sort(recent('document_date')).map((r) => [day(r.document_date || r.created_date), r.title || r.file_name, joined(r.isSecret && say('confidentiel'), r.description)]));
   if (notes.length) {
     title('Rapports');
     [...notes].sort(recent('date')).forEach((note) => { room(14); write(joined(day(note.date), note.title), { style: 'bold', gap: 0.4 }); write(note.text, { gap: 2.5 }); });

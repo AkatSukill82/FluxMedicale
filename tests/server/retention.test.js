@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CHILDREN, ERASED, lastContact, linksOf } from '../../base44/shared/retention.ts';
+import { CHILDREN, ERASED, lastContact, linksOf, purgeTraces } from '../../base44/shared/retention.ts';
 import { call, refused, setUp, stopClock } from '../support/server.js';
 
 // Fin de conservation : au moins 30 ans, au plus 50 ans après le dernier contact (loi du 22 avril 2019, art. 35).
@@ -212,4 +212,15 @@ test('toute table liée à un patient s’efface avec lui, une nouvelle aussi', 
   assert.deepEqual(Object.entries(CHILDREN).filter(([, { entity, field }]) => !schemas[entity].properties[field]), []);
   const orphans = Object.values(schemas).filter(({ properties }) => ['invoice_id', 'thread_id', 'session_id'].some((field) => field in properties) && !Object.keys(properties).some((field) => /patient_id$/.test(field))).map(({ name }) => name);
   assert.deepEqual(orphans.filter((name) => !Object.values(CHILDREN).some(({ entity }) => entity === name)), []);
+});
+
+test('dix ans après, les traces d’un dossier effacé s’effacent ; celles d’un dossier vivant restent', async (t) => {
+  stopClock(t, '2040-06-01T10:00:00Z');
+  const log = (id, target, timestamp, action = 'VIEW') => ({ id, target_id: target, patient_id: target, action, timestamp });
+  const { tables, database } = setUp({
+    AuditLog: [log('a1', 'gone', '2028-01-01T00:00:00Z', 'PATIENT_ERASED'), log('a2', 'gone', '2027-01-01T00:00:00Z'), log('a3', 'here', '2027-01-01T00:00:00Z'), log('a4', 'late', '2035-01-01T00:00:00Z', 'PATIENT_ERASED'), log('a5', 'late', '2034-01-01T00:00:00Z')],
+    DataAccessLog: [log('d1', 'gone', '2029-01-01T00:00:00Z'), log('d2', 'here', '2029-01-01T00:00:00Z'), log('d3', 'late', '2033-01-01T00:00:00Z')],
+  });
+  await purgeTraces(database.entitiesFor(null, true));
+  assert.deepEqual([tables.AuditLog, tables.DataAccessLog].map((rows) => rows.map(({ id }) => id)), [['a3', 'a4', 'a5'], ['d2', 'd3']]);
 });

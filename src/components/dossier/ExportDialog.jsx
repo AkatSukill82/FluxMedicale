@@ -16,7 +16,7 @@ import { plainError } from '@/lib/plainError';
 import { uploadPrivateFile } from '@/lib/privateFiles';
 import { tr } from '@/i18n/translate';
 import { Notice } from '../import/importUi';
-import { gatherRecord } from './gatherRecord';
+import { countConfidential, gatherRecord } from './gatherRecord';
 import { toKmehr } from './smf';
 
 const FORMATS = [['pdf', 'PDF', 'À lire ou à imprimer'], ['smf', 'SMF', 'Pour un autre logiciel médical']];
@@ -55,8 +55,8 @@ export default function ExportDialog({ patient, onClose }) {
   const canSend = Boolean(nihii && recipient.name.trim() && recipient.agreed);
 
   const { data: confidential = 0 } = useQuery({
-    queryKey: ['confidentialDocuments', patient.id],
-    queryFn: async () => (await base44.entities.PatientDocument.filter({ patient_id: patient.id, is_confidential: true }, '-created_date', 200)).filter((record) => !record.deleted_at).length,
+    queryKey: ['confidentialRecords', patient.id],
+    queryFn: () => countConfidential(patient.id),
   });
   const toggle = (format) => setFormats((current) => (current.includes(format) ? current.filter((one) => one !== format) : [...current, format]));
 
@@ -69,19 +69,23 @@ export default function ExportDialog({ patient, onClose }) {
       // Un dossier ne sort pas de l'application sans laisser de trace.
       const isLogged = await recordPatientAccess({
         patientId: patient.id, action: 'EXPORT', resourceType: 'Dossier',
-        details: JSON.stringify({ formats: files.map(({ name: file }) => file.split('.').pop()), destination, ...(destination === 'ehealthbox' && { inami: nihii, simule: isSimulation }), complet: record.leftOut.length === 0 }),
+        details: JSON.stringify({ formats: files.map(({ name: file }) => file.split('.').pop()), destination, ...(destination === 'ehealthbox' && { inami: nihii, simule: isSimulation, accord_patient: recipient.agreed }), confidentiels: withConfidential, complet: record.leftOut.length === 0 }),
       });
       if (!isLogged) throw new Error("L'export n'a pas pu être inscrit au journal.");
       if (destination === 'ordinateur') files.forEach((file) => downloadFile([file.blob], file.name, file.type));
       else {
         const attachments = [];
-        for (const file of files) attachments.push({ filename: file.name, content_type: file.type, file_url: await uploadPrivateFile(new File([file.blob], file.name, { type: file.type })) });
+        for (const file of files) {
+          // Personne ne reçoit un envoi simulé : une copie du dossier entier n'a pas à rester sur le serveur.
+          const address = !isSimulation && { file_url: await uploadPrivateFile(new File([file.blob], file.name, { type: file.type })) };
+          attachments.push({ filename: file.name, content_type: file.type, ...address });
+        }
         await base44.entities.EHealthBoxMessage.create(construireMessageSortant({
           messageId: nouvelIdSortant(), user: record.doctor, patient: record.patient, destinataire: { nihii, nom: recipient.name.trim() },
           sujet: 'Dossier médical', contenu: 'Dossier médical du patient, à sa demande ou avec son accord.', type: 'REFERRAL', piecesJointes: attachments,
         }));
       }
-      setState({ step: 'done', destination, leftOut: record.leftOut, files });
+      setState({ step: 'done', destination, leftOut: record.leftOut, hasRelatives: formats.includes('smf') && record.records.FamilyLink.length > 0 });
     } catch (error) {
       console.error('Export du dossier :', error?.message);
       setState({ step: 'choose', error: `Le dossier n'a pas été exporté. ${plainError(error)}` });
@@ -116,7 +120,7 @@ export default function ExportDialog({ patient, onClose }) {
             </div>
             <div>
               {formats.includes('smf') && <Tick checked={isPmf} onChange={setIsPmf}>Le destinataire demande un PMF (même contenu, pour un patient qui change de médecin)</Tick>}
-              {confidential > 0 && <Tick checked={withConfidential} onChange={setWithConfidential}>{confidential > 1 ? `Joindre aussi les ${confidential} documents confidentiels` : 'Joindre aussi le document confidentiel'}</Tick>}
+              {confidential > 0 && <Tick checked={withConfidential} onChange={setWithConfidential}>{confidential > 1 ? `Joindre aussi les ${confidential} éléments marqués confidentiels` : "Joindre aussi l'élément marqué confidentiel"}</Tick>}
             </div>
             {isSending ? (
               <div className="space-y-4 rounded-3xl bg-secondary px-5 py-4">
@@ -132,10 +136,13 @@ export default function ExportDialog({ patient, onClose }) {
                 </DialogFooter>
               </div>
             ) : (
+              <>
+              <p className="text-sm text-muted-foreground">Pour remettre le dossier à un autre soignant, il faut l&apos;accord du patient.</p>
               <DialogFooter>
                 <Button variant="outline" size="lg" disabled={!formats.length} onClick={() => setIsSending(true)}><Send /> Envoyer par eHealthBox</Button>
                 <Button size="lg" disabled={!formats.length} onClick={() => run('ordinateur')}><FileDown /> Enregistrer ici</Button>
               </DialogFooter>
+              </>
             )}
           </div>
         )}
@@ -148,9 +155,11 @@ export default function ExportDialog({ patient, onClose }) {
               {state.destination === 'ordinateur' ? 'Les fichiers sont dans vos téléchargements. Ils ne sont pas protégés par un mot de passe : effacez-les après les avoir remis.'
                 : isSimulation ? 'Le message est dans « Messagerie », avec les envois simulés. Remettez le dossier au destinataire par un autre moyen.' : 'Le message est parti.'}
             </Notice>
-            {state.leftOut.length > 0 && (
-              <Notice icon={AlertTriangle}><p className="font-medium">Ce qui n&apos;y est pas</p><ul>{state.leftOut.map((entry) => <li key={entry}>{entry}</li>)}</ul></Notice>
-            )}
+            <Notice icon={state.leftOut.length ? AlertTriangle : undefined}>
+              <p className="font-medium">Ce qui n&apos;y est pas</p>
+              <ul>{state.leftOut.map((entry) => <li key={entry}>{entry}</li>)}<li>vos notes et fichiers privés, les SumEHR, les demandes d&apos;imagerie, les factures et les rendez-vous</li></ul>
+              {state.hasRelatives && <p className="mt-2">Le SMF donne aussi le nom et le téléphone des proches notés dans la fiche.</p>}
+            </Notice>
             <DialogFooter><Button size="lg" onClick={onClose}>Terminer</Button></DialogFooter>
           </div>
         )}

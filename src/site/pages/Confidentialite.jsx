@@ -5,6 +5,8 @@ import { EDITEUR } from '../editeur';
 const STOCKAGE = [
   ['base44_access_token', 'Garder votre session ouverte', 'Jusqu\'à la déconnexion', 'Application'],
   ['base44_app_id', 'Reconnaître l\'application', 'Jusqu\'à l\'effacement par le navigateur', 'Ce site et l\'application'],
+  ['fluxmed_seance', 'Reprendre votre séance sans redonner le code', '12 heures au plus, ou jusqu\'à la déconnexion', 'Application'],
+  ['fluxmed_appareil', 'Vous prévenir si votre compte s\'ouvre sur un autre appareil', 'Jusqu\'à l\'effacement par le navigateur, même après la déconnexion', 'Application'],
   ['fluxmed_last_activity', 'Fermer une session oubliée', 'Jusqu\'à la déconnexion', 'Application'],
   ['fluxmed_connexion, fluxmed_retour', 'Refuser une connexion que vous n\'avez pas demandée, et revenir à la bonne page', 'Fermeture de l\'onglet', 'Application'],
   ['Brouillon de consultation', 'Ne pas perdre une saisie en cours', 'Jusqu\'à l\'enregistrement ou la déconnexion', 'Application, par un médecin connecté'],

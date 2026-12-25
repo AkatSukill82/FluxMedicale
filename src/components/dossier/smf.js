@@ -104,8 +104,10 @@ function person(patient, now) {
 // ---------- Éléments
 
 /** Un élément. Les champs sont rangés ici dans l'ordre imposé par le schéma. */
-const item = (number, type, { id, kinds = [], contents = [], note, begin, end, life, severity, temporality, posology, batch }) => box(
-  'item', kmehrId(number), localId(id), cd('CD-ITEM', type), kinds, contents.map((content) => box('content', content)), text(note),
+/** « Pour ce médecin seulement ». Le PMF ne connaît pas cette marque : elle y reste écrite en clair. */
+const secret = (isSecret) => isSecret && box('confidentiality', box('hcparty', cd('CD-HCPARTY', 'persphysician')));
+const item = (number, type, { id, isSecret, kinds = [], contents = [], note, begin, end, life, severity, temporality, posology, batch }) => box(
+  'item', secret(isSecret), kmehrId(number), localId(id), cd('CD-ITEM', type), kinds, contents.map((content) => box('content', content)), text(note),
   when('beginmoment', begin), when('endmoment', end), coded('lifecycle', 'CD-LIFECYCLE', life), coded('severity', 'CD-SEVERITY', severity),
   coded('temporality', 'CD-TEMPORALITY', temporality), box('posology', text(posology)), leaf('batch', batch),
 );
@@ -134,7 +136,7 @@ const labelled = (label, value) => value && `${label} : ${value}`;
 function allergies(patient, records) {
   const known = [
     ...(records.MedicalHistory || []).filter((r) => r.type === 'allergie').map((r) => ({
-      id: r.id, title: r.title, isDrug: r.allergen_type === 'medicament', begin: r.date_onset, end: r.date_end, isOver: r.is_active === false,
+      id: r.id, isSecret: r.isSecret, title: r.title, isDrug: r.allergen_type === 'medicament', begin: r.date_onset, end: r.date_end, isOver: r.is_active === false,
       note: lines(r.description, labelled('Réaction', r.reaction), labelled('Gravité', SEVERITY_WORDS[r.severity]), r.notes),
     })),
     ...(records.Allergy || []).map((r) => ({
@@ -147,7 +149,7 @@ function allergies(patient, records) {
   const written = mergeAllergies({ freeText: patient.allergies }).filter(({ label }) => !names.has(plain(label)))
     .map(({ label, reaction }, i) => ({ id: `fiche-allergie-${i + 1}`, title: label, note: labelled('Réaction', reaction) }));
   return [...known, ...written].map((r) => (n) => item(n, r.isDrug ? 'adr' : 'allergy', {
-    id: r.id, contents: [text(r.title || 'Allergie à préciser')], note: r.note, begin: r.begin, end: r.end, life: r.isOver ? 'inactive' : 'active',
+    id: r.id, isSecret: r.isSecret, contents: [text(r.title || 'Allergie à préciser')], note: r.note, begin: r.begin, end: r.end, life: r.isOver ? 'inactive' : 'active',
   }));
 }
 
@@ -155,7 +157,7 @@ const history = (records) => (records.MedicalHistory || []).filter((r) => r.type
   const [type, temporality] = HISTORY[r.type] || HISTORY.maladie_passee;
   const isActive = r.is_active !== false && r.type === 'maladie_chronique';
   return item(n, type, {
-    id: r.id,
+    id: r.id, isSecret: r.isSecret,
     contents: [/^[A-Z]\d\d(\.\d{1,2})?$/.test(r.icd10_code || '') && cd('ICD', r.icd10_code, { SV: '10' }), text([r.title, FAMILY[r.family_member] && `(${FAMILY[r.family_member]})`].filter(Boolean).join(' '))].filter(Boolean),
     note: lines(r.description, labelled('Gravité', SEVERITY_WORDS[r.severity]), labelled('Hôpital', r.hospital), labelled('Chirurgien', r.surgeon), r.notes),
     begin: r.date_onset, end: r.date_end, life: isActive ? 'active' : r.type === 'antecedent_familial' ? '' : 'inactive', temporality,
@@ -259,7 +261,8 @@ const DOCUMENTS = { resultat_labo: 'labresult', radiographie: 'result', scanner:
 /**
  * @param {object} data
  * @param {object} data.patient
- * @param {Record<string, object[]>} data.records  fiches par entité ; les brouillons et les fiches archivées sont écartés ici
+ * @param {Record<string, object[]>} data.records  fiches par entité ; les brouillons et les fiches archivées sont écartés ici.
+ *   `isSecret` : marquée confidentielle, elle le reste chez le destinataire
  * @param {object[]} data.medications  traitements : { id, name, dosage, frequency, startDate, endDate, notes, cnk, archived }
  * @param {{ id: string, date?: string, title: string, text: string, type?: string }[]} [data.notes]  fiches sans équivalent KMEHR, déjà mises en texte
  * @param {Map<string, { mime: string, base64: string }>} [data.files]  contenu des documents, par identifiant de fiche
@@ -269,7 +272,7 @@ const DOCUMENTS = { resultat_labo: 'labresult', radiographie: 'result', scanner:
  * @returns {string} fichier XML
  */
 export function toKmehr({ patient, records: all, medications = [], notes = [], files = new Map(), doctor, people = [], format = 'SMF', now = new Date() }) {
-  const records = Object.fromEntries(Object.entries(all).map(([entity, list]) => [entity, list.filter(isKept)]));
+  const records = Object.fromEntries(Object.entries(all).map(([entity, list]) => [entity, list.filter(isKept).map((r) => (format === 'PMF' && entity === 'MedicalHistory' ? { ...r, isSecret: false } : r))]));
   const consultations = (records.Consultation || []).filter((r) => r.statut !== 'Brouillon' && moment(r.date_consultation));
   const visited = new Set(consultations.map((r) => r.id));
   const vitals = (records.VitalSigns || []).filter((r) => moment(r.measured_at));
@@ -278,10 +281,10 @@ export function toKmehr({ patient, records: all, medications = [], notes = [], f
   const transactions = [
     { id: 'resume', type: 'clinicalsummary', at: now, inside: summary({ patient, records, medications, doctor, vitals: vitals.filter((r) => !visited.has(r.consultation_id)) }) },
     ...consultations.map((r) => ({
-      id: r.id, type: 'contactreport', at: r.date_consultation, by: r.medecin_email, inside: contact(r, vitals.filter((v) => v.consultation_id === r.id)),
+      id: r.id, isSecret: r.isSecret, type: 'contactreport', at: r.date_consultation, by: r.medecin_email, inside: contact(r, vitals.filter((v) => v.consultation_id === r.id)),
     })),
     ...(records.LabResult || []).filter((r) => r.status !== 'archived').map((r) => ({
-      id: r.id, type: 'labresult', at: r.result_date || r.sample_date || r.received_date, author: laboratory(r), isValidated: r.status === 'validated',
+      id: r.id, isSecret: r.isSecret, type: 'labresult', at: r.result_date || r.sample_date || r.received_date, author: laboratory(r), isValidated: r.status === 'validated',
       isComplete: !['pending', 'partial'].includes(r.status), inside: [...labItems(r), text(r.notes), attachment(files.get(r.id))],
     })),
     ...[...(records.Prescription || []), ...(records.EPrescription || []).filter((r) => r.statut !== 'brouillon')].map((r) => ({
@@ -291,10 +294,10 @@ export function toKmehr({ patient, records: all, medications = [], notes = [], f
       }, 'prescribed'))),
     })),
     ...(records.PatientDocument || []).map((r) => ({
-      id: r.id, type: DOCUMENTS[r.document_type] || 'note', at: r.document_date || r.created_date, by: r.medecin_email, title: r.title || r.file_name,
-      inside: [text(lines(r.description, !attachment(files.get(r.id)) && `Fichier non joint : ${r.file_name || r.title}`)), attachment(files.get(r.id))],
+      id: r.id, isSecret: r.isSecret, type: DOCUMENTS[r.document_type] || 'note', at: r.document_date || r.created_date, by: r.medecin_email, title: r.title || r.file_name,
+      inside: [text(lines(r.description, r.isSecret && 'Document confidentiel', !attachment(files.get(r.id)) && `Fichier non joint : ${r.file_name || r.title}`)), attachment(files.get(r.id))],
     })),
-    ...notes.map((note) => ({ id: note.id, type: note.type || 'note', at: note.date, by: note.by, title: note.title, inside: [text(note.text)] })),
+    ...notes.map((note) => ({ id: note.id, isSecret: note.isSecret, type: note.type || 'note', at: note.date, by: note.by, title: note.title, inside: [text(note.text)] })),
   ].map((t) => ({ ...t, inside: t.inside.filter(Boolean) })).filter((t) => t.inside.length > 0);
 
   const [first, ...rest] = transactions;
@@ -302,7 +305,7 @@ export function toKmehr({ patient, records: all, medications = [], notes = [], f
   const body = [first, ...rest].map((t, i) => {
     const at = moment(t.at) || moment(now);
     return box(
-      'transaction', kmehrId(i + 1), localId(t.id), cd('CD-TRANSACTION', t.type), t.title && cd('LOCAL', 'document', { SL: 'FluxMed', DN: t.title.slice(0, 200) }),
+      'transaction', secret(t.isSecret && format !== 'PMF'), kmehrId(i + 1), localId(t.id), cd('CD-TRANSACTION', t.type), t.title && cd('LOCAL', 'document', { SL: 'FluxMed', DN: t.title.slice(0, 200) }),
       leaf('date', at.day), leaf('time', at.time || '12:00:00'), box('author', t.author || authorOf(t.by)),
       leaf('iscomplete', String(t.isComplete !== false)), leaf('isvalidated', String(t.isValidated !== false)), t.inside,
     );

@@ -154,6 +154,18 @@ export const heldBy = (user: Row): Row => ({ $or: [
   ] }] },
 ] });
 
+/**
+ * Dix ans après, les dernières traces d'un dossier effacé s'effacent aussi. Le journal de l'effacement dit de
+ * quels dossiers il s'agit ; il part en dernier, puisqu'il est le plus récent.
+ */
+export async function purgeTraces(db: Row): Promise<void> {
+  const erased = [...new Set((await db.AuditLog.filter({ action: 'PATIENT_ERASED' }, 'timestamp', 1000)).map((entry: Row) => entry.target_id))];
+  if (!erased.length) return;
+  const old = { timestamp: { $lt: `${yearsBefore(brusselsDate(), KEEP_TRACES_YEARS)}T00:00:00.000Z` } };
+  await db.DataAccessLog.deleteMany({ patient_id: { $in: erased }, ...old });
+  await db.AuditLog.deleteMany({ target_id: { $in: erased }, ...old });
+}
+
 const MONTH = 30 * 24 * 3_600_000;
 const WARN_MS = 10_000;
 

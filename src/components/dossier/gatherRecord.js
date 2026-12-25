@@ -18,6 +18,19 @@ const AS_TEXT = {
 /** Au-delà, un fichier ne passe plus dans une boîte de messagerie. */
 const MAX_ATTACHED = 20 * 1024 * 1024;
 
+/** Marquée confidentielle, ici ou dans le logiciel d'où elle vient. */
+const isSecret = (record) => Boolean(record.is_confidential) || ['Confidentiel', 'Très confidentiel'].includes(record.confidentialite)
+  || /marqué confidentiel dans l'ancien logiciel/i.test([record.notes, record.anamnese, record.description].filter(Boolean).join(' '));
+/** Une allergie, un traitement ou un vaccin protège le patient : il part toujours, avec sa marque. */
+const canStayBehind = (entity, record) => !(entity === 'MedicalHistory' && record.type === 'allergie') && !['Allergy', 'Vaccination', 'FamilyLink', 'VitalSigns'].includes(entity);
+
+/** Combien de fiches confidentielles le médecin peut choisir de joindre. */
+export async function countConfidential(patientId) {
+  const lists = await Promise.all(['PatientDocument', 'MedicalHistory', 'Consultation', 'ConsultationNote', 'LabResult'].map(async (entity) => (await base44.entities[entity].filter({ patient_id: patientId }, '-created_date', 5000))
+    .filter((record) => !record.deleted_at && isSecret(record) && canStayBehind(entity, record))));
+  return lists.flat().length;
+}
+
 const toText = (html) => {
   const broken = sanitizeRichText(html || '').replace(/<br\s*\/?>|<\/(p|div|h[1-6]|li|tr)>/gi, '$&\n').replace(/<\/t[dh]>/gi, '$&  ');
   return (new DOMParser().parseFromString(broken, 'text/html').body.textContent || '').replace(/\n{3,}/g, '\n\n').trim();
@@ -60,13 +73,17 @@ export async function gatherRecord(patientId, { withFiles = false, withConfident
     base44.auth.me(),
     base44.functions.invoke('cabinet', { action: 'letterheads' }).catch(() => ({ data: {} })),
   ]);
-  const all = Object.fromEntries(sections.map((section) => [section.entity, section.records.filter((record) => !record.deleted_at)]));
+  let hidden = 0;
+  const all = Object.fromEntries(sections.map(({ entity, records: found }) => [entity, found.filter((record) => !record.deleted_at).map((record) => (isSecret(record) ? { ...record, isSecret: true } : record)).filter((record) => {
+    const isLeft = record.isSecret && !withConfidential && canStayBehind(entity, record);
+    if (isLeft) hidden += 1;
+    return !isLeft;
+  })]));
   const leftOut = [];
   const say = (count, one, many) => { if (count) leftOut.push(count > 1 ? `${count} ${many}` : `1 ${one}`); };
 
-  const hidden = withConfidential ? [] : all.PatientDocument.filter((r) => r.is_confidential);
-  const records = { ...Object.fromEntries(CORE.map((entity) => [entity, all[entity]])), PatientDocument: all.PatientDocument.filter((r) => !hidden.includes(r)) };
-  say(hidden.length, 'document confidentiel', 'documents confidentiels');
+  const records = Object.fromEntries(CORE.map((entity) => [entity, all[entity]]));
+  say(hidden, 'élément marqué confidentiel', 'éléments marqués confidentiels');
   say(all.Consultation.filter((r) => r.statut === 'Brouillon').length, 'consultation non terminée', 'consultations non terminées');
   say(relatives, 'lien avec un autre patient', "liens avec d'autres patients");
 
@@ -78,7 +95,7 @@ export async function gatherRecord(patientId, { withFiles = false, withConfident
     ...Object.entries(AS_TEXT).flatMap(([entity, title]) => {
       const section = SECTIONS.find((one) => one.entity === entity);
       return all[entity].filter((r) => !['draft', 'brouillon'].includes(r.status || r.statut)).map((r) => ({
-        id: r.id, by: r.medecin_email, date: r[section.date] || r.created_date, title: r.title || tr(title), ...(entity === 'MedicalReport' && { type: 'result' }),
+        id: r.id, isSecret: r.isSecret, by: r.medecin_email, date: r[section.date] || r.created_date, title: r.title || tr(title), ...(entity === 'MedicalReport' && { type: 'result' }),
         text: section.rows(r).filter(([, value]) => value).map(([label, value]) => [tr(label), value].join(' : ')).join('\n'),
       }));
     }),
