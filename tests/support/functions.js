@@ -40,6 +40,8 @@ registerHooks({
   resolve(specifier, context, next) {
     if (specifier.startsWith('npm:@base44/sdk')) return { url: 'fluxmed-test:sdk', shortCircuit: true };
     if (specifier === 'base44:runtime') return { url: 'fluxmed-test:runtime', shortCircuit: true };
+    // Les autres bibliothèques sont celles de node_modules, dans la même version.
+    if (specifier.startsWith('npm:')) return next(specifier.slice(4).replace(/(?!^)@[^/]*$/, ''), context);
     return next(specifier, context);
   },
   load(url, context, next) {
