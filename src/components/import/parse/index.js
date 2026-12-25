@@ -40,6 +40,30 @@ export function patientKey(identity) {
   return `nom:${name}|${identity.birthText || identity.birthDate || ''}|${more}`;
 }
 
+/**
+ * Résultats FHIR contenus dans un message KMEHR (labresult 2.0). Ce qui ne se lit pas, ou désigne quelqu'un
+ * d'autre, reste un document à lire.
+ */
+async function unfoldResults(patient, today) {
+  const embedded = patient.embedded.splice(0);
+  for (const { base64, document, laboratory } of embedded) {
+    let inside = null;
+    try {
+      const sources = await openSources([new File([Uint8Array.from(atob(base64), (char) => char.charCodeAt(0))], 'labo')]);
+      sources[0].about = await inspect(sources[0], {});
+      if (kindOf(sources[0].about.start) === 'fhir') for await (const other of readFhir(sources, newReport(), { onBytes() {}, today })) inside ??= other;
+    } catch { /* illisible : gardé en document */ }
+    const isOther = inside?.identity.niss && patient.identity.niss && inside.identity.niss !== patient.identity.niss;
+    if (isOther) patient.warnings.push(`Un résultat de laboratoire porte le numéro national d'une autre personne : ${document.title}. Ses valeurs ne sont pas reprises.`);
+    if (!inside?.labs.length || isOther) { patient.documents.push(document); continue; }
+    patient.labs.push(...inside.labs.map((lab) => ({
+      ...lab,
+      ...(lab.laboratory_name === 'Laboratoire non précisé' && laboratory?.name && { laboratory_name: laboratory.name }),
+      ...(!lab.laboratory_code && laboratory?.number && { laboratory_code: laboratory.number }),
+    })));
+  }
+}
+
 /** Transforme un flux de morceaux de texte en patients. `feed` renvoie ceux qui sont complets. */
 function kmehrReader(source, report, today) {
   let header = { format: 'KMEHR', software: '', date: null };
@@ -156,6 +180,7 @@ export async function* readPatients(sources, report, { signal, onProgress, limit
         } catch (error) { failure = error; }
         for (const patient of reader.take()) {
           count += 1;
+          if (patient.embedded?.length) await unfoldResults(patient, today);
           yield finish(patient, source.name, reader.header.software);
           signal?.throwIfAborted();
         }

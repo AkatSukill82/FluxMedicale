@@ -7,8 +7,8 @@ import { ApiError } from './database.js';
  */
 
 const SECRETS = { MFA_ENCRYPTION_KEY: 'ab'.repeat(32), TURNSTILE_SECRET_KEY: 'essai', BOOKING_IP_SALT: 'essai', FEEDBACK_AGENT_KEY: 'cle-de-l-agent-pour-les-essais-1234567890' };
-/** `sendEmail` : ce que Base44 répond à un envoi fait par une fonction serveur. */
-export const backend = { database: null, userOf: () => null, sendEmail: async () => ({ success: true }) };
+/** `sendEmail` : ce que Base44 répond à un envoi fait par une fonction serveur. `files` : fichiers privés, par identifiant. */
+export const backend = { database: null, userOf: () => null, sendEmail: async () => ({ success: true }), files: new Map() };
 
 globalThis.fluxmedTestPlatform = {
   createClientFromRequest(request) {
@@ -17,6 +17,7 @@ globalThis.fluxmedTestPlatform = {
     const service = database.entitiesFor(null, true);
     return {
       entities: database.entitiesFor(user, false),
+      integrations: { Core: { CreateFileSignedUrl: async ({ file_uri: uri }) => ({ signed_url: `https://stockage.test/${encodeURIComponent(uri)}` }) } },
       auth: {
         async me() {
           if (!user) throw new ApiError(401, 'Unauthorized');

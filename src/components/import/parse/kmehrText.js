@@ -70,6 +70,8 @@ export function partyText(node) {
     join([name, roles.length && `(${roles.join(', ')})`], ' '), ...ids, birth && `né(e) le ${birth.text}`, ...addresses, ...phones, ...others,
   ]);
 }
+/** Numéro INAMI d'un prestataire ou d'un laboratoire, tel qu'il est écrit dans le fichier. */
+export const partyNumber = (node) => textOf(kids(node, 'id').find((id) => attr(id, 'S') === 'ID-HCPARTY'));
 export const partyName = (node) => join([...kids(node, 'firstname').map(textOf), textOf(kid(node, 'familyname'))], ' ') || textOf(kid(node, 'name'));
 
 /** Produit médicamenteux : { name, codes } */

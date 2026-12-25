@@ -218,3 +218,43 @@ test('un élément inconnu reste lisible', async () => {
   assert.ok(patient.documents.some((d) => d.file.text.includes('Texte libre') && d.file.text.includes('chosenouvelle : Valeur')));
   assert.match(patient.documents.at(-1).file.text, /Remarque du dossier/);
 });
+
+const LAB = '<hcparty><id S="ID-HCPARTY" SV="1.0">81234567</id><cd S="CD-HCPARTY" SV="1.0">orglaboratory</cd><name>Labo du Parc</name><telecom><cd S="CD-ADDRESS" SV="1.0">work</cd><cd S="CD-TELECOM" SV="1.0">phone</cd><telecomnumber>02 000 00 00</telecomnumber></telecom></hcparty>';
+const report = (inside) => transaction('labresult', inside).replace('<author><hcparty>', `<author>${LAB}<hcparty>`);
+const fhirLab = (niss) => JSON.stringify({
+  resourceType: 'Bundle', type: 'document', entry: [
+    { fullUrl: 'urn:p', resource: { resourceType: 'Patient', id: 'p', identifier: [{ system: 'https://www.ehealth.fgov.be/standards/fhir/core/NamingSystem/ssin', value: niss }], name: [{ family: 'Essai', given: ['Ann'] }], birthDate: '1901-02-03' } },
+    { fullUrl: 'urn:o', resource: { resourceType: 'Observation', id: 'o', status: 'final', category: [{ coding: [{ code: 'laboratory' }] }], subject: { reference: 'urn:p' }, code: { text: 'Glucose' }, effectiveDateTime: '2024-02-28', valueQuantity: { value: 92, unit: 'mg/dL' } } },
+    { fullUrl: 'urn:r', resource: { resourceType: 'DiagnosticReport', id: 'r', status: 'final', category: [{ coding: [{ code: 'LAB' }] }], subject: { reference: 'urn:p' }, code: { text: 'Biologie' }, effectiveDateTime: '2024-02-28', identifier: [{ system: 'urn:labo', value: 'R-77' }], result: [{ reference: 'urn:o' }] } },
+  ],
+});
+const linked = (content, mime) => `<lnk TYPE="multimedia" MEDIATYPE="${mime}">${Buffer.from(content).toString('base64')}</lnk>`;
+
+test('labo : son nom, son numéro INAMI, ses coordonnées et la demande sont notés avec le résultat', async () => {
+  const at = (type, inside) => item(type, `<content>${inside}</content>`);
+  const patient = await one(report([
+    at('requestnumber', '<text L="fr">D-42</text>'), at('specimendatetime', '<date>2024-02-28</date><time>07:30:00</time>'),
+    item('lab', '<content><cd S="LOCAL" SV="1.0" SL="L" DN="Glucose">GLU</cd></content><content><decimal>92</decimal></content>'),
+  ].join('')), {});
+  const [lab] = patient.labs;
+  assert.deepEqual([lab.laboratory_name, lab.laboratory_code, lab.order_number, lab.results.length], ['Labo du Parc', '81234567', 'D-42', 1]);
+  assert.equal(lab.sample_date.slice(0, 10), '2024-02-28');
+  assert.equal(lab.result_date.slice(0, 10), '2024-03-01');
+  assert.match(lab.notes, /Laboratoire : Labo du Parc \(laboratoire\), INAMI 81234567, 02 000 00 00/);
+});
+
+test('labo 2.0 : les valeurs du fichier FHIR contenu dans le KMEHR sont lues, le PDF reste à côté', async () => {
+  const niss = nissOf('010203', 12);
+  const patient = await one(report(linked('%PDF-1.4', 'application/pdf') + linked(fhirLab(niss), 'application/fhir+json')), { niss });
+  const [lab] = patient.labs;
+  assert.deepEqual([patient.labs.length, lab.laboratory_name, lab.laboratory_code, lab.order_number, lab.results[0].name, lab.results[0].numeric_value], [1, 'Labo du Parc', '81234567', 'R-77', 'Glucose', 92]);
+  assert.deepEqual(patient.documents.filter((d) => d.document_type === 'resultat_labo').map((d) => d.file.mime), ['application/pdf']);
+});
+
+test('labo 2.0 : le résultat d’une autre personne, ou illisible, ne donne aucune valeur', async () => {
+  const other = await one(report(linked(fhirLab(nissOf('010203', 14)), 'application/fhir+json')), { niss: nissOf('010203', 12) });
+  assert.equal(other.labs.length, 0);
+  assert.ok(other.warnings.some((w) => w.includes("d'une autre personne")));
+  const broken = await one(report(linked('{"resourceType":', 'application/fhir+json')), {});
+  assert.deepEqual([broken.labs.length, broken.documents.filter((d) => d.document_type === 'resultat_labo').length], [0, 1]);
+});

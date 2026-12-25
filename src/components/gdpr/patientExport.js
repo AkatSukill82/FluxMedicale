@@ -34,7 +34,7 @@ const yesNo = (value) => (value === undefined || value === null ? '' : value ? '
  * `list` : une ligne de tableau par élément, sans son contenu.
  * `query` : recherche à faire quand `patient_id` ne suffit pas. `isHis` : faux pour ce qui concerne aussi un autre patient.
  */
-const SECTIONS = [
+export const SECTIONS = [
   { entity: 'FamilyLink', label: 'Famille et proches', date: 'created_date',
     query: (id) => ({ $or: [{ patient_id: id }, { related_patient_id: id }] }), isHis: (r) => !r.related_patient_id, rows: (r) => [
       ['Lien', relationLabel(r.relation, r.related_gender, r.relation_note)], ['Nom', r.related_name], ['Téléphone', r.related_phone],
@@ -137,14 +137,14 @@ const SECTIONS = [
   { entity: 'PatientRightsRequest', label: 'Demandes liées aux droits du patient' },
 ];
 
-/** Tout ce que l'utilisateur a le droit de lire sur ce patient. */
-export async function collectPatientData(patientId) {
+/** Tout ce que l'utilisateur a le droit de lire sur ce patient. `only` : seulement ces entités. */
+export async function collectPatientData(patientId, { only } = {}) {
   const [patient] = await base44.entities.Patient.filter({ id: patientId });
   if (!patient) throw new Error("Le dossier n'est plus accessible");
 
   const sections = [];
   // Une lecture après l'autre : une trentaine de demandes à la fois seraient refusées.
-  for (const section of SECTIONS) {
+  for (const section of only ? SECTIONS.filter(({ entity }) => only.includes(entity)) : SECTIONS) {
     try {
       const { records, complete } = await fetchAll(section.entity, section.query?.(patientId) || { patient_id: patientId });
       const his = section.isHis ? records.filter(section.isHis) : records;
@@ -159,7 +159,7 @@ export async function collectPatientData(patientId) {
     sections,
     incomplete: sections.filter((s) => !s.complete).map((s) => s.label),
     // À dire à l'écran seulement : l'écrire dans la copie révélerait que ces personnes sont aussi patientes.
-    relatives: sections.find((s) => s.entity === 'FamilyLink').leftOut || 0,
+    relatives: sections.find((s) => s.entity === 'FamilyLink')?.leftOut || 0,
   };
 }
 

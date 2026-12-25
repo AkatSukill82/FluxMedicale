@@ -598,10 +598,19 @@ export function readRecord({ patients, resources, dropped, deleted, findShared }
       ...[...members, ...sources].flatMap((other) => resultRows(other, day, name || category)),
     ]);
   }
-  function addLab({ ref, laboratory, moment, issued, status, rows, notes: text }) {
+  /** Numéro du laboratoire et numéro de la demande, s'ils sont écrits dans le fichier. */
+  const NIHDI = /nihdi|inami|riziv/i;
+  const identifiersOf = (value) => list(value).filter(isObject).filter((id) => str(id.value));
+  const laboratoryCode = (references) => list(references).filter(isObject).flatMap((reference) => [...identifiersOf(reference.identifier), ...identifiersOf(find(reference)?.identifier)])
+    .find((id) => NIHDI.test(str(id.system)))?.value || '';
+  const orderNumber = (resource) => [...list(resource.basedOn).filter(isObject).flatMap((reference) => [...identifiersOf(reference.identifier), ...identifiersOf(find(reference)?.identifier)]), ...identifiersOf(resource.identifier)][0]?.value || '';
+
+  function addLab({ ref, laboratory, code, order, moment, issued, status, rows, notes: text }) {
     patient.labs.push({
       ref,
       laboratory_name: laboratory || 'Laboratoire non précisé',
+      ...(code && { laboratory_code: code }),
+      ...(order && { order_number: order }),
       sample_date: moment.at,
       result_date: issued?.at || moment.at,
       status,
@@ -640,7 +649,7 @@ export function readRecord({ patients, resources, dropped, deleted, findShared }
     const texts = [];
     if (rows.length && moment?.iso) {
       const states = { registered: 'pending', partial: 'partial', preliminary: 'partial' };
-      addLab({ ref: refOf(item), laboratory: names(resource.performer), moment, issued, status: pick(states, str(resource.status)) || 'complete', rows, notes: lines([about, ...linked()]) });
+      addLab({ ref: refOf(item), laboratory: names(resource.performer), code: laboratoryCode(resource.performer), order: orderNumber(resource), moment, issued, status: pick(states, str(resource.status)) || 'complete', rows, notes: lines([about, ...linked()]) });
     } else texts.push(...rows.map((row) => join([row.name, join([row.value, row.unit], ' '), row.reference_range && `référence ${row.reference_range}`, row.comment], ' : ')));
     if (!isLab) {
       observations.filter((observation) => !read.has(observation) && !isExcluded(observation) && !isUncertain(observation)).forEach((observation) => {

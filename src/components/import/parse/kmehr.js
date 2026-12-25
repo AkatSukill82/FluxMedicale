@@ -11,7 +11,7 @@
 import { ITEM_LABELS, LABELS, TRANSACTION_LABELS, VACCINE_TYPES, label } from './codes.js';
 import { deepText, elements, kid, kids, textOf } from './xml.js';
 import {
-  POSOLOGY_FIELDS, addressLine, codeOf, codeText, dayAndTime, fieldText, join, partyName, partyText, readCode, readContents, readMoment, readPosology,
+  POSOLOGY_FIELDS, addressLine, codeOf, codeText, dayAndTime, fieldText, join, partyName, partyNumber, partyText, readCode, readContents, readMoment, readPosology,
 } from './kmehrText.js';
 import { addIgnored, hash, isoDateTime, plain, readNiss } from './values.js';
 
@@ -23,14 +23,26 @@ const kindOf = (node, scheme) => {
   return textOf(cds.find((cd) => (cd.attrs.S || '').startsWith(scheme)) || cds[0]) || 'inconnu';
 };
 
+/** Le laboratoire parmi les auteurs d'un résultat ; à défaut l'organisation, puis la personne qui l'a signé. */
+function readLaboratory(parties) {
+  const is = (pattern) => parties.find((party) => pattern.test(codeOf(party, 'CD-HCPARTY')) && partyName(party));
+  const found = is(/^(org|dept)laboratory$/) || is(/^org/) || parties.find((party) => codeOf(party, 'CD-HCPARTY') !== 'application' && partyName(party));
+  if (!found) return null;
+  const isPlace = /^(org|dept)/.test(codeOf(found, 'CD-HCPARTY'));
+  return { name: partyName(found), number: partyNumber(found), contact: isPlace ? partyText(found) : '', isPlace };
+}
+
 /** Logiciel d'origine et format, lus dans l'en-tête du message. */
 export function readHeader(header) {
   const message = kids(kid(header, 'standard', 'specialisation'), 'cd').map(textOf)[0] || '';
-  const application = kids(kid(header, 'sender'), 'hcparty').find((party) => codeOf(party, 'CD-HCPARTY') === 'application');
+  const senders = kids(kid(header, 'sender'), 'hcparty');
+  const application = senders.find((party) => codeOf(party, 'CD-HCPARTY') === 'application');
+  const laboratory = readLaboratory(senders);
   return {
     format: { gpsoftwaremigration: 'SMF', gppatientmigration: 'PMF' }[message] || 'KMEHR',
     software: application ? partyName(application) : '',
     date: readMoment(header)?.iso || null,
+    laboratory: laboratory?.isPlace ? laboratory : null,
   };
 }
 
@@ -145,6 +157,7 @@ function itemLine(item) {
 export function readFolder(folder, source, today) {
   const patient = {
     format: source.format, identity: null, allergies: [], history: [], medications: [], vaccinations: [], labs: [], vitals: [], consultations: [], documents: [],
+    embedded: [], // résultats au format FHIR contenus dans le KMEHR, lus ensuite par index.js
     warnings: [], ignored: [], missing: [], counts: { elements: 0, taken: 0, text: 0, duplicates: 0, ignored: 0 },
   };
   const fates = new Map(); // élément → 'taken' | 'text' | 'duplicates' | 'ignored'
@@ -165,7 +178,7 @@ export function readFolder(folder, source, today) {
     type: kindOf(node, 'CD-TRANSACTION'),
     moment: readMoment({ name: 'transaction', attrs: {}, parts: elements(node).filter((c) => c.name === 'date' || c.name === 'time') }),
     author: join(kids(kid(node, 'author'), 'hcparty').map((party) => join([partyName(party) || kids(party, 'id').filter((id) => id.attrs.S === 'ID-HCPARTY').map((id) => `INAMI ${textOf(id)}`)[0], kids(party, 'cd').length && `(${kids(party, 'cd').map(codeText).join(', ')})`], ' '))),
-    organisation: kids(kid(node, 'author'), 'hcparty').map(partyName).find(Boolean) || '',
+    laboratory: readLaboratory(kids(kid(node, 'author'), 'hcparty')),
     confidential: kids(node, 'confidentiality').length > 0,
     localId: kids(node, 'id').filter((id) => id.attrs.S === 'LOCAL').map(textOf)[0] || '',
     title: kids(node, 'cd').slice(1).map(readCode).map((code) => code.name || code.code).filter(Boolean).join(', '),
@@ -426,7 +439,7 @@ export function readFolder(folder, source, today) {
 
   // Pièces jointes
 
-  function attach(node, { title, type, date, confidential, key }) {
+  function attach(node, { title, type, date, confidential, key, laboratory }) {
     let added = 0;
     const links = [...kids(node, 'lnk'), ...(items.get(node)?.links || [])];
     links.filter((link) => ['multimedia', 'thumbnail'].includes(link.attrs.TYPE)).forEach((link, i) => {
@@ -443,11 +456,14 @@ export function readFolder(folder, source, today) {
         warn(`Pièce jointe non reprise, format « ${mime || 'non précisé'} » : ${title}.`);
       } else {
         added += 1;
-        patient.documents.push({
+        const document = {
           ref: hash(['file', key, i, data.length, data.slice(0, 500), data.slice(-500)].join('|')),
           title, document_type: type, ...(date && { document_date: date }), is_confidential: confidential,
           file: { name: `${fileName(title)}.${MEDIA[mime]}`, mime, base64: data },
-        });
+        };
+        // Un labo récent met ses valeurs dans un fichier FHIR, à côté du PDF à lire
+        if (type === 'resultat_labo' && /fhir/.test(announced)) patient.embedded.push({ base64: data, document, laboratory });
+        else patient.documents.push(document);
       }
     });
     return added;
@@ -539,10 +555,23 @@ export function readFolder(folder, source, today) {
   function readLab(t) {
     const results = [];
     const texts = [];
+    const laboratory = t.laboratory?.isPlace ? t.laboratory : source.laboratory || t.laboratory;
+    let order = '';
+    let sampled = null;
     const bound = (item, name) => kids(item.node, name).concat(kids(item.node, 'content').flatMap((c) => kids(c, name))).map((ref) => textOf(kid(ref, 'decimal')))[0];
     walk(t.node, {
       onText: (text) => text && texts.push(text),
       onItem: (item) => {
+        if (item.type === 'requestnumber' && !order && (item.title || item.fallback)) {
+          order = item.title || item.fallback;
+          settle(item.node, 'taken');
+          return;
+        }
+        if (item.type === 'specimendatetime' && !sampled && item.moment?.iso) {
+          sampled = item.moment;
+          settle(item.node, 'taken');
+          return;
+        }
         const measured = item.values.find((value) => value.number);
         const code = [...item.kinds, ...item.codes][0];
         const analysis = [...item.kinds, ...item.codes].map((c) => c.name).find(Boolean) || item.texts[0];
@@ -553,7 +582,12 @@ export function readFolder(folder, source, today) {
           return;
         }
         const [low, high] = [bound(item, 'minref'), bound(item, 'maxref')];
-        const value = measured?.number ?? item.texts.filter((text) => text !== analysis).join('\n');
+        // Le texte de `content` est la valeur ; celui posé à côté la commente, sauf s'il est seul
+        const beside = kids(item.node, 'text').map(deepText);
+        const written = item.texts.filter((text) => text !== analysis);
+        const inside = written.filter((text) => !beside.includes(text));
+        const value = measured?.number ?? (inside.length ? inside : written).join('\n');
+        const norms = !low && !high && beside.map((text) => /^Normes : (.+)$/m.exec(text)?.[1]).find(Boolean);
         results.push({
           name: oneLine(analysis),
           ...(code?.code && { code: code.code }),
@@ -563,28 +597,31 @@ export function readFolder(folder, source, today) {
           ...(low && { reference_low: Number(low) }),
           ...(high && { reference_high: Number(high) }),
           ...((low || high) && { reference_range: low && high ? `${low} - ${high}` : low ? `> ${low}` : `< ${high}` }),
+          ...(norms && { reference_range: norms }),
           ...(FLAGS[item.severity] && { flag: FLAGS[item.severity] }),
-          comment: join([...item.details.filter((detail) => ![value, measured?.text, analysis].includes(detail) && !/^(Minimum|Maximum) : /.test(detail) && !(FLAGS[item.severity] === item.severity && detail.startsWith('Gravité'))), state(item)]),
+          comment: join([...item.details.filter((detail) => ![value, measured?.text, analysis, norms && `Normes : ${norms}`].includes(detail) && !/^(Minimum|Maximum) : /.test(detail) && !(FLAGS[item.severity] === item.severity && detail.startsWith('Gravité'))), state(item)]),
         });
         settle(item.node, 'taken');
       },
-      onFile: (node, title) => attach(node, { type: 'resultat_labo', date: t.moment?.iso, confidential: t.confidential, title: shorten(title, 100), key: `${transactionKey(t)}|${title}` }),
+      onFile: (node, title) => attach(node, { type: 'resultat_labo', date: t.moment?.iso, confidential: t.confidential, title: shorten(title, 100), key: `${transactionKey(t)}|${title}`, laboratory }),
     });
     const title = `Résultat de laboratoire${t.moment ? ` du ${t.moment.text}` : ''}`;
-    const files = attach(t.node, { type: 'resultat_labo', date: t.moment?.iso, confidential: t.confidential, title, key: transactionKey(t) });
+    const files = attach(t.node, { type: 'resultat_labo', date: t.moment?.iso, confidential: t.confidential, title, key: transactionKey(t), laboratory });
     if (results.length && t.moment?.iso) {
       const when = isoDateTime(t.moment.iso, t.moment.time);
       patient.labs.push({
         ref: hash(transactionKey(t)),
-        laboratory_name: t.organisation || 'Laboratoire non précisé',
-        sample_date: when,
+        laboratory_name: laboratory?.name || 'Laboratoire non précisé',
+        ...(laboratory?.number && { laboratory_code: laboratory.number }),
+        ...(order && { order_number: order }),
+        sample_date: sampled ? isoDateTime(sampled.iso, sampled.time) : when,
         result_date: when,
         // Validé par son auteur dans l'ancien logiciel ; la lecture par le médecin, elle, n'est pas connue
         status: textOf(kid(t.node, 'isvalidated')) === 'true' ? 'validated' : 'complete',
         results,
         has_abnormal: results.some((r) => r.flag && r.flag !== 'normal'),
         has_critical: results.some((r) => r.flag?.startsWith('critical')),
-        notes: originLine(t),
+        notes: lines([originLine(t), laboratory?.contact && laboratory.contact !== laboratory.name && `Laboratoire : ${laboratory.contact}`]),
       });
     } else if (results.length) texts.push(...results.map((r) => join([r.name, join([r.value, r.unit], ' '), r.reference_range && `référence ${r.reference_range}`, r.comment], ' : ')));
     // Protocole en texte : lisible tel quel dans les documents, sans en tirer de valeurs
