@@ -21,7 +21,7 @@
 
 ## Ce qui manque dans l'app pour réussir les tests
 
-- Connexion forte par eID ou eHealth (la double authentification actuelle ne suffit pas).
+- Connexion forte par eID ou eHealth (la double authentification actuelle ne suffit pas). Le serveur exige maintenant le code avant d'ouvrir un dossier. Limite de Base44 : une règle d'accès ne connaît pas la session. Pendant qu'une séance du médecin est ouverte (12 heures au plus, fermée à la déconnexion), quelqu'un qui a son mot de passe et appelle l'API directement passe encore sans code.
 - L'administrateur ne peut pas voir les données des patients (critère 05.403). Depuis la version 0.16, il n'ouvre que les dossiers du cabinet où il travaille. Il reste à séparer les deux rôles : un compte qui gère sans soigner ne devrait en ouvrir aucun.
 - Vraies liaisons avec les services ci-dessus : elles sont simulées ou absentes.
 - Export complet du dossier vers un autre logiciel (format PMF), BelRAI, aide au choix des antibiotiques.

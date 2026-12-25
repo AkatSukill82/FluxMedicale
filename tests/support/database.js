@@ -76,15 +76,23 @@ function findMistakes(schema, data, isPartial) {
  * @param {object} options
  * @param {Record<string, object[]>} [options.data]
  * @param {boolean} [options.enforceRules]  faux : tout le monde voit tout
+ * @param {string} [options.access]  accès aux dossiers des comptes qui n'en disent rien : ouvert, comme après le
+ *   code de vérification. `undefined` : comme le jour de la mise en ligne. Un compte fermé porte `acces_dossiers: ''`
  * @param {(event: string, entity: string, detail?: unknown) => void} [options.onEvent]
  */
-export function createDatabase({ data = {}, enforceRules = true, onEvent = () => {} } = {}) {
+export function createDatabase({ data = {}, enforceRules = true, onEvent = () => {}, ...options } = {}) {
+  const access = 'access' in options ? options.access : 'ouvert';
+  const withAccess = (user) => (user && access && user.acces_dossiers === undefined ? { ...user, acces_dossiers: access } : user);
   const schemas = loadSchemas();
   const tables = Object.fromEntries(Object.keys(schemas).map((name) => [name, structuredClone(data[name] || [])]));
+  // Leur séance avec : sans elle, le passage horaire les fermerait.
+  if (access) tables.AccessSession.push(...tables.User.filter((u) => u.acces_dossiers === undefined).map((u) => ({ id: `seance-${u.id}`, user_id: u.id, empreinte: '', debut: '2020-01-01T00:00:00.000Z', fin: '2999-01-01T00:00:00.000Z' })));
+  tables.User = tables.User.map(withAccess);
   let counter = 0;
 
   /** Accès d'une personne ; sans personne, l'accès « service » qui ignore les règles. */
-  function entity(name, user, isService = false) {
+  function entity(name, person, isService = false) {
+    const user = withAccess(person);
     const schema = schemas[name];
     if (!schema) throw new ApiError(404, `Entité inconnue : ${name}`);
     const isFree = isService || !enforceRules;

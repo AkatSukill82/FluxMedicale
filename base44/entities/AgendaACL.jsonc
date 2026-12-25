@@ -31,17 +31,11 @@
   ],
   "rls": {
     "create": {
-      "user_condition": {
-        "role": "admin"
-      }
-    },
-    "read": {
-      "$or": [
+      "$and": [
         {
-          "data.medecin_email": "{{user.email}}"
-        },
-        {
-          "data.secretaire_email": "{{user.email}}"
+          "user_condition": {
+            "data.acces_dossiers": "ouvert"
+          }
         },
         {
           "user_condition": {
@@ -50,15 +44,57 @@
         }
       ]
     },
+    "read": {
+      "$and": [
+        {
+          "user_condition": {
+            "data.acces_dossiers": "ouvert"
+          }
+        },
+        {
+          "$or": [
+            {
+              "data.medecin_email": "{{user.email}}"
+            },
+            {
+              "data.secretaire_email": "{{user.email}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      ]
+    },
     "update": {
-      "user_condition": {
-        "role": "admin"
-      }
+      "$and": [
+        {
+          "user_condition": {
+            "data.acces_dossiers": "ouvert"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
     },
     "delete": {
-      "user_condition": {
-        "role": "admin"
-      }
+      "$and": [
+        {
+          "user_condition": {
+            "data.acces_dossiers": "ouvert"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
     }
   }
 }

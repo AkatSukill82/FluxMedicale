@@ -11,10 +11,11 @@ const ALL_ON = { ai_text_enabled: true, google_calendar_enabled: true, google_ca
  *
  * @param {Record<string, object[]>} [data]
  * @param {object | null} [user]  personne connectée ; null : visiteur
+ * @param {object} [options]  réglages de la base, par exemple `{ access: undefined }`
  * @returns `emails` : ceux qu'une fonction a envoyés ; pour un refus, remplacer `backend.sendEmail`
  */
-export function setUp(data = {}, user = DOCTOR) {
-  const database = createDatabase({ data: { CabinetConfig: [{ id: 'cfg', ...ALL_ON }], User: [DOCTOR, SECRETARY], ...data } });
+export function setUp(data = {}, user = DOCTOR, options = {}) {
+  const database = createDatabase({ ...options, data: { CabinetConfig: [{ id: 'cfg', ...ALL_ON }], User: [DOCTOR, SECRETARY], ...data } });
   backend.database = database;
   const emails = [];
   backend.sendEmail = async (mail) => { emails.push(mail); return { success: true }; };

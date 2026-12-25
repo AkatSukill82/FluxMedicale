@@ -75,6 +75,11 @@
     "create": {
       "$and": [
         {
+          "user_condition": {
+            "data.acces_dossiers": "ouvert"
+          }
+        },
+        {
           "$or": [
             {
               "user_condition": {
@@ -121,6 +126,11 @@
     },
     "read": {
       "$and": [
+        {
+          "user_condition": {
+            "data.acces_dossiers": "ouvert"
+          }
+        },
         {
           "$or": [
             {
@@ -181,6 +191,11 @@
     },
     "update": {
       "$and": [
+        {
+          "user_condition": {
+            "data.acces_dossiers": "ouvert"
+          }
+        },
         {
           "$or": [
             {
@@ -289,6 +304,11 @@
     },
     "delete": {
       "$and": [
+        {
+          "user_condition": {
+            "data.acces_dossiers": "ouvert"
+          }
+        },
         {
           "$or": [
             {

@@ -1,0 +1,55 @@
+{
+  "name": "AccessSession",
+  "type": "object",
+  "description": "Séance ouverte dans un navigateur. Tant qu'une personne en a une valable, son accès aux dossiers est ouvert. Écrite et lue par le serveur seul.",
+  "properties": {
+    "user_id": {
+      "type": "string"
+    },
+    "empreinte": {
+      "type": "string",
+      "description": "Empreinte du jeton gardé par le navigateur. Le jeton lui-même n'est écrit nulle part."
+    },
+    "appareil": {
+      "type": "string",
+      "description": "Empreinte de l'appareil, pour prévenir quand un nouveau se connecte"
+    },
+    "debut": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "fin": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Au plus 12 heures après le début ; avancée à maintenant quand la séance se ferme"
+    }
+  },
+  "required": [
+    "user_id",
+    "empreinte",
+    "debut",
+    "fin"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "systeme"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "systeme"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "systeme"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "systeme"
+      }
+    }
+  }
+}

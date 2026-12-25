@@ -25,7 +25,7 @@ test('le secrétariat ne prescrit pas et ne transmet rien', async () => {
   for (const name of ['recipE', 'myCareNetChapter4', 'googleCalendarSync', 'thinDataCollector']) {
     const { tables } = setUp({}, SECRETARY);
     assert.equal((await call(name, { action: 'status' })).status, 403, name);
-    assert.ok(Object.entries(tables).every(([entity, rows]) => !rows.length || ['CabinetConfig', 'User'].includes(entity)), name);
+    assert.ok(Object.entries(tables).every(([entity, rows]) => !rows.length || ['CabinetConfig', 'User', 'AccessSession'].includes(entity)), name);
   }
 });
 
@@ -63,7 +63,7 @@ test('l’assistant IA ne lit aucun dossier de patient', () => {
 
 test('le journal refuse les fausses traces', async () => {
   const { tables } = setUp();
-  for (const action of ['MFA_VERIFY_SUCCESS', 'SERVER_X', 'texte libre', '<b>', '', null]) {
+  for (const action of ['MFA_VERIFY_SUCCESS', 'SERVER_X', 'CABINET_ENTRY_ACCEPTED', 'PATIENT_ERASED', 'texte libre', '<b>', '', null]) {
     assert.equal((await call('auditLog', { action })).data.written, 0, String(action));
   }
   assert.equal(tables.AuditLog.length, 0);

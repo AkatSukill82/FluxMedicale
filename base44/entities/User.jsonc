@@ -250,6 +250,17 @@
         }
       }
     },
+    "acces_dossiers": {
+      "type": "string",
+      "description": "« ouvert » : les données de patients lui sont lisibles. Écrit par la fonction mfa, une fois le code vérifié",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
+    },
     "cabinet_membre": {
       "type": "string",
       "description": "« oui » : les dossiers du cabinet lui sont ouverts",

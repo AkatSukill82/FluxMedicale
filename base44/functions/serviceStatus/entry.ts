@@ -1,5 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
-import { serverError, sessionUser } from '../../shared/auth.ts';
+import { serverError, signedInUser } from '../../shared/auth.ts';
 import { checkReminders } from '../../shared/automation.ts';
 import { readStatus, SOURCE, type Status } from '../../shared/ehealthStatus.ts';
 
@@ -52,7 +52,7 @@ const official = async () => {
 export default async function (req: Request): Promise<Response> {
   try {
     const base44 = createClientFromRequest(req);
-    if (!await sessionUser(base44)) return Response.json({ error: 'Non autorisé' }, { status: 401 });
+    if (!await signedInUser(base44)) return Response.json({ error: 'Non autorisé' }, { status: 401 });
     const [status, reminders] = await Promise.all([
       official(),
       checkReminders(base44.asServiceRole.entities).catch((error) => {

@@ -42,6 +42,11 @@
     "create": {
       "$and": [
         {
+          "user_condition": {
+            "data.acces_dossiers": "ouvert"
+          }
+        },
+        {
           "$or": [
             {
               "user_condition": {
@@ -82,67 +87,85 @@
       ]
     },
     "read": {
-      "$or": [
+      "$and": [
         {
-          "created_by_id": "{{user.id}}"
+          "user_condition": {
+            "data.acces_dossiers": "ouvert"
+          }
         },
         {
-          "created_by": "{{user.email}}"
-        },
-        {
-          "$and": [
+          "$or": [
             {
-              "user_condition": {
-                "data.cabinet_membre": "oui"
-              }
+              "created_by_id": "{{user.id}}"
             },
             {
-              "data.is_shared": true
+              "created_by": "{{user.email}}"
             },
             {
-              "data.cabinet_id": "{{user.data.cabinet_id}}"
+              "$and": [
+                {
+                  "user_condition": {
+                    "data.cabinet_membre": "oui"
+                  }
+                },
+                {
+                  "data.is_shared": true
+                },
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                }
+              ]
             }
           ]
         }
       ]
     },
     "update": {
-      "$or": [
+      "$and": [
         {
-          "$and": [
-            {
-              "created_by_id": "{{user.id}}"
-            },
-            {
-              "$or": [
-                {
-                  "data.cabinet_id": "{{user.data.cabinet_id}}"
-                },
-                {
-                  "data.cabinet_id": "{{user.id}}"
-                },
-                {
-                  "data.cabinet_id": ""
-                }
-              ]
-            }
-          ]
+          "user_condition": {
+            "data.acces_dossiers": "ouvert"
+          }
         },
         {
-          "$and": [
+          "$or": [
             {
-              "created_by": "{{user.email}}"
+              "$and": [
+                {
+                  "created_by_id": "{{user.id}}"
+                },
+                {
+                  "$or": [
+                    {
+                      "data.cabinet_id": "{{user.data.cabinet_id}}"
+                    },
+                    {
+                      "data.cabinet_id": "{{user.id}}"
+                    },
+                    {
+                      "data.cabinet_id": ""
+                    }
+                  ]
+                }
+              ]
             },
             {
-              "$or": [
+              "$and": [
                 {
-                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                  "created_by": "{{user.email}}"
                 },
                 {
-                  "data.cabinet_id": "{{user.id}}"
-                },
-                {
-                  "data.cabinet_id": ""
+                  "$or": [
+                    {
+                      "data.cabinet_id": "{{user.data.cabinet_id}}"
+                    },
+                    {
+                      "data.cabinet_id": "{{user.id}}"
+                    },
+                    {
+                      "data.cabinet_id": ""
+                    }
+                  ]
                 }
               ]
             }
@@ -151,42 +174,51 @@
       ]
     },
     "delete": {
-      "$or": [
+      "$and": [
         {
-          "$and": [
-            {
-              "created_by_id": "{{user.id}}"
-            },
-            {
-              "$or": [
-                {
-                  "data.cabinet_id": "{{user.data.cabinet_id}}"
-                },
-                {
-                  "data.cabinet_id": "{{user.id}}"
-                },
-                {
-                  "data.cabinet_id": ""
-                }
-              ]
-            }
-          ]
+          "user_condition": {
+            "data.acces_dossiers": "ouvert"
+          }
         },
         {
-          "$and": [
+          "$or": [
             {
-              "created_by": "{{user.email}}"
+              "$and": [
+                {
+                  "created_by_id": "{{user.id}}"
+                },
+                {
+                  "$or": [
+                    {
+                      "data.cabinet_id": "{{user.data.cabinet_id}}"
+                    },
+                    {
+                      "data.cabinet_id": "{{user.id}}"
+                    },
+                    {
+                      "data.cabinet_id": ""
+                    }
+                  ]
+                }
+              ]
             },
             {
-              "$or": [
+              "$and": [
                 {
-                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                  "created_by": "{{user.email}}"
                 },
                 {
-                  "data.cabinet_id": "{{user.id}}"
-                },
-                {
-                  "data.cabinet_id": ""
+                  "$or": [
+                    {
+                      "data.cabinet_id": "{{user.data.cabinet_id}}"
+                    },
+                    {
+                      "data.cabinet_id": "{{user.id}}"
+                    },
+                    {
+                      "data.cabinet_id": ""
+                    }
+                  ]
                 }
               ]
             }

@@ -173,7 +173,7 @@ export default function DocumentationPage() {
       yPos += 3;
       const conformityItems = [
         '• Accès limité selon le rôle (administrateur, médecin, secrétariat)',
-        '• Double authentification par application (TOTP)',
+        '• Double authentification par application (TOTP), vérifiée par le serveur avant d\'ouvrir un dossier',
         '• Journal d\'audit, et registres à compléter par le cabinet (page Audit)',
         '• Services eHealth (MyCareNet, Recip-e, eHealthBox, hubs) : simulés à ce stade, rien n\'est transmis'
       ];

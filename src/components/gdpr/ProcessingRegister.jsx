@@ -131,7 +131,7 @@ const STARTERS = [
   {
     name: 'Journal des accès',
     purpose: "Savoir qui a fait quoi dans l'application et protéger les dossiers",
-    data_categories: ['Adresse de connexion', 'Adresse IP', 'Date, heure et action'],
+    data_categories: ['Adresse de connexion', 'Adresse IP', 'Date, heure et action', 'Empreintes des appareils qui ont ouvert FluxMed, 90 jours'],
     data_subjects: ['Membres du cabinet', 'Patients'],
   },
 ];

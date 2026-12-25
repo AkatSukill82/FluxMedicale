@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import EntryFrame, { EntryNotice } from '@/components/auth/EntryFrame';
+import { deviceId } from '@/lib/access';
 import { CodeField, SubmitButton, TextButton, TextField } from '@/connexion/fields';
 
 const MODES = {
@@ -33,8 +34,10 @@ const refusal = ({ remaining_attempts: left, error }) => {
 /**
  * Second facteur. Le serveur seul vérifie le code, compte les essais et bloque le
  * compte : rien ici ne pourrait l'accepter à sa place.
+ *
+ * @param {boolean} [isBack]  l'accès s'est fermé pendant le travail : la page attend dessous
  */
-export default function TOTPVerification({ onSuccess, onCancel }) {
+export default function TOTPVerification({ onSuccess, onCancel, isBack = false }) {
   const [mode, setMode] = useState('totp');
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
@@ -60,7 +63,7 @@ export default function TOTPVerification({ onSuccess, onCancel }) {
     setError(null);
     let answer;
     try {
-      const response = await base44.functions.invoke('mfa', { action, code: code.trim().toUpperCase() });
+      const response = await base44.functions.invoke('mfa', { action, code: code.trim().toUpperCase(), appareil: deviceId() });
       answer = response?.data ?? response;
     } catch (failure) {
       answer = failure?.response?.data ?? failure?.data;
@@ -68,7 +71,7 @@ export default function TOTPVerification({ onSuccess, onCancel }) {
     }
     setBusy(false);
     if (answer?.valid === true) {
-      onSuccess();
+      onSuccess(answer);
       return;
     }
     setError(refusal(answer || {}));
@@ -78,6 +81,7 @@ export default function TOTPVerification({ onSuccess, onCancel }) {
 
   return (
     <EntryFrame title={title} intro={intro}>
+      <EntryNotice>{isBack && !error && "Votre accès s'est fermé. Votre saisie vous attend."}</EntryNotice>
       <EntryNotice tone="error">{error}</EntryNotice>
       <form key={mode} onSubmit={submit} noValidate className="space-y-5">
         {mode === 'totp'

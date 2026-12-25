@@ -77,6 +77,11 @@
     "create": {
       "$and": [
         {
+          "user_condition": {
+            "data.acces_dossiers": "ouvert"
+          }
+        },
+        {
           "data.participants": {
             "$in": [
               "{{user.email}}"
@@ -114,42 +119,69 @@
       ]
     },
     "read": {
-      "$or": [
+      "$and": [
         {
-          "created_by_id": "{{user.id}}"
+          "user_condition": {
+            "data.acces_dossiers": "ouvert"
+          }
         },
         {
-          "created_by": "{{user.email}}"
-        },
-        {
-          "data.participants": "{{user.email}}"
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "created_by": "{{user.email}}"
+            },
+            {
+              "data.participants": "{{user.email}}"
+            }
+          ]
         }
       ]
     },
     "update": {
-      "$or": [
+      "$and": [
         {
-          "created_by_id": "{{user.id}}"
-        },
-        {
-          "created_by": "{{user.email}}"
-        },
-        {
-          "data.participants": {
-            "$in": [
-              "{{user.email}}"
-            ]
+          "user_condition": {
+            "data.acces_dossiers": "ouvert"
           }
+        },
+        {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "created_by": "{{user.email}}"
+            },
+            {
+              "data.participants": {
+                "$in": [
+                  "{{user.email}}"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
     "delete": {
-      "$or": [
+      "$and": [
         {
-          "created_by_id": "{{user.id}}"
+          "user_condition": {
+            "data.acces_dossiers": "ouvert"
+          }
         },
         {
-          "created_by": "{{user.email}}"
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "created_by": "{{user.email}}"
+            }
+          ]
         }
       ]
     }

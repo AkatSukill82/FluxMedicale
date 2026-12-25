@@ -5,7 +5,7 @@ import { allows } from '../support/rules.js';
 import { call, refused, setUp, stopClock, stubNetwork } from '../support/server.js';
 
 /** Ce qui est encodé dans un cabinet ne se lit et ne se change que dans ce cabinet, administrateur compris. */
-const person = (id, role, fields) => ({ id, email: `${id}@test.be`, full_name: id, role, ...fields });
+const person = (id, role, fields) => ({ id, email: `${id}@test.be`, full_name: id, role, acces_dossiers: 'ouvert', ...fields });
 const OAK = { cabinet_id: 'oak', cabinet_membre: 'oui' };
 const ELM = { cabinet_id: 'elm', cabinet_membre: 'oui' };
 const anne = person('anne', 'editor', OAK);

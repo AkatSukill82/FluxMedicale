@@ -1,5 +1,6 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
+import { closeSeance } from '@/lib/access';
 import { accountChanged } from '@/lib/account';
 import { appParams, frameContext, markLoginRequested } from '@/lib/app-params';
 import { createAxiosClient } from '@base44/sdk/dist/utils/axios-client';
@@ -150,11 +151,14 @@ export const AuthProvider = ({ children }) => {
     setUser(null);
     setIsAuthenticated(false);
 
+    // Avant l'effacement, qui emporte la séance : l'accès aux dossiers se ferme aussi sur le serveur.
+    const closing = closeSeance(base44.functions.invoke);
+
     // Les données de santé mises en cache localement (brouillons de
     // consultation, base hors-ligne, cohortes) sont effacées AVANT de rendre la
     // main : sur un poste partagé, elles resteraient sinon lisibles par
     // l'utilisateur suivant.
-    await purgeLocalData();
+    await Promise.all([purgeLocalData(), closing]);
 
     // Jamais de retour à la page quittée : son adresse peut contenir
     // l'identifiant d'un patient.
