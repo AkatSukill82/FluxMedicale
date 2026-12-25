@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { forbidden, isDoctor, serverError, sessionUser } from '../../shared/auth.ts';
+import { asId, readBody } from '../../shared/input.ts';
 import { ATTACH_ORDER, familyHome, isMember, keeperOf, NAMED_FIELDS, PATIENT_RECORDS, practiceStamp, TEAM_ENTITIES } from '../../shared/practice.ts';
 
 /**
@@ -99,7 +100,7 @@ export default async function (req: Request): Promise<Response> {
     if (!user) return bad('Non autorisé', 401);
 
     const db = base44.asServiceRole.entities;
-    const body = await req.json().catch(() => ({}));
+    const body = await readBody(req);
     const journal = (action: string, id: string, details: unknown) => db.AuditLog.create({
       user_email: user.email, action, target_entity: 'Cabinet', target_id: id,
       details: JSON.stringify(details), timestamp: new Date().toISOString(),
@@ -124,7 +125,7 @@ export default async function (req: Request): Promise<Response> {
 
       case 'set_inami': {
         if (!isDoctor(user)) return forbidden();
-        const targetId = String(body.user_id || user.id);
+        const targetId = body.user_id === undefined ? user.id : asId(body.user_id);
         if (targetId !== user.id && user.role !== 'admin') return forbidden("Réservé à l'administrateur");
         const digits = digitsOf(body.numero_inami);
         if (!/^1\d{10}$/.test(digits)) return bad("Le numéro INAMI d'un médecin compte 11 chiffres et commence par 1.");
@@ -150,9 +151,9 @@ export default async function (req: Request): Promise<Response> {
 
       case 'set_members': {
         if (user.role !== 'admin') return forbidden("Réservé à l'administrateur");
-        const cabinet = await db.Cabinet.get(String(body.cabinet_id || '')).catch(() => null);
+        const cabinet = await db.Cabinet.get(asId(body.cabinet_id)).catch(() => null);
         if (!cabinet) return bad('Cabinet introuvable', 404);
-        const wanted = new Set(Array.isArray(body.user_ids) ? body.user_ids.map(String) : []);
+        const wanted = new Set(Array.isArray(body.user_ids) ? body.user_ids.map(asId) : []);
         const users = await db.User.list('email', 1000);
         const chosen = users.filter((u: { id: string }) => wanted.has(u.id));
         if (chosen.length !== wanted.size) return bad('Une des personnes choisies est introuvable');
@@ -192,7 +193,7 @@ export default async function (req: Request): Promise<Response> {
 
       case 'attach': {
         if (user.role !== 'admin') return forbidden("Réservé à l'administrateur");
-        const cabinetId = String(body.cabinet_id || '');
+        const cabinetId = asId(body.cabinet_id);
         const people = (await db.User.filter({ cabinet_id: cabinetId, cabinet_membre: 'oui' }, 'email', 200))
           .sort((a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : 1));
         if (!cabinetId || people.length === 0) return bad('Ce cabinet ne compte encore personne');
@@ -252,7 +253,7 @@ export default async function (req: Request): Promise<Response> {
 
       case 'share_patient': {
         if (!isDoctor(user)) return forbidden();
-        const patient = await db.Patient.get(String(body.patient_id || '')).catch(() => null);
+        const patient = await db.Patient.get(asId(body.patient_id)).catch(() => null);
         if (!patient) return bad('Dossier introuvable', 404);
         const isAdmin = user.role === 'admin';
         const isPrivate = patient.cabinet_id === '';

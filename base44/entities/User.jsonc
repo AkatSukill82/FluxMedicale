@@ -10,7 +10,14 @@
         "user"
       ],
       "default": "user",
-      "description": "R\u00f4le: admin (acc\u00e8s complet), editor (acc\u00e8s clinique + \u00e9dition), user (lecture seule)"
+      "description": "R\u00f4le: admin (acc\u00e8s complet), editor (acc\u00e8s clinique + \u00e9dition), user (lecture seule)",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
     },
     "specialite": {
       "type": "string",

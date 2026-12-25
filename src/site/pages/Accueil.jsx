@@ -147,7 +147,7 @@ export default function Accueil() {
               <li>Un dossier n&apos;est visible que par les médecins du cabinet et son administrateur. Un patient peut refuser le partage entre médecins. Le secrétariat ne voit que l&apos;identité, les coordonnées, les rendez-vous avec leur motif et si un questionnaire est rempli, jamais les réponses.</li>
               <li>La session se ferme après 15 minutes sans activité, et les données gardées sur l&apos;appareil sont effacées.</li>
               <li>L&apos;intelligence artificielle, Google Agenda et les statistiques sont éteints tant que le cabinet ne les allume pas.</li>
-              <li>Ni publicité, ni mesure d&apos;audience, ni traceur, sur ce site comme dans l&apos;application.</li>
+              <li>Ni publicité, ni mesure d&apos;audience de notre part, sur ce site comme dans l&apos;application.</li>
             </ul>
           </div>
           <div>

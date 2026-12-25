@@ -123,6 +123,17 @@ const SECTIONS = [
   { entity: 'Assurabilite', label: 'Assurabilité' },
   { entity: 'Payment', label: 'Paiements' },
   { entity: 'CreditNote', label: 'Notes de crédit' },
+  { entity: 'TiersPayantFacture', label: 'Factures à la mutuelle' },
+  { entity: 'PaymentReminder', label: 'Rappels de paiement' },
+  { entity: 'RecurringInvoice', label: 'Factures répétées' },
+  { entity: 'MyCareNetTransaction', label: 'Échanges avec la mutuelle (MyCareNet)' },
+  { entity: 'EHealthBoxMessage', label: 'Messages eHealthBox', query: (id) => ({ assigned_to_patient_id: id }) },
+  { entity: 'TeleconsultationSession', label: 'Téléconsultations' },
+  { entity: 'ClinicalCalculator', label: 'Calculs cliniques' },
+  { entity: 'ClinicalRecommendation', label: "Propositions de l'IA" },
+  { entity: 'TriageAssessment', label: 'Évaluations de l\'urgence' },
+  { entity: 'SignatureRequest', label: 'Demandes de signature' },
+  { entity: 'Notification', label: 'Alertes du cabinet à son sujet' },
   { entity: 'PatientRightsRequest', label: 'Demandes liées aux droits du patient' },
 ];
 
@@ -160,13 +171,16 @@ export const exportWarnings = ({ incomplete }) => [
   incomplete.length > 0 && `Attention, liste incomplète : ${incomplete.join(', ')}. Recommencez l'export.`,
 ].filter(Boolean);
 
+/** Un code ou un jeton ouvre un accès : il ne fait pas partie des données du patient. */
+const isAccessKey = (name) => /token|access_code|connection_info/.test(name);
+
 export const toJson = (data) => JSON.stringify({
   exporte_le: new Date().toISOString(),
   avertissements: exportWarnings(data),
   patient: data.patient,
   // `draft_data` est l'état de l'écran de saisie : le même contenu est déjà dans les champs lisibles.
   ...Object.fromEntries(data.sections.map((s) => [s.entity, s.records.map(({ draft_data, ...record }) => record)])),
-}, null, 2);
+}, (name, value) => (isAccessKey(name) ? undefined : value), 2);
 
 const byDate = (field) => (a, b) => String(b[field] || '').localeCompare(String(a[field] || ''));
 

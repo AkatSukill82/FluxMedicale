@@ -61,7 +61,7 @@ export function composeEmail({ patient, kind, details = {}, cabinet, phone }) {
     text.hello,
     [body, ...detailLines(details, language), after].filter(Boolean).join('\n'),
     [phone && `${text.phone}${colon} ${phone}`, name || text.unnamed].filter(Boolean).join('\n'),
-    text.closing,
+    [text.closing, text.stop].join('\n'),
   ];
   return {
     to: emailOf(patient),

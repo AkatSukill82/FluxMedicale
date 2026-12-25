@@ -31,7 +31,7 @@ import { ask } from '@/components/ask';
 import { plainError } from '@/lib/plainError';
 import { useQueryClient } from '@tanstack/react-query';
 
-import { recordAudit } from '@/lib/auditLog';
+import { recordAudit, recordPatientsExport } from '@/lib/auditLog';
 import { PERMISSIONS, usePermissions } from '@/components/auth/RBACGuard';
 
 // Cette clé est conservée à la déconnexion (voir sessionPurge) : la date de la
@@ -193,7 +193,7 @@ export default function AutoBackupService({ user }) {
         action: 'BACKUP_EXPORT',
         target_entity: 'System',
         details: `Sauvegarde exportée : ${recordCount} enregistrements`
-      });
+      }) && await recordPatientsExport((backup.entities.Patient || []).map(({ id }) => id), { action: 'BACKUP_EXPORT_PATIENTS', resourceType: 'Sauvegarde' });
       if (!logged) throw new Error('Le journal n\'a pas répondu. Aucun fichier n\'a été créé.');
 
       const url = URL.createObjectURL(blob);

@@ -31,7 +31,8 @@ import MedicalSummary from '../patients/MedicalSummary';
 import QuestionnaireCard from '../questionnaire/QuestionnaireCard';
 import { PERMISSIONS, usePermissions } from '../auth/RBACGuard';
 import BillingSection, { PAYMENT_METHODS } from './BillingSection';
-import CarePlanSection, { PLAN_FIELDS, addDrug } from './CarePlanSections';
+import CarePlanSection, { PLAN_FIELDS } from './CarePlanSections';
+import { addDrug, addDrugs } from '../medications/medicationList';
 import CodingFields from './CodingFields';
 import useConsultationDraft from './useConsultationDraft';
 import DraftRecoveryBanner from './DraftRecoveryBanner';
@@ -43,10 +44,13 @@ import { isSimulated } from '@/lib/integrationStatus';
 import { uploadPrivateFile } from '@/lib/privateFiles';
 import { isSessionOver } from '@/lib/sessionPurge';
 import { describeAllergies, formatDate } from '../prescriptions/drugSafety';
+import { followRenewals } from '../prescriptions/prescriptionService';
 import { confirmPrescriptionSafety, usePrescriptionSafety } from '../prescriptions/usePatientSafetyData';
 import { defaultInvoiceType, formatCents as formatAmount, generateInvoiceNumber } from '../facturation/invoiceUtils';
 import { buildCertificatePdf, CERTIFICATE_LABELS } from './certificatePdf';
 import { followAppointment } from './appointmentStatus';
+import { reasonOf } from './appointments';
+import { nextGap, templateGaps } from './templateGaps';
 import { keepRecord } from './keepRecord';
 import {
   addText,
@@ -79,11 +83,6 @@ const ADDITIONS = [
 const SERVER_DRAFT_DELAY_MS = 15_000;
 /** Sans pause dans la saisie, la copie se fait quand même. */
 const SERVER_DRAFT_MAX_MS = 60_000;
-
-/** Champs d'un modèle laissés à remplir, comme [temp]. La mention d'IA et [inaudible] n'en sont pas. */
-const templateGaps = (data) => [...new Set(
-  Object.values(data).join('\n').match(/\[(?!Proposé par une IA|Voorgesteld door een AI|inaudible)[^\]\n]{1,60}\]/g) || [],
-)];
 
 /** Saisie complète d'un brouillon du dossier ; null si elle manque (anciens brouillons) ou est illisible. */
 const fullDraftOf = (consultation) => {
@@ -184,6 +183,7 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
     certificate_type: '',
     cert_start_date: '',
     cert_end_date: '',
+    cert_outings: '',
     certificate_notes: '',
     followup_delay: '',
     followup_notes: '',
@@ -279,13 +279,22 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
     findConflict().then(setConflict).catch((error) => console.warn('Dossier non relu :', error));
   };
 
-  // Le patient noté arrivé quitte la salle d'attente dès que sa consultation s'ouvre.
+  const [proposedReason, setProposedReason] = useState('');
+  // Le patient noté arrivé quitte la salle d'attente dès que sa consultation s'ouvre, et le motif
+  // de son rendez-vous est déjà écrit.
   useEffect(() => {
     if (resume || !patient?.id) return;
-    base44.auth.me()
-      .then((doctor) => followAppointment({ patientId: patient.id, day: format(new Date(), 'yyyy-MM-dd'), doctorEmail: doctor.email, statut: 'En cours' }))
-      .then((moved) => { if (moved) queryClient.invalidateQueries({ queryKey: ['agendaData'] }); })
-      .catch(() => {}); // hors ligne : le statut se corrige depuis l'agenda
+    const day = format(new Date(), 'yyyy-MM-dd');
+    const start = async () => {
+      const doctor = await base44.auth.me();
+      const found = await base44.entities.RendezVous.filter({ patient_id: patient.id, date: day }, 'heure_debut', 20);
+      const reason = reasonOf(found, doctor.email);
+      setProposedReason(reason);
+      setConsultationData((prev) => ({ ...prev, motif: prev.motif || reason }));
+      const moved = await followAppointment({ patientId: patient.id, day, doctorEmail: doctor.email, statut: 'En cours', found });
+      if (moved) queryClient.invalidateQueries({ queryKey: ['agendaData'] });
+    };
+    start().catch(() => {}); // hors ligne : le statut se corrige depuis l'agenda
   }, [patient?.id]);
 
   // La fenêtre précédente finissait encore sa copie : le brouillon repris s'y rattache,
@@ -317,7 +326,9 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
   // La prestation proposée d'office n'est pas une saisie : seule, elle ne fait pas un brouillon.
   const isBillingProposed = proposedBilling !== null && JSON.stringify(selectedCodes) === proposedBilling;
   // Une consultation ouverte puis refermée telle quelle ne laisse pas de brouillon.
-  const hasContent = written !== opened && ([...Object.values(consultationData), ...Object.values(carePlanData), ...Object.values(vitalSigns), ...Object.values(vitalSigns.own || {})]
+  // Le motif repris du rendez-vous non plus.
+  const typed = { ...consultationData, motif: consultationData.motif === proposedReason ? '' : consultationData.motif };
+  const hasContent = written !== opened && ([...Object.values(typed), ...Object.values(carePlanData), ...Object.values(vitalSigns), ...Object.values(vitalSigns.own || {})]
     .some((value) => (typeof value === 'string' ? value.trim() !== '' : typeof value === 'number' && value > 0))
     || [diagnosisCodes, selectedMedications, isBillingProposed ? [] : selectedCodes, attachedImages].some((list) => list.length > 0));
 
@@ -394,7 +405,7 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
     try {
       await writeConsultation(true);
       if (saved.current.complete) return false;
-      linkDraft(saved.current);
+      linkDraft(saved.current, unsavedSince.current === null);
       setKeptAt(new Date());
       return true;
     } catch (error) {
@@ -609,6 +620,7 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
         startDate: carePlanData.cert_start_date || visitDay,
         examDate: visitDay,
         endDate: carePlanData.cert_end_date,
+        outings: carePlanData.cert_outings,
         notes: carePlanData.certificate_notes,
         patientName,
         birthDate: patient.birthDate,
@@ -671,6 +683,7 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
           prescription && { ...prescription, statut_recip_e: 'Brouillon' },
           { statut_recip_e: 'Annulé', tracking_status: 'DISCONTINUED' });
       }
+      await followRenewals(selectedMedications);
 
       // 5. Facture et lignes
       let invoice = null;
@@ -829,6 +842,15 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
   };
   const setField = (field) => (event) => setConsultationData((prev) => ({ ...prev, [field]: event.target.value }));
 
+  /** Tab va au prochain champ [à remplir] du modèle ; sans lui, Tab garde son rôle habituel. */
+  const goToNextGap = (event) => {
+    if (event.key !== 'Tab' || event.shiftKey || event.ctrlKey || event.altKey) return;
+    const gap = nextGap(event.target.value, event.target.selectionEnd);
+    if (!gap) return;
+    event.preventDefault();
+    event.target.setSelectionRange(gap.start, gap.end);
+  };
+
   /** Texte dicté ou proposé : toujours à la suite de la saisie, jamais à sa place. */
   const appendTo = (field, text) => setConsultationData((prev) => ({ ...prev, [field]: addText(prev[field], text) }));
 
@@ -837,6 +859,12 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
       <DialogContent
         className="flex h-[94dvh] max-w-[84rem] flex-col gap-0 overflow-hidden p-0 sm:p-0"
         onInteractOutside={(e) => e.preventDefault()}
+        // Une fenêtre ouverte par-dessus garde ses propres touches.
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || !e.currentTarget.contains(e.target)) return;
+          e.preventDefault();
+          if (!finished && !hasDraft && !conflict && !isSaving && !isAddingPhoto) handleSave();
+        }}
       >
         <DialogHeader className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 space-y-0 px-4 pb-3 pr-14 pt-1.5 sm:flex sm:flex-row sm:px-6 sm:pr-16 sm:pt-3.5">
           <div className="min-w-0">
@@ -848,19 +876,23 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
           </div>
           <AllergyPill className="max-sm:order-last max-sm:col-span-2 max-sm:justify-self-start" info={describeAllergies({ ...prescriptionSafety, freeText: patient?.allergies })} />
           {!finished && !hasDraft && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" className="ml-auto" aria-label="Autres outils"><Ellipsis /></Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={() => setShowTemplates(true)}><ClipboardList /> Utiliser un modèle</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => setShowProtocols(true)}><BookOpen /> Protocole de soins</DropdownMenuItem>
-                {features.ai_text_enabled && (
-                  <DropdownMenuItem onSelect={() => setShowAIAssistant(true)}><Sparkles /> Relire mes notes avec l&apos;IA</DropdownMenuItem>
-                )}
-                <DropdownMenuItem onSelect={() => setShowReportGenerator(true)}><FileText /> Rapport PDF</DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <div className="ml-auto flex items-center gap-1">
+              <Button variant="outline" className="max-sm:w-11 max-sm:px-0" aria-label="Utiliser un modèle" onClick={() => setShowTemplates(true)}>
+                <ClipboardList /> <span className="max-sm:hidden">Modèle</span>
+              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" aria-label="Autres outils"><Ellipsis /></Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onSelect={() => setShowProtocols(true)}><BookOpen /> Protocole de soins</DropdownMenuItem>
+                  {features.ai_text_enabled && (
+                    <DropdownMenuItem onSelect={() => setShowAIAssistant(true)}><Sparkles /> Relire mes notes avec l&apos;IA</DropdownMenuItem>
+                  )}
+                  <DropdownMenuItem onSelect={() => setShowReportGenerator(true)}><FileText /> Rapport PDF</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
           )}
         </DialogHeader>
 
@@ -909,6 +941,7 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
                     id={`consultation-${field}`}
                     value={consultationData[field]}
                     onChange={setField(field)}
+                    onKeyDown={goToNextGap}
                     placeholder={placeholder}
                     rows={rows}
                     autoFocus={field === 'motif'}
@@ -965,8 +998,11 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
             ))}
           </div>
 
-          <aside aria-label="Rappel du dossier" className="min-w-0">
-            <MedicalSummary patientId={patient.id} safetyData={prescriptionSafety} />
+          <aside aria-label="Rappel du dossier" className="min-w-0 lg:sticky lg:top-0 lg:self-start">
+            <MedicalSummary
+              patientId={patient.id} safetyData={prescriptionSafety}
+              onRenew={(drugs) => { setSelectedMedications((prev) => addDrugs(prev, drugs)); showSection('medications'); }}
+            />
           </aside>
         </div>
 
@@ -1094,14 +1130,15 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
             const content = template.content || {};
             setConsultationData(prev => ({
               ...prev,
-              motif: prev.motif || content.motif || '',
+              // Un modèle choisi passe avant le motif repris du rendez-vous, jamais avant ce qui est écrit.
+              motif: (prev.motif !== proposedReason && prev.motif) || content.motif || prev.motif,
               anamnese: addText(prev.anamnese, content.anamnese),
               examen_clinique: addText(prev.examen_clinique, content.examen_clinique),
               diagnostic: addText(prev.diagnostic, content.diagnostic),
               traitement: addText(prev.traitement, content.prescriptions)
             }));
             toast.info('Modèle ajouté à la suite de vos notes', {
-              description: 'Relisez l\'examen clinique : gardez seulement ce que vous avez constaté.',
+              description: 'La touche Tab va d\'un champ [à remplir] au suivant. Gardez seulement ce que vous avez constaté.',
             });
           }}
         />

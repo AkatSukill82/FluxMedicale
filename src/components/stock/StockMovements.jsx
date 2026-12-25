@@ -128,9 +128,6 @@ export default function StockMovements() {
                     </TableCell>
                     <TableCell className="text-sm max-w-[200px] truncate">
                       {movement.reason || '-'}
-                      {movement.patient_name && (
-                        <span className="text-blue-600"> • {movement.patient_name}</span>
-                      )}
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">
                       {movement.user_email?.split('@')[0]}

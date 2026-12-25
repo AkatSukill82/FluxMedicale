@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { jsPDF } from '@/lib/pdf';
+import { addMonths, addWeeks, format, isSaturday, isSunday, nextMonday } from 'date-fns';
 import { Link } from 'react-router-dom';
 import { CalendarPlus, CheckCircle, FileText, Loader2, Printer, Receipt, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
@@ -18,7 +19,12 @@ import { formatCents, isPatientPaid } from '../facturation/invoiceUtils';
 import { recordPayment, toPaymentMethod } from '../facturation/recordPayment';
 import { buildPrescriptionPdf } from '../prescriptions/prescriptionPdf';
 import { writeCertificate } from './certificatePdf';
+import NextPatient from './NextPatient';
 import { receiptHtml } from './receiptHtml';
+
+/** Revoir le patient : une date proche, jamais un week-end. L'heure se choisit dans l'agenda. */
+const LATER = [['1 semaine', (day) => addWeeks(day, 1)], ['1 mois', (day) => addMonths(day, 1)], ['3 mois', (day) => addMonths(day, 3)]];
+const openDay = (day) => format(isSaturday(day) || isSunday(day) ? nextMonday(day) : day, 'yyyy-MM-dd');
 
 /** Ordonnance puis certificat dans un seul PDF : un seul geste pour tout imprimer. */
 async function buildPapers({ patient, doctor, prescription, certificate }) {
@@ -48,6 +54,7 @@ async function buildPapers({ patient, doctor, prescription, certificate }) {
  */
 export default function ConsultationSaved({ patient, result, onClose }) {
   const [isPreparing, setIsPreparing] = useState(false);
+  const [isPrinted, setIsPrinted] = useState(false);
   const { doctor, prescription, certificate, tasks, receipt } = result;
   const queryClient = useQueryClient();
   const [invoice, setInvoice] = useState(result.invoice);
@@ -74,6 +81,11 @@ export default function ConsultationSaved({ patient, result, onClose }) {
   const nextVisit = tasks.find((task) => task.task_type === 'SCHEDULE_APPOINTMENT');
   const papers = [prescription && "l'ordonnance", certificate && 'le certificat'].filter(Boolean).join(' et ');
 
+  const printReceipt = () => {
+    printHtml(receiptHtml({ invoice, ...receipt }));
+    recordPatientAccess({ patientId: patient.id, action: 'PRINT', resourceType: 'Reçu', resourceId: invoice.id });
+  };
+
   const printPapers = async () => {
     // Ouvert pendant le clic, sinon le navigateur le bloque
     const tab = window.open('', '_blank');
@@ -92,6 +104,7 @@ export default function ConsultationSaved({ patient, result, onClose }) {
         recordPatientAccess({ patientId: patient.id, action: 'PRINT', resourceType: 'Prescription', resourceId: prescription.id });
       }
       if (certificate) recordPatientAccess({ patientId: patient.id, action: 'PRINT', resourceType: 'Certificat' });
+      setIsPrinted(true);
     } catch (error) {
       console.error('Impression des documents de consultation :', error);
       tab?.close();
@@ -110,7 +123,7 @@ export default function ConsultationSaved({ patient, result, onClose }) {
         </div>
 
         {papers && (
-          <Button size="lg" className="h-auto min-h-14 w-full whitespace-normal py-3 text-lg" onClick={printPapers} disabled={isPreparing}>
+          <Button size="lg" variant={isPrinted ? 'outline' : 'default'} className="h-auto min-h-14 w-full whitespace-normal py-3 text-lg" onClick={printPapers} disabled={isPreparing}>
             {isPreparing ? <Loader2 className="animate-spin" /> : <Printer />} Imprimer {papers}
           </Button>
         )}
@@ -121,7 +134,7 @@ export default function ConsultationSaved({ patient, result, onClose }) {
           </Button>
         )}
         {invoice && (
-          <Button variant="outline" size="lg" className="w-full" onClick={() => printHtml(receiptHtml({ invoice, ...receipt }))}>
+          <Button variant="outline" size="lg" className="w-full" onClick={printReceipt}>
             <Receipt /> {paid ? 'Imprimer le reçu' : 'Imprimer le montant à payer'}
           </Button>
         )}
@@ -137,13 +150,12 @@ export default function ConsultationSaved({ patient, result, onClose }) {
             </p>
           </div>
         )}
-        {nextVisit && (
-          <Button asChild variant="outline" size="lg" className="w-full">
-            <Link to={createPageUrl(`Agenda?patient=${patient.id}&date=${nextVisit.due_date}`)}>
-              <CalendarPlus /> Prendre le prochain rendez-vous
-            </Link>
-          </Button>
-        )}
+        <div role="group" aria-label="Prochain rendez-vous" className="flex flex-wrap items-center gap-2">
+          <p className="mr-1 flex items-center gap-2 font-medium max-sm:w-full"><CalendarPlus className="h-5 w-5" aria-hidden="true" /> Prochain rendez-vous</p>
+          {(nextVisit ? [[`le ${formatDate(nextVisit.due_date)}`, () => nextVisit.due_date]] : LATER.map(([label, from]) => [label, () => openDay(from(new Date()))])).map(([label, day]) => (
+            <Button key={label} asChild variant="outline"><Link to={createPageUrl(`Agenda?patient=${patient.id}&date=${day()}`)}>{label}</Link></Button>
+          ))}
+        </div>
 
         {prescription && isSimulated('recipE') && (
           <p className="rounded-2xl bg-orange-50 p-4 text-orange-900">
@@ -163,7 +175,13 @@ export default function ConsultationSaved({ patient, result, onClose }) {
           </li>
         </ul>
 
-        <Button variant={papers ? 'outline' : 'default'} size="lg" className="w-full" onClick={onClose}>Fermer</Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="lg" className="h-auto min-h-14 flex-1" onClick={onClose}>Fermer</Button>
+          <NextPatient
+            doctorEmail={doctor.email} patientId={patient.id} variant={papers && !isPrinted ? 'outline' : 'default'}
+            className="h-auto min-h-14 flex-[3] basis-64 whitespace-normal py-2"
+          />
+        </div>
       </div>
     </div>
   );

@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { forbidden, isDoctor, serverError, sessionUser } from '../../shared/auth.ts';
+import { asId, asText, readBody } from '../../shared/input.ts';
 import { practiceStamp } from '../../shared/practice.ts';
 
 // MyCareNet Chapter IV - Demandes d'autorisation préalable
@@ -19,13 +20,13 @@ export default async function (req: Request): Promise<Response> {
 
     if (!isDoctor(user)) return forbidden();
 
-    const body = await req.json().catch(() => ({}));
+    const body = await readBody(req);
     const { action } = body;
 
     switch (action) {
       case 'check_eligibility': {
         // Vérifier si un médicament nécessite Chapitre IV
-        const { cnk, product_name } = body;
+        const [cnk, product_name] = [asText(body.cnk, 20), asText(body.product_name, 300)];
         
         // Simulation - En production: appel API MyCareNet
         const chapterIVRequired = checkChapterIVRequired(product_name || cnk);
@@ -58,19 +59,12 @@ export default async function (req: Request): Promise<Response> {
 
       case 'submit_request': {
         // Soumettre une demande Chapitre IV
-        const { 
-          patient_id,
-          patient_niss,
-          medication,
-          paragraph,
-          diagnosis,
-          justification,
-          duration_months,
-          attachments
-        } = body;
+        const { medication, diagnosis, attachments } = body;
+        const patient_id = asId(body.patient_id);
+        const [patient_niss, paragraph, medication_cnk] = [asText(body.patient_niss, 20), asText(body.paragraph, 50), asText(medication?.cnk, 20)];
 
         // Validation
-        if (!patient_id || !patient_niss || !medication?.cnk || !paragraph || !diagnosis) {
+        if (!patient_id || !patient_niss || !medication_cnk || !paragraph || !diagnosis) {
           return Response.json({ 
             error: 'Données manquantes pour la demande' 
           }, { status: 400 });
@@ -83,18 +77,18 @@ export default async function (req: Request): Promise<Response> {
         const request = await base44.entities.ChapterIVRequest.create({
           patient_id,
           patient_niss,
-          medication_cnk: medication.cnk,
-          medication_name: medication.product_name,
+          medication_cnk,
+          medication_name: asText(medication.product_name, 300),
           paragraph,
-          diagnosis_code: diagnosis.code,
-          diagnosis_description: diagnosis.description,
-          justification,
+          diagnosis_code: asText(diagnosis.code, 20),
+          diagnosis_description: asText(diagnosis.description, 500),
+          justification: asText(body.justification, 10_000),
           // Le numéro du médecin connecté, jamais celui envoyé par la page.
           prescriber_nihii: user.numero_inami,
           prescriber_email: user.email,
-          duration_requested: duration_months || 12,
+          duration_requested: Math.min(Math.max(Math.trunc(Number(body.duration_months)) || 12, 1), 120),
           status: 'PENDING',
-          attachments: attachments || [],
+          attachments: Array.isArray(attachments) ? attachments.slice(0, 20) : [],
           ...practiceStamp(user, patient),
         });
 
@@ -114,9 +108,7 @@ export default async function (req: Request): Promise<Response> {
       case 'check_status':
       case 'get_status': {
         // Obtenir le statut d'une demande
-        const { request_id } = body;
-        
-        const requests = await base44.entities.ChapterIVRequest.filter({ id: request_id });
+        const requests = await base44.entities.ChapterIVRequest.filter({ id: asId(body.request_id) });
         if (requests.length === 0) {
           return Response.json({ error: 'Demande non trouvée' }, { status: 404 });
         }
@@ -131,8 +123,7 @@ export default async function (req: Request): Promise<Response> {
 
       case 'list_requests': {
         // Lister les demandes d'un patient
-        const { patient_id, status_filter } = body;
-        
+        const [patient_id, status_filter] = [asId(body.patient_id), asId(body.status_filter)];
         if (!patient_id) {
           return Response.json({ error: 'Patient requis' }, { status: 400 });
         }
@@ -152,7 +143,7 @@ export default async function (req: Request): Promise<Response> {
 
       case 'cancel_request': {
         // Annuler une demande en attente
-        const { request_id, reason } = body;
+        const [request_id, reason] = [asId(body.request_id), asText(body.reason)];
         if (!request_id) {
           return Response.json({ error: 'Demande requise' }, { status: 400 });
         }

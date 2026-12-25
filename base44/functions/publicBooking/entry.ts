@@ -2,8 +2,9 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { secrets } from 'base44:runtime';
 import { clientIp } from '../../shared/auth.ts';
 import { featureEnabled } from '../../shared/features.ts';
+import { readBody } from '../../shared/input.ts';
 import { addDays, brusselsDate, brusselsMidnight, brusselsMinutes, localDateTime, TIME_ZONE } from '../../shared/brussels.ts';
-import { practiceStamp } from '../../shared/practice.ts';
+import { isMember, practiceStamp } from '../../shared/practice.ts';
 
 /**
  * Prise de rendez-vous depuis la page publique.
@@ -128,8 +129,12 @@ function isValidSlotStart(time: string): boolean {
     && mins % SLOT_MINUTES === 0;
 }
 
+/** Uniquement des textes d'une longueur normale : une liste passe les expressions régulières comme un texte. */
+const isPlain = (value: unknown) => value == null || (typeof value === 'string' && value.length <= 300);
+
 /** Renvoie un message d'erreur, ou null si l'entrée est valide. */
 function validateBooking(data: Record<string, string>): string | null {
+  if (!Object.entries(data).every(([name, value]) => name === 'captcha_token' || isPlain(value))) return 'Demande invalide';
   const {
     date, heure_debut, type_consultation, motif,
     medecin_assigne, patient_nom, patient_prenom,
@@ -178,10 +183,19 @@ function bookedIntervals(appointments: Array<Record<string, string>>) {
     });
 }
 
+const doctorOf = async (base44: any, email: string) => (await base44.asServiceRole.entities.User.filter({
+  email, role: { $in: ['admin', 'editor'] },
+}))[0];
+
+/** L'agenda de ce médecin, sans ce qu'un autre cabinet aurait écrit à son nom. */
+const inAgendaOf = (doctor: any) => ({
+  cabinet_id: { $in: [null, '', ...(doctor ? [doctor.id] : []), ...(isMember(doctor) ? [doctor.cabinet_id] : [])] },
+});
+
 /** Indisponibilités encodées par le médecin dans son agenda, en minutes du jour. */
-async function blockedIntervals(base44: any, medecin: string, date: string) {
+async function blockedIntervals(base44: any, medecin: string, date: string, agenda: Record<string, unknown>) {
   const blocks = await base44.asServiceRole.entities.CalendarSlot.filter({
-    medecin_email: medecin, type: 'Bloque',
+    medecin_email: medecin, type: 'Bloque', ...agenda,
   }, '-start_time', 1000);
   const midnight = brusselsMidnight(date).getTime();
   const nextMidnight = brusselsMidnight(addDays(date, 1)).getTime();
@@ -207,8 +221,8 @@ export default async function (req: Request): Promise<Response> {
 
   try {
     const base44 = createClientFromRequest(req);
-    const body = await req.json().catch(() => ({}));
-    const { action, data } = body || {};
+    const body = await readBody(req, 10_000);
+    const { action, data } = body;
 
     if (!await featureEnabled(base44, 'online_booking_enabled')) {
       return json({
@@ -231,6 +245,7 @@ export default async function (req: Request): Promise<Response> {
       case 'get_available_slots': {
         const { date, medecin_email } = data || {};
 
+        if (!isPlain(date) || !isPlain(medecin_email)) return json({ error: 'Demande invalide' }, req, 400);
         if (!RE_DATE.test(date || '')) {
           return json({ error: 'Date invalide' }, req, 400);
         }
@@ -238,15 +253,17 @@ export default async function (req: Request): Promise<Response> {
           return json({ error: 'Médecin non spécifié' }, req, 400);
         }
 
+        const agenda = inAgendaOf(await doctorOf(base44, medecin_email));
         const existing = await base44.asServiceRole.entities.RendezVous.filter({
           date,
           medecin_assigne: medecin_email,
           statut: { $nin: ['Annulé'] },
+          ...agenda,
         });
 
         const busy = [
           ...bookedIntervals(existing),
-          ...await blockedIntervals(base44, medecin_email, date),
+          ...await blockedIntervals(base44, medecin_email, date, agenda),
         ];
         const today = brusselsDate();
         if (date < today) return json({ slots: [] }, req);
@@ -323,10 +340,7 @@ export default async function (req: Request): Promise<Response> {
         // L'adresse vient du visiteur : sans ce contrôle, il recevrait une confirmation
         // pour un médecin qui n'existe pas. Vérifié après la limite de débit, pour ne pas
         // permettre de deviner les comptes du cabinet.
-        const [doctor] = await base44.asServiceRole.entities.User.filter({
-          email: medecin_assigne,
-          role: { $in: ['admin', 'editor'] },
-        });
+        const doctor = await doctorOf(base44, medecin_assigne);
         if (!doctor) return json({ error: 'Ce créneau n\'est plus disponible' }, req, 409);
 
         // 4. Disponibilité, par chevauchement réel et non par égalité d'horaire.
@@ -334,14 +348,16 @@ export default async function (req: Request): Promise<Response> {
         const end = start + SLOT_MINUTES;
         const heure_fin = toTime(end);
 
+        const agenda = inAgendaOf(doctor);
         const sameDay = await base44.asServiceRole.entities.RendezVous.filter({
           date,
           medecin_assigne,
           statut: { $nin: ['Annulé'] },
+          ...agenda,
         });
         const unavailable = [
           ...bookedIntervals(sameDay),
-          ...await blockedIntervals(base44, medecin_assigne, date),
+          ...await blockedIntervals(base44, medecin_assigne, date, agenda),
         ];
         if (unavailable.some((b) => overlaps(start, end, b.start, b.end))) {
           return json({ error: 'Ce créneau n\'est plus disponible' }, req, 409);
@@ -373,6 +389,7 @@ export default async function (req: Request): Promise<Response> {
           heure_debut,
           medecin_assigne,
           statut: { $nin: ['Annulé'] },
+          ...agenda,
         });
         if (afterCreate.length > 1) {
           const sorted = [...afterCreate].sort(

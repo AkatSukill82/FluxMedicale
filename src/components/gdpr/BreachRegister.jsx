@@ -32,8 +32,16 @@ const DATES = ['discovered_at', 'occurred_at', 'apd_notified_at', 'people_inform
 const showTime = (value) => format(new Date(value), 'dd/MM/yyyy HH:mm');
 const toInput = (value) => (value ? format(new Date(value), "yyyy-MM-dd'T'HH:mm") : '');
 
-/** Une notification faite ou un motif écrit : sans l'un des deux, l'incident reste ouvert (RGPD, art. 33). */
-const canClose = (breach) => Boolean(breach.apd_notified_at || breach.apd_reason_not_notified?.trim());
+/**
+ * Ce qui manque avant de clôturer, ou null. Il faut une notification ou un motif (RGPD, art. 33) et,
+ * si le risque est élevé, que les personnes soient prévenues, sauf motif écrit (art. 34).
+ */
+const missingToClose = (breach) => {
+  if (!breach.apd_notified_at && !breach.apd_reason_not_notified?.trim()) return 'la date de notification à l\'Autorité ou le motif de non-notification';
+  if (breach.risk === 'ELEVE' && !breach.people_informed_at && !breach.people_reason_not_informed?.trim()) return 'la date à laquelle les personnes ont été prévenues, ou pourquoi elles ne le sont pas';
+  if (!breach.risk || breach.risk === 'A_EVALUER') return 'le risque pour les personnes';
+  return null;
+};
 
 const duration = (ms) => {
   const hours = Math.floor(Math.abs(ms) / 3_600_000);
@@ -71,6 +79,7 @@ const toForm = (breach) => ({
   risk: breach?.risk || 'A_EVALUER',
   measures: breach?.measures || '',
   apd_reason_not_notified: breach?.apd_reason_not_notified || '',
+  people_reason_not_informed: breach?.people_reason_not_informed || '',
   ...Object.fromEntries(DATES.map((key) => [key, toInput(breach?.[key])])),
   ...(!breach && { discovered_at: toInput(new Date()) }),
 });
@@ -82,7 +91,7 @@ function BreachDialog({ breach, onClose }) {
   const now = toInput(new Date());
 
   const futureDate = DATES.some((key) => form[key] && form[key] > now);
-  const reopens = breach?.status === 'CLOTUREE' && !canClose(form);
+  const reopens = breach?.status === 'CLOTUREE' && missingToClose(form);
   const valid = form.title.trim() && form.description.trim() && form.discovered_at && !futureDate && !reopens;
 
   const save = useMutation({
@@ -99,6 +108,7 @@ function BreachDialog({ breach, onClose }) {
         risk: form.risk,
         measures: form.measures.trim(),
         apd_reason_not_notified: form.apd_reason_not_notified.trim(),
+        people_reason_not_informed: form.people_reason_not_informed.trim(),
         ...dates,
         ...(people >= 0 && { people_affected: people }),
       };
@@ -202,14 +212,21 @@ function BreachDialog({ breach, onClose }) {
             />
           </div>
           {form.risk === 'ELEVE' && !form.people_informed_at && (
-            <p className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-900">
-              Si le risque est élevé, les personnes concernées doivent aussi être informées (RGPD, art. 34).
-            </p>
+            <div className="space-y-2 rounded-2xl bg-amber-50 p-4 text-amber-900">
+              <p className="text-sm">Si le risque est élevé, les personnes concernées doivent aussi être informées (RGPD, art. 34).</p>
+              <Label htmlFor="breach-people-reason">Si elles ne le sont pas, pourquoi ?</Label>
+              <Textarea
+                id="breach-people-reason"
+                rows={2}
+                value={form.people_reason_not_informed}
+                onChange={(e) => set('people_reason_not_informed')(e.target.value)}
+              />
+            </div>
           )}
           {futureDate && <p role="alert" className="text-sm text-red-700">Une date ne peut pas être dans le futur.</p>}
           {reopens && (
             <p role="alert" className="text-sm text-red-700">
-              Cet incident est clôturé : gardez la date de notification ou le motif.
+              Cet incident est clôturé. Il manque {reopens}.
             </p>
           )}
         </div>
@@ -245,7 +262,7 @@ export default function BreachRegister() {
 
   const close = useMutation({
     mutationFn: async (breach) => {
-      if (!canClose(breach)) throw new Error('Notification ou motif manquant');
+      if (missingToClose(breach)) throw new Error('Notification ou motif manquant');
       await base44.entities.DataBreach.update(breach.id, { status: 'CLOTUREE' });
       await recordAudit({ action: 'INCIDENT_CLOTURE', target_entity: 'DataBreach', target_id: breach.id });
     },
@@ -309,14 +326,12 @@ export default function BreachRegister() {
                 <div className="flex flex-wrap items-center gap-3">
                   <Button variant="outline" onClick={() => setEditing({ breach })}><Pencil /> Compléter</Button>
                   {open && (
-                    <Button variant="outline" onClick={() => close.mutate(breach)} disabled={!canClose(breach) || close.isPending}>
+                    <Button variant="outline" onClick={() => close.mutate(breach)} disabled={Boolean(missingToClose(breach)) || close.isPending}>
                       Clôturer
                     </Button>
                   )}
-                  {open && !canClose(breach) && (
-                    <p className="text-sm text-muted-foreground">
-                      Pour clôturer, indiquez la date de notification ou le motif de non-notification.
-                    </p>
+                  {open && missingToClose(breach) && (
+                    <p className="text-sm text-muted-foreground">Pour clôturer, il manque {missingToClose(breach)}.</p>
                   )}
                 </div>
               </li>

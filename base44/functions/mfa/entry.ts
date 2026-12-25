@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { secrets } from 'base44:runtime';
 import { serverError, sessionUser } from '../../shared/auth.ts';
+import { asText, readBody } from '../../shared/input.ts';
 
 /**
  * Authentification à deux facteurs — TOTP (RFC 6238).
@@ -331,7 +332,7 @@ export default async function (req: Request): Promise<Response> {
       return Response.json({ error: 'Non autorisé' }, { status: 401 });
     }
 
-    const { action, code, current_code, device_name } = await req.json().catch(() => ({}));
+    const { action, code, current_code, device_name } = await readBody(req, 10_000);
 
     // Un utilisateur n'agit que sur son propre facteur : l'e-mail vient de la
     // session, jamais de la charge utile.
@@ -366,7 +367,7 @@ export default async function (req: Request): Promise<Response> {
         const device = await base44.asServiceRole.entities.MFADevice.create({
           user_email: email,
           device_type: 'TOTP',
-          device_name: device_name || 'Application d\'authentification',
+          device_name: asText(device_name, 100) || 'Application d\'authentification',
           totp_secret_encrypted: ciphertext,
           totp_secret_iv: iv,
           status: 'PENDING',

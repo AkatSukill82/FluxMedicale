@@ -47,7 +47,7 @@ const INTERACTION_SEVERITY = {
   'CONTRAINDICATED': { label: 'Contre-indiqué', color: 'bg-red-600 text-white', icon: XCircle }
 };
 
-export default function SAMv2Search({ onSelect, selectedMedications = [], patientStatus = 'normal', patient }) {
+export default function SAMv2Search({ onSelect, selectedMedications = [], patientStatus = 'normal', patient, whenEmpty = null }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [selectedMed, setSelectedMed] = useState(null);
@@ -130,6 +130,16 @@ export default function SAMv2Search({ onSelect, selectedMedications = [], patien
     setSearchQuery('');
   };
 
+  const isChosen = (med) => selectedMedications.some((m) => (med.cnk ? m.cnk === med.cnk : (m.product_name || m.nom_produit || m.name) === med.product_name));
+  /** Entrée ajoute le premier résultat, jamais une liste encore en train de changer. */
+  const firstResult = isSearching ? null : searchResults.find((med) => !isChosen(med));
+  const onKeyDown = (event) => {
+    if (event.key !== 'Enter' || event.ctrlKey || event.metaKey) return;
+    event.preventDefault();
+    if (firstResult) handleAddToPresciption(firstResult);
+    else if (canAddTyped) addTyped();
+  };
+
   const handleChapterIVSuccess = (result) => {
     // Ajouter le médicament après demande Chapitre IV
     if (onSelect && chapterIVMed) {
@@ -156,12 +166,15 @@ export default function SAMv2Search({ onSelect, selectedMedications = [], patien
           placeholder="Rechercher un médicament (nom, DCI, CNK)..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
+          onKeyDown={onKeyDown}
           className="pl-10 h-12 text-lg"
         />
         {isSearching && (
           <RefreshCw className="absolute right-3 top-1/2 transform -translate-y-1/2 text-blue-500 w-5 h-5 animate-spin" />
         )}
       </div>
+
+      {!hasQuery && whenEmpty}
 
       {searchResults.length > 0 && searchRequest.data?.source === 'fallback' && (
         <Alert className="border-orange-300 bg-orange-50">
@@ -182,7 +195,8 @@ export default function SAMv2Search({ onSelect, selectedMedications = [], patien
               patientStatus={patientStatus}
               onSelect={() => handleSelectMedication(med)}
               onQuickAdd={() => handleAddToPresciption(med)}
-              isSelected={selectedMedications.some(m => (med.cnk ? m.cnk === med.cnk : (m.product_name || m.nom_produit || m.name) === med.product_name))}
+              isSelected={isChosen(med)}
+              isFirst={med === firstResult}
             />
           ))}
         </div>
@@ -257,7 +271,7 @@ export default function SAMv2Search({ onSelect, selectedMedications = [], patien
 }
 
 // Carte résultat médicament
-function MedicationResultCard({ medication, patientStatus, onSelect, onQuickAdd, isSelected }) {
+function MedicationResultCard({ medication, patientStatus, onSelect, onQuickAdd, isSelected, isFirst }) {
   const reimbursement = medication.reimbursement;
   const category = reimbursement?.category;
   const categoryInfo = REIMBURSEMENT_CATEGORIES[category];
@@ -321,6 +335,7 @@ function MedicationResultCard({ medication, patientStatus, onSelect, onQuickAdd,
             <Plus className="w-4 h-4" />
             {isSelected ? 'Ajouté' : 'Ajouter'}
           </Button>
+          {isFirst && <p className="mt-1 text-center text-xs text-muted-foreground [@media(pointer:coarse)]:hidden">ou touche Entrée</p>}
         </div>
       </div>
     </div>

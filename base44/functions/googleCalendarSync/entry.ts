@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { forbidden, isDoctor, serverError, sessionUser } from '../../shared/auth.ts';
 import { featureEnabled } from '../../shared/features.ts';
+import { asId, readBody } from '../../shared/input.ts';
 import { localDateTime, timeToMinutes, TIME_ZONE } from '../../shared/brussels.ts';
 
 const API = 'https://www.googleapis.com/calendar/v3';
@@ -99,7 +100,7 @@ export default async function (req: Request): Promise<Response> {
     // Aucun agenda, événement ou contenu n'est repris de la requête : le compte
     // Google est commun au cabinet, un appelant pourrait sinon y lire ou écrire
     // n'importe quoi.
-    const { action, data } = await req.json().catch(() => ({}));
+    const { action, data } = await readBody(req, 10_000);
 
     const token = await base44.asServiceRole.connectors.getAccessToken('googlecalendar');
     if (!token) {
@@ -130,7 +131,7 @@ export default async function (req: Request): Promise<Response> {
       }
 
       case 'sync_appointment': {
-        const id = String(data?.appointment_id || '');
+        const id = asId(data?.appointment_id);
         // Relu en base avec les droits de l'appelant.
         const [appointment] = id ? await base44.entities.RendezVous.filter({ id }) : [];
         if (!appointment) {

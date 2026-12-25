@@ -72,11 +72,6 @@
       "type": "string",
       "description": "M\u00e9decin cr\u00e9ateur"
     },
-    "is_shared": {
-      "type": "boolean",
-      "default": false,
-      "description": "Partag\u00e9 avec d'autres m\u00e9decins"
-    },
     "category": {
       "type": "string",
       "enum": [
@@ -118,9 +113,6 @@
         },
         {
           "created_by": "{{user.email}}"
-        },
-        {
-          "data.is_shared": true
         },
         {
           "user_condition": {

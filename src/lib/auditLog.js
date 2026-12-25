@@ -58,9 +58,10 @@ const EXPORT_STEP = 500;
  * Liste de patients qui sort de l'application : la trace apparaît dans l'historique de chaque dossier.
  * Rend `false` dès qu'une partie n'a pas été notée : la liste ne doit alors pas sortir.
  */
-export async function recordPatientsExport(patientIds, { action, details }) {
+export async function recordPatientsExport(patients, { action, details, resourceType = 'Liste de patients' }) {
+  const patientIds = [...new Set(patients.filter(Boolean))];
   for (let i = 0; i < patientIds.length; i += EXPORT_STEP) {
-    const isWritten = await recordAudit({ action, details, target_entity: 'Patient', access_action: 'EXPORT', resource_type: 'Liste de patients', patient_ids: patientIds.slice(i, i + EXPORT_STEP) });
+    const isWritten = await recordAudit({ action, details, target_entity: 'Patient', access_action: 'EXPORT', resource_type: resourceType, patient_ids: patientIds.slice(i, i + EXPORT_STEP) });
     if (!isWritten) return false;
   }
   return true;

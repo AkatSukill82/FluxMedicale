@@ -1,7 +1,8 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { serverError, sessionUser } from '../../shared/auth.ts';
 import { brusselsDate, brusselsMidnight } from '../../shared/brussels.ts';
-import { canOpenPatient, keeperOf } from '../../shared/practice.ts';
+import { asId, readBody } from '../../shared/input.ts';
+import { canOpenPatient, canWritePatient, keeperOf } from '../../shared/practice.ts';
 import { endOf, LANGUAGES, QUESTIONNAIRES, readAnswers, VALID_MS } from '../../shared/questionnaires.ts';
 
 /**
@@ -39,18 +40,6 @@ type Row = Record<string, any>;
 
 const bad = (error: string, status = 400) => Response.json({ error }, { status });
 const birthDateOf = (patient?: Row): string => String(patient?.birthDate || '').slice(0, 10);
-
-async function readBody(req: Request): Promise<Row | null> {
-  if (Number(req.headers.get('content-length')) > MAX_BODY) return null;
-  const raw = await req.text();
-  if (raw.length > MAX_BODY) return null;
-  try {
-    const body = JSON.parse(raw);
-    return body && typeof body === 'object' ? body : {};
-  } catch {
-    return {};
-  }
-}
 
 /** Huit chiffres tirés au hasard, chacun avec la même chance. */
 function newCode(): string {
@@ -143,18 +132,17 @@ async function refuseSlowly(startedAt: number): Promise<Response> {
   return bad('Code ou date de naissance refusés', 403);
 }
 
-/** Dossier que cette personne peut ouvrir, ou `null`. */
-async function openable(db: Row, user: Row, id: unknown): Promise<Row | null> {
-  if (typeof id !== 'string' || !id) return null;
+/** Dossier que cette personne suit encore, ou `null`. */
+async function followed(db: Row, user: Row, id: unknown): Promise<Row | null> {
+  if (!asId(id)) return null;
   const [patient] = await db.Patient.filter({ id }, 'created_date', 1);
-  return patient && canOpenPatient(user, patient) ? patient : null;
+  return patient && canWritePatient(user, patient) ? patient : null;
 }
 
 export default async function (req: Request): Promise<Response> {
   const startedAt = Date.now();
   try {
-    const body = await readBody(req);
-    if (!body) return bad('Demande trop longue', 413);
+    const body = await readBody(req, MAX_BODY);
     const base44 = createClientFromRequest(req);
     const db = base44.asServiceRole.entities;
     if (body.action === 'open' || body.action === 'submit') return await answerPatient(db, body) || await refuseSlowly(startedAt);
@@ -169,7 +157,7 @@ export default async function (req: Request): Promise<Response> {
     switch (body.action) {
       case 'create': {
         if (typeof body.kind !== 'string' || !Object.hasOwn(QUESTIONNAIRES, body.kind)) return bad('Choisissez un questionnaire');
-        const patient = await openable(db, user, body.patient_id);
+        const patient = await followed(db, user, body.patient_id);
         if (!patient) return bad('Dossier introuvable', 404);
         if (!RE_DATE.test(birthDateOf(patient))) {
           return bad("Notez d'abord la date de naissance dans la fiche du patient : il doit l'entrer pour ouvrir le questionnaire.", 409);
@@ -190,8 +178,8 @@ export default async function (req: Request): Promise<Response> {
       }
 
       case 'cancel': {
-        const [found] = typeof body.id === 'string' ? await db.VisitQuestionnaire.filter({ id: body.id }, 'created_date', 1) : [];
-        if (!found || !await openable(db, user, found.patient_id)) return bad('Questionnaire introuvable', 404);
+        const [found] = asId(body.id) ? await db.VisitQuestionnaire.filter({ id: body.id }, 'created_date', 1) : [];
+        if (!found || !await followed(db, user, found.patient_id)) return bad('Questionnaire introuvable', 404);
         const { updated } = await db.VisitQuestionnaire.updateMany({ id: found.id, status: 'en_attente' }, { $set: { status: 'annule', code_hash: '' } });
         if (!updated && found.status !== 'annule') return bad('Le patient a déjà répondu : ses réponses restent dans le dossier.', 409);
         if (updated) await journal('QUESTIONNAIRE_CANCELLED', found.id, found.patient_id);
@@ -199,7 +187,7 @@ export default async function (req: Request): Promise<Response> {
       }
 
       case 'status': {
-        const ids = Array.isArray(body.patient_ids) ? [...new Set(body.patient_ids.filter((id: unknown) => typeof id === 'string' && id))].slice(0, MAX_PATIENTS) : [];
+        const ids = Array.isArray(body.patient_ids) ? [...new Set(body.patient_ids.filter(asId))].slice(0, MAX_PATIENTS) : [];
         const patients = ids.length ? await db.Patient.filter({ id: { $in: ids } }, 'created_date', MAX_PATIENTS) : [];
         const allowed = patients.filter((patient: Row) => canOpenPatient(user, patient)).map(({ id }: Row) => id);
         const today = allowed.length ? await db.VisitQuestionnaire.filter({

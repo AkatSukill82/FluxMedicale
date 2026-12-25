@@ -2,6 +2,8 @@ import React, { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import PageHeader from '@/components/PageHeader';
+import { isWaitingForPractice } from '@/lib/practice';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -201,7 +203,10 @@ export default function Utilisateurs() {
   };
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 px-4 pb-6 pt-2 lg:px-8">
+    <div className="max-w-[110rem] space-y-6 px-4 pb-6 pt-2 lg:px-6">
+      <PageHeader title="Utilisateurs">
+        <Button onClick={() => setShowInviteDialog(true)}><UserPlus /> Inviter un utilisateur</Button>
+      </PageHeader>
       <Tabs defaultValue={searchParams.get('onglet') || 'main'}>
         <TabsList>
           <TabsTrigger value="main">Utilisateurs</TabsTrigger>
@@ -214,21 +219,6 @@ export default function Utilisateurs() {
 
         <TabsContent value="main">
           <div className="space-y-6">
-      {/* En-tête */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div>
-          <h1 className="text-2xl font-extrabold leading-tight md:text-3xl">Utilisateurs</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Un compte par personne : administrateur, médecin ou secrétariat</p>
-        </div>
-        <Button 
-          className="bg-blue-600 hover:bg-blue-700"
-          onClick={() => setShowInviteDialog(true)}
-        >
-          <UserPlus className="w-4 h-4 mr-2" />
-          Inviter un utilisateur
-        </Button>
-      </div>
-
       {/* Barre de recherche */}
       <Card>
         <CardContent className="p-4">
@@ -311,6 +301,9 @@ export default function Utilisateurs() {
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-3">
+                    {isWaitingForPractice(user) && (
+                      <Badge variant="outline" className="border-orange-200 bg-orange-50 text-orange-950" title="Ajoutez cette personne dans l'onglet « Cabinets »">Sans cabinet : aucun accès</Badge>
+                    )}
                     {getRoleBadge(user.role)}
                     {/* Le champ n'est pas encore tenu à jour par le serveur : son
                         absence ne prouve pas que la 2FA est désactivée. */}

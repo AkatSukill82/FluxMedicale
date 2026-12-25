@@ -448,6 +448,11 @@
           "type": "string",
           "description": "Revoque par"
         },
+        "ai_text_consent": {
+          "type": "boolean",
+          "default": false,
+          "description": "IA sur du texte du dossier, identit\u00e9 retir\u00e9e"
+        },
         "ai_media_consent": {
           "type": "boolean",
           "default": false,
@@ -466,6 +471,10 @@
               "format": "date-time"
             },
             "research_consent": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "ai_text_consent": {
               "type": "string",
               "format": "date-time"
             },

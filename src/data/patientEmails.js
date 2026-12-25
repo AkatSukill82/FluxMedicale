@@ -3,6 +3,7 @@ export const EMAIL_TEXTS = {
   fr: {
     locale: 'fr-BE', hello: 'Bonjour,', phone: 'Téléphone', unnamed: 'Votre cabinet médical',
     closing: 'Ne répondez pas à ce message avec des informations médicales. En cas d\'urgence, appelez le 112.',
+    stop: 'Vous ne voulez plus recevoir ces e-mails ? Dites-le au cabinet.',
     date: (day, time) => `Date : ${day} à ${time}`,
     remote: 'Il a lieu à distance. Le cabinet vous dira comment le rejoindre.',
     invoice: (label) => `Facture : ${label}`, amount: (sum) => `Reste à payer : ${sum}`, due: (day) => `Échéance : ${day}`,
@@ -18,6 +19,7 @@ export const EMAIL_TEXTS = {
   nl: {
     locale: 'nl-BE', hello: 'Beste,', phone: 'Telefoon', unnamed: 'Uw artsenpraktijk',
     closing: 'Stuur geen medische informatie als antwoord op dit bericht. Bel in een noodgeval 112.',
+    stop: 'Wilt u deze e-mails niet meer krijgen? Laat het de praktijk weten.',
     date: (day, time) => `Datum: ${day} om ${time}`,
     remote: 'De afspraak vindt op afstand plaats. De praktijk laat u weten hoe u deelneemt.',
     invoice: (label) => `Factuur: ${label}`, amount: (sum) => `Nog te betalen: ${sum}`, due: (day) => `Vervaldatum: ${day}`,
@@ -33,6 +35,7 @@ export const EMAIL_TEXTS = {
   en: {
     locale: 'en-GB', hello: 'Hello,', phone: 'Phone', unnamed: 'Your medical practice',
     closing: 'Please do not reply to this message with medical information. In an emergency, call 112.',
+    stop: 'If you no longer want these e-mails, please tell the practice.',
     date: (day, time) => `Date: ${day} at ${time}`,
     remote: 'It takes place remotely. The practice will tell you how to join.',
     invoice: (label) => `Invoice: ${label}`, amount: (sum) => `Still to pay: ${sum}`, due: (day) => `Due date: ${day}`,

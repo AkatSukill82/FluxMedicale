@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
+import PageHeader from '@/components/PageHeader';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -114,7 +115,7 @@ export default function SecuritePage() {
 
   if (showEnrollment) {
     return (
-      <div className="max-w-4xl mx-auto p-6">
+      <div className="max-w-4xl px-4 pb-6 pt-2 lg:px-6">
         <Button
           variant="ghost"
           onClick={() => setShowEnrollment(false)}
@@ -128,14 +129,8 @@ export default function SecuritePage() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 px-4 pb-6 pt-2 lg:px-8">
-      {/* En-tête */}
-      <div>
-        <h1 className="text-2xl font-extrabold leading-tight md:text-3xl">Paramètres de sécurité</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Gérez votre authentification à deux facteurs (2FA) et vos autres paramètres de sécurité.
-        </p>
-      </div>
+    <div className="max-w-[110rem] space-y-6 px-4 pb-6 pt-2 lg:px-6">
+      <PageHeader title="Sécurité" description="La double authentification protège votre compte, même si quelqu'un connaît votre mot de passe." />
 
       {statusError && (
         <Alert className="border-red-200 bg-red-50">

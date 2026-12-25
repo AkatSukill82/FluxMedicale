@@ -17,8 +17,7 @@ test('une ophtalmologue voit d’abord ses modèles, en choisit un, et cherche d
   await page.getByRole('button', { name: 'Nouvelle consultation' }).first().click();
   const visit = page.getByRole('dialog', { name: 'Nouvelle consultation' });
   const openTemplates = async () => {
-    await visit.getByRole('button', { name: 'Autres outils' }).click();
-    await page.getByRole('menuitem', { name: 'Utiliser un modèle' }).click();
+    await visit.getByRole('button', { name: 'Utiliser un modèle' }).click();
     return page.getByRole('dialog', { name: 'Utiliser un modèle' });
   };
 

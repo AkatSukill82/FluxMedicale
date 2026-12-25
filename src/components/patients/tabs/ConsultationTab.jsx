@@ -24,9 +24,10 @@ const RECENT = 6;
  * @param {object} currentUser
  * @param {() => void} onOpenHistory  ouvre les antécédents et le traitement pour les modifier
  * @param {() => void} onOpenLab  ouvre le laboratoire
+ * @param {(medications: object[]) => void} [onRenew]  renouvelle le traitement de fond
  * @param {(consultation: object) => void} [onResume]  absent si l'utilisateur ne peut pas consulter
  */
-export default function ConsultationTab({ patient, safetyData, currentUser, onOpenHistory, onOpenLab, onResume }) {
+export default function ConsultationTab({ patient, safetyData, currentUser, onOpenHistory, onOpenLab, onRenew, onResume }) {
   const { t } = useI18n();
   const { nameOf } = usePractice();
   const [selectedConsultation, setSelectedConsultation] = useState(null);
@@ -55,7 +56,7 @@ export default function ConsultationTab({ patient, safetyData, currentUser, onOp
   return (
     <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_16rem] lg:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="min-w-0 space-y-4 md:col-start-2 md:row-start-1">
-        <MedicalSummary patientId={patient.id} safetyData={safetyData} onOpen={onOpenHistory} onOpenLab={onOpenLab} />
+        <MedicalSummary patientId={patient.id} safetyData={safetyData} onOpen={onOpenHistory} onOpenLab={onOpenLab} onRenew={onRenew} />
       </div>
 
       <section className="min-w-0 space-y-2.5 md:col-start-1 md:row-start-1">

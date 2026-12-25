@@ -9,9 +9,9 @@ import { LANG } from '@/i18n/language';
  * Seul point d'appel de l'IA.
  *
  * Tout ce qui part d'ici quitte le dossier du patient. Quatre garanties :
- * le cabinet a activé le service, le patient ne s'y est pas opposé, l'identité
- * est retirée du texte, et chaque envoi laisse une trace (qui, quand, pourquoi,
- * jamais le contenu).
+ * le cabinet a activé le service, le patient a donné son accord, l'identité
+ * est retirée du texte, et chaque envoi laisse d'abord une trace (qui, quand,
+ * pourquoi, jamais le contenu). Sans trace, rien ne part.
  *
  * Le modèle, et donc le fournisseur et son pays, est celui réglé dans Base44.
  */
@@ -31,6 +31,12 @@ export class AiRefusedError extends Error {
     this.name = 'AiRefusedError';
   }
 }
+
+/** Pourquoi un texte tiré du dossier de ce patient ne peut pas partir, ou null. */
+export const aiTextRefusal = (patient) => usageRefusal(patient, 'ia')
+  || (patient && patient.gdpr_consent?.ai_text_consent !== true
+    ? "Le patient n'a pas donné son accord pour l'IA sur du texte (fiche administrative, accords du patient)."
+    : null);
 
 /** Pourquoi une photo, une voix ou un scan de ce patient ne peut pas partir, ou null. */
 export const aiFileRefusal = (patient) => usageRefusal(patient, 'ia')
@@ -145,15 +151,19 @@ async function requireFeature(feature) {
   if (!features[feature]) throw new AiDisabledError(feature);
 }
 
-const trace = (purpose, patient, kind, files) => recordAudit({
-  action: 'IA_ENVOI',
-  target_entity: 'Patient',
-  target_id: patient?.id,
-  patient_id: patient?.id,
-  access_action: 'EXPORT',
-  resource_type: 'IA',
-  details: JSON.stringify({ usage: purpose, type: kind, ...(files && { fichiers: files }) }),
-});
+/** Écrite avant l'envoi : si la réponse échoue, le contenu est quand même parti. */
+async function trace(purpose, patient, kind, files) {
+  const isWritten = await recordAudit({
+    action: 'IA_ENVOI',
+    target_entity: 'Patient',
+    target_id: patient?.id,
+    patient_id: patient?.id,
+    access_action: 'EXPORT',
+    resource_type: 'IA',
+    details: JSON.stringify({ usage: purpose, type: kind, ...(files && { fichiers: files }) }),
+  });
+  if (!isWritten) refuse("Cet envoi n'a pas pu être noté dans l'historique du dossier. Rien n'est parti vers l'IA. Réessayez.");
+}
 
 /**
  * Envoie un texte à l'IA, identité retirée.
@@ -166,14 +176,12 @@ const trace = (purpose, patient, kind, files) => recordAudit({
  */
 export async function askAi({ purpose, prompt, patient, schema }) {
   await requireFeature('ai_text_enabled');
-  refuse(usageRefusal(patient, 'ia'));
-  const text = removeIdentity(prompt, patient);
-  const answer = await base44.integrations.Core.InvokeLLM({
-    prompt: text,
+  refuse(aiTextRefusal(patient));
+  await trace(purpose, patient, 'texte');
+  return base44.integrations.Core.InvokeLLM({
+    prompt: removeIdentity(prompt, patient),
     ...(schema && { response_json_schema: schema }),
   });
-  trace(purpose, patient, 'texte');
-  return answer;
 }
 
 /** Lève une erreur si aucun fichier de ce patient ne peut partir. À appeler avant d'enregistrer une voix. */
@@ -193,8 +201,7 @@ export async function requireFileConsent(patient) {
 export async function askAiAboutFile({ purpose, prompt, patient, schema, files = [], fileUrls = [] }) {
   await requireFileConsent(patient);
   const uploaded = await Promise.all(files.map((file) => uploadPrivateFile(file)));
-  // Écrit avant l'envoi : si la réponse échoue, le fichier est quand même parti.
-  trace(purpose, patient, 'fichier', uploaded.length > 0 ? uploaded : undefined);
+  await trace(purpose, patient, 'fichier', uploaded.length > 0 ? uploaded : undefined);
   const answer = await base44.integrations.Core.InvokeLLM({
     prompt: removeIdentity(prompt, patient),
     file_urls: [...fileUrls, ...await Promise.all(uploaded.map((uri) => signedUrl(uri)))],

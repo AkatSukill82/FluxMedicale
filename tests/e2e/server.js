@@ -82,7 +82,7 @@ export async function startServer({ dist, data, port = 0, enforceRules = true, l
       const { searchParams: params } = url;
       const found = await entity.filter(
         JSON.parse(params.get('q') || '{}'), params.get('sort') || '-created_date',
-        Number(params.get('limit')) || 5000, Number(params.get('skip')) || 0,
+        Number(params.get('limit')) || 5000, Number(params.get('skip')) || 0, params.get('fields')?.split(',') || null,
       );
       if (rest === 'count') return { count: found.length };
       return rest ? { items: found, has_more: false } : found;

@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { clientIp, serverError, sessionUser } from '../../shared/auth.ts';
+import { asId, readBody } from '../../shared/input.ts';
 
 /**
  * Écriture du journal d'audit, côté serveur.
@@ -71,7 +72,7 @@ export default async function (req: Request): Promise<Response> {
       return Response.json({ error: 'Non autorisé' }, { status: 401 });
     }
 
-    const body = await req.json().catch(() => ({}));
+    const body = await readBody(req, 2_000_000);
     const entries = Array.isArray(body?.entries) ? body.entries : [body];
 
     if (entries.length === 0) {
@@ -113,7 +114,7 @@ export default async function (req: Request): Promise<Response> {
       }
       const patientIds: string[] = isList
         ? [...new Set<string>(entry.patient_ids.filter((id: unknown) => typeof id === 'string' && id))]
-        : [entry?.patient_id].filter(Boolean);
+        : [asId(entry?.patient_id)].filter(Boolean);
       if (patientIds.length) {
         const access = patientIds.map((patientId) => ({
           user_email: user.email,
@@ -127,7 +128,7 @@ export default async function (req: Request): Promise<Response> {
           timestamp,
           justification: truncate(entry?.justification, 1000) || '',
           data_fields_accessed: Array.isArray(entry?.data_fields_accessed)
-            ? entry.data_fields_accessed.slice(0, 100)
+            ? entry.data_fields_accessed.slice(0, 100).map((field: unknown) => truncate(field, 100))
             : [],
           ip_address: ip,
           user_agent: userAgent,

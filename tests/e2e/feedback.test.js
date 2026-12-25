@@ -58,6 +58,9 @@ test('le numéro de version ouvre les nouveautés, que l’administrateur modifi
   await admin.getByRole('heading', { name: /^FluxMed, version / }).waitFor();
   await admin.getByRole('link', { name: /^Version .*, nouveautés$/ }).waitFor();
 
+  // Ces lignes sont celles d'une version ancienne : la liste montre d'abord les plus récentes.
+  const showAll = (page) => page.getByRole('button', { name: 'Voir les versions plus anciennes' }).click();
+  await showAll(admin);
   await admin.getByRole('button', { name: 'Modifier', exact: true }).click();
   await admin.getByRole('button', { name: 'Modifier : Page de connexion propre' }).click();
   await admin.getByLabel('Texte', { exact: true }).fill('Une connexion plus claire.');
@@ -72,6 +75,7 @@ test('le numéro de version ouvre les nouveautés, que l’administrateur modifi
   assert.equal(server.tables.ReleaseEdit.length, 3);
 
   const doctor = await open('tom', 'Nouveautes?vue=retours', { size: 'phone' });
+  await showAll(doctor);
   await doctor.getByText('Une connexion plus claire.').waitFor();
   await doctor.getByText('Une faute de frappe.').waitFor();
   assert.equal(await doctor.getByText('Icônes, titres').count(), 0, 'ligne cachée');

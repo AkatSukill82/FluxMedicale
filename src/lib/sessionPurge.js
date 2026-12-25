@@ -1,4 +1,4 @@
-import { ACCOUNT_KEY } from '@/lib/account';
+import { ACCOUNT_KEY, DRAFT_KEY_PREFIX } from '@/lib/account';
 import {
   clearAllCache,
   countUnsentActions,
@@ -49,12 +49,13 @@ export function rememberAccount(email) {
 /** Jetons du SDK Base44 : leur cycle de vie est géré par `base44.auth.logout()`. */
 const SDK_PREFIX = 'base44_';
 
-export function purgeLocalStorage() {
+/** @param {(key: string) => boolean} [isKept] */
+export function purgeLocalStorage(isKept = () => false) {
   let removed = 0;
   try {
     for (const key of Object.keys(localStorage)) {
       if (PRESERVED_KEYS.has(key)) continue;
-      if (key.startsWith(SDK_PREFIX)) continue;
+      if (key.startsWith(SDK_PREFIX) || isKept(key)) continue;
       localStorage.removeItem(key);
       removed += 1;
     }
@@ -73,6 +74,20 @@ export function purgeSessionStorage() {
 }
 
 /**
+ * Session terminée par le serveur : la personne n'a pas pu enregistrer avant. Seule sa saisie qui
+ * n'est pas encore dans le dossier l'attend, avec son nom : un autre compte l'efface en se connectant.
+ */
+const isUnsaved = (key) => {
+  if (key === ACCOUNT_KEY) return true;
+  if (!key.startsWith(DRAFT_KEY_PREFIX)) return false;
+  try {
+    return !JSON.parse(localStorage.getItem(key)).inRecord;
+  } catch {
+    return false;
+  }
+};
+
+/**
  * Efface toutes les données locales. Ne rejette jamais : une purge partielle
  * ne doit pas empêcher la déconnexion elle-même d'aboutir.
  *
@@ -80,7 +95,7 @@ export function purgeSessionStorage() {
  * nulle part ailleurs. Elle seule est gardée jusqu'à la prochaine connexion de son
  * auteur ; tout le reste de la copie locale disparaît.
  */
-export async function purgeLocalData() {
+export async function purgeLocalData({ isRefused = false } = {}) {
   over = true;
   let unsent = 0;
   try {
@@ -89,7 +104,7 @@ export async function purgeLocalData() {
     console.warn('File hors-ligne illisible:', e);
   }
 
-  purgeLocalStorage();
+  purgeLocalStorage(isRefused ? isUnsaved : undefined);
   purgeSessionStorage();
   try {
     if (unsent > 0) await clearAllCache();

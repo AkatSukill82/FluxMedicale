@@ -191,7 +191,7 @@ export function prescriptionMedications(medications) {
     ...(m.cnk ? { cnk: String(m.cnk) } : {}),
     posologie: posology(m),
     duree_traitement: m.duration || '',
-    quantite: 1,
+    quantite: m.quantity || 1,
     instructions: m.instructions || '',
   }));
 }

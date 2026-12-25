@@ -24,6 +24,9 @@ import { usePatientSafetyData } from '../prescriptions/usePatientSafetyData';
 import { LOCALE } from '@/i18n/language';
 import { tr } from '@/i18n/translate';
 import { matchesSearch } from '@/lib/searchText';
+import { format } from 'date-fns';
+import SickLeaveDates from '../consultation/SickLeaveDates';
+import { writeCertificate } from '../consultation/certificatePdf';
 
 // Templates prédéfinis complets
 const DOCUMENT_TEMPLATES = {
@@ -32,11 +35,12 @@ const DOCUMENT_TEMPLATES = {
       id: 'cert_incapacite',
       name: 'Certificat d\'incapacité de travail',
       category: 'CERTIFICAT',
+      // Le même certificat que dans la consultation. L'employeur n'y lit jamais de motif médical.
+      isSickLeave: true,
       fields: [
-        { name: 'date_debut', label: 'Date de début', type: 'date', required: true },
-        { name: 'date_fin', label: 'Date de fin', type: 'date', required: true },
-        { name: 'sortie_autorisee', label: 'Sorties autorisées', type: 'select', options: ['Oui', 'Non'], required: true },
-        { name: 'motif', label: 'Motif médical', type: 'select', options: ['Affection médicale', 'Accident', 'Intervention chirurgicale', 'Maladie'], required: true }
+        { name: 'date_debut', label: 'Premier jour', type: 'days', withOutings: true, required: true },
+        { name: 'date_fin', label: 'Dernier jour', required: true },
+        { name: 'remarques', label: 'Remarques', type: 'textarea', required: false, placeholder: "Texte imprimé sur le certificat. N'y mettez pas de diagnostic." }
       ]
     },
     {
@@ -56,8 +60,8 @@ const DOCUMENT_TEMPLATES = {
       category: 'CERTIFICAT',
       fields: [
         { name: 'etablissement', label: 'Établissement scolaire', type: 'text', required: false },
-        { name: 'date_debut', label: 'Date de début', type: 'date', required: true },
-        { name: 'date_fin', label: 'Date de fin', type: 'date', required: true },
+        { name: 'date_debut', label: 'Premier jour', type: 'days', required: true },
+        { name: 'date_fin', label: 'Dernier jour', required: true },
         { name: 'motif', label: 'Motif', type: 'select', options: ['Maladie', 'Consultation médicale', 'Hospitalisation'], required: true }
       ]
     },
@@ -173,7 +177,10 @@ export default function MedicalDocumentGenerator({ isOpen, onClose, patient }) {
   const allergyText = ['known', 'none'].includes(allergyInfo.status) ? allergyInfo.label : '';
 
   const hasAllergyField = !!selectedTemplate?.fields.some((field) => field.name === 'allergies');
-  const resetForm = () => setFormData(hasAllergyField ? { allergies: allergyText } : {});
+  const resetForm = () => setFormData({
+    ...(hasAllergyField && { allergies: allergyText }),
+    ...(selectedTemplate?.fields.some((field) => field.type === 'days') && { date_debut: format(new Date(), 'yyyy-MM-dd') }),
+  });
 
   useEffect(() => {
     if (selectedTemplate) resetForm();
@@ -240,8 +247,29 @@ export default function MedicalDocumentGenerator({ isOpen, onClose, patient }) {
 
     setIsGenerating(true);
 
+    /** Le fichier part à l'imprimante ou sur le poste, et laisse une trace. */
+    const deliver = (doc) => {
+      const fileName = `${selectedTemplate.id}_${getPatientName().replace(/\s/g, '_')}_${formatDate(new Date()).replace(/\//g, '-')}.pdf`;
+      if (print) {
+        doc.autoPrint();
+        printWindow.location.href = doc.output('bloburl');
+      } else {
+        doc.save(fileName);
+        toast.success('Document généré avec succès');
+      }
+      recordPatientAccess({ patientId: patient?.id, action: print ? 'PRINT' : 'EXPORT', resourceType: 'Document' });
+    };
+
     try {
       const doc = new jsPDF();
+      if (selectedTemplate.isSickLeave) {
+        writeCertificate(doc, {
+          type: 'arret_travail', startDate: formData.date_debut, endDate: formData.date_fin, outings: formData.sorties,
+          notes: formData.remarques, patientName: getPatientName(), birthDate: patient?.birthDate, doctor: currentUser,
+        });
+        deliver(doc);
+        return;
+      }
       const pageWidth = doc.internal.pageSize.getWidth();
       let y = 20;
 
@@ -320,7 +348,7 @@ export default function MedicalDocumentGenerator({ isOpen, onClose, patient }) {
           doc.setFont('helvetica', 'normal');
           
           const value = values[field.name];
-          if (field.type === 'date') {
+          if (field.type === 'date' || /^\d{4}-\d{2}-\d{2}$/.test(value)) {
             doc.text(formatDate(value), 25, y);
           } else {
             const lines = doc.splitTextToSize(value, pageWidth - 50);
@@ -352,16 +380,7 @@ export default function MedicalDocumentGenerator({ isOpen, onClose, patient }) {
       doc.setFont('helvetica', 'normal');
       doc.text('Signature et cachet', pageWidth - 70, y);
 
-      // Télécharger
-      const fileName = `${selectedTemplate.id}_${getPatientName().replace(/\s/g, '_')}_${formatDate(new Date()).replace(/\//g, '-')}.pdf`;
-      if (print) {
-        doc.autoPrint();
-        printWindow.location.href = doc.output('bloburl');
-      } else {
-        doc.save(fileName);
-        toast.success('Document généré avec succès');
-      }
-      recordPatientAccess({ patientId: patient?.id, action: print ? 'PRINT' : 'EXPORT', resourceType: 'Document' });
+      deliver(doc);
     } catch (error) {
       printWindow?.close();
       console.error('Erreur génération PDF:', error);
@@ -451,9 +470,6 @@ export default function MedicalDocumentGenerator({ isOpen, onClose, patient }) {
                       <Badge variant="outline" className="text-xs">
                         {template.category}
                       </Badge>
-                      <span className="text-xs text-slate-500">
-                        {template.fields.length} champs
-                      </span>
                     </div>
                   </button>
                 ))}
@@ -472,14 +488,20 @@ export default function MedicalDocumentGenerator({ isOpen, onClose, patient }) {
                       <Badge>{selectedTemplate.category}</Badge>
                     </div>
 
-                    {selectedTemplate.fields.map(field => (
+                    {selectedTemplate.fields.filter(field => field.type).map(field => (field.type === 'days' ? (
+                      <SickLeaveDates
+                        key={field.name} start={formData.date_debut} end={formData.date_fin} outings={formData.sorties} withOutings={!!field.withOutings}
+                        onChange={({ start, end, outings }) => setFormData({ ...formData, date_debut: start, date_fin: end, sorties: outings })}
+                      />
+                    ) : (
                       <div key={field.name} className="space-y-2">
-                        <Label className={field.required ? 'after:content-["*"] after:text-red-500 after:ml-1' : ''}>
+                        <Label htmlFor={`document-${field.name}`} className={field.required ? 'after:content-["*"] after:text-red-500 after:ml-1' : ''}>
                           {field.label}
                         </Label>
                         
                         {field.type === 'text' && (
                           <Input
+                            id={`document-${field.name}`}
                             value={formData[field.name] || ''}
                             onChange={(e) => setFormData({...formData, [field.name]: e.target.value})}
                             placeholder={field.placeholder}
@@ -488,6 +510,7 @@ export default function MedicalDocumentGenerator({ isOpen, onClose, patient }) {
                         
                         {field.type === 'textarea' && (
                           <Textarea
+                            id={`document-${field.name}`}
                             value={formData[field.name] || ''}
                             onChange={(e) => setFormData({...formData, [field.name]: e.target.value})}
                             placeholder={field.placeholder}
@@ -497,6 +520,7 @@ export default function MedicalDocumentGenerator({ isOpen, onClose, patient }) {
                         
                         {field.type === 'date' && (
                           <Input
+                            id={`document-${field.name}`}
                             type="date"
                             value={formData[field.name] || ''}
                             onChange={(e) => setFormData({...formData, [field.name]: e.target.value})}
@@ -508,7 +532,7 @@ export default function MedicalDocumentGenerator({ isOpen, onClose, patient }) {
                             value={formData[field.name] || ''}
                             onValueChange={(value) => setFormData({...formData, [field.name]: value})}
                           >
-                            <SelectTrigger>
+                            <SelectTrigger id={`document-${field.name}`}>
                               <SelectValue placeholder="Sélectionner..." />
                             </SelectTrigger>
                             <SelectContent>
@@ -519,7 +543,7 @@ export default function MedicalDocumentGenerator({ isOpen, onClose, patient }) {
                           </Select>
                         )}
                       </div>
-                    ))}
+                    )))}
                   </div>
                 </ScrollArea>
 

@@ -1,5 +1,6 @@
 import { base44 } from '@/api/base44Client';
 import React, { useState, useEffect } from 'react';
+import PageHeader from '@/components/PageHeader';
 import { Button } from "@/components/ui/button";
 import { AdaptiveTable } from '@/components/ui/adaptive-table';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -115,7 +116,10 @@ export default function AuditPage() {
 
   return (
     <RBACGuard user={currentUser} permission={PERMISSIONS.VIEW_AUDIT}>
-      <div className="mx-auto max-w-7xl space-y-6 px-4 pb-6 pt-2 lg:px-8">
+      <div className="max-w-[110rem] space-y-6 px-4 pb-6 pt-2 lg:px-6">
+      <PageHeader title="Audit">
+        <Button onClick={exportToCSV} disabled={filteredLogs.length === 0}><Download /> Exporter le journal</Button>
+      </PageHeader>
       <Tabs defaultValue="main">
         <TabsList>
           <TabsTrigger value="main">Journal d'audit</TabsTrigger>
@@ -126,17 +130,6 @@ export default function AuditPage() {
 
         <TabsContent value="main">
           <div className="space-y-6">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-extrabold leading-tight md:text-3xl">Journal d'audit</h1>
-            <p className="mt-1 text-sm text-muted-foreground">Actions enregistrées par l'application</p>
-          </div>
-          <Button onClick={exportToCSV} disabled={filteredLogs.length === 0}>
-            <Download className="w-4 h-4 mr-2" />
-            Exporter CSV
-          </Button>
-        </div>
-
         <StatStrip
           items={[
             { label: "Aujourd'hui", value: logs.filter(log => formatDate(log.timestamp, 'yyyy-MM-dd') === today).length },

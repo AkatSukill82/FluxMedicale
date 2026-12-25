@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { DRAFT_KEY_PREFIX } from '@/lib/account';
 
-const DRAFT_KEY_PREFIX = 'consultation_draft_';
 const AUTOSAVE_DELAY_MS = 2000;
 const DRAFT_LINKED = 'fluxmed:brouillon-lie';
 
@@ -42,12 +42,13 @@ export default function useConsultationDraft(patientId) {
   /**
    * Note sur le brouillon du poste ce qui existe déjà dans le dossier. Sans ce lien,
    * le reprendre après une coupure créait une seconde consultation.
+   * `inRecord` : tout y est ; la copie du poste peut disparaître avec la session.
    */
-  const linkDraft = useCallback((saved) => {
+  const linkDraft = useCallback((saved, inRecord) => {
     const draft = readDraft();
     // Une autre consultation a pu être commencée entre-temps dans une nouvelle fenêtre.
     if (!draft || (draft.saved?.consultationId && draft.saved.consultationId !== saved.consultationId)) return;
-    localStorage.setItem(storageKey, JSON.stringify({ ...draft, saved }));
+    localStorage.setItem(storageKey, JSON.stringify({ ...draft, saved, inRecord }));
     window.dispatchEvent(new Event(DRAFT_LINKED));
   }, [readDraft, storageKey]);
 

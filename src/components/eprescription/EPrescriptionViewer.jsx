@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
+import { recordPatientAccess } from "@/lib/auditLog";
 import {
   Edit,
   Send,
@@ -241,6 +242,7 @@ export default function EPrescriptionViewer({
         doc.save(`ordonnance_${formatDate(prescription.date_prescription, "yyyy-MM-dd", "sans-date")}.pdf`);
         toast.info("Fenêtre bloquée par le navigateur : l'ordonnance a été téléchargée");
       }
+      recordPatientAccess({ patientId: prescription.patient_id, action: "PRINT", resourceType: "Ordonnance électronique", resourceId: prescription.id });
       setTimeout(() => URL.revokeObjectURL(url), 5 * 60 * 1000);
     } catch (error) {
       console.error("Erreur impression ordonnance:", error);

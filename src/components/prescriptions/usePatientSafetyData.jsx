@@ -12,6 +12,7 @@ import {
   safetyWarnings,
   toDrugList
 } from './drugSafety';
+import { renewableMedicines, withoutRenewed } from './renewals';
 import { getInteractionBaseStatus, loadInteractionBase, subscribeInteractionBase } from './interactionBase';
 
 /**
@@ -97,6 +98,9 @@ export function usePatientSafetyData(patient) {
     [freeTextMeds, data]
   );
 
+  /** Traitement de fond, prêt à renouveler avec sa dernière posologie. */
+  const renewableMeds = useMemo(() => renewableMedicines(data?.prescriptions), [data]);
+
   // Contrôle ponctuel, par exemple au clic sur « Renouveler » : l'ordonnance
   // renouvelée ne doit pas être comptée comme un traitement concomitant.
   const checkSafety = useCallback((prescribed, excludePrescriptionId) => checkPrescriptionSafety({
@@ -105,14 +109,14 @@ export function usePatientSafetyData(patient) {
     allergies
   }), [freeTextMeds, data, allergies]);
 
-  return { allergies, currentMeds, ongoingMeds, checkSafety, isError, isLoading, baseStatus, dataUnavailable: !!patientId && !data };
+  return { allergies, currentMeds, ongoingMeds, renewableMeds, checkSafety, isError, isLoading, baseStatus, dataUnavailable: !!patientId && !data };
 }
 
 /** Analyse de sécurité des médicaments prescrits pour ce patient. */
 export function usePrescriptionSafety(patient, prescribed) {
   const data = usePatientSafetyData(patient);
   const safety = useMemo(
-    () => checkPrescriptionSafety({ prescribed, current: data.currentMeds, allergies: data.allergies }),
+    () => checkPrescriptionSafety({ prescribed, current: withoutRenewed(data.currentMeds, prescribed), allergies: data.allergies }),
     [prescribed, data.currentMeds, data.allergies, data.baseStatus]
   );
   return { ...data, safety };

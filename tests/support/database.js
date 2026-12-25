@@ -116,7 +116,7 @@ export function createDatabase({ data = {}, enforceRules = true, onEvent = () =>
       async list(sort = '-created_date', limit = 50, skip = 0) {
         return api.filter({}, sort, limit, skip);
       },
-      async filter(query, sort = '-created_date', limit = 50, skip = 0) {
+      async filter(query, sort = '-created_date', limit = 50, skip = 0, fields = null) {
         const found = tables[name].filter((record) => can('read', record) && matchesQuery(record, query));
         const key = (sort || '').replace(/^-/, '');
         if (key) {
@@ -124,7 +124,8 @@ export function createDatabase({ data = {}, enforceRules = true, onEvent = () =>
           const direction = sort.startsWith('-') ? -1 : 1;
           found.sort((a, b) => direction * String(a[key] ?? '').localeCompare(String(b[key] ?? '')));
         }
-        return found.slice(skip, skip + limit).map(show);
+        const chosen = (record) => (fields?.length ? Object.fromEntries(['id', ...fields].filter((field) => field in record).map((field) => [field, record[field]])) : record);
+        return found.slice(skip, skip + limit).map(show).map(chosen);
       },
       async get(id) {
         const record = find(id);

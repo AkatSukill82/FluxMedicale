@@ -352,12 +352,16 @@ test('une page restée ouverte apprend l’entrée au cabinet', async (t) => {
   assert.deepEqual(await s.see(ben, 'Allergy'), [made.id], 'l’allergie est visible en même temps que le patient');
 });
 
-test('sans cabinet composé, le secrétariat encode les rendez-vous et l’administrateur les allergies', async () => {
+test('le secrétariat encode les rendez-vous une fois dans le cabinet, l’administrateur les allergies partout', async () => {
   const people = [admin, person('anne', 'editor'), person('desk', 'user')];
   const s = twoPractices({ User: people, Patient: [by(anne, 'p', { ...names, cabinet_id: 'anne' })] });
-  const visit = await s.app(desk).entities.RendezVous.create({ patient_id: 'p', date: '2026-12-30', heure_debut: '09:00', heure_fin: '09:15', type_consultation: 'Consultation', medecin_assigne: anne.email });
+  const visit = { patient_id: 'p', date: '2026-12-30', heure_debut: '09:00', heure_fin: '09:15', type_consultation: 'Consultation', medecin_assigne: anne.email };
+  await refused(s.app(desk).entities.RendezVous.create(visit));
   const allergy = await s.app(admin).entities.Allergy.create(latex);
-  assert.deepEqual([await s.see(anne, 'RendezVous'), await s.see(anne, 'Allergy')], [[visit.id], [allergy.id]]);
+  assert.deepEqual(await s.see(anne, 'Allergy'), [allergy.id]);
+  await s.compose('oak', [anne, desk]);
+  const made = await s.app(s.now(desk)).entities.RendezVous.create(visit);
+  assert.deepEqual(await s.see(anne, 'RendezVous'), [made.id]);
 });
 
 test('personne ne change son propre cabinet depuis son compte', async () => {

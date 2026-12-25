@@ -223,7 +223,7 @@
         },
         {
           "data.statut": {
-            "$ne": "Verrouillee"
+            "$in": ["Brouillon", "Completee"]
           }
         },
         {

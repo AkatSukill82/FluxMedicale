@@ -87,11 +87,6 @@ export default function TemplateSelector({ onSelectTemplate, onCreateTemplate, c
                           <Badge variant="outline" className="text-xs">
                             {scheme.medications?.length || 0} médicaments
                           </Badge>
-                          {scheme.is_shared && (
-                            <Badge variant="secondary" className="text-xs">
-                              Partagé
-                            </Badge>
-                          )}
                         </div>
                       </div>
                     </div>

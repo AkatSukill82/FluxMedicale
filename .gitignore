@@ -29,3 +29,12 @@ dist-ssr
 
 .env
 base44/.app.jsonc
+
+
+# Clés et certificats : jamais sur GitHub
+*.pem
+*.p12
+*.pfx
+*.key
+*.jks
+*.keystore

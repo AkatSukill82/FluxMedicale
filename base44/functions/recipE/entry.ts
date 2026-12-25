@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { forbidden, isDoctor, serverError, sessionUser } from '../../shared/auth.ts';
 import { addDays, brusselsDate } from '../../shared/brussels.ts';
+import { asId, asText, readBody } from '../../shared/input.ts';
 import { practiceStamp } from '../../shared/practice.ts';
 
 // Recip-e v4 - Prescription Électronique Belgique
@@ -22,18 +23,15 @@ export default async function (req: Request): Promise<Response> {
 
     if (!isDoctor(user)) return forbidden('Seul un médecin peut prescrire');
 
-    const body = await req.json().catch(() => ({}));
+    const body = await readBody(req);
     const { action } = body;
 
     switch (action) {
       case 'create_prescription': {
         // Créer et envoyer une prescription à Recip-e
-        const { 
-          patient_id,
-          patient_niss,
-          medications,
-          validity_days = 3
-        } = body;
+        const { patient_niss, medications } = body;
+        const patient_id = asId(body.patient_id);
+        const days = Math.min(Math.max(Math.trunc(Number(body.validity_days)) || 3, 1), 365);
 
         if (!patient_id || !patient_niss || !Array.isArray(medications) || !medications.length || medications.length > 30) {
           return Response.json({ 
@@ -43,8 +41,8 @@ export default async function (req: Request): Promise<Response> {
 
         const validity = {
           start_date: brusselsDate(),
-          end_date: addDays(brusselsDate(), Number(validity_days) || 3),
-          days: Number(validity_days) || 3,
+          end_date: addDays(brusselsDate(), days),
+          days,
         };
 
         const [patient] = await base44.entities.Patient.filter({ id: patient_id });
@@ -58,12 +56,12 @@ export default async function (req: Request): Promise<Response> {
           ...practiceStamp(user, patient),
           date_prescription: new Date().toISOString(),
           medicaments: medications.map((med: Record<string, any>) => ({
-            nom_produit: med.product_name || med.nom_produit,
-            ...(med.cnk ? { cnk: String(med.cnk) } : {}),
-            posologie: med.posology || med.posologie || 'Selon prescription',
-            duree_traitement: med.duration || med.duree_traitement || '',
-            quantite: Number(med.quantity || med.quantite) || 1,
-            instructions: med.instructions || ''
+            nom_produit: asText(med?.product_name || med?.nom_produit, 300),
+            ...(med?.cnk ? { cnk: asText(med.cnk, 20) } : {}),
+            posologie: asText(med?.posology || med?.posologie) || 'Selon prescription',
+            duree_traitement: asText(med?.duration || med?.duree_traitement, 200),
+            quantite: Number(med?.quantity || med?.quantite) || 1,
+            instructions: asText(med?.instructions, 2000)
           })),
           statut_recip_e: 'Brouillon',
           recip_e_validity_start: validity.start_date,
@@ -93,11 +91,8 @@ export default async function (req: Request): Promise<Response> {
 
       case 'get_prescription': {
         // Récupérer une prescription par RID
-        const { rid } = body;
-        
-        const prescriptions = await base44.entities.Prescription.filter({ 
-          recip_e_rid: rid 
-        });
+        const rid = asId(body.rid);
+        const prescriptions = rid ? await base44.entities.Prescription.filter({ recip_e_rid: rid }) : [];
 
         if (prescriptions.length === 0) {
           return Response.json({ 
@@ -112,8 +107,8 @@ export default async function (req: Request): Promise<Response> {
 
       case 'cancel_prescription': {
         // Annuler une prescription
-        const { prescription_id, rid, reason } = body;
-        
+        const [prescription_id, rid, reason] = [asId(body.prescription_id), asId(body.rid), asText(body.reason)];
+
         let prescription;
         if (prescription_id) {
           const prescriptions = await base44.entities.Prescription.filter({ 
@@ -168,12 +163,13 @@ export default async function (req: Request): Promise<Response> {
 
       case 'get_history': {
         // Historique prescriptions d'un patient
-        const { patient_id, limit = 50 } = body;
-        
+        const patient_id = asId(body.patient_id);
+        if (!patient_id) return Response.json({ error: 'Patient requis' }, { status: 400 });
+
         const prescriptions = await base44.entities.Prescription.filter(
           { patient_id },
           '-date_prescription',
-          Math.min(Math.max(Number(limit) || 50, 1), 200)
+          Math.min(Math.max(Number(body.limit) || 50, 1), 200)
         );
 
         // Enrichir avec statut Recip-e
@@ -192,13 +188,11 @@ export default async function (req: Request): Promise<Response> {
 
       case 'check_status': {
         // Vérifier le statut d'une prescription sur Recip-e
-        const { rid } = body;
-        
+        const rid = asId(body.rid);
+
         // En production: appel SOAP Recip-e GetPrescriptionStatus
         // Simulation
-        const prescriptions = await base44.entities.Prescription.filter({ 
-          recip_e_rid: rid 
-        });
+        const prescriptions = rid ? await base44.entities.Prescription.filter({ recip_e_rid: rid }) : [];
 
         if (prescriptions.length === 0) {
           return Response.json({ 
@@ -224,7 +218,8 @@ export default async function (req: Request): Promise<Response> {
 
       case 'extend_validity': {
         // Prolonger la validité d'une prescription
-        const { prescription_id, additional_days = 3 } = body;
+        const { additional_days = 3 } = body;
+        const prescription_id = asId(body.prescription_id);
         const days = Number(additional_days);
         if (!Number.isInteger(days) || days < 1 || days > 365) {
           return Response.json({ error: 'Nombre de jours invalide' }, { status: 400 });

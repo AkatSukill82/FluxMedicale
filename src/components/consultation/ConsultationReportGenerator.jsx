@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { atTime, dateLocale } from '@/i18n/dateLocale';
+import { recordPatientAccess } from '@/lib/auditLog';
 import { autoTable, jsPDF } from '@/lib/pdf';
 import { toast } from 'sonner';
 import { showNumber } from '../measures/measures';
@@ -400,6 +401,7 @@ export default function ConsultationReportGenerator({
       // Télécharger le PDF
       const fileName = `consultation_${getPatientName().replace(/\s+/g, '_')}_${format(new Date(), 'yyyyMMdd')}.pdf`;
       doc.save(fileName);
+      recordPatientAccess({ patientId: patient?.id || consultation?.patient_id, action: 'EXPORT', resourceType: 'Rapport de consultation', resourceId: consultation?.id });
       
       onClose();
     } catch (error) {

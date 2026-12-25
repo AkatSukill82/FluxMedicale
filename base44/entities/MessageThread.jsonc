@@ -75,11 +75,43 @@
   ],
   "rls": {
     "create": {
-      "data.participants": {
-        "$in": [
-          "{{user.email}}"
-        ]
-      }
+      "$and": [
+        {
+          "data.participants": {
+            "$in": [
+              "{{user.email}}"
+            ]
+          }
+        },
+        {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            },
+            {
+              "$and": [
+                {
+                  "user_condition": {
+                    "role": "user"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "data.cabinet_membre": "oui"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
     },
     "read": {
       "$or": [

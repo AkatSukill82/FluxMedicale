@@ -4,7 +4,10 @@
  */
 import { tr } from '@/i18n/translate';
 import { COLON } from '@/i18n/language';
-export async function downloadBillingPdf({ filename, title, subtitle, info = [], head, body, totals = [] }) {
+import { recordPatientsExport } from '@/lib/auditLog';
+
+/** `patientIds` : patients nommés dans le PDF ; la sortie se lit dans l'historique de leur dossier. */
+export async function downloadBillingPdf({ filename, patientIds, title, subtitle, info = [], head, body, totals = [] }) {
   const { autoTable, jsPDF } = await import('@/lib/pdf');
 
   const doc = new jsPDF();
@@ -39,6 +42,7 @@ export async function downloadBillingPdf({ filename, title, subtitle, info = [],
     y += 6;
   });
 
+  recordPatientsExport(patientIds, { action: 'EXPORT_FACTURE_PDF', resourceType: 'Facture', details: JSON.stringify({ fichier: filename }) });
   doc.save(`${String(filename).replace(/[^\w.-]+/g, '_')}.pdf`);
 }
 

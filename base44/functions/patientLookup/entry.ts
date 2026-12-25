@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { isDoctor, serverError, sessionUser } from '../../shared/auth.ts';
+import { readBody } from '../../shared/input.ts';
 import { isMember } from '../../shared/practice.ts';
 
 /**
@@ -63,7 +64,7 @@ export default async function (req: Request): Promise<Response> {
       return Response.json({ error: 'Non autorisé' }, { status: 401 });
     }
 
-    const { action, niss, numbers } = await req.json().catch(() => ({}));
+    const { action, niss, numbers } = await readBody(req, 50_000);
 
     // Parmi ces numéros, ceux de patients du cabinet qui refusent le partage. Un second dossier
     // ouvert par un collègue doit rester privé aussi. Rien d'autre n'est dit de ces patients.

@@ -82,9 +82,18 @@
           }
         },
         {
-          "user_condition": {
-            "role": "user"
-          }
+          "$and": [
+            {
+              "user_condition": {
+                "role": "user"
+              }
+            },
+            {
+              "user_condition": {
+                "data.cabinet_membre": "oui"
+              }
+            }
+          ]
         }
       ]
     },
@@ -101,9 +110,18 @@
           }
         },
         {
-          "user_condition": {
-            "role": "user"
-          }
+          "$and": [
+            {
+              "user_condition": {
+                "role": "user"
+              }
+            },
+            {
+              "user_condition": {
+                "data.cabinet_membre": "oui"
+              }
+            }
+          ]
         }
       ]
     },
@@ -120,9 +138,18 @@
           }
         },
         {
-          "user_condition": {
-            "role": "user"
-          }
+          "$and": [
+            {
+              "user_condition": {
+                "role": "user"
+              }
+            },
+            {
+              "user_condition": {
+                "data.cabinet_membre": "oui"
+              }
+            }
+          ]
         }
       ]
     },
@@ -139,9 +166,18 @@
           }
         },
         {
-          "user_condition": {
-            "role": "user"
-          }
+          "$and": [
+            {
+              "user_condition": {
+                "role": "user"
+              }
+            },
+            {
+              "user_condition": {
+                "data.cabinet_membre": "oui"
+              }
+            }
+          ]
         }
       ]
     }

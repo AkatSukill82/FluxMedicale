@@ -21,7 +21,7 @@ export const PATIENT_ENTITIES = [
   'CareGoal', 'TherapeuticGoal', 'TreatmentPlan', 'TreatmentProgress', 'PatientPathwayEnrollment', 'FamilyLink',
   'VisitQuestionnaire',
 ];
-export const TEAM_ENTITIES = ['RendezVous', 'CalendarSlot', 'ChatMessage', 'Letter'];
+export const TEAM_ENTITIES = ['RendezVous', 'CalendarSlot', 'GardeService', 'ChatMessage', 'Letter'];
 const AGENDA = new Set(['RendezVous', 'CalendarSlot']);
 
 const PATIENT_BOUND = new Set(PATIENT_ENTITIES);
@@ -35,6 +35,12 @@ const REFUSAL_TTL = 10 * 60_000;
 
 /** La personne travaille-t-elle dans un cabinet dont les dossiers sont partagés ? */
 export const isMember = (user) => !!user?.cabinet_id && user.cabinet_membre === 'oui';
+
+/**
+ * Un compte de secrétariat n'ouvre rien tant que l'administrateur ne l'a pas mis dans un cabinet :
+ * c'est aussi l'état d'un compte que quelqu'un se serait créé tout seul.
+ */
+export const isWaitingForPractice = (user) => !!user && !['admin', 'editor'].includes(user.role) && !isMember(user);
 
 /** Le patient a-t-il refusé que son dossier soit partagé ? */
 export const isPrivatePatient = (patient) => patient?.cabinet_id === '';

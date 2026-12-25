@@ -1,4 +1,4 @@
-import React, { useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
@@ -31,6 +31,16 @@ export default function PatientSearch({ large = false, className }) {
   // La patientèle n'est chargée qu'au premier usage de la recherche.
   const [isUsed, setIsUsed] = useState(false);
 
+  // À l'accueil, avec un clavier : on tape tout de suite un nom. La liste attend une lettre ou un clic ;
+  // au doigt, rien ne s'ouvre, sinon le clavier de la tablette cacherait la page.
+  const isQuiet = useRef(false);
+  useEffect(() => {
+    if (!large || !window.matchMedia('(hover: hover) and (pointer: fine)').matches || document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+    isQuiet.current = true;
+    inputRef.current?.focus({ preventScroll: true });
+    isQuiet.current = false;
+  }, [large]);
+
   // Toute la patientèle : la recherche doit aussi trouver les anciens dossiers.
   const { data: patients = [], isLoading, isError } = useOfflinePatients('-created_date', 5000, { enabled: isUsed });
   const today = format(new Date(), 'yyyy-MM-dd');
@@ -61,6 +71,7 @@ export default function PatientSearch({ large = false, className }) {
       if (isOpen && results[active]) open(results[active].id);
     } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
+      setIsUsed(true);
       setIsOpen(true);
       const step = event.key === 'ArrowDown' ? 1 : -1;
       setActive((index) => (results.length ? (index + step + results.length) % results.length : 0));
@@ -85,9 +96,9 @@ export default function PatientSearch({ large = false, className }) {
         aria-activedescendant={isOpen && results[active] ? `${listId}-${active}` : undefined}
         placeholder={large ? t('dashboard.searchPlaceholder') : t('nav.searchPatient')}
         value={text}
-        onChange={(event) => { setText(event.target.value); setActive(0); setIsOpen(true); }}
-        onFocus={() => { setIsUsed(true); setIsOpen(true); }}
-        onClick={() => setIsOpen(true)}
+        onChange={(event) => { setText(event.target.value); setActive(0); setIsUsed(true); setIsOpen(true); }}
+        onFocus={() => { if (!isQuiet.current) { setIsUsed(true); setIsOpen(true); } }}
+        onClick={() => { setIsUsed(true); setIsOpen(true); }}
         onBlur={() => setIsOpen(false)}
         onKeyDown={onKeyDown}
         className={cn(

@@ -10,10 +10,11 @@
 // deno-lint-ignore no-explicit-any
 type Row = Record<string, any>;
 
-const TEXTS: Record<string, { locale: string; hello: string; phone: string; unnamed: string; closing: string; subject: string; body: string; date: (day: string, time: string) => string; after: string }> = {
+const TEXTS: Record<string, { locale: string; hello: string; phone: string; unnamed: string; closing: string; stop: string; subject: string; body: string; date: (day: string, time: string) => string; after: string }> = {
   fr: {
     locale: 'fr-BE', hello: 'Bonjour,', phone: 'Téléphone :', unnamed: 'Votre cabinet médical',
     closing: 'Ne répondez pas à ce message avec des informations médicales. En cas d\'urgence, appelez le 112.',
+    stop: 'Vous ne voulez plus recevoir ces e-mails ? Dites-le au cabinet.',
     subject: 'Rappel de votre rendez-vous', body: 'Nous vous rappelons votre rendez-vous.',
     date: (day, time) => `Date : ${day} à ${time}`,
     after: 'Si cette heure ne vous convient plus, appelez le cabinet.',
@@ -21,6 +22,7 @@ const TEXTS: Record<string, { locale: string; hello: string; phone: string; unna
   nl: {
     locale: 'nl-BE', hello: 'Beste,', phone: 'Telefoon:', unnamed: 'Uw artsenpraktijk',
     closing: 'Stuur geen medische informatie als antwoord op dit bericht. Bel in een noodgeval 112.',
+    stop: 'Wilt u deze e-mails niet meer krijgen? Laat het de praktijk weten.',
     subject: 'Herinnering aan uw afspraak', body: 'We herinneren u aan uw afspraak.',
     date: (day, time) => `Datum: ${day} om ${time}`,
     after: 'Past dit uur u niet meer? Bel dan de praktijk.',
@@ -28,6 +30,7 @@ const TEXTS: Record<string, { locale: string; hello: string; phone: string; unna
   en: {
     locale: 'en-GB', hello: 'Hello,', phone: 'Phone:', unnamed: 'Your medical practice',
     closing: 'Please do not reply to this message with medical information. In an emergency, call 112.',
+    stop: 'If you no longer want these e-mails, please tell the practice.',
     subject: 'Reminder of your appointment', body: 'This is a reminder of your appointment.',
     date: (day, time) => `Date: ${day} at ${time}`,
     after: 'If this time no longer suits you, please call the practice.',
@@ -69,7 +72,7 @@ export function reminderEmail({ patient, slot, cabinet, phone }: { patient: Row;
     text.hello,
     [text.body, text.date(day, slot.slice(11)), text.after].join('\n'),
     [phone && `${text.phone} ${phone}`, name || text.unnamed].filter(Boolean).join('\n'),
-    text.closing,
+    [text.closing, text.stop].join('\n'),
   ];
   return {
     to: emailOf(patient),

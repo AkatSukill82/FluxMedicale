@@ -15,6 +15,8 @@ import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import RouteGuard from '@/components/auth/RouteGuard';
 import IdleTimeout from '@/components/auth/IdleTimeout';
 import MFAGate from '@/components/auth/MFAGate';
+import WaitingForPractice from '@/components/auth/WaitingForPractice';
+import { isWaitingForPractice } from '@/lib/practice';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import AppLoader from '@/components/AppLoader';
 import AskDialog from '@/components/ask';
@@ -62,7 +64,7 @@ const ConnectionError = ({ onRetry }) => (
 );
 
 const AuthenticatedApp = () => {
-  const { isAuthenticated, isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin, checkAppState } = useAuth();
+  const { user, isAuthenticated, isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin, checkAppState } = useAuth();
   const navigate = useNavigate();
   const isLoading = isLoadingPublicSettings || isLoadingAuth;
   // Le client Base44 n'impose pas la connexion (le site public s'en passe) :
@@ -96,6 +98,8 @@ const AuthenticatedApp = () => {
     }
     return <ConnectionError onRetry={checkAppState} />;
   }
+
+  if (isWaitingForPractice(user)) return <WaitingForPractice onRetry={checkAppState} />;
 
   // Render the main app
   return (

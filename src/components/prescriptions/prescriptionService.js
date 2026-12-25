@@ -1,6 +1,8 @@
 import { base44 } from '@/api/base44Client';
 import { isSimulated } from '@/lib/integrationStatus';
+import { toast } from 'sonner';
 import { keepRecord, newAttempt } from '../consultation/keepRecord';
+import { renewalUpdates } from './renewals';
 
 /** NISS du patient, quel que soit le système d'identification utilisé à l'encodage. */
 export const getPatientNISS = (patient) =>
@@ -76,6 +78,16 @@ export async function savePrescription({ patient, currentUser, medicaments, atte
   if (!data?.prescription_id) throw new Error(data?.error || 'Prescription non enregistrée');
   await base44.entities.Prescription.update(data.prescription_id, fields);
   return { ...data.prescription, id: data.prescription_id, ...fields };
+}
+
+/** Les ordonnances récurrentes entièrement represcrites ne sont plus « à renouveler ». Un échec n'annule pas l'ordonnance faite. */
+export async function followRenewals(medications) {
+  try {
+    await Promise.all(renewalUpdates(medications).map(({ id, changes }) => base44.entities.Prescription.update(id, changes)));
+  } catch (error) {
+    console.warn('Échéance de renouvellement non avancée :', error);
+    toast.warning("L'ancienne ordonnance reste marquée « à renouveler »", { description: 'La nouvelle est bien enregistrée.' });
+  }
 }
 
 /**

@@ -7,6 +7,7 @@ import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { recordPatientAccess } from '@/lib/auditLog';
 import { printHtml } from '@/lib/printHtml';
 import BillingSection from '../consultation/BillingSection';
 import { invoiceTotals, lineAmount } from '../consultation/consultationPayload';
@@ -105,7 +106,10 @@ export default function QuickBilling({ patient, isOpen, onClose }) {
     onSuccess: (invoice) => {
       invalidateBilling(queryClient);
       toast.success('Attestation enregistrée');
-      if (isPrinting) printHtml(receiptHtml({ invoice, codes, conventioned, doctor: user, patientName, niss: getNiss(patient) }));
+      if (isPrinting) {
+        printHtml(receiptHtml({ invoice, codes, conventioned, doctor: user, patientName, niss: getNiss(patient) }));
+        recordPatientAccess({ patientId: patient.id, action: 'PRINT', resourceType: 'Attestation', resourceId: invoice.id });
+      }
       onClose();
     },
     onError: (error) => {

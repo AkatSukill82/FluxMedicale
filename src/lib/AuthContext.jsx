@@ -12,7 +12,9 @@ const AuthContext = createContext();
  * Ouvre la page de connexion. Le chemin demandé reste dans l'onglet : il peut
  * contenir l'identifiant d'un patient et ne figure dans aucune adresse.
  */
-function requestLogin(returnPath) {
+async function requestLogin(returnPath) {
+  // Session refusée par le serveur : la copie des dossiers ne reste pas sur le poste.
+  if (appParams.token) await purgeLocalData({ isRefused: true });
   markLoginRequested(returnPath);
   if (frameContext === 'editeur') base44.auth.redirectToLogin(`${window.location.origin}/Dashboard`);
   else window.location.replace(appParams.token ? '/connexion?motif=fin' : '/connexion');

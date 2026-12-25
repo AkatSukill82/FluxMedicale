@@ -75,7 +75,7 @@ export default function AnswerRequestDialog({ request, onClose }) {
       console.error('Réponse à une demande du patient :', error);
       toast.error("La réponse n'a pas été enregistrée", {
         description: changesPatient(request)
-          ? "Seuls l'administrateur et le médecin qui a créé la fiche peuvent y inscrire une limitation ou une opposition."
+          ? 'Seul un médecin qui suit ce patient peut inscrire une limitation ou une opposition dans la fiche.'
           : "Seuls l'administrateur et le médecin chargé de la demande peuvent y répondre.",
       });
     },
@@ -117,7 +117,7 @@ export default function AnswerRequestDialog({ request, onClose }) {
           )}
 
           <div className="space-y-2">
-            <Label htmlFor="request-answer">Réponse donnée, ou motif du refus</Label>
+            <Label htmlFor="request-answer">{type.answerLabel || 'Réponse donnée, ou motif du refus'}</Label>
             <Textarea
               id="request-answer"
               value={answer}

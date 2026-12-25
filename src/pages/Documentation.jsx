@@ -1,7 +1,6 @@
-import React, { useState, useRef } from 'react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import React, { useState } from 'react';
+import PageHeader from '@/components/PageHeader';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Stethoscope,
@@ -17,8 +16,11 @@ import {
   ShieldCheck,
   Pill,
   CheckCircle,
-  Printer,
-  Download
+  ChevronDown,
+  Download,
+  Keyboard,
+  Link2,
+  Loader2
 } from 'lucide-react';
 import { jsPDF } from '@/lib/pdf';
 import TemplatesPanel from '@/components/documents/TemplatesPanel';
@@ -36,7 +38,6 @@ import { createPageUrl } from '@/utils';
 import { LOCALE } from '@/i18n/language';
 import { tr } from '@/i18n/translate';
 
-/** Raccourcis réellement gérés par l'application (palette et page Patients). */
 /** Ce qui ne se devine pas à l'écran, en quelques phrases. */
 const HOW_TO = [
   { title: 'Utiliser un modèle de consultation', text: 'Dans une consultation, ouvrez ⋯ puis « Utiliser un modèle ». Vous voyez vos modèles, puis ceux de votre spécialité. La recherche passe par toutes les spécialités. Pour adapter un modèle : ⋯ à côté de son nom, puis « Copier et adapter ».' },
@@ -44,12 +45,17 @@ const HOW_TO = [
   { title: 'Envoyer un rappel la veille du rendez-vous', text: 'L\'administrateur allume ce rappel dans Utilisateurs, onglet « Services externes ». Il faut d\'abord, dans Base44, une formule payante et un nom de domaine relié. L\'agenda dit ensuite si le rappel est parti, ou pourquoi il ne partira pas.' },
   { title: 'Changer la langue', text: 'Touchez vos initiales en bas du menu (sur téléphone, « Plus »), puis choisissez la langue. Les prochaines lettres et notes sont écrites dans cette langue. Ce qui est déjà dans un dossier ne change pas.' },
 ];
+/** Raccourcis réellement gérés par l'application (palette et page Patients). */
 const SHORTCUTS = [
-  { key: 'Ctrl + K', action: 'Ouvrir la palette de commandes' },
+  { key: 'Ctrl + K', action: 'Chercher un patient ou une page' },
+  { key: 'Alt + N', action: 'Nouvelle consultation (dossier patient ouvert)' },
+  { key: 'Ctrl + Entrée', action: 'Terminer la consultation ou enregistrer l\'ordonnance' },
+  { key: 'Tab', action: 'Aller au prochain champ [à remplir] d\'un modèle' },
+  { key: 'Entrée', action: 'Ajouter le premier médicament trouvé' },
   { key: 'Alt + E', action: 'Lire la carte eID (page Patients)' },
-  { key: 'Alt + F', action: 'Facturation rapide (dossier patient ouvert)' },
-  { key: 'Alt + P', action: 'Prescription rapide (dossier patient ouvert)' },
-  { key: 'Alt + V', action: 'Vaccination rapide (dossier patient ouvert)' },
+  { key: 'Alt + F', action: 'Attestation sans consultation (dossier patient ouvert)' },
+  { key: 'Alt + P', action: 'Ordonnance (dossier patient ouvert)' },
+  { key: 'Alt + V', action: 'Vaccin (dossier patient ouvert)' },
   { key: 'Echap', action: 'Fermer les fenêtres de dialogue' }
 ];
 
@@ -58,9 +64,33 @@ const ICONS = {
   medecins: UserRound, rappels: Bell, facturation: CreditCard, lettres: Mail, cabinet: MessageSquare, aide: LifeBuoy, confidentialite: ShieldCheck,
 };
 
+function Section({ title, children }) {
+  return (
+    <section className="space-y-2.5">
+      <h2 className="text-lg font-semibold">{title}</h2>
+      <ul className="divide-y rounded-2xl border bg-card">{children}</ul>
+    </section>
+  );
+}
+
+/** Une ligne qui s'ouvre au toucher : la page reste courte. */
+function Fold({ title, icon: Icon, children }) {
+  return (
+    <li>
+      <details className="group">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 rounded-2xl px-4 py-2 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+          {Icon && <Icon className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />}
+          <span className="min-w-0 flex-1">{title}</span>
+          <ChevronDown className="h-5 w-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true" />
+        </summary>
+        <div className="px-4 pb-4 pt-1">{children}</div>
+      </details>
+    </li>
+  );
+}
+
 export default function DocumentationPage() {
   const [generating, setGenerating] = useState(false);
-  const contentRef = useRef(null);
 
   const { edits } = useReleaseEdits();
   const visible = (lines) => lines.filter((line) => !line.isHidden);
@@ -296,15 +326,12 @@ export default function DocumentationPage() {
     }
   };
 
-  const handlePrint = () => {
-    window.print();
-  };
-
   return (
-    <div className="mx-auto max-w-7xl space-y-6 px-4 pb-6 pt-2 lg:px-8">
+    <div className="max-w-[110rem] space-y-5 px-4 pb-6 pt-2 lg:px-6">
+      <PageHeader title="Documentation" />
       <Tabs defaultValue="main">
         <TabsList>
-          <TabsTrigger value="main">Documentation</TabsTrigger>
+          <TabsTrigger value="main">Aide</TabsTrigger>
           <TabsTrigger value="modeles-doc">Modèles de documents</TabsTrigger>
           <TabsTrigger value="modeles-consult">Modèles de consultation</TabsTrigger>
           <TabsTrigger value="rapports">Rapports médicaux</TabsTrigger>
@@ -312,161 +339,46 @@ export default function DocumentationPage() {
         </TabsList>
 
         <TabsContent value="main">
-          <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-extrabold leading-tight md:text-3xl">
-            Documentation FluxMed
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">Guide d'utilisation du logiciel de gestion de cabinet</p>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={handlePrint}>
-            <Printer className="w-4 h-4 mr-2" />
-            Imprimer
-          </Button>
-          <Button onClick={generatePDF} disabled={generating} className="bg-blue-600 hover:bg-blue-700">
-            <Download className="w-4 h-4 mr-2" />
-            {generating ? 'Génération...' : 'Télécharger PDF'}
-          </Button>
-        </div>
-      </div>
+          <div className="max-w-3xl space-y-7">
+            <Section title="Comment faire">
+              {HOW_TO.map(({ title, text }) => <Fold key={title} title={title}><p>{text}</p></Fold>)}
+            </Section>
 
-      {/* Contenu principal */}
-      <div ref={contentRef} className="print-content">
-        {/* Introduction */}
-        <Card className="mb-6">
-          <CardHeader>
-            <div className="flex items-center gap-3">
-              <div className="p-3 bg-blue-100 rounded-full">
-                <Stethoscope className="w-8 h-8 text-blue-600" />
-              </div>
-              <div>
-                <CardTitle className="text-xl">Bienvenue dans FluxMed</CardTitle>
-                <CardDescription>
-                  Gestion de cabinet pour les médecins belges, généralistes et spécialistes
-                </CardDescription>
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <p className="text-muted-foreground mb-4">
-              FluxMed réunit la gestion des patients, l'agenda, la facturation INAMI, les prescriptions et les
-              documents. Les échanges avec les services belges
-              (MyCareNet, Recip-e, eHealthBox, hubs) sont simulés à ce stade : rien n'est transmis.
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <Badge variant="outline" className="bg-green-50">Journal d'audit</Badge>
-              <Badge variant="outline" className="bg-green-50">Double authentification</Badge>
-              <Badge variant="outline" className="bg-green-50">Lecture eID</Badge>
-              <Badge variant="outline" className="bg-green-50">Registres (page Audit)</Badge>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="mb-6">
-          <CardHeader>
-            <CardTitle className="text-lg">Nouveautés de la version {latest?.number}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ul className="space-y-2">
-              {novelties.map((text) => <li key={text} className="max-w-[75ch]">{text}</li>)}
-            </ul>
-            <Button asChild variant="secondary" className="no-print mt-4">
-              <Link to={createPageUrl('Nouveautes')}>Toutes les versions</Link>
-            </Button>
-          </CardContent>
-        </Card>
-
-        <Card className="mb-6">
-          <CardHeader>
-            <CardTitle className="text-lg">Comment faire</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <dl className="max-w-[75ch] space-y-4">
-              {HOW_TO.map(({ title, text }) => (
-                <div key={title}>
-                  <dt className="font-semibold">{title}</dt>
-                  <dd>{text}</dd>
-                </div>
+            <Section title="Ce que fait FluxMed">
+              {modules.map(({ title, icon, features }) => (
+                <Fold key={title} title={title} icon={icon}>
+                  <ul className="list-disc space-y-1 pl-5 marker:text-muted-foreground">
+                    {features.map((feature) => <li key={feature}>{feature}</li>)}
+                  </ul>
+                </Fold>
               ))}
-            </dl>
-          </CardContent>
-        </Card>
-
-        {/* Modules */}
-        <h2 className="text-xl font-bold mb-4">Modules & Fonctionnalités</h2>
-        <div className="grid md:grid-cols-2 gap-4 mb-6">
-          {modules.map((module, index) => (
-            <Card key={index} className="hover:shadow-md transition-shadow">
-              <CardHeader className="pb-2">
-                <div className="flex items-center gap-3">
-                  <div className="rounded-full bg-secondary p-2">
-                    <module.icon className="w-5 h-5" />
-                  </div>
-                  <CardTitle className="text-base">{module.title}</CardTitle>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <ul className="text-sm space-y-1">
-                  {module.features.map((feature, idx) => (
-                    <li key={idx} className="flex items-start gap-2">
-                      <CheckCircle className="w-4 h-4 text-green-500 flex-shrink-0 mt-0.5" />
-                      <span>{feature}</span>
-                    </li>
+              <Fold title="Liaisons avec d'autres services" icon={Link2}>
+                <dl className="space-y-2">
+                  {integrations.map(({ name, description }) => (
+                    <div key={name}><dt className="font-medium">{name}</dt><dd className="text-muted-foreground">{description}</dd></div>
                   ))}
+                </dl>
+              </Fold>
+              <Fold title="Raccourcis clavier" icon={Keyboard}>
+                <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2">
+                  {SHORTCUTS.map(({ key, action }) => (
+                    <React.Fragment key={key}>
+                      <dt><kbd className="rounded-lg bg-secondary px-2 py-1 text-sm font-medium">{key}</kbd></dt><dd>{action}</dd>
+                    </React.Fragment>
+                  ))}
+                </dl>
+              </Fold>
+            </Section>
 
-                </ul>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-
-        {/* Intégrations */}
-        <Card className="mb-6">
-          <CardHeader>
-            <CardTitle className="text-lg">Liaisons avec d'autres services</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-3">
-              {integrations.map((integration, idx) => (
-                <div key={idx} className="p-3 bg-slate-50 rounded-lg">
-                  <p className="font-medium text-sm">{integration.name}</p>
-                  <p className="text-sm text-muted-foreground">{integration.description}</p>
-                </div>
-              ))}
+            <div className="flex flex-wrap gap-3">
+              <Button variant="outline" onClick={generatePDF} disabled={generating}>
+                {generating ? <Loader2 className="animate-spin" /> : <Download />} Tout télécharger en PDF
+              </Button>
+              <Button asChild variant="ghost">
+                <Link to={createPageUrl('Nouveautes')}>Nouveautés de la version {latest?.number}</Link>
+              </Button>
             </div>
-          </CardContent>
-        </Card>
-
-        {/* Raccourcis */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">Raccourcis Clavier</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid sm:grid-cols-2 gap-2">
-              {SHORTCUTS.map((shortcut, idx) => (
-                <div key={idx} className="flex items-center gap-3">
-                  <kbd className="px-2 py-1 bg-slate-100 rounded text-xs font-mono">{shortcut.key}</kbd>
-                  <span className="text-sm">{shortcut.action}</span>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Style d'impression */}
-      <style>{`
-        @media print {
-          .no-print { display: none !important; }
-          .print-content { padding: 0; }
-          body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        }
-      `}</style>
-</div>
+          </div>
         </TabsContent>
 
         <TabsContent value="modeles-doc">
@@ -485,6 +397,6 @@ export default function DocumentationPage() {
           <ParcoursPatientPanel />
         </TabsContent>
       </Tabs>
-        </div>
+    </div>
   );
 }

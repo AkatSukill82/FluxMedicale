@@ -14,8 +14,7 @@ test('un médecin néerlandophone consulte avec un modèle, et la note s’enreg
   assert.equal(await page.locator('html').getAttribute('lang'), 'nl');
   await page.getByRole('button', { name: nl('Nouvelle consultation') }).first().click();
   const visit = page.getByRole('dialog', { name: nl('Nouvelle consultation') });
-  await visit.getByRole('button', { name: nl('Autres outils') }).click();
-  await page.getByRole('menuitem', { name: nl('Utiliser un modèle') }).click();
+  await visit.getByRole('button', { name: nl('Utiliser un modèle') }).click();
 
   const templates = page.getByRole('dialog', { name: nl('Utiliser un modèle') });
   await templates.getByRole('searchbox').fill('griepaal');

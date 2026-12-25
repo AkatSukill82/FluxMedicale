@@ -9,6 +9,7 @@ import { AiContentNotice } from '@/components/ai/AiGate';
 import { AiDisabledError, askAi } from '@/lib/ai';
 import { useCabinetFeatures } from '@/lib/cabinetFeatures';
 import RealTimeInteractionAlert from '../prescriptions/RealTimeInteractionAlert';
+import { withoutRenewed } from '../prescriptions/renewals';
 import { usePatientSafetyData } from '../prescriptions/usePatientSafetyData';
 import { getDrugName, normalizeText } from '../prescriptions/drugSafety';
 
@@ -61,8 +62,9 @@ export default function InteractionChecker({ selectedMedications, patientId, pat
   const [loadingAI, setLoadingAI] = useState(false);
   const { features } = useCabinetFeatures();
 
-  const { allergies, currentMeds, isError, isLoading, dataUnavailable } =
+  const { allergies, currentMeds: allCurrentMeds, isError, isLoading, dataUnavailable } =
     usePatientSafetyData(patient || (patientId ? { id: patientId } : null));
+  const currentMeds = useMemo(() => withoutRenewed(allCurrentMeds, selectedMedications), [allCurrentMeds, selectedMedications]);
 
   // L'analyse IA ne vaut que pour la liste de médicaments qui lui a été soumise
   const selectionKey = selectedMedications.map(m => `${getDrugName(m)}|${m.dosage_prescribed || m.posology || m.frequency || ''}`).join('\n');

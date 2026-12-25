@@ -21,6 +21,14 @@ DOMPurify.addHook('afterSanitizeAttributes', (node) => {
     node.setAttribute('target', '_blank');
     node.setAttribute('rel', 'noopener noreferrer');
   }
+  // Une image cherchée ailleurs dirait à son site qui ouvre ce texte, et quand : seule une image
+  // contenue dans le texte s'affiche, ou son numéro pendant l'impression (src/components/letters/merge.js).
+  if (node.tagName === 'IMG' && !/^(data:image\/|#image-\d+$)/i.test(node.getAttribute('src') || '')) node.removeAttribute('src');
+  // Lu tel que le navigateur l'a compris : une adresse écrite avec des détours n'échappe pas.
+  if (node.style?.length) {
+    [...node.style].filter((name) => name.startsWith('--') || /url\(|image-set|src\(/i.test(node.style.getPropertyValue(name)))
+      .forEach((name) => node.style.removeProperty(name));
+  }
 });
 
 const BLOCK_TAGS = [

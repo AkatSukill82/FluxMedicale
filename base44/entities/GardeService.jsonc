@@ -2,6 +2,17 @@
   "name": "GardeService",
   "type": "object",
   "properties": {
+    "cabinet_id": {
+      "type": "string",
+      "description": "Cabinet dont les m\u00e9decins voient cette garde (base44/shared/practice.ts)",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
+    },
     "medecin_email": {
       "type": "string",
       "description": "Email du m\u00e9decin de garde"
@@ -142,28 +153,64 @@
           }
         },
         {
-          "user_condition": {
-            "role": "editor"
-          }
+          "$and": [
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            },
+            {
+              "data.medecin_email": "{{user.email}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                }
+              ]
+            }
+          ]
         }
       ]
     },
     "read": {
       "$or": [
         {
+          "created_by_id": "{{user.id}}"
+        },
+        {
+          "created_by": "{{user.email}}"
+        },
+        {
+          "data.medecin_email": "{{user.email}}"
+        },
+        {
+          "data.remplacant_email": "{{user.email}}"
+        },
+        {
           "user_condition": {
             "role": "admin"
           }
         },
         {
-          "user_condition": {
-            "role": "editor"
-          }
-        },
-        {
-          "user_condition": {
-            "role": "user"
-          }
+          "$and": [
+            {
+              "user_condition": {
+                "data.cabinet_membre": "oui"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            },
+            {
+              "data.cabinet_id": "{{user.data.cabinet_id}}"
+            }
+          ]
         }
       ]
     },

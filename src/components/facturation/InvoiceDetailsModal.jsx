@@ -199,6 +199,7 @@ export default function InvoiceDetailsModal({ invoice, patient, isOpen, onClose 
     try {
       await downloadBillingPdf({
         filename: `facture_${getInvoiceLabel(invoice)}`,
+        patientIds: [invoice.patient_id],
         title: `Facture ${getInvoiceLabel(invoice)}`,
         subtitle: invoiceStatusLabel(invoice.status),
         info: [

@@ -13,6 +13,7 @@ export const CONTENTS = [
       { id: 'debut', text: 'Première utilisation guidée : le numéro INAMI donne la spécialité, les tarifs et les lettres suivent' },
       { id: 'specialites', text: 'Généralistes et 41 spécialités, avec le code de consultation de chacune, accrédité ou non' },
       { id: 'rapport', text: 'Rapport au médecin traitant, déjà rempli avec la consultation' },
+      { id: 'clavier', text: 'Raccourcis clavier : chercher, consulter, prescrire et terminer sans souris' },
     ],
   },
   {
@@ -34,6 +35,7 @@ export const CONTENTS = [
     id: 'consultation', title: 'Consultation',
     items: [
       { id: 'ecran', text: 'Un seul écran : ordonnance, Chapitre IV, certificat et attestation' },
+      { id: 'suite', text: 'Motif repris du rendez-vous, jours de maladie en un clic, puis patient suivant et prochain rendez-vous' },
       { id: 'brouillon', text: "Brouillon gardé en cas de coupure ou d'interruption" },
       { id: 'mesures', text: 'Tension, poids… et les mesures ou les calculs que le médecin crée lui-même' },
       { id: 'domicile', text: 'Visite à domicile, sans connexion' },
@@ -48,7 +50,8 @@ export const CONTENTS = [
       { id: 'interactions', text: 'Alertes : interactions (liste officielle française), allergies et doublons. Certains médicaments ne sont pas vérifiés' },
       { id: 'sam', text: 'Recherche de médicaments dans SAM v2', service: 'sam' },
       { id: 'recipe', text: 'Envoi électronique Recip-e', service: 'recipE' },
-      { id: 'chroniques', text: 'Traitements chroniques à renouveler' },
+      { id: 'chroniques', text: 'Traitement en cours à renouveler en un clic, avec la dernière posologie à relire' },
+      { id: 'habituels', text: 'Médicaments que vous prescrivez le plus, avec votre dernière posologie. Pour un enfant, aucune dose n\'est proposée' },
     ],
   },
   {
@@ -123,7 +126,9 @@ export const CONTENTS = [
     id: 'confidentialite', title: 'Sécurité et vie privée',
     items: [
       { id: 'mfa', text: 'Double authentification et déconnexion après 15 minutes sans activité' },
-      { id: 'journal', text: 'Historique des accès à chaque dossier' },
+      { id: 'journal', text: 'Historique des accès à chaque dossier, avec les impressions et les exports' },
+      { id: 'cabinet', text: "Un compte du secrétariat sans cabinet ne voit rien" },
+      { id: 'barriere', text: "Programme caché dans un texte, une lettre ou un fichier : bloqué" },
       { id: 'rgpd', text: 'Registre RGPD, demandes des patients et copie du dossier' },
       { id: 'externes', text: 'Services externes (IA, Google, rappel par e-mail) éteints par défaut' },
     ],

@@ -1,5 +1,6 @@
 import { base44 } from '@/api/base44Client';
 import React, { useState, useEffect } from 'react';
+import PageHeader from '@/components/PageHeader';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -212,7 +213,8 @@ export default function InboxPage() {
   const assignedCount = messages.filter(m => m.status === 'ASSIGNED').length;
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 px-4 pb-6 pt-2 lg:px-8">
+    <div className="max-w-[110rem] space-y-6 px-4 pb-6 pt-2 lg:px-6">
+      <PageHeader title="Messagerie" />
       <Tabs value={tab || (canSeeMedical ? 'main' : 'chat')} onValueChange={setTab}>
         <TabsList>
           {canSeeMedical && <TabsTrigger value="main">Boîte de réception</TabsTrigger>}
@@ -222,33 +224,19 @@ export default function InboxPage() {
 
         <TabsContent value="main">
           <div className="space-y-6">
-      {/* En-tête */}
-      <div className="flex flex-wrap gap-4 justify-between items-start">
-        <div>
-          <h1 className="text-2xl font-extrabold leading-tight md:text-3xl">Boîte de réception eHealthBox</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Messages et résultats médicaux enregistrés dans l'application
-          </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <Badge className="bg-blue-100 text-blue-800">{unreadCount} non lus</Badge>
+          <Badge className="bg-green-100 text-green-800">{assignedCount} assignés</Badge>
         </div>
-        <div className="flex items-center gap-4">
-          <div className="flex items-center gap-2">
-            <Badge className="bg-blue-100 text-blue-800">
-              {unreadCount} non lus
-            </Badge>
-            <Badge className="bg-green-100 text-green-800">
-              {assignedCount} assignés
-            </Badge>
-          </div>
-          <Button
-            onClick={handleRefresh}
-            disabled={isRefreshing || isLoading}
-            title="Recharge les messages déjà enregistrés ; aucune connexion eHealthBox n'est active"
-            className="bg-blue-600 hover:bg-blue-700"
-          >
-            <RefreshCw className={`w-4 h-4 mr-2 ${isRefreshing ? 'animate-spin' : ''}`} />
-            Actualiser
-          </Button>
-        </div>
+        <Button
+          variant="outline"
+          onClick={handleRefresh}
+          disabled={isRefreshing || isLoading}
+          title="Recharge les messages déjà enregistrés ; aucune connexion eHealthBox n'est active"
+        >
+          <RefreshCw className={isRefreshing ? 'animate-spin' : ''} /> Actualiser
+        </Button>
       </div>
 
       <IntegrationStatusBanner service="ehealthBox" />

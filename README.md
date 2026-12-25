@@ -40,6 +40,10 @@ Le bouton « Feedback » envoie un problème ou une idée. L'administrateur les 
 
 La clé n'ouvre que les retours, sans le nom de leur auteur, jamais les dossiers. Pour couper l'accès, supprimer le secret dans Base44.
 
+## Équipe d'agents
+
+Dans Claude Code, `/equipe <demande>` réunit les agents de `.claude/agents` : `medecin` compte les clics, `dpo` et `rssi` contrôlent la vie privée et la sécurité, `developpeur` corrige, `qualite` vérifie. Le CEO reçoit une liste de décisions : aucun agent ne décide à sa place. L'agent `dpo` prépare le travail, il ne remplace pas le délégué à la protection des données à désigner.
+
 ## Pannes et état des services
 
 La page « État des services » lit l'état publié par eHealth sur status.ehealth.fgov.be, au plus une fois toutes les cinq minutes. La liste « À régler » y montre ce qui n'a pas abouti, avec un bouton pour chaque ligne. Une panne de l'app arrive dans « Retours reçus », sans donnée de patient.

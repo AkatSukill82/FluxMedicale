@@ -2,7 +2,7 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { format, isToday, isTomorrow, isYesterday } from 'date-fns';
 import { dateLocale } from '@/i18n/dateLocale';
-import { Check, ChevronDown, CircleHelp, CloudAlert, ExternalLink, Loader2, MessageSquarePlus, Minus, X } from 'lucide-react';
+import { Check, ChevronDown, CircleHelp, CloudAlert, ExternalLink, Loader2, MessageSquarePlus, Minus, Unplug, X } from 'lucide-react';
 import { useOnlineStatus } from '@/components/OfflineIndicator';
 import PageHeader from '@/components/PageHeader';
 import { Task, TaskList } from '@/components/TaskList';
@@ -142,8 +142,18 @@ export default function Services() {
   const notConnected = SERVICES.filter(({ integration }) => integration && isSimulated(integration)).map(({ name }) => tr(name));
 
   return (
-    <div className="mx-auto max-w-3xl space-y-7 px-4 pb-10 pt-2 lg:px-8">
+    <div className="max-w-3xl space-y-7 px-4 pb-10 pt-2 lg:px-6">
       <PageHeader title="État des services" />
+
+      {notConnected.length > 0 && (
+        <p className="flex items-start gap-3 rounded-2xl border border-orange-200 bg-orange-50 px-4 py-3 text-orange-950">
+          <Unplug className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+          <span>
+            <strong className="font-semibold">FluxMed n&apos;est pas encore relié à {notConnected.join(', ')}.</strong> Ses envois y sont simulés : rien ne part.
+            Cette page montre seulement si ces services marchent en Belgique.
+          </span>
+        </p>
+      )}
 
       <div role="status" className={cn('flex items-start gap-4 rounded-3xl px-5 py-4', banner)}>
         <Icon className={cn('mt-1 h-6 w-6 shrink-0', summary.state === 'attente' && 'animate-spin')} aria-hidden="true" />
@@ -176,17 +186,10 @@ export default function Services() {
             />
           ))}
         </ul>
-        <div className="space-y-1 text-sm text-muted-foreground">
-          {notConnected.length > 0 && (
-            <p>
-              FluxMed n&apos;est pas encore relié à {notConnected.join(', ')} : ses envois y sont simulés. L&apos;état affiché, lui, est réel.
-            </p>
-          )}
-          <p>
-            Source : <a href="https://status.ehealth.fgov.be/fr" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">eHealth Status</a>
-            {states && data.checkedAt && `, lu ${dayOf(data.checkedAt)} à ${time(data.checkedAt)}`}. La page se met à jour toute seule.
-          </p>
-        </div>
+        <p className="text-sm text-muted-foreground">
+          Source : <a href="https://status.ehealth.fgov.be/fr" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">eHealth Status</a>
+          {states && data.checkedAt && `, lu ${dayOf(data.checkedAt)} à ${time(data.checkedAt)}`}. La page se met à jour toute seule.
+        </p>
       </Section>
 
       {(works.length > 0 || repaired.length > 0) && (

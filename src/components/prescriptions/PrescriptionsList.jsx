@@ -19,6 +19,7 @@ import { invalidatePrescriptionQueries } from './usePatientSafetyData';
 import { getPatientFullName } from './prescriptionService';
 import { useCanPrescribe } from './useCanPrescribe';
 import PrescriptionDetailModal from './PrescriptionDetailModal';
+import { recordPatientAccess } from '@/lib/auditLog';
 import CreateReminderModal from './CreateReminderModal';
 
 const STATUS = {
@@ -46,6 +47,11 @@ export default function PrescriptionsList({ prescriptions, patientsMap, onRefres
   const queryClient = useQueryClient();
   const canPrescribe = useCanPrescribe();
   const [selectedPrescription, setSelectedPrescription] = useState(null);
+  /** Lire une ordonnance laisse une trace, comme lire un document. */
+  const openPrescription = (prescription) => {
+    setSelectedPrescription(prescription);
+    recordPatientAccess({ patientId: prescription.patient_id, action: 'VIEW', resourceType: 'Prescription', resourceId: prescription.id });
+  };
   const [showReminderModal, setShowReminderModal] = useState(false);
   const [reminderPrescription, setReminderPrescription] = useState(null);
 
@@ -90,7 +96,7 @@ export default function PrescriptionsList({ prescriptions, patientsMap, onRefres
           return (
             <li key={prescription.id} className="flex items-center gap-3 py-2 pl-4 pr-2">
               <button
-                type="button" onClick={() => setSelectedPrescription(prescription)}
+                type="button" onClick={() => openPrescription(prescription)}
                 className="min-w-0 flex-1 rounded text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span className="block break-words font-medium">{patientName}</span>
@@ -107,7 +113,7 @@ export default function PrescriptionsList({ prescriptions, patientsMap, onRefres
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                  <DropdownMenuItem onClick={() => setSelectedPrescription(prescription)}>
+                  <DropdownMenuItem onClick={() => openPrescription(prescription)}>
                     <Eye />
                     Voir ou imprimer
                   </DropdownMenuItem>

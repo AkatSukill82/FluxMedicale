@@ -3,9 +3,12 @@ import ReactDOM from 'react-dom/client'
 import { startLanguage } from '@/i18n/start'
 import { isEntryPage } from '@/connexion/paths'
 import { appParams, frameContext, storedToken } from '@/lib/app-params'
+import { dropPlatformCookies } from '@/lib/platformCookies'
 import { isQuestionnairePage } from '@/questionnaire/path'
 import { sitePageOf } from '@/site/paths'
 import '@/index.css'
+
+dropPlatformCookies();
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 

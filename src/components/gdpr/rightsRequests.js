@@ -14,11 +14,13 @@ export const REQUEST_TYPES = {
   },
   RECTIFICATION: {
     label: 'Corriger une donnée',
-    hint: "Une erreur du dossier s'archive avec un motif, elle ne s'efface pas.",
+    hint: "Une erreur du dossier s'archive avec un motif, elle ne s'efface pas. Corrigez la fiche avant de répondre : accepter ne fait que noter votre réponse.",
+    answerLabel: 'Ce qui a été corrigé, ou motif du refus',
   },
   EFFACEMENT: {
     label: 'Effacer des données',
-    hint: "Un dossier de soins se conserve au moins 30 ans après le dernier contact (loi du 22 avril 2019, art. 35). Un refus s'explique par écrit (RGPD, art. 17.3).",
+    hint: "Un dossier de soins se conserve au moins 30 ans après le dernier contact (loi du 22 avril 2019, art. 35). Un refus s'explique par écrit (RGPD, art. 17.3). FluxMed n'efface rien tout seul : accepter ne fait que noter votre réponse.",
+    answerLabel: 'Ce qui est effacé, ce qui est gardé et pourquoi',
   },
   LIMITATION: {
     label: "Limiter l'utilisation de ses données",

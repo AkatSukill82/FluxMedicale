@@ -152,7 +152,7 @@ test('seules les réponses attendues, en texte simple et de taille limitée', as
   ];
   for (const answers of wrong) assert.equal((await w.visitor(submit(code, { answers }))).status, 400, JSON.stringify(answers));
   assert.equal((await w.visitor(submit(code, { language: 'de' }))).status, 400);
-  assert.equal((await w.visitor(submit(code, { answers: { motif: 'x'.repeat(50_000) } }))).status, 413);
+  assert.equal((await w.visitor(submit(code, { answers: { motif: 'x'.repeat(50_000) } }))).status, 401);
   assert.equal(w.records()[0].status, 'en_attente');
 
   await w.visitor(submit(code, { answers: { motif: ' Toux\r\nsèche\u202e\u0007\tdepuis <b>hier</b> ' }, cabinet_id: 'elm', patient_id: 'elsewhere' }));

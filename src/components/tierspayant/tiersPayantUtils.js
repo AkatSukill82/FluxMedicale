@@ -110,6 +110,7 @@ export const recordRefusal = async (id, motif) => {
 export const downloadFacturePdf = (facture) =>
   downloadBillingPdf({
     filename: `tiers-payant_${facture.numero_facture || facture.id}`,
+    patientIds: [facture.patient_id],
     title: `Facture tiers payant ${facture.numero_facture || ''}`.trim(),
     info: [
       ['Patient', facture.patient_name],
@@ -137,6 +138,7 @@ export const downloadFacturePdf = (facture) =>
 export const downloadLotPdf = (lot, factures) =>
   downloadBillingPdf({
     filename: `lot_${lot.numero_lot || lot.id}`,
+    patientIds: factures.map((f) => f.patient_id),
     title: `Lot tiers payant ${lot.numero_lot || ''}`.trim(),
     info: [
       ['Mutuelle', [lot.mutuelle_code, lot.mutuelle_nom].filter(Boolean).join(' - ')],

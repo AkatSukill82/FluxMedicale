@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { secrets } from 'base44:runtime';
 import { forbidden, serverError, sessionUser } from '../../shared/auth.ts';
+import { readBody } from '../../shared/input.ts';
 
 /**
  * Retours des utilisateurs : un problème ou une idée.
@@ -200,7 +201,7 @@ export default async function (req: Request): Promise<Response> {
   try {
     const base44 = createClientFromRequest(req);
     const db = base44.asServiceRole.entities;
-    const body = await req.json().catch(() => ({}));
+    const body = await readBody(req, 50_000);
     if (body?.action === 'agent_list' || body?.action === 'agent_update') return await agent(db, body);
 
     const user = await sessionUser(base44);

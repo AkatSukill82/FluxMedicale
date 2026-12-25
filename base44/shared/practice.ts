@@ -26,8 +26,8 @@ export const PATIENT_ENTITIES = [
 /** Fiches qui suivent leur patient. Un lien de parenté en a deux : voir `familyHome`. */
 export const PATIENT_RECORDS = PATIENT_ENTITIES.filter((name) => name !== 'FamilyLink');
 
-/** L'agenda et le chat appartiennent au cabinet, quel que soit le choix du patient pour son dossier. */
-export const TEAM_ENTITIES = ['RendezVous', 'CalendarSlot', 'ChatMessage', 'Letter'];
+/** L'agenda, les gardes et le chat appartiennent au cabinet, quel que soit le choix du patient pour son dossier. */
+export const TEAM_ENTITIES = ['RendezVous', 'CalendarSlot', 'GardeService', 'ChatMessage', 'Letter'];
 
 /**
  * Champs qui désignent une personne et lui ouvrent la fiche, tant que celle-ci est dans son cabinet.
@@ -42,7 +42,7 @@ export const NAMED_FIELDS: Record<string, string[]> = {
   ...Object.fromEntries([
     'GrowthMeasurement', 'PrescriptionReminder', 'MedicalReport', 'MedexCertificate', 'GeneratedReport', 'FollowUpReport',
     'PatientDocument', 'PatientReminder', 'TherapeuticGoal', 'TreatmentPlan', 'TreatmentProgress', 'PatientPathwayEnrollment',
-    'CalendarSlot',
+    'CalendarSlot', 'GardeService',
   ].map((name) => [name, ['medecin_email']])),
 };
 
@@ -82,6 +82,10 @@ export const canOpenRecord = (user: User, record: Shared): boolean =>
 export const canOpenPatient = (user: User, patient: Shared): boolean =>
   user?.role === 'admin' || patient.created_by_id === user?.id || patient.created_by === user?.email
   || (patient.cabinet_id ? canOpenRecord(user, patient) : patient.cabinet_id === '' && patient.partage_medecin_id === user?.id);
+
+/** Suit-elle encore ce dossier ? Qui a quitté le cabinet relit ce qu'il a écrit, mais n'y ajoute rien. */
+export const canWritePatient = (user: User, patient: Shared): boolean =>
+  canOpenPatient(user, patient) && (!patient.cabinet_id || canOpenRecord(user, patient));
 
 /** `cabinet_id` d'une nouvelle fiche. Le choix du patient l'emporte. */
 export const practiceStamp = (user: User, patient?: { cabinet_id?: string | null; created_by_id?: string; partage_medecin_id?: string } | null): { cabinet_id: string } => {

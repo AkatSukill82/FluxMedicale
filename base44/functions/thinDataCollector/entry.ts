@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { forbidden, isDoctor, serverError, sessionUser } from '../../shared/auth.ts';
 import { featureEnabled } from '../../shared/features.ts';
+import { readBody } from '../../shared/input.ts';
 import { brusselsDate, brusselsMidnight } from '../../shared/brussels.ts';
 
 /**
@@ -133,7 +134,7 @@ export default async function (req: Request): Promise<Response> {
       return Response.json({ error: 'Collecte désactivée pour ce cabinet', disabled: true }, { status: 409 });
     }
 
-    const { action } = await req.json().catch(() => ({}));
+    const { action } = await readBody(req, 10_000);
 
     if (action === 'collect_daily_data') {
       const today = brusselsDate();

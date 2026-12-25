@@ -27,7 +27,7 @@ const ActionTile = React.forwardRef(({ icon: Icon, label, hint, ready = false, c
     >
       <Icon className={compact ? 'h-5 w-5' : 'h-6 w-6'} />
     </span>
-    <span className={cn('leading-tight', compact ? 'text-sm font-medium' : 'text-lg font-medium')}>{label}</span>
+    <span className={cn('leading-tight', compact ? 'text-sm font-medium lg:text-[0.8125rem] xl:text-sm' : 'text-lg font-medium')}>{label}</span>
     {hint && <span className="-mt-1.5 text-sm text-muted-foreground">{hint}</span>}
   </button>
 ));

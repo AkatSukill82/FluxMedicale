@@ -20,26 +20,24 @@ const pdfText = (value) => String(tr(value) ?? '')
   .replace(/≥/g, '>=').replace(/≤/g, '<=').replace(/→/g, '->').replace(/μ/g, 'µ')
   .replace(/[\u2018\u2019]/g, "'").replace(/\u202f/g, ' ');
 
-/** Charge une image du modèle ; null si elle est inaccessible (l'ordonnance reste imprimable). */
+/**
+ * Charge une image du modèle ; null si elle est inaccessible (l'ordonnance reste imprimable).
+ * Par une balise image et non par `fetch`, que la page réserve à Base44 : voir scripts/csp.mjs.
+ */
 async function loadImage(url) {
   if (!url) return null;
   try {
-    const response = await fetch(url);
-    if (!response.ok) return null;
-    const blob = await response.blob();
-    const dataUrl = await new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result);
-      reader.onerror = reject;
-      reader.readAsDataURL(blob);
-    });
-    const size = await new Promise((resolve, reject) => {
-      const img = new Image();
-      img.onload = () => resolve({ width: img.naturalWidth, height: img.naturalHeight });
-      img.onerror = reject;
-      img.src = dataUrl;
-    });
-    return size.width && size.height ? { dataUrl, ...size } : null;
+    const image = new Image();
+    // Demande au serveur de fichiers le droit de relire l'image, comme le faisait `fetch`.
+    image.crossOrigin = 'anonymous';
+    image.src = url;
+    await image.decode();
+    const { naturalWidth: width, naturalHeight: height } = image;
+    if (!width || !height) return null;
+    const canvas = document.createElement('canvas');
+    Object.assign(canvas, { width, height });
+    canvas.getContext('2d').drawImage(image, 0, 0);
+    return { dataUrl: canvas.toDataURL('image/png'), width, height };
   } catch {
     return null;
   }

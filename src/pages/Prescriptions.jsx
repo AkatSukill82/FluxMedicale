@@ -134,7 +134,7 @@ export default function PrescriptionsPage() {
   };
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 px-4 pb-6 pt-2 lg:px-8">
+    <div className="max-w-5xl space-y-6 px-4 pb-6 pt-2 lg:px-6">
       <PageHeader title="Ordonnances">
         {shared && (
           <div role="group" aria-label="Médecins affichés" className="flex rounded-full bg-secondary p-1">

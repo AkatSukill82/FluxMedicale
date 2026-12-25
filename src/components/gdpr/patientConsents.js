@@ -24,6 +24,11 @@ export const CONSENTS = [
     description: "Utiliser des données du dossier, sans le nom, pour des statistiques de santé. Sans cet accord, le médecin peut encore compter ses patients pour organiser les soins ; le patient peut s'y opposer.",
   },
   {
+    key: 'ai_text_consent',
+    label: 'IA sur du texte',
+    description: "Faire résumer un document ou proposer un texte par une IA. Le nom et les numéros sont retirés avant l'envoi, autant que possible.",
+  },
+  {
     key: 'ai_media_consent',
     label: 'IA sur photo ou voix',
     description: "Faire transcrire une dictée ou résumer un scan par une IA. Le visage, la voix et le nom écrit sur un document ne peuvent pas être masqués.",
@@ -31,7 +36,7 @@ export const CONSENTS = [
 ];
 
 /** Version du texte présenté au patient : à changer si CONSENTS change. */
-export const CONSENT_VERSION = '3.2';
+export const CONSENT_VERSION = '3.3';
 
 const isPast = (value) => Boolean(value) && new Date(value) < new Date();
 

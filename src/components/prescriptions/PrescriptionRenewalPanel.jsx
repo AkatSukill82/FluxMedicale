@@ -13,14 +13,7 @@ import RealTimeInteractionAlert from './RealTimeInteractionAlert';
 import { confirmPrescriptionSafety, invalidatePrescriptionQueries, usePatientSafetyData } from './usePatientSafetyData';
 import { checkPrescriptionSafety, excludeSameDrugs, formatDate, toDate } from './drugSafety';
 import { NOT_SENT_MESSAGE, savePrescription } from './prescriptionService';
-
-const FREQUENCIES = {
-  monthly: { label: 'Mensuel', months: 1 },
-  bimonthly: { label: 'Bimestriel', months: 2 },
-  quarterly: { label: 'Trimestriel', months: 3 },
-  biannual: { label: 'Semestriel', months: 6 },
-  annual: { label: 'Annuel', months: 12 }
-};
+import { RENEWAL_MONTHS, renewalRefusal } from './renewals';
 
 const daysUntilRenewal = (prescription) => {
   const date = toDate(prescription.next_renewal_date);
@@ -111,7 +104,7 @@ export default function PrescriptionRenewalPanel({ patient, canRenew }) {
   const renewMutation = useMutation({
     mutationFn: async (prescription) => {
       const currentUser = await base44.auth.me();
-      const months = FREQUENCIES[prescription.recurring_frequency]?.months || 1;
+      const months = RENEWAL_MONTHS[prescription.recurring_frequency] || 1;
       const rootId = prescription.parent_prescription_id || prescription.id;
       const renewalCount = (prescription.renewal_count || 0) + 1;
 
@@ -155,16 +148,9 @@ export default function PrescriptionRenewalPanel({ patient, canRenew }) {
 
   const handleRenew = async (prescription) => {
     if (renewMutation.isPending) return;
-    // Vérifier si max renewals atteint
-    if (prescription.max_renewals && (prescription.renewal_count || 0) >= prescription.max_renewals) {
-      toast.error('Nombre maximum de renouvellements atteint');
-      return;
-    }
-    const endDate = toDate(prescription.recurring_end_date);
-    if (endDate && differenceInCalendarDays(endDate, new Date()) < 0) {
-      toast.error('La période de renouvellement est terminée', {
-        description: 'Réévaluez le traitement et créez une nouvelle ordonnance.'
-      });
+    const refusal = renewalRefusal(prescription);
+    if (refusal) {
+      toast.error(refusal, { description: 'Réévaluez le traitement et créez une nouvelle ordonnance.' });
       return;
     }
     const days = daysUntilRenewal(prescription);

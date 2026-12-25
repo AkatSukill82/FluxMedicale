@@ -36,6 +36,9 @@ import { canOpenPage } from '@/lib/routePermissions';
 import { useEIDReader } from './eid/useEIDReader';
 import { getPatientDisplayName, getRdvPatientName } from './agenda/agendaUtils';
 import { tr } from '@/i18n/translate';
+import { plain } from '@/lib/searchText';
+import { useOfflinePatients } from './offline/useOfflineData';
+import { matchesPatient } from './patients/patientMatch';
 
 /**
  * Lance une lecture eID au montage puis se retire. Isolé dans son propre composant
@@ -54,6 +57,12 @@ function LectureEid({ onTerminee }) {
   return null;
 }
 
+/** Texte où cherche la palette : avec et sans accents, dans les deux langues. */
+const searchable = (kind, { label, keywords }) => {
+  const text = [kind, label, tr(label), ...keywords].join(' ');
+  return `${text} ${plain(text)}`;
+};
+
 /** Pages, actions et patients au clavier : Ctrl K. */
 export default function CommandPalette() {
   const navigate = useNavigate();
@@ -69,11 +78,8 @@ export default function CommandPalette() {
   const { hasPermission } = usePermissions(currentUser);
   const peutOuvrir = (page) => canOpenPage(page, hasPermission);
 
-  const { data: patients = [], isLoading: chargementPatients } = useQuery({
-    queryKey: ['patients', 'palette'],
-    queryFn: () => base44.entities.Patient.list('-created_date'),
-    enabled: open // Only load when palette is open
-  });
+  // Toute la patientèle, lue à la première ouverture seulement.
+  const { data: patients = [], isLoading: chargementPatients } = useOfflinePatients('-created_date', 5000, { enabled: open });
 
   const { data: appointments = [] } = useQuery({
     queryKey: ['rendezVous', 'palette'],
@@ -141,22 +147,17 @@ export default function CommandPalette() {
 
   const filteredPatients = useMemo(() => {
     if (!search || search.length < 2) return [];
-    const term = search.trim().toLowerCase();
-    return patients.filter(p => {
-      const fullName = getPatientDisplayName(p).toLowerCase();
-      const niss = p.identifier?.find(id => id.system?.includes('ssin'))?.value || '';
-      return term.split(/\s+/).every(mot => fullName.includes(mot)) || niss.includes(term);
-    }).slice(0, 5);
+    return patients.filter(p => matchesPatient(p, search)).slice(0, 5);
   }, [search, patients]);
 
   const filteredAppointments = useMemo(() => {
     if (!search || search.length < 2) return [];
-    const term = search.trim().toLowerCase();
+    const term = plain(search.trim());
     const today = format(new Date(), 'yyyy-MM-dd');
     // Les plus proches d'abord.
     return appointments
       .filter(a => a.date >= today && a.statut !== 'Annulé' && (
-        getRdvPatientName(a, patients).toLowerCase().includes(term) || a.motif?.toLowerCase().includes(term)
+        plain(getRdvPatientName(a, patients)).includes(term) || plain(a.motif).includes(term)
       ))
       .sort((a, b) => `${a.date}${a.heure_debut}`.localeCompare(`${b.date}${b.heure_debut}`))
       .slice(0, 5);
@@ -187,7 +188,7 @@ export default function CommandPalette() {
             {pages.map((page) => (
               <CommandItem
                 key={page.value}
-                value={`page ${page.label} ${tr(page.label)} ${page.keywords.join(' ')}`}
+                value={searchable('page', page)}
                 onSelect={() => handleSelect(() => navigate(createPageUrl(page.value)))}
               >
                 <page.icon className="mr-2 h-4 w-4" />
@@ -203,7 +204,7 @@ export default function CommandPalette() {
             {actions.map((action, index) => (
               <CommandItem
                 key={index}
-                value={`action ${action.label} ${tr(action.label)} ${action.keywords.join(' ')}`}
+                value={searchable('action', action)}
                 onSelect={() => handleSelect(action.action)}
               >
                 <action.icon className="mr-2 h-4 w-4" />

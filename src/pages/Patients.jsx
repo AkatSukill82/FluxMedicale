@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { ask } from '@/components/ask';
 import {
-  ArrowLeft, ChevronDown, ClipboardList, CreditCard, Ellipsis, FileText, Pencil, Pill, Plus, Search, Syringe, UserPlus,
+  ArrowLeft, CalendarPlus, ChevronDown, ClipboardList, CreditCard, Ellipsis, FileText, Pencil, Pill, Plus, Search, Syringe, UserPlus,
 } from 'lucide-react';
 import { differenceInYears } from 'date-fns';
 import { useI18n } from '../components/i18n/i18nContext';
@@ -143,7 +143,8 @@ export default function Patients() {
   
   const [activeTab, setActiveTab] = useState('consultation');
   const [showQuickBilling, setShowQuickBilling] = useState(false);
-  const [showQuickPrescription, setShowQuickPrescription] = useState(false);
+  // Fenêtre d'ordonnance : null, ou les médicaments à y mettre d'avance (renouvellement).
+  const [quickPrescription, setQuickPrescription] = useState(null);
   const [showQuickVaccination, setShowQuickVaccination] = useState(false);
   const [showSumehrEditor, setShowSumehrEditor] = useState(false);
   const [showDocumentGenerator, setShowDocumentGenerator] = useState(false);
@@ -167,7 +168,7 @@ export default function Patients() {
   useEffect(() => {
     setActiveTab(TAB_ALIASES[requestedTab] || requestedTab || 'consultation');
     setShowQuickBilling(false);
-    setShowQuickPrescription(false);
+    setQuickPrescription(null);
     setShowQuickVaccination(false);
     setShowDocumentGenerator(false);
     setShowSumehrEditor(false);
@@ -248,14 +249,20 @@ export default function Patients() {
             handleReadEID();
             break;
           case 'f':
-            if (!patientId || !canBill) return;
+            if (!patientId || !canBill || consultation) return;
             e.preventDefault();
             setShowQuickBilling(true);
             break;
           case 'p':
-            if (!patientId || !canPrescribe) return;
+            // Pendant une consultation, l'ordonnance se fait dans la consultation.
+            if (!patientId || !canPrescribe || consultation) return;
             e.preventDefault();
-            setShowQuickPrescription(true);
+            setQuickPrescription([]);
+            break;
+          case 'n':
+            if (!patient || !canConsult) return;
+            e.preventDefault();
+            if (!consultation) setConsultation({ patientId: patient.id });
             break;
           case 'v':
             if (!patientId || !canEditMedical) return;
@@ -316,7 +323,7 @@ export default function Patients() {
 
   if (!patientId) {
     return (
-      <div className="mx-auto max-w-7xl space-y-5 px-4 pb-6 pt-2 lg:px-8">
+      <div className="max-w-[110rem] space-y-5 px-4 pb-6 pt-2 lg:px-6">
         <OfflineBanner />
         <PageHeader
           title={showRecalls ? 'Patients à rappeler' : t('patient.allPatients')}
@@ -507,6 +514,7 @@ export default function Patients() {
           currentUser={currentUser}
           onOpenHistory={() => setActiveTab('antecedents')}
           onOpenLab={() => setActiveTab('labo')}
+          onRenew={canPrescribe ? setQuickPrescription : undefined}
           onResume={canConsult ? openConsultation : undefined}
         />
       );
@@ -593,7 +601,7 @@ export default function Patients() {
               <Button size="lg" className="max-sm:w-full" onClick={() => openConsultation()}><Plus /> {t('consultation.new')}</Button>
             )}
             {canPrescribe && (
-              <Button size="lg" variant="outline" className="max-sm:flex-1 max-sm:px-3" onClick={() => setShowQuickPrescription(true)}><Pill /> Ordonnance</Button>
+              <Button size="lg" variant="outline" className="max-sm:flex-1 max-sm:px-3" onClick={() => setQuickPrescription([])}><Pill /> Ordonnance</Button>
             )}
             {canSeeMedical && <Button size="lg" variant="outline" className="max-sm:flex-1 max-sm:px-3" onClick={() => setShowDocumentGenerator(true)}><FileText /> Document</Button>}
             {(canBill || canEditMedical || canPrepareVisit) && (
@@ -603,6 +611,7 @@ export default function Patients() {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   {canEditMedical && <DropdownMenuItem onSelect={() => setShowQuickVaccination(true)}><Syringe /> Vaccin</DropdownMenuItem>}
+                  {canPrepareVisit && <DropdownMenuItem asChild><Link to={createPageUrl(`Agenda?patient=${patient.id}`)}><CalendarPlus /> Rendez-vous</Link></DropdownMenuItem>}
                   {canPrepareVisit && <DropdownMenuItem onSelect={() => setShowQuestionnaire(true)}><ClipboardList /> Questionnaire avant la visite</DropdownMenuItem>}
                   {canBill && <DropdownMenuItem onSelect={() => setShowQuickBilling(true)}><CreditCard /> Attestation sans consultation</DropdownMenuItem>}
                 </DropdownMenuContent>
@@ -659,12 +668,8 @@ export default function Patients() {
         />
       )}
 
-      {showQuickPrescription && (
-        <QuickPrescription
-          patient={patient}
-          isOpen={showQuickPrescription}
-          onClose={() => setShowQuickPrescription(false)}
-        />
+      {quickPrescription && (
+        <QuickPrescription patient={patient} initialMedications={quickPrescription} onClose={() => setQuickPrescription(null)} />
       )}
 
       {showQuickVaccination && (

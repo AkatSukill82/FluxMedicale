@@ -28,8 +28,11 @@ export function certificateStatement(type, { startDate, endDate, examDate } = {}
   }
 }
 
+/** Sorties, demandées par l'employeur ; rien n'est écrit si le médecin n'a rien choisi. */
+const OUTINGS = { oui: 'Sorties autorisées.', non: 'Sorties non autorisées.' };
+
 /** Écrit le certificat à imprimer et à signer sur la page courante du document. */
-export function writeCertificate(doc, { type, startDate, endDate, examDate, notes, patientName, birthDate, doctor }) {
+export function writeCertificate(doc, { type, startDate, endDate, examDate, outings, notes, patientName, birthDate, doctor }) {
   const width = doc.internal.pageSize.getWidth();
   // La page peut suivre une ordonnance, dont le pied de page est gris.
   doc.setTextColor(0, 0, 0);
@@ -64,6 +67,7 @@ export function writeCertificate(doc, { type, startDate, endDate, examDate, note
   write(`Je soussigné(e), ${doctor?.full_name || 'médecin'}, certifie avoir examiné ${isToday(examDate) ? 'ce jour' : `le ${day(examDate)}`} ${patientName}${born}.`);
   y += 4;
   write(certificateStatement(type, { startDate, endDate, examDate }));
+  if (type === 'arret_travail') write(OUTINGS[outings]);
   y += 4;
   write(notes);
 

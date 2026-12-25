@@ -1,35 +1,12 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { FlaskConical, HeartPulse, Pill } from 'lucide-react';
+import { FlaskConical, HeartPulse, Pill, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { base44 } from '@/api/base44Client';
 import { describeRange, flagLabel, isAbnormal } from '../lab/labData';
 import { useLabResults } from '../lab/useLabResults';
-import { getDrugName } from '../prescriptions/drugSafety';
-import { COLON } from '@/i18n/language';
+import { describeTreatment } from './treatment';
 import { joinPhrases, tr } from '@/i18n/translate';
-
-const describeDrug = (drug) => [
-  getDrugName(drug), drug?.dosage, drug?.frequency || drug?.posologie,
-].filter(Boolean).join(', ');
-
-/**
- * Une ligne par médicament : quand la fiche note librement un médicament aussi prescrit,
- * les deux posologies sont réunies pour qu'il ne paraisse pas pris deux fois.
- */
-function describeTreatment(drugs) {
-  const prescribed = drugs.filter((d) => d?.frequency || d?.posologie || d?.dosage);
-  const lines = prescribed.map((d) => ({ name: getDrugName(d).toLowerCase(), text: describeDrug(d) }));
-  drugs.filter((d) => !prescribed.includes(d)).forEach((d) => {
-    const noted = getDrugName(d);
-    const same = lines.find(({ name }) => noted.toLowerCase().startsWith(name) && !/^[\p{L}\d]/u.test(noted.slice(name.length)));
-    const rest = same && noted.slice(same.name.length).replace(/^[\s,:;-]+/, '');
-    if (!same) lines.push({ name: noted.toLowerCase(), text: noted });
-    // La même posologie, écrite deux fois, n'apprend rien.
-    else if (rest && !same.text.toLowerCase().endsWith(rest.toLowerCase())) same.text += ` (${tr('noté dans la fiche')}${COLON}${rest})`;
-  });
-  return lines.map((l) => l.text);
-}
 
 /**
  * Dernier bilan : ce qui est hors normes, avec la valeur précédente. Le reste est dans
@@ -48,7 +25,7 @@ function describeLab({ reports, series }) {
 }
 
 /** Une rubrique du résumé : ce qu'on sait, ou pourquoi on ne sait pas. `isWritten` : texte du dossier, jamais traduit. */
-function Section({ title, icon: Icon, items, isLoading, isError, empty, note, isWritten, onOpen, openLabel = 'Modifier' }) {
+function Section({ title, icon: Icon, items, isLoading, isError, empty, note, isWritten, onOpen, openLabel = 'Modifier', children }) {
   return (
     <section className="min-w-0 rounded-2xl bg-secondary p-4 text-sm">
       <div className="mb-1 flex min-h-8 items-center justify-between gap-2">
@@ -60,6 +37,7 @@ function Section({ title, icon: Icon, items, isLoading, isError, empty, note, is
         : isLoading ? <p className="text-muted-foreground">Chargement…</p>
           : items.length === 0 ? <p className="text-muted-foreground">{empty}</p>
             : <ul className="list-disc space-y-0.5 break-words pl-5">{items.map((item) => <li key={item} translate={isWritten ? 'no' : undefined}>{item}</li>)}</ul>}
+      {children}
     </section>
   );
 }
@@ -70,8 +48,9 @@ function Section({ title, icon: Icon, items, isLoading, isError, empty, note, is
  * @param {object} safetyData  résultat de usePatientSafetyData : traitement déclaré et ordonnances récentes
  * @param {() => void} [onOpen]  ouvre les antécédents ; sans lui, simple rappel
  * @param {() => void} [onOpenLab]  ouvre le laboratoire
+ * @param {(medications: object[]) => void} [onRenew]  prépare une ordonnance avec le traitement de fond, à relire
  */
-export default function MedicalSummary({ patientId, safetyData, onOpen, onOpenLab }) {
+export default function MedicalSummary({ patientId, safetyData, onOpen, onOpenLab, onRenew }) {
   const labResults = useLabResults(patientId);
   const { data: records = [], isLoading, isPending } = useQuery({
     queryKey: ['medicalHistory', patientId],
@@ -89,7 +68,11 @@ export default function MedicalSummary({ patientId, safetyData, onOpen, onOpenLa
         empty="Aucun antécédent encodé." />
       <Section isWritten title="Traitement en cours" icon={Pill} onOpen={onOpen} isLoading={safetyData.isLoading} isError={safetyData.dataUnavailable && !safetyData.isLoading}
         items={[...new Set(drugs)]}
-        empty="Aucun traitement encodé." />
+        empty="Aucun traitement encodé.">
+        {onRenew && safetyData.renewableMeds.length > 0 && (
+          <Button variant="outline" size="sm" className="mt-3" onClick={() => onRenew(safetyData.renewableMeds)}><RefreshCw /> Renouveler</Button>
+        )}
+      </Section>
       <Section title="Laboratoire" icon={FlaskConical} onOpen={onOpenLab} openLabel="Voir" isLoading={labResults.isLoading} isError={labResults.isPending && !labResults.isLoading}
         {...describeLab(labResults)} />
     </div>

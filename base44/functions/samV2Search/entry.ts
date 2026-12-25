@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { serverError, sessionUser } from '../../shared/auth.ts';
+import { asText, readBody } from '../../shared/input.ts';
 
 // SAM v2 API - Source Authentique des Médicaments Belgique
 // Documentation: https://www.samportal.be
@@ -18,9 +19,10 @@ export default async function (req: Request): Promise<Response> {
 
     // Le corps de la requête ne peut être lu qu'une seule fois : toutes les
     // actions doivent lire leurs paramètres ici.
-    const body = await req.json().catch(() => ({}));
-    const { action, cnk } = body;
-    const query = String(body.query || '').slice(0, 100);
+    const body = await readBody(req, 20_000);
+    const { action } = body;
+    const cnk = asText(body.cnk, 20);
+    const query = asText(body.query, 100);
     const lang = ['fr', 'nl', 'de', 'en'].includes(body.lang) ? body.lang : 'fr';
     const cnk_list = Array.isArray(body.cnk_list)
       ? body.cnk_list.map(String).filter((code: string) => /^\d{1,10}$/.test(code)).slice(0, 50)
@@ -30,7 +32,7 @@ export default async function (req: Request): Promise<Response> {
     if (action === 'search' && !query.trim()) {
       return Response.json({ source: 'none', total: 0, results: [] });
     }
-    if (['details', 'alternatives', 'reimbursement'].includes(action) && !/^\d{1,10}$/.test(String(cnk || ''))) {
+    if (['details', 'alternatives', 'reimbursement'].includes(action) && !/^\d{1,10}$/.test(cnk)) {
       return Response.json({ error: 'Code CNK invalide' }, { status: 400 });
     }
 

@@ -47,7 +47,9 @@ export default function Confidentialite() {
         <section>
           <Titre>Cookies et stockage dans votre navigateur</Titre>
           <p className="mt-4 max-w-3xl">
-            Il n&apos;y a ni publicité, ni réseau social, ni traceur. Un visiteur du site ne laisse que la deuxième
+            Il n&apos;y a ni publicité, ni réseau social, et nous ne suivons personne. Base44, qui héberge le site, peut
+            déposer deux cookies qui notent d&apos;où vient le visiteur (base44_referrer_id et base44_referrer_origin) :
+            FluxMed ne les lit pas et les efface dès l&apos;ouverture. Un visiteur du site ne laisse que la deuxième
             ligne du tableau. Les autres servent aux médecins connectés, pour le travail qu&apos;ils demandent à
             l&apos;application. C&apos;est pourquoi aucun bandeau ne vous demande d&apos;accord. Votre adresse e-mail et votre mot de passe partent chez Base44, qui héberge FluxMed et garde les comptes. Si vous choisissez « Continuer avec Google », Google apprend que vous vous connectez à FluxMed.
           </p>

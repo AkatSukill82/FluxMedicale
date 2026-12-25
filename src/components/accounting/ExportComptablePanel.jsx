@@ -18,7 +18,7 @@ import ExportPreview from '@/components/accounting/ExportPreview';
 import { getBalance, getCollected, isBillable } from '@/components/facturation/invoiceUtils';
 import { csvCell, downloadTextFile, inPeriod, plainField, selectExportable } from '@/components/facturation/exportUtils';
 import { fetchAll } from '@/components/gdpr/fetchAll';
-import { recordAudit } from '@/lib/auditLog';
+import { recordAudit, recordPatientsExport } from '@/lib/auditLog';
 import { formatCents } from '@/lib/money';
 
 const EXPORT_FORMATS = [
@@ -70,11 +70,9 @@ export default function ExportComptable() {
   const exportMutation = useMutation({
     mutationFn: async () => {
       const user = await base44.auth.me();
-      const logged = await recordAudit({
-        action: 'EXPORT_COMPTABLE',
-        target_entity: 'Invoice',
-        details: JSON.stringify({ format: exportType, du: periodStart, au: periodEnd, factures: invoices.length, noms: withNames }),
-      });
+      const details = JSON.stringify({ format: exportType, du: periodStart, au: periodEnd, factures: invoices.length, noms: withNames });
+      const logged = await recordAudit({ action: 'EXPORT_COMPTABLE', target_entity: 'Invoice', details })
+        && (!withNames || await recordPatientsExport(invoices.map((inv) => inv.patient_id), { action: 'EXPORT_COMPTABLE_NOMS', details, resourceType: 'Fichier du comptable' }));
       if (!logged) throw new Error('Le journal n\'a pas répondu. Aucun fichier n\'a été créé.');
 
       // Le fichier est généré et téléchargé localement, jamais déposé en ligne.

@@ -1,5 +1,23 @@
 [
   {
+    "number": "0.15",
+    "date": "2026-12-25",
+    "title": "Plus sûr, et moins de clics",
+    "items": [
+      { "id": "0.15-1", "kind": "nouveau", "text": "« Renouveler » reprend le traitement en cours avec sa dernière posologie. Vous relisez, vous enregistrez" },
+      { "id": "0.15-2", "kind": "nouveau", "text": "Vos médicaments habituels sont proposés avec votre dernière posologie. Pour un enfant, la dose reste à écrire" },
+      { "id": "0.15-3", "kind": "nouveau", "text": "À la fin d'une consultation, un bouton ouvre le dossier du patient suivant et un autre donne le prochain rendez-vous" },
+      { "id": "0.15-4", "kind": "nouveau", "text": "Jours de maladie en un clic : 1, 2, 3, 5 ou 7 jours" },
+      { "id": "0.15-5", "kind": "nouveau", "text": "Raccourcis clavier : Alt N pour consulter, Ctrl Entrée pour terminer, Tab pour passer d'un champ du modèle au suivant" },
+      { "id": "0.15-6", "kind": "mieux", "text": "L'ordonnance sans consultation montre les allergies en haut, et se remplit comme dans la consultation" },
+      { "id": "0.15-7", "kind": "mieux", "text": "Le motif du rendez-vous est repris dans la consultation" },
+      { "id": "0.15-8", "kind": "mieux", "text": "Un compte du secrétariat ne voit rien tant qu'il n'est dans aucun cabinet. L'administrateur l'ajoute dans Utilisateurs, onglet Cabinets" },
+      { "id": "0.15-9", "kind": "mieux", "text": "Un texte piégé, tapé dans une adresse, un mot de passe ou un champ, n'ouvre rien" },
+      { "id": "0.15-10", "kind": "mieux", "text": "L'historique des accès note aussi les impressions, les exports et chaque texte envoyé à l'IA" },
+      { "id": "0.15-11", "kind": "corrige", "text": "Une image cachée dans une lettre ne peut plus prévenir un autre site de son ouverture" }
+    ]
+  },
+  {
     "number": "0.14",
     "date": "2026-12-24",
     "title": "Votre spécialité, votre langue, vos patients",

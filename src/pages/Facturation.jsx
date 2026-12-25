@@ -131,7 +131,7 @@ export default function FacturationPage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 px-4 pb-6 pt-2 lg:px-8">
+    <div className="max-w-5xl space-y-6 px-4 pb-6 pt-2 lg:px-6">
       <PageHeader title={t('billing.invoicing')}>
         {access.canExport && <Button variant="outline" onClick={() => setIsExporting(true)}><Download /> Pour le comptable</Button>}
         <DropdownMenu>

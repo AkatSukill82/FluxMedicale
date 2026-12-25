@@ -20,9 +20,9 @@ const formatDate = (value) => {
 /** Accords du patient : chacun se donne et se retire du même geste. */
 export function ConsentCard({ patient, onUpdate }) {
   const { data: user } = useQuery({ queryKey: ['currentUser'], queryFn: () => base44.auth.me() });
-  // Même règle que le serveur : l'administrateur, ou la personne qui a créé la fiche.
-  const canEdit = Boolean(user) && (user.role === 'admin'
-    || patient.created_by_id === user.id || patient.created_by === user.email);
+  // Retirer un accord doit être aussi simple que le donner (RGPD, art. 7.3) : tout médecin qui
+  // ouvre ce dossier peut le faire. Le serveur applique la même règle.
+  const canEdit = ['admin', 'editor'].includes(user?.role);
 
   const save = useMutation({
     mutationFn: ({ key, granted }) => setConsent({ patient, key, granted }),
@@ -90,7 +90,7 @@ export function ConsentCard({ patient, onUpdate }) {
         )}
         {user && !canEdit && (
           <p className="text-sm text-muted-foreground">
-            Seuls l'administrateur et la personne qui a créé la fiche peuvent changer ces choix.
+            Seul un médecin peut changer ces choix.
           </p>
         )}
       </CardContent>

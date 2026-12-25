@@ -86,7 +86,7 @@ function LettersHome({ user, rights, open }) {
   );
 
   return (
-    <div className="mx-auto max-w-5xl space-y-8 px-4 pb-8 pt-2 lg:px-8">
+    <div className="max-w-5xl space-y-8 px-4 pb-8 pt-2 lg:px-6">
       <PageHeader title="Lettres">
         <Button type="button" variant="outline" onClick={() => file.current.click()}>Ouvrir un fichier Word</Button>
         <input ref={file} type="file" accept=".docx" hidden onChange={importFile} />

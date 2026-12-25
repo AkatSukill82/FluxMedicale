@@ -56,6 +56,10 @@
       "description": "Information des personnes concern\u00e9es",
       "format": "date-time"
     },
+    "people_reason_not_informed": {
+      "type": "string",
+      "description": "Risque \u00e9lev\u00e9 : pourquoi les personnes ne sont pas inform\u00e9es"
+    },
     "measures": {
       "type": "string",
       "description": "Mesures prises"

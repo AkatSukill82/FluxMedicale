@@ -1,6 +1,7 @@
 import base44 from "@base44/vite-plugin"
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
+import writeContentPolicy from './scripts/csp.mjs'
 import markPhrases from './scripts/i18n/plugin.mjs'
 
 // https://vite.dev/config/
@@ -15,6 +16,7 @@ export default defineConfig({
     // L'interface se traduit au moment de s'afficher : voir src/i18n/translate.js.
     // Les grandes tables officielles n'ont rien à préparer.
     react({ jsxImportSource: '@/i18n', babel: (id) => ({ plugins: /\/src\/data\/(tarifs|interactions)\//.test(id) ? [] : [markPhrases] }) }),
+    writeContentPolicy(),
   ],
   build: {
     rollupOptions: {

@@ -39,12 +39,6 @@
       "type": "string",
       "description": "ID prescription li\u00e9e (si applicable)"
     },
-    "patient_id": {
-      "type": "string"
-    },
-    "patient_name": {
-      "type": "string"
-    },
     "order_id": {
       "type": "string",
       "description": "ID commande li\u00e9e (si entr\u00e9e)"
@@ -72,9 +66,18 @@
           }
         },
         {
-          "user_condition": {
-            "role": "user"
-          }
+          "$and": [
+            {
+              "user_condition": {
+                "role": "user"
+              }
+            },
+            {
+              "user_condition": {
+                "data.cabinet_membre": "oui"
+              }
+            }
+          ]
         }
       ]
     },
@@ -91,9 +94,18 @@
           }
         },
         {
-          "user_condition": {
-            "role": "user"
-          }
+          "$and": [
+            {
+              "user_condition": {
+                "role": "user"
+              }
+            },
+            {
+              "user_condition": {
+                "data.cabinet_membre": "oui"
+              }
+            }
+          ]
         }
       ]
     },
