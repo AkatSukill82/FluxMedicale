@@ -68,38 +68,15 @@
     "read": {
       "$or": [
         {
-          "user_condition": {
-            "role": "admin"
-          }
+          "created_by_id": "{{user.id}}"
         },
         {
-          "user_condition": {
-            "role": "editor"
-          }
-        },
-        {
-          "$and": [
-            {
-              "user_condition": {
-                "role": "user"
-              }
-            },
-            {
-              "user_condition": {
-                "data.cabinet_membre": "oui"
-              }
-            }
-          ]
+          "created_by": "{{user.email}}"
         }
       ]
     },
     "update": {
       "$or": [
-        {
-          "user_condition": {
-            "role": "admin"
-          }
-        },
         {
           "created_by_id": "{{user.id}}"
         },
@@ -110,11 +87,6 @@
     },
     "delete": {
       "$or": [
-        {
-          "user_condition": {
-            "role": "admin"
-          }
-        },
         {
           "created_by_id": "{{user.id}}"
         },

@@ -22,7 +22,7 @@
 ## Ce qui manque dans l'app pour réussir les tests
 
 - Connexion forte par eID ou eHealth (la double authentification actuelle ne suffit pas).
-- L'administrateur ne peut pas voir les données des patients (critère 05.403). Aujourd'hui, il les voit.
+- L'administrateur ne peut pas voir les données des patients (critère 05.403). Depuis la version 0.16, il n'ouvre que les dossiers du cabinet où il travaille. Il reste à séparer les deux rôles : un compte qui gère sans soigner ne devrait en ouvrir aucun.
 - Vraies liaisons avec les services ci-dessus : elles sont simulées ou absentes.
 - Export complet du dossier vers un autre logiciel (format PMF), BelRAI, aide au choix des antibiotiques.
 - Source officielle belge pour les interactions : la liste française de l'ANSM n'est plus mise à jour.

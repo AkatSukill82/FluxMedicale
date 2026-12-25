@@ -91,11 +91,6 @@
         },
         {
           "data.sender_email": "{{user.email}}"
-        },
-        {
-          "user_condition": {
-            "role": "admin"
-          }
         }
       ]
     },
@@ -109,11 +104,6 @@
         },
         {
           "data.sender_email": "{{user.email}}"
-        },
-        {
-          "user_condition": {
-            "role": "admin"
-          }
         }
       ]
     },
@@ -127,11 +117,6 @@
         },
         {
           "data.sender_email": "{{user.email}}"
-        },
-        {
-          "user_condition": {
-            "role": "admin"
-          }
         }
       ]
     }

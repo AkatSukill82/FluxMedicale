@@ -113,11 +113,11 @@
     },
     "cabinet_id": {
       "type": "string",
-      "description": "Cabinet qui partage la fiche, ou identifiant du m\u00e9decin qui travaille seul. Vide : le patient refuse le partage.",
+      "description": "Cabinet qui partage la fiche, ou identifiant du médecin qui travaille seul. Vide : le patient refuse le partage.",
       "rls": {
         "update": {
           "user_condition": {
-            "role": "admin"
+            "role": "systeme"
           }
         }
       }
@@ -136,9 +136,33 @@
     "create": {
       "$or": [
         {
-          "user_condition": {
-            "role": "admin"
-          }
+          "$and": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "data.cabinet_membre": "oui"
+              }
+            },
+            {
+              "data.cabinet_id": "{{user.data.cabinet_id}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "data.cabinet_id": "{{user.id}}"
+            }
+          ]
         },
         {
           "$and": [
@@ -174,14 +198,31 @@
               }
             },
             {
+              "data.cabinet_id": "{{user.id}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
               "$or": [
                 {
-                  "data.cabinet_id": "{{user.id}}"
+                  "user_condition": {
+                    "role": "admin"
+                  }
                 },
                 {
-                  "data.cabinet_id": ""
+                  "user_condition": {
+                    "role": "editor"
+                  }
                 }
               ]
+            },
+            {
+              "data.cabinet_id": ""
+            },
+            {
+              "data.medecin_assigne": "{{user.email}}"
             }
           ]
         }
@@ -250,9 +291,33 @@
           ]
         },
         {
-          "user_condition": {
-            "role": "admin"
-          }
+          "$and": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "data.cabinet_membre": "oui"
+              }
+            },
+            {
+              "data.cabinet_id": "{{user.data.cabinet_id}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "data.cabinet_id": "{{user.id}}"
+            }
+          ]
         },
         {
           "$and": [
@@ -331,9 +396,33 @@
           ]
         },
         {
-          "user_condition": {
-            "role": "admin"
-          }
+          "$and": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "data.cabinet_membre": "oui"
+              }
+            },
+            {
+              "data.cabinet_id": "{{user.data.cabinet_id}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "data.cabinet_id": "{{user.id}}"
+            }
+          ]
         },
         {
           "$and": [
@@ -412,9 +501,33 @@
           ]
         },
         {
-          "user_condition": {
-            "role": "admin"
-          }
+          "$and": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "data.cabinet_membre": "oui"
+              }
+            },
+            {
+              "data.cabinet_id": "{{user.data.cabinet_id}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "data.cabinet_id": "{{user.id}}"
+            }
+          ]
         }
       ]
     }

@@ -2,6 +2,17 @@
   "name": "StockMovement",
   "type": "object",
   "properties": {
+    "cabinet_id": {
+      "type": "string",
+      "description": "Cabinet à qui appartient la fiche, ou identifiant de la personne qui travaille seule",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
+    },
     "stock_id": {
       "type": "string",
       "description": "ID du produit en stock"
@@ -54,28 +65,42 @@
   ],
   "rls": {
     "create": {
-      "$or": [
+      "$and": [
         {
-          "user_condition": {
-            "role": "admin"
-          }
-        },
-        {
-          "user_condition": {
-            "role": "editor"
-          }
-        },
-        {
-          "$and": [
+          "$or": [
             {
               "user_condition": {
-                "role": "user"
+                "role": "admin"
               }
             },
             {
               "user_condition": {
-                "data.cabinet_membre": "oui"
+                "role": "editor"
               }
+            },
+            {
+              "user_condition": {
+                "role": "user"
+              }
+            }
+          ]
+        },
+        {
+          "$or": [
+            {
+              "$and": [
+                {
+                  "user_condition": {
+                    "data.cabinet_membre": "oui"
+                  }
+                },
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                }
+              ]
+            },
+            {
+              "data.cabinet_id": "{{user.id}}"
             }
           ]
         }
@@ -84,26 +109,20 @@
     "read": {
       "$or": [
         {
-          "user_condition": {
-            "role": "admin"
-          }
+          "created_by_id": "{{user.id}}"
         },
         {
-          "user_condition": {
-            "role": "editor"
-          }
+          "created_by": "{{user.email}}"
         },
         {
           "$and": [
             {
               "user_condition": {
-                "role": "user"
+                "data.cabinet_membre": "oui"
               }
             },
             {
-              "user_condition": {
-                "data.cabinet_membre": "oui"
-              }
+              "data.cabinet_id": "{{user.data.cabinet_id}}"
             }
           ]
         }
@@ -111,12 +130,12 @@
     },
     "update": {
       "user_condition": {
-        "role": "admin"
+        "role": "systeme"
       }
     },
     "delete": {
       "user_condition": {
-        "role": "admin"
+        "role": "systeme"
       }
     }
   }

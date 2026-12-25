@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import data from './data.js';
 import { eventually, startApp } from '../support/browser.js';
 
 test('un collègue ouvre le dossier et voit qui a consulté', async (t) => {
@@ -49,4 +50,22 @@ test('l’administratrice ajoute un médecin au cabinet', async (t) => {
   await eventually(() => server.tables.User.find((u) => u.id === 'lena').cabinet_membre === 'oui', 'Lena fait partie du cabinet');
   await eventually(() => server.tables.Patient.find((p) => p.id === 'ines').cabinet_id === 'oak', 'ses patients sont partagés');
   assert.equal(server.tables.Patient.find((p) => p.id === 'jeanne').cabinet_id, '', 'un refus reste un refus');
+});
+
+test('l’administrateur d’un autre cabinet ne voit aucun patient, et sait pourquoi', async (t) => {
+  const boss = { id: 'boss', email: 'boss@example.be', full_name: 'Rita Peeters', role: 'admin', numero_inami: '10000000009', specialite: 'Médecine Générale' };
+  const { open, server, problems, serverProblems } = await startApp(t, { changes: { User: [...data.User, boss] } });
+  const page = await open('boss', 'Dashboard');
+  await page.getByText("Vous n'êtes dans aucun cabinet").waitFor();
+  const search = page.getByRole('combobox', { name: /patient/i }).first();
+  await search.fill('vandamme');
+  await page.getByText(/aucun patient/i).first().waitFor();
+  assert.equal(await page.getByText('Hélène Vandamme').count(), 0);
+  const file = await open('boss', 'Patients?patient=helene');
+  await file.waitForLoadState('networkidle');
+  assert.equal(await file.getByRole('heading', { name: /Hélène/ }).count(), 0, 'même en tapant l’adresse');
+  const billing = await open('boss', 'Facturation');
+  await billing.getByText('Rien à faire, tout est en ordre.').waitFor();
+  assert.equal(server.tables.DataAccessLog?.length || 0, 0);
+  assert.deepEqual([...problems, ...serverProblems()], []);
 });

@@ -56,7 +56,7 @@ export const INTEGRATIONS = {
     impact: "Les lots de facturation ne partent pas vers les mutuelles. "
       + "L'assurabilité affichée n'est pas vérifiée auprès de l'OA. Depuis le 1er septembre 2025, "
       + "un médecin doit facturer par voie électronique : il faut encore un logiciel agréé.",
-    remaining: 'Connecteur SOAP MyCareNet (eAttest, eFact, ConsultInsurability).',
+    remaining: 'Connecteur SOAP MyCareNet (eAttest, eFact, Member data, consultation des tarifs pour InvoiceCheck.jsx).',
   },
   chapterIV: {
     label: 'MyCareNet — Chapitre IV',

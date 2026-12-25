@@ -21,7 +21,7 @@ export default function PatientSharing({ patient }) {
   const keeperId = keeperOf(patient);
   const keeper = keeperId === user?.id ? 'vous' : members.find((m) => m.id === keeperId)?.full_name || 'le médecin du dossier';
   // Tout médecin qui suit le patient peut noter un refus ; le retour, c'est à qui garde le dossier.
-  const canChange = isShared || user?.role === 'admin' || keeperId === user?.id;
+  const canChange = isShared || keeperId === user?.id;
 
   const change = useMutation({
     mutationFn: async (next) => (await base44.functions.invoke('cabinet', { action: 'share_patient', patient_id: patient.id, shared: next })).data,
@@ -48,8 +48,8 @@ export default function PatientSharing({ patient }) {
     confirm: 'Noter le refus',
   });
 
-  let explanation = "Si le patient refuse, un seul médecin garde son dossier. L'administrateur y a toujours accès.";
-  if (!isShared) explanation = `Le patient refuse. Accès : ${keeper}${keeper === 'vous' && user.role === 'admin' ? ' uniquement' : " et l'administrateur"}.`;
+  let explanation = 'Aucun autre cabinet ne le voit. Si le patient refuse le partage, un seul médecin garde son dossier.';
+  if (!isShared) explanation = `Le patient refuse. Accès : ${keeper} uniquement.`;
   else if (!shared) explanation = 'Vos dossiers ne sont pas partagés pour le moment. Un refus noté ici comptera si vous rejoignez un cabinet.';
 
   return (

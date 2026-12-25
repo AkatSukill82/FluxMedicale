@@ -1,0 +1,772 @@
+{
+ "resourceType": "Bundle",
+ "type": "collection",
+ "entry": [
+  {
+   "fullUrl": "https://logiciel.invalid/fhir/Patient/lou",
+   "resource": {
+    "resourceType": "Patient",
+    "id": "lou",
+    "identifier": [
+     {
+      "use": "official",
+      "system": "https://www.ehealth.fgov.be/standards/fhir/core/NamingSystem/ssin",
+      "value": "52030412394"
+     },
+     {
+      "system": "https://www.ehealth.fgov.be/standards/fhir/core/NamingSystem/insurancymembership",
+      "value": "000111222"
+     },
+     {
+      "system": "https://logiciel.invalid/dossiers",
+      "value": "F-1"
+     }
+    ],
+    "active": true,
+    "name": [
+     {
+      "use": "official",
+      "family": "Fictif-Dubois",
+      "given": [
+       "Lou",
+       "Noé"
+      ]
+     }
+    ],
+    "telecom": [
+     {
+      "system": "phone",
+      "value": "0470 00 00 01",
+      "use": "mobile"
+     },
+     {
+      "system": "email",
+      "value": "lou@exemple.invalid"
+     }
+    ],
+    "gender": "female",
+    "birthDate": "1952-03-04",
+    "address": [
+     {
+      "use": "home",
+      "line": [
+       "Rue de l'Essai 1"
+      ],
+      "city": "Liège",
+      "postalCode": "4000",
+      "country": "BE"
+     }
+    ],
+    "generalPractitioner": [
+     {
+      "reference": "Practitioner/dr1"
+     }
+    ],
+    "communication": [
+     {
+      "language": {
+       "coding": [
+        {
+         "system": "urn:ietf:bcp:47",
+         "code": "fr"
+        }
+       ]
+      },
+      "preferred": true
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://logiciel.invalid/fhir/Patient/mo",
+   "resource": {
+    "resourceType": "Patient",
+    "id": "mo",
+    "identifier": [
+     {
+      "system": "https://www.ehealth.fgov.be/standards/fhir/core/NamingSystem/ssin",
+      "value": "60070820192"
+     }
+    ],
+    "name": [
+     {
+      "use": "official",
+      "family": "Verzonnen",
+      "given": [
+       "Mo"
+      ]
+     }
+    ],
+    "gender": "male",
+    "birthDate": "1960-07-08",
+    "deceasedDateTime": "2022-11-12"
+   }
+  },
+  {
+   "fullUrl": "https://logiciel.invalid/fhir/Practitioner/dr1",
+   "resource": {
+    "resourceType": "Practitioner",
+    "id": "dr1",
+    "identifier": [
+     {
+      "system": "https://www.ehealth.fgov.be/standards/fhir/core/NamingSystem/nihdi",
+      "value": "10000000001"
+     }
+    ],
+    "name": [
+     {
+      "family": "Inventé",
+      "given": [
+       "Eva"
+      ],
+      "prefix": [
+       "Dr"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://logiciel.invalid/fhir/Organization/labo",
+   "resource": {
+    "resourceType": "Organization",
+    "id": "labo",
+    "name": "Labo Fictif"
+   }
+  },
+  {
+   "fullUrl": "https://logiciel.invalid/fhir/AllergyIntolerance/a1",
+   "resource": {
+    "resourceType": "AllergyIntolerance",
+    "id": "a1",
+    "clinicalStatus": {
+     "coding": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical",
+       "code": "active"
+      }
+     ]
+    },
+    "verificationStatus": {
+     "coding": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/allergyintolerance-verification",
+       "code": "confirmed"
+      }
+     ]
+    },
+    "category": [
+     "medication"
+    ],
+    "criticality": "high",
+    "code": {
+     "coding": [
+      {
+       "system": "http://www.whocc.no/atc",
+       "code": "J01CA04"
+      }
+     ],
+     "text": "Amoxicilline"
+    },
+    "patient": {
+     "reference": "Patient/lou"
+    },
+    "onsetDateTime": "2010-05",
+    "reaction": [
+     {
+      "manifestation": [
+       {
+        "text": "Urticaire"
+       }
+      ],
+      "severity": "moderate"
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://logiciel.invalid/fhir/AllergyIntolerance/a2",
+   "resource": {
+    "resourceType": "AllergyIntolerance",
+    "id": "a2",
+    "code": {
+     "coding": [
+      {
+       "system": "http://snomed.info/sct",
+       "code": "716186003",
+       "display": "No known allergy"
+      }
+     ]
+    },
+    "patient": {
+     "reference": "Patient/mo"
+    }
+   }
+  },
+  {
+   "fullUrl": "https://logiciel.invalid/fhir/Condition/c1",
+   "resource": {
+    "resourceType": "Condition",
+    "id": "c1",
+    "clinicalStatus": {
+     "coding": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/condition-clinical",
+       "code": "active"
+      }
+     ]
+    },
+    "verificationStatus": {
+     "coding": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/condition-ver-status",
+       "code": "confirmed"
+      }
+     ]
+    },
+    "code": {
+     "coding": [
+      {
+       "system": "http://hl7.org/fhir/sid/icd-10",
+       "code": "I10"
+      }
+     ],
+     "text": "Hypertension artérielle"
+    },
+    "subject": {
+     "reference": "Patient/lou"
+    },
+    "onsetDateTime": "2015-02-10"
+   }
+  },
+  {
+   "fullUrl": "https://logiciel.invalid/fhir/Condition/c2",
+   "resource": {
+    "resourceType": "Condition",
+    "id": "c2",
+    "clinicalStatus": {
+     "coding": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/condition-clinical",
+       "code": "resolved"
+      }
+     ]
+    },
+    "code": {
+     "text": "Bronchite"
+    },
+    "subject": {
+     "reference": "Patient/lou"
+    },
+    "encounter": {
+     "reference": "Encounter/e1"
+    },
+    "onsetDateTime": "2024-03-01",
+    "abatementDateTime": "2024-03-15"
+   }
+  },
+  {
+   "fullUrl": "https://logiciel.invalid/fhir/Procedure/i1",
+   "resource": {
+    "resourceType": "Procedure",
+    "id": "i1",
+    "status": "completed",
+    "code": {
+     "text": "Appendicectomie"
+    },
+    "subject": {
+     "reference": "Patient/lou"
+    },
+    "performedDateTime": "1970-06-01"
+   }
+  },
+  {
+   "fullUrl": "https://logiciel.invalid/fhir/FamilyMemberHistory/f1",
+   "resource": {
+    "resourceType": "FamilyMemberHistory",
+    "id": "f1",
+    "status": "completed",
+    "patient": {
+     "reference": "Patient/lou"
+    },
+    "relationship": {
+     "coding": [
+      {
+       "system": "http://terminology.hl7.org/CodeSystem/v3-RoleCode",
+       "code": "MTH"
+      }
+     ]
+    },
+    "condition": [
+     {
+      "code": {
+       "text": "Diabète de type 2"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://logiciel.invalid/fhir/MedicationStatement/m1",
+   "resource": {
+    "resourceType": "MedicationStatement",
+    "id": "m1",
+    "status": "unknown",
+    "extension": [
+     {
+      "url": "http://hl7.org/fhir/5.0/StructureDefinition/extension-MedicationStatement.adherence",
+      "extension": [
+       {
+        "url": "code",
+        "valueCodeableConcept": {
+         "coding": [
+          {
+           "system": "https://www.ehealth.fgov.be/standards/fhir/terminology/CodeSystem/BeMedicationLineAdherenceStatus",
+           "code": "taking"
+          }
+         ]
+        }
+       }
+      ]
+     }
+    ],
+    "medicationCodeableConcept": {
+     "coding": [
+      {
+       "system": "https://www.ehealth.fgov.be/standards/fhir/medication/NamingSystem/cnk-codes",
+       "code": "0000001"
+      }
+     ],
+     "text": "Médicament fictif A 5 mg"
+    },
+    "subject": {
+     "reference": "Patient/lou"
+    },
+    "effectivePeriod": {
+     "start": "2020-01-06"
+    },
+    "dosage": [
+     {
+      "timing": {
+       "repeat": {
+        "frequency": 1,
+        "period": 1,
+        "periodUnit": "d",
+        "when": [
+         "MORN"
+        ]
+       }
+      },
+      "doseAndRate": [
+       {
+        "doseQuantity": {
+         "value": 1,
+         "unit": "compr."
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://logiciel.invalid/fhir/MedicationRequest/m2",
+   "resource": {
+    "resourceType": "MedicationRequest",
+    "id": "m2",
+    "status": "completed",
+    "intent": "order",
+    "medicationReference": {
+     "reference": "#k1"
+    },
+    "contained": [
+     {
+      "resourceType": "Medication",
+      "id": "k1",
+      "code": {
+       "text": "Sirop fictif"
+      }
+     }
+    ],
+    "subject": {
+     "reference": "Patient/lou"
+    },
+    "encounter": {
+     "reference": "Encounter/e1"
+    },
+    "authoredOn": "2024-03-01",
+    "requester": {
+     "reference": "Practitioner/dr1"
+    },
+    "dosageInstruction": [
+     {
+      "text": "3 fois par jour"
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://logiciel.invalid/fhir/Immunization/v1",
+   "resource": {
+    "resourceType": "Immunization",
+    "id": "v1",
+    "status": "completed",
+    "extension": [
+     {
+      "url": "https://www.ehealth.fgov.be/standards/fhir/vaccination/StructureDefinition/be-ext-administeredProduct",
+      "extension": [
+       {
+        "url": "coded",
+        "valueCodeableConcept": {
+         "text": "Vaccin fictif grippe"
+        }
+       },
+       {
+        "url": "lotNumber",
+        "valueString": "LOT-1"
+       }
+      ]
+     }
+    ],
+    "vaccineCode": {
+     "coding": [
+      {
+       "system": "http://snomed.info/sct",
+       "code": "1181000221105"
+      }
+     ]
+    },
+    "patient": {
+     "reference": "Patient/lou"
+    },
+    "occurrenceDateTime": "2023-10-05"
+   }
+  },
+  {
+   "fullUrl": "https://logiciel.invalid/fhir/Encounter/e1",
+   "resource": {
+    "resourceType": "Encounter",
+    "id": "e1",
+    "status": "finished",
+    "class": {
+     "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
+     "code": "AMB"
+    },
+    "subject": {
+     "reference": "Patient/lou"
+    },
+    "participant": [
+     {
+      "individual": {
+       "reference": "Practitioner/dr1"
+      }
+     }
+    ],
+    "period": {
+     "start": "2024-03-01T10:00:00+01:00",
+     "end": "2024-03-01T10:20:00+01:00"
+    },
+    "reasonCode": [
+     {
+      "text": "Toux depuis 3 jours"
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://logiciel.invalid/fhir/Observation/o1",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "o1",
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "vital-signs"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "29463-7",
+       "display": "Body weight"
+      }
+     ]
+    },
+    "subject": {
+     "reference": "Patient/lou"
+    },
+    "encounter": {
+     "reference": "Encounter/e1"
+    },
+    "effectiveDateTime": "2024-03-01T10:05:00+01:00",
+    "valueQuantity": {
+     "value": 61.5,
+     "unit": "kg",
+     "system": "http://unitsofmeasure.org",
+     "code": "kg"
+    }
+   }
+  },
+  {
+   "fullUrl": "https://logiciel.invalid/fhir/Observation/o2",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "o2",
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "vital-signs"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "85354-9",
+       "display": "Blood pressure"
+      }
+     ]
+    },
+    "subject": {
+     "reference": "Patient/lou"
+    },
+    "encounter": {
+     "reference": "Encounter/e1"
+    },
+    "effectiveDateTime": "2024-03-01T10:05:00+01:00",
+    "component": [
+     {
+      "code": {
+       "coding": [
+        {
+         "system": "http://loinc.org",
+         "code": "8480-6"
+        }
+       ]
+      },
+      "valueQuantity": {
+       "value": 135,
+       "unit": "mm[Hg]",
+       "system": "http://unitsofmeasure.org",
+       "code": "mm[Hg]"
+      }
+     },
+     {
+      "code": {
+       "coding": [
+        {
+         "system": "http://loinc.org",
+         "code": "8462-4"
+        }
+       ]
+      },
+      "valueQuantity": {
+       "value": 85,
+       "unit": "mm[Hg]",
+       "system": "http://unitsofmeasure.org",
+       "code": "mm[Hg]"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://logiciel.invalid/fhir/Observation/o3",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "o3",
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+        "code": "social-history"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "text": "Tabac"
+    },
+    "subject": {
+     "reference": "Patient/lou"
+    },
+    "valueString": "Ancien fumeur"
+   }
+  },
+  {
+   "fullUrl": "https://logiciel.invalid/fhir/DiagnosticReport/r1",
+   "resource": {
+    "resourceType": "DiagnosticReport",
+    "id": "r1",
+    "status": "final",
+    "category": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v2-0074",
+        "code": "LAB"
+       }
+      ]
+     }
+    ],
+    "code": {
+     "text": "Prise de sang"
+    },
+    "subject": {
+     "reference": "Patient/lou"
+    },
+    "effectiveDateTime": "2024-03-02T08:00:00+01:00",
+    "issued": "2024-03-03T09:00:00+01:00",
+    "performer": [
+     {
+      "reference": "Organization/labo"
+     }
+    ],
+    "result": [
+     {
+      "reference": "Observation/l1"
+     },
+     {
+      "reference": "Observation/l2"
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://logiciel.invalid/fhir/Observation/l1",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "l1",
+    "status": "final",
+    "code": {
+     "coding": [
+      {
+       "system": "http://loinc.org",
+       "code": "718-7"
+      }
+     ],
+     "text": "Hémoglobine"
+    },
+    "subject": {
+     "reference": "Patient/lou"
+    },
+    "valueQuantity": {
+     "value": 11.1,
+     "unit": "g/dL",
+     "system": "http://unitsofmeasure.org",
+     "code": "g/dL"
+    },
+    "referenceRange": [
+     {
+      "low": {
+       "value": 12,
+       "unit": "g/dL"
+      },
+      "high": {
+       "value": 16,
+       "unit": "g/dL"
+      }
+     }
+    ],
+    "interpretation": [
+     {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+        "code": "L"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://logiciel.invalid/fhir/Observation/l2",
+   "resource": {
+    "resourceType": "Observation",
+    "id": "l2",
+    "status": "final",
+    "code": {
+     "text": "CRP"
+    },
+    "subject": {
+     "reference": "Patient/lou"
+    },
+    "valueQuantity": {
+     "value": 5,
+     "comparator": "<",
+     "unit": "mg/L"
+    }
+   }
+  },
+  {
+   "fullUrl": "https://logiciel.invalid/fhir/DocumentReference/d1",
+   "resource": {
+    "resourceType": "DocumentReference",
+    "id": "d1",
+    "status": "current",
+    "type": {
+     "text": "Lettre du spécialiste"
+    },
+    "subject": {
+     "reference": "Patient/lou"
+    },
+    "date": "2023-05-06T10:00:00+02:00",
+    "content": [
+     {
+      "attachment": {
+       "contentType": "application/pdf",
+       "url": "Binary/b1"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "fullUrl": "https://logiciel.invalid/fhir/Binary/b1",
+   "resource": {
+    "resourceType": "Binary",
+    "id": "b1",
+    "contentType": "application/pdf",
+    "data": "JVBERi0xLjQKJSBpbnZlbnTDqQo="
+   }
+  },
+  {
+   "fullUrl": "https://logiciel.invalid/fhir/CarePlan/p1",
+   "resource": {
+    "resourceType": "CarePlan",
+    "id": "p1",
+    "status": "active",
+    "intent": "plan",
+    "title": "Suivi de la tension",
+    "subject": {
+     "reference": "Patient/lou"
+    }
+   }
+  },
+  {
+   "fullUrl": "https://logiciel.invalid/fhir/Claim/x1",
+   "resource": {
+    "resourceType": "Claim",
+    "id": "x1",
+    "status": "active",
+    "patient": {
+     "reference": "Patient/lou"
+    }
+   }
+  }
+ ]
+}

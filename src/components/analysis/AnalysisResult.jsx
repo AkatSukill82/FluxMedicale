@@ -154,7 +154,7 @@ function PatientList({ result, at, isRefreshing, onShow, onRecall, onWrite }) {
 
 const HAS_THRESHOLD = (c) => ['above', 'below', 'between', 'abnormal'].includes(c.op);
 
-export default function AnalysisResult({ analysis, result, index, at, isRefreshing, isAdmin, onShow, onRecall, onWrite }) {
+export default function AnalysisResult({ analysis, result, index, at, isRefreshing, onShow, onRecall, onWrite }) {
   const { population, yes, no, left, hasIndicator } = result;
   const total = population.length;
   const withoutValue = analysis.indicator.flat().some(HAS_THRESHOLD) ? no.filter((x) => x.missing).length : 0;
@@ -163,7 +163,7 @@ export default function AnalysisResult({ analysis, result, index, at, isRefreshi
     left.objection && `${plural(left.objection, 'patient', 'patients')} qui ${left.objection > 1 ? 'refusent' : 'refuse'} cet usage ou dont le dossier est limité`,
     left.exempt && `${plural(left.exempt, 'patient', 'patients')} « non ${left.exempt > 1 ? 'concernés' : 'concerné'} » par ce dépistage`,
     left.noDoctor && `${plural(left.noDoctor, 'dossier', 'dossiers')} qu'aucun médecin n'a ${left.noDoctor > 1 ? 'créés' : 'créé'} (voir « Tout le cabinet »)`,
-    isAdmin && left.elsewhere && `${plural(left.elsewhere, 'patient', 'patients')} hors de votre cabinet`,
+    left.elsewhere && `${plural(left.elsewhere, 'patient', 'patients')} hors de votre cabinet`,
     left.unknownAge && `${plural(left.unknownAge, 'patient', 'patients')} sans date de naissance`,
   ].filter(Boolean);
   const readsVaccines = [...analysis.population, ...analysis.indicator].flat().some((c) => CRITERIA[c.type]?.reads.includes('Vaccination'));

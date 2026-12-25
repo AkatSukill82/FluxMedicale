@@ -46,7 +46,9 @@ import {
 import { toast } from 'sonner';
 import { plainError } from '@/lib/plainError';
 import { cn } from '@/lib/utils';
+import InvoiceCheck from '@/components/facturation/InvoiceCheck';
 import { generateInvoiceNumber, getPatientName as formatPatientName } from '@/components/facturation/invoiceUtils';
+import { usePatientStatus } from '@/components/facturation/usePatientStatus';
 import { formatEuros, round2, toCents, todayStr } from './tiersPayantUtils';
 
 // Taux par défaut du schéma MutuelleConvention, si la convention n'en précise pas.
@@ -102,6 +104,8 @@ export default function CreateTiersPayantModal({ isOpen, onClose, conventions, o
         }) || null
       : null);
   };
+
+  const { status, insured } = usePatientStatus(selectedPatient, { doctorInami: currentUser?.numero_inami, date: dateSoins });
 
   // Calcul des montants : chaque prestation est arrondie au centime, puis
   // additionnée. Le total est ainsi toujours la somme des lignes affichées.
@@ -413,6 +417,14 @@ export default function CreateTiersPayantModal({ isOpen, onClose, conventions, o
               </div>
             )}
           </div>
+
+          <InvoiceCheck
+            type="EFACT" patient={selectedPatient} status={status} insured={insured} date={dateSoins || todayStr()} isConventioned={currentUser?.is_conventionne !== false}
+            situation={{ preferential: statutAssurabilite !== 'standard', hasDmg: status.hasDmg, hasGpDmg: status.hasGpDmg }}
+            lines={prestationsCalculees.filter((p) => p.code_nomenclature).map((p) => ({
+              code: p.code_nomenclature, label: p.libelle, price: toCents(p.honoraire) + toCents(p.supplement), ...(selectedConvention && { reimbursed: toCents(p.remboursement_inami) }),
+            }))}
+          />
 
           {/* Récapitulatif */}
           {selectedConvention && prestations.length > 0 && (

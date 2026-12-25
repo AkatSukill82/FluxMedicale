@@ -8,7 +8,7 @@ import { patientStatus } from './tarifs';
 /**
  * Statut BIM et DMG connus pour ce patient.
  *
- * @returns {{ status: object, isReady: boolean }}  prêt aussi quand la lecture échoue : le
+ * @returns {{ status: object, insured?: object, isReady: boolean }}  `insured` : dernière fiche Assurabilite ; prêt aussi quand la lecture échoue : le
  *   statut est alors inconnu, et l'écran le dit
  */
 export function usePatientStatus(patient, { doctorInami, date } = {}) {
@@ -24,7 +24,7 @@ export function usePatientStatus(patient, { doctorInami, date } = {}) {
     enabled: !!patient?.id,
   });
   const status = useMemo(() => patientStatus({ ...data, patient: { ...patient, ...data?.noted }, doctorInami, date }), [data, patient, doctorInami, date]);
-  return { status, isReady: !patient?.id || !isPending || isError };
+  return { status, insured: data?.insured, isReady: !patient?.id || !isPending || isError };
 }
 
 /**

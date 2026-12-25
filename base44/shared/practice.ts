@@ -26,8 +26,27 @@ export const PATIENT_ENTITIES = [
 /** Fiches qui suivent leur patient. Un lien de parenté en a deux : voir `familyHome`. */
 export const PATIENT_RECORDS = PATIENT_ENTITIES.filter((name) => name !== 'FamilyLink');
 
-/** L'agenda, les gardes et le chat appartiennent au cabinet, quel que soit le choix du patient pour son dossier. */
-export const TEAM_ENTITIES = ['RendezVous', 'CalendarSlot', 'GardeService', 'ChatMessage', 'Letter'];
+/** L'agenda, les gardes, le chat et le stock appartiennent au cabinet, quel que soit le choix du patient pour son dossier. */
+export const TEAM_ENTITIES = ['RendezVous', 'CalendarSlot', 'GardeService', 'ChatMessage', 'Letter', 'Stock', 'StockMovement', 'StockOrder', 'ReportTemplate'];
+/** Factures et demandes des patients : lues par leur auteur et par l'administrateur de son cabinet, jamais par les collègues. */
+export const OFFICE_ENTITIES = [
+  'Invoice', 'InvoiceLine', 'InvoiceBatch', 'CreditNote', 'Payment', 'PaymentReminder', 'RecurringInvoice', 'TiersPayantFacture', 'TiersPayantLot',
+  'PatientRightsRequest',
+];
+
+/** Celles qui ne désignent aucun patient, et ses demandes RGPD : le cabinet doit y répondre dans le délai, même s'il refuse le partage. */
+const ALWAYS_IN_PRACTICE = ['InvoiceLine', 'InvoiceBatch', 'TiersPayantLot', 'PatientRightsRequest'];
+/** Tout ce qui suit le choix du patient : son dossier, et les factures à son nom. */
+export const FOLLOWING_PATIENT = [...PATIENT_RECORDS, ...OFFICE_ENTITIES.filter((name) => !ALWAYS_IN_PRACTICE.includes(name))];
+
+/** À augmenter quand une liste ci-dessus grandit : chaque cabinet rattache alors ses anciennes fiches. */
+export const ATTACH_VERSION = 2;
+
+/**
+ * Avant ce jour, une fiche pouvait être encodée au nom d'un médecin d'un autre cabinet. Depuis, une telle
+ * fiche est refusée ou fausse : elle n'entre pas dans un dossier.
+ */
+export const SEPARATED_SINCE = '2026-12-27T00:00:00.000Z';
 
 /**
  * Champs qui désignent une personne et lui ouvrent la fiche, tant que celle-ci est dans son cabinet.
@@ -42,7 +61,7 @@ export const NAMED_FIELDS: Record<string, string[]> = {
   ...Object.fromEntries([
     'GrowthMeasurement', 'PrescriptionReminder', 'MedicalReport', 'MedexCertificate', 'GeneratedReport', 'FollowUpReport',
     'PatientDocument', 'PatientReminder', 'TherapeuticGoal', 'TreatmentPlan', 'TreatmentProgress', 'PatientPathwayEnrollment',
-    'CalendarSlot', 'GardeService',
+    'CalendarSlot', 'GardeService', 'ReportTemplate',
   ].map((name) => [name, ['medecin_email']])),
 };
 
@@ -50,7 +69,7 @@ export const NAMED_FIELDS: Record<string, string[]> = {
  * Ordre du rattachement : la fiche du patient en dernier. Un collègue ne doit jamais
  * voir un patient dont les allergies ne sont pas encore partagées.
  */
-export const ATTACH_ORDER = [...TEAM_ENTITIES, ...PATIENT_RECORDS, 'Patient'];
+export const ATTACH_ORDER = [...TEAM_ENTITIES, ...OFFICE_ENTITIES, ...PATIENT_RECORDS, 'Patient'];
 
 type User = { id?: string; email?: string; role?: string; cabinet_id?: string; cabinet_membre?: string } | null;
 
@@ -75,12 +94,14 @@ export const familyHome = (one: Shared, other: Shared): string => {
 
 /** Peut-elle ouvrir cette fiche ? Un rappel ne dit jamais plus que ce que la personne a le droit de lire. */
 export const canOpenRecord = (user: User, record: Shared): boolean =>
-  user?.role === 'admin' || !record.cabinet_id || record.cabinet_id === user?.id
+  // Hors de tout cabinet : à son auteur seul, même si elle désigne un autre médecin.
+  (record.cabinet_id === '' && (record.created_by_id === user?.id || record.created_by === user?.email))
+  || (record.cabinet_id ?? null) === null || record.cabinet_id === user?.id
   || (isMember(user) && record.cabinet_id === user!.cabinet_id);
 
 /** Même règle que la lecture de la fiche Patient. */
 export const canOpenPatient = (user: User, patient: Shared): boolean =>
-  user?.role === 'admin' || patient.created_by_id === user?.id || patient.created_by === user?.email
+  patient.created_by_id === user?.id || patient.created_by === user?.email
   || (patient.cabinet_id ? canOpenRecord(user, patient) : patient.cabinet_id === '' && patient.partage_medecin_id === user?.id);
 
 /** Suit-elle encore ce dossier ? Qui a quitté le cabinet relit ce qu'il a écrit, mais n'y ajoute rien. */
@@ -92,10 +113,8 @@ export const practiceStamp = (user: User, patient?: { cabinet_id?: string | null
   if (patient?.cabinet_id === '') {
     // Dossier non partagé : la fiche revient au médecin qui le garde, si l'auteur a le droit de la lui confier.
     const holder = keeperOf(patient);
-    return { cabinet_id: user?.role === 'admin' || holder === user?.id ? holder : '' };
+    return { cabinet_id: holder === user?.id ? holder : '' };
   }
-  // L'administrateur peut écrire dans tous les dossiers : sa fiche suit le dossier.
-  if (user?.role === 'admin' && patient) return { cabinet_id: patient.cabinet_id || patient.created_by_id || user.id || '' };
   if (!isMember(user)) return { cabinet_id: user?.id || '' };
   const elsewhere = patient?.cabinet_id && ![user!.cabinet_id, user!.id].includes(patient.cabinet_id);
   return { cabinet_id: elsewhere ? '' : user!.cabinet_id! };

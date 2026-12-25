@@ -12,8 +12,7 @@ import { cn } from '@/lib/utils';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { ask } from '@/components/ask';
 import {
-  ArrowLeft, CalendarPlus, ChevronDown, ClipboardList, CreditCard, Ellipsis, FileText, Pencil, Pill, Plus, Search, Syringe, UserPlus,
-} from 'lucide-react';
+  ArrowLeft, CalendarPlus, ChevronDown, ClipboardList, CreditCard, Ellipsis, FileText, Pencil, Pill, Plus, Search, Syringe, UserPlus, FileInput } from 'lucide-react';
 import { differenceInYears } from 'date-fns';
 import { useI18n } from '../components/i18n/i18nContext';
 import { createPageUrl } from '@/utils';
@@ -21,6 +20,9 @@ import { useEIDReader } from '../components/eid/useEIDReader';
 import { usePermissions, PERMISSIONS } from '../components/auth/RBACGuard';
 import { useOfflinePatients, useOfflinePatient } from '../components/offline/useOfflineData';
 import PageHeader from '../components/PageHeader';
+import { ToolPage } from '../components/TaskList';
+import PageLoader from '../components/PageLoader';
+import { lazyPage } from '@/lib/lazyPage';
 import { nissValidator } from '../components/eid/nissValidator';
 import OfflineBanner from '../components/offline/OfflineBanner';
 
@@ -60,6 +62,8 @@ import NewPatientDialog from '../components/patients/NewPatientDialog';
 import QuestionnaireDialog from '../components/questionnaire/QuestionnaireDialog';
 import LabResultsManager from '@/components/lab/LabResultsManager';
 import FollowUpDashboard from '@/components/followup/FollowUpDashboard';
+
+const ImportPanel = lazyPage(() => import('../components/import/ImportPanel'));
 
 const LIST_STEP = 100;
 const SEARCH_LIMIT = 1000;
@@ -186,6 +190,8 @@ export default function Patients() {
   const canCreatePatient = permissions.hasPermission(PERMISSIONS.CREATE_PATIENTS);
   const canEditPatient = permissions.hasPermission(PERMISSIONS.EDIT_PATIENTS);
   const canSeeMedical = permissions.hasPermission(PERMISSIONS.VIEW_MEDICAL_DATA);
+  // Un dossier repris est complet : allergies, traitements, consultations.
+  const canImport = canCreatePatient && canSeeMedical;
 
   const { data: patient, isLoading } = useOfflinePatient(patientId);
 
@@ -321,6 +327,14 @@ export default function Patients() {
 
   const recalls = useRecalls({ enabled: !patientId && canSeeMedical });
 
+  if (!patientId && canImport && urlParams.get('vue') === 'reprise') {
+    return (
+      <ToolPage title="Reprendre des patients" backLabel="Retour aux patients" onBack={() => navigate(createPageUrl('Patients'))}>
+        <React.Suspense fallback={<PageLoader />}><ImportPanel /></React.Suspense>
+      </ToolPage>
+    );
+  }
+
   if (!patientId) {
     return (
       <div className="max-w-[110rem] space-y-5 px-4 pb-6 pt-2 lg:px-6">
@@ -337,6 +351,16 @@ export default function Patients() {
               </Button>
               <EIDReaderButton onPatientFound={openPatient} onPatientCreated={openPatient} />
             </>
+          )}
+          {canImport && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="icon" aria-label="Autres actions"><Ellipsis /></Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem asChild><Link to={createPageUrl('Patients?vue=reprise')}><FileInput /> Reprendre les patients d'un autre logiciel</Link></DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
         </PageHeader>
 

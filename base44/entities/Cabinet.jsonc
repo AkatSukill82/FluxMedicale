@@ -2,6 +2,30 @@
   "name": "Cabinet",
   "type": "object",
   "properties": {
+    "rattachement_suivi": {
+      "type": "object",
+      "description": "Où en est le rattachement des anciennes fiches : pour qui, et à quelle étape",
+      "properties": {
+        "qui": {
+          "type": "string"
+        },
+        "etape": {
+          "type": "integer"
+        }
+      },
+      "rls": {
+        "read": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        },
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
+    },
     "nom": {
       "type": "string",
       "description": "Nom du cabinet"
@@ -71,8 +95,26 @@
       "type": "boolean",
       "default": true
     },
+    "rattachement": {
+      "type": "integer",
+      "description": "Version du dernier rattachement terminé des anciennes fiches. Écrit par le serveur",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
+    },
     "parametres_facturation": {
       "type": "object",
+      "rls": {
+        "read": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      },
       "properties": {
         "compte_bancaire": {
           "type": "string"
@@ -133,7 +175,7 @@
     },
     "delete": {
       "user_condition": {
-        "role": "admin"
+        "role": "systeme"
       }
     }
   }

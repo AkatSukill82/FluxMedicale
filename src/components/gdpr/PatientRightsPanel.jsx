@@ -273,7 +273,7 @@ export default function PatientRightsPanel({ patient }) {
           )}
           {user && !isAdmin && (
             <p className="text-sm text-muted-foreground">
-              Vous voyez les demandes que vous avez enregistrées ou qui vous sont confiées. L'administrateur les voit toutes.
+              Vous voyez les demandes que vous avez enregistrées ou qui vous sont confiées. L'administrateur du cabinet voit toutes celles du cabinet.
             </p>
           )}
         </div>

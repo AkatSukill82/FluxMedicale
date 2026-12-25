@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { format } from 'date-fns';
 import { Banknote, CreditCard, Landmark, Pencil, QrCode, TriangleAlert, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
@@ -9,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { isSimulated } from '@/lib/integrationStatus';
 import BillingTypeSelector from '../facturation/BillingTypeSelector';
+import InvoiceCheck from '../facturation/InvoiceCheck';
 import MemoCodeSelector from '../facturation/MemoCodeSelector';
 import PayconiqQR from '../facturation/PayconiqQR';
 import SituationChoices from '../facturation/SituationChoices';
@@ -92,7 +94,7 @@ export default function BillingSection({
   const remove = (id) => setCodes(codes.filter((c) => c.id !== id));
 
   // Le statut enregistré donne le tarif ; le choix du médecin, gardé avec les prestations, l'emporte.
-  const { status, isReady: isStatusReady } = usePatientStatus(patient, { doctorInami: user?.numero_inami, date });
+  const { status, insured, isReady: isStatusReady } = usePatientStatus(patient, { doctorInami: user?.numero_inami, date });
   const { isReady: areRatesReady } = useSpecialistRates();
   const isReady = isStatusReady && areRatesReady;
   const situation = services.find((c) => c.situation?.isManual)?.situation || knownSituation(status);
@@ -174,6 +176,12 @@ export default function BillingSection({
               </p>
             )}
           </div>
+
+          <InvoiceCheck
+            type={type} patient={patient} situation={situation} status={status} insured={insured} date={date || format(new Date(), 'yyyy-MM-dd')} isConventioned={conventioned}
+            lines={services.map((c) => ({ code: c.code, label: c.title_fr, price: lineAmount(c, conventioned) }))}
+            onUseOfficial={() => setCodes(codes.map((c) => ({ ...c, custom_honorarium: c.original_honorarium, is_custom_price: false })))}
+          />
 
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label="Mode de paiement">
             {PAYMENT_METHODS.map(({ value, label, icon: Icon }) => (

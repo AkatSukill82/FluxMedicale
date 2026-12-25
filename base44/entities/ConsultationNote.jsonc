@@ -92,11 +92,6 @@
         },
         {
           "data.medecin": "{{user.email}}"
-        },
-        {
-          "user_condition": {
-            "role": "admin"
-          }
         }
       ]
     },
@@ -110,17 +105,12 @@
         },
         {
           "data.medecin": "{{user.email}}"
-        },
-        {
-          "user_condition": {
-            "role": "admin"
-          }
         }
       ]
     },
     "delete": {
       "user_condition": {
-        "role": "admin"
+        "role": "systeme"
       }
     }
   }

@@ -9,6 +9,7 @@ const folder = new URL('../fixtures/import/', import.meta.url);
  *  - officiel-*.xml : exemples publiés par la plateforme eHealth (standard KMEHR, licence CC0), téléchargés le
  *    24/12/2026 depuis https://www.ehealth.fgov.be/standards/kmehr (migration-formats, sumehr, clinical-summary, contact-report)
  *  - fictif-smf.xml : écrit pour ces essais, validé contre le XSD KMEHR 1.43
+ *  - fictif-fhir.json : écrit pour ces essais, avec les adresses des profils belges
  */
 export const fixture = (name) => new File([readFileSync(new URL(name, folder))], name);
 export const fixtureText = (name, encoding = 'utf8') => readFileSync(new URL(name, folder)).toString(encoding);

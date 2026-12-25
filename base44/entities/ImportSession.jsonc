@@ -13,6 +13,7 @@
         "SMF",
         "KMEHR",
         "SUMEHR",
+        "FHIR",
         "CSV"
       ],
       "description": "Format de l'export"

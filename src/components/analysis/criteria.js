@@ -425,8 +425,8 @@ function compile(lines) {
 /** Les siens : les dossiers créés par cette personne. */
 const isOwn = (patient, user) => (!!patient.created_by && patient.created_by === user.email) || (!!patient.created_by_id && patient.created_by_id === user.id);
 /**
- * Ceux de son cabinet. L'administrateur lit tous les dossiers de l'app : ni les autres cabinets,
- * ni les patients qui refusent le partage n'entrent dans son analyse.
+ * Ceux de son cabinet. Un médecin peut encore lire des dossiers qu'il a créés dans un ancien
+ * cabinet : ils n'entrent pas dans son analyse.
  */
 export const isInPractice = (patient, user) => isOwn(patient, user)
   || (isPrivatePatient(patient) ? keeperOf(patient) === user.id

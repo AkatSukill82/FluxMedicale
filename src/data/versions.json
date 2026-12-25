@@ -1,5 +1,20 @@
 [
   {
+    "number": "0.16",
+    "date": "2026-12-25",
+    "title": "Chaque cabinet chez lui",
+    "items": [
+      { "id": "0.16-1", "kind": "nouveau", "text": "Reprise des patients d'un autre logiciel au format FHIR, en plus du KMEHR et du CSV" },
+      { "id": "0.16-2", "kind": "nouveau", "text": "Avant de créer une facture, un bouton compare le prix au tarif officiel et dit ce qui manque pour la mutuelle. Pas pour un eAttest" },
+      { "id": "0.16-3", "kind": "nouveau", "text": "Quand une personne entre dans votre cabinet ou en sort, vous êtes prévenu" },
+      { "id": "0.16-4", "kind": "mieux", "text": "Un dossier ne s'ouvre que dans son cabinet. L'administrateur suit la même règle" },
+      { "id": "0.16-5", "kind": "mieux", "text": "Le stock, les commandes et les modèles de rapport restent aussi dans le cabinet" },
+      { "id": "0.16-6", "kind": "mieux", "text": "Chaque médecin reprend lui-même ses patients : page Patients, sous « ⋯ »" },
+      { "id": "0.16-7", "kind": "corrige", "text": "Un médecin qui a quitté le cabinet ne peut plus y changer ni effacer une facture, une lettre ou une garde" },
+      { "id": "0.16-8", "kind": "corrige", "text": "Dans une nouvelle facture, le prix est bien indiqué en euros" }
+    ]
+  },
+  {
     "number": "0.15",
     "date": "2026-12-25",
     "title": "Plus sûr, et moins de clics",

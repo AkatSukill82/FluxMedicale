@@ -22,6 +22,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/
 import { useI18n } from './i18n/i18nContext';
 import { LANGUAGES, COLON } from '@/i18n/language';
 import CommandPalette from './CommandPalette';
+import PracticeCatchUp from './cabinet/PracticeCatchUp';
 import Logo from './Logo';
 import CardWatcher from './eid/CardWatcher';
 import NotificationBell from './notifications/NotificationBell';
@@ -423,6 +424,7 @@ export default function AppShell({ children }) {
       </div>
 
       {user && <CommandPalette />}
+      {user && <PracticeCatchUp />}
       {user && <OnDemand panel={FeedbackDialog} isOpen={showFeedback} user={user} open={showFeedback} onOpenChange={setShowFeedback} />}
       {canSearch && hasPermission(PERMISSIONS.CREATE_PATIENTS) && <CardWatcher />}
       <OnDemand panel={MedicalAssistant} isOpen={showAssistant && features.ai_text_enabled} onClose={() => setShowAssistant(false)} />

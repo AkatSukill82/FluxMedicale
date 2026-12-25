@@ -192,7 +192,7 @@ export function createXmlReader({ records, onRecord, limits = {} }) {
           continue;
         }
         if (MARKUP.some((m) => m.startsWith(head))) { rest = buffer.slice(open); return; }
-        throw new ImportError('Ce fichier contient une déclaration DOCTYPE. Elle est refusée par sécurité : aucun export KMEHR normal n\'en contient.', 'doctype');
+        throw new ImportError('Ce fichier contient une déclaration DOCTYPE. Elle est refusée par sécurité : aucun export normal n\'en contient.', 'doctype');
       }
       if (mark === 63) { mode = 'pi'; at = open + 2; continue; }
       const end = tagEnd(buffer, open + 1);

@@ -56,7 +56,7 @@ const lastMonth = subMonths(startOfMonth(new Date()), 1);
 const on = (date) => format(new Date(lastMonth.getFullYear(), lastMonth.getMonth(), date), 'yyyy-MM-dd');
 const bill = (author, id, date, total, more) => ({
   id, created_by: `${author}@example.be`, created_by_id: author.split('.')[0], created_date: `${on(date)}T08:00:00.000Z`, updated_date: `${on(date)}T08:00:00.000Z`,
-  invoice_number: `F-${id}`, provider_id: `${author}@example.be`, invoice_date: on(date), type: 'EATTEST', payment_method: 'CARD', status: 'NOT_SENT', total_amount: total, amount_paid: 0,
+  invoice_number: `F-${id}`, provider_id: `${author}@example.be`, invoice_date: on(date), cabinet_id: 'oak', type: 'EATTEST', payment_method: 'CARD', status: 'NOT_SENT', total_amount: total, amount_paid: 0,
   notes: 'Vandamme, diabète', invoice_lines: [{ nomenclature_code: '101032', description: 'Consultation au cabinet', quantity: 1, unit_price: total, amount: total }], ...more,
 });
 const accounts = {
@@ -146,4 +146,58 @@ test('sans journal, aucun fichier ; sans facture, rien à créer', async (t) => 
   await dialog.getByLabel('Au').fill('2020-01-01');
   await dialog.getByText('La première date doit venir avant la dernière.').waitFor();
   assert.equal(await create.isDisabled(), true);
+});
+
+test('vérifier la facture : le prix et l’assurance, jamais pour un eAttest', async (t) => {
+  const tariff = { id: 't1', created_by: 'claire.fontaine@example.be', code: 'CONS', label: 'Consultation au cabinet', category: 'CONSULTATION', base_price: 3000, nomenclature_code: '101032', is_active: true };
+  const { open, server, problems, serverProblems } = await startApp(t, { changes: { Tarif: [tariff] } });
+  const page = await open('claire', 'Facturation', { size: 'tablet' });
+  await page.getByRole('button', { name: /Autres outils/ }).click();
+  await page.getByRole('menuitem', { name: 'Nouvelle facture libre' }).click();
+  const form = page.getByRole('dialog');
+  const verify = form.getByRole('button', { name: 'Vérifier MyCareNet et le tarif' });
+  const result = form.getByRole('region', { name: 'Vérification de la facture' });
+  assert.equal(await verify.isDisabled(), true, 'rien à vérifier encore');
+  await form.getByRole('button', { name: /Hélène Vandamme/ }).click();
+  await form.getByRole('combobox', { name: 'Tarif du cabinet' }).click();
+  await page.getByRole('option', { name: /Consultation au cabinet/ }).click();
+
+  await verify.click();
+  await result.getByText('Tarif : à vérifier').waitFor();
+  assert.match(await result.innerText(), /30,00.€ demandés, le tarif officiel est de 23,50.€/);
+  await result.getByText('Assurance : pas confirmée par la mutuelle').waitFor();
+  await result.getByText(/\(simulé\) : la mutuelle n'a pas été interrogée/).waitFor();
+  await result.getByText(/statut BIM n'est pas noté/).waitFor();
+  assert.equal(await form.getByText(/votre liste dit/).count(), 0, 'pas deux fois la même remarque');
+  await result.getByRole('button', { name: 'Mettre le tarif officiel' }).click();
+  await result.getByText('Tarif : le prix est bon').waitFor();
+  assert.match(await result.innerText(), /La mutuelle rembourse 17,50.€, il reste 6,00.€ au patient/);
+
+  await form.getByRole('combobox').filter({ hasText: 'Standard' }).click();
+  await page.getByRole('option', { name: 'eAttest' }).click();
+  await result.waitFor({ state: 'detached' });
+  assert.equal(await verify.count(), 0);
+  await form.getByRole('button', { name: /Créer la facture/i }).click();
+  const invoice = await eventually(() => server.tables.Invoice?.find((i) => i.type === 'EATTEST'), 'facture créée');
+  assert.deepEqual([invoice.total_amount, invoice.cabinet_id], [2350, 'oak']);
+  assert.ok(server.tables.InvoiceLine.every((line) => line.cabinet_id === 'oak'));
+  assert.deepEqual([...problems, ...serverProblems()], []);
+});
+
+test('l’attestation d’une visite : la vérification apparaît avec le tiers payant ou le papier', async (t) => {
+  const { open, problems } = await startApp(t);
+  const page = await open('claire', 'Patients?patient=helene', { size: 'phone' });
+  await page.getByRole('button', { name: 'Autres actions' }).click();
+  await page.getByRole('menuitem', { name: 'Attestation sans consultation' }).click();
+  const form = page.getByRole('dialog', { name: 'Attestation' });
+  await form.getByLabel('Ajouter une prestation').fill('101032');
+  await form.getByRole('button', { name: 'Ajouter le code 101032' }).click();
+  await form.getByText(/il lui reste/).waitFor();
+  const verify = form.getByRole('button', { name: 'Vérifier MyCareNet et le tarif' });
+  assert.equal(await verify.count(), 0, 'eAttest');
+  await form.getByText('Tarif libre, tiers payant, frais fixes').click();
+  await form.getByRole('button', { name: /^eFact/ }).click();
+  await verify.click();
+  await form.getByText('Tarif : le prix est bon').waitFor();
+  assert.deepEqual(problems, []);
 });

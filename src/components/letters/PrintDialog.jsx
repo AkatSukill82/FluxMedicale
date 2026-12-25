@@ -78,7 +78,7 @@ export default function PrintDialog({ letter, macros, recipients, doctor, user, 
     try {
       const built = await buildPrint({ html: letter.html, contexts: toPrint, settings: letter.settings, title: letter.title, twoSided: twoSided && toPrint.length > 1, onProgress: setProgress });
       const printedIds = toPrint.map(({ patient }) => patient?.id).filter(Boolean);
-      if (printedIds.length && !(await recordPatientsExport(printedIds, { action: 'LETTERS_PRINT', details: `${letters(toPrint.length)} : ${letter.title}` }))) {
+      if (printedIds.length && !(await recordPatientsExport(printedIds, { action: 'LETTERS_PRINT', details: letters(toPrint.length) }))) {
         built.release();
         throw new Error("L'impression n'a pas pu être notée dans l'historique des dossiers. Rien n'a été imprimé.");
       }

@@ -36,7 +36,7 @@ export default function ImportPanel() {
     <div className="space-y-4">
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2"><FileInput className="h-5 w-5" /> Reprendre mes patients</CardTitle>
+          <CardTitle className="flex items-center gap-2"><FileInput className="h-5 w-5" /> Fichier de l'ancien logiciel</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           {job.error && <Notice tone="alert" icon={AlertTriangle}>{job.error}</Notice>}
@@ -92,7 +92,7 @@ function Choose({ problems, unfinished }) {
     <>
       <p className="text-sm text-muted-foreground">
         Dans votre ancien logiciel, demandez un export KMEHR de vos dossiers (SMF, PMF ou SumEHR), le format belge prévu pour changer de logiciel.
-        À défaut, une liste de patients en CSV.
+        S'il ne le propose pas, un export FHIR. À défaut, une liste de patients en CSV.
       </p>
       {unfinished && (
         <Notice>La dernière reprise n'est pas terminée. Choisissez à nouveau le même fichier : ce qui est déjà repris ne sera pas doublé.</Notice>

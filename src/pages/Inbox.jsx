@@ -120,7 +120,7 @@ export default function InboxPage() {
         action: 'OPEN_EHEALTH_MESSAGE',
         target_entity: 'EHealthBoxMessage',
         target_id: message.id,
-        details: `Ouverture message eHealthBox: ${message.subject} de ${message.sender_name || message.sender}`,
+        details: 'Ouverture d\'un message eHealthBox',
         timestamp: new Date().toISOString()
       });
     }

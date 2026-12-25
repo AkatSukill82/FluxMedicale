@@ -245,18 +245,18 @@
       "rls": {
         "update": {
           "user_condition": {
-            "role": "admin"
+            "role": "systeme"
           }
         }
       }
     },
     "cabinet_membre": {
       "type": "string",
-      "description": "\u00ab oui \u00bb : les dossiers du cabinet lui sont ouverts",
+      "description": "« oui » : les dossiers du cabinet lui sont ouverts",
       "rls": {
         "update": {
           "user_condition": {
-            "role": "admin"
+            "role": "systeme"
           }
         }
       }

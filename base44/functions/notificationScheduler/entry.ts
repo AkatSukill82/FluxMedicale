@@ -72,7 +72,8 @@ export default async function (req) {
     const toCreate = [];
 
     for (const rdv of rdvs) {
-      if (!mayTell(rdv.medecin_assigne, rdv) || already.has(`RendezVous:${rdv.id}`)) continue;
+      // Un médecin seul a des rendez-vous hors cabinet, pris par lui ou par la réservation en ligne.
+      if (!(rdv.cabinet_id === '' ? people.has(rdv.medecin_assigne) : mayTell(rdv.medecin_assigne, rdv)) || already.has(`RendezVous:${rdv.id}`)) continue;
       const name = rdv.patient_id && canRead(rdv.medecin_assigne, rdv.patient_id) ? patientName(byId.get(rdv.patient_id))
         : `${rdv.patient_prenom || ''} ${rdv.patient_nom || 'Patient'}`.trim();
       const isToday = rdv.date === todayStr;

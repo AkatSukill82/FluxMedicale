@@ -135,11 +135,6 @@
         },
         {
           "created_by": "{{user.email}}"
-        },
-        {
-          "user_condition": {
-            "role": "admin"
-          }
         }
       ]
     },
@@ -150,17 +145,12 @@
         },
         {
           "created_by": "{{user.email}}"
-        },
-        {
-          "user_condition": {
-            "role": "admin"
-          }
         }
       ]
     },
     "delete": {
       "user_condition": {
-        "role": "admin"
+        "role": "systeme"
       }
     }
   }

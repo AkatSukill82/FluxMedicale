@@ -285,7 +285,7 @@
       "rls": {
         "update": {
           "user_condition": {
-            "role": "admin"
+            "role": "systeme"
           }
         }
       }
@@ -298,9 +298,45 @@
     "create": {
       "$or": [
         {
-          "user_condition": {
-            "role": "admin"
-          }
+          "$and": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "data.cabinet_membre": "oui"
+              }
+            },
+            {
+              "data.cabinet_id": "{{user.data.cabinet_id}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "data.cabinet_id": "{{user.id}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "data.cabinet_id": ""
+            }
+          ]
         },
         {
           "$and": [
@@ -312,7 +348,16 @@
             {
               "$or": [
                 {
-                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                  "$and": [
+                    {
+                      "user_condition": {
+                        "data.cabinet_membre": "oui"
+                      }
+                    },
+                    {
+                      "data.cabinet_id": "{{user.data.cabinet_id}}"
+                    }
+                  ]
                 },
                 {
                   "data.cabinet_id": "{{user.id}}"
@@ -340,24 +385,50 @@
               "data.author_email": "{{user.email}}"
             },
             {
+              "data.cabinet_id": {
+                "$ne": ""
+              }
+            },
+            {
               "$or": [
                 {
                   "data.cabinet_id": "{{user.data.cabinet_id}}"
                 },
                 {
                   "data.cabinet_id": "{{user.id}}"
-                },
-                {
-                  "data.cabinet_id": ""
                 }
               ]
             }
           ]
         },
         {
-          "user_condition": {
-            "role": "admin"
-          }
+          "$and": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "data.cabinet_membre": "oui"
+              }
+            },
+            {
+              "data.cabinet_id": "{{user.data.cabinet_id}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "data.cabinet_id": "{{user.id}}"
+            }
+          ]
         },
         {
           "$and": [
@@ -447,31 +518,85 @@
               "data.author_email": "{{user.email}}"
             },
             {
+              "data.cabinet_id": {
+                "$ne": ""
+              }
+            },
+            {
               "$or": [
                 {
                   "data.cabinet_id": "{{user.data.cabinet_id}}"
                 },
                 {
                   "data.cabinet_id": "{{user.id}}"
-                },
-                {
-                  "data.cabinet_id": ""
                 }
               ]
             }
           ]
         },
         {
-          "user_condition": {
-            "role": "admin"
-          }
+          "$and": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "data.cabinet_membre": "oui"
+              }
+            },
+            {
+              "data.cabinet_id": "{{user.data.cabinet_id}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "data.cabinet_id": "{{user.id}}"
+            }
+          ]
         }
       ]
     },
     "delete": {
-      "user_condition": {
-        "role": "admin"
-      }
+      "$or": [
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "data.cabinet_membre": "oui"
+              }
+            },
+            {
+              "data.cabinet_id": "{{user.data.cabinet_id}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "data.cabinet_id": "{{user.id}}"
+            }
+          ]
+        }
+      ]
     }
   }
 }

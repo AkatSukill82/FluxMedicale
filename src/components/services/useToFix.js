@@ -6,6 +6,7 @@ import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import { useCabinetFeatures } from '@/lib/cabinetFeatures';
 import { openPanel } from '@/lib/panels';
+import { isMember } from '@/lib/practice';
 import { plainError } from '@/lib/plainError';
 import { createPageUrl } from '@/utils';
 import { PERMISSIONS, usePermissions } from '../auth/RBACGuard';
@@ -48,6 +49,7 @@ export function useToFix() {
   const { blockedCount } = useSyncManager();
   const { data: status } = useServiceStatus();
   const { features, config } = useCabinetFeatures();
+  const isOutside = user?.role === 'admin' && !isMember(user);
   const sees = {
     invoices: hasPermission(PERMISSIONS.VIEW_INVOICES),
     calendar: hasPermission(PERMISSIONS.VIEW_CALENDAR),
@@ -62,9 +64,11 @@ export function useToFix() {
         sees.invoices ? loadRefused() : [],
         sees.calendar ? loadReminders() : [],
         sees.consultations ? loadDrafts(user.email) : [],
+        // Un médecin seul sur l'app n'a pas de cabinet à choisir.
+        isOutside ? base44.entities.User.list('email', 2) : [],
       ]);
-      const [refused, reminders, drafts] = results.map(({ value }) => value || []);
-      return { refused, reminders, drafts, isPartial: results.some((result) => result.status === 'rejected') };
+      const [refused, reminders, drafts, accounts] = results.map(({ value }) => value || []);
+      return { refused, reminders, drafts, accounts, isPartial: results.some((result) => result.status === 'rejected') };
     },
   });
 
@@ -75,8 +79,14 @@ export function useToFix() {
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['serviceStatus'] }),
   });
 
-  const { refused = [], reminders = [], drafts = [], isPartial = false } = data || {};
+  const { refused = [], reminders = [], drafts = [], accounts = [], isPartial = false } = data || {};
   const items = [
+    isOutside && accounts.length > 1 && {
+      id: 'practice',
+      title: 'Vous n\'êtes dans aucun cabinet',
+      detail: 'Vous voyez seulement les dossiers que vous avez créés. Ceux d\'un cabinet ne s\'ouvrent qu\'aux personnes qui y travaillent.',
+      action: 'Choisir', to: createPageUrl('Utilisateurs?onglet=cabinets'),
+    },
     user?.role === 'admin' && status?.reminders?.isLate && {
       id: 'automation',
       title: 'Les rappels automatiques sont arrêtés',

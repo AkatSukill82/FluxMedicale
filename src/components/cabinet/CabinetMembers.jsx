@@ -48,7 +48,7 @@ export default function CabinetMembers({ cabinet }) {
       await call({ action: 'set_members', cabinet_id: cabinet.id, user_ids: [...chosen], patients_informed: opensRecords && areInformed });
       // Les dossiers déjà encodés sont rattachés par étapes, pour ne pas dépasser la durée d'un appel.
       for (let next = 0; next !== null && chosen.size > 0;) {
-        const step = await call({ action: 'attach', cabinet_id: cabinet.id, next });
+        const step = await call({ action: 'attach', cabinet_id: cabinet.id });
         next = step.next;
         setProgress(next === null ? 1 : next / step.total);
       }

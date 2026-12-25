@@ -28,7 +28,7 @@ export const CONTENTS = [
       { id: 'vaccins', text: 'Vaccinations encodées dans FluxMed' },
       { id: 'mesures', text: 'Courbe de chaque mesure, deux mesures comparées, avant et après une date, bilan en PDF' },
       { id: 'choix', text: 'Choix du patient : réseaux de santé, e-mail et sa langue, partage dans le cabinet' },
-      { id: 'reprise', text: "Reprise des patients d'un autre logiciel (KMEHR, CSV, ZIP)" },
+      { id: 'reprise', text: "Reprise des patients d'un autre logiciel (KMEHR, FHIR, CSV, ZIP), par chaque médecin" },
     ],
   },
   {
@@ -86,6 +86,7 @@ export const CONTENTS = [
       { id: 'codes', text: 'Recherche parmi plus de 2 700 codes INAMI, ceux de votre spécialité en premier' },
       { id: 'suivi', text: 'Ce qui est reçu et ce qui manque, avec un bouton « Payé »' },
       { id: 'refus', text: 'Codes de refus des mutuelles expliqués' },
+      { id: 'verifier', text: 'Vérifier une facture avant de la créer : prix comparé au tarif officiel, et ce qui manque pour la mutuelle. Pas pour un eAttest' },
       { id: 'mycarenet', text: 'Envoi à la mutuelle et assurabilité (MyCareNet)', service: 'myCareNet' },
       { id: 'export', text: 'Fichier Excel complet pour le comptable, avec ou sans le nom des patients' },
     ],
@@ -127,7 +128,8 @@ export const CONTENTS = [
     items: [
       { id: 'mfa', text: 'Double authentification et déconnexion après 15 minutes sans activité' },
       { id: 'journal', text: 'Historique des accès à chaque dossier, avec les impressions et les exports' },
-      { id: 'cabinet', text: "Un compte du secrétariat sans cabinet ne voit rien" },
+      { id: 'cabinet', text: "Un dossier ne s'ouvre que dans son cabinet : ni un autre cabinet, ni l'administrateur d'ailleurs ne le voient. Un compte du secrétariat sans cabinet ne voit rien" },
+      { id: 'equipe', text: 'Chacun est prévenu quand une personne entre dans son cabinet ou en sort' },
       { id: 'barriere', text: "Programme caché dans un texte, une lettre ou un fichier : bloqué" },
       { id: 'rgpd', text: 'Registre RGPD, demandes des patients et copie du dossier' },
       { id: 'externes', text: 'Services externes (IA, Google, rappel par e-mail) éteints par défaut' },

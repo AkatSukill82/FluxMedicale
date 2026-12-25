@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { call, setUp, stopClock, stubNetwork } from '../support/server.js';
+import { call, DOCTOR, setUp, stopClock, stubNetwork } from '../support/server.js';
 
-const patient = { id: 'p', name: [{ family: 'Test', given: ['Patient'] }], created_by: 'dr2@test.be' };
+const patient = { id: 'p', name: [{ family: 'Test', given: ['Patient'] }], created_by: 'dr2@test.be', cabinet_id: DOCTOR.id };
 const chapter4 = {
   action: 'submit_request', patient_id: 'p', patient_niss: '1', medication: { cnk: '1', product_name: 'E' }, paragraph: '4',
   diagnosis: { code: 'I48', description: 'FA' }, justification: 'j',

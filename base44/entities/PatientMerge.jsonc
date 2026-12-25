@@ -83,22 +83,17 @@
         },
         {
           "created_by": "{{user.email}}"
-        },
-        {
-          "user_condition": {
-            "role": "admin"
-          }
         }
       ]
     },
     "update": {
       "user_condition": {
-        "role": "admin"
+        "role": "systeme"
       }
     },
     "delete": {
       "user_condition": {
-        "role": "admin"
+        "role": "systeme"
       }
     }
   }

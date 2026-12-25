@@ -106,13 +106,13 @@ test('jamais plus de 3 écritures à la fois', async () => {
 
 test('relancer le même fichier ne crée rien', async () => {
   const fake = server();
-  await importInto(fake, [many(5), fixture('officiel-smf.xml')]);
+  await importInto(fake, [many(5), fixture('officiel-smf.xml'), fixture('fictif-fhir.json')]);
   const before = content(fake);
-  const again = await importInto(fake, [many(5), fixture('officiel-smf.xml')]);
+  const again = await importInto(fake, [many(5), fixture('officiel-smf.xml'), fixture('fictif-fhir.json')]);
   assert.ok(again.rows.every((row) => row.status === 'done'));
   assert.equal(again.plan.size, 0);
   // Même en demandant de compléter les dossiers connus
-  const { result } = await importInto(fake, [many(5), fixture('officiel-smf.xml')], { known: true });
+  const { result } = await importInto(fake, [many(5), fixture('officiel-smf.xml'), fixture('fictif-fhir.json')], { known: true });
   assert.deepEqual([content(fake), result.created.length, result.failed], [before, 0, []]);
 });
 
@@ -295,7 +295,7 @@ test('pièce jointe refusée : le reste du dossier est repris et le manque est d
 
 test('les fiches écrites respectent les schémas de l\'app', async () => {
   const fake = server();
-  await importInto(fake, ['fictif-smf.xml', 'officiel-smf.xml', 'officiel-pmf.xml', 'officiel-sumehr.xml'].map((name) => fixture(name)), { births: { "D'Hondt": '1920-05-01' } });
+  await importInto(fake, ['fictif-smf.xml', 'officiel-smf.xml', 'officiel-pmf.xml', 'officiel-sumehr.xml', 'fictif-fhir.json'].map((name) => fixture(name)), { births: { "D'Hondt": '1920-05-01' } });
   const check = (value, schema, path) => {
     if (schema.enum) assert.ok(schema.enum.includes(value), `${path} : ${value}`);
     if (schema.type === 'object' && schema.properties) {

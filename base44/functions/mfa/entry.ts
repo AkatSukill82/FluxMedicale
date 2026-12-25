@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { secrets } from 'base44:runtime';
 import { serverError, sessionUser } from '../../shared/auth.ts';
+import { practiceStamp } from '../../shared/practice.ts';
 import { asText, readBody } from '../../shared/input.ts';
 
 /**
@@ -189,8 +190,9 @@ async function findBackupCode(entries: Array<Record<string, any>>, code: string)
 // --- Journal ----------------------------------------------------------------
 
 async function journal(base44: any, email: string, action: string) {
+  const [person] = await base44.asServiceRole.entities.User.filter({ email }, 'email', 1);
   await base44.asServiceRole.entities.AuditLog.create({
-    user_email: email, action, target_entity: 'MFADevice', timestamp: new Date().toISOString(),
+    ...(person && practiceStamp(person)), user_email: email, action, target_entity: 'MFADevice', timestamp: new Date().toISOString(),
   });
 }
 

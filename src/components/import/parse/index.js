@@ -1,11 +1,12 @@
 /**
  * Lecture d'un export d'un autre logiciel médical, entièrement dans le navigateur.
  *
- * Formats : KMEHR (SMF, PMF, SumEHR), liste CSV, et archives ZIP qui en contiennent.
+ * Formats : KMEHR (SMF, PMF, SumEHR), FHIR, liste CSV, et archives ZIP qui en contiennent.
  * Les patients sortent un par un ; ce qui ne peut pas être lu est compté ou expliqué.
  */
 import { plainError } from '../../../lib/plainError.js';
 import { checkColumns, createCsvReader, detectDelimiter, readColumns, readRow } from './csv.js';
+import { isFhirXml, readFhir } from './fhirFiles.js';
 import { readFolder, readHeader } from './kmehr.js';
 import { openSources } from './source.js';
 import { inspect, textChunks } from './text.js';
@@ -21,7 +22,8 @@ const later = () => new Promise((resolve) => { setTimeout(resolve); });
 /** Nature d'un fichier d'après son contenu : son extension ment souvent. */
 function kindOf(start) {
   const text = start.replace(/^\uFEFF/, '').trimStart();
-  if (text.startsWith('<')) return 'xml';
+  if (text.startsWith('<')) return isFhirXml(text) ? 'fhir' : 'xml';
+  if (/^(\{|\[\s*[{\]])/.test(text)) return 'fhir';
   if (text.startsWith('PK')) return 'zip';
   if (!text || /[\u0000-\u0008]/.test(text) || text.startsWith('%PDF')) return 'unknown'; // eslint-disable-line no-control-regex
   return detectDelimiter(text) ? 'csv' : 'unknown';
@@ -66,7 +68,7 @@ function kmehrReader(source, report, today) {
     take,
     end() {
       reader.end();
-      if (!messages && !folders) throw new ImportError(`Ce fichier XML n'est pas au format KMEHR (SMF, PMF ou SumEHR). Il commence par « ${reader.root} ».`, 'format');
+      if (!messages && !folders) throw new ImportError(`Ce fichier XML n'est pas au format KMEHR ou FHIR. Il commence par « ${reader.root} ».`, 'format');
       if (!folders) throw new ImportError('Ce fichier ne contient aucun dossier de patient.', 'empty');
     },
     get header() { return header; },
@@ -101,8 +103,9 @@ function csvReader(source, report, start) {
  * @param sources     résultat de `openSources`, réutilisable pour relire les mêmes fichiers
  * @param report      `newReport()`, complété au fil de la lecture
  * @param onProgress  part lue, de 0 à 1
+ * @param limits      limites de lecture du FHIR, pour les essais
  */
-export async function* readPatients(sources, report, { signal, onProgress, today = new Date().toLocaleDateString('sv-SE') } = {}) {
+export async function* readPatients(sources, report, { signal, onProgress, limits, today = new Date().toLocaleDateString('sv-SE') } = {}) {
   const total = sources.reduce((sum, source) => sum + source.size * (source.about ? 1 : 2), 0) || 1;
   let read = 0;
   let paused = Date.now();
@@ -112,6 +115,16 @@ export async function* readPatients(sources, report, { signal, onProgress, today
     report.problems.push({ file: '', message: 'Ceci est un fichier Excel ou Word. Dans Excel : « Enregistrer sous », puis « CSV ».' });
     return;
   }
+  const finish = (patient, file, software) => {
+    patient.key = patientKey(patient.identity);
+    patient.ref = hash(patient.key);
+    patient.file = file;
+    patient.software = software;
+    if (!report.formats.includes(patient.format)) report.formats.push(patient.format);
+    if (software && !report.software.includes(software)) report.software.push(software);
+    return patient;
+  };
+  const fhir = []; // lus ensemble à la fin : un export FHIR a souvent un fichier par type d'élément
   for (const source of sources) {
     let reader = null;
     let count = 0;
@@ -126,11 +139,12 @@ export async function* readPatients(sources, report, { signal, onProgress, today
       const kind = kindOf(start);
       if (kind === 'zip' || kind === 'unknown') {
         const reason = kind === 'zip' ? "archive dans l'archive : décompressez-la d'abord" : 'format non reconnu';
-        if (sources.length === 1) throw new ImportError("Ce fichier n'est pas reconnu. Choisissez un export KMEHR (SMF, PMF, SumEHR), une liste CSV, ou un ZIP qui en contient.", 'format');
+        if (sources.length === 1) throw new ImportError("Ce fichier n'est pas reconnu. Choisissez un export KMEHR ou FHIR, une liste CSV, ou un ZIP qui en contient.", 'format');
         addIgnored(report.ignored, `Fichier ${source.name.match(/\.(\w{1,8})$/)?.[1]?.toLowerCase() || 'sans extension'}`, reason);
         continue;
       }
       if (warning) report.problems.push({ file: source.name, message: warning, minor: true });
+      if (kind === 'fhir') { fhir.push(source); continue; }
       reader = kind === 'xml' ? kmehrReader(source, report, today) : csvReader(source, report, start);
 
       chunks = textChunks(source, encoding, { signal, onBytes });
@@ -141,14 +155,8 @@ export async function* readPatients(sources, report, { signal, onProgress, today
           else reader.feed(value);
         } catch (error) { failure = error; }
         for (const patient of reader.take()) {
-          patient.key = patientKey(patient.identity);
-          patient.ref = hash(patient.key);
-          patient.file = source.name;
-          patient.software = reader.header.software;
           count += 1;
-          if (!report.formats.includes(patient.format)) report.formats.push(patient.format);
-          if (patient.software && !report.software.includes(patient.software)) report.software.push(patient.software);
-          yield patient;
+          yield finish(patient, source.name, reader.header.software);
           signal?.throwIfAborted();
         }
         if (failure) throw failure;
@@ -168,6 +176,7 @@ export async function* readPatients(sources, report, { signal, onProgress, today
       await chunks?.return();
     }
   }
+  if (fhir.length) for await (const patient of readFhir(fhir, report, { signal, onBytes, limits, today })) yield finish(patient, patient.file, patient.software);
 }
 
 /** Lecture complète en une fois, pour les petits fichiers et les tests. */

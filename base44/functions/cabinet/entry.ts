@@ -1,26 +1,36 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { forbidden, isDoctor, serverError, sessionUser } from '../../shared/auth.ts';
 import { asId, readBody } from '../../shared/input.ts';
-import { ATTACH_ORDER, familyHome, isMember, keeperOf, NAMED_FIELDS, PATIENT_RECORDS, practiceStamp, TEAM_ENTITIES } from '../../shared/practice.ts';
+import {
+  ATTACH_ORDER, ATTACH_VERSION, canOpenPatient, familyHome, FOLLOWING_PATIENT, isMember, keeperOf, NAMED_FIELDS, PATIENT_RECORDS,
+  practiceStamp, SEPARATED_SINCE, TEAM_ENTITIES,
+} from '../../shared/practice.ts';
 
 /**
  * Le cabinet : qui y travaille, et quels dossiers y sont partagés.
  *
  * Actions :
- *  - members        : collègues de l'appelant (nom, e-mail, rôle)
+ *  - members        : collègues de l'appelant (nom, e-mail, rôle), et `pending` s'il reste d'anciennes
+ *                     fiches à rattacher
  *  - letterheads    : en-tête et numéro de compte des médecins du cabinet, pour écrire en leur nom
  *  - set_inami      : enregistre le numéro INAMI d'un médecin. Il encode le sien une première
  *                     fois ; ensuite seul l'administrateur le corrige, car il signe ses ordonnances
+ *  - delete_cabinet : administrateur, efface un cabinet vide
  *  - set_members    : administrateur, choisit les personnes du cabinet et confirme que les
- *                     patients sont informés du partage
- *  - attach         : administrateur, partage les fiches encodées avant ; à rappeler avec
- *                     le `next` reçu jusqu'à ce qu'il soit nul
+ *                     patients sont informés du partage. Toutes les personnes concernées sont
+ *                     prévenues, et une au moins de celles qui y travaillent doit rester
+ *  - attach         : partage les fiches encodées avant ; à rappeler tant que `next` n'est pas nul.
+ *                     L'avancement est gardé sur le cabinet. L'administrateur, ou une personne du cabinet pour le sien : la
+ *                     décision est déjà prise, elle ne fait que la terminer
  *  - share_patient  : note le choix du patient. Tout médecin qui suit le dossier peut le retirer
- *                     du partage ; seuls le médecin qui le garde et l'administrateur le partagent.
+ *                     du partage ; seul le médecin qui le garde le partage à nouveau. S'il n'a plus de
+ *                     compte, l'administrateur du cabinet d'avant le rend au cabinet.
  */
 
 const BATCH_MS = 15_000; // un appel reste bien sous la limite de durée d'une fonction
 const PAGE = 5000;
+/** Leurs anciennes lignes suivent la personne qui a agi. */
+const JOURNALS = ['DataAccessLog', 'AuditLog'];
 
 /** Ce qui figure sur le papier à lettres d'un médecin, et rien d'autre de son compte. */
 const LETTERHEAD = ['id', 'full_name', 'email', 'specialite', 'numero_inami', 'adresse_cabinet', 'telephone_cabinet', 'site_web', 'iban', 'bic', 'logo_url'];
@@ -89,6 +99,33 @@ async function moveFamilyLinks(db: any, query: Record<string, unknown>, upcoming
 
 const digitsOf = (value: unknown) => String(value ?? '').replace(/\D/g, '');
 
+/** Qui quitte un cabinet ne lit plus la suite de ses conversations, ni les alertes sur ses patients. */
+// deno-lint-ignore no-explicit-any
+async function leaveBehind(db: any, person: Person, colleagues: string[]): Promise<void> {
+  for (const entity of ['MessageThread', 'InternalMessage']) {
+    for (let skip = 0; ;) {
+      const page = await db[entity].filter({ participants: person.email }, 'created_date', 500, skip);
+      const shared = page.filter((record: { participants: string[] }) => record.participants.some((email) => colleagues.includes(email)));
+      for (const record of shared) await db[entity].update(record.id, { participants: record.participants.filter((email: string) => email !== person.email) });
+      if (page.length < 500) break;
+      skip += page.length - shared.length;
+    }
+  }
+  const alerts = await db.Notification.filter({
+    recipient_email: person.email, $or: [{ patient_id: { $nin: [null, ''] } }, { patient_name: { $nin: [null, ''] } }],
+  }, 'created_date', PAGE);
+  const patients = new Map<string, Record<string, unknown>>();
+  for (const ids of batches<string>([...new Set<string>(alerts.map((alert: { patient_id: string }) => alert.patient_id).filter(Boolean))])) {
+    (await db.Patient.filter({ id: { $in: ids } }, 'created_date', ids.length)).forEach((patient: { id: string }) => patients.set(patient.id, patient));
+  }
+  for (const alert of alerts) {
+    const patient = patients.get(alert.patient_id);
+    if (!patient || !canOpenPatient(person, patient)) await db.Notification.delete(alert.id);
+  }
+}
+
+const nameOf = (person: Person) => person.full_name || person.email;
+
 const familyOf = (ids: string[]) => ({ $or: [{ patient_id: { $in: ids } }, { related_patient_id: { $in: ids } }] });
 
 type Person = { id: string; email: string; full_name?: string; role?: string; cabinet_id?: string; cabinet_membre?: string };
@@ -102,15 +139,19 @@ export default async function (req: Request): Promise<Response> {
     const db = base44.asServiceRole.entities;
     const body = await readBody(req);
     const journal = (action: string, id: string, details: unknown) => db.AuditLog.create({
-      user_email: user.email, action, target_entity: 'Cabinet', target_id: id,
+      cabinet_id: practiceStamp(user).cabinet_id, user_email: user.email, action, target_entity: 'Cabinet', target_id: id,
       details: JSON.stringify(details), timestamp: new Date().toISOString(),
     });
 
     switch (body.action) {
       case 'members': {
         if (!isMember(user)) return Response.json({ members: [] });
-        const colleagues = await db.User.filter({ cabinet_id: user.cabinet_id, cabinet_membre: 'oui' }, 'full_name', 200);
+        const [colleagues, cabinet] = await Promise.all([
+          db.User.filter({ cabinet_id: user.cabinet_id, cabinet_membre: 'oui' }, 'full_name', 200),
+          db.Cabinet.get(user.cabinet_id).catch(() => null),
+        ]);
         return Response.json({
+          pending: !!cabinet && cabinet.rattachement !== ATTACH_VERSION,
           members: colleagues.map(({ id, email, full_name, role }: Record<string, string>) => ({ id, email, full_name, role })),
         });
       }
@@ -133,6 +174,7 @@ export default async function (req: Request): Promise<Response> {
         const users = await db.User.list('email', 1000);
         const target = users.find((u: { id: string }) => u.id === targetId);
         if (!target) return bad('Compte introuvable', 404);
+        if (targetId !== user.id && target.cabinet_id && target.cabinet_id !== user.cabinet_id) return forbidden("Cette personne travaille dans un autre cabinet : son administrateur s'en charge");
         const number = digits.replace(/^(\d)(\d{5})(\d{2})(\d{3})$/, '$1-$2-$3-$4');
         const before = digitsOf(target.numero_inami);
         if (before === digits) return Response.json({ numero_inami: number });
@@ -143,10 +185,21 @@ export default async function (req: Request): Promise<Response> {
 
         await db.User.update(targetId, { numero_inami: number });
         await db.AuditLog.create({
-          user_email: user.email, action: 'INAMI_NUMBER_SET', target_entity: 'User', target_id: targetId,
+          cabinet_id: practiceStamp(user).cabinet_id, user_email: user.email, action: 'INAMI_NUMBER_SET', target_entity: 'User', target_id: targetId,
           details: JSON.stringify({ avant: before || null, apres: digits }), timestamp: new Date().toISOString(),
         });
         return Response.json({ numero_inami: number });
+      }
+
+      case 'delete_cabinet': {
+        if (user.role !== 'admin') return forbidden("Réservé à l'administrateur");
+        const id = asId(body.cabinet_id);
+        if (!(await db.Cabinet.get(id).catch(() => null))) return bad('Cabinet introuvable', 404);
+        const [[someone], [patient]] = await Promise.all([db.User.filter({ cabinet_id: id }, 'email', 1), db.Patient.filter({ cabinet_id: id }, 'created_date', 1, 0, ['id'])]);
+        if (someone || patient) return bad(someone ? 'Des personnes travaillent encore dans ce cabinet' : 'Des dossiers de patients appartiennent encore à ce cabinet', 409);
+        await db.Cabinet.delete(id);
+        await journal('CABINET_DELETED', id, {});
+        return Response.json({ deleted: true });
       }
 
       case 'set_members': {
@@ -166,8 +219,20 @@ export default async function (req: Request): Promise<Response> {
           return bad('Confirmez que les patients sont informés du partage de leur dossier');
         }
 
+        // Personne n'ouvre les dossiers d'un cabinet sans quelqu'un qui les suit déjà et qui en est prévenu.
+        const present = users.filter((u: { cabinet_id?: string }) => u.cabinet_id === cabinet.id);
+        const staying = present.filter((u: { id: string }) => wanted.has(u.id));
+        if (added.length && present.length && !staying.length) {
+          return bad('Gardez au moins une personne qui y travaille déjà. Pour remplacer toute l\'équipe, ajoutez d\'abord les nouvelles personnes, puis retirez les anciennes.');
+        }
+        if (added.length && !present.length && (await db.Patient.filter({ cabinet_id: cabinet.id }, 'created_date', 1, 0, ['id'])).length) {
+          const authors = { $or: [{ created_by_id: { $in: chosen.map((u: { id: string }) => u.id) } }, { created_by: { $in: chosen.map((u: { email: string }) => u.email) } }] };
+          const known = await db.Patient.filter({ $and: [{ cabinet_id: cabinet.id }, authors] }, 'created_date', 1, 0, ['id']);
+          if (!known.length) return bad('Ce cabinet a déjà des dossiers. Choisissez aussi un médecin qui les suivait.');
+        }
+
         // Les départs d'abord : en cas d'échec ensuite, personne ne garde un accès de trop.
-        const removed = users.filter((u: { id: string; cabinet_id?: string }) => u.cabinet_id === cabinet.id && !wanted.has(u.id));
+        const removed = present.filter((u: { id: string }) => !wanted.has(u.id));
         for (const u of removed) {
           // Partage resté inachevé : les patients encore à son nom repartent avec toutes leurs fiches.
           const legacy = { $and: [{ cabinet_id: null }, { created_by_id: u.id }] };
@@ -180,9 +245,25 @@ export default async function (req: Request): Promise<Response> {
             await moveFamilyLinks(db, familyOf(theirs));
           }
           await db.User.update(u.id, { cabinet_id: '', cabinet_membre: '' });
+          await leaveBehind(db, { ...u, cabinet_id: '', cabinet_membre: '' }, present.filter(({ id }: { id: string }) => id !== u.id).map((other: { email: string }) => other.email));
         }
         for (const u of added) await db.User.update(u.id, { cabinet_id: cabinet.id, cabinet_membre: 'oui' });
-        await db.Cabinet.update(cabinet.id, { medecins: chosen.filter(isDoctor).map((u: { email: string }) => u.email) });
+        await db.Cabinet.update(cabinet.id, { medecins: chosen.filter(isDoctor).map((u: { email: string }) => u.email), ...(added.length && { rattachement: 0 }) });
+        // Personne n'entre dans un cabinet ni n'en sort sans que les autres le sachent.
+        const names = (people: Person[]) => people.map(nameOf).join(', ');
+        const team = [
+          added.length && `Arrivée : ${names(added)}.`, removed.length && `Départ : ${names(removed)}.`,
+          "Si ce n'est pas prévu, prévenez l'administrateur.",
+        ].filter(Boolean).join(' ');
+        const messages: [Person[], string][] = [
+          [added.length || removed.length ? staying : [], team],
+          [added, `Vous travaillez maintenant dans le cabinet « ${cabinet.nom} ». Vos dossiers y sont partagés, sauf ceux des patients qui refusent.`],
+          [removed, `Vous ne faites plus partie du cabinet « ${cabinet.nom} ».`],
+        ];
+        const notices = messages.flatMap(([people, message]) => people.filter((u) => u.id !== user.id).map((u) => ({
+          recipient_email: u.email, type: 'general', read: false, archived: false, title: 'Votre cabinet a changé', message,
+        })));
+        if (notices.length) await db.Notification.bulkCreate(notices).catch((error: Error) => console.error('Personnes non prévenues:', error?.message));
 
         await journal('CABINET_MEMBERS_SET', cabinet.id, {
           ajoutes: added.map((u: { email: string }) => u.email), retires: removed.map((u: { email: string }) => u.email),
@@ -192,15 +273,20 @@ export default async function (req: Request): Promise<Response> {
       }
 
       case 'attach': {
-        if (user.role !== 'admin') return forbidden("Réservé à l'administrateur");
         const cabinetId = asId(body.cabinet_id);
+        if (user.role !== 'admin' && !(isMember(user) && user.cabinet_id === cabinetId)) return forbidden("Réservé à l'administrateur");
         const people = (await db.User.filter({ cabinet_id: cabinetId, cabinet_membre: 'oui' }, 'email', 200))
           .sort((a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : 1));
-        if (!cabinetId || people.length === 0) return bad('Ce cabinet ne compte encore personne');
+        const cabinet = cabinetId ? await db.Cabinet.get(cabinetId).catch(() => null) : null;
+        if (!cabinet || people.length === 0) return bad('Ce cabinet ne compte encore personne');
 
         const memberIds = people.map((p: Person) => p.id);
         const memberEmails = people.map((p: Person) => p.email);
-        const outsiders = (await db.User.list('email', 1000)).filter((u: Person) => !memberIds.includes(u.id)).map((u: Person) => u.email);
+        const everyone: Person[] = await db.User.list('email', 1000);
+        const others = everyone.filter((u) => !memberIds.includes(u.id));
+        const outsiders = others.map((u) => u.email);
+        // Un seul cabinet dans l'application : ce qu'a laissé une personne sans compte lui revient.
+        const isOnlyOne = !others.some(isMember);
 
         // Ni les patients qui refusent le partage, ni ceux d'un médecin d'ailleurs, même si quelqu'un
         // du cabinet a écrit dans leur dossier ou l'a restauré.
@@ -208,23 +294,49 @@ export default async function (req: Request): Promise<Response> {
           $or: [
             { cabinet_id: '' },
             { cabinet_id: { $nin: [null, cabinetId, ...memberIds] } },
-            { $and: [{ cabinet_id: null }, { created_by_id: { $nin: memberIds } }, { created_by: { $nin: memberEmails } }] },
+            { $and: [{ cabinet_id: null }, isOnlyOne
+              ? { $or: [{ created_by_id: { $in: others.map((u) => u.id) } }, { created_by: { $in: outsiders } }] }
+              : { $and: [{ created_by_id: { $nin: memberIds } }, { created_by: { $nin: memberEmails } }] }] },
           ],
         });
         // Fiches qui ne sont pas encore dans un cabinet : sans valeur, ou au nom d'une personne d'ici.
         const unattached = [null, ...memberIds];
-        const steps = ATTACH_ORDER.flatMap((entity) => people.map((person: Person) => ({ entity, person })));
+        const authors: (Person | null)[] = [...people, ...(isOnlyOne ? [null] : [])];
+        const steps: { entity: string; person: Person | null }[] = [...ATTACH_ORDER, ...JOURNALS].flatMap((entity) => authors.map((person) => ({ entity, person })));
         const start = Date.now();
-        let step = Math.max(0, Number(body.next) || 0);
+        // L'avancement vient du serveur : un navigateur ne peut ni sauter une étape ni se dire fini. Si
+        // l'équipe change entre deux appels, tout recommence.
+        const who = `${ATTACH_VERSION} ${authors.map((person) => person?.id || '-').join(' ')}`;
+        const progress = cabinet.rattachement_suivi;
+        let step = progress?.qui === who ? progress.etape || 0 : 0;
         let attached = 0;
         while (step < steps.length && Date.now() - start < BATCH_MS) {
           const { entity, person } = steps[step];
+          if (JOURNALS.includes(entity)) {
+            if (person) await updateAll(db[entity], { cabinet_id: null, user_email: person.email }, { cabinet_id: cabinetId });
+            step += 1;
+            continue;
+          }
+          const isMedical = FOLLOWING_PATIENT.includes(entity);
+          if (!person) {
+            const everybody = everyone.map((u) => u.id);
+            attached += await updateAll(db[entity], {
+              $and: [
+                { cabinet_id: null }, { created_by_id: { $nin: everybody } }, { created_by: { $nin: everyone.map((u) => u.email) } },
+                ...(isMedical && closed.length ? [{ patient_id: { $nin: closed } }] : []),
+                ...(NAMED_FIELDS[entity] || []).map((field) => ({ [field]: { $nin: outsiders } })),
+              ],
+            }, { cabinet_id: cabinetId });
+            step += 1;
+            continue;
+          }
           const named = NAMED_FIELDS[entity] || [];
-          const isMedical = PATIENT_RECORDS.includes(entity);
           const notOutsiders = outsiders.length ? named.map((field) => ({ [field]: { $nin: outsiders } })) : [];
           attached += await updateAll(db[entity], {
             $and: [
-              { $or: [{ created_by_id: person.id }, { created_by: person.email }, { cabinet_id: person.id }, ...named.map((field) => ({ [field]: person.email }))] },
+              { $or: [{ created_by_id: person.id }, { created_by: person.email }, { cabinet_id: person.id }, ...named.map((field) => ({
+                $and: [{ [field]: person.email }, { $or: [{ created_by_id: { $nin: others.map((u) => u.id) } }, { created_date: { $lt: SEPARATED_SINCE } }] }],
+              }))] },
               { cabinet_id: { $in: TEAM_ENTITIES.includes(entity) ? [...unattached, ''] : unattached } },
               ...(isMedical && closed.length ? [{ patient_id: { $nin: closed } }] : []),
               // Le rendez-vous d'un médecin d'ailleurs reste chez lui, même encodé ici.
@@ -242,12 +354,15 @@ export default async function (req: Request): Promise<Response> {
         const known = new Set(closed);
         for (const id of (await allIds(db.Patient, { cabinet_id: '' })).filter((patientId) => !known.has(patientId))) {
           const keeperId = keeperOf(await db.Patient.get(id));
-          for (const entity of PATIENT_RECORDS) await updateAll(db[entity], { patient_id: id, cabinet_id: cabinetId }, { cabinet_id: keeperId });
+          for (const entity of FOLLOWING_PATIENT) await updateAll(db[entity], { patient_id: id, cabinet_id: cabinetId }, { cabinet_id: keeperId });
         }
         const next = step < steps.length ? step : null;
         // Les liens de parenté en dernier : ils dépendent du choix de deux patients.
         if (next === null) await moveFamilyLinks(db, { cabinet_id: { $in: [...unattached, '', cabinetId] } });
-        if (next === null) await journal('CABINET_RECORDS_SHARED', cabinetId, { termine: true });
+        if (next === null) {
+          await db.Cabinet.update(cabinetId, { rattachement: ATTACH_VERSION, rattachement_suivi: { qui: who, etape: 0 } });
+          await journal('CABINET_RECORDS_SHARED', cabinetId, { termine: true });
+        } else await db.Cabinet.update(cabinetId, { rattachement_suivi: { qui: who, etape: next } });
         return Response.json({ attached, next, total: steps.length });
       }
 
@@ -255,7 +370,6 @@ export default async function (req: Request): Promise<Response> {
         if (!isDoctor(user)) return forbidden();
         const patient = await db.Patient.get(asId(body.patient_id)).catch(() => null);
         if (!patient) return bad('Dossier introuvable', 404);
-        const isAdmin = user.role === 'admin';
         const isPrivate = patient.cabinet_id === '';
         const isCreator = patient.created_by_id === user.id || patient.created_by === user.email;
         const personById = (id: string): Promise<Person | null> => (id ? db.User.get(id).catch(() => null) : Promise.resolve(null));
@@ -270,7 +384,9 @@ export default async function (req: Request): Promise<Response> {
 
         // Qui a quitté le cabinet ne décide plus d'un dossier qui y est resté.
         const isKeeper = isPrivate && (keeperOf(patient) === user.id || (!keeperOf(patient) && isCreator));
-        if (!isAdmin && !(isPrivate ? isKeeper : isColleague || (isOwn && (owner ? owner.id === user.id : isCreator)))) {
+        const holder = isPrivate ? await personById(keeperOf(patient)) : null;
+        const isLeftBehind = isPrivate && !holder && user.role === 'admin' && isMember(user) && patient.partage_cabinet_id === user.cabinet_id;
+        if (!isLeftBehind && !(isPrivate ? isKeeper : isColleague || (isOwn && (owner ? owner.id === user.id : isCreator)))) {
           return forbidden(isCreator && !isPrivate
             ? 'Ce dossier est suivi par votre ancien cabinet : demandez-lui de noter ce choix'
             : "Vous n'avez pas accès à ce dossier");
@@ -280,11 +396,9 @@ export default async function (req: Request): Promise<Response> {
         const creatorStays = !!creator && isDoctor(creator)
           && (isOwn || (isMember(creator) && creator.cabinet_id === patient.cabinet_id));
         const keeper: Person | null = isPrivate
-          ? await personById(keeperOf(patient))
+          ? holder
           : owner || (creatorStays ? creator : user);
         if (wantsShared && !isPrivate && !isOwn) return Response.json({ shared: true, kept: 0 });
-        // Sans médecin du cabinet pour le garder, le dossier n'appartiendrait plus à aucun soignant.
-        if (!isPrivate && !isOwn && !creatorStays && !isColleague) return bad('Demandez à un médecin du cabinet de noter ce refus');
 
         // Cabinet où le dossier était partagé avant le refus.
         const origin = isPrivate ? patient.partage_cabinet_id || '' : patient.cabinet_id || '';
@@ -311,7 +425,7 @@ export default async function (req: Request): Promise<Response> {
           ? (await db.User.filter({ cabinet_membre: 'oui' }, 'email', 1000)).filter((u: Person) => u.cabinet_id !== target).map((u: Person) => u.id)
           : [];
         let kept = 0;
-        for (const entity of PATIENT_RECORDS) {
+        for (const entity of FOLLOWING_PATIENT) {
           if (elsewhere.length) kept += (await allIds(db[entity], { patient_id: patient.id, cabinet_id: keeperId, created_by_id: { $in: elsewhere } })).length;
           await updateAll(db[entity], {
             patient_id: patient.id, cabinet_id: { $in: belongs }, ...(elsewhere.length && { created_by_id: { $nin: elsewhere } }),
@@ -329,7 +443,7 @@ export default async function (req: Request): Promise<Response> {
 
         await journal(wantsShared ? 'PATIENT_SHARED' : 'PATIENT_UNSHARED', target || patient.cabinet_id || '', { patient_id: patient.id });
         await db.DataAccessLog.create({
-          user_email: user.email, patient_id: patient.id, action: 'UPDATE', resource_type: 'Partage du dossier', resource_id: patient.id,
+          cabinet_id: practiceStamp(user).cabinet_id, user_email: user.email, patient_id: patient.id, action: 'UPDATE', resource_type: 'Partage du dossier', resource_id: patient.id,
           timestamp: note.partage_note_le, justification: wantsShared ? 'Le patient accepte le partage' : 'Le patient refuse le partage',
         });
         return Response.json({ shared: wantsShared, kept });

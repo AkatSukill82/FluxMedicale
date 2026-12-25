@@ -2,7 +2,7 @@ import { addDays, brusselsDate, brusselsMinutes } from './brussels.ts';
 import { featureEnabled } from './features.ts';
 import { notifyAdmins } from './notify.ts';
 import { answerRefusal, emailOf, isAccountRefusal, mayRemind, reminderEmail, slotOf } from './patientEmail.ts';
-import { isMember, keeperOf } from './practice.ts';
+import { canOpenPatient, isMember, keeperOf } from './practice.ts';
 
 /**
  * Rappel de rendez-vous au patient, la veille, par e-mail.
@@ -62,14 +62,22 @@ function senderOf(rdv: Row, doctor: Row | undefined, cabinets: Row[], config: Ro
 }
 
 /** Même trace que l'envoi à la main : ni nom, ni contenu. */
-async function journal(db: Row, patientId: string): Promise<void> {
+async function journal(db: Row, patient: Row): Promise<void> {
   const timestamp = new Date().toISOString();
+  const patientId = patient.id;
+  const cabinet_id = patient.cabinet_id || keeperOf(patient);
   await db.AuditLog.create({
-    user_email: AUTHOR, action: 'EMAIL_PATIENT', target_entity: 'Patient', target_id: patientId, timestamp,
+    cabinet_id, user_email: AUTHOR, action: 'EMAIL_PATIENT', target_entity: 'Patient', target_id: patientId, timestamp,
     details: JSON.stringify({ type: 'rappel_rendezvous', automatique: true }),
   });
-  await db.DataAccessLog.create({ user_email: AUTHOR, patient_id: patientId, action: 'EXPORT', resource_type: 'E-mail', resource_id: patientId, timestamp });
+  await db.DataAccessLog.create({ cabinet_id, user_email: AUTHOR, patient_id: patientId, action: 'EXPORT', resource_type: 'E-mail', resource_id: patientId, timestamp });
 }
+
+/** Rien ne part vers un patient pour un rendez-vous que son cabinet n'a pas pris. */
+const isTogether = (rdv: Row, patient: Row, doctor?: Row): boolean => canOpenPatient(doctor as never, patient)
+  || (!!rdv.cabinet_id && [patient.cabinet_id, patient.partage_cabinet_id].includes(rdv.cabinet_id))
+  // Tous deux d'avant les cabinets.
+  || (rdv.cabinet_id ?? patient.cabinet_id ?? null) === null;
 
 const ofAppointment = (rdv: Row) => ({ related_entity_type: 'RendezVous', related_entity_id: rdv.id, statut: { $in: ['planifie', 'echec'] } });
 
@@ -135,7 +143,7 @@ export async function remindPatients(base44: any): Promise<{ sent: number; faile
   for (const rdv of appointments) {
     if (results.sent + results.failed >= MAX_PER_PASS) break;
     const patient = patientOf.get(rdv.patient_id);
-    if (!mayRemind(patient)) continue;
+    if (!mayRemind(patient) || !isTogether(rdv, patient!, doctorOf.get(rdv.medecin_assigne))) continue;
     const slot = slotOf(rdv);
     try {
       // Un seul passage obtient ce rendez-vous, s'il n'a été ni déplacé ni annulé entre-temps.
@@ -158,7 +166,7 @@ export async function remindPatients(base44: any): Promise<{ sent: number; faile
         failuresInARow = 0;
         const sentAt = new Date().toISOString();
         await db.RendezVous.update(rdv.id, { rappel_envoye: true, rappel_envoye_le: sentAt }).catch(failed('Rappel parti, mais pas noté'));
-        await journal(db, rdv.patient_id).catch(failed('Rappel absent du journal'));
+        await journal(db, patient!).catch(failed('Rappel absent du journal'));
         // Le même rappel, préparé à la main, ne doit plus attendre.
         await db.PatientReminder.updateMany(ofAppointment(rdv), { $set: { statut: 'envoye', date_envoi: sentAt, erreur_envoi: '' } }).catch(failed('Rappel préparé non fermé'));
         if (results.sent === 1 && config.appointment_reminder_blocked_at) await db.CabinetConfig.update(config.id, { appointment_reminder_blocked_at: '' });

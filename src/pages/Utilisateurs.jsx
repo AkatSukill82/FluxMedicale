@@ -55,7 +55,6 @@ import { plainError } from "@/lib/plainError";
 import { ROLES, ROLE_LABELS, ROLE_DESCRIPTIONS, ROLE_COLORS } from '../components/auth/RBACGuard';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import CabinetManager from '@/components/cabinet/CabinetManager';
-import ImportPanel from '@/components/import/ImportPanel';
 import LiaisonPanel from '@/components/liaison/LiaisonPanel';
 import ReferentialImportPanel from '@/components/referential/ReferentialImportPanel';
 import ExternalServicesPanel from '@/components/gdpr/ExternalServicesPanel';
@@ -211,7 +210,6 @@ export default function Utilisateurs() {
         <TabsList>
           <TabsTrigger value="main">Utilisateurs</TabsTrigger>
           <TabsTrigger value="cabinets">Cabinets</TabsTrigger>
-          <TabsTrigger value="import">Import patients</TabsTrigger>
           <TabsTrigger value="liaison">Liaison méd./secr.</TabsTrigger>
           <TabsTrigger value="referentiel">Référentiel SAM</TabsTrigger>
           <TabsTrigger value="services">Services externes</TabsTrigger>
@@ -514,10 +512,6 @@ export default function Utilisateurs() {
 
         <TabsContent value="cabinets">
           <CabinetManager />
-        </TabsContent>
-
-        <TabsContent value="import">
-          <ImportPanel />
         </TabsContent>
 
         <TabsContent value="liaison">

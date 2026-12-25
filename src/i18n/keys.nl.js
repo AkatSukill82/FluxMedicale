@@ -287,7 +287,7 @@ export default {
   'billing.invoiceLines': 'Factuurregels',
   'billing.add': 'Toevoegen',
   'billing.description': 'Beschrijving',
-  'billing.unitPrice': 'Eenheidsprijs (ct)',
+  'billing.unitPrice': 'Prijs (€)',
   'billing.notesOptional': 'Notities (optioneel)',
   'billing.notesPlaceholder': 'Interne notities of aanvullende informatie...',
   'billing.invoiceDate': 'Factuurdatum',

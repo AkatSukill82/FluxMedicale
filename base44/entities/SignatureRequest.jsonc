@@ -129,11 +129,6 @@
         },
         {
           "data.signer_email": "{{user.email}}"
-        },
-        {
-          "user_condition": {
-            "role": "admin"
-          }
         }
       ]
     },
@@ -147,11 +142,6 @@
         },
         {
           "data.signer_email": "{{user.email}}"
-        },
-        {
-          "user_condition": {
-            "role": "admin"
-          }
         }
       ]
     },
@@ -165,11 +155,6 @@
         },
         {
           "data.signer_email": "{{user.email}}"
-        },
-        {
-          "user_condition": {
-            "role": "admin"
-          }
         }
       ]
     }

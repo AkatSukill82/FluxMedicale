@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { PATIENT_ENTITIES, practiceStamp, sharePracticeRecords, TEAM_ENTITIES } from '../../src/lib/practice.js';
+import { OFFICE_ENTITIES, PATIENT_ENTITIES, practiceStamp, sharePracticeRecords, TEAM_ENTITIES } from '../../src/lib/practice.js';
 import * as server from '../../base44/shared/practice.ts';
 import { call, refused, setUp, stopClock } from '../support/server.js';
 
@@ -33,9 +33,10 @@ const patients = [
 test('les listes de fiches partagées sont les mêmes partout', () => {
   assert.deepEqual(PATIENT_ENTITIES, server.PATIENT_ENTITIES);
   assert.deepEqual(TEAM_ENTITIES, server.TEAM_ENTITIES);
+  assert.deepEqual(OFFICE_ENTITIES, server.OFFICE_ENTITIES);
   const { database } = setUp();
-  const withField = Object.values(database.schemas).filter((s) => s.properties.cabinet_id?.rls && !['User', 'Patient'].includes(s.name)).map((s) => s.name);
-  assert.deepEqual(withField.sort(), [...PATIENT_ENTITIES, ...TEAM_ENTITIES].sort());
+  const withField = Object.values(database.schemas).filter((s) => s.properties.cabinet_id?.rls && !['User', 'Patient', 'AuditLog', 'DataAccessLog'].includes(s.name)).map((s) => s.name);
+  assert.deepEqual(withField.sort(), [...PATIENT_ENTITIES, ...TEAM_ENTITIES, ...OFFICE_ENTITIES].sort());
   PATIENT_ENTITIES.forEach((name) => assert.ok(database.schemas[name].properties.patient_id, `${name}.patient_id`));
 });
 
@@ -352,13 +353,14 @@ test('une page restée ouverte apprend l’entrée au cabinet', async (t) => {
   assert.deepEqual(await s.see(ben, 'Allergy'), [made.id], 'l’allergie est visible en même temps que le patient');
 });
 
-test('le secrétariat encode les rendez-vous une fois dans le cabinet, l’administrateur les allergies partout', async () => {
+test('le secrétariat encode les rendez-vous une fois dans le cabinet, l’administrateur n’écrit pas dans le dossier d’un autre', async () => {
   const people = [admin, person('anne', 'editor'), person('desk', 'user')];
   const s = twoPractices({ User: people, Patient: [by(anne, 'p', { ...names, cabinet_id: 'anne' })] });
   const visit = { patient_id: 'p', date: '2026-12-30', heure_debut: '09:00', heure_fin: '09:15', type_consultation: 'Consultation', medecin_assigne: anne.email };
   await refused(s.app(desk).entities.RendezVous.create(visit));
-  const allergy = await s.app(admin).entities.Allergy.create(latex);
-  assert.deepEqual(await s.see(anne, 'Allergy'), [allergy.id]);
+  await s.app(admin).entities.Allergy.create(latex);
+  assert.deepEqual(await s.see(anne, 'Allergy'), []);
+  await refused(s.write(admin, 'Allergy').create({ ...latex, cabinet_id: 'anne' }));
   await s.compose('oak', [anne, desk]);
   const made = await s.app(s.now(desk)).entities.RendezVous.create(visit);
   assert.deepEqual(await s.see(anne, 'RendezVous'), [made.id]);
@@ -370,21 +372,15 @@ test('personne ne change son propre cabinet depuis son compte', async () => {
   await refused(s.database.updateSelf(s.now(eva), { cabinet_membre: 'oui' }));
 });
 
-test('une sauvegarde restaurée rend chaque dossier à son médecin, sans rouvrir un refus', async () => {
-  const s = twoPractices({ User: [admin, person('anne', 'editor'), person('ben', 'editor')], Patient: [] });
-  const restore = s.app(admin).entities;
-  const own = await restore.Patient.create({ ...names, cabinet_id: anne.id });
-  const refusedOne = await restore.Patient.create({ ...names, cabinet_id: '', partage_medecin_id: anne.id });
-  await restore.Allergy.create({ ...latex, patient_id: own.id, cabinet_id: anne.id });
-  assert.deepEqual(await s.see(anne, 'Patient'), [own.id, refusedOne.id].sort());
-  for (const who of [anne, admin]) {
-    assert.equal((await s.as(who, { action: 'share_patient', patient_id: own.id, shared: false })).status, 200);
-    assert.ok((await s.see(anne, 'Patient')).includes(own.id), 'le dossier reste à son médecin, pas à qui l’a restauré');
-    assert.equal((await s.as(anne, { action: 'share_patient', patient_id: own.id, shared: true })).status, 200);
-  }
-  await s.compose('oak', [anne, ben]);
-  assert.deepEqual([await s.see(ben, 'Patient'), (await s.see(ben, 'Allergy')).length], [[own.id], 1]);
-  assert.deepEqual(await s.see(anne, 'Patient'), [own.id, refusedOne.id].sort());
+test('une sauvegarde restaurée par l’administrateur du cabinet rend les dossiers partagés, sans rouvrir un refus', async () => {
+  const boss = person('admin', 'admin', IN_OAK);
+  const s = twoPractices({ User: [boss, anne, ben], Patient: [] });
+  const restore = s.app(boss).entities;
+  const shared = await restore.Patient.create({ ...names, cabinet_id: 'oak' });
+  await refused(restore.Patient.create({ ...names, cabinet_id: '', partage_medecin_id: anne.id }));
+  await restore.Allergy.create({ ...latex, patient_id: shared.id, cabinet_id: 'oak' });
+  assert.deepEqual([await s.see(ben, 'Patient'), (await s.see(ben, 'Allergy')).length], [[shared.id], 1]);
+  assert.deepEqual(await s.see(anne, 'Patient'), [shared.id], 'un dossier fermé ne revient pas sans ses allergies : son médecin le restaure');
 });
 
 test('une lettre reste à son auteur tant qu’il ne la partage pas', async () => {

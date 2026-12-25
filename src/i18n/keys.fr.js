@@ -287,7 +287,7 @@ export default {
   'billing.invoiceLines': 'Lignes de facturation',
   'billing.add': 'Ajouter',
   'billing.description': 'Description',
-  'billing.unitPrice': 'Prix unit. (ct)',
+  'billing.unitPrice': 'Prix (€)',
   'billing.notesOptional': 'Notes (optionnel)',
   'billing.notesPlaceholder': 'Notes internes ou informations supplémentaires...',
   'billing.invoiceDate': 'Date facture',

@@ -163,7 +163,7 @@ export async function collectPatientData(patientId) {
   };
 }
 
-const READ_LIMIT = "Cet export contient ce que la personne qui l'a créé a le droit de lire. Les consultations d'un autre médecin du cabinet peuvent manquer.";
+const READ_LIMIT = "Cet export contient ce que la personne qui l'a créé a le droit de lire. Ce qu'un autre médecin du cabinet garde pour lui peut manquer : consultations non terminées, notes personnelles, messages au patient, fichiers privés et factures. Demandez-lui sa part.";
 
 /** Avertissements à faire figurer sur l'export. */
 export const exportWarnings = ({ incomplete }) => [

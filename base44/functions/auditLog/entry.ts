@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { clientIp, serverError, sessionUser } from '../../shared/auth.ts';
 import { asId, readBody } from '../../shared/input.ts';
+import { practiceStamp } from '../../shared/practice.ts';
 
 /**
  * Écriture du journal d'audit, côté serveur.
@@ -90,6 +91,8 @@ export default async function (req: Request): Promise<Response> {
     const ip = clientIp(req);
     const userAgent = truncate(req.headers.get('user-agent'), 500);
 
+    // Le journal d'un cabinet ne se lit que dans ce cabinet.
+    const { cabinet_id } = practiceStamp(user);
     let written = 0;
 
     for (const entry of entries) {
@@ -97,6 +100,7 @@ export default async function (req: Request): Promise<Response> {
       if (!ACTION_PATTERN.test(action) || SERVER_ONLY.test(action)) continue;
 
       await base44.asServiceRole.entities.AuditLog.create({
+        cabinet_id,
         user_email: user.email,
         action,
         target_entity: truncate(entry?.target_entity, 100),
@@ -117,6 +121,7 @@ export default async function (req: Request): Promise<Response> {
         : [asId(entry?.patient_id)].filter(Boolean);
       if (patientIds.length) {
         const access = patientIds.map((patientId) => ({
+          cabinet_id,
           user_email: user.email,
           patient_id: patientId,
           action: accessAction(entry?.access_action, action),

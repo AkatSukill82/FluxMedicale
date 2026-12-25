@@ -2,22 +2,23 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import * as server from '../../base44/shared/practice.ts';
-import { canCorrect, isMember, PATIENT_ENTITIES, practiceStamp, sharePracticeRecords, TEAM_ENTITIES } from '../../src/lib/practice.js';
+import { canCorrect, isMember, OFFICE_ENTITIES, PATIENT_ENTITIES, practiceStamp, sharePracticeRecords, TEAM_ENTITIES } from '../../src/lib/practice.js';
 
 const member = { id: 'tom', cabinet_id: 'oak', cabinet_membre: 'oui' };
 
 test('le navigateur et le serveur partagent les mêmes fiches', () => {
   assert.deepEqual([...PATIENT_ENTITIES].sort(), [...server.PATIENT_ENTITIES].sort());
   assert.deepEqual([...TEAM_ENTITIES].sort(), [...server.TEAM_ENTITIES].sort());
+  assert.deepEqual([...OFFICE_ENTITIES].sort(), [...server.OFFICE_ENTITIES].sort());
 });
 
 test('toute entité liée à un patient est partagée, ou écartée volontairement', () => {
-  // Factures, messages et journaux restent à leur auteur.
+  // Messages, notes personnelles et journaux restent à leur auteur.
   const directory = new URL('../../base44/entities/', import.meta.url);
   const unshared = readdirSync(directory).map((file) => JSON.parse(readFileSync(new URL(file, directory), 'utf8')))
-    .filter((schema) => schema.properties?.patient_id && ![...PATIENT_ENTITIES, ...TEAM_ENTITIES].includes(schema.name))
+    .filter((schema) => schema.properties?.patient_id && ![...PATIENT_ENTITIES, ...TEAM_ENTITIES, ...OFFICE_ENTITIES].includes(schema.name))
     .filter((schema) => /cabinet_id/.test(JSON.stringify(schema.rls || {})));
-  assert.deepEqual(unshared.map((schema) => schema.name), []);
+  assert.deepEqual(unshared.map((schema) => schema.name), ['DataAccessLog'], 'le registre des accès s’écrit sur le serveur');
 });
 
 test('tout ce qui est partagé se trouve aussi dans l’export du patient et dans la sauvegarde', () => {
@@ -34,7 +35,7 @@ test('cabinet d’une nouvelle fiche', () => {
   assert.deepEqual(practiceStamp(member, null), { cabinet_id: 'oak' });
   assert.deepEqual(practiceStamp(member, { cabinet_id: '', created_by_id: 'ann' }), { cabinet_id: '' }, 'le refus du patient l’emporte');
   assert.deepEqual(practiceStamp(member, { cabinet_id: '', created_by_id: 'ann', partage_medecin_id: 'tom' }), { cabinet_id: 'tom' }, 'la fiche reste au médecin qui garde le dossier');
-  assert.deepEqual(practiceStamp({ id: 'root', role: 'admin' }, { cabinet_id: 'elm' }), { cabinet_id: 'elm' }, 'la fiche de l’administrateur suit le dossier');
+  assert.deepEqual(practiceStamp({ id: 'root', role: 'admin', cabinet_id: 'oak', cabinet_membre: 'oui' }, { cabinet_id: 'elm' }), { cabinet_id: '' }, 'l’administrateur non plus');
   assert.deepEqual(practiceStamp(member, { cabinet_id: 'elsewhere' }), { cabinet_id: '' }, 'jamais vers un autre cabinet');
   assert.deepEqual(practiceStamp({ id: 'solo' }, {}), { cabinet_id: 'solo' });
 });
@@ -53,7 +54,7 @@ test('chaque création reçoit le cabinet, et un changement de partage compte au
   await client.entities.LabResult.bulkCreate([{ patient_id: 'p' }]);
   await client.entities.Patient.create({ gender: 'female' });
   await client.entities.Invoice.create({ patient_id: 'p' });
-  assert.deepEqual(created.map((r) => r.cabinet_id), ['oak', '', 'oak', undefined]);
+  assert.deepEqual(created.map((r) => r.cabinet_id), ['oak', '', 'oak', ''], 'la facture suit aussi le refus du patient');
 });
 
 test('cent fiches créées ensemble ne lisent le patient qu’une fois, et une lecture ratée se retente', async () => {

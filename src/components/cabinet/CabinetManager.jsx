@@ -108,12 +108,12 @@ export default function CabinetManager() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id) => base44.entities.Cabinet.delete(id),
+    mutationFn: (id) => base44.functions.invoke('cabinet', { action: 'delete_cabinet', cabinet_id: id }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['cabinets'] });
       toast.success('Cabinet supprimé');
     },
-    onError: () => toast.error('Le cabinet n\'a pas pu être supprimé')
+    onError: (error) => toast.error('Le cabinet n\'a pas été supprimé', { description: plainError(error) })
   });
 
   const resetForm = () => {

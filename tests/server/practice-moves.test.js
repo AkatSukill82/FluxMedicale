@@ -51,15 +51,17 @@ function world(data = {}) {
 const ok = (r) => assert.equal(r.status, 200, JSON.stringify(r.data));
 const isRefused = async (p) => { try { await p; return false; } catch (e) { return e.status === 403; } };
 
-test('dossier restauré par l’administrateur : reste à eva (médecin seul) quand l’admin compose SON cabinet', async () => {
-  const w = world({ User: [admin, lone(ben), lone(eva)], Patient: [] });
-  const r = w.app(admin).entities;
-  const p = await r.Patient.create({ ...names, cabinet_id: 'eva' });
-  const a = await r.Allergy.create({ ...latex, patient_id: p.id, cabinet_id: 'eva' });
-  assert.deepEqual([await w.see(eva, 'Patient'), await w.see(eva, 'Allergy')], [[p.id], [a.id]], 'départ');
+test('dossier restauré jadis par l’administrateur : reste à eva (médecin seul) quand l’admin compose SON cabinet', async () => {
+  const w = world({ User: [admin, lone(ben), lone(eva)], Patient: [by(admin, 'p', { ...names, cabinet_id: 'eva' })], Allergy: [by(admin, 'a', { ...latex, cabinet_id: 'eva' })] });
+  assert.deepEqual([await w.see(eva, 'Patient'), await w.see(eva, 'Allergy')], [['p'], ['a']], 'départ');
   await w.compose('oak', [admin, ben]);
   assert.deepEqual({ evaP: await w.see(eva, 'Patient'), evaA: await w.see(eva, 'Allergy'), benP: await w.see(ben, 'Patient'), benA: await w.see(ben, 'Allergy') },
-    { evaP: [p.id], evaA: [a.id], benP: [], benA: [] });
+    { evaP: ['p'], evaA: ['a'], benP: [], benA: [] });
+});
+
+test('une sauvegarde ne se restaure pas dans le cabinet d’un autre', async () => {
+  const w = world();
+  for (const home of ['oak', 'eva']) assert.equal(await isRefused(w.app(admin).entities.Patient.create({ ...names, cabinet_id: home })), true, home);
 });
 
 test('allergie encodée jadis par l’admin (dossier_medecin eva, sans cabinet_id) : eva seule la voit encore', async () => {
@@ -176,7 +178,7 @@ test('rappels : un médecin parti ne reçoit plus le nom des patients du cabinet
   assert.deepEqual(await w.see(anne, 'RendezVous'), [], 'départ');
   w.signIn(admin);
   ok(await call('notificationScheduler', {}));
-  assert.deepEqual((await w.write(anne, 'Notification').list()).map((n) => n.title), []);
+  assert.deepEqual((await w.write(anne, 'Notification').list()).map((n) => n.title), ['Votre cabinet a changé']);
 });
 
 test('rappels : eva ne lit pas le nom d’un patient d’oak en créant un résultat à son identifiant', async () => {
@@ -221,11 +223,15 @@ test('refus noté pendant le rattachement : les fiches ne repartent pas au cabin
   assert.deepEqual([w.tables.Patient[0].cabinet_id, await w.see(ben, 'Patient'), await w.see(ben, 'Allergy')], ['', [], []]);
 });
 
-test('le gardien n’a plus de compte : l’administrateur peut rendre le dossier au cabinet', async () => {
-  const w = world({ Consultation: [oak(anne, 'c', { statut: 'Completee' })] });
+test('le gardien n’a plus de compte : seul l’administrateur de ce cabinet rend le dossier au cabinet', async () => {
+  const boss = person('boss', 'admin', OAK);
+  const w = world({ User: [admin, boss, anne, ben, eva], Consultation: [oak(anne, 'c', { statut: 'Completee' })] });
   ok(await w.share(anne, false));
+  assert.equal((await w.share(boss, true)).status, 403, 'tant que son médecin est là, lui seul décide');
   w.tables.User.splice(w.tables.User.findIndex((u) => u.id === 'anne'), 1);
-  ok(await w.share(admin, true));
+  for (const who of [admin, ben, eva]) assert.equal((await w.share(who, true)).status, 403, who.id);
+  ok(await w.share(boss, true));
+  assert.deepEqual(await w.see(ben, 'Patient'), ['p']);
 });
 
 test('second dossier privé (sans partage_medecin_id) restauré : revient à son médecin', async () => {
@@ -234,7 +240,8 @@ test('second dossier privé (sans partage_medecin_id) restauré : revient à son
   assert.equal(made.cabinet_id, '');
   const saved = Object.fromEntries(Object.entries(w.tables.Patient.find((x) => x.id === made.id)).filter(([k]) => !/^(id|created_|updated_)/.test(k)));
   w.tables.Patient.length = 0;
-  const back = await w.app(admin).entities.Patient.create(saved);
+  assert.equal(await isRefused(w.app(admin).entities.Patient.create(saved)), true, 'pas par quelqu’un d’autre');
+  const back = await w.app(ben).entities.Patient.create(saved);
   assert.deepEqual(await w.see(ben, 'Patient'), [back.id]);
 });
 

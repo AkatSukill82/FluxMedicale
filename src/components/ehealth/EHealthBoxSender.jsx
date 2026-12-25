@@ -70,7 +70,7 @@ export default function EHealthBoxSender({
           action: 'EHEALTHBOX_SEND',
           target_entity: 'EHealthBoxMessage',
           target_id: messageCree.current.id,
-          details: `Document « ${document.title} » pour ${recipientName.trim()} (INAMI ${nihii})${simulation ? ' - envoi simulé' : ''}`,
+          details: `Document pour le numéro INAMI ${nihii}${simulation ? ' - envoi simulé' : ''}`,
           timestamp: new Date().toISOString()
         });
       }

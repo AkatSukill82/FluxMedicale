@@ -208,7 +208,7 @@ function Workbench({ initial, onBack }) {
         : !result ? <p className="flex items-center justify-center gap-3 py-16 text-muted-foreground" role="status"><Loader2 className="h-5 w-5 animate-spin" /> Lecture des dossiers…</p>
           : (
             <AnalysisResult
-              analysis={analysis} result={result} index={data.index} at={at} isRefreshing={isRefreshing} isAdmin={user.role === 'admin'}
+              analysis={analysis} result={result} index={data.index} at={at} isRefreshing={isRefreshing}
               onShow={() => recordAudit({ action: 'ANALYSIS_PATIENTS_VIEW', target_entity: 'Patient', details: `${result.population.length} patients : ${question}`.slice(0, 500) })}
               onRecall={(list) => setDialog({ recall: list })}
               onWrite={writeTo}

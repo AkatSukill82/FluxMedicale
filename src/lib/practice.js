@@ -21,11 +21,18 @@ export const PATIENT_ENTITIES = [
   'CareGoal', 'TherapeuticGoal', 'TreatmentPlan', 'TreatmentProgress', 'PatientPathwayEnrollment', 'FamilyLink',
   'VisitQuestionnaire',
 ];
-export const TEAM_ENTITIES = ['RendezVous', 'CalendarSlot', 'GardeService', 'ChatMessage', 'Letter'];
+export const TEAM_ENTITIES = ['RendezVous', 'CalendarSlot', 'GardeService', 'ChatMessage', 'Letter', 'Stock', 'StockMovement', 'StockOrder', 'ReportTemplate'];
+/** Factures et demandes des patients : lues par leur auteur et par l'administrateur de son cabinet, jamais par les collègues. */
+export const OFFICE_ENTITIES = [
+  'Invoice', 'InvoiceLine', 'InvoiceBatch', 'CreditNote', 'Payment', 'PaymentReminder', 'RecurringInvoice', 'TiersPayantFacture', 'TiersPayantLot',
+  'PatientRightsRequest',
+];
 const AGENDA = new Set(['RendezVous', 'CalendarSlot']);
 
 const PATIENT_BOUND = new Set(PATIENT_ENTITIES);
-const PRACTICE_BOUND = new Set([...TEAM_ENTITIES, 'Patient']);
+const PRACTICE_BOUND = new Set([...TEAM_ENTITIES, ...OFFICE_ENTITIES, 'Patient']);
+/** Une facture suit le choix du patient : s'il refuse le partage, seul son auteur la lit. Pas une demande RGPD : le cabinet doit y répondre. */
+const FOLLOWS_PATIENT = new Set([...PATIENT_ENTITIES, ...OFFICE_ENTITIES].filter((name) => name !== 'PatientRightsRequest'));
 /** Juste assez pour une série de fiches créées d'un coup : un refus noté sur un autre appareil compte aussitôt. */
 const PATIENT_TTL = 3_000;
 /** Une page restée ouverte apprend l'entrée ou le départ du cabinet en une minute. */
@@ -53,10 +60,8 @@ export const practiceStamp = (user, patient) => {
   if (patient?.cabinet_id === '') {
     // Dossier non partagé : la fiche revient au médecin qui le garde, si l'auteur a le droit de la lui confier.
     const holder = keeperOf(patient);
-    return { cabinet_id: user?.role === 'admin' || holder === user?.id ? holder : '' };
+    return { cabinet_id: holder === user?.id ? holder : '' };
   }
-  // L'administrateur peut écrire dans tous les dossiers : sa fiche suit le dossier.
-  if (user?.role === 'admin' && patient) return { cabinet_id: patient.cabinet_id || patient.created_by_id || user.id || '' };
   if (!isMember(user)) return { cabinet_id: user?.id || '' };
   const elsewhere = patient?.cabinet_id && ![user.cabinet_id, user.id].includes(patient.cabinet_id);
   return { cabinet_id: elsewhere ? '' : user.cabinet_id };
@@ -139,13 +144,13 @@ export function sharePracticeRecords(client) {
     // Un refus déjà noté ne s'efface pas, même en restaurant une sauvegarde.
     if (record?.cabinet_id === '' && !TEAM_ENTITIES.includes(name)) return record;
     const user = session && Date.now() - sessionAt < SESSION_TTL ? session : await auth.me();
-    // L'administrateur restaure une sauvegarde : chaque fiche retourne à son cabinet ou à son médecin.
+    // Une sauvegarde restaurée rend chaque fiche à son cabinet. Le serveur refuse celles d'un autre cabinet.
     if (user?.role === 'admin' && record?.cabinet_id) return record;
     // Hors d'un cabinet, un rendez-vous suit la personne à qui il est donné.
-    if (AGENDA.has(name) && !isMember(user)) return { ...record, cabinet_id: '' };
+    if (AGENDA.has(name) && !isMember(user)) return { ...record, cabinet_id: '', ...(name === 'RendezVous' && !record.medecin_assigne && { medecin_assigne: user.email }) };
     if (name === 'Patient') return { ...record, ...(await patientStamp(user, record)) };
     // Un médecin seul n'a pas de partage à vérifier.
-    const needsPatient = (isMember(user) || user?.role === 'admin') && PATIENT_BOUND.has(name) && record?.patient_id;
+    const needsPatient = isMember(user) && FOLLOWS_PATIENT.has(name) && record?.patient_id;
     const patient = needsPatient ? await patientOf(record.patient_id) : null;
     if (patient && record.related_patient_id) return { ...record, cabinet_id: familyHome(patient, await patientOf(record.related_patient_id)) };
     return { ...record, ...practiceStamp(user, patient) };

@@ -144,7 +144,7 @@ export default function Accueil() {
           <div>
             <h2 className="text-3xl font-black leading-tight text-white sm:text-4xl">Ce qui protège déjà les dossiers</h2>
             <ul className="mt-7 space-y-5 text-lg leading-relaxed">
-              <li>Un dossier n&apos;est visible que par les médecins du cabinet et son administrateur. Un patient peut refuser le partage entre médecins. Le secrétariat ne voit que l&apos;identité, les coordonnées, les rendez-vous avec leur motif et si un questionnaire est rempli, jamais les réponses.</li>
+              <li>Un dossier s&apos;ouvre dans le cabinet qui suit le patient. Un autre cabinet ne le voit pas, un administrateur d&apos;ailleurs non plus. Un médecin qui part peut seulement relire ce qu&apos;il a encodé. Un patient peut refuser le partage entre médecins. Le secrétariat ne voit que l&apos;identité, les coordonnées, les rendez-vous avec leur motif et si un questionnaire est rempli, jamais les réponses.</li>
               <li>La session se ferme après 15 minutes sans activité, et les données gardées sur l&apos;appareil sont effacées.</li>
               <li>L&apos;intelligence artificielle, Google Agenda et les statistiques sont éteints tant que le cabinet ne les allume pas.</li>
               <li>Ni publicité, ni mesure d&apos;audience de notre part, sur ce site comme dans l&apos;application.</li>

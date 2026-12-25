@@ -6,12 +6,13 @@ import { isMember } from '@/lib/practice';
 export function usePractice() {
   const { data: user } = useQuery({ queryKey: ['currentUser'], queryFn: () => base44.auth.me() });
   const shared = isMember(user);
-  const { data: members = [] } = useQuery({
+  const { data } = useQuery({
     queryKey: ['practiceMembers', user?.cabinet_id],
-    queryFn: async () => (await base44.functions.invoke('cabinet', { action: 'members' })).data.members,
+    queryFn: async () => (await base44.functions.invoke('cabinet', { action: 'members' })).data,
     enabled: shared,
     staleTime: 10 * 60_000,
   });
+  const members = data?.members || [];
   const nameOf = (email) => members.find((member) => member.email === email)?.full_name;
-  return { user, shared, members, nameOf };
+  return { user, shared, members, nameOf, pending: !!data?.pending };
 }

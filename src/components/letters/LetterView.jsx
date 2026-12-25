@@ -202,7 +202,7 @@ export default function LetterView({ source, user, doctors, rights, myMacros, on
       const contexts = chosen.map((p) => ({ ...context, patient: p, data: p && data.get(p.id) }));
       const missing = recipients.length ? missingValues(macros, contexts.map((c) => ({ id: c.patient.id, context: c }))) : [];
       if (missing.length && !(await ask({ title: 'Des champs resteront vides', items: missing.map((m) => m.label), confirm: 'Télécharger quand même' }))) return;
-      if (recipients.length && !(await recordPatientsExport(recipients.map((p) => p.id), { action: 'LETTERS_WORD', details: `${recipients.length} dans un fichier Word : ${title}` }))) {
+      if (recipients.length && !(await recordPatientsExport(recipients.map((p) => p.id), { action: 'LETTERS_WORD', details: `${recipients.length} dans un fichier Word` }))) {
         throw new Error("Le téléchargement n'a pas pu être noté dans l'historique des dossiers.");
       }
       await downloadDocx({ json: editor.getJSON(), contexts, settings, title });

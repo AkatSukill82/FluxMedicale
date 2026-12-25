@@ -346,6 +346,9 @@ export default function AutoBackupService({ user }) {
           <HardDrive className="w-5 h-5 text-blue-600" />
           Sauvegarde des données
         </CardTitle>
+        <p className="text-sm text-muted-foreground">
+          Elle contient vos dossiers et ceux que votre cabinet partage, jamais ceux d'un autre cabinet.
+        </p>
       </CardHeader>
       <CardContent className="space-y-6">
         {/* Statut dernière sauvegarde */}

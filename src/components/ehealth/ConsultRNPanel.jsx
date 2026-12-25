@@ -110,7 +110,7 @@ export default function ConsultRNPanel({ patient, onUpdatePatient }) {
           action: 'CONSULT_RN',
           target_entity: 'Patient',
           target_id: patient?.id || 'new',
-          details: `Consultation Registre National${simulation ? ' (simulée, aucun appel réel)' : ''} - NISS: ${nissValidator.format(nissToSearch, true)}`,
+          details: `Consultation Registre National${simulation ? ' (simulée, aucun appel réel)' : ''}`,
           timestamp: new Date().toISOString()
         }).catch(console.error);
       }

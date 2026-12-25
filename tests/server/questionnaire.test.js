@@ -86,7 +86,7 @@ test('le code n’est écrit nulle part, et son empreinte ne se lit pas', async 
   const { code } = await w.prepare();
   assert.ok(!JSON.stringify(w.tables).includes(code));
   assert.match(w.records()[0].code_hash, /^[0-9a-f]{64}$/);
-  for (const reader of [admin, anne]) {
+  for (const reader of [ben, anne]) {
     const [read] = await w.database.entity('VisitQuestionnaire', reader).list();
     assert.deepEqual([read.code_hash, read.submission_ref], [undefined, undefined], reader.id);
   }

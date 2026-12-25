@@ -171,9 +171,11 @@ test('chaque rappel porte le nom et le téléphone du bon cabinet', async (t) =>
   const { emails } = eve(t, {
     User: [DOCTOR, person('oak', { cabinet_id: 'c1', cabinet_membre: 'oui' }), person('psy', { cabinet_id: 'c2', cabinet_membre: 'oui' }), person('solo', { telephone_cabinet: '02 000 00 10' })],
     Cabinet: [{ id: 'c1', nom: 'Maison médicale du Parc', telephone: '010 00 00 10' }, { id: 'c2', nom: 'Centre de psychiatrie', telephone: '04 000 00 10' }],
+    Patient: [patient('anne', { cabinet_id: 'c1' }), patient('bob', { cabinet_id: 'c2' }), patient('cleo', { cabinet_id: 'solo' })],
     RendezVous: [
-      visit('r1', 'anne', { medecin_assigne: 'oak@test.be', cabinet_id: 'c1' }), visit('r2', 'anne', { medecin_assigne: 'psy@test.be', heure_debut: '10:00' }),
-      visit('r3', 'anne', { medecin_assigne: 'solo@test.be', cabinet_id: 'solo', heure_debut: '11:00' }),
+      visit('r1', 'anne', { medecin_assigne: 'oak@test.be', cabinet_id: 'c1' }), visit('r2', 'bob', { medecin_assigne: 'psy@test.be', cabinet_id: 'c2', heure_debut: '10:00' }),
+      visit('r3', 'cleo', { medecin_assigne: 'solo@test.be', cabinet_id: 'solo', heure_debut: '11:00' }),
+      visit('forged', 'anne', { medecin_assigne: 'psy@test.be', cabinet_id: 'c2', heure_debut: '12:00' }),
     ],
   });
   await pass();
@@ -181,6 +183,7 @@ test('chaque rappel porte le nom et le téléphone du bon cabinet', async (t) =>
     'Téléphone : 010 00 00 10\nMaison médicale du Parc', 'Téléphone : 04 000 00 10\nVotre cabinet médical', 'Téléphone : 02 000 00 10\nVotre cabinet médical',
   ]);
   assert.doesNotMatch(JSON.stringify(emails), /psychiatrie/);
+  assert.equal(emails.length, 3, 'rien pour un rendez-vous pris ailleurs que chez son médecin');
 });
 
 test('service éteint : rien ne part et rien n’est noté', async (t) => {

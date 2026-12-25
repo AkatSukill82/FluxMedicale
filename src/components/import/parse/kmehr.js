@@ -15,9 +15,9 @@ import {
 } from './kmehrText.js';
 import { addIgnored, hash, isoDateTime, plain, readNiss } from './values.js';
 
-const lines = (parts) => parts.filter(Boolean).join('\n');
-const shorten = (text, length = 160) => (text.length > length ? `${text.slice(0, length - 1).trimEnd()}…` : text);
-const oneLine = (text) => text.replace(/\s*\n\s*/g, ' ; ');
+export const lines = (parts) => parts.filter(Boolean).join('\n');
+export const shorten = (text, length = 160) => (text.length > length ? `${text.slice(0, length - 1).trimEnd()}…` : text);
+export const oneLine = (text) => text.replace(/\s*\n\s*/g, ' ; ');
 const kindOf = (node, scheme) => {
   const cds = kids(node, 'cd');
   return textOf(cds.find((cd) => (cd.attrs.S || '').startsWith(scheme)) || cds[0]) || 'inconnu';
@@ -64,12 +64,12 @@ const VITALS = {
   dbp: ['diastolic_bp', ['mmhg', 'mm hg', 'mm[hg]']], heartrate: ['heart_rate', ['/min', 'bpm', 'ctr/min', 'bitperminute']],
 };
 
-const MEDIA = {
+export const MEDIA = {
   'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif', 'image/tiff': 'tif', 'application/msword': 'doc',
   'text/rtf': 'rtf', 'application/rtf': 'rtf', 'text/plain': 'txt', 'image/dicom': 'dcm',
 };
 
-const SOURCE_TEXT = /^(text\/(html|xml|sgml|x-hl7-ft)|multipart\/x-hl7-cda-level1|application\/(hl7-sda\+xml|fhir\+(json|xml)))$/;
+export const SOURCE_TEXT = /^(text\/(html|xml|sgml|x-hl7-ft)|multipart\/x-hl7-cda-level1|application\/(hl7-sda\+xml|fhir\+(json|xml)))$/;
 
 /** Lecture d'un élément : son type, son titre, et tout ce qui l'accompagne en texte. */
 function readItem(node) {

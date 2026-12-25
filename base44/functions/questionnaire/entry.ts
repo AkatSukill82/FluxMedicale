@@ -2,7 +2,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { serverError, sessionUser } from '../../shared/auth.ts';
 import { brusselsDate, brusselsMidnight } from '../../shared/brussels.ts';
 import { asId, readBody } from '../../shared/input.ts';
-import { canOpenPatient, canWritePatient, keeperOf } from '../../shared/practice.ts';
+import { canOpenPatient, canWritePatient, keeperOf, practiceStamp } from '../../shared/practice.ts';
 import { endOf, LANGUAGES, QUESTIONNAIRES, readAnswers, VALID_MS } from '../../shared/questionnaires.ts';
 
 /**
@@ -150,7 +150,7 @@ export default async function (req: Request): Promise<Response> {
     const user = await sessionUser(base44);
     if (!user) return bad('Non autorisé', 401);
     const journal = (action: string, id: string, patientId: string) => db.AuditLog.create({
-      user_email: user.email, action, target_entity: 'VisitQuestionnaire', target_id: id,
+      cabinet_id: practiceStamp(user).cabinet_id, user_email: user.email, action, target_entity: 'VisitQuestionnaire', target_id: id,
       details: JSON.stringify({ patient_id: patientId }), timestamp: new Date().toISOString(),
     });
 

@@ -2,6 +2,17 @@
   "name": "DataAccessLog",
   "type": "object",
   "properties": {
+    "cabinet_id": {
+      "type": "string",
+      "description": "Cabinet de la personne, ou son identifiant si elle travaille seule. Écrit par le serveur",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
+    },
     "user_email": {
       "type": "string",
       "description": "Utilisateur ayant acc\u00e9d\u00e9 aux donn\u00e9es"
@@ -72,9 +83,49 @@
       }
     },
     "read": {
-      "user_condition": {
-        "role": "admin"
-      }
+      "$or": [
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "data.cabinet_membre": "oui"
+              }
+            },
+            {
+              "data.cabinet_id": "{{user.data.cabinet_id}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "data.cabinet_id": "{{user.id}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "data.user_email": "{{user.email}}"
+            }
+          ]
+        }
+      ]
     },
     "update": {
       "user_condition": {

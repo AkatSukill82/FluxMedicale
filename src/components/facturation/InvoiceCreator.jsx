@@ -12,6 +12,7 @@
  */
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
+import { useAuth } from '@/lib/AuthContext';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -47,6 +48,8 @@ import { toast } from 'sonner';
 import { plainError } from '@/lib/plainError';
 import { useI18n } from '../i18n/i18nContext';
 import { keepRecord, newAttempt } from '../consultation/keepRecord';
+import InvoiceCheck from './InvoiceCheck';
+import { isChecked } from './priceCheck';
 import SituationChoices from './SituationChoices';
 import { useSpecialistRates } from './specialistRates';
 import { getOfficialRate, rateFactors } from './tarifs';
@@ -67,6 +70,7 @@ const VAT_EXEMPTION = 'Art. 44 §1 CTVA – Actes médicaux exonérés de TVA';
 
 export default function InvoiceCreator({ isOpen, onClose, patient, onCreated }) {
   const { t } = useI18n();
+  const { user: doctor } = useAuth();
   const queryClient = useQueryClient();
   const [selectedPatient, setSelectedPatient] = useState(patient || null);
   // Un nouvel essai après une coupure retrouve la facture au lieu d'en créer une seconde.
@@ -74,6 +78,7 @@ export default function InvoiceCreator({ isOpen, onClose, patient, onCreated }) 
   const [patientSearch, setPatientSearch] = useState('');
   // Choix du médecin (BIM, DMG…) pour ce patient ; sinon, le statut enregistré au dossier.
   const [chosen, setChosen] = useState(null);
+  const [isVerified, setIsVerified] = useState(false);
 
   const [invoiceData, setInvoiceData] = useState({
     type: 'STANDARD',
@@ -197,7 +202,7 @@ export default function InvoiceCreator({ isOpen, onClose, patient, onCreated }) 
   };
 
   useSpecialistRates();
-  const { status } = usePatientStatus(selectedPatient, { date: invoiceData.invoice_date });
+  const { status, insured } = usePatientStatus(selectedPatient, { doctorInami: doctor?.numero_inami, date: invoiceData.invoice_date });
   const situation = chosen?.patientId === selectedPatient?.id && chosen?.situation
     || { preferential: status.preferential, hasDmg: status.hasDmg, hasGpDmg: status.hasGpDmg };
   const rateOf = (line) => (line.nomenclature_code && invoiceData.invoice_date
@@ -225,6 +230,11 @@ export default function InvoiceCreator({ isOpen, onClose, patient, onCreated }) 
       price !== rate.honorarium && `Code ${l.nomenclature_code} : le tarif officiel est de ${formatCents(rate.honorarium)}, votre liste dit ${formatCents(price)}.`,
     ].filter(Boolean);
   }))];
+
+  const applyOfficialRates = () => setLines(lines.map((line) => {
+    const rate = rateOf(line);
+    return rate ? { ...line, unit_price_eur: (rate.honorarium / 100).toFixed(2), amount_cents: line.quantity * rate.honorarium } : line;
+  }));
 
   const handleSubmit = () => {
     if (!selectedPatient) {
@@ -280,7 +290,7 @@ export default function InvoiceCreator({ isOpen, onClose, patient, onCreated }) 
                     <User className="w-5 h-5 text-blue-600" />
                     <div>
                       <p className="font-medium">{getPatientName(selectedPatient)}</p>
-                      <p className="text-sm text-muted-foreground">{selectedPatient.birthDate}</p>
+                      {selectedPatient.birthDate && <p className="text-sm text-muted-foreground">{selectedPatient.birthDate.split('-').reverse().join('/')}</p>}
                     </div>
                   </div>
                   <Button variant="ghost" size="sm" onClick={() => setSelectedPatient(null)}>
@@ -392,7 +402,7 @@ export default function InvoiceCreator({ isOpen, onClose, patient, onCreated }) 
                     <Label className="text-xs">{t('billing.description')}</Label>
                     <div className="flex gap-1">
                       <Select onValueChange={(v) => applyTarif(line.id, v)} disabled={tarifs.length === 0}>
-                        <SelectTrigger className="w-24">
+                        <SelectTrigger aria-label="Tarif du cabinet" className="w-28 min-w-0 shrink-0">
                           <SelectValue placeholder="Tarif" />
                         </SelectTrigger>
                         <SelectContent>
@@ -407,7 +417,7 @@ export default function InvoiceCreator({ isOpen, onClose, patient, onCreated }) 
                         value={line.description}
                         onChange={(e) => updateLine(line.id, 'description', e.target.value)}
                         placeholder="Description"
-                        className="flex-1"
+                        className="min-w-0 flex-1"
                       />
                     </div>
                   </div>
@@ -421,7 +431,7 @@ export default function InvoiceCreator({ isOpen, onClose, patient, onCreated }) 
                     />
                   </div>
                   <div className="col-span-3 space-y-1 sm:col-span-2">
-                    <Label className="text-xs">{t('billing.unitPrice')} (€)</Label>
+                    <Label className="text-xs">{t('billing.unitPrice')}</Label>
                     <Input
                       type="number"
                       min="0"
@@ -433,7 +443,7 @@ export default function InvoiceCreator({ isOpen, onClose, patient, onCreated }) 
                   </div>
                   <div className="col-span-3 space-y-1 sm:col-span-2">
                     <Label className="text-xs">Total</Label>
-                    <div className="h-9 flex items-center px-3 bg-white border rounded-md font-medium">
+                    <div className="tabular flex h-11 items-center rounded-2xl border bg-white px-3 font-medium [@media(pointer:coarse)]:min-h-[44px]">
                       {formatCents(line.amount_cents)}
                     </div>
                   </div>
@@ -463,11 +473,18 @@ export default function InvoiceCreator({ isOpen, onClose, patient, onCreated }) 
             </AlertDescription>
           </Alert>
 
-          {rateNotices.length > 0 && (
+          {rateNotices.length > 0 && !(isVerified && isChecked(invoiceData.type)) && (
             <ul role="alert" className="space-y-1 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-950">
               {rateNotices.map((notice) => <li key={notice}>{notice}</li>)}
             </ul>
           )}
+
+          <InvoiceCheck
+            type={invoiceData.type} patient={selectedPatient} situation={situation} status={status} insured={insured}
+            date={invoiceData.invoice_date || format(new Date(), 'yyyy-MM-dd')} isConventioned={doctor?.is_conventionne !== false} onUseOfficial={applyOfficialRates}
+            onOpen={() => setIsVerified(true)}
+            lines={lines.filter((l) => l.nomenclature_code || l.amount_cents > 0).map((l) => ({ code: l.nomenclature_code, label: l.description, quantity: l.quantity, price: eurosToCents(l.unit_price_eur) }))}
+          />
 
           {/* Totaux */}
           <div className="bg-slate-50 rounded-lg p-4">

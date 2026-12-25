@@ -44,8 +44,8 @@ function practice(data = {}) {
 test('un lien se lit comme la fiche, et se change par un médecin seulement', async () => {
   const s = practice();
   const { id } = await s.add(anne);
-  for (const who of [admin, anne, ben, desk]) assert.deepEqual(await s.see(who), [id], who.id);
-  for (const who of [eva, solo]) assert.deepEqual(await s.see(who), [], who.id);
+  for (const who of [anne, ben, desk]) assert.deepEqual(await s.see(who), [id], who.id);
+  for (const who of [admin, eva, solo]) assert.deepEqual(await s.see(who), [], who.id);
   for (const who of [desk, eva, solo]) {
     await refused(s.links(who).update(id, { relation: 'AUTRE' }));
     await refused(s.links(who).delete(id));
@@ -95,10 +95,9 @@ test('un lien ajouté après le refus reste chez le médecin du dossier', async 
   await refused(s.add(ben), 403);
 });
 
-test('deux dossiers gardés par deux médecins : seul l’administrateur voit le lien', async () => {
+test('deux dossiers gardés par deux médecins : personne ne les relie', async () => {
   const s = practice({ Patient: [by(anne, 'child', { ...names, cabinet_id: '' }), by(ben, 'mother', { ...names, cabinet_id: '' })] });
-  const { id } = await s.add(admin);
-  assert.deepEqual([await s.see(admin), await s.see(anne), await s.see(ben)], [[id], [], []]);
+  for (const who of [anne, ben]) await refused(s.add(who));
 });
 
 test('entrée au cabinet, puis départ : les liens suivent les dossiers', async () => {
@@ -117,22 +116,24 @@ test('entrée au cabinet, puis départ : les liens suivent les dossiers', async 
 });
 
 test('sauvegarde restaurée : le lien retrouve son cabinet', async () => {
-  const s = practice();
+  const s = practice({ User: [{ ...admin, ...IN_OAK }, anne, ben, desk, eva, solo] });
   const { id, cabinet_id } = await s.add(admin, { cabinet_id: 'oak' });
   assert.equal(cabinet_id, 'oak');
   assert.deepEqual(await s.see(ben), [id]);
+  await refused(s.add(admin, { cabinet_id: 'elm' }));
 });
 
 test('qui peut corriger la fiche d’un patient', async () => {
   const address = [{ line: ['Rue Neuve 2'], postalCode: '1000', city: 'Bruxelles', country: 'BE' }];
-  const s = practice({ Patient: [
+  const boss = person('boss', 'admin', IN_OAK);
+  const s = practice({ User: [admin, boss, anne, ben, desk, eva, solo], Patient: [
     by(anne, 'shared', { ...names, cabinet_id: 'oak' }), by(anne, 'private', { ...names, cabinet_id: '', partage_medecin_id: 'anne' }),
     by(solo, 'own', { ...names, cabinet_id: 'solo' }), by(solo, 'old', names), by(anne, 'oldInPractice', names),
   ] });
-  for (const [who, id] of [[anne, 'shared'], [ben, 'shared'], [admin, 'shared'], [anne, 'private'], [admin, 'private'], [solo, 'own'], [solo, 'old'], [admin, 'oldInPractice']]) {
+  for (const [who, id] of [[anne, 'shared'], [ben, 'shared'], [boss, 'shared'], [anne, 'private'], [solo, 'own'], [solo, 'old']]) {
     assert.deepEqual((await s.patients(who).update(id, { address })).address, address, `${who.id} ${id}`);
   }
-  for (const [who, id] of [[desk, 'shared'], [ben, 'private'], [eva, 'shared'], [solo, 'shared'], [anne, 'own']]) await refused(s.patients(who).update(id, { address }));
+  for (const [who, id] of [[desk, 'shared'], [ben, 'private'], [boss, 'private'], [boss, 'own'], [admin, 'shared'], [admin, 'old'], [eva, 'shared'], [solo, 'shared'], [anne, 'own']]) await refused(s.patients(who).update(id, { address }));
   // Dossier d'avant les cabinets, pas encore rattaché : son médecin le lit, puis le corrige une fois le partage terminé.
   await refused(s.patients(anne).update('oldInPractice', { address }));
   await s.compose([anne, ben, desk]);

@@ -83,7 +83,7 @@ test('une liste exportée laisse une trace dans chaque dossier', async () => {
 });
 
 test('recherche d’un patient par numéro national', async () => {
-  setUp({ Patient: [{ id: 'p', identifier: [{ system: 'https://www.ehealth.fgov.be/standards/fhir/core/NamingSystem/ssin', value: '85.07.30-033.28' }] }] });
+  setUp({ Patient: [{ id: 'p', created_by_id: DOCTOR.id, identifier: [{ system: 'https://www.ehealth.fgov.be/standards/fhir/core/NamingSystem/ssin', value: '85.07.30-033.28' }] }] });
   assert.equal((await call('patientLookup', { action: 'by_niss', niss: '85073003328' })).data.total, 1);
   assert.equal((await call('patientLookup', { action: 'by_niss', niss: '85073003329' })).status, 400);
 });
@@ -109,10 +109,10 @@ test('statistiques : accord exigé, opposition respectée, rien compté deux foi
     [{ gdpr_consent: { has_consented: true, data_sharing_consent: true } }, 0],
   ];
   for (const [fields, expected] of cases) {
-    setUp({ Patient: [{ id: 'p', gender: 'male', birthDate: '1980-01-01', ...fields }], Consultation: [consultation] });
+    setUp({ Patient: [{ id: 'p', created_by_id: DOCTOR.id, gender: 'male', birthDate: '1980-01-01', ...fields }], Consultation: [consultation] });
     assert.equal((await call('thinDataCollector', { action: 'collect_daily_data' })).data.count, expected, JSON.stringify(fields));
   }
-  const { tables } = setUp({ Patient: [{ id: 'p', gender: 'male', birthDate: '1980-01-01', ...consent }], Consultation: [consultation] });
+  const { tables } = setUp({ Patient: [{ id: 'p', created_by_id: DOCTOR.id, gender: 'male', birthDate: '1980-01-01', ...consent }], Consultation: [consultation] });
   await call('thinDataCollector', { action: 'collect_daily_data' });
   clock.setTime('2026-12-23T17:00:00Z');
   assert.equal((await call('thinDataCollector', { action: 'collect_daily_data' })).data.count, 0);
