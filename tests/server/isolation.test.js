@@ -92,8 +92,9 @@ test('le stock : toute l’équipe, et personne d’ailleurs', async () => {
 
 test('les fonctions du serveur ne contournent pas la séparation', async (t) => {
   stubNetwork(t, () => { throw new Error('rien ne sort'); });
-  const { signIn, tables } = setUp({ User: PEOPLE, Cabinet: [{ id: 'oak', nom: 'Chêne' }, { id: 'elm', nom: 'Orme' }], Patient: [patient], Allergy: [by(anne, 'a', { patient_id: 'p', cabinet_id: 'oak' })] });
-  const before = JSON.stringify([tables.Patient, tables.Allergy]);
+  const { signIn, tables } = setUp({ User: PEOPLE, Cabinet: [{ id: 'oak', nom: 'Chêne' }, { id: 'elm', nom: 'Orme' }], Patient: [patient], Allergy: [by(anne, 'a', { patient_id: 'p', cabinet_id: 'oak' })],
+    AgendaLink: [{ id: 'in', sens: 'entrant', medecin_id: 'anne', cree_par_id: 'desk', cabinet_id: 'oak', adresse: 'https://calendar.google.com/a.ics' }, { id: 'out', sens: 'sortant', medecin_id: 'anne', cree_par_id: 'desk', cabinet_id: 'oak', jeton_hash: 'x' }] });
+  const before = JSON.stringify([tables.Patient, tables.Allergy, tables.AgendaLink]);
   for (const who of OTHERS.filter(({ role }) => role !== 'user')) {
     signIn(who);
     const attempts = {
@@ -103,10 +104,15 @@ test('les fonctions du serveur ne contournent pas la séparation', async (t) => 
       chapitre4: (await call('myCareNetChapter4', { action: 'submit_request', patient_id: 'p', patient_niss: NISS, medication: { cnk: '1', product_name: 'T' }, paragraph: '1', diagnosis: { code: 'x', description: 'y' } })).status,
       questionnaire: (await call('questionnaire', { action: 'create', kind: 'sport', patient_id: 'p' })).status,
       partage: (await call('cabinet', { action: 'share_patient', patient_id: 'p', shared: false })).status,
+      agendas: (await call('agendaLinks', { action: 'list' })).data.links.length + Number((await call('agendaLinks', { action: 'read' })).data.changed),
+      relier: (await call('agendaLinks', { action: 'add', medecin_id: 'anne', adresse: 'https://calendar.google.com/b.ics' })).status,
+      montrer: (await call('agendaLinks', { action: 'create_feed', medecin_id: 'anne' })).status,
+      retirer: (await call('agendaLinks', { action: 'remove', id: 'in' })).status,
+      couper: (await call('agendaLinks', { action: 'cut_feed', id: 'out' })).status,
     };
-    assert.deepEqual({ ...attempts, recherche: attempts.recherche || 0 }, { recherche: 0, refus: [], ordonnance: 404, chapitre4: 404, questionnaire: 404, partage: 403 }, who.id);
+    assert.deepEqual({ ...attempts, recherche: attempts.recherche || 0 }, { recherche: 0, refus: [], ordonnance: 404, chapitre4: 404, questionnaire: 404, partage: 403, agendas: 0, relier: 400, montrer: 400, retirer: 404, couper: 404 }, who.id);
   }
-  assert.equal(JSON.stringify([tables.Patient, tables.Allergy]), before);
+  assert.equal(JSON.stringify([tables.Patient, tables.Allergy, tables.AgendaLink]), before);
 });
 
 test('les anciennes fiches se rattachent toutes seules, et seulement au cabinet de leur auteur', async () => {

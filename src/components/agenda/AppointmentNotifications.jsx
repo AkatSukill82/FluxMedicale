@@ -63,8 +63,10 @@ export default function AppointmentNotifications() {
       !dejaAffiche(rdv)
     );
 
-    changes.slice(0, 5).forEach(rdv => notifier(rdv, agenda?.patients || [], rdv.created_date > seuil));
-    if (changes.length > 5) toast.info(`${changes.length - 5} autre(s) rendez-vous modifié(s)`);
+    // Un agenda externe qu'on vient de relier en apporte des centaines d'un coup.
+    const aDire = changes.length > 5 ? changes.filter(rdv => !rdv.agenda_lien_id) : changes;
+    aDire.slice(0, 5).forEach(rdv => notifier(rdv, agenda?.patients || [], rdv.created_date > seuil));
+    if (aDire.length > 5) toast.info(`${aDire.length - 5} autre(s) rendez-vous modifié(s)`);
     if (changes.length > 0) queryClient.invalidateQueries({ queryKey: ['agendaData'] });
 
     connus.current = new Map(appointments.map(rdv => [rdv.id, rdv.updated_date]));

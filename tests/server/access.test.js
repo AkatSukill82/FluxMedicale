@@ -4,9 +4,9 @@ import { test } from 'node:test';
 import { call, DOCTOR, SECRETARY, setUp, stopClock } from '../support/server.js';
 
 const FUNCTIONS = fs.readdirSync(new URL('../../base44/functions/', import.meta.url));
-const PUBLIC = ['publicBooking'];
+const PUBLIC = ['publicBooking', 'agendaFeed'];
 
-test('sans session : 401 partout, sauf la réservation en ligne', async () => {
+test('sans session : 401 partout, sauf la réservation en ligne et le lien d’agenda', async () => {
   for (const name of FUNCTIONS.filter((f) => !PUBLIC.includes(f))) {
     setUp({}, null);
     assert.equal((await call(name, { action: 'x' })).status, 401, name);

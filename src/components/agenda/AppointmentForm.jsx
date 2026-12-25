@@ -79,13 +79,15 @@ export default function AppointmentForm({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [appointment, selectedSlot]);
 
+  // Ses heures appartiennent à l'autre agenda : ici, seulement le patient et le motif.
+  const estExterne = !!appointment?.agenda_lien_id;
   // Réservation en ligne : le patient est décrit par son nom, sans dossier lié.
   const sansDossier = !!appointment && !appointment.patient_id && !!(appointment.patient_nom || appointment.patient_prenom);
   const debutMinutes = heureEnMinutes(formData.heure_debut);
   const finMinutes = debutMinutes === null ? null : debutMinutes + Number(formData.duree_estimee);
   const depasseMinuit = finMinutes !== null && finMinutes >= 24 * 60;
 
-  const conflits = decrireConflits(
+  const conflits = !estExterne && decrireConflits(
     trouverConflits({ ...formData, heure_fin: undefined, id: appointment?.id }, rendezVous, slots),
     patients
   );
@@ -93,7 +95,7 @@ export default function AppointmentForm({
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (isSaving) return;
-    if ((!formData.patient_id && !sansDossier) || !formData.date || !formData.heure_debut) {
+    if ((!formData.patient_id && !sansDossier && !estExterne) || !formData.date || !formData.heure_debut) {
       toast.error(t('toast.error.requiredFields'));
       return;
     }
@@ -107,7 +109,8 @@ export default function AppointmentForm({
       confirm: 'Enregistrer quand même',
     })) return;
 
-    const data = { ...formData, heure_fin: minutesEnHeure(finMinutes) };
+    const { patient_id, type_consultation, motif } = formData;
+    const data = estExterne ? { patient_id, type_consultation, motif } : { ...formData, heure_fin: minutesEnHeure(finMinutes) };
     if (!data.patient_id) delete data.patient_id;
     if (!data.medecin_assigne) delete data.medecin_assigne;
     // Un autre patient n'a pas reçu le rappel envoyé au premier.
@@ -177,6 +180,7 @@ export default function AppointmentForm({
         </Popover>
       </div>
 
+      {estExterne ? <p className="text-sm text-muted-foreground">La date et l&apos;heure se changent dans l&apos;autre agenda.</p> : (
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-[1.4fr_1.1fr_1fr] max-sm:[&>:first-child]:col-span-2">
         <div>
           <Label htmlFor="rdv-date">{t('common.date')}</Label>
@@ -198,6 +202,7 @@ export default function AppointmentForm({
           </Select>
         </div>
       </div>
+      )}
       {conflits && (
         <p role="alert" className="rounded-xl bg-orange-100 px-4 py-2.5 text-sm text-orange-950">Chevauche : {conflits}</p>
       )}
@@ -220,7 +225,7 @@ export default function AppointmentForm({
         <Input id="rdv-motif" value={formData.motif} onChange={(e) => setFormData({...formData, motif: e.target.value})} />
       </div>
 
-      {(appointment || praticiensProposes.length !== 1) && (
+      {!estExterne && (appointment || praticiensProposes.length !== 1) && (
         <div className="grid gap-3 sm:grid-cols-2">
           {praticiensProposes.length !== 1 && (
             <div>

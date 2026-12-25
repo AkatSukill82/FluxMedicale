@@ -86,7 +86,8 @@
       "enum": [
         "interne",
         "en_ligne",
-        "google_calendar"
+        "google_calendar",
+        "agenda_externe"
       ],
       "default": "interne",
       "description": "Source de la prise de RDV"
@@ -114,6 +115,28 @@
     "cabinet_id": {
       "type": "string",
       "description": "Cabinet qui partage la fiche, ou identifiant du médecin qui travaille seul. Vide : le patient refuse le partage.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
+    },
+    "agenda_lien_id": {
+      "type": "string",
+      "description": "Agenda externe d'où vient la fiche. Vide : elle se change dans FluxMed. Écrit par le serveur",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
+    },
+    "agenda_uid": {
+      "type": "string",
+      "description": "Identifiant de l'événement dans cet agenda, avec le jour pour une série. Écrit par le serveur",
       "rls": {
         "update": {
           "user_condition": {

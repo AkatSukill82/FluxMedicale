@@ -80,6 +80,14 @@ test('personne ne ferme l’agenda public d’un médecin d’un autre cabinet',
   assert.equal(await freeOn(), 0, 'encodé par son cabinet, il compte');
 });
 
+test('un compte sans cabinet ne relie aucun agenda, et n’en voit aucun', async () => {
+  const { tables } = setUp({ User: PEOPLE, AgendaLink: [{ id: 'l', sens: 'entrant', medecin_id: 'anne', cree_par_id: 'desk', cabinet_id: 'oak' }] }, stranger);
+  for (const action of ['list', 'add', 'read', 'remove', 'create_feed', 'cut_feed']) {
+    assert.equal((await call('agendaLinks', { action, id: 'l', medecin_id: 'anne', adresse: 'https://calendar.google.com/a.ics' })).status, 403, action);
+  }
+  assert.equal(tables.AgendaLink.length, 1);
+});
+
 test('le schéma de traitement d’un inconnu n’apparaît chez personne, et un confrère ne change pas l’adresse d’un spécialiste', async () => {
   const { database } = setUp({ User: PEOPLE, ExternalDoctor: [by(anne, 'cardio', { nom: 'Test', email: 'vrai@test.be' })] });
   await database.entity('TherapeuticScheme', eva).create({ name: 'Angine', condition: 'Angine', medications: [] });

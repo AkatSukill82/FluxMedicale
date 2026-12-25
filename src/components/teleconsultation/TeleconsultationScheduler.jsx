@@ -24,6 +24,7 @@ import { slotOf } from '@/lib/patientEmailText';
 import { useCabinetFeatures } from '@/lib/cabinetFeatures';
 import { handleError } from '../utils/ErrorHandler';
 import { decrireConflits, getPatientDisplayName, trouverConflits } from '../agenda/agendaUtils';
+import { tellGoogle } from '../agenda/googleAgenda';
 
 // Prochaine heure pleine ; la date suit quand on passe minuit.
 const prochaineHeure = () => {
@@ -106,6 +107,7 @@ export default function TeleconsultationScheduler({ isOpen, onClose, preSelected
         }).then(() => 'envoye', () => 'echec');
       }
 
+      tellGoogle(rendezVous.id);
       return { session, emailStatut };
     },
     onSuccess: ({ session, emailStatut }) => {

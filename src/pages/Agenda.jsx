@@ -17,12 +17,14 @@ import { cn } from '@/lib/utils';
 import { ask } from '@/components/ask';
 import PatientRemindersSystem from '@/components/reminders/PatientRemindersSystem';
 import AgendaGrid from '../components/agenda/AgendaGrid';
+import AgendaLinksDialog from '../components/agenda/AgendaLinksDialog';
 import AppointmentForm from '../components/agenda/AppointmentForm';
 import AppointmentNotifications from '../components/agenda/AppointmentNotifications';
 import DoctorAvailabilityView from '../components/agenda/DoctorAvailabilityView';
-import GoogleCalendarSync from '../components/agenda/GoogleCalendarSync';
+import { tellGoogle } from '../components/agenda/googleAgenda';
 import RecurringSlotManager from '../components/agenda/RecurringSlotManager';
 import UnavailabilityManager from '../components/agenda/UnavailabilityManager';
+import { useAgendaLinks } from '../components/agenda/useAgendaLinks';
 import WaitingRoom from '../components/agenda/WaitingRoom';
 import { usePractice } from '../components/cabinet/usePractice';
 import QuestionnaireDialog from '../components/questionnaire/QuestionnaireDialog';
@@ -40,6 +42,8 @@ import { handleError, handleSuccess } from '../components/utils/ErrorHandler';
 const TAILLE_LOT = 100;
 const CLE_VUE = 'agenda_vue';
 const HORS_AGENDA = ['Annulé', 'Report'];
+/** Ce que Google montre d'un rendez-vous. Une arrivée ou un motif ne le regarde pas. */
+const VU_PAR_GOOGLE = ['date', 'heure_debut', 'heure_fin', 'statut'];
 
 /** « 12 janvier 2027 », « 11 - 15 janvier 2027 » ou « 28 décembre 2026 - 1 janvier 2027 ». */
 const libellePeriode = (jours) => {
@@ -57,6 +61,7 @@ const PANNEAUX = {
   creneaux: { label: 'Heures de consultation', largeur: 'max-w-2xl' },
   libres: { label: 'Plages encore libres', largeur: 'max-w-3xl' },
   rappels: { label: 'Rappels aux patients', largeur: 'max-w-4xl' },
+  agendas: { label: 'Relier un agenda externe', largeur: 'max-w-xl' },
 };
 
 export default function Agenda() {
@@ -67,6 +72,8 @@ export default function Agenda() {
   const dateDemandee = searchParams.get('date');
   // Lien d'un dossier : prendre rendez-vous pour ce patient à cette date.
   const patientDemande = searchParams.get('patient');
+  // Lien de « À régler » ou d'une notification : ouvrir les rappels ou les agendas externes.
+  const panneauDemande = searchParams.get('vue');
   const [currentDate, setCurrentDate] = useState(() => parseLocalDate(dateDemandee) || new Date());
   const [vueChoisie, setVueChoisie] = useState(() => localStorage.getItem(CLE_VUE) || 'semaine');
   // Sur téléphone, un jour à la fois : les noms restent lisibles.
@@ -74,8 +81,7 @@ export default function Agenda() {
   const [formulaire, setFormulaire] = useState(null); // { rdv } à modifier, ou { creneau } à créer
   const [enDeplacement, setEnDeplacement] = useState(null);
   const [questionnairePour, setQuestionnairePour] = useState(null); // { id, name } du patient
-  // Clé de PANNEAUX, 'video' ou 'google'. Le lien de « À régler » ouvre les rappels.
-  const [panneau, setPanneau] = useState(() => (searchParams.get('vue') === 'rappels' ? 'rappels' : null));
+  const [panneau, setPanneau] = useState(null); // clé de PANNEAUX, ou 'video'
   const [filterPraticien, setFilterPraticien] = useState('all');
   const [montrerAnnules, setMontrerAnnules] = useState(false);
   const [montrerWeekend, setMontrerWeekend] = useState(false);
@@ -94,6 +100,12 @@ export default function Agenda() {
   }, [patientDemande, dateDemandee, setSearchParams]);
 
   useEffect(() => {
+    if (!Object.hasOwn(PANNEAUX, panneauDemande ?? '')) return;
+    setPanneau(panneauDemande);
+    setSearchParams(dateDemandee ? { date: dateDemandee } : {}, { replace: true });
+  }, [panneauDemande, dateDemandee, setSearchParams]);
+
+  useEffect(() => {
     if (!enDeplacement) return undefined;
     const arreter = (event) => { if (event.key === 'Escape') setEnDeplacement(null); };
     window.addEventListener('keydown', arreter);
@@ -104,6 +116,8 @@ export default function Agenda() {
   const { members } = usePractice();
   const canConsult = usePermissions(currentUser).hasPermission(PERMISSIONS.CREATE_CONSULTATIONS);
   const estPraticien = ['admin', 'editor'].includes(currentUser?.role);
+  const liens = useAgendaLinks({ enabled: isOnline });
+  const origines = useMemo(() => Object.fromEntries(liens.map(({ id, nom }) => [id, nom])), [liens]);
 
   const { data: agendaData, isLoading, isError, refetch } = useQuery({
     networkMode: 'always', // sans quoi la lecture du cache local reste en pause hors ligne
@@ -127,14 +141,16 @@ export default function Agenda() {
     queryClient.invalidateQueries({ queryKey: ['agendaData'] });
     queryClient.invalidateQueries({ queryKey: ['doctor-availability'] });
   };
+  // Google reçoit la nouvelle heure sans qu'on le demande ; sa réponse change la fiche.
+  const prevenirGoogle = async (id) => { if (await tellGoogle(id)) rafraichir(); };
   const updateMutation = useMutation({
     mutationFn: ({ id, data }) => base44.entities.RendezVous.update(id, data),
-    onSuccess: () => { rafraichir(); handleSuccess('Rendez-vous mis à jour'); },
+    onSuccess: (_, { id, data }) => { rafraichir(); if (VU_PAR_GOOGLE.some((champ) => champ in data)) prevenirGoogle(id); handleSuccess('Rendez-vous mis à jour'); },
     onError: (error) => handleError(error, "Le rendez-vous n'a pas été modifié"),
   });
   const createMutation = useMutation({
     mutationFn: (data) => base44.entities.RendezVous.create(data),
-    onSuccess: () => { rafraichir(); handleSuccess('Rendez-vous créé'); },
+    onSuccess: ({ id }) => { rafraichir(); prevenirGoogle(id); handleSuccess('Rendez-vous créé'); },
     onError: (error) => handleError(error, "Le rendez-vous n'a pas été créé"),
   });
 
@@ -161,7 +177,7 @@ export default function Agenda() {
 
   const deplacer = async (rdv, date, heure) => {
     setEnDeplacement(null);
-    if (rdv.date === date && rdv.heure_debut?.slice(0, 5) === heure) return;
+    if (rdv.agenda_lien_id || (rdv.date === date && rdv.heure_debut?.slice(0, 5) === heure)) return;
     const debut = heureEnMinutes(heure);
     const duree = dureeRdv(rdv);
     if (debut + duree >= 24 * 60) {
@@ -295,7 +311,6 @@ export default function Agenda() {
           <DropdownMenuContent align="end">
             {Object.entries(PANNEAUX).map(([id, { label }]) => <DropdownMenuItem key={id} onSelect={() => setPanneau(id)}>{label}</DropdownMenuItem>)}
             <DropdownMenuItem onSelect={() => setPanneau('video')}>Planifier une consultation vidéo</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setPanneau('google')}>Relier Google Agenda</DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuCheckboxItem checked={montrerAnnules} onCheckedChange={setMontrerAnnules}>Montrer les rendez-vous annulés</DropdownMenuCheckboxItem>
             {!isPhone && <DropdownMenuCheckboxItem checked={montrerWeekend} onCheckedChange={setMontrerWeekend}>Toujours montrer le week-end</DropdownMenuCheckboxItem>}
@@ -350,6 +365,7 @@ export default function Agenda() {
             onPick={(date, time) => setFormulaire({ creneau: { date, time } })} onMove={deplacer}
             onSelectDay={(jour) => { setCurrentDate(jour); choisirVue('jour'); }}
             onEdit={(rdv) => setFormulaire({ rdv })} onCancel={annuler} onRestore={retablir} onArrival={noterArrivee} onStartMove={setEnDeplacement}
+            origines={origines} onLinkPatient={(rdv, patient) => updateMutation.mutate({ id: rdv.id, data: { patient_id: patient.id } })}
             onQuestionnaire={(rdv) => setQuestionnairePour({ id: rdv.patient_id, name: getRdvPatientName(rdv, agendaData.patients) })}
           />
         )}
@@ -382,12 +398,12 @@ export default function Agenda() {
             )}
             {panneau === 'libres' && <DoctorAvailabilityView currentDate={currentDate} />}
             {panneau === 'rappels' && <PatientRemindersSystem />}
+            {panneau === 'agendas' && <AgendaLinksDialog doctorEmail={filterPraticien !== 'all' ? filterPraticien : ''} />}
           </DialogContent>
         </Dialog>
       )}
       {questionnairePour && <QuestionnaireDialog patient={questionnairePour} onClose={() => setQuestionnairePour(null)} />}
       {panneau === 'video' && <TeleconsultationScheduler isOpen onClose={() => setPanneau(null)} />}
-      {panneau === 'google' && <GoogleCalendarSync isOpen onClose={() => setPanneau(null)} />}
     </div>
   );
 }

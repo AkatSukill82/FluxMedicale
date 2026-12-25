@@ -98,6 +98,10 @@
       "default": false,
       "description": "Envoi des cr\u00e9neaux vers Google Agenda, sans nom ni motif"
     },
+    "google_calendar_cabinet_id": {
+      "type": "string",
+      "description": "Cabinet qui se sert du compte Google commun \u00e0 l'app, ou identifiant du m\u00e9decin qui travaille seul. Vide : le cabinet de l'administrateur."
+    },
     "epi_collection_enabled": {
       "type": "boolean",
       "default": false,
