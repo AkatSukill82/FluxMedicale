@@ -1,3 +1,4 @@
+import { DEVICE_KEY, SEANCE_KEY } from '@/lib/access';
 import { ACCOUNT_KEY, DRAFT_KEY_PREFIX } from '@/lib/account';
 import {
   clearAllCache,
@@ -30,6 +31,7 @@ const PRESERVED_KEYS = new Set([
   'fluxmed_debut_masque',
   'drug_favorites',
   'medical_app_backup_config',
+  DEVICE_KEY,
 ]);
 
 /** Vrai dès que la déconnexion commence : plus rien ne doit être gardé sur le poste. */
@@ -76,9 +78,10 @@ export function purgeSessionStorage() {
 /**
  * Session terminée par le serveur : la personne n'a pas pu enregistrer avant. Seule sa saisie qui
  * n'est pas encore dans le dossier l'attend, avec son nom : un autre compte l'efface en se connectant.
+ * Sa séance reste aussi, pour que la prochaine connexion la ferme sur le serveur.
  */
 const isUnsaved = (key) => {
-  if (key === ACCOUNT_KEY) return true;
+  if (key === ACCOUNT_KEY || key === SEANCE_KEY) return true;
   if (!key.startsWith(DRAFT_KEY_PREFIX)) return false;
   try {
     return !JSON.parse(localStorage.getItem(key)).inRecord;

@@ -43,14 +43,50 @@
   },
   "required": ["author_id", "kind", "text", "status", "priority"],
   "rls": {
-    "create": { "user_condition": { "role": "systeme" } },
+    "create": {
+      "user_condition": {
+        "role": "systeme"
+      }
+    },
     "read": {
-      "$or": [
-        { "data.author_id": "{{user.id}}" },
-        { "user_condition": { "role": "admin" } }
+      "$and": [
+        {
+          "user_condition": {
+            "data.acces_dossiers": "ouvert"
+          }
+        },
+        {
+          "$or": [
+            {
+              "data.author_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
       ]
     },
-    "update": { "user_condition": { "role": "systeme" } },
-    "delete": { "user_condition": { "role": "admin" } }
+    "update": {
+      "user_condition": {
+        "role": "systeme"
+      }
+    },
+    "delete": {
+      "$and": [
+        {
+          "user_condition": {
+            "data.acces_dossiers": "ouvert"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    }
   }
 }

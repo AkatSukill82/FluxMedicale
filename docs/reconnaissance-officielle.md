@@ -14,15 +14,15 @@
    - Faible : compter des patients, agenda, facturation.
    - Deux voies : retirer ces fonctions, ou certifier (classe IIa, organisme notifié ; environ 20 000 € au minimum d'après un tarif publié, et 13 à 18 mois, à confirmer).
 3. **Société.** Numéro d'entreprise, assurance, contrat de maintenance, assistance et formation. Compléter `src/site/editeur.js`.
-4. **Protection des données.** Délégué (DPO), analyse d'impact, contrats, liste des personnes tenues au secret, conservation des dossiers de 30 à 50 ans (loi du 22 avril 2019). Faire valider l'analyse des patients de tout un cabinet.
+4. **Protection des données.** Délégué (DPO), analyse d'impact, contrats, liste des personnes tenues au secret, conservation des dossiers de 30 à 50 ans (loi du 22 avril 2019). FluxMed signale les dossiers de plus de 30 ans et un médecin les efface ; Base44 garde les fiches dans sa corbeille et les fichiers joints : fixer par écrit qui les y efface, et faire confirmer par le DPO la durée de 10 ans des traces d'accès. Faire valider l'analyse des patients de tout un cabinet.
 5. **Certificat de test eHealth**, puis liaisons : SAM v2, Recip-e, MyCareNet, Mult-eMediatt, eHealthBox, consentement et lien thérapeutique, réseaux de santé et SumEHR, VIDIS, eForms.
 6. **Enregistrement eHealth.** Critères du 8 juillet 2019 et système modulaire. Première session de tests gratuite, les suivantes payantes.
 7. **Primes INAMI.** La prime de pratique intégrée demande un logiciel enregistré.
 
 ## Ce qui manque dans l'app pour réussir les tests
 
-- Connexion forte par eID ou eHealth (la double authentification actuelle ne suffit pas).
-- L'administrateur ne peut pas voir les données des patients (critère 05.403). Depuis la version 0.16, il n'ouvre que les dossiers du cabinet où il travaille. Il reste à séparer les deux rôles : un compte qui gère sans soigner ne devrait en ouvrir aucun.
+- Connexion forte par eID ou eHealth (la double authentification actuelle ne suffit pas). Le serveur exige maintenant le code avant d'ouvrir un dossier. Limite de Base44 : une règle d'accès ne connaît pas la session. Pendant qu'une séance du médecin est ouverte (12 heures au plus, fermée à la déconnexion), quelqu'un qui a son mot de passe et appelle l'API directement passe encore sans code.
+- L'administrateur ne peut pas voir les données des patients (critère 05.403). Depuis la version 0.16, il n'ouvre que les dossiers du cabinet où il travaille. Il n'y entre plus, et n'y fait entrer personne, sans l'accord d'un médecin de ce cabinet ; un membre ne reçoit pas plus de droits sans cet accord. Le compte Base44 de l'éditeur, lui, voit encore toute la base : à encadrer par contrat. Il reste à séparer les deux rôles : un compte qui gère sans soigner ne devrait en ouvrir aucun.
 - Vraies liaisons avec les services ci-dessus : elles sont simulées ou absentes.
 - Export du dossier en SMF et PMF : fait en version 0.18 et conforme au schéma KMEHR 1.43 d'eHealth. Il reste à l'essayer avec un autre logiciel homologué.
 - BelRAI, aide au choix des antibiotiques.

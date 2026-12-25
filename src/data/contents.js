@@ -134,12 +134,14 @@ export const CONTENTS = [
   {
     id: 'confidentialite', title: 'Sécurité et vie privée',
     items: [
-      { id: 'mfa', text: 'Double authentification et déconnexion après 15 minutes sans activité' },
+      { id: 'mfa', text: 'Double authentification vérifiée par le serveur : un mot de passe volé ne suffit pas à lire un dossier. Déconnexion après 15 minutes sans activité' },
+      { id: 'appareil', text: 'Avertissement quand votre compte est ouvert sur un nouvel appareil' },
       { id: 'journal', text: 'Historique des accès à chaque dossier, avec les impressions et les exports' },
       { id: 'cabinet', text: "Un dossier ne s'ouvre que dans son cabinet : ni un autre cabinet, ni l'administrateur d'ailleurs ne le voient. Un compte du secrétariat sans cabinet ne voit rien" },
-      { id: 'equipe', text: 'Chacun est prévenu quand une personne entre dans son cabinet ou en sort' },
+      { id: 'equipe', text: "Personne n'entre dans un cabinet sans l'accord d'un de ses médecins, administrateur compris. Chacun est prévenu d'une arrivée ou d'un départ" },
       { id: 'barriere', text: "Programme caché dans un texte, une lettre ou un fichier : bloqué" },
       { id: 'rgpd', text: 'Registre RGPD, demandes des patients et copie du dossier' },
+      { id: 'conservation', text: 'Dossiers sans contact depuis plus de 30 ans : signalés au médecin, qui décide de les effacer. Impossible avant 30 ans' },
       { id: 'externes', text: 'Services externes (IA, Google, rappel par e-mail) éteints par défaut' },
     ],
   },

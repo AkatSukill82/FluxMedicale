@@ -44,23 +44,41 @@
   ],
   "rls": {
     "create": {
-      "data.action_by_email": "{{user.email}}"
-    },
-    "read": {
-      "$or": [
+      "$and": [
         {
-          "created_by_id": "{{user.id}}"
-        },
-        {
-          "created_by": "{{user.email}}"
+          "user_condition": {
+            "data.acces_dossiers": "ouvert"
+          }
         },
         {
           "data.action_by_email": "{{user.email}}"
-        },
+        }
+      ]
+    },
+    "read": {
+      "$and": [
         {
           "user_condition": {
-            "role": "admin"
+            "data.acces_dossiers": "ouvert"
           }
+        },
+        {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "created_by": "{{user.email}}"
+            },
+            {
+              "data.action_by_email": "{{user.email}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
         }
       ]
     },

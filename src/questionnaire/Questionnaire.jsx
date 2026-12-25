@@ -94,8 +94,8 @@ function SignedIn({ texts }) {
     setHasFailed(false);
     try {
       // Le seul moment où cette page charge du code de l'application.
-      const [{ purgeLocalData }, { base44 }] = await Promise.all([import('@/lib/sessionPurge'), import('@/api/base44Client')]);
-      await purgeLocalData();
+      const [{ purgeLocalData }, { base44 }, { closeSeance }] = await Promise.all([import('@/lib/sessionPurge'), import('@/api/base44Client'), import('@/lib/access')]);
+      await Promise.all([closeSeance(base44.functions.invoke), purgeLocalData()]);
       base44.auth.logout(window.location.origin + window.location.pathname);
     } catch {
       setIsBusy(false);

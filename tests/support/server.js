@@ -11,10 +11,11 @@ const ALL_ON = { ai_text_enabled: true, google_calendar_enabled: true, google_ca
  *
  * @param {Record<string, object[]>} [data]
  * @param {object | null} [user]  personne connectée ; null : visiteur
+ * @param {object} [options]  réglages de la base, par exemple `{ access: undefined }`
  * @returns `emails` : ceux qu'une fonction a envoyés ; pour un refus, remplacer `backend.sendEmail`
  */
-export function setUp(data = {}, user = DOCTOR) {
-  const database = createDatabase({ data: { CabinetConfig: [{ id: 'cfg', ...ALL_ON }], User: [DOCTOR, SECRETARY], ...data } });
+export function setUp(data = {}, user = DOCTOR, options = {}) {
+  const database = createDatabase({ ...options, data: { CabinetConfig: [{ id: 'cfg', ...ALL_ON }], User: [DOCTOR, SECRETARY], ...data } });
   backend.database = database;
   const emails = [];
   backend.sendEmail = async (mail) => { emails.push(mail); return { success: true }; };
@@ -30,6 +31,18 @@ export async function call(name, body, headers) {
     method: 'POST', headers, body: body === undefined ? undefined : JSON.stringify(body),
   }));
   return { status: response.status, data: await response.json() };
+}
+
+/** Chacun accepte dans ses réglages ce qui attend son accord : un médecin du cabinet, puis la personne elle-même. */
+export async function agreeToAll({ tables, signIn }) {
+  for (const { id, cabinet_id, user_id, attend } of [...tables.CabinetEntry]) {
+    for (const side of [...attend]) {
+      const doctor = tables.User.find((u) => u.cabinet_id === cabinet_id && u.cabinet_membre === 'oui' && u.role !== 'user' && u.id !== user_id);
+      signIn(side === 'personne' ? { id: user_id } : doctor);
+      const { status, data } = await call('cabinet', { action: 'answer_entry', entry_id: id, accept: true });
+      assert.equal(status, 200, JSON.stringify(data));
+    }
+  }
 }
 
 /** Remplace le réseau : `answer(url, options)` renvoie ce que le service aurait répondu. */

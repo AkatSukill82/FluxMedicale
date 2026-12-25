@@ -7,6 +7,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Shield, Copy, CheckCircle, Download, QrCode, Loader2, AlertTriangle } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { toast } from 'sonner';
+import { readSeance, saveSeance } from '@/lib/access';
 import { plainError } from '@/lib/plainError';
 import { LOCALE } from '@/i18n/language';
 
@@ -90,6 +91,7 @@ export default function TOTPEnrollment({ user, onComplete, requiresCurrentCode =
       const res = await base44.functions.invoke('mfa', {
         action: 'enroll_confirm',
         code: verificationCode,
+        jeton: readSeance()?.jeton,
       });
       const data = res?.data ?? res;
 
@@ -97,6 +99,8 @@ export default function TOTPEnrollment({ user, onComplete, requiresCurrentCode =
         throw new Error(data?.error || 'Code invalide');
       }
 
+      // Les autres navigateurs devront donner le code ; celui-ci continue.
+      saveSeance(data.seance, true);
       setBackupCodes(data.backup_codes || []);
       setStep(3);
     } catch (err) {

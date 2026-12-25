@@ -11,12 +11,14 @@ import {
 import { cn } from '@/lib/utils';
 import { plainError } from '@/lib/plainError';
 import { ROLE_LABELS } from '../auth/RBACGuard';
+import { useCabinetEntries } from './CabinetEntries';
 
 const call = async (payload) => (await base44.functions.invoke('cabinet', payload)).data;
 
 /**
  * Les personnes du cabinet. Les médecins y partagent leurs dossiers, le secrétariat y
- * trouve l'identité des patients et l'agenda. Les patients doivent en être informés avant.
+ * trouve l'identité des patients et l'agenda. Les patients doivent en être informés avant, et un
+ * médecin du cabinet accepte chaque arrivée : le serveur l'exige.
  */
 export default function CabinetMembers({ cabinet }) {
   const queryClient = useQueryClient();
@@ -27,10 +29,12 @@ export default function CabinetMembers({ cabinet }) {
 
   const { data: users = [], isError } = useQuery({ queryKey: ['users'], queryFn: () => base44.entities.User.list() });
   const here = users.filter((u) => u.cabinet_id === cabinet.id && u.cabinet_membre === 'oui');
+  const { data: entries } = useCabinetEntries();
+  const waiting = (entries?.waiting || []).filter((e) => e.cabinet_id === cabinet.id && e.sorte === 'entree').map((e) => e.user_id);
   const isBusy = progress !== null;
 
   const open = () => {
-    setChosen(new Set(here.map((u) => u.id)));
+    setChosen(new Set([...here.map((u) => u.id), ...waiting]));
     setAreInformed(false);
     setIsOpen(true);
   };
@@ -40,19 +44,21 @@ export default function CabinetMembers({ cabinet }) {
     return next;
   });
   const leaving = here.filter((u) => !chosen.has(u.id));
-  const opensRecords = chosen.size > 1 && [...chosen].some((id) => !here.some((u) => u.id === id));
+  const opensRecords = chosen.size > 1 && [...chosen].some((id) => !waiting.includes(id) && !here.some((u) => u.id === id));
 
   const save = async () => {
     setProgress(0);
     try {
-      await call({ action: 'set_members', cabinet_id: cabinet.id, user_ids: [...chosen], patients_informed: opensRecords && areInformed });
+      const { members, waiting: count } = await call({ action: 'set_members', cabinet_id: cabinet.id, user_ids: [...chosen], patients_informed: opensRecords && areInformed });
       // Les dossiers déjà encodés sont rattachés par étapes, pour ne pas dépasser la durée d'un appel.
-      for (let next = 0; next !== null && chosen.size > 0;) {
+      for (let next = 0; next !== null && members > 0;) {
         const step = await call({ action: 'attach', cabinet_id: cabinet.id });
         next = step.next;
         setProgress(next === null ? 1 : next / step.total);
       }
-      toast.success('Cabinet enregistré', { description: 'Chacun doit recharger la page pour voir le changement.' });
+      toast.success('Cabinet enregistré', {
+        description: count ? "Une arrivée attend l'accord d'un médecin, prévenu par une notification. Rien n'est ouvert avant." : 'Chacun doit recharger la page pour voir le changement.',
+      });
       setIsOpen(false);
     } catch (error) {
       toast.error("L'enregistrement n'est pas terminé", {
@@ -60,7 +66,7 @@ export default function CabinetMembers({ cabinet }) {
       });
     } finally {
       setProgress(null);
-      for (const key of ['users', 'cabinets', 'currentUser', 'practiceMembers']) queryClient.invalidateQueries({ queryKey: [key] });
+      for (const key of ['users', 'cabinets', 'currentUser', 'practiceMembers', 'cabinetEntries']) queryClient.invalidateQueries({ queryKey: [key] });
     }
   };
 
@@ -93,7 +99,7 @@ export default function CabinetMembers({ cabinet }) {
                     )}>
                       <Checkbox checked={chosen.has(u.id)} disabled={elsewhere || isBusy} onCheckedChange={() => toggle(u.id)} />
                       <span className="min-w-0 flex-1 truncate font-medium">{u.full_name || u.email}</span>
-                      <span className="shrink-0 text-sm text-muted-foreground">{elsewhere ? 'Autre cabinet' : ROLE_LABELS[u.role]}</span>
+                      <span className="shrink-0 text-sm text-muted-foreground">{elsewhere ? 'Autre cabinet' : waiting.includes(u.id) ? 'En attente' : ROLE_LABELS[u.role]}</span>
                     </label>
                   </li>
                 );

@@ -554,5 +554,19 @@
  "épuisé",
  "éruption",
  "étourdissement",
- "événement trop long"
+ "événement trop long",
+ "-debut",
+ "Android",
+ "Chrome",
+ "Edg",
+ "Linux",
+ "Mac",
+ "Mac OS",
+ "Notification",
+ "Windows",
+ "close",
+ "commence",
+ "erase",
+ "personne",
+ "role"
 ]

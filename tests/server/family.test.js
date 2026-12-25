@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { sharePracticeRecords } from '../../src/lib/practice.js';
-import { call, refused, setUp } from '../support/server.js';
+import { agreeToAll, call, refused, setUp } from '../support/server.js';
 
 const person = (id, role, fields = {}) => ({ id, email: `${id}@test.be`, full_name: id, role, ...fields });
 const IN_OAK = { cabinet_id: 'oak', cabinet_membre: 'oui' };
@@ -31,6 +31,7 @@ function practice(data = {}) {
     async compose(people) {
       const { status } = await as(admin, { action: 'set_members', cabinet_id: 'oak', user_ids: people.map((u) => u.id), patients_informed: true });
       assert.equal(status, 200);
+      await agreeToAll(s);
       for (let next = 0; next !== null;) next = (await as(admin, { action: 'attach', cabinet_id: 'oak', next })).data.next;
     },
     /** Ce que fait l'application : le cabinet du lien est choisi d'après les deux dossiers. */

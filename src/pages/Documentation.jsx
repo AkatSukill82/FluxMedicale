@@ -175,7 +175,9 @@ export default function DocumentationPage() {
       yPos += 3;
       const conformityItems = [
         '• Accès limité selon le rôle (administrateur, médecin, secrétariat)',
-        '• Double authentification par application (TOTP)',
+        '• Double authentification par application (TOTP), vérifiée par le serveur avant d\'ouvrir un dossier',
+        '• Entrée dans un cabinet seulement avec l\'accord d\'un de ses médecins',
+        '• Dossiers gardés au moins 30 ans après le dernier contact, puis effacés si un médecin le décide',
         '• Journal d\'audit, et registres à compléter par le cabinet (page Audit)',
         '• Services eHealth (MyCareNet, Recip-e, eHealthBox, hubs) : simulés à ce stade, rien n\'est transmis'
       ];

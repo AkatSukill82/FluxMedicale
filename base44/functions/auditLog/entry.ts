@@ -62,7 +62,7 @@ function accessAction(...candidates: unknown[]): string {
 /** Forme des actions : MAJUSCULES_ET_SOULIGNÉS. Écarte le texte libre du journal. */
 const ACTION_PATTERN = /^[A-Z][A-Z0-9_]{2,99}$/;
 /** Constatées par le serveur : un navigateur ne peut pas les déclarer. */
-const SERVER_ONLY = /^(MFA|SERVER)_/;
+const SERVER_ONLY = /^(MFA_|SERVER_|CABINET_|PATIENT_ERAS)/;
 
 export default async function (req: Request): Promise<Response> {
   try {

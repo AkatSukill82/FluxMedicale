@@ -4,18 +4,21 @@ import { base44 } from '@/api/base44Client';
 import { checkInami, inamiDigits } from '@/lib/inami';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { Loader2 } from 'lucide-react';
+import { Ellipsis, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { plainError } from '@/lib/plainError';
 
 import { validateIBAN, validateBIC, validateEmail, validatePhone } from '../components/utils/validators';
 import AutoBackupService from '../components/backup/AutoBackupService';
+import OldRecordsDialog from '../components/gdpr/OldRecordsDialog';
+import CabinetEntries from '../components/cabinet/CabinetEntries';
 import CabinetManager from '../components/cabinet/CabinetManager';
 import { identityOf, isNumberLocked, saveInami } from '../components/profile/identity';
 import IdentityFields from '../components/profile/IdentityFields';
@@ -75,6 +78,8 @@ export default function ProfilMedecinPage() {
   const { t } = useI18n();
   const [searchParams] = useSearchParams();
   const [tab, setTab] = useState(() => (TABS.some(([value]) => value === searchParams.get('onglet')) ? searchParams.get('onglet') : TABS[0][0]));
+  // Ouvert depuis « ⋯ », ou par la notification qui signale ces dossiers.
+  const [showsOld, setShowsOld] = useState(() => searchParams.has('conservation'));
   const queryClient = useQueryClient();
   const [currentUser, setCurrentUser] = useState(null);
   const { hasPermission } = usePermissions(currentUser);
@@ -364,7 +369,17 @@ export default function ProfilMedecinPage() {
 
   return (
     <Page width="narrow" className="space-y-5">
-      <PageHeader title={t('nav.settings')} />
+      <PageHeader title={t('nav.settings')}>
+        {isDoctor && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label="Autres réglages"><Ellipsis /></Button></DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => setShowsOld(true)}>Dossiers de plus de 30 ans</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+      </PageHeader>
+      {isDoctor && showsOld && <OldRecordsDialog onClose={() => setShowsOld(false)} />}
 
       <Tabs value={tabs.some(([value]) => value === tab) ? tab : tabs[0][0]} onValueChange={setTab} className="w-full">
         <TabsList>
@@ -460,6 +475,7 @@ export default function ProfilMedecinPage() {
         </TabsContent>
 
         <TabsContent value="cabinet" className="space-y-8">
+          <CabinetEntries />
           <CabinetManager />
           {isDoctor && <BillingMandates user={currentUser} />}
         </TabsContent>

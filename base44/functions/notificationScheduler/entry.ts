@@ -1,11 +1,13 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { purgeOldAppointments, readDueLinks } from '../../shared/agendaLinks.ts';
 import { remindPatients } from '../../shared/appointmentReminders.ts';
-import { serverError } from '../../shared/auth.ts';
+import { closeExpired } from '../../shared/access.ts';
+import { serverError, signedInUser } from '../../shared/auth.ts';
 import { markRemindersDone } from '../../shared/automation.ts';
 import { addDays, brusselsDate, daysBetween } from '../../shared/brussels.ts';
 import { canOpenPatient, canOpenRecord } from '../../shared/practice.ts';
 import { purgeQuestionnaires } from '../../shared/questionnaires.ts';
+import { warnOldRecords } from '../../shared/retention.ts';
 import { completeOldRecords } from '../../shared/reprise.ts';
 
 // Génère les notifications automatiques : rappels RDV, prescriptions à
@@ -18,13 +20,15 @@ const patientName = (p) =>
 export default async function (req) {
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
+    const user = await signedInUser(base44);
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
     if (user.role !== 'admin') {
       return Response.json({ error: 'Forbidden: Admin access required' }, { status: 403 });
     }
 
     const db = base44.asServiceRole.entities;
+    // En premier : une panne des rappels ne doit pas laisser un accès ouvert.
+    await closeExpired(db).catch((e) => console.error('Accès expirés non fermés :', e?.message));
     // Un échec ici ne doit pas priver le cabinet de ses rappels.
     const completed = await completeOldRecords(db).catch((e) => {
       console.error('Anciens enregistrements non complétés :', e?.message);
@@ -157,6 +161,7 @@ export default async function (req) {
       console.error('Rappels aux patients interrompus :', e?.message);
       return null;
     });
+    await warnOldRecords(db).catch((e) => console.error('Fins de conservation non vérifiées :', e?.message));
     // Après tout le reste : un agenda qui ne répond pas fait attendre dix secondes.
     const agendas = await readDueLinks(db).catch((e) => {
       console.error('Agendas externes non lus :', e?.message);

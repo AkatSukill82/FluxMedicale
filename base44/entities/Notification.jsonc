@@ -116,69 +116,105 @@
   ],
   "rls": {
     "create": {
-      "$or": [
+      "$and": [
         {
           "user_condition": {
-            "role": "admin"
+            "data.acces_dossiers": "ouvert"
           }
         },
         {
-          "user_condition": {
-            "role": "editor"
-          }
-        },
-        {
-          "$and": [
+          "$or": [
             {
               "user_condition": {
-                "role": "user"
+                "role": "admin"
               }
             },
             {
               "user_condition": {
-                "data.cabinet_membre": "oui"
+                "role": "editor"
               }
+            },
+            {
+              "$and": [
+                {
+                  "user_condition": {
+                    "role": "user"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "data.cabinet_membre": "oui"
+                  }
+                }
+              ]
             }
           ]
         }
       ]
     },
     "read": {
-      "$or": [
+      "$and": [
         {
-          "created_by_id": "{{user.id}}"
+          "user_condition": {
+            "data.acces_dossiers": "ouvert"
+          }
         },
         {
-          "created_by": "{{user.email}}"
-        },
-        {
-          "data.recipient_email": "{{user.email}}"
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "created_by": "{{user.email}}"
+            },
+            {
+              "data.recipient_email": "{{user.email}}"
+            }
+          ]
         }
       ]
     },
     "update": {
-      "$or": [
+      "$and": [
         {
-          "created_by_id": "{{user.id}}"
+          "user_condition": {
+            "data.acces_dossiers": "ouvert"
+          }
         },
         {
-          "created_by": "{{user.email}}"
-        },
-        {
-          "data.recipient_email": "{{user.email}}"
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "created_by": "{{user.email}}"
+            },
+            {
+              "data.recipient_email": "{{user.email}}"
+            }
+          ]
         }
       ]
     },
     "delete": {
-      "$or": [
+      "$and": [
         {
-          "created_by_id": "{{user.id}}"
+          "user_condition": {
+            "data.acces_dossiers": "ouvert"
+          }
         },
         {
-          "created_by": "{{user.email}}"
-        },
-        {
-          "data.recipient_email": "{{user.email}}"
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "created_by": "{{user.email}}"
+            },
+            {
+              "data.recipient_email": "{{user.email}}"
+            }
+          ]
         }
       ]
     }

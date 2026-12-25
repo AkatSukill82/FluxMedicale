@@ -1,5 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
-import { serverError, sessionUser } from '../../shared/auth.ts';
+import { serverError, signedInUser } from '../../shared/auth.ts';
 import { readBody } from '../../shared/input.ts';
 import { notifyAdmins } from '../../shared/notify.ts';
 
@@ -59,7 +59,7 @@ const again = (db: Row, row: Row, times = 1) => {
 export default async function (req: Request): Promise<Response> {
   try {
     const base44 = createClientFromRequest(req);
-    if (!await sessionUser(base44)) return Response.json({ error: 'Non autorisé' }, { status: 401 });
+    if (!await signedInUser(base44)) return Response.json({ error: 'Non autorisé' }, { status: 401 });
     const body = await readBody(req, 20_000);
     const fault: Row = Object.fromEntries(Object.entries(FIELDS)
       .filter(([name, pattern]) => typeof body?.[name] === 'string' && pattern.test(body[name]))

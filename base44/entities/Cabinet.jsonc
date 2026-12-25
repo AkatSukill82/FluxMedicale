@@ -95,6 +95,25 @@
       "type": "boolean",
       "default": true
     },
+    "medecins_connus": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Identifiants des derniers médecins du cabinet. S'il n'en a plus, eux seuls rouvrent ses dossiers",
+      "rls": {
+        "read": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        },
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
+    },
     "rattachement": {
       "type": "integer",
       "description": "Version du dernier rattachement terminé des anciennes fiches. Écrit par le serveur",

@@ -94,18 +94,49 @@
   ],
   "rls": {
     "create": {
-      "$or": [
+      "$and": [
         {
           "user_condition": {
-            "role": "admin"
+            "data.acces_dossiers": "ouvert"
           }
         },
         {
-          "$and": [
+          "$or": [
             {
               "user_condition": {
-                "role": "editor"
+                "role": "admin"
               }
+            },
+            {
+              "$and": [
+                {
+                  "user_condition": {
+                    "role": "editor"
+                  }
+                },
+                {
+                  "data.uploaded_by": "{{user.email}}"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "read": {
+      "$and": [
+        {
+          "user_condition": {
+            "data.acces_dossiers": "ouvert"
+          }
+        },
+        {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "created_by": "{{user.email}}"
             },
             {
               "data.uploaded_by": "{{user.email}}"
@@ -114,29 +145,25 @@
         }
       ]
     },
-    "read": {
-      "$or": [
-        {
-          "created_by_id": "{{user.id}}"
-        },
-        {
-          "created_by": "{{user.email}}"
-        },
-        {
-          "data.uploaded_by": "{{user.email}}"
-        }
-      ]
-    },
     "update": {
-      "$or": [
+      "$and": [
         {
-          "created_by_id": "{{user.id}}"
+          "user_condition": {
+            "data.acces_dossiers": "ouvert"
+          }
         },
         {
-          "created_by": "{{user.email}}"
-        },
-        {
-          "data.uploaded_by": "{{user.email}}"
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "created_by": "{{user.email}}"
+            },
+            {
+              "data.uploaded_by": "{{user.email}}"
+            }
+          ]
         }
       ]
     },

@@ -48,7 +48,8 @@ export async function startServer({ dist, data, port = 0, enforceRules = true, l
     events.push(parts);
     log(parts.map((part) => (typeof part === 'string' ? part : JSON.stringify(part))).join(' '));
   };
-  const database = createDatabase({ data, enforceRules, onEvent: record });
+  // Personne n'a encore d'accès ouvert, comme le jour de la mise en ligne : l'écran doit le demander.
+  const database = createDatabase({ data, enforceRules, onEvent: record, access: undefined });
   const people = database.tables.User;
   const lost = [...(faults.lost || [])];
   let failOnce = faults.failOnce;
@@ -74,7 +75,7 @@ export async function startServer({ dist, data, port = 0, enforceRules = true, l
   async function entities(method, name, rest, url, body, user) {
     if (name === 'User' && rest === 'me') {
       if (!user) throw new ApiError(401, 'Unauthorized');
-      return method === 'PUT' ? database.entity('User', null, true).update(user.id, body) : structuredClone(user);
+      return method === 'PUT' ? database.updateSelf(user, body) : structuredClone(user);
     }
     const entity = database.entity(name, user);
     if (method === 'GET') {

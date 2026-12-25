@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { sharePracticeRecords } from '../../src/lib/practice.js';
-import { call, setUp } from '../support/server.js';
+import { agreeToAll, call, setUp } from '../support/server.js';
 
 // Départs, refus, retours et sauvegardes restaurées : personne ne garde un accès de trop, personne n'en perd un.
 
@@ -37,6 +37,7 @@ function world(data = {}) {
     async members(cabinet_id, people) {
       const r = await as(admin, { action: 'set_members', cabinet_id, user_ids: people.map((u) => u.id), patients_informed: true });
       assert.equal(r.status, 200, JSON.stringify(r.data));
+      await agreeToAll(s);
     },
     async attach(cabinet_id) { for (let next = 0; next !== null;) { const r = await as(admin, { action: 'attach', cabinet_id, next }); assert.equal(r.status, 200); next = r.data.next; } },
     async compose(cabinet_id, people) { await w.members(cabinet_id, people); if (people.length) await w.attach(cabinet_id); },

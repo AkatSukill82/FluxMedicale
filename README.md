@@ -50,6 +50,19 @@ La fonction `agendaLinks` lit un agenda externe par son lien .ics, à l'ouvertur
 
 Le secrétariat ne lit ni n'écrit aucune facture directement : la fonction `secretariat` le fait au nom d'un médecin qui l'autorise, et vérifie chaque prix. Elle crée et corrige aussi la partie administrative des dossiers partagés. Voir `docs/certificat-secretariat.md`.
 
+## Accès aux dossiers
+
+La fonction `mfa` ouvre l'accès d'un compte, après le code de vérification s'il en a un, et le ferme au départ ou après 12 heures. Chaque entité l'exige en tête de ses règles (`acces_dossiers: ouvert`) et chaque fonction serveur par `sessionUser`. Une nouvelle entité sans cette condition fait échouer `npm test`. Juste après une publication, une page restée ouverte doit être rechargée.
+
+## Fin de conservation d'un dossier
+
+La fonction `retention` calcule le dernier contact, liste les dossiers de plus de 30 ans et les efface sur décision d'un médecin. Base44 ne permet pas d'aller jusqu'au bout depuis l'app. L'éditeur doit ensuite, dans Base44 :
+
+1. effacer les fichiers dont l'adresse figure dans `FileToErase`, puis ces lignes ;
+2. vider la corbeille (« Recently deleted »), où restent les fiches effacées.
+
+Une nouvelle entité liée à un patient s'ajoute dans `base44/shared/retention.ts` ; `npm test` échoue sinon.
+
 ## Équipe d'agents
 
 Dans Claude Code, `/equipe <demande>` réunit les agents de `.claude/agents` : `medecin` compte les clics, `dpo` et `rssi` contrôlent la vie privée et la sécurité, `developpeur` corrige, `qualite` vérifie. Le CEO reçoit une liste de décisions : aucun agent ne décide à sa place. L'agent `dpo` prépare le travail, il ne remplace pas le délégué à la protection des données à désigner.

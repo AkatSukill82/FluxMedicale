@@ -1,0 +1,59 @@
+{
+  "name": "PatientErasure",
+  "type": "object",
+  "description": "Effacement commencé d'un dossier en fin de conservation. Permet de le finir après une coupure ; disparaît avec lui. Écrit et lu par le serveur seul.",
+  "properties": {
+    "patient_id": {
+      "type": "string"
+    },
+    "medecin_id": {
+      "type": "string",
+      "description": "Médecin qui l'a décidé"
+    },
+    "dernier_contact": {
+      "type": "string",
+      "format": "date",
+      "description": "Calculé avant d'effacer : ensuite, les fiches ne le disent plus"
+    },
+    "etape": {
+      "type": "number",
+      "description": "Première liste pas encore vidée"
+    },
+    "fiches": {
+      "type": "number",
+      "description": "Fiches déjà effacées"
+    },
+    "fichiers": {
+      "type": "number",
+      "description": "Fichiers qui restent dans le stockage de Base44"
+    }
+  },
+  "required": [
+    "patient_id",
+    "medecin_id",
+    "dernier_contact",
+    "etape"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "systeme"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "systeme"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "systeme"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "systeme"
+      }
+    }
+  }
+}

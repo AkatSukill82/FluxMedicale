@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { OFFICE_ENTITIES, PATIENT_ENTITIES, sharePracticeRecords, TEAM_ENTITIES } from '../../src/lib/practice.js';
 import { allows } from '../support/rules.js';
-import { call, refused, setUp, stopClock, stubNetwork } from '../support/server.js';
+import { agreeToAll, call, refused, setUp, stopClock, stubNetwork } from '../support/server.js';
 
 /** Ce qui est encodé dans un cabinet ne se lit et ne se change que dans ce cabinet, administrateur compris. */
-const person = (id, role, fields) => ({ id, email: `${id}@test.be`, full_name: id, role, ...fields });
+const person = (id, role, fields) => ({ id, email: `${id}@test.be`, full_name: id, role, acces_dossiers: 'ouvert', ...fields });
 const OAK = { cabinet_id: 'oak', cabinet_membre: 'oui' };
 const ELM = { cabinet_id: 'elm', cabinet_membre: 'oui' };
 const anne = person('anne', 'editor', OAK);
@@ -138,8 +138,12 @@ test('entrer dans un cabinet ne passe pas inaperçu', async () => {
   const join = { action: 'set_members', cabinet_id: 'oak', user_ids: ['anne', 'ben', 'desk', 'boss', 'owner'], patients_informed: true };
   assert.equal((await call('cabinet', { ...join, patients_informed: false })).status, 400);
   assert.equal((await call('cabinet', join)).status, 200);
-  assert.deepEqual(tables.Notification.map((n) => n.recipient_email).sort(), [anne, ben, boss, desk].map((p) => p.email).sort());
-  assert.match(tables.Notification[0].message, /^Arrivée : owner\./);
+  assert.deepEqual(tables.Notification.map((n) => n.recipient_email).sort(), [anne, ben, boss].map((p) => p.email).sort(), 'les médecins sont interrogés');
+  tables.Notification.length = 0;
+  await agreeToAll({ tables, signIn });
+  assert.equal(tables.User.find(({ id }) => id === 'owner').cabinet_membre, 'oui');
+  assert.ok(tables.Notification.some((n) => n.recipient_email === desk.email && /^Arrivée : owner\./.test(n.message)));
+  signIn(owner);
   assert.ok(tables.AuditLog.some(({ action, details }) => action === 'CABINET_MEMBERS_SET' && details.includes(owner.email)));
   signIn(elmBoss);
   assert.equal((await call('cabinet', { ...join, user_ids: ['anne', 'elmBoss'] })).status, 400, 'déjà dans un autre cabinet');
@@ -238,6 +242,7 @@ test('le rattachement ne se laisse pas déclarer fini, et reprend à zéro si l�
   tables.Cabinet[0].rattachement_suivi = { ...tables.Cabinet[0].rattachement_suivi, etape: 150 };
   signIn(owner);
   assert.equal((await call('cabinet', { action: 'set_members', cabinet_id: 'oak', user_ids: ['anne', 'ben', 'desk', 'solo'], patients_informed: true })).status, 200);
+  await agreeToAll({ tables, signIn });
   for (let next = 0; next !== null;) ({ next } = (await call('cabinet', { action: 'attach', cabinet_id: 'oak' })).data);
   const seen = async (name) => (await database.entity(name, ben).list()).map(({ id }) => id).sort();
   assert.deepEqual([await seen('Patient'), await seen('Allergy')], [['his', 'old'], ['a', 'b']]);

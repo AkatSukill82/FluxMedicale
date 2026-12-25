@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { secrets } from 'base44:runtime';
-import { serverError, sessionUser } from '../../shared/auth.ts';
+import { closeOtherSessions, closeSession, openSession, resumeSession } from '../../shared/access.ts';
+import { serverError, signedInUser } from '../../shared/auth.ts';
 import { practiceStamp } from '../../shared/practice.ts';
 import { asText, readBody } from '../../shared/input.ts';
 
@@ -20,6 +21,9 @@ import { asText, readBody } from '../../shared/input.ts';
  * stockage, et ne quitte le serveur qu'une seule fois, au moment de
  * l'enrôlement, pour permettre l'affichage du QR code (généré localement dans
  * le navigateur, sans service externe).
+ *
+ * Un code juste ouvre aussi l'accès aux dossiers (`shared/access.ts`) : les règles des entités l'exigent, un
+ * mot de passe seul ne lit donc rien. `open` et `close` l'ouvrent et le ferment à la connexion et au départ.
  *
  * Variable d'environnement requise :
  *   MFA_ENCRYPTION_KEY   32 octets en hexadécimal (64 caractères)
@@ -329,18 +333,46 @@ async function activeDeviceFor(base44: any, email: string) {
 export default async function (req: Request): Promise<Response> {
   try {
     const base44 = createClientFromRequest(req);
-    const user = await sessionUser(base44);
+    const user = await signedInUser(base44);
     if (!user) {
       return Response.json({ error: 'Non autorisé' }, { status: 401 });
     }
 
-    const { action, code, current_code, device_name } = await readBody(req, 10_000);
+    const { action, code, current_code, device_name, jeton, appareil, fresh } = await readBody(req, 10_000);
+    const db = base44.asServiceRole.entities;
+    const start = () => openSession(db, user, appareil, req.headers.get('user-agent') || '');
 
     // Un utilisateur n'agit que sur son propre facteur : l'e-mail vient de la
     // session, jamais de la charge utile.
     const email = user.email;
 
     switch (action) {
+      /**
+       * Ouvre l'accès aux dossiers à ce navigateur. Une séance encore valable reprend sans code. Sinon, un
+       * code est exigé dès que le compte en a un ; il peut être donné ici ou par `verify`.
+       * `fresh` : la personne vient de se connecter, la séance laissée dans ce navigateur se ferme.
+       */
+      case 'open': {
+        const device = await activeDeviceFor(base44, email);
+        // L'écran s'y fie pour savoir qu'un code a été activé sur un autre appareil.
+        if (Boolean(user.mfa_enabled) !== Boolean(device)) await reflectOnUser(base44, user.id, Boolean(device));
+        if (fresh === true) await closeSession(db, user, jeton, appareil);
+        const current = await resumeSession(db, user, jeton);
+        if (current) return Response.json({ open: true, enrolled: Boolean(device), seance: current });
+        if (device) {
+          if (!code) return Response.json({ open: false, enrolled: true });
+          const rejected = await rejectUnlessProven(base44, device, code);
+          if (rejected) return rejected;
+        }
+        return Response.json({ open: true, enrolled: Boolean(device), seance: await start() });
+      }
+
+      /** Déconnexion ou inactivité : ferme la séance de ce navigateur, pas celle d'un autre appareil. */
+      case 'close': {
+        await closeSession(db, user, jeton, appareil);
+        return Response.json({ closed: true });
+      }
+
       /**
        * Démarre l'enrôlement. Le secret en clair n'est renvoyé qu'ici, pour
        * l'affichage du QR code, et n'est plus jamais réémis ensuite.
@@ -421,14 +453,16 @@ export default async function (req: Request): Promise<Response> {
           backup_code_hashes: hashes,
         });
 
-        // L'ancien appareil ne doit plus ouvrir de session.
+        // L'ancien appareil ne doit plus ouvrir de session, et les autres navigateurs doivent donner le code.
         await revokeActiveDevices(base44, email, device.id);
+        await closeOtherSessions(db, user, jeton);
+        const seance = await resumeSession(db, user, jeton) || await start();
         await reflectOnUser(base44, user.id, true);
         await journal(base44, email, 'MFA_ENROLL');
 
         // Les codes en clair ne sont renvoyés qu'ici : seuls leurs hachages
         // sont conservés.
-        return Response.json({ valid: true, backup_codes: codes });
+        return Response.json({ valid: true, backup_codes: codes, seance });
       }
 
       /** Vérifie un code TOTP. Rejeu bloqué, verrouillage appliqué côté serveur. */
@@ -474,7 +508,7 @@ export default async function (req: Request): Promise<Response> {
         });
         await journal(base44, email, 'MFA_VERIFY_SUCCESS');
 
-        return Response.json({ valid: true });
+        return Response.json({ valid: true, seance: await start() });
       }
 
       /** Vérifie un code de secours. Usage unique, invalidé immédiatement. */
@@ -511,7 +545,7 @@ export default async function (req: Request): Promise<Response> {
 
         await journal(base44, email, 'MFA_BACKUP_CODE_USED');
         const remaining = entries.filter((e: any) => !e.used).length;
-        return Response.json({ valid: true, remaining_backup_codes: remaining });
+        return Response.json({ valid: true, remaining_backup_codes: remaining, seance: await start() });
       }
 
       /** Désactive la double authentification. Exige un code valide. */

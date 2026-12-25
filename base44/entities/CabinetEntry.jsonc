@@ -1,0 +1,69 @@
+{
+  "name": "CabinetEntry",
+  "type": "object",
+  "description": "Entrée dans un cabinet, ou rôle plus étendu, qui attend un accord. Effacée une fois la réponse donnée : le journal garde la trace. Écrite et lue par le serveur seul.",
+  "properties": {
+    "cabinet_id": {
+      "type": "string"
+    },
+    "user_id": {
+      "type": "string"
+    },
+    "sorte": {
+      "type": "string",
+      "enum": [
+        "entree",
+        "role"
+      ]
+    },
+    "role": {
+      "type": "string",
+      "description": "Rôle montré à la personne qui répond. S'il change entre-temps, elle doit répondre à nouveau."
+    },
+    "attend": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "cabinet",
+          "personne"
+        ]
+      },
+      "description": "Accords qui manquent : un médecin du cabinet, et le médecin qui y apporte ses propres dossiers"
+    },
+    "demande_par": {
+      "type": "string",
+      "description": "Identifiant de l'administrateur"
+    }
+  },
+  "required": [
+    "cabinet_id",
+    "user_id",
+    "sorte",
+    "role",
+    "attend",
+    "demande_par"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "systeme"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "systeme"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "systeme"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "systeme"
+      }
+    }
+  }
+}

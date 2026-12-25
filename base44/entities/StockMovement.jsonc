@@ -67,6 +67,11 @@
     "create": {
       "$and": [
         {
+          "user_condition": {
+            "data.acces_dossiers": "ouvert"
+          }
+        },
+        {
           "$or": [
             {
               "user_condition": {
@@ -107,22 +112,31 @@
       ]
     },
     "read": {
-      "$or": [
+      "$and": [
         {
-          "created_by_id": "{{user.id}}"
+          "user_condition": {
+            "data.acces_dossiers": "ouvert"
+          }
         },
         {
-          "created_by": "{{user.email}}"
-        },
-        {
-          "$and": [
+          "$or": [
             {
-              "user_condition": {
-                "data.cabinet_membre": "oui"
-              }
+              "created_by_id": "{{user.id}}"
             },
             {
-              "data.cabinet_id": "{{user.data.cabinet_id}}"
+              "created_by": "{{user.email}}"
+            },
+            {
+              "$and": [
+                {
+                  "user_condition": {
+                    "data.cabinet_membre": "oui"
+                  }
+                },
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                }
+              ]
             }
           ]
         }

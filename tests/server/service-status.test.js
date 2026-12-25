@@ -111,7 +111,7 @@ test('des rappels arrêtés préviennent l’administrateur une seule fois par a
   assert.equal(await isLate(), false);
   clock.setTime(start + 2 * HOUR);
   assert.equal((await call('notificationScheduler', {})).status, 200);
-  assert.equal(tables.AutomationRun.length, 1);
+  assert.equal(tables.AutomationRun.filter(({ name }) => name === 'notificationScheduler').length, 1);
   clock.setTime(start + 4.9 * HOUR);
   assert.deepEqual([await isLate(), alerts()], [false, 0]);
   clock.setTime(start + 5.1 * HOUR);
