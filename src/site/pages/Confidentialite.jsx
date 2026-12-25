@@ -20,16 +20,16 @@ const aCompleter = (value) => value || <span className="text-yellow-700">à comp
 export default function Confidentialite() {
   return (
     <>
-      <TitrePage intro="Cette page parle du site public. Les dossiers encodés dans l'application sont sous la responsabilité de chaque médecin.">
+      <TitrePage isText intro="Cette page parle du site public. Les dossiers encodés dans l'application sont sous la responsabilité de chaque médecin.">
         Confidentialité et cookies
       </TitrePage>
-      <Cadre className="space-y-12 pb-24 text-lg leading-relaxed">
-        <section className="max-w-3xl">
+      <Cadre isText className="space-y-12 pb-24 text-lg leading-relaxed">
+        <section>
           <Titre>Qui est responsable</Titre>
           <p className="mt-4">Responsable du traitement : {aCompleter(EDITEUR.denomination)}.</p>
           <p className="mt-2">Contact pour vos données : {aCompleter(EDITEUR.dpo || EDITEUR.email)}.</p>
         </section>
-        <section className="max-w-3xl">
+        <section>
           <Titre>Ce que ce site enregistre</Titre>
           <p className="mt-4">
             Le site n&apos;a ni formulaire, ni compte à créer, ni mesure d&apos;audience. Le questionnaire que le patient
@@ -46,7 +46,7 @@ export default function Confidentialite() {
         </section>
         <section>
           <Titre>Cookies et stockage dans votre navigateur</Titre>
-          <p className="mt-4 max-w-3xl">
+          <p className="mt-4">
             Il n&apos;y a ni publicité, ni réseau social, et nous ne suivons personne. Base44, qui héberge le site, peut
             déposer deux cookies qui notent d&apos;où vient le visiteur (base44_referrer_id et base44_referrer_origin) :
             FluxMed ne les lit pas et les efface dès l&apos;ouverture. Un visiteur du site ne laisse que la deuxième
@@ -67,7 +67,7 @@ export default function Confidentialite() {
             </table>
           </div>
         </section>
-        <section className="max-w-3xl">
+        <section>
           <Titre>Vos droits</Titre>
           <p className="mt-4">
             Vous pouvez demander à voir vos données, à les corriger, à les effacer, à en limiter l&apos;usage ou à vous y

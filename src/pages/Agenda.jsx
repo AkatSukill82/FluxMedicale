@@ -248,7 +248,7 @@ export default function Agenda() {
   };
 
   return (
-    <div className="flex h-full flex-col gap-3 overflow-hidden px-4 pb-3 pt-2 lg:px-6">
+    <div data-full className="flex h-full flex-col gap-3 overflow-hidden px-4 pb-3 pt-2 lg:px-6">
       <OfflineBanner />
       <AppointmentNotifications />
 
@@ -257,12 +257,14 @@ export default function Agenda() {
         <div className="mr-auto flex items-center gap-1">
           <Button variant="ghost" size="icon" className="-ml-2" onClick={() => avancer(-1)} aria-label={vue === 'jour' ? 'Jour précédent' : 'Semaine précédente'}><ChevronLeft /></Button>
           <p className="text-xl font-semibold first-letter:uppercase sm:text-2xl" aria-live="polite">
-            {isPhone ? format(currentDate, 'MMMM yyyy', { locale: dateLocale }) : libellePeriode(jours)}
+            {isPhone ? format(currentDate, 'MMM yyyy', { locale: dateLocale }) : libellePeriode(jours)}
           </p>
           <Button variant="ghost" size="icon" onClick={() => avancer(1)} aria-label={vue === 'jour' ? 'Jour suivant' : 'Semaine suivante'}><ChevronRight /></Button>
           {!jours.some(isToday) && <Button variant="outline" size="sm" onClick={() => setCurrentDate(new Date())}>Aujourd&apos;hui</Button>}
         </div>
 
+        {/* Petite tablette : ces choix passent ensemble sur la ligne suivante. */}
+        {(!isPhone || praticiens.length > 1) && <div className="flex items-center gap-2 max-lg:order-last md:max-lg:basis-full">
         {!isPhone && (
           <div role="group" aria-label="Affichage" className="flex rounded-full bg-secondary p-1">
             {[['jour', 'Jour'], ['semaine', 'Semaine']].map(([id, label]) => (
@@ -275,13 +277,14 @@ export default function Agenda() {
         )}
         {praticiens.length > 1 && (
           <Select value={filterPraticien} onValueChange={setFilterPraticien}>
-            <SelectTrigger className="w-auto max-w-[14rem] rounded-full max-lg:order-last" aria-label="Agenda de"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="w-auto max-w-[14rem] rounded-full" aria-label="Agenda de"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Tout le cabinet</SelectItem>
               {praticiens.map(({ email, full_name }) => <SelectItem key={email} value={email}>{full_name || email}</SelectItem>)}
             </SelectContent>
           </Select>
         )}
+        </div>}
         <Button onClick={() => setFormulaire({ creneau: { date: vue === 'jour' ? cleJour : null, time: null } })} aria-label="Nouveau rendez-vous">
           <Plus /> <span className="lg:hidden">RDV</span><span className="max-lg:hidden">Rendez-vous</span>
         </Button>

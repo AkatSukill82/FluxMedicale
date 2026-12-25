@@ -19,6 +19,7 @@ import { createPageUrl } from '@/utils';
 import { useEIDReader } from '../components/eid/useEIDReader';
 import { usePermissions, PERMISSIONS } from '../components/auth/RBACGuard';
 import { useOfflinePatients, useOfflinePatient } from '../components/offline/useOfflineData';
+import Page from '../components/Page';
 import PageHeader from '../components/PageHeader';
 import { ToolPage } from '../components/TaskList';
 import PageLoader from '../components/PageLoader';
@@ -68,6 +69,8 @@ const ImportPanel = lazyPage(() => import('../components/import/ImportPanel'));
 const LIST_STEP = 100;
 const SEARCH_LIMIT = 1000;
 const ALLERGY_LIMIT = 2000;
+/** Même place réservée des deux côtés, avec ou sans barre de défilement. */
+const EVEN_GUTTER = 'md:[scrollbar-gutter:stable_both-edges]';
 
 /** Nom officiel, à défaut le premier nom enregistré. */
 const getName = (patient) => patient?.name?.find(n => n.use === 'official') || patient?.name?.[0] || {};
@@ -337,7 +340,7 @@ export default function Patients() {
 
   if (!patientId) {
     return (
-      <div className="max-w-[110rem] space-y-5 px-4 pb-6 pt-2 lg:px-6">
+      <Page width="wide" className="space-y-5">
         <OfflineBanner />
         <PageHeader
           title={showRecalls ? 'Patients à rappeler' : t('patient.allPatients')}
@@ -472,7 +475,7 @@ export default function Patients() {
           isOpen={showNewPatientDialog}
           onClose={() => setShowNewPatientDialog(false)}
         />
-      </div>
+      </Page>
     );
   }
 
@@ -584,8 +587,9 @@ export default function Patients() {
   ].filter(Boolean).join(', ');
 
   return (
-    <div key="dossier" className="flex flex-col duration-200 animate-in fade-in md:h-full">
-      <header className="shrink-0 space-y-4 px-4 pb-3 pt-2 lg:px-6">
+    <div key="dossier" data-full className="flex flex-col duration-200 animate-in fade-in md:h-full">
+      {/* L'en-tête et le dossier réservent la même place à la barre de défilement : leurs bords restent alignés. */}
+      <header className={cn('shrink-0 md:overflow-hidden', EVEN_GUTTER)}><Page width="wide" className="space-y-4 pb-3">
         {/* La flèche, le nom et les boutons partagent la même ligne, centrés sur le même axe. */}
         <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 lg:grid-cols-[auto_minmax(0,1fr)_auto]">
           <Button variant="ghost" size="icon" asChild className="-ml-2 text-muted-foreground">
@@ -670,9 +674,9 @@ export default function Patients() {
             </DropdownMenuContent>
           </DropdownMenu>
         </nav>}
-      </header>
+      </Page></header>
 
-      <div className="min-w-0 flex-1 px-4 pb-6 pt-2 md:min-h-0 md:overflow-y-auto lg:px-6">
+      <div className={cn('min-w-0 flex-1 md:min-h-0 md:overflow-y-auto', EVEN_GUTTER)}><Page width="wide">
         {/* Tout l'état d'un dossier disparaît avec lui : une consultation ouverte ne doit
             jamais se retrouver sous le nom du patient suivant. */}
         <React.Fragment key={patient.id}>
@@ -681,7 +685,7 @@ export default function Patients() {
             <ConsultationWorkflow isOpen patient={patient} resume={consultation.resume} onClose={() => setConsultation(null)} />
           )}
         </React.Fragment>
-      </div>
+      </Page></div>
 
       {/* Modals */}
       {showQuickBilling && (

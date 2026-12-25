@@ -21,6 +21,7 @@ import { identityOf, isNumberLocked, saveInami } from '../components/profile/ide
 import IdentityFields from '../components/profile/IdentityFields';
 import LiaisonMedecinSecretaireTab from '../components/profile/LiaisonMedecinSecretaireTab';
 import AutoReadSetup from '../components/eid/AutoReadSetup';
+import Page from '../components/Page';
 import PageHeader from '../components/PageHeader';
 import AccessibilitySettings from '../components/settings/AccessibilitySettings';
 import MyMeasuresSettings from '../components/measures/MyMeasuresSettings';
@@ -362,7 +363,7 @@ export default function ProfilMedecinPage() {
   }
 
   return (
-    <div className="max-w-4xl space-y-5 px-4 pb-6 pt-2 lg:px-6">
+    <Page width="narrow" className="space-y-5">
       <PageHeader title={t('nav.settings')} />
 
       <Tabs value={tabs.some(([value]) => value === tab) ? tab : tabs[0][0]} onValueChange={setTab} className="w-full">
@@ -618,6 +619,6 @@ export default function ProfilMedecinPage() {
           </Button>
         </div>
       )}
-    </div>
+    </Page>
   );
 }

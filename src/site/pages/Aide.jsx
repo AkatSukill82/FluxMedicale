@@ -24,9 +24,9 @@ const QUESTIONS = [
 export default function Aide() {
   return (
     <>
-      <TitrePage>Questions fréquentes</TitrePage>
-      <Cadre className="pb-24">
-        <div className="max-w-3xl border-t-2 border-border">
+      <TitrePage isText>Questions fréquentes</TitrePage>
+      <Cadre isText className="pb-24">
+        <div className="border-t-2 border-border">
           {QUESTIONS.map(([question, reponse]) => (
             <details key={question} className="group border-b border-border">
               <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-4 py-4 text-xl font-extrabold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">

@@ -39,15 +39,15 @@ export function Tablette({ src, telephone, alt, className, priority = false }) {
   );
 }
 
-/** Largeur commune à toutes les sections. */
-export const Cadre = ({ className, children }) => (
-  <div className={cn('mx-auto w-full max-w-6xl px-5 sm:px-8', className)}>{children}</div>
+/** Largeur commune à toutes les sections. `isText` : page qui se lit, en une colonne au milieu. */
+export const Cadre = ({ isText = false, className, children }) => (
+  <div className={cn('mx-auto w-full px-5 sm:px-8', isText ? 'max-w-[52rem]' : 'max-w-6xl', className)}>{children}</div>
 );
 
 /** En-tête d'une page intérieure. */
-export function TitrePage({ children, intro }) {
+export function TitrePage({ children, intro, isText }) {
   return (
-    <Cadre className="pb-10 pt-12 sm:pb-14 sm:pt-20">
+    <Cadre isText={isText} className="pb-10 pt-12 sm:pb-14 sm:pt-20">
       <h1 className="max-w-[18ch] text-[clamp(2.25rem,5vw,3.75rem)] font-black leading-[1.05] tracking-[-0.025em]">{children}</h1>
       {intro && <p className="mt-5 max-w-[62ch] text-lg leading-relaxed text-muted-foreground sm:text-xl">{intro}</p>}
     </Cadre>

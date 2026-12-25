@@ -24,6 +24,10 @@ Aucun essai ne touche à l'application en ligne. À relancer avant chaque envoi.
 `npm run release -- "Titre" "nouveau: …" "corrige: …"` ajoute une version. Le numéro s'affiche en bas du menu et ouvre la page des nouveautés, où l'administrateur peut corriger chaque ligne.
 Sur un nouvel ordinateur, lancer une fois `git config core.hooksPath .githooks` : un envoi sur `main` sans nouvelle version est alors refusé.
 
+## Mise en page
+
+Chaque page commence par `src/components/Page.jsx`, qui la met au milieu : `narrow` pour les réglages, `normal` pour les listes, `wide` pour les grands tableaux. Une page qui remplit la hauteur porte `data-full`, comme l'agenda. `tests/e2e/layout.test.js` mesure le vide de chaque côté sur un grand écran.
+
 ## Langues
 
 L'interface est écrite en français. `src/i18n/nl.json` donne le néerlandais de chaque phrase, et `src/i18n/nl.modeles.json` celui des modèles de consultation. `npm run traductions` montre ce qui n'est pas encore traduit ; `npm test` échoue tant qu'il en manque. Un texte enregistré dans un dossier passe par `tr(…)`, sinon il reste en français. Le patient lit les questionnaires et les e-mails dans sa langue : `src/data/questionnaires.js`, `src/questionnaire/texts.js` et `src/data/patientEmails.js`.

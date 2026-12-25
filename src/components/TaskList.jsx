@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowLeft, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import Page from './Page';
 
 /** Ce qui attend une décision ; vide, un mot rassurant. */
 export function TaskList({ empty, children }) {
@@ -26,12 +27,12 @@ export function Task({ title, detail, badge, action, onAction, disabled }) {
 /** Écran secondaire d'une page : son titre et le retour. */
 export function ToolPage({ title, backLabel, onBack, children }) {
   return (
-    <div className="mx-auto max-w-6xl space-y-5 px-4 pb-6 pt-2 lg:px-8">
+    <Page className="space-y-5">
       <div className="flex items-center gap-2">
         <Button variant="ghost" size="icon" className="-ml-2" aria-label={backLabel} onClick={onBack}><ArrowLeft /></Button>
         <h1 className="text-2xl font-semibold">{title}</h1>
       </div>
       {children}
-    </div>
+    </Page>
   );
 }

@@ -4,6 +4,7 @@ import { format, isToday, isTomorrow, isYesterday } from 'date-fns';
 import { dateLocale } from '@/i18n/dateLocale';
 import { Check, ChevronDown, CircleHelp, CloudAlert, ExternalLink, Loader2, MessageSquarePlus, Minus, Unplug, X } from 'lucide-react';
 import { useOnlineStatus } from '@/components/OfflineIndicator';
+import Page from '@/components/Page';
 import PageHeader from '@/components/PageHeader';
 import { Task, TaskList } from '@/components/TaskList';
 import { isWindows, useAutoReadStatus } from '@/components/eid/eidHelper';
@@ -142,7 +143,7 @@ export default function Services() {
   const notConnected = SERVICES.filter(({ integration }) => integration && isSimulated(integration)).map(({ name }) => tr(name));
 
   return (
-    <div className="max-w-3xl space-y-7 px-4 pb-10 pt-2 lg:px-6">
+    <Page width="narrow" className="space-y-7 pb-10">
       <PageHeader title="État des services" />
 
       {notConnected.length > 0 && (
@@ -235,6 +236,6 @@ export default function Services() {
         </div>
         <Button onClick={() => openPanel('feedback')}><MessageSquarePlus /> Nous écrire</Button>
       </div>
-    </div>
+    </Page>
   );
 }

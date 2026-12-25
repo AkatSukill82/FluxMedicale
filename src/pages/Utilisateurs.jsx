@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import Page from '@/components/Page';
 import PageHeader from '@/components/PageHeader';
 import { isWaitingForPractice } from '@/lib/practice';
 import { Button } from "@/components/ui/button";
@@ -202,7 +203,7 @@ export default function Utilisateurs() {
   };
 
   return (
-    <div className="max-w-[110rem] space-y-6 px-4 pb-6 pt-2 lg:px-6">
+    <Page width="wide" className="space-y-6">
       <PageHeader title="Utilisateurs">
         <Button onClick={() => setShowInviteDialog(true)}><UserPlus /> Inviter un utilisateur</Button>
       </PageHeader>
@@ -526,6 +527,6 @@ export default function Utilisateurs() {
           <ExternalServicesPanel />
         </TabsContent>
       </Tabs>
-        </div>
+    </Page>
   );
 }

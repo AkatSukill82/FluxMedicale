@@ -25,6 +25,7 @@ import { getPatientFullName } from '@/components/prescriptions/prescriptionServi
 import RenewalReview from '@/components/prescriptions/RenewalReview';
 import { useCanPrescribe } from '@/components/prescriptions/useCanPrescribe';
 import { getAgreementDaysLeft, useMedicationTasks } from '@/components/prescriptions/useMedicationRequests';
+import Page from '../components/Page';
 import PageHeader from '../components/PageHeader';
 import ServiceNotice from '../components/services/ServiceNotice';
 import { Task, TaskList, ToolPage } from '../components/TaskList';
@@ -134,7 +135,7 @@ export default function PrescriptionsPage() {
   };
 
   return (
-    <div className="max-w-5xl space-y-6 px-4 pb-6 pt-2 lg:px-6">
+    <Page className="space-y-6">
       <PageHeader title="Ordonnances">
         {shared && (
           <div role="group" aria-label="Médecins affichés" className="flex rounded-full bg-secondary p-1">
@@ -220,6 +221,6 @@ export default function PrescriptionsPage() {
       )}
       {/* Démontée à la fermeture, pour ne jamais garder le patient ou les médicaments de l'ordonnance précédente */}
       {isCreating && <CreatePrescriptionModal isOpen onClose={() => setIsCreating(false)} />}
-    </div>
+    </Page>
   );
 }

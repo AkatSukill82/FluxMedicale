@@ -13,6 +13,7 @@ import { COLON } from '@/i18n/language';
 import { tr } from '@/i18n/translate';
 import { keepRecipients, keptRecipients } from '@/components/letters/recipients';
 import { useLetterList, useMyMacros, useSenders } from '@/components/letters/useLetters';
+import Page from '@/components/Page';
 import PageHeader from '@/components/PageHeader';
 import { vitalLines } from '@/components/measures/vitalLines';
 import { useOfflinePatients } from '@/components/offline/useOfflineData';
@@ -86,7 +87,7 @@ function LettersHome({ user, rights, open }) {
   );
 
   return (
-    <div className="max-w-5xl space-y-8 px-4 pb-8 pt-2 lg:px-6">
+    <Page className="space-y-8 pb-8">
       <PageHeader title="Lettres">
         <Button type="button" variant="outline" onClick={() => file.current.click()}>Ouvrir un fichier Word</Button>
         <input ref={file} type="file" accept=".docx" hidden onChange={importFile} />
@@ -137,7 +138,7 @@ function LettersHome({ user, rights, open }) {
           <p className="text-sm text-muted-foreground">Vous en ouvrez une copie : l&apos;original ne change pas.</p>
         </section>
       )}
-    </div>
+    </Page>
   );
 }
 

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Pencil } from 'lucide-react';
+import Page from '@/components/Page';
 import PageHeader from '@/components/PageHeader';
 import FeedbackInbox from '@/components/feedback/FeedbackInbox';
 import ContentsList from '@/components/releases/ContentsList';
@@ -32,7 +33,7 @@ export default function Nouveautes() {
   useEffect(markVersionSeen, []);
 
   return (
-    <div className="max-w-5xl space-y-6 px-4 pb-10 pt-2 lg:px-6">
+    <Page className="space-y-6 pb-10">
       <PageHeader title={`FluxMed, version ${APP_VERSION}`} className="min-h-11 items-center">
         {isAdmin && view !== 'retours' && (
           <Button variant={isEditing ? 'default' : 'outline'} aria-pressed={isEditing} onClick={() => setIsOpenForEdit(!isEditing)}>
@@ -50,6 +51,6 @@ export default function Nouveautes() {
         <TabsContent value="fonctions"><ContentsList groups={contentsWithEdits(CONTENTS, edits)} {...editing} /></TabsContent>
         {isAdmin && <TabsContent value="retours"><FeedbackInbox /></TabsContent>}
       </Tabs>
-    </div>
+    </Page>
   );
 }

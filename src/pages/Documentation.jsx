@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import Page from '@/components/Page';
 import PageHeader from '@/components/PageHeader';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -83,7 +84,7 @@ function Fold({ title, icon: Icon, children }) {
           <span className="min-w-0 flex-1">{title}</span>
           <ChevronDown className="h-5 w-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true" />
         </summary>
-        <div className="px-4 pb-4 pt-1">{children}</div>
+        <div className="max-w-[80ch] px-4 pb-4 pt-1">{children}</div>
       </details>
     </li>
   );
@@ -327,7 +328,7 @@ export default function DocumentationPage() {
   };
 
   return (
-    <div className="max-w-[110rem] space-y-5 px-4 pb-6 pt-2 lg:px-6">
+    <Page className="space-y-5">
       <PageHeader title="Documentation" />
       <Tabs defaultValue="main">
         <TabsList>
@@ -339,7 +340,7 @@ export default function DocumentationPage() {
         </TabsList>
 
         <TabsContent value="main">
-          <div className="max-w-3xl space-y-7">
+          <div className="space-y-7">
             <Section title="Comment faire">
               {HOW_TO.map(({ title, text }) => <Fold key={title} title={title}><p>{text}</p></Fold>)}
             </Section>
@@ -397,6 +398,6 @@ export default function DocumentationPage() {
           <ParcoursPatientPanel />
         </TabsContent>
       </Tabs>
-    </div>
+    </Page>
   );
 }

@@ -27,11 +27,11 @@ const Titre = ({ children }) => <h2 className="text-2xl font-black">{children}</
 export default function MentionsLegales() {
   return (
     <>
-      <TitrePage>Mentions légales</TitrePage>
-      <Cadre className="space-y-12 pb-24 text-lg leading-relaxed">
-        <section className="max-w-3xl"><Titre>Éditeur du site</Titre><Fiche lignes={IDENTITE} /></section>
-        <section className="max-w-3xl"><Titre>Hébergement</Titre><Fiche lignes={HEBERGEMENT} /></section>
-        <section className="max-w-3xl">
+      <TitrePage isText>Mentions légales</TitrePage>
+      <Cadre isText className="space-y-12 pb-24 text-lg leading-relaxed">
+        <section><Titre>Éditeur du site</Titre><Fiche lignes={IDENTITE} /></section>
+        <section><Titre>Hébergement</Titre><Fiche lignes={HEBERGEMENT} /></section>
+        <section>
           <Titre>État du produit</Titre>
           <p className="mt-4">
             FluxMed est en développement. Il n&apos;est pas enregistré auprès de la plateforme eHealth et n&apos;est
@@ -39,7 +39,7 @@ export default function MentionsLegales() {
             médical. Il ne doit pas servir à établir un diagnostic ni à choisir un traitement.
           </p>
         </section>
-        <section className="max-w-3xl">
+        <section>
           <Titre>Contenu du site</Titre>
           <p className="mt-4">
             Ce site s&apos;adresse aux professionnels de la santé et ne donne pas de conseil médical. En cas

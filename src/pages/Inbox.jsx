@@ -1,5 +1,6 @@
 import { base44 } from '@/api/base44Client';
 import React, { useState, useEffect } from 'react';
+import Page from '@/components/Page';
 import PageHeader from '@/components/PageHeader';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -213,7 +214,7 @@ export default function InboxPage() {
   const assignedCount = messages.filter(m => m.status === 'ASSIGNED').length;
 
   return (
-    <div className="max-w-[110rem] space-y-6 px-4 pb-6 pt-2 lg:px-6">
+    <Page width="wide" className="space-y-6">
       <PageHeader title="Messagerie" />
       <Tabs value={tab || (canSeeMedical ? 'main' : 'chat')} onValueChange={setTab}>
         <TabsList>
@@ -414,6 +415,6 @@ export default function InboxPage() {
           <InternalMessaging />
         </TabsContent>
       </Tabs>
-        </div>
+    </Page>
   );
 }

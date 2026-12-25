@@ -1,5 +1,6 @@
 import { base44 } from '@/api/base44Client';
 import React, { useState, useEffect } from 'react';
+import Page from '@/components/Page';
 import PageHeader from '@/components/PageHeader';
 import { Button } from "@/components/ui/button";
 import { AdaptiveTable } from '@/components/ui/adaptive-table';
@@ -116,7 +117,7 @@ export default function AuditPage() {
 
   return (
     <RBACGuard user={currentUser} permission={PERMISSIONS.VIEW_AUDIT}>
-      <div className="max-w-[110rem] space-y-6 px-4 pb-6 pt-2 lg:px-6">
+      <Page width="wide" className="space-y-6">
       <PageHeader title="Audit">
         <Button onClick={exportToCSV} disabled={filteredLogs.length === 0}><Download /> Exporter le journal</Button>
       </PageHeader>
@@ -322,7 +323,7 @@ export default function AuditPage() {
           <HealthPanel />
         </TabsContent>
       </Tabs>
-          </div>
+      </Page>
     </RBACGuard>
   );
 }

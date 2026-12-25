@@ -1,10 +1,11 @@
 import React from 'react';
+import Page from '../components/Page';
 import StockDashboard from '../components/stock/StockDashboard';
 
 export default function Stock() {
   return (
-    <div className="max-w-[110rem] px-4 pb-6 pt-2 lg:px-6">
+    <Page width="wide">
       <StockDashboard />
-    </div>
+    </Page>
   );
 }

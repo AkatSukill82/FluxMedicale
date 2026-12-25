@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
+import Page from '@/components/Page';
 import PageHeader from '@/components/PageHeader';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -115,7 +116,7 @@ export default function SecuritePage() {
 
   if (showEnrollment) {
     return (
-      <div className="max-w-4xl px-4 pb-6 pt-2 lg:px-6">
+      <Page width="narrow">
         <Button
           variant="ghost"
           onClick={() => setShowEnrollment(false)}
@@ -124,12 +125,12 @@ export default function SecuritePage() {
           ← Retour aux paramètres
         </Button>
         <TOTPEnrollment user={user} requiresCurrentCode={hasMFA} onComplete={handleEnrollmentComplete} />
-      </div>
+      </Page>
     );
   }
 
   return (
-    <div className="max-w-[110rem] space-y-6 px-4 pb-6 pt-2 lg:px-6">
+    <Page className="space-y-6">
       <PageHeader title="Sécurité" description="La double authentification protège votre compte, même si quelqu'un connaît votre mot de passe." />
 
       {statusError && (
@@ -402,6 +403,6 @@ export default function SecuritePage() {
           </form>
         </DialogContent>
       </Dialog>
-    </div>
+    </Page>
   );
 }

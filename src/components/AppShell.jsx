@@ -376,11 +376,12 @@ export default function AppShell({ children }) {
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="no-print flex h-[3.75rem] shrink-0 items-center gap-2 px-4 pt-1 lg:px-6">
+          {/* La recherche est au milieu, sur le même axe que les pages. */}
+          <header className="no-print flex h-[3.75rem] shrink-0 items-center gap-2 px-4 pt-1 md:grid md:grid-cols-[1fr_minmax(0,24rem)_1fr] lg:px-6">
             {/* L'accueil et la liste des patients ont déjà leur recherche. */}
-            {canSearch && !isActive('Dashboard') && !isPatientList && <PatientSearch className="w-full max-w-sm" />}
+            {canSearch && !isActive('Dashboard') && !isPatientList && <PatientSearch className="w-full max-w-sm md:col-start-2" />}
 
-            <div className="ml-auto flex items-center gap-1">
+            <div className="ml-auto flex items-center gap-1 md:col-start-3">
               {(!isOnline || pendingCount > 0) && (
                 <Button
                   variant={isOnline ? 'secondary' : 'destructive'}
@@ -415,7 +416,9 @@ export default function AppShell({ children }) {
             </div>
           </header>
 
-          <main ref={mainRef} className="min-h-0 flex-1 overflow-y-auto">
+          {/* La barre de défilement prend la même place des deux côtés : la page reste au milieu et ne bouge pas quand elle apparaît.
+              `data-full` : page qui remplit la hauteur et défile elle-même. */}
+          <main ref={mainRef} className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable_both-edges] has-[[data-full]]:[scrollbar-gutter:auto]">
             {children}
           </main>
 

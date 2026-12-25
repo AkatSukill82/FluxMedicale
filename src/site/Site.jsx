@@ -72,11 +72,12 @@ function Entete() {
             </NavLink>
           ))}
         </nav>
-        <OtherLanguage short className="min-w-11 font-bold" />
+        {/* Au téléphone, la langue est dans le menu. */}
+        <OtherLanguage short className="min-w-11 font-bold max-sm:hidden" />
         <SeConnecter className="px-5" />
         <button
           type="button"
-          className="grid h-12 w-12 place-items-center rounded-full hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
+          className="-mr-3 grid h-12 w-12 shrink-0 place-items-center rounded-full hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
           aria-expanded={open}
           aria-controls="menu-site"
           aria-label={open ? 'Fermer le menu' : 'Ouvrir le menu'}
@@ -89,8 +90,9 @@ function Entete() {
         <nav id="menu-site" aria-label="Site" className="border-t border-border lg:hidden">
           <Cadre className="py-2">
             {NAV.map(([to, label]) => (
-              <Link key={to} to={to} className="flex min-h-14 items-center border-b border-border text-lg font-bold last:border-0">{label}</Link>
+              <Link key={to} to={to} className="flex min-h-14 items-center border-b border-border text-lg font-bold sm:last:border-0">{label}</Link>
             ))}
+            <OtherLanguage className="min-h-14 px-0 text-lg font-bold sm:hidden" />
           </Cadre>
         </nav>
       )}

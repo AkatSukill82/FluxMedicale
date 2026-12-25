@@ -1,5 +1,16 @@
 [
   {
+    "number": "0.16.1",
+    "date": "2026-12-25",
+    "title": "Tout au milieu",
+    "items": [
+      { "id": "0.16.1-1", "kind": "corrige", "text": "Les pages étaient collées à gauche sur un grand écran. Elles sont maintenant au milieu, comme la recherche du haut" },
+      { "id": "0.16.1-2", "kind": "mieux", "text": "La page ne bouge plus quand la barre de défilement apparaît" },
+      { "id": "0.16.1-3", "kind": "corrige", "text": "Agenda sur petite tablette et téléphone : le bouton « ⋯ » reste à côté de « RDV »" },
+      { "id": "0.16.1-4", "kind": "corrige", "text": "Site public sur téléphone : le menu ne dépasse plus de l'écran" }
+    ]
+  },
+  {
     "number": "0.16",
     "date": "2026-12-25",
     "title": "Chaque cabinet chez lui",

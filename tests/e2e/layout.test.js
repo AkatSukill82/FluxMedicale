@@ -1,0 +1,52 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { startApp } from '../support/browser.js';
+
+/** Pages dont le contenu va d'un bord à l'autre de leur cadre, avec les patients inventés. */
+const PAGES = [
+  'Dashboard', 'Patients', 'Patients?patient=marc', 'Patients?patient=marc&tab=admin', 'Agenda', 'Prescriptions', 'Facturation', 'Facturation?vue=refused',
+  'Lettres', 'Inbox', 'Services', 'Garde', 'Stock', 'Statistiques', 'Utilisateurs', 'Audit', 'Securite', 'Documentation', 'Nouveautes', 'ProfilMedecin',
+];
+
+/** Vide à gauche et à droite de ce qui se voit (textes, champs, cartes), et place de la recherche du haut. */
+function readMargins() {
+  const main = document.querySelector('main');
+  const zone = main.getBoundingClientRect();
+  let left = Infinity;
+  let right = -Infinity;
+  const add = (box) => {
+    if (box.width < 2 || box.height < 2) return;
+    left = Math.min(left, box.left);
+    right = Math.max(right, box.right);
+  };
+  for (const element of main.querySelectorAll('*')) {
+    if (element.closest('.sr-only') || !element.checkVisibility()) continue;
+    const style = getComputedStyle(element);
+    const isPainted = style.backgroundColor !== 'rgba(0, 0, 0, 0)' || parseFloat(style.borderTopWidth) > 0;
+    if (isPainted || element.matches('h1, svg, img, input')) add(element.getBoundingClientRect());
+  }
+  const search = document.querySelector('header [role="search"]')?.getBoundingClientRect();
+  return {
+    shift: Math.round((left + right) / 2 - (zone.left + zone.right) / 2),
+    searchShift: search ? Math.round((search.left + search.right) / 2 - (zone.left + zone.right) / 2) : 0,
+  };
+}
+
+test('sur un grand écran, chaque page est au milieu, comme la recherche du haut', async (t) => {
+  const { open } = await startApp(t);
+  const queue = [...PAGES];
+  const offCentre = [];
+  await Promise.all([1, 2, 3].map(async () => {
+    for (let path = queue.shift(); path; path = queue.shift()) {
+      const page = await open('claire', path, { size: 'wide' });
+      await page.locator('main h1').first().waitFor({ state: 'attached' });
+      await page.waitForLoadState('networkidle');
+      // La page glisse à sa place en arrivant.
+      await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))));
+      const { shift, searchShift } = await page.evaluate(readMargins);
+      if (Math.abs(shift) > 3 || Math.abs(searchShift) > 3) offCentre.push(`${path} : page ${shift} px, recherche ${searchShift} px`);
+      await page.context().close();
+    }
+  }));
+  assert.deepEqual(offCentre, []);
+});

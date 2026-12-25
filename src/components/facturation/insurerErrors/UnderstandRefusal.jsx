@@ -26,7 +26,7 @@ export default function UnderstandRefusal() {
 
   const isEmpty = codes.length + doubtful.length + matches.length === 0;
   return (
-    <div className="max-w-3xl space-y-4">
+    <div className="space-y-4">
       <div className="space-y-1.5">
         <Label htmlFor="refusal-text">Code, message de la mutuelle ou quelques mots</Label>
         <Textarea

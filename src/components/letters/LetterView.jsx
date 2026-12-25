@@ -236,7 +236,7 @@ export default function LetterView({ source, user, doctors, rights, myMacros, on
   const step = (way) => setAt((now) => (Math.min(now, recipients.length - 1) + way + recipients.length) % recipients.length);
 
   return (
-    <div className="flex h-full min-w-0 flex-col" onKeyDown={onKeyDown}>
+    <div data-full className="flex h-full min-w-0 flex-col" onKeyDown={onKeyDown}>
       <header className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b bg-card px-2 py-1.5 lg:px-4">
         <Button type="button" variant="ghost" size="icon" aria-label="Retour" onClick={leave}><ArrowLeft /></Button>
         <input

@@ -7,6 +7,7 @@ import { officialSite, onlyOfficialSite } from '../fixtures/ehealthPages.js';
 
 const DIST = fileURLToPath(new URL(`../../${process.env.E2E_BUILD || 'node_modules/.cache/fluxmed-e2e'}/`, import.meta.url));
 export const SIZES = {
+  wide: { viewport: { width: 1920, height: 1000 } },
   computer: { viewport: { width: 1366, height: 768 } },
   tablet: { viewport: { width: 1180, height: 820 }, hasTouch: true, isMobile: true },
   phone: { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true },

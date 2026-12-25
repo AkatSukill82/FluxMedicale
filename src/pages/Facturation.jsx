@@ -10,6 +10,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
+import Page from '../components/Page';
 import PageHeader from '../components/PageHeader';
 import ServiceNotice from '../components/services/ServiceNotice';
 import { Task, TaskList, ToolPage } from '../components/TaskList';
@@ -131,7 +132,7 @@ export default function FacturationPage() {
   }
 
   return (
-    <div className="max-w-5xl space-y-6 px-4 pb-6 pt-2 lg:px-6">
+    <Page className="space-y-6">
       <PageHeader title={t('billing.invoicing')}>
         {access.canExport && <Button variant="outline" onClick={() => setIsExporting(true)}><Download /> Pour le comptable</Button>}
         <DropdownMenu>
@@ -241,6 +242,6 @@ export default function FacturationPage() {
 
       {isExporting && <AccountingExport onClose={() => setIsExporting(false)} />}
       {isCreating && <InvoiceCreator isOpen onClose={() => setIsCreating(false)} onCreated={() => setIsCreating(false)} />}
-    </div>
+    </Page>
   );
 }
