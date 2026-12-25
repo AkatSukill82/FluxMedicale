@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { addMonths, format, startOfMonth } from 'date-fns';
+import { addMonths, format, startOfMonth, subDays } from 'date-fns';
 import { dateLocale } from '@/i18n/dateLocale';
 import { ChevronLeft, ChevronRight, Download, Ellipsis, Loader2, Search } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
@@ -38,6 +38,7 @@ import { isSimulated } from '@/lib/integrationStatus';
 
 const LIMIT = 1000;
 const RECENT = 25;
+const OFFICE_DAYS = 90;
 const plural = (count, one, many) => `${count} ${count > 1 ? many : one}`;
 
 /** Ce dont un médecin se sert rarement, ou jamais : hors de la vue de tous les jours. `forOffice` : aussi pour le secrétariat. */
@@ -100,8 +101,8 @@ export default function FacturationPage() {
   const monthKey = format(month, 'yyyy-MM');
   const received = invoices.filter((invoice) => isBillable(invoice) && (invoice.paid_at || invoice.invoice_date || '').startsWith(monthKey))
     .reduce((sum, invoice) => sum + getCollected(invoice), 0);
-  // Au-delà de la dernière facture lue, le mois serait compté à moitié.
-  const oldest = invoices.length >= LIMIT ? invoices[invoices.length - 1].invoice_date?.slice(0, 7) : '';
+  // Au-delà de la dernière facture lue, le mois serait compté à moitié. Le serveur ne donne au secrétariat que 90 jours.
+  const oldest = isOffice ? format(subDays(new Date(), OFFICE_DAYS), 'yyyy-MM') : invoices.length >= LIMIT ? invoices[invoices.length - 1].invoice_date?.slice(0, 7) : '';
   const isCurrentMonth = monthKey === format(new Date(), 'yyyy-MM');
 
   const words = search.trim().toLowerCase();

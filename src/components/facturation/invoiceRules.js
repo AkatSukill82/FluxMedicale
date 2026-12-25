@@ -24,6 +24,19 @@ export const getPatientDue = (invoice) => {
   return Math.min(getBalance(invoice), Math.max(0, share - getCollected(invoice)));
 };
 
+/**
+ * PARTIAL sert à deux choses : acceptation partielle par la mutuelle et
+ * paiement partiel. Seule la première est une anomalie à traiter.
+ */
+export const isPaymentPartial = (invoice) =>
+  invoice?.status === 'PARTIAL'
+  && (invoice.amount_paid || 0) > 0
+  && !invoice.oa_error_code
+  && !invoice.oa_response;
+
+export const isInsuranceError = (invoice) =>
+  ['ERROR', 'REJECTED', 'PARTIAL'].includes(invoice?.status) && !isPaymentPartial(invoice);
+
 export const isBillable = (invoice) => !NON_BILLABLE.includes(invoice?.status);
 
 export const isUnpaid = (invoice) => isBillable(invoice) && getBalance(invoice) > 0;

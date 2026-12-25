@@ -11,10 +11,12 @@
 
 1. Le médecin autorise une personne du secrétariat de son cabinet : Paramètres › Cabinet. Lui seul peut le faire, et l'arrêter.
 2. La fonction serveur `secretariat` revérifie à chaque demande l'autorisation, le cabinet et le patient, puis écrit la facture au nom du médecin. Le secrétariat ne lit ni n'écrit la table des factures.
-3. La facture garde le médecin (`medecin_id`) et la personne qui l'a encodée (`encode_par`). Le journal note chaque autorisation, facture, envoi et annulation, sans nom de patient.
+3. La facture garde le médecin (`medecin_id`) et la personne qui l'a encodée (`encode_par`). Le journal note chaque autorisation, facture, paiement, envoi et annulation, avec les montants et sans nom de patient. L'historique du patient montre qui a facturé, encaissé ou annulé. Le médecin est prévenu si une attestation déjà payée est annulée.
 4. Un départ du cabinet, d'un côté ou de l'autre, met fin à l'autorisation.
 
 Aucun certificat n'est demandé, gardé ni transmis. L'envoi à la mutuelle est simulé.
+
+Limite connue : le prix de chaque prestation vient de l'écran, qui applique les tarifs officiels. Le serveur vérifie les totaux, les codes de frais fixes et que la mutuelle ne paie que des codes INAMI, pas le tarif lui-même. À ajouter avant de relier MyCareNet, qui le contrôlera aussi (« consultation des tarifs »).
 
 ## Quand MyCareNet sera relié
 

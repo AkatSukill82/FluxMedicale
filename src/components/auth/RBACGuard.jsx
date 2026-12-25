@@ -18,7 +18,7 @@ export const ROLE_LABELS = {
 export const ROLE_DESCRIPTIONS = {
   [ROLES.ADMIN]: 'Accès complet : gestion utilisateurs, configuration, données cliniques et facturation',
   [ROLES.EDITOR]: 'Accès clinique : consultation, prescription, facturation, sans gestion utilisateurs/système',
-  [ROLES.VIEWER]: 'Agenda, identité et coordonnées des patients, messagerie interne et stock. Rien de médical. Facture au nom d\'un médecin qui l\'autorise'
+  [ROLES.VIEWER]: 'Agenda, identité et coordonnées des patients, messagerie interne et stock. Pas le dossier médical. Facture au nom d\'un médecin qui l\'autorise'
 };
 
 export const ROLE_COLORS = {

@@ -22,8 +22,8 @@ const MAX_DRAFTS = 5;
 const count = (n, one, many) => `${n} ${n > 1 ? many : one}`;
 const patientName = (patient) => [patient?.name?.[0]?.given?.[0], patient?.name?.[0]?.family].filter(Boolean).join(' ') || 'un patient';
 
-const loadRefused = async (user) => (isSecretariat(user) ? (await callSecretariat('invoices')).invoices
-  : await base44.entities.Invoice.filter({ status: { $in: ['ERROR', 'REJECTED', 'PARTIAL'] } }, '-invoice_date', 200)).filter(isInsuranceError);
+const countRefused = async (user) => (isSecretariat(user) ? (await callSecretariat('refused_count')).count
+  : (await base44.entities.Invoice.filter({ status: { $in: ['ERROR', 'REJECTED', 'PARTIAL'] } }, '-invoice_date', 200)).filter(isInsuranceError).length);
 const loadReminders = () => base44.entities.PatientReminder.filter(
   { statut: 'echec', date_rappel: { $gte: subDays(new Date(), REMINDER_DAYS).toISOString() } }, '-date_rappel', 100,
 );
@@ -63,14 +63,14 @@ export function useToFix() {
     enabled: !!user,
     queryFn: async () => {
       const results = await Promise.allSettled([
-        sees.invoices ? loadRefused(user) : [],
+        sees.invoices ? countRefused(user) : 0,
         sees.calendar ? loadReminders() : [],
         sees.consultations ? loadDrafts(user.email) : [],
         // Un médecin seul sur l'app n'a pas de cabinet à choisir.
         isOutside ? base44.entities.User.list('email', 2) : [],
       ]);
-      const [refused, reminders, drafts, accounts] = results.map(({ value }) => value || []);
-      return { refused, reminders, drafts, accounts, isPartial: results.some((result) => result.status === 'rejected') };
+      const [refusedCount = 0, reminders = [], drafts = [], accounts = []] = results.map(({ value }) => value);
+      return { refusedCount, reminders, drafts, accounts, isPartial: results.some((result) => result.status === 'rejected') };
     },
   });
 
@@ -81,7 +81,7 @@ export function useToFix() {
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['serviceStatus'] }),
   });
 
-  const { refused = [], reminders = [], drafts = [], accounts = [], isPartial = false } = data || {};
+  const { refusedCount = 0, reminders = [], drafts = [], accounts = [], isPartial = false } = data || {};
   const items = [
     isOutside && accounts.length > 1 && {
       id: 'practice',
@@ -109,9 +109,9 @@ export function useToFix() {
       detail: 'Gardé sur cet appareil. Il faut choisir quoi en faire.',
       action: 'Régler', onAction: () => openPanel('domicile'),
     },
-    refused.length > 0 && {
+    refusedCount > 0 && {
       id: 'refused',
-      title: count(refused.length, 'attestation refusée par la mutuelle', 'attestations refusées par la mutuelle'),
+      title: count(refusedCount, 'attestation refusée par la mutuelle', 'attestations refusées par la mutuelle'),
       detail: 'La raison et la correction sont expliquées.',
       action: 'Voir', to: createPageUrl('Facturation?vue=refused'),
     },

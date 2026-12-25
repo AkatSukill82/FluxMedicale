@@ -90,19 +90,6 @@ export const splitShares = (invoice, newTotal, officialInsurance = null) => {
 // --- Statuts ----------------------------------------------------------------
 
 /**
- * PARTIAL sert à deux choses : acceptation partielle par la mutuelle et
- * paiement partiel. Seule la première est une anomalie à traiter.
- */
-export const isPaymentPartial = (invoice) =>
-  invoice?.status === 'PARTIAL'
-  && (invoice.amount_paid || 0) > 0
-  && !invoice.oa_error_code
-  && !invoice.oa_response;
-
-export const isInsuranceError = (invoice) =>
-  ['ERROR', 'REJECTED', 'PARTIAL'].includes(invoice?.status) && !isPaymentPartial(invoice);
-
-/**
  * Statut après encaissement. Un paiement, même complet, sur une attestation
  * encore à envoyer (ou en erreur) ne doit pas la faire sortir de la file
  * d'envoi : le solde se lit dans amount_paid / amount_due.

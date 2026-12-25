@@ -16,6 +16,7 @@ import {
  *  - letterheads    : en-tête et numéro de compte des médecins du cabinet, pour écrire en leur nom
  *  - set_inami      : enregistre le numéro INAMI d'un médecin. Il encode le sien une première
  *                     fois ; ensuite seul l'administrateur le corrige, car il signe ses ordonnances
+ *  - set_role       : administrateur, change le rôle d'une personne ; ses autorisations de facturer prennent fin
  *  - delete_cabinet : administrateur, efface un cabinet vide
  *  - set_members    : administrateur, choisit les personnes du cabinet et confirme que les
  *                     patients sont informés du partage. Toutes les personnes concernées sont
@@ -190,6 +191,22 @@ export default async function (req: Request): Promise<Response> {
           details: JSON.stringify({ avant: before || null, apres: digits }), timestamp: new Date().toISOString(),
         });
         return Response.json({ numero_inami: number });
+      }
+
+      case 'set_role': {
+        if (user.role !== 'admin') return forbidden("Réservé à l'administrateur");
+        const target = await db.User.get(asId(body.user_id)).catch(() => null);
+        if (!target) return bad('Compte introuvable', 404);
+        if (!['admin', 'editor', 'user'].includes(body.role)) return bad('Rôle inconnu');
+        // Avec les droits de l'administrateur, pas ceux du serveur : Base44 garde ses propres contrôles.
+        await base44.entities.User.update(target.id, { role: body.role });
+        // Une autorisation donnée pour l'ancien rôle ne doit pas revenir avec lui.
+        if (target.role !== body.role) await endMandates(db, target, user.email);
+        await db.AuditLog.create({
+          cabinet_id: practiceStamp(user).cabinet_id, user_email: user.email, action: 'SERVER_ROLE_CHANGED', target_entity: 'User', target_id: target.id,
+          details: JSON.stringify({ avant: target.role, apres: body.role }), timestamp: new Date().toISOString(),
+        });
+        return Response.json({ role: body.role });
       }
 
       case 'delete_cabinet': {

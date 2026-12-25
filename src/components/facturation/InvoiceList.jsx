@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { recordPatientAccess } from '@/lib/auditLog';
 import InvoiceDetailsModal from './InvoiceDetailsModal';
 import PaidDialog from './PaidDialog';
 import {
@@ -37,6 +38,11 @@ export default function InvoiceList({ invoices, getPatient, withPatient = false 
   const { canCreate } = useBillingAccess();
   const [opened, setOpened] = useState(null);
   const [paying, setPaying] = useState(null);
+  const open = (invoice) => {
+    setOpened(invoice);
+    // Dans le dossier, l'ouverture du patient est déjà notée.
+    if (withPatient && invoice.patient_id) recordPatientAccess({ patientId: invoice.patient_id, action: 'VIEW', resourceType: 'Attestation', resourceId: invoice.id });
+  };
   const hasUnpaid = invoices.some((invoice) => getPatientDue(invoice) > 0);
   // Secrétariat qui facture pour plusieurs médecins.
   const hasSeveralDoctors = new Set(invoices.map((invoice) => invoice.medecin_nom)).size > 1;
@@ -50,7 +56,7 @@ export default function InvoiceList({ invoices, getPatient, withPatient = false 
           return (
             <li key={invoice.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-4 py-2.5 sm:flex">
               <button
-                type="button" onClick={() => setOpened(invoice)}
+                type="button" onClick={() => open(invoice)}
                 className="min-w-0 flex-1 rounded text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span className="block break-words font-medium">{withPatient ? invoice.patient_name || 'Patient' : services || 'Attestation'}</span>

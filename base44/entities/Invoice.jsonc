@@ -319,59 +319,9 @@
       ]
     },
     "read": {
-      "$or": [
+      "$and": [
         {
-          "created_by_id": "{{user.id}}"
-        },
-        {
-          "created_by": "{{user.email}}"
-        },
-        {
-          "$and": [
-            {
-              "data.stagiaire_email": "{{user.email}}"
-            },
-            {
-              "data.cabinet_id": {
-                "$ne": ""
-              }
-            },
-            {
-              "$or": [
-                {
-                  "data.cabinet_id": "{{user.data.cabinet_id}}"
-                },
-                {
-                  "data.cabinet_id": "{{user.id}}"
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "$and": [
-            {
-              "data.maitre_stage_email": "{{user.email}}"
-            },
-            {
-              "data.cabinet_id": {
-                "$ne": ""
-              }
-            },
-            {
-              "$or": [
-                {
-                  "data.cabinet_id": "{{user.data.cabinet_id}}"
-                },
-                {
-                  "data.cabinet_id": "{{user.id}}"
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "$and": [
+          "$or": [
             {
               "user_condition": {
                 "role": "admin"
@@ -379,158 +329,156 @@
             },
             {
               "user_condition": {
-                "data.cabinet_membre": "oui"
+                "role": "editor"
               }
-            },
-            {
-              "data.cabinet_id": "{{user.data.cabinet_id}}"
             }
           ]
         },
         {
-          "$and": [
-            {
-              "user_condition": {
-                "role": "admin"
-              }
-            },
-            {
-              "data.cabinet_id": "{{user.id}}"
-            }
-          ]
-        },
-        {
-          "data.medecin_id": "{{user.id}}"
-        }
-      ]
-    },
-    "update": {
-      "$or": [
-        {
-          "$and": [
+          "$or": [
             {
               "created_by_id": "{{user.id}}"
             },
             {
-              "$or": [
-                {
-                  "data.cabinet_id": "{{user.data.cabinet_id}}"
-                },
-                {
-                  "data.cabinet_id": "{{user.id}}"
-                },
-                {
-                  "data.cabinet_id": ""
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "$and": [
-            {
               "created_by": "{{user.email}}"
             },
             {
-              "$or": [
+              "$and": [
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "data.cabinet_membre": "oui"
+                  }
+                },
                 {
                   "data.cabinet_id": "{{user.data.cabinet_id}}"
-                },
-                {
-                  "data.cabinet_id": "{{user.id}}"
-                },
-                {
-                  "data.cabinet_id": ""
                 }
               ]
-            }
-          ]
-        },
-        {
-          "$and": [
-            {
-              "data.stagiaire_email": "{{user.email}}"
             },
             {
-              "data.cabinet_id": {
-                "$ne": ""
-              }
-            },
-            {
-              "$or": [
+              "$and": [
                 {
-                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                  "user_condition": {
+                    "role": "admin"
+                  }
                 },
                 {
                   "data.cabinet_id": "{{user.id}}"
                 }
               ]
-            }
-          ]
-        },
-        {
-          "$and": [
-            {
-              "data.maitre_stage_email": "{{user.email}}"
             },
-            {
-              "data.cabinet_id": {
-                "$ne": ""
-              }
-            },
-            {
-              "$or": [
-                {
-                  "data.cabinet_id": "{{user.data.cabinet_id}}"
-                },
-                {
-                  "data.cabinet_id": "{{user.id}}"
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "$and": [
-            {
-              "user_condition": {
-                "role": "admin"
-              }
-            },
-            {
-              "user_condition": {
-                "data.cabinet_membre": "oui"
-              }
-            },
-            {
-              "data.cabinet_id": "{{user.data.cabinet_id}}"
-            }
-          ]
-        },
-        {
-          "$and": [
-            {
-              "user_condition": {
-                "role": "admin"
-              }
-            },
-            {
-              "data.cabinet_id": "{{user.id}}"
-            }
-          ]
-        },
-        {
-          "$and": [
             {
               "data.medecin_id": "{{user.id}}"
+            }
+          ]
+        }
+      ]
+    },
+    "update": {
+      "$and": [
+        {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
             },
             {
-              "$or": [
+              "user_condition": {
+                "role": "editor"
+              }
+            }
+          ]
+        },
+        {
+          "$or": [
+            {
+              "$and": [
+                {
+                  "created_by_id": "{{user.id}}"
+                },
+                {
+                  "$or": [
+                    {
+                      "data.cabinet_id": "{{user.data.cabinet_id}}"
+                    },
+                    {
+                      "data.cabinet_id": "{{user.id}}"
+                    },
+                    {
+                      "data.cabinet_id": ""
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "$and": [
+                {
+                  "created_by": "{{user.email}}"
+                },
+                {
+                  "$or": [
+                    {
+                      "data.cabinet_id": "{{user.data.cabinet_id}}"
+                    },
+                    {
+                      "data.cabinet_id": "{{user.id}}"
+                    },
+                    {
+                      "data.cabinet_id": ""
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "$and": [
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "data.cabinet_membre": "oui"
+                  }
+                },
                 {
                   "data.cabinet_id": "{{user.data.cabinet_id}}"
+                }
+              ]
+            },
+            {
+              "$and": [
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
                 },
                 {
                   "data.cabinet_id": "{{user.id}}"
+                }
+              ]
+            },
+            {
+              "$and": [
+                {
+                  "data.medecin_id": "{{user.id}}"
+                },
+                {
+                  "$or": [
+                    {
+                      "data.cabinet_id": "{{user.data.cabinet_id}}"
+                    },
+                    {
+                      "data.cabinet_id": "{{user.id}}"
+                    }
+                  ]
                 }
               ]
             }
@@ -539,93 +487,9 @@
       ]
     },
     "delete": {
-      "$or": [
+      "$and": [
         {
-          "$and": [
-            {
-              "created_by_id": "{{user.id}}"
-            },
-            {
-              "$or": [
-                {
-                  "data.cabinet_id": "{{user.data.cabinet_id}}"
-                },
-                {
-                  "data.cabinet_id": "{{user.id}}"
-                },
-                {
-                  "data.cabinet_id": ""
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "$and": [
-            {
-              "created_by": "{{user.email}}"
-            },
-            {
-              "$or": [
-                {
-                  "data.cabinet_id": "{{user.data.cabinet_id}}"
-                },
-                {
-                  "data.cabinet_id": "{{user.id}}"
-                },
-                {
-                  "data.cabinet_id": ""
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "$and": [
-            {
-              "data.stagiaire_email": "{{user.email}}"
-            },
-            {
-              "data.cabinet_id": {
-                "$ne": ""
-              }
-            },
-            {
-              "$or": [
-                {
-                  "data.cabinet_id": "{{user.data.cabinet_id}}"
-                },
-                {
-                  "data.cabinet_id": "{{user.id}}"
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "$and": [
-            {
-              "data.maitre_stage_email": "{{user.email}}"
-            },
-            {
-              "data.cabinet_id": {
-                "$ne": ""
-              }
-            },
-            {
-              "$or": [
-                {
-                  "data.cabinet_id": "{{user.data.cabinet_id}}"
-                },
-                {
-                  "data.cabinet_id": "{{user.id}}"
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "$and": [
+          "$or": [
             {
               "user_condition": {
                 "role": "admin"
@@ -633,38 +497,96 @@
             },
             {
               "user_condition": {
-                "data.cabinet_membre": "oui"
+                "role": "editor"
               }
-            },
-            {
-              "data.cabinet_id": "{{user.data.cabinet_id}}"
             }
           ]
         },
         {
-          "$and": [
+          "$or": [
             {
-              "user_condition": {
-                "role": "admin"
-              }
+              "$and": [
+                {
+                  "created_by_id": "{{user.id}}"
+                },
+                {
+                  "$or": [
+                    {
+                      "data.cabinet_id": "{{user.data.cabinet_id}}"
+                    },
+                    {
+                      "data.cabinet_id": "{{user.id}}"
+                    },
+                    {
+                      "data.cabinet_id": ""
+                    }
+                  ]
+                }
+              ]
             },
             {
-              "data.cabinet_id": "{{user.id}}"
-            }
-          ]
-        },
-        {
-          "$and": [
-            {
-              "data.medecin_id": "{{user.id}}"
+              "$and": [
+                {
+                  "created_by": "{{user.email}}"
+                },
+                {
+                  "$or": [
+                    {
+                      "data.cabinet_id": "{{user.data.cabinet_id}}"
+                    },
+                    {
+                      "data.cabinet_id": "{{user.id}}"
+                    },
+                    {
+                      "data.cabinet_id": ""
+                    }
+                  ]
+                }
+              ]
             },
             {
-              "$or": [
+              "$and": [
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "data.cabinet_membre": "oui"
+                  }
+                },
                 {
                   "data.cabinet_id": "{{user.data.cabinet_id}}"
+                }
+              ]
+            },
+            {
+              "$and": [
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
                 },
                 {
                   "data.cabinet_id": "{{user.id}}"
+                }
+              ]
+            },
+            {
+              "$and": [
+                {
+                  "data.medecin_id": "{{user.id}}"
+                },
+                {
+                  "$or": [
+                    {
+                      "data.cabinet_id": "{{user.data.cabinet_id}}"
+                    },
+                    {
+                      "data.cabinet_id": "{{user.id}}"
+                    }
+                  ]
                 }
               ]
             }

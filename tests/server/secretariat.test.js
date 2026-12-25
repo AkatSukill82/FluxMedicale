@@ -113,13 +113,15 @@ test('une attestation du secrétariat est celle du médecin : il la lit, son col
 });
 
 test('le serveur recalcule les montants et refuse ce qui ne tient pas', async (t) => {
-  const { as, allow, tables } = start(t);
+  const { as, allow, tables } = start(t, { MemoCode: [by(boss, 'memo', { code: 'DOSSIER', label: 'Frais de dossier', amount: 500, is_active: true }), by(boss, 'old', { code: 'ANCIEN', label: 'x', amount: 500, is_active: false })] });
   await allow(anne, desk);
   const line = (fields) => [{ code: '101032', label: 'Consultation', price: 3000, ...fields }];
   const wrong = [
     { lines: [] }, { lines: line({ price: -1 }) }, { lines: line({ price: 12.5 }) }, { lines: line({ price: '3000' }) }, { lines: line({ price: 1e12 }) }, { lines: line({ quantity: 0 }) },
     { lines: line({ code: { a: 1 } }) }, { lines: line({ label: '' }) }, { type: 'STANDARD' }, { payment_method: 'constructor' }, { ref: '' }, { ref: { $ne: null } },
     { type: 'EFACT', insurance_contribution: 3001 }, { type: 'EFACT', insurance_contribution: -5 }, { type: 'EFACT' },
+    // Un frais fixe existe dans la liste, et la mutuelle ne le paie pas.
+    { lines: line({ code: 'INVENTE' }) }, { lines: line({ code: 'ANCIEN' }) }, { type: 'EFACT', insurance_contribution: 100, lines: line({ code: 'DOSSIER' }) },
   ];
   for (const fields of wrong) assert.equal((await as(desk, bill(fields))).status, 400, JSON.stringify(fields));
   for (const patient_id of ['closed', 'far', 'inconnu', { $ne: null }]) assert.equal((await as(desk, bill({ patient_id }))).status, 404, JSON.stringify(patient_id));
@@ -139,6 +141,65 @@ test('une coupure ne crée ni deux attestations ni deux paiements', async (t) =>
   assert.deepEqual([tables.Invoice.length, tables.Invoice[0].total_amount, tables.InvoiceLine.map((l) => l.amount)], [1, 2000, [2000]], 'la correction remplace');
   for (let i = 0; i < 3; i += 1) assert.equal((await as(desk, bill({ paid: true, lines: [{ code: '101076', label: 'Autre', price: 2000 }] }))).status, 200);
   assert.deepEqual([tables.Invoice.length, tables.Payment.length, tables.Invoice[0].amount_paid], [1, 1, 2000]);
+});
+
+test('une référence déjà utilisée ne réécrit pas l’attestation d’un autre médecin, d’un autre patient ou d’un autre moment', async (t) => {
+  const { as, allow, tables } = start(t, { Patient: [patient('p'), patient('q')] });
+  await allow(anne, desk);
+  await allow(ben, desk);
+  await as(desk, bill());
+  const before = JSON.stringify(tables.Invoice);
+  for (const fields of [{ doctor_id: 'ben' }, { patient_id: 'q' }]) assert.equal((await as(desk, bill({ ...fields, paid: true }))).status, 409, JSON.stringify(fields));
+  await allow(anne, desk, false);
+  assert.equal((await as(desk, bill({ doctor_id: 'ben', patient_id: 'p' }))).status, 409, 'après le retrait');
+  assert.equal(JSON.stringify(tables.Invoice), before);
+  // Le médecin a corrigé entre-temps, ou dix minutes ont passé.
+  await allow(anne, desk);
+  tables.Invoice[0].created_date = '2026-12-28T08:00:00.000Z';
+  assert.equal((await as(desk, bill({ lines: [{ code: '101032', label: 'Consultation', price: 900000 }] }))).status, 409);
+  assert.equal(tables.Invoice[0].total_amount, 3000);
+});
+
+test('deux postes en même temps : un seul compte', async (t) => {
+  const twice = (make) => Promise.all([make(0), make(1)]);
+  const { allow, signIn, tables } = start(t);
+  await allow(anne, desk);
+  signIn(desk);
+  const send = (body) => call('secretariat', body);
+  await twice(() => send(bill({ paid: true })));
+  assert.deepEqual([tables.Invoice.length, tables.Payment.length, tables.Invoice[0].amount_paid], [1, 1, 3000]);
+  assert.equal(tables.InvoiceLine.length, 1);
+
+  const { data } = await send(bill({ ref: 'essai-2' }));
+  await twice((i) => send({ action: 'pay', invoice_id: data.invoice.id, method: 'CASH', amount: 3000, ref: `p${i}` }));
+  const second = tables.Invoice.find(({ id }) => id === data.invoice.id);
+  assert.deepEqual([second.amount_paid, tables.Payment.filter((p) => p.invoice_id === second.id).length], [3000, 1]);
+
+  const third = (await send(bill({ ref: 'essai-3', type: 'EFACT', insurance_contribution: 2600 }))).data.invoice;
+  await twice(() => send({ action: 'send', invoice_ids: [third.id] }));
+  assert.deepEqual(tables.InvoiceBatch.map((b) => b.invoice_ids), [[third.id]]);
+
+  const fourth = (await send(bill({ ref: 'essai-4', type: 'EFACT', insurance_contribution: 2600 }))).data.invoice;
+  await Promise.all([send({ action: 'send', invoice_ids: [fourth.id] }), send({ action: 'cancel', invoice_id: fourth.id })]);
+  const isSent = tables.Invoice.find(({ id }) => id === fourth.id).status === 'SENT';
+  assert.equal(tables.InvoiceBatch.some((b) => b.invoice_ids.includes(fourth.id)), isSent, 'ni annulée et envoyée, ni l’inverse');
+
+  await twice(() => send({ action: 'ask_renewal', patient_id: 'p', doctor_id: 'ben', text: 'x', ref: 'r' }));
+  assert.equal(tables.PrescriptionRenewalRequest.length, 1);
+});
+
+test('un paiement interrompu avant la facture est repris, pas doublé', async (t) => {
+  const { as, allow, tables } = start(t);
+  await allow(anne, desk);
+  const { id } = (await as(desk, bill())).data.invoice;
+  tables.Payment = [by(anne, 'orphan', { invoice_id: id, patient_id: 'p', cabinet_id: 'oak', amount: 3000, payment_method: 'CASH', payment_date: '2026-12-28', reconciled_by: desk.email })];
+  await as(desk, { action: 'pay', invoice_id: id, method: 'CASH', amount: 3000, ref: 'autre' });
+  assert.deepEqual([tables.Payment.length, tables.Invoice[0].amount_paid], [1, 3000]);
+  // Le médecin augmente le total, puis l'ancienne demande revient : elle ne paie pas la différence.
+  Object.assign(tables.Payment[0], { creation_ref: 'autre' });
+  tables.Invoice[0].total_amount = 9000;
+  await as(desk, { action: 'pay', invoice_id: id, method: 'CASH', amount: 3000, ref: 'autre' });
+  assert.equal(tables.Invoice[0].amount_paid, 3000);
 });
 
 test('noter un paiement : aussi sur une ancienne facture du médecin, jamais sur celle d’un autre', async (t) => {
@@ -185,11 +246,18 @@ test('annuler : ses propres attestations, le jour même, et le paiement avec', a
   tables.Invoice[0].invoice_date = '2026-12-27';
   assert.equal((await as(desk, { action: 'cancel', invoice_id: id })).status, 409, 'pas celle d’hier');
   tables.Invoice[0].invoice_date = '2026-12-28';
-  tables.Payment.push(by(anne, 'hers', { invoice_id: id, amount: 1 }));
-  assert.equal((await as(desk, { action: 'cancel', invoice_id: id })).status, 409, 'pas un paiement noté par le médecin');
-  tables.Payment.pop();
+  for (const who of [anne, desk2]) {
+    tables.Payment[0].reconciled_by = who.email;
+    assert.equal((await as(desk, { action: 'cancel', invoice_id: id })).status, 409, `pas un paiement noté par ${who.id}`);
+  }
+  tables.Payment[0].reconciled_by = desk.email;
   assert.equal((await as(desk, { action: 'cancel', invoice_id: id })).data.invoice.status, 'CANCELLED');
   assert.deepEqual([tables.Invoice.length, tables.Payment.length], [1, 0], 'l’attestation reste, annulée');
+  // De l'argent disparaît des comptes : le montant est au journal, et le médecin est prévenu.
+  const { details } = tables.AuditLog.find(({ action }) => action === 'SERVER_INVOICE_CANCELLED_BY_SECRETARIAT');
+  assert.deepEqual(JSON.parse(details).paiements_retires, [{ montant: 3000, mode: 'CARD' }]);
+  assert.ok(tables.AuditLog.some(({ action, details: d }) => action === 'SERVER_PAYMENT_BY_SECRETARIAT' && JSON.parse(d).montant === 3000));
+  assert.match(tables.Notification.find((n) => n.recipient_email === anne.email).message, /^desk a annulé une attestation de 30,00 € déjà payée/);
 });
 
 test('un retrait ou un départ coupe aussitôt, dans les deux sens', async (t) => {
@@ -214,14 +282,55 @@ test('un retrait ou un départ coupe aussitôt, dans les deux sens', async (t) =
   assert.ok(tables.BillingMandate.every((m) => m.statut === 'retiree' && m.fin && m.retire_par));
 });
 
+test('changer de rôle puis y revenir ne rend pas l’autorisation, et le médecin peut toujours l’arrêter', async (t) => {
+  const { as, allow, signIn, tables } = start(t);
+  const setRole = (id, role) => { signIn(boss); return call('cabinet', { action: 'set_role', user_id: id, role }); };
+  await allow(anne, desk);
+  signIn(anne);
+  assert.equal((await call('cabinet', { action: 'set_role', user_id: 'desk', role: 'editor' })).status, 403);
+  assert.equal((await setRole('desk', 'chef')).status, 400);
+  assert.equal((await setRole('desk', 'editor')).status, 200);
+  await setRole('desk', 'user');
+  assert.equal((await as(desk, bill())).status, 403);
+  assert.ok(tables.AuditLog.some(({ action }) => action === 'SERVER_ROLE_CHANGED'));
+  // Rôle changé hors de l'app : l'autorisation reste visible et s'arrête.
+  await allow(anne, desk);
+  tables.User.find(({ id }) => id === 'desk').role = 'editor';
+  assert.ok((await as(anne, { action: 'mandates' })).data.people.find(({ id }) => id === 'desk').since);
+  assert.equal((await allow(anne, desk)).status, 404, 'plus d’autorisation pour un autre rôle');
+  assert.equal((await allow(anne, desk, false)).status, 200);
+  assert.ok(tables.BillingMandate.every(({ statut }) => statut === 'retiree'));
+});
+
 test('le prix demande le statut BIM et DMG, rien du dossier médical', async (t) => {
-  const { as, allow, tables } = start(t, { DMG: [by(anne, 'd', { patient_id: 'p', cabinet_id: 'oak', statut: 'ACTIF', conditions_dmg: 'x', medecin_dmg_nihii: '1' })] });
+  const { as, allow, tables } = start(t, {
+    DMG: [['d', 'ACTIF'], ['old', 'EXPIRE']].map(([id, statut]) => by(anne, id, { patient_id: 'p', cabinet_id: 'oak', statut, conditions_dmg: 'x', medecin_dmg_nihii: '1' })),
+    Assurabilite: [by(anne, 'a', { patient_id: 'p', cabinet_id: 'oak', oa_name: 'x', raw_response: 'x', last_checked_at: '2026-10-01', special_rights: ['Affection chronique', 'BIM'] })],
+  });
   await allow(anne, desk);
   const { data } = await as(desk, { action: 'patient_status', patient_id: 'p' });
-  assert.deepEqual(data, { noted: { bim: true, bim_note_le: '2026-11-01' }, dmgs: [{ statut: 'ACTIF', medecin_dmg_nihii: '1' }] });
+  assert.deepEqual(data, { noted: { bim: true, bim_note_le: '2026-11-01' }, insured: { last_checked_at: '2026-10-01', special_rights: ['BIM'] }, dmgs: [{ statut: 'ACTIF', medecin_dmg_nihii: '1' }] });
   assert.equal((await as(desk, { action: 'patient_status', patient_id: 'closed' })).status, 404);
   await as(desk, { action: 'note_status', patient_id: 'p', bim: false, allergies: 'aucune', dmg_au_cabinet: 'oui' });
   assert.deepEqual([tables.Patient[0].bim, tables.Patient[0].bim_note_le, tables.Patient[0].allergies, tables.Patient[0].dmg_au_cabinet], [false, '2026-12-28', 'Pénicilline', undefined]);
+});
+
+test('le patient voit qui a facturé, encaissé ou annulé ; une facture réglée depuis longtemps ne s’ouvre plus à la liste', async (t) => {
+  const invoice = (id, fields) => by(anne, id, { cabinet_id: 'oak', patient_id: 'p', type: 'EATTEST', total_amount: 3000, amount_paid: 0, status: 'NOT_SENT', invoice_date: '2026-06-01', ...fields });
+  const { as, allow, tables } = start(t, {
+    Invoice: [invoice('settled', { amount_paid: 3000 }), invoice('unpaid'), invoice('refused', { amount_paid: 3000, status: 'REJECTED' }), invoice('recent', { amount_paid: 3000, invoice_date: '2026-12-01' })],
+  });
+  await allow(anne, desk);
+  const ids = async (fields) => (await as(desk, { action: 'invoices', ...fields })).data.invoices.map(({ id }) => id).sort();
+  assert.deepEqual(await ids(), ['recent', 'refused', 'unpaid']);
+  assert.deepEqual(await ids({ patient_id: 'p' }), ['recent', 'refused', 'settled', 'unpaid']);
+  assert.deepEqual((await as(desk, { action: 'refused_count' })).data, { count: 1 });
+
+  await as(desk, bill({ paid: true }));
+  await as(desk, { action: 'pay', invoice_id: 'unpaid', method: 'CASH', amount: 3000, ref: 'r' });
+  await as(desk, { action: 'cancel', invoice_id: tables.Invoice.find(({ creation_ref: ref }) => ref === 'essai-1').id });
+  assert.deepEqual(tables.DataAccessLog.map((l) => `${l.action} ${l.resource_type}`).sort(), ['CREATE Attestation', 'UPDATE Attestation annulée', 'UPDATE Paiement', 'UPDATE Paiement']);
+  assert.ok(tables.DataAccessLog.every((l) => l.user_email === desk.email && l.patient_id === 'p' && l.cabinet_id === 'oak'));
 });
 
 test('le secrétariat transmet une demande d’ordonnance, sans pouvoir la lire ni l’accepter', async (t) => {
@@ -240,6 +349,17 @@ test('le secrétariat transmet une demande d’ordonnance, sans pouvoir la lire 
   for (const doctor of [ben, anne]) assert.equal((await database.entity('PrescriptionRenewalRequest', doctor).list()).length, 1, doctor.id);
   assert.deepEqual(tables.Notification.map((n) => n.recipient_email), [ben.email]);
   assert.equal((await as(anne, { action: 'ask_renewal', patient_id: 'p', doctor_id: 'ben', text: 'x', ref: 'z' })).status, 403, 'un médecin prescrit lui-même');
+});
+
+test('la réponse à une demande ne sert pas à lire le nom d’un patient d’ailleurs, et dit ce qui est vrai', async (t) => {
+  const { as, tables } = start(t, {
+    PrescriptionRenewalRequest: ['far', 'closed', 'p'].map((patient_id) => by(ben, `r-${patient_id}`, { patient_id, cabinet_id: 'oak', transmise_par_id: 'desk', status: 'PENDING', requested_at: NOW, medications: [] })),
+    Prescription: [by(ben, 'o', { patient_id: 'p', cabinet_id: 'oak' })],
+  });
+  for (const id of ['far', 'closed']) await as(ben, { action: 'answer_renewal', request_id: `r-${id}`, accepted: false });
+  assert.equal((tables.Notification || []).length, 0);
+  await as(ben, { action: 'answer_renewal', request_id: 'r-p', accepted: false, prescription_id: 'o' });
+  assert.equal(tables.Notification[0].title, 'Ordonnance refusée');
 });
 
 test('un médecin n’écrit pas une facture au nom d’un collègue', async (t) => {

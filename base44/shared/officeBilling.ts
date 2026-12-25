@@ -83,6 +83,10 @@ export const patientDueOf = (invoice: Row): number => {
   return Math.min(balanceOf(invoice), Math.max(0, share - collected(invoice)));
 };
 
+/** Refusée, en tout ou en partie, par la mutuelle. « PARTIAL » sert aussi à un paiement incomplet, qui n'est pas un refus. */
+export const isRefused = (invoice: Row): boolean => ['ERROR', 'REJECTED', 'PARTIAL'].includes(invoice.status)
+  && !(invoice.status === 'PARTIAL' && (invoice.amount_paid || 0) > 0 && !invoice.oa_error_code && !invoice.oa_response);
+
 /** Un paiement ne fait pas sortir une attestation de la file d'envoi à la mutuelle. */
 export const statusOncePaid = (invoice: Row, balance: number): string => {
   if (ELECTRONIC.includes(invoice.type) && TO_SEND.includes(invoice.status)) return invoice.status;

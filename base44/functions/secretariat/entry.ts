@@ -1,8 +1,8 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
-import { forbidden, isDoctor, serverError, sessionUser } from '../../shared/auth.ts';
+import { clientIp, forbidden, isDoctor, serverError, sessionUser } from '../../shared/auth.ts';
 import { addDays, brusselsDate } from '../../shared/brussels.ts';
 import { asId, asText, readBody } from '../../shared/input.ts';
-import { doctorIdOf, doctorsFor, ELECTRONIC, balanceOf, isSecretary, patientDueOf, setMandate, statusOncePaid } from '../../shared/officeBilling.ts';
+import { balanceOf, doctorIdOf, doctorsFor, ELECTRONIC, isRefused, isSecretary, patientDueOf, setMandate, statusOncePaid } from '../../shared/officeBilling.ts';
 import { isMember } from '../../shared/practice.ts';
 
 /**
@@ -19,7 +19,9 @@ import { isMember } from '../../shared/practice.ts';
  *  - doctors        : médecins pour qui il facture, avec ce qui figure sur un reçu
  *  - patient_status : BIM, DMG et assurance d'un patient, qui décident du prix
  *  - note_status    : note BIM ou DMG dans la fiche
- *  - invoices       : factures de ces médecins depuis un an
+ *  - invoices       : factures de ces médecins : 90 jours, et celles d'un an qui attendent encore quelque chose ;
+ *                     toutes pour un patient précis
+ *  - refused_count  : nombre d'attestations refusées par une mutuelle
  *  - bill           : crée une attestation, et note le paiement s'il est fait
  *  - pay            : note le paiement d'une attestation existante
  *  - send           : classe des attestations comme transmises (MyCareNet n'est pas encore relié)
@@ -31,15 +33,17 @@ const bad = (error: string, status = 400) => Response.json({ error }, { status }
 const NOT_ALLOWED = 'Aucun médecin ne vous autorise à facturer en son nom';
 /** Ce qu'il faut du médecin pour calculer et imprimer, et rien d'autre de son compte. */
 const DOCTOR_FIELDS = [
-  'id', 'full_name', 'email', 'specialite', 'numero_inami', 'is_conventionne', 'accredite', 'iban',
+  'id', 'full_name', 'email', 'specialite', 'numero_inami', 'is_conventionne', 'iban',
   'prestations_habituelles', 'mode_paiement_habituel',
 ];
 const INVOICE_FIELDS = [
   'id', 'invoice_number', 'patient_id', 'patient_name', 'type', 'payment_method', 'status', 'oa_code', 'oa_name', 'oa_response', 'oa_error_code',
-  'invoice_lines', 'subtotal', 'total_amount', 'amount_paid', 'amount_due', 'patient_contribution', 'insurance_contribution', 'invoice_date', 'due_date',
-  'paid_at', 'sent_at', 'payment_terms', 'payconiq_reference', 'encode_par', 'encode_par_id',
+  'invoice_lines', 'total_amount', 'amount_paid', 'amount_due', 'patient_contribution', 'insurance_contribution', 'invoice_date', 'due_date',
+  'sent_at', 'payment_terms', 'encode_par', 'encode_par_id',
 ];
-const INSURED_FIELDS = ['oa_name', 'insurance_period_end', 'special_rights', 'last_checked_at'];
+const INSURED_FIELDS = ['insurance_period_end', 'last_checked_at'];
+/** Mentions qui valent un statut BIM ; les autres droits du patient ne regardent pas le prix. */
+const PREFERENTIAL = /\b(bim|omnio|rvv)\b|increased|majorée|préférentiel/i;
 const DMG_FIELDS = ['statut', 'date_expiration', 'medecin_dmg_nihii'];
 const NOTED_FIELDS = ['bim', 'bim_note_le', 'dmg_au_cabinet', 'dmg_generaliste'];
 /** Mode de paiement d'une attestation, et celui de l'encaissement. */
@@ -48,6 +52,9 @@ const RECEIVED = [...new Set(PAYMENTS.values())];
 const MAX_LINES = 30;
 const MAX_CENTS = 10_000_00;
 const MAX_INVOICES = 1000;
+const RECENT_DAYS = 90;
+/** Au-delà, une attestation déjà enregistrée ne se corrige plus en la renvoyant. */
+const RETRY_MS = 10 * 60_000;
 const MAX_SENT = 200;
 
 // deno-lint-ignore no-explicit-any
@@ -59,6 +66,21 @@ const patientNameOf = (patient: Row): string => {
   const name = patient.name?.find?.((n: Row) => n.use === 'official') || patient.name?.[0];
   return `${(name?.given || []).join(' ')} ${name?.family || ''}`.trim();
 };
+
+/**
+ * Deux demandes identiques parties en même temps créent deux fiches : la première reste, l'autre s'efface.
+ * Rend la fiche gardée.
+ */
+// deno-lint-ignore no-explicit-any
+async function keepFirst(entity: any, record: Row, query: Row): Promise<Row> {
+  const twins: Row[] = await entity.filter(query, 'created_date', 20);
+  const [first = record] = twins.sort((a, b) => `${a.created_date} ${a.id}`.localeCompare(`${b.created_date} ${b.id}`));
+  if (first.id !== record.id) await entity.delete(record.id);
+  return first;
+}
+
+/** Deux saisies sont les mêmes si elles facturent les mêmes prestations, au même prix. */
+const linesKey = (lines: Row[]): string => lines.map((line) => [line.nomenclature_code, line.description, line.quantity, line.unit_price].join('|')).join('\n');
 
 /** Lignes vérifiées, ou null. Les totaux sont toujours recalculés ici. */
 function readLines(value: unknown): Row[] | null {
@@ -92,8 +114,13 @@ export default async function (req: Request): Promise<Response> {
     if (body.action === 'mandates' || body.action === 'set_mandate') {
       if (!isDoctor(user)) return forbidden();
       const office: Row[] = (await db.User.filter({ cabinet_id: practice, cabinet_membre: 'oui' }, 'full_name', 200)).filter(isSecretary);
+      const active: Row[] = await db.BillingMandate.filter({ medecin_id: user.id, cabinet_id: practice, statut: 'active' }, 'debut', 200);
+      // Une autorisation reste visible, et s'arrête, même si la personne a changé de rôle entre-temps.
+      for (const { secretaire_id: id } of active) {
+        const other = !office.some((person) => person.id === id) && await db.User.get(id).catch(() => null);
+        if (other) office.push(other);
+      }
       if (body.action === 'mandates') {
-        const active: Row[] = await db.BillingMandate.filter({ medecin_id: user.id, cabinet_id: practice, statut: 'active' }, 'debut', 200);
         return Response.json({
           people: office.map((person) => ({ id: person.id, full_name: nameOf(person), since: active.find((m) => m.secretaire_id === person.id)?.debut || null })),
         });
@@ -101,6 +128,7 @@ export default async function (req: Request): Promise<Response> {
       const person = office.find(({ id }) => id === asId(body.secretary_id));
       if (!person) return bad('Cette personne ne fait pas partie du secrétariat de votre cabinet', 404);
       const isOn = body.on === true;
+      if (isOn && !isSecretary(person)) return bad('Cette personne ne fait pas partie du secrétariat de votre cabinet', 404);
       if (isOn && !user.numero_inami) return bad("Enregistrez d'abord votre numéro INAMI : il figure sur chaque attestation.", 409);
       await setMandate(db, user, person, isOn);
       await journal(isOn ? 'SERVER_BILLING_MANDATE_GIVEN' : 'SERVER_BILLING_MANDATE_ENDED', 'User', person.id, { secretariat: person.email });
@@ -119,9 +147,10 @@ export default async function (req: Request): Promise<Response> {
       if (!request?.transmise_par_id || request.cabinet_id !== practice) return bad('Demande introuvable', 404);
       if (request.status !== 'PENDING') return Response.json({ status: request.status });
       const prescriptionId = asId(body.prescription_id);
-      const [prescription] = prescriptionId ? await base44.entities.Prescription.filter({ id: prescriptionId, patient_id: request.patient_id }) : [];
-      if (body.accepted === true && !prescription) return bad("Enregistrez d'abord l'ordonnance");
-      const status = body.accepted === true ? 'APPROVED' : 'DENIED';
+      const isAccepted = body.accepted === true;
+      const [prescription] = isAccepted && prescriptionId ? await base44.entities.Prescription.filter({ id: prescriptionId, patient_id: request.patient_id }) : [];
+      if (isAccepted && !prescription) return bad("Enregistrez d'abord l'ordonnance");
+      const status = isAccepted ? 'APPROVED' : 'DENIED';
       const note = asText(body.note, 500);
       await db.PrescriptionRenewalRequest.update(request.id, {
         status, physician_decision: { decision: status, reviewed_by: user.email, reviewed_at: new Date().toISOString(), notes: note },
@@ -129,7 +158,7 @@ export default async function (req: Request): Promise<Response> {
       });
       await journal('SERVER_RENEWAL_ANSWERED', 'PrescriptionRenewalRequest', request.id, { reponse: status });
       const [sender, patient] = await Promise.all([request.transmise_par_id, request.patient_id].map((id, i) => db[i ? 'Patient' : 'User'].get(id).catch(() => null)));
-      if (sender && patient && isMember(sender) && sender.cabinet_id === practice) {
+      if (sender && patient?.cabinet_id === practice && isMember(sender) && sender.cabinet_id === practice) {
         // Ni médicament, ni motif médical : le secrétariat sait seulement quoi dire au patient.
         await db.Notification.create({
           recipient_email: sender.email, type: 'general', read: false, archived: false, title: prescription ? 'Ordonnance faite' : 'Ordonnance refusée',
@@ -141,6 +170,12 @@ export default async function (req: Request): Promise<Response> {
     }
 
     if (!isSecretary(user)) return forbidden('Réservé au secrétariat');
+
+    /** Le patient voit dans l'historique de son dossier qui a facturé, encaissé ou annulé en son nom. */
+    const trace = (action: 'CREATE' | 'UPDATE', patientId: string, type: string, id: string) => db.DataAccessLog.create({
+      cabinet_id: practice, user_email: user.email, patient_id: patientId, action, resource_type: type, resource_id: id, timestamp: new Date().toISOString(),
+      justification: '', data_fields_accessed: [], ip_address: clientIp(req), user_agent: asText(req.headers.get('user-agent'), 300),
+    });
 
     /** Dossier partagé du cabinet. Un patient qui refuse le partage ne se facture que par son médecin. */
     const readPatient = async (value: unknown): Promise<Row | null> => {
@@ -158,11 +193,13 @@ export default async function (req: Request): Promise<Response> {
       const [known] = await db.PrescriptionRenewalRequest.filter({ creation_ref: ref, patient_id: patient.id }, 'created_date', 1);
       if (known) return Response.json({ id: known.id });
       const isUrgent = body.urgent === true;
-      const request = await db.PrescriptionRenewalRequest.create({
+      const created = await db.PrescriptionRenewalRequest.create({
         // Un nom, pas un e-mail : l'adresse ouvrirait la demande, et la décision, à qui l'a transmise.
         patient_id: patient.id, requested_at: new Date().toISOString(), requested_by: `${nameOf(user)} (secrétariat)`, transmise_par_id: user.id, medecin_email: doctor.email,
         status: 'PENDING', priority: isUrgent ? 'URGENT' : 'NORMAL', medications: [{ nom_produit: wanted }], cabinet_id: practice, creation_ref: ref,
       });
+      const request = await keepFirst(db.PrescriptionRenewalRequest, created, { creation_ref: ref, transmise_par_id: user.id });
+      if (request.id !== created.id) return Response.json({ id: request.id });
       await journal('SERVER_RENEWAL_ASKED', 'PrescriptionRenewalRequest', request.id, { medecin: doctor.email });
       await db.Notification.create({
         recipient_email: doctor.email, type: 'prescription_renewal', priority: isUrgent ? 'urgent' : 'normal', read: false, archived: false,
@@ -183,31 +220,43 @@ export default async function (req: Request): Promise<Response> {
       return invoice && invoice.cabinet_id === practice && doctorOf(invoice) ? invoice : null;
     };
 
+    const paymentsOf = async (invoice: Row): Promise<Row[]> =>
+      (await db.Payment.filter({ invoice_id: invoice.id }, 'created_date', 200)).filter((payment: Row) => doctorIdOf(payment) === doctorIdOf(invoice));
+    const sumOf = (payments: Row[]) => payments.reduce((sum, payment) => sum + (payment.amount || 0), 0);
     /**
-     * Note que le patient a payé tout ce qu'il doit ; rien s'il ne doit rien. La connexion peut tomber entre le
-     * paiement et la facture : la même référence termine ce qui était commencé, sans compter le montant deux fois.
+     * Note que le patient a payé tout ce qu'il doit ; rien s'il ne doit rien. Le paiement s'écrit d'abord, puis la
+     * facture, seulement si elle n'a pas bougé depuis sa lecture : deux postes, ou un essai relancé après une
+     * coupure, ne comptent jamais le montant deux fois.
      */
     const pay = async (invoice: Row, method: string, ref: string): Promise<Row> => {
-      const payments: Row[] = await db.Payment.filter({ invoice_id: invoice.id }, 'created_date', 200);
-      const recorded = payments.reduce((sum, payment) => sum + (payment.amount || 0), 0);
-      const earlier = payments.find((payment) => payment.creation_ref === ref);
-      if (earlier && recorded <= (invoice.amount_paid || 0)) return invoice;
-      const amount = earlier?.amount ?? patientDueOf(invoice);
-      if (amount <= 0) return invoice;
+      const before = await paymentsOf(invoice);
+      const paid = invoice.amount_paid || 0;
+      const earlier = before.find((payment) => payment.creation_ref === ref);
+      const owed = patientDueOf(invoice);
+      // Déjà compté, même si le médecin a changé le total depuis.
+      if (owed <= 0 || (earlier && sumOf(before) <= paid)) return invoice;
+      // Paiement resté sans facture à jour, d'un essai interrompu : il est repris, pas doublé.
+      const pending = earlier || (sumOf(before) === paid + owed && before.find((payment) => payment.amount === owed));
+      const amount = pending ? Math.min(pending.amount, owed) : owed;
       const due = balanceOf(invoice) - amount;
-      if (!earlier) {
-        await db.Payment.create({
-          cabinet_id: practice, medecin_id: doctorIdOf(invoice), encode_par: nameOf(user), creation_ref: ref, invoice_id: invoice.id, patient_id: invoice.patient_id,
-          amount, payment_method: method, payment_date: brusselsDate(), payment_type: due > 0 ? 'PARTIAL' : 'FULL',
-          reference: '', notes: '', reconciled: true, reconciled_by: user.email, reconciled_at: new Date().toISOString(),
-        });
-      }
+      const mine = pending || await db.Payment.create({
+        cabinet_id: practice, medecin_id: doctorIdOf(invoice), encode_par: nameOf(user), creation_ref: ref, invoice_id: invoice.id, patient_id: invoice.patient_id,
+        amount, payment_method: method, payment_date: brusselsDate(), payment_type: due > 0 ? 'PARTIAL' : 'FULL',
+        reference: '', notes: '', reconciled: true, reconciled_by: user.email, reconciled_at: new Date().toISOString(),
+      });
       const changes = {
-        amount_paid: (invoice.amount_paid || 0) + amount, amount_due: due, status: statusOncePaid(invoice, due),
+        amount_paid: paid + amount, amount_due: due, status: statusOncePaid(invoice, due),
         ...(due <= 0 && { paid_at: new Date().toISOString() }),
       };
-      await db.Invoice.update(invoice.id, changes);
-      return { ...invoice, ...changes };
+      const { updated } = await db.Invoice.updateMany({ id: invoice.id, status: invoice.status, amount_paid: invoice.amount_paid ?? null }, { $set: changes });
+      if (updated) {
+        await journal('SERVER_PAYMENT_BY_SECRETARIAT', 'Invoice', invoice.id, { medecin: doctorOf(invoice)?.email, montant: amount, mode: method });
+        await trace('UPDATE', invoice.patient_id, 'Paiement', invoice.id);
+        return { ...invoice, ...changes };
+      }
+      const now: Row = await db.Invoice.get(invoice.id);
+      if (sumOf(await paymentsOf(now)) > (now.amount_paid || 0)) await db.Payment.delete(mine.id).catch(() => null);
+      return now;
     };
 
     switch (body.action) {
@@ -215,10 +264,14 @@ export default async function (req: Request): Promise<Response> {
         const patient = await readPatient(body.patient_id);
         if (!patient) return bad('Dossier introuvable', 404);
         const [[insured], dmgs] = await Promise.all([
-          db.Assurabilite.filter({ patient_id: patient.id }, '-last_checked_at', 1), db.DMG.filter({ patient_id: patient.id }, '-created_date', 50),
+          db.Assurabilite.filter({ patient_id: patient.id, cabinet_id: practice }, '-last_checked_at', 1),
+          db.DMG.filter({ patient_id: patient.id, cabinet_id: practice }, '-created_date', 50),
         ]);
         return Response.json({
-          noted: pick(patient, NOTED_FIELDS), ...(insured && { insured: pick(insured, INSURED_FIELDS) }), dmgs: dmgs.map((dmg: Row) => pick(dmg, DMG_FIELDS)),
+          noted: pick(patient, NOTED_FIELDS),
+          ...(insured && { insured: { ...pick(insured, INSURED_FIELDS), special_rights: (insured.special_rights || []).filter((right: string) => PREFERENTIAL.test(right)) } }),
+          // Les actifs, sinon le dernier : il suffit à savoir qu'il n'y en a plus.
+          dmgs: (dmgs.some((dmg: Row) => dmg.statut === 'ACTIF') ? dmgs.filter((dmg: Row) => dmg.statut === 'ACTIF') : dmgs.slice(0, 1)).map((dmg: Row) => pick(dmg, DMG_FIELDS)),
         });
       }
 
@@ -232,10 +285,12 @@ export default async function (req: Request): Promise<Response> {
         };
         if (!Object.keys(noted).length) return bad('Rien à noter');
         await db.Patient.update(patient.id, noted);
-        await journal('SERVER_BILLING_STATUS_NOTED', 'Patient', patient.id, noted);
+        await journal('SERVER_BILLING_STATUS_NOTED', 'Patient', patient.id, { champs: Object.keys(noted) });
+        await trace('UPDATE', patient.id, 'Statut BIM et DMG', patient.id);
         return Response.json({ noted });
       }
 
+      case 'refused_count':
       case 'invoices': {
         const patientId = body.patient_id === undefined ? null : asId(body.patient_id);
         if (patientId === '') return bad('Dossier introuvable', 404);
@@ -244,7 +299,12 @@ export default async function (req: Request): Promise<Response> {
           cabinet_id: practice, $or: [{ medecin_id: { $in: ids } }, { created_by_id: { $in: ids } }],
           ...(patientId ? { patient_id: patientId } : { invoice_date: { $gte: addDays(brusselsDate(), -365) } }),
         }, '-invoice_date', MAX_INVOICES);
-        return Response.json({ invoices: found.filter(doctorOf).map(view) });
+        const theirs = found.filter(doctorOf);
+        if (body.action === 'refused_count') return Response.json({ count: theirs.filter(isRefused).length });
+        // Une facture réglée depuis longtemps ne sert plus au secrétariat : il la retrouve dans la fiche du patient.
+        const recent = addDays(brusselsDate(), -RECENT_DAYS);
+        const isUseful = (invoice: Row) => !!patientId || invoice.invoice_date >= recent || patientDueOf(invoice) > 0 || isRefused(invoice) || invoice.status === 'PENDING';
+        return Response.json({ invoices: theirs.filter(isUseful).map(view) });
       }
 
       case 'bill': {
@@ -260,7 +320,16 @@ export default async function (req: Request): Promise<Response> {
         if (!lines || !ref || !['EFACT', 'EATTEST', 'PAPER'].includes(type) || !PAYMENTS.has(method)
           || insurance === null || insurance > total || total > MAX_CENTS) return bad("L'attestation est incomplète");
 
+        // Un code INAMI a six chiffres ; un frais fixe doit exister dans la liste du cabinet, et la mutuelle ne le paie pas.
+        const isOfficial = (line: Row) => /^\d{6}$/.test(line.nomenclature_code);
+        const extras = [...new Set(lines.filter((line) => !isOfficial(line)).map((line) => line.nomenclature_code))];
+        const fixed: Row[] = extras.length ? await db.MemoCode.filter({ code: { $in: extras }, is_active: true }, 'code', 200) : [];
+        if (extras.some((code) => !fixed.some((memo) => memo.code === code))) return bad('Un des codes est inconnu');
+        if (insurance > lines.filter(isOfficial).reduce((sum, line) => sum + line.amount, 0)) return bad("L'attestation est incomplète");
+
         const [known] = await db.Invoice.filter({ creation_ref: ref, encode_par_id: user.id }, 'created_date', 1);
+        // Une référence ne sert qu'à terminer sa propre attestation, jamais à en changer le médecin ou le patient.
+        if (known && (known.cabinet_id !== practice || known.medecin_id !== doctor.id || known.patient_id !== patient.id)) return bad("Cette attestation n'est plus modifiable. Fermez cette fenêtre et recommencez.", 409);
         const today = brusselsDate();
         const values = {
           cabinet_id: practice, medecin_id: doctor.id, encode_par: nameOf(user), encode_par_id: user.id, provider_id: doctor.email,
@@ -273,21 +342,30 @@ export default async function (req: Request): Promise<Response> {
           })),
           ...(method === 'PAYCONIQ' && { payconiq_reference: asText(body.payconiq_reference, 30) }),
         };
+        const isSame = known && known.type === type && known.payment_method === method && known.insurance_contribution === insurance
+          && linesKey(known.invoice_lines || []) === linesKey(values.invoice_lines);
+        const content = { medecin: doctor.email, total, part_mutuelle: insurance };
         let invoice: Row = known;
-        const lineQuery = () => db.InvoiceLine.filter({ invoice_id: invoice.id }, 'created_date', MAX_LINES);
-        if (known) {
-          // Réponse perdue, puis correction dans la même fenêtre : la dernière saisie compte, sauf si l'argent est déjà noté.
-          if (known.invoice_date !== today || known.amount_paid || known.sent_at || known.status === 'CANCELLED') return Response.json({ invoice: view(known) });
-          await db.Invoice.update(known.id, values);
+        if (known && !isSame) {
+          // Réponse perdue, puis correction dans la même fenêtre : la dernière saisie compte, si personne n'y a touché.
+          const isFresh = Date.now() - Date.parse(known.created_date) < RETRY_MS && !known.amount_paid && !known.sent_at;
+          const { updated } = isFresh
+            ? await db.Invoice.updateMany({ id: known.id, status: known.status, amount_paid: 0, total_amount: known.total_amount }, { $set: values }) : { updated: 0 };
+          if (!updated) return bad("Cette attestation est déjà enregistrée. Fermez cette fenêtre : elle est dans Facturation.", 409);
           invoice = { ...known, ...values };
-          for (const line of await lineQuery()) await db.InvoiceLine.delete(line.id);
-        } else {
+          await journal('SERVER_INVOICE_CORRECTED_BY_SECRETARIAT', 'Invoice', known.id, { ...content, total_avant: known.total_amount, part_mutuelle_avant: known.insurance_contribution });
+          for (const line of await db.InvoiceLine.filter({ invoice_id: known.id }, 'created_date', MAX_LINES)) await db.InvoiceLine.delete(line.id);
+        } else if (!known) {
           const number = `FAC-${today.replaceAll('-', '')}-${crypto.randomUUID().replaceAll('-', '').slice(0, 10).toUpperCase()}`;
-          invoice = await db.Invoice.create({ ...values, invoice_number: number, creation_ref: ref });
-          await journal('SERVER_INVOICE_BY_SECRETARIAT', 'Invoice', invoice.id, { medecin: doctor.email });
+          const created = await db.Invoice.create({ ...values, invoice_number: number, creation_ref: ref });
+          invoice = await keepFirst(db.Invoice, created, { creation_ref: ref, encode_par_id: user.id });
+          // La même demande est déjà en train d'aboutir : elle s'occupe des lignes et du paiement.
+          if (invoice.id !== created.id) return Response.json({ invoice: view(invoice) });
+          await journal('SERVER_INVOICE_BY_SECRETARIAT', 'Invoice', invoice.id, content);
+          await trace('CREATE', patient.id, 'Attestation', invoice.id);
         }
         // La facture contient déjà ses lignes : un échec ici ne doit pas inciter à facturer une seconde fois.
-        await db.InvoiceLine.bulkCreate(lines.map((line, index) => ({
+        if (!isSame)         await db.InvoiceLine.bulkCreate(lines.map((line, index) => ({
           ...line, cabinet_id: practice, medecin_id: doctor.id, invoice_id: invoice.id, date_prestation: today, creation_ref: `${ref}-${index}`,
         }))).catch((error: Error) => console.error('Lignes détaillées non enregistrées:', error?.message));
         if (body.paid === true) invoice = await pay(invoice, PAYMENTS.get(method)!, `${ref}-paiement`);
@@ -299,8 +377,8 @@ export default async function (req: Request): Promise<Response> {
         if (!invoice) return bad('Attestation introuvable', 404);
         const ref = asId(body.ref);
         if (!ref || !RECEIVED.includes(body.method)) return bad('Choisissez comment le patient a payé');
-        const [earlier] = await db.Payment.filter({ invoice_id: invoice.id, creation_ref: ref }, 'created_date', 1);
-        if (!earlier && patientDueOf(invoice) !== body.amount) return bad('Le montant à payer a changé. Fermez, puis rouvrez cette fenêtre.', 409);
+        const isRetry = (await paymentsOf(invoice)).some((payment) => payment.creation_ref === ref);
+        if (!isRetry && patientDueOf(invoice) !== body.amount) return bad('Le montant à payer a changé. Fermez, puis rouvrez cette fenêtre.', 409);
         return Response.json({ invoice: view(await pay(invoice, body.method, ref)) });
       }
 
@@ -317,34 +395,59 @@ export default async function (req: Request): Promise<Response> {
         }
         const sentAt = new Date().toISOString();
         let sent = 0;
+        let batches = 0;
         for (const group of groups.values()) {
           const [first] = group;
-          const sum = (field: string) => group.reduce((total, invoice) => total + (invoice[field] || 0), 0);
+          const describe = (list: Row[]) => {
+            const sum = (field: string) => list.reduce((total, invoice) => total + (invoice[field] || 0), 0);
+            return {
+              invoice_ids: list.map(({ id }) => id), invoice_count: list.length,
+              total_amount: sum('total_amount'), insurance_total: sum('insurance_contribution'), patient_total: sum('patient_contribution'),
+            };
+          };
           const batch = await db.InvoiceBatch.create({
             cabinet_id: practice, medecin_id: doctorIdOf(first), encode_par: nameOf(user), status: 'SENDING', trigger: 'manual', sent_at: sentAt,
             batch_number: `LOT-${sentAt.replace(/\D/g, '').slice(0, 14)}-${crypto.randomUUID().slice(0, 4).toUpperCase()}`,
-            oa_code: first.oa_code || first.oa_name || 'INCONNU', oa_name: first.oa_name || 'Mutuelle inconnue', invoice_count: group.length,
-            total_amount: sum('total_amount'), insurance_total: sum('insurance_contribution'), patient_total: sum('patient_contribution'),
-            invoice_ids: group.map(({ id }) => id),
+            oa_code: first.oa_code || first.oa_name || 'INCONNU', oa_name: first.oa_name || 'Mutuelle inconnue', ...describe(group),
           });
-          for (const invoice of group) await db.Invoice.update(invoice.id, { status: 'SENT', batch_id: batch.id, sent_at: sentAt });
-          await db.InvoiceBatch.update(batch.id, { status: 'SENT' });
-          await journal('SERVER_INVOICES_SENT_BY_SECRETARIAT', 'InvoiceBatch', batch.id, { medecin: doctorOf(first)?.email, nombre: group.length });
-          sent += group.length;
+          // Chaque attestation n'est prise que si elle attend encore : un autre poste l'envoie ou l'annule peut-être.
+          const taken: Row[] = [];
+          for (const invoice of group) {
+            const { updated } = await db.Invoice.updateMany({ id: invoice.id, status: 'PENDING' }, { $set: { status: 'SENT', batch_id: batch.id, sent_at: sentAt } });
+            if (updated) taken.push(invoice);
+          }
+          if (!taken.length) { await db.InvoiceBatch.delete(batch.id); continue; }
+          await db.InvoiceBatch.update(batch.id, { status: 'SENT', ...describe(taken) });
+          await journal('SERVER_INVOICES_SENT_BY_SECRETARIAT', 'InvoiceBatch', batch.id, { medecin: doctorOf(first)?.email, nombre: taken.length });
+          sent += taken.length;
+          batches += 1;
         }
-        return Response.json({ sent, batches: groups.size });
+        return Response.json({ sent, batches });
       }
 
       case 'cancel': {
         const invoice = await readInvoice(body.invoice_id);
         if (!invoice || invoice.encode_par_id !== user.id) return bad('Vous ne pouvez annuler que vos propres attestations. Demandez au médecin.', 404);
         if (invoice.invoice_date !== brusselsDate() || invoice.sent_at) return bad("Cette attestation est déjà envoyée ou date d'un autre jour : demandez au médecin de l'annuler.", 409);
-        const payments: Row[] = await db.Payment.filter({ invoice_id: invoice.id }, 'created_date', 50);
-        if (payments.some((payment) => !payment.encode_par)) return bad('Le médecin a déjà noté un paiement sur cette attestation : demandez-lui de l\'annuler.', 409);
+        const payments = await paymentsOf(invoice);
+        if (payments.some((payment) => payment.reconciled_by !== user.email)) return bad("Une autre personne a noté un paiement sur cette attestation : demandez au médecin de l'annuler.", 409);
+        const { updated } = await db.Invoice.updateMany(
+          { id: invoice.id, status: { $in: ['PENDING', 'NOT_SENT', 'PAID', 'PARTIAL', 'CANCELLED'] }, amount_paid: invoice.amount_paid ?? null },
+          { $set: { status: 'CANCELLED', amount_paid: 0, amount_due: 0, paid_at: null } },
+        );
+        if (!updated) return bad('Cette attestation vient de changer. Rechargez la page.', 409);
         // Relancé après une coupure, il termine de retirer les paiements.
-        await db.Invoice.update(invoice.id, { status: 'CANCELLED', amount_paid: 0, amount_due: 0, paid_at: null });
         for (const payment of payments) await db.Payment.delete(payment.id);
-        await journal('SERVER_INVOICE_CANCELLED_BY_SECRETARIAT', 'Invoice', invoice.id, { medecin: doctorOf(invoice)?.email, paiements_retires: payments.length });
+        const refunds = payments.map(({ amount, payment_method: mode }) => ({ montant: amount, mode }));
+        await journal('SERVER_INVOICE_CANCELLED_BY_SECRETARIAT', 'Invoice', invoice.id, { medecin: doctorOf(invoice)?.email, total: invoice.total_amount, paiements_retires: refunds });
+        if (refunds.length) {
+          // De l'argent noté comme reçu disparaît : son médecin doit le savoir.
+          await db.Notification.create({
+            recipient_email: doctorOf(invoice)!.email, type: 'general', read: false, archived: false, title: 'Attestation payée, puis annulée',
+            message: `${nameOf(user)} a annulé une attestation de ${(invoice.total_amount / 100).toFixed(2).replace('.', ',')} € déjà payée aujourd'hui.`, link: 'Facturation',
+          }).catch((error: Error) => console.error('Médecin non prévenu:', error?.message));
+        }
+        await trace('UPDATE', invoice.patient_id, 'Attestation annulée', invoice.id);
         return Response.json({ invoice: view({ ...invoice, status: 'CANCELLED', amount_paid: 0, amount_due: 0 }) });
       }
 

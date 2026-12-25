@@ -60,7 +60,7 @@ export default function BillingMandates({ user }) {
           </ul>
         )}
         <p className="text-sm text-muted-foreground">
-          Seul un médecin prescrit. Le secrétariat peut vous transmettre une demande d&apos;ordonnance : vous la trouvez dans Ordonnances, et vous décidez.
+          Une prestation peut laisser deviner un soin : la personne doit être tenue au secret par écrit. Seul un médecin prescrit. Le secrétariat peut vous transmettre une demande d&apos;ordonnance : vous la trouvez dans Ordonnances, et vous décidez.
         </p>
       </CardContent>
     </Card>

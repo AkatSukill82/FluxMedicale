@@ -92,7 +92,7 @@ export default function Utilisateurs() {
 
   const updateRoleMutation = useMutation({
     mutationFn: async ({ userId, newRole }) => {
-      return await base44.entities.User.update(userId, { role: newRole });
+      return await base44.functions.invoke('cabinet', { action: 'set_role', user_id: userId, role: newRole });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['users'] });
