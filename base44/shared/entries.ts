@@ -7,7 +7,7 @@ import { isMember, OFFICE_ENTITIES, TEAM_ENTITIES } from './practice.ts';
  *
  * Deux accords peuvent manquer :
  *  - `cabinet`  : un médecin du cabinet, puisque la personne va lire ses dossiers. Inutile si c'est lui qui l'ajoute ;
- *  - `personne` : le médecin qu'on ajoute, s'il a déjà des dossiers à lui. Sans cela, un administrateur les lirait
+ *  - `personne` : celui qu'on ajoute, s'il a déjà des dossiers à lui, quel que soit son rôle du moment. Sans cela, un administrateur les lirait
  *                 en créant un cabinet pour deux.
  * Un membre qui reçoit plus de droits passe par la même règle. Rien ne change avant le dernier accord.
  */
@@ -34,7 +34,8 @@ const bringsRecords = async (db: Row, person: Row): Promise<boolean> => {
     $or: [{ cabinet_id: person.id }, { $and: [{ cabinet_id: { $in: unshared } }, { $or: [{ created_by_id: person.id }, { created_by: person.email }] }] }],
   });
   // '' : un patient qui refuse le partage ne suivra pas, un rendez-vous pris hors cabinet si.
-  return await hasSome(db, ['Patient', 'Invoice'], own([null])) || await hasSome(db, ['RendezVous'], own([null, '']));
+  // Les rendez-vous qu'une secrétaire a encodés sont ceux d'un médecin : ils ne sont pas à elle.
+  return await hasSome(db, ['Patient', 'Invoice'], own([null])) || (isDoctor(person) && await hasSome(db, ['RendezVous'], own([null, ''])));
 };
 
 /**
@@ -74,7 +75,7 @@ export async function missingAgreements(db: Row, cabinet: Row, caller: Row, adde
   for (const person of added) {
     missing.set(person.id, [
       ...(isGuarded && !isTheirs && !returning.includes(person.id) ? ['cabinet'] : []),
-      ...(isDoctor(person) && person.id !== caller.id && await bringsRecords(db, person) ? ['personne'] : []),
+      ...(person.id !== caller.id && await bringsRecords(db, person) ? ['personne'] : []),
     ]);
   }
   return missing;
@@ -97,17 +98,22 @@ const ROLES: Record<string, string> = { admin: 'administrateur', editor: 'médec
 const LINK = 'ProfilMedecin?onglet=cabinet';
 const nameOf = (person: Row): string => person.full_name || person.email;
 
+/** Prévient les médecins du cabinet qu'une entrée attend leur accord. */
+export async function askDoctors(db: Row, cabinet: Row, person: Row, role: string): Promise<void> {
+  for (const doctor of (await doctorsIn(db, cabinet.id)).filter(({ id }) => id !== person.id)) {
+    await notifyPerson(db, doctor.email, {
+      title: 'Une personne attend votre accord', link: LINK,
+      message: `${nameOf(person)} (${ROLES[role]}) aura accès au cabinet « ${cabinet.nom} » si un médecin accepte. Répondez dans Paramètres, onglet Cabinet.`,
+    });
+  }
+}
+
 /** Note la demande et prévient ceux dont on attend la réponse. */
 export async function askAgreement(db: Row, cabinet: Row, person: Row, entry: { sorte: string; role: string; attend: string[] }, caller: Row): Promise<void> {
-  await db.CabinetEntry.create({ cabinet_id: cabinet.id, user_id: person.id, demande_par: caller.id, ...entry });
-  if (entry.attend.includes('cabinet')) {
-    for (const doctor of (await doctorsIn(db, cabinet.id)).filter(({ id }) => id !== person.id)) {
-      await notifyPerson(db, doctor.email, {
-        title: 'Une personne attend votre accord', link: LINK,
-        message: `${nameOf(person)} (${ROLES[entry.role]}) aura accès au cabinet « ${cabinet.nom} » si un médecin accepte. Répondez dans Paramètres, onglet Cabinet.`,
-      });
-    }
-  }
+  // Demandé par un médecin du cabinet : son accord est donné. Dans un cabinet encore vide, personne ne l'a donné.
+  const isTheirs = (await doctorsIn(db, cabinet.id)).some(({ id }) => id === caller.id);
+  await db.CabinetEntry.create({ cabinet_id: cabinet.id, user_id: person.id, demande_par: caller.id, ...entry, accord_cabinet: isTheirs && !entry.attend.includes('cabinet') });
+  if (entry.attend.includes('cabinet')) await askDoctors(db, cabinet, person, entry.role);
   if (entry.attend.includes('personne')) {
     await notifyPerson(db, person.email, {
       title: 'Un cabinet vous invite', link: LINK,

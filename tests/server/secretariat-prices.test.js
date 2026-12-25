@@ -81,9 +81,12 @@ test('le statut du patient vient de sa fiche, pas de la demande', async (t) => {
   assert.deepEqual([(await path(true, 2350)).status, (await path(false, 2350)).status], [200, 409]);
 });
 
-test('un code inconnu, ou une année pas encore publiée, ne bloque pas : la réponse le dit', async (t) => {
+test('un code ajouté par le cabinet, ou une année pas encore publiée, ne bloque pas ; un code inventé est refusé', async (t) => {
+  const NomenCode = [by(boss, 'nouveau', { code: '999999', title_fr: 'Nouveau', category: 'TECHNIQUE', honorarium: 9000, reimbursed: 9000, patient_share: 0 })];
   const MemoCode = [by(boss, 'memo', { code: 'DOSSIER', label: 'Frais de dossier', amount: 500, is_active: true })];
-  const { ask } = start(t, { MemoCode });
+  const { ask } = start(t, { MemoCode, NomenCode });
+  const invented = await ask({ ref: 'r0', lines: [LINE, { code: '999998', label: 'Inventé', price: 9000 }] });
+  assert.deepEqual([invented.status, /999998/.test(invented.data.error)], [409, true]);
   const { status, data } = await ask({ insurance_contribution: 1750, lines: [LINE, { code: '999999', label: 'Nouveau', price: 9000 }, { code: 'DOSSIER', label: 'Frais de dossier', price: 500 }] });
   assert.deepEqual([status, data.unverified], [200, ['999999']], 'un frais fixe n’a pas de tarif officiel');
   assert.deepEqual((await ask({ ref: 'r2' })).data.unverified, []);

@@ -63,6 +63,12 @@ La fonction `retention` calcule le dernier contact, liste les dossiers de plus d
 
 Une nouvelle entité liée à un patient s'ajoute dans `base44/shared/retention.ts` ; `npm test` échoue sinon.
 
+## Dossiers reçus et exportés
+
+`src/components/dossier/smf.js` écrit un dossier au format KMEHR (SMF ou PMF) et `dossierPdf.js` en PDF ; `tests/unit/smf.test.js` vérifie qu'ils se relisent sans perte. `receive.js` lit ce qu'un médecin reçoit, dans le navigateur : les lecteurs sont dans `src/components/import/parse/` (`pdfText.js` remet un PDF en lignes, `pdfRecord.js` les range). Un PDF n'est jamais enregistré sans relecture, et un fichier dont le numéro national ou la naissance diffère n'entre pas dans le dossier ouvert.
+
+La page ne peut pas lire elle-même un fichier privé (règle de sécurité, `scripts/csp.mjs`) : la fonction `patientFile` le fait, d'après la fiche et avec les droits du médecin.
+
 ## Équipe d'agents
 
 Dans Claude Code, `/equipe <demande>` réunit les agents de `.claude/agents` : `medecin` compte les clics, `dpo` et `rssi` contrôlent la vie privée et la sécurité, `developpeur` corrige, `qualite` vérifie. Le CEO reçoit une liste de décisions : aucun agent ne décide à sa place. L'agent `dpo` prépare le travail, il ne remplace pas le délégué à la protection des données à désigner.

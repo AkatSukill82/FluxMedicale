@@ -53,8 +53,8 @@ async function unfoldResults(patient, today) {
       sources[0].about = await inspect(sources[0], {});
       if (kindOf(sources[0].about.start) === 'fhir') for await (const other of readFhir(sources, newReport(), { onBytes() {}, today })) inside ??= other;
     } catch { /* illisible : gardé en document */ }
-    const isOther = inside?.identity.niss && patient.identity.niss && inside.identity.niss !== patient.identity.niss;
-    if (isOther) patient.warnings.push(`Un résultat de laboratoire porte le numéro national d'une autre personne : ${document.title}. Ses valeurs ne sont pas reprises.`);
+    const isOther = inside && ['niss', 'birthDate'].some((field) => inside.identity[field] && patient.identity[field] && inside.identity[field] !== patient.identity[field]);
+    if (isOther) patient.warnings.push(`Un résultat de laboratoire porte le numéro national ou la naissance d'une autre personne : ${document.title}. Ses valeurs ne sont pas reprises.`);
     if (!inside?.labs.length || isOther) { patient.documents.push(document); continue; }
     patient.labs.push(...inside.labs.map((lab) => ({
       ...lab,

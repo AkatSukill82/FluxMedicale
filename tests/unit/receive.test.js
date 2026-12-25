@@ -39,3 +39,20 @@ test('un fichier ne s’ajoute jamais au dossier d’une autre personne', () => 
   assert.deepEqual(findRecords(identity({}), [twin, ann]).map(({ record }) => record.id), ['ann']);
   assert.deepEqual(findRecords(identity({ birthDate: null }), [twin, ann]), []);
 });
+
+test('deux noms différents dans un même message sont deux personnes', async () => {
+  const { people } = await readReceived([pdf('Dossier de Anne Dubois', 'Allergies : Latex'), pdf('Dossier de Bernard Maes', 'Allergies : Pénicilline')]);
+  assert.equal(joinPeople(people), null);
+  // Un des fichiers ne dit rien du patient : le médecin confirme, même si l'autre est sûr.
+  const unnamed = await readReceived([file(message(patientFolder({ niss }))), pdf('Allergies : Pénicilline')]);
+  const joined = joinPeople(unnamed.people);
+  assert.equal(compareIdentity(joined, ann), 'unsure');
+});
+
+test('le PDF d’un enfant qui porte le numéro de sa mère ne va pas chez elle', async () => {
+  const { people: [{ patient }] } = await readReceived([pdf('Nom : Essai', 'Prénom : Zoe', 'Date de naissance : 12/09/2019', `NISS : ${niss}`, 'Allergies : Arachide')]);
+  assert.deepEqual([patient.identity.niss, findRecords(patient, [ann]), compareIdentity(patient, ann)], [null, [], 'other']);
+  assert.ok(patient.warnings.some((w) => w.includes('ne correspond pas au NISS')));
+  assert.equal(compareIdentity(identity({ niss, birthDate: '2019-09-12' }), ann), 'unsure', 'même numéro, autre naissance : jamais d’office');
+  assert.equal(compareIdentity(identity({ niss, family: 'Maes', given: ['Zoe'], birthDate: null }), ann), 'unsure');
+});

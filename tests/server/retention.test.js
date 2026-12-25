@@ -165,6 +165,33 @@ test('coupé au milieu : l’effacement se voit, et se termine sans recalculer l
   assert.equal(JSON.parse(w.tables.AuditLog.find((l) => l.action === 'PATIENT_ERASED').details).fiches, 233);
 });
 
+test('le patient revient pendant un effacement coupé : ce qui reste est gardé', async (t) => {
+  const w = world(t, { PatientErasure: [{ id: 'er', patient_id: 'p30', medecin_id: 'anne', dernier_contact: '1996-12-28', etape: 3, fiches: 4, fichiers: 0, created_date: '2026-12-20T10:00:00.000Z' }] });
+  w.tables.Consultation.push({ id: 'back', patient_id: 'p30', cabinet_id: 'oak', created_date: '2026-12-27T10:00:00.000Z', date_consultation: '2026-12-27T10:00:00.000Z' });
+  assert.equal((await w.erase(anne, 'p30')).status, 409);
+  assert.equal(w.tables.Consultation.filter((c) => c.patient_id === 'p30').length, 3);
+  assert.equal((await w.erase(anne, 'p30')).status, 409, 'et le délai est recalculé');
+});
+
+test('un collègue ne vieillit pas un dossier : la marque de reprise ne s’écrit qu’à la création', async (t) => {
+  const w = world(t, { VitalSigns: [{ id: 'v', patient_id: 'young', cabinet_id: 'oak', created_by_id: 'ben', created_by: ben.email, created_date: NOW, measured_at: NOW }] });
+  w.tables.Patient.push(patient('young', { import_ref: undefined, created_date: NOW }));
+  const mine = (entity) => w.database.entity(entity, w.tables.User.find((u) => u.id === 'ben'));
+  await refused(mine('VitalSigns').update('v', { import_ref: 'x', measured_at: '1990-01-01T00:00:00.000Z' }));
+  await mine('Patient').update('young', { import_ref: 'x', last_contact_at: '1990-01-01' });
+  assert.equal((await w.erase(ben, 'young')).status, 409);
+  w.tables.VitalSigns.length = 0;
+  assert.equal((await w.erase(ben, 'young')).status, 409, 'la fiche du patient seule ne prouve rien');
+});
+
+test('un fichier encore utilisé par un autre dossier n’est pas à effacer', async (t) => {
+  const file = (id, patient_id, file_uri) => old(id, { patient_id, file_uri, document_date: '1985-01-01' });
+  const w = world(t, { PatientDocument: [file('d1', 'p30', 'prive/a'), file('d2', 'p30', 'prive/b'), file('d3', 'recent', 'prive/b')] });
+  assert.deepEqual((await w.erase(anne, 'p30')).data, { done: true, files: 1 });
+  assert.deepEqual(w.tables.FileToErase.map((f) => f.adresse), ['prive/a']);
+  assert.ok(w.tables.Notification.some((n) => n.recipient_email === owner.email && /effacer dans Base44/.test(n.title)), 'l’éditeur est prévenu');
+});
+
 test('trop long pour un seul appel : reprend où il en était', async (t) => {
   const labs = Array.from({ length: 250 }, (_, i) => old(`lab${i}`, { patient_id: 'p30', sample_date: '1985-01-01' }));
   const w = world(t, { LabResult: labs });

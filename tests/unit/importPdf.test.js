@@ -226,3 +226,13 @@ test('un pied de page ne devient jamais un médicament', () => {
   const { entries } = classify([...body, { page: 1, text: 'Cabinet du Chêne', size: 8, edge: true }], today);
   assert.deepEqual(entries.filter((e) => e.kind === 'traitement').map((e) => e.text), ['Bisoprolol 2,5 mg']);
 });
+
+test('une ligne démesurée reste un texte et ne fige pas l’écran', () => {
+  const long = ['a1 '.repeat(40_000), '-'.repeat(100_000), `Traitement en cours : ${'1 mg '.repeat(20_000)}`, `12/12/2026 ${'TA 1'.repeat(20_000)}`];
+  const started = performance.now();
+  const found = classify([...lines('# Consultations\n12/12/2026 Contrôle'), ...long.map((text) => ({ page: 1, text, size: 10 }))], today);
+  found.entries.push(...long.flatMap((text, i) => ['allergie', 'traitement', 'labo', 'vaccin', 'mesure'].map((kind) => ({ id: `x${i}${kind}`, page: 1, kind, text }))));
+  const patient = toPatient(found, { today });
+  assert.ok(performance.now() - started < 1500, `${Math.round(performance.now() - started)} ms`);
+  assert.deepEqual([patient.allergies.length, patient.medications.length, patient.labs.length], [0, 0, 0]);
+});

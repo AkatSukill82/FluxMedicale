@@ -67,3 +67,19 @@ test('le plafond d’essais tient même si le compteur est remis à zéro', asyn
   }
   assert.equal(refused, 4);
 });
+
+test('une demande d’enrôlement oubliée ne remplace pas le code en place', async (t) => {
+  const clock = stopClock(t, START);
+  const { tables } = setUp();
+  const { data: stolen } = await mfa('enroll_start');
+  const [waiting] = tables.MFADevice.splice(0);
+  await enroll(START);
+  tables.MFADevice.push(waiting); // partie en même temps que celle du médecin
+  assert.equal((await mfa('enroll_confirm', { code: code(stolen.secret, START) })).status, 410);
+  assert.deepEqual(tables.MFADevice.map((d) => d.status), ['ACTIVE']);
+
+  setUp();
+  const { data: late } = await mfa('enroll_start');
+  clock.setTime(START + 16 * MINUTE);
+  assert.equal((await mfa('enroll_confirm', { code: code(late.secret, START + 16 * MINUTE) })).status, 410, 'expirée après un quart d’heure');
+});

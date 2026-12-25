@@ -43,6 +43,10 @@
       },
       "description": "Codes de secours \u00e0 usage unique"
     },
+    "remplace": {
+      "type": "string",
+      "description": "Dispositif actif quand la demande a commencé. S'il a changé, elle ne vaut plus"
+    },
     "is_active": {
       "type": "boolean",
       "default": true

@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { secrets } from 'base44:runtime';
-import { closeOtherSessions, closeSession, openSession, resumeSession } from '../../shared/access.ts';
+import { closeIfAlone, closeOtherSessions, closeSession, openSession, resumeSession } from '../../shared/access.ts';
 import { serverError, signedInUser } from '../../shared/auth.ts';
 import { practiceStamp } from '../../shared/practice.ts';
 import { asText, readBody } from '../../shared/input.ts';
@@ -34,6 +34,7 @@ const PERIOD = 30;
 const SKEW_STEPS = 1;            // ±30 s de tolérance d'horloge
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCKOUT_MINUTES = 15;
+const ENROLL_MINUTES = 15;
 // Plafond compté sur des lignes distinctes du journal, donc fiable même si
 // plusieurs essais arrivent en même temps.
 const MAX_ATTEMPTS_PER_WINDOW = 10;
@@ -360,7 +361,11 @@ export default async function (req: Request): Promise<Response> {
         const current = await resumeSession(db, user, jeton);
         if (current) return Response.json({ open: true, enrolled: Boolean(device), seance: current });
         if (device) {
-          if (!code) return Response.json({ open: false, enrolled: true });
+          if (!code) {
+            // Le passage horaire a pu manquer : un accès dont toutes les séances sont finies se ferme aussi ici.
+            await closeIfAlone(db, user.id);
+            return Response.json({ open: false, enrolled: true });
+          }
           const rejected = await rejectUnlessProven(base44, device, code);
           if (rejected) return rejected;
         }
@@ -405,6 +410,7 @@ export default async function (req: Request): Promise<Response> {
           totp_secret_encrypted: ciphertext,
           totp_secret_iv: iv,
           status: 'PENDING',
+          remplace: current?.id || '',
           is_active: false,
           failed_attempts: 0,
           enrolled_at: new Date().toISOString(),
@@ -426,6 +432,12 @@ export default async function (req: Request): Promise<Response> {
         const device = pending?.[0];
         if (!device) {
           return Response.json({ error: 'Aucun enrôlement en cours' }, { status: 404 });
+        }
+        // Une demande oubliée, ou d'avant un autre enrôlement, ne remplace pas le code en place aujourd'hui.
+        const current = await activeDeviceFor(base44, email);
+        if (Date.parse(device.enrolled_at) < Date.now() - ENROLL_MINUTES * 60_000 || (device.remplace || '') !== (current?.id || '')) {
+          await db.MFADevice.delete(device.id);
+          return Response.json({ error: 'Cette demande a expiré. Recommencez depuis le début.' }, { status: 410 });
         }
         if (isLocked(device)) {
           return Response.json({ error: 'Trop de tentatives. Réessayez plus tard.' }, { status: 429 });

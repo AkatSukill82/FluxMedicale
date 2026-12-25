@@ -4,7 +4,7 @@ import { addDays, brusselsDate } from '../../shared/brussels.ts';
 import { asId, asText, readBody } from '../../shared/input.ts';
 import { balanceOf, doctorIdOf, doctorsFor, ELECTRONIC, isRefused, isSecretary, patientDueOf, setMandate, statusOncePaid } from '../../shared/officeBilling.ts';
 import { matchesNiss, writtenNiss } from '../../shared/niss.ts';
-import { type Billed, checkAmounts, FLAGS, isPreferentialRight, knownSituation, officialRate, type PriceLine, type Situation, type Verdict } from '../../shared/officialRates.ts';
+import { type Billed, checkAmounts, FLAGS, isKnownCode, isPreferentialRight, knownSituation, officialRate, type PriceLine, type Situation, type Verdict } from '../../shared/officialRates.ts';
 import { READ_ON } from '../../shared/officialRatesData.ts';
 import { ADMIN_VIEW, adminChanges, hasWrongPostalCode, readAdminFields } from '../../shared/patientAdmin.ts';
 import { isMember, keeperOf, practiceStamp } from '../../shared/practice.ts';
@@ -497,6 +497,10 @@ export default async function (req: Request): Promise<Response> {
         const extras = [...new Set(lines.map((line) => line.nomenclature_code).filter((code) => !isOfficial(code)))];
         const fixed: Row[] = extras.length ? await db.MemoCode.filter({ code: { $in: extras }, is_active: true }, 'code', 200) : [];
         if (extras.some((code) => !fixed.some((memo) => memo.code === code))) return bad('Un des codes est inconnu');
+        const unlisted = [...new Set(lines.map((line) => line.nomenclature_code).filter((code) => isOfficial(code) && !isKnownCode(code)))];
+        const added: Row[] = unlisted.length ? await db.NomenCode.filter({ code: { $in: unlisted } }, 'code', 200) : [];
+        const invented = unlisted.find((code) => !added.some((row) => row.code === code));
+        if (invented) return bad(`Le code ${invented} n'est dans aucune liste. Vérifiez-le : le médecin peut le facturer lui-même.`, 409);
         if (insurance > lines.filter((line) => isOfficial(line.nomenclature_code)).reduce((sum, line) => sum + line.amount, 0)) return bad("L'attestation est incomplète");
 
         const [known] = await db.Invoice.filter({ creation_ref: ref, encode_par_id: user.id }, 'created_date', 1);

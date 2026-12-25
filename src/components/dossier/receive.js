@@ -61,19 +61,25 @@ export async function readReceived(files, { signal, onProgress } = {}) {
 /** Fiches tirées d'un PDF, d'après le rangement actuel de ses lignes. */
 export const readLines = (pdf) => sign(toPatient(pdf.found, { today: today(), file: pdf.file }), `${pdf.file.base64.length}|${pdf.file.base64.slice(-400)}`);
 
+const wordsOf = ({ family, given }) => plain([family, ...given].join(' ')).split(' ').filter((word) => word.length > 1);
+
 /** Un message porte souvent le PDF et le SMF du même patient : ils ne font qu'un. `null` s'il y a plusieurs patients. */
 export function joinPeople(people) {
   if (people.length < 2) return people[0]?.patient || null;
   // Le fichier structuré l'emporte : le PDF qui l'accompagne dit la même chose, et rejoint les documents.
   const structured = people.filter(({ pdf }) => !pdf);
   const [first] = structured.length ? structured : people;
+  // « Bernard » joint à « Anne » : deux noms sans un mot en commun sont deux personnes.
+  const names = people.map(({ patient }) => wordsOf(patient.identity)).filter((words) => words.length);
+  if (names.some((words) => !words.some((word) => names[0].includes(word)))) return null;
   const numbers = new Set(people.map(({ patient }) => patient.identity.niss).filter(Boolean));
   const births = new Set(people.map(({ patient }) => patient.identity.birthDate).filter(Boolean));
   if (numbers.size > 1 || births.size > 1 || structured.length > 1) return null;
-  const joined = { ...first.patient };
+  // Un des fichiers ne dit pas de qui il parle : le médecin confirme.
+  const joined = { ...first.patient, isPartlyUnknown: people.some(({ patient: { identity } }) => !identity.niss && !(identity.birthDate && wordsOf(identity).length > 1)) };
   LISTS.forEach((name) => {
     joined[name] = people.flatMap(({ patient, pdf }) => {
-      if (pdf && structured.length) return name === 'documents' ? patient.documents.filter(({ file }) => file.mime === 'application/pdf') : [];
+      if (pdf && structured.length && name !== 'warnings') return name === 'documents' ? patient.documents.filter(({ file }) => file.mime === 'application/pdf') : [];
       return patient[name];
     });
   });
@@ -82,27 +88,30 @@ export function joinPeople(people) {
 
 /**
  * Est-ce bien ce patient ?
- *  - 'same'   : même numéro national, ou même nom et même naissance ;
- *  - 'other'  : un autre numéro national ou une autre naissance : rien ne s'ajoute à son dossier ;
- *  - 'unsure' : le fichier n'en dit pas assez, le médecin confirme.
+ *  - 'same'   : même numéro national, ou même nom et même naissance, et rien ne dit le contraire ;
+ *  - 'other'  : un autre numéro national, ou une autre naissance : rien ne s'ajoute à son dossier ;
+ *  - 'unsure' : le fichier n'en dit pas assez, ou se contredit : le médecin confirme.
  */
-export function compareIdentity({ identity }, record) {
+export function compareIdentity({ identity, isPartlyUnknown = false }, record) {
   const known = nissOf(record);
-  if (identity.niss && known) return identity.niss === known ? 'same' : 'other';
-  if (identity.birthDate && record.birthDate && identity.birthDate !== record.birthDate.slice(0, 10)) return 'other';
+  const isNumber = Boolean(identity.niss && known) && identity.niss === known;
+  if (identity.niss && known && !isNumber) return 'other';
   const name = officialName(record);
-  const words = new Set(plain([name?.family, ...(name?.given || [])].join(' ')).split(' ').filter(Boolean));
-  const written = plain([identity.family, ...identity.given].join(' ')).split(' ').filter(Boolean);
-  const isNamed = written.length > 1 && written.every((word) => words.has(word));
-  return isNamed && identity.birthDate && record.birthDate ? 'same' : 'unsure';
+  const words = new Set(wordsOf({ family: name?.family || '', given: name?.given || [] }));
+  const written = wordsOf(identity);
+  if (identity.birthDate && record.birthDate && identity.birthDate !== record.birthDate.slice(0, 10)) return isNumber && written.some((word) => words.has(word)) ? 'unsure' : 'other';
+  if (isPartlyUnknown) return 'unsure';
+  // Le numéro d'un parent figure souvent dans le dossier de son enfant.
+  if (isNumber) return !written.length || written.some((word) => words.has(word)) ? 'same' : 'unsure';
+  return written.length > 1 && written.every((word) => words.has(word)) && identity.birthDate && record.birthDate ? 'same' : 'unsure';
 }
 
 /** Dossiers de l'app qui peuvent être ce patient, le plus sûr d'abord. */
 export function findRecords(patient, records) {
   const { identity } = patient;
   if (identity.niss) {
-    const exact = indexPatients(records).niss.get(identity.niss) || [];
-    if (exact.length) return exact.map((record) => ({ record, match: 'same' }));
+    const exact = (indexPatients(records).niss.get(identity.niss) || []).map((record) => ({ record, match: compareIdentity(patient, record) })).filter(({ match }) => match !== 'other');
+    if (exact.length) return exact;
   }
   return records.map((record) => ({ record, match: compareIdentity(patient, record) })).filter(({ match }) => match === 'same');
 }

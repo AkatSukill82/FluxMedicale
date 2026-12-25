@@ -14,6 +14,9 @@ import { toAllergyList } from '../../prescriptions/drugSafety.js';
 import { distinctRefs, fileName, finishIdentity, shorten } from './kmehr.js';
 import { hash, isoDateTime, isoDay, plain, readDate, readNiss } from './values.js';
 
+/** Une vraie ligne tient sur une page. Au-delà, elle reste un texte : la découper prendrait des secondes et figerait l'écran. */
+const MAX_LINE = 1000;
+
 /** Où va une ligne. L'ordre est celui de l'écran de relecture. */
 export const KINDS = {
   allergie: 'Allergie', chronique: 'Problème en cours', antecedent: 'Antécédent', operation: 'Opération', famille: 'Antécédent familial',
@@ -244,7 +247,8 @@ const FIELD = /^\s*([^:\t]{1,40}?)\s*(?::|\t)\s*(.*)$/;
  * @returns {{ identity: object, entries: object[], isLab: boolean }}
  *   Une entrée : { id, page, kind, text, date?, columns?, parts?, lab? }. `text` est la ligne telle qu'elle est écrite.
  */
-export function classify(lines, today) {
+export function classify(all, today) {
+  const lines = all.filter(({ text }) => text.length <= MAX_LINE);
   const body = bodySize(lines);
   const titles = new Set(lines.filter(({ text, size }) => size >= body && readTitle(text)).map(({ text }) => readTitle(text).kind));
   const rows = lines.filter(({ text }) => readAnalysis(text)).length;
@@ -265,7 +269,8 @@ export function classify(lines, today) {
   const add = (entry) => { entries.push({ id: `l${entries.length + 1}`, ...entry }); return entries.at(-1); };
   const open = (next) => { kind = next; columns = null; visit = null; when = null; lab = null; heading = ''; };
 
-  lines.forEach(({ page, text: written, size, xs, edge }) => {
+  all.forEach(({ page, text: written, size, xs, edge }) => {
+    if (written.length > MAX_LINE) { if (visit) (visit.parts[part] ??= []).push(written); else add({ page, kind: 'texte', text: written, heading }); return; }
     if (edge) { identity.push({ page, text: written }); return; }
     const isBig = size >= body * 1.12;
     if (!isLab) {
@@ -432,6 +437,8 @@ export function toPatient({ identity: found, entries, isLab }, { today, file }) 
   // Plusieurs numéros valables : celui du médecin ou d'un proche s'y trouve aussi. Aucun n'est choisi.
   if (found.numbers.length > 1) warn('Ce PDF contient plusieurs numéros nationaux. Vérifiez de quel patient il parle.');
   finishIdentity(patient.identity, found.numbers.length === 1 ? found.numbers : [], warn);
+  // Le numéro écrit est celui d'un autre, souvent d'un parent : il ne dit pas de qui est ce dossier.
+  if (patient.identity.mismatch) patient.identity.niss = null;
   patient.numbers = found.numbers;
 
   const texts = [];
@@ -448,6 +455,7 @@ export function toPatient({ identity: found, entries, isLab }, { today, file }) 
 
   entries.forEach((entry) => {
     const { kind } = entry;
+    if (kind !== 'visite' && entry.text.length > MAX_LINE) { keep(entry); return; }
     const text = oneLine(entry.text);
     const date = findDate(cell(entry, 'date') || cell(entry, 'begin') || text, today);
     const begin = { ...(date?.iso && date.iso <= today && { date_onset: date.iso }) };
@@ -516,7 +524,7 @@ export function toPatient({ identity: found, entries, isLab }, { today, file }) 
         anamnese: [reason.length > 300 && reason, ...(parts.anamnese || []), FROM_PDF].filter(Boolean).join('\n'),
         ...Object.fromEntries(['examen_clinique', 'diagnostic', 'prescriptions'].map((name) => [name, (parts[name] || []).join('\n')])),
       });
-      const measured = readMeasures(entry.text);
+      const measured = entry.text.split('\n').filter((line) => line.length <= MAX_LINE).flatMap(readMeasures);
       if (measured.length) addVitals(day, entry.time, measured, ref);
       taken();
     } else keep(entry);

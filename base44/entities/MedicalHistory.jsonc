@@ -133,7 +133,14 @@
     },
     "import_ref": {
       "type": "string",
-      "description": "Clé de l'élément dans l'export d'un autre logiciel, pour ne pas le reprendre deux fois"
+      "description": "Clé de l'élément dans l'export d'un autre logiciel, pour ne pas le reprendre deux fois. Verrouillée : elle décide de la durée de conservation",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
     },
     "cabinet_id": {
       "type": "string",

@@ -19,6 +19,9 @@ const rowsOf = (text: string) => new Map(text.trim().split('\n').map((line): [st
 const general = rowsOf(GENERAL);
 const specialist = rowsOf(SPECIALIST);
 
+/** Ce code figure-t-il dans la nomenclature, avec ou sans tarif ce jour-là ? */
+export const isKnownCode = (code: string): boolean => general.has(code) || specialist.has(code);
+
 type Variants = Record<string, (number | null)[]>;
 const readVariants = (text: string): Variants => Object.fromEntries([...text.matchAll(/([a-w])([\dx/]+)/g)].map(([, letter, amounts]) => {
   const [fee, bim = fee, std = bim] = amounts.split('/').map((amount) => (amount === 'x' ? null : Number(amount)));

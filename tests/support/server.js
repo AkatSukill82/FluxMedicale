@@ -35,8 +35,10 @@ export async function call(name, body, headers) {
 
 /** Chacun accepte dans ses réglages ce qui attend son accord : un médecin du cabinet, puis la personne elle-même. */
 export async function agreeToAll({ tables, signIn }) {
-  for (const { id, cabinet_id, user_id, attend } of [...tables.CabinetEntry]) {
-    for (const side of [...attend]) {
+  // Le premier médecin installé répond ensuite pour les suivants : la demande change alors d'accord attendu.
+  for (const { id, cabinet_id, user_id } of [...tables.CabinetEntry]) {
+    for (let entry; (entry = tables.CabinetEntry.find((e) => e.id === id));) {
+      const [side] = entry.attend;
       const doctor = tables.User.find((u) => u.cabinet_id === cabinet_id && u.cabinet_membre === 'oui' && u.role !== 'user' && u.id !== user_id);
       signIn(side === 'personne' ? { id: user_id } : doctor);
       const { status, data } = await call('cabinet', { action: 'answer_entry', entry_id: id, accept: true });

@@ -252,6 +252,8 @@ test('labo 2.0 : les valeurs du fichier FHIR contenu dans le KMEHR sont lues, le
 });
 
 test('labo 2.0 : le résultat d’une autre personne, ou illisible, ne donne aucune valeur', async () => {
+  const born = await one(report(linked(fhirLab('').replace('1901-02-03', '1950-05-05'), 'application/fhir+json')), {});
+  assert.equal(born.labs.length, 0, 'une autre naissance suffit');
   const other = await one(report(linked(fhirLab(nissOf('010203', 14)), 'application/fhir+json')), { niss: nissOf('010203', 12) });
   assert.equal(other.labs.length, 0);
   assert.ok(other.warnings.some((w) => w.includes("d'une autre personne")));

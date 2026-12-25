@@ -31,6 +31,10 @@
       },
       "description": "Accords qui manquent : un médecin du cabinet, et le médecin qui y apporte ses propres dossiers"
     },
+    "accord_cabinet": {
+      "type": "boolean",
+      "description": "Un médecin du cabinet a accepté. Revérifié à la fin : le cabinet a pu se remplir entre-temps"
+    },
     "demande_par": {
       "type": "string",
       "description": "Identifiant de l'administrateur"

@@ -52,11 +52,25 @@
     },
     "iban": {
       "type": "string",
-      "description": "IBAN pour facturation"
+      "description": "IBAN pour facturation. Un mot de passe volé, sans le code, ne détourne pas les paiements",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "data.acces_dossiers": "ouvert"
+          }
+        }
+      }
     },
     "bic": {
       "type": "string",
-      "description": "BIC (optionnel)"
+      "description": "BIC (optionnel)",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "data.acces_dossiers": "ouvert"
+          }
+        }
+      }
     },
     "mode_facturation_defaut": {
       "type": "string",

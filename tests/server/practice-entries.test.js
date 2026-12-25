@@ -202,3 +202,24 @@ test('un identifiant qui n’est pas un texte ne désigne aucune demande', async
   await agreeToAll(w);
   assert.equal(w.now('puppet').cabinet_membre, 'oui');
 });
+
+test('changer le rôle d’un médecin seul ne dispense pas de son accord', async () => {
+  const w = world({ Patient: [by(solo, 'p-solo'), by(anne, 'p', { cabinet_id: 'oak' })] });
+  await w.as(owner, { action: 'set_role', user_id: 'solo', role: 'user' });
+  assert.equal((await w.set(owner, 'oak', 'anne', 'ben', 'desk', 'solo')).data.waiting, 1);
+  assert.deepEqual(w.tables.CabinetEntry[0].attend, ['cabinet', 'personne']);
+  assert.deepEqual(await w.seen('anne'), ['p']);
+});
+
+test('une demande faite quand le cabinet était vide redemande l’accord des médecins arrivés depuis', async () => {
+  const w = world({ Cabinet: [...ORIGIN.Cabinet, { id: 'fir', nom: 'Sapin' }], Patient: [by(solo, 'p-solo'), by(fresh, 'p-fresh')] });
+  await w.set(owner, 'fir', 'solo', 'fresh');
+  const [first, second] = w.tables.CabinetEntry.map(({ id, user_id }) => ({ id, who: { id: user_id } }));
+  const accept = (who, { id }) => w.as(who, { action: 'answer_entry', entry_id: id, accept: true });
+  assert.deepEqual((await accept(first.who, first)).data, { accepted: true, waiting: false });
+  assert.deepEqual((await accept(second.who, second)).data, { accepted: true, waiting: true });
+  assert.equal(w.now(second.who.id).cabinet_membre, undefined);
+  assert.ok(w.tables.Notification.some((n) => n.recipient_email === w.now(first.who.id).email && n.title === 'Une personne attend votre accord'));
+  assert.deepEqual((await accept(first.who, second)).data, { accepted: true, waiting: false });
+  assert.equal(w.now(second.who.id).cabinet_membre, 'oui');
+});

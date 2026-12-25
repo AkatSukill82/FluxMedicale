@@ -1,5 +1,21 @@
 [
   {
+    "number": "0.18",
+    "date": "2026-12-25",
+    "title": "Un dossier qui voyage, des accès mieux gardés",
+    "items": [
+      { "id": "0.18-1", "kind": "nouveau", "text": "« Exporter le dossier », sous « ⋯ » : le dossier d'un patient en PDF et en SMF ou PMF, pour lui ou pour un autre logiciel médical. L'envoi par eHealthBox est encore simulé" },
+      { "id": "0.18-2", "kind": "nouveau", "text": "« Ajouter un dossier reçu » : un SMF, un résultat de laboratoire en XML ou un PDF rejoint le dossier du patient. Un PDF est relu ligne par ligne avec vous" },
+      { "id": "0.18-3", "kind": "nouveau", "text": "Chaque résultat reçu montre son laboratoire, son numéro INAMI et le numéro de la demande" },
+      { "id": "0.18-4", "kind": "nouveau", "text": "Le secrétariat crée un patient et corrige son adresse, sa mutuelle ou son numéro national, sans rien voir de médical" },
+      { "id": "0.18-5", "kind": "nouveau", "text": "Personne n'entre dans votre cabinet sans l'accord d'un de ses médecins, administrateur compris. Vous répondez dans Paramètres, onglet Cabinet" },
+      { "id": "0.18-6", "kind": "nouveau", "text": "Les dossiers sans contact depuis 30 ans se trouvent dans Paramètres, sous « ⋯ ». Vous décidez de les effacer" },
+      { "id": "0.18-7", "kind": "mieux", "text": "Le code de la double authentification est maintenant vérifié par le serveur, pas seulement par l'écran. Vous êtes prévenu si votre compte s'ouvre sur un nouvel appareil" },
+      { "id": "0.18-8", "kind": "mieux", "text": "Le serveur compare chaque prix au tarif officiel. Une attestation fautive reste en attente, avec la raison" },
+      { "id": "0.18-9", "kind": "corrige", "text": "Lire la carte eID d'un patient connu pouvait remplacer l'adresse de son dossier. Vérifiez les adresses si vous en aviez noté une autre" }
+    ]
+  },
+  {
     "number": "0.17",
     "date": "2026-12-25",
     "title": "Le secrétariat travaille avec vous",

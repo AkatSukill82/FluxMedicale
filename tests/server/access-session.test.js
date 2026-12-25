@@ -225,6 +225,28 @@ test('toute entité exige l’accès ouvert, une nouvelle aussi', () => {
   assert.deepEqual(FREE.filter((name) => Object.keys(schemas[name].properties).some((field) => named.test(field))), []);
 });
 
+test('mot de passe volé, sans le code : ni l’IBAN, ni les réglages, ni les listes ne changent', async () => {
+  const { database, now, tables } = world({ CabinetConfig: [{ id: 'cfg' }], Tarif: [{ id: 't', code: 'X' }], ExternalDoctor: [{ id: 'e', created_by_id: 'anne', name: 'Dr Peeters' }] });
+  await refused(database.updateSelf(now(), { iban: 'BE00' }));
+  for (const [entity, id] of [['CabinetConfig', 'cfg'], ['Tarif', 't'], ['ExternalDoctor', 'e'], ['Cabinet', null]]) {
+    const closed = database.entity(entity, now('boss'));
+    await refused(id ? closed.update(id, { name: 'x' }) : closed.create({ nom: 'x', adresse: 'x', ville: 'x' }));
+  }
+  await open();
+  await database.updateSelf(now(), { iban: 'BE00' });
+  assert.equal(tables.User.find((u) => u.id === 'anne').iban, 'BE00');
+});
+
+test('sans passage horaire, un accès périmé se ferme à la demande de code', async (t) => {
+  const clock = stopClock(t, START);
+  const { now, seen } = world();
+  const { seance } = await open();
+  await enroll(seance.jeton);
+  clock.setTime(START + 30 * 24 * HOUR);
+  assert.equal((await open({ jeton: seance.jeton })).open, false);
+  assert.deepEqual([now().acces_dossiers, await seen()], ['', []]);
+});
+
 test('dans une règle, « et » et « ou » alternent : Base44 refuse sinon l’écriture', () => {
   const nested = (rule, parent) => Object.entries(rule || {}).some(([key, parts]) => (key === '$and' || key === '$or') && (key === parent || parts.some((part) => nested(part, key))));
   const { schemas } = setUp().database;

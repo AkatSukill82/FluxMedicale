@@ -79,9 +79,14 @@ function contactDays(patient: Row, records: Found[], today: string): string[] {
   return days.filter(Boolean);
 }
 
-/** Dernier contact. Rien de daté : le jour où le dossier est arrivé dans FluxMed. */
-export const lastContact = (patient: Row, records: Found[], today = brusselsDate()): string =>
-  contactDays(patient, records, today).sort().at(-1) || written(patient, today);
+/**
+ * Dernier contact. Sans aucun soin repris d'un autre logiciel : le jour où le dossier est arrivé dans FluxMed. La
+ * fiche du patient se corrige à la main : seule, elle ne prouve pas que le dossier est ancien.
+ */
+export function lastContact(patient: Row, records: Found[], today = brusselsDate()): string {
+  const isProven = records.some(({ entity, record }) => record.import_ref && !NO_CARE_DATE.includes(entity));
+  return [...contactDays(patient, records, today), ...(isProven ? [] : [written(patient, today)])].sort().at(-1)!;
+}
 
 /** Qui tient ce dossier, et peut donc décider de sa fin. Celui qui a quitté le cabinet ne décide plus. */
 export const holdsPatient = (user: Row, patient: Row): boolean => isDoctor(user) && (patient.cabinet_id
@@ -98,6 +103,23 @@ export async function lastContactOf(db: Row, patient: Row): Promise<string> {
     names.forEach((entity, i) => found[i].forEach((record) => records.push({ entity, record })));
   }
   return lastContact(patient, records);
+}
+
+/** Une fiche de soin ajoutée depuis cet instant : le patient est revenu. */
+export async function hasNewContact(db: Row, patientId: string, since: string): Promise<boolean> {
+  for (const names of batches(CONTACTS, 8)) {
+    const found = await Promise.all(names.map((entity) => db[entity].filter({ [linksOf(entity)[0]]: patientId, created_date: { $gt: since } }, 'created_date', 1)));
+    if (found.some((rows) => rows.length)) return true;
+  }
+  return false;
+}
+
+/** Où l'app garde l'adresse d'un fichier. */
+const FILE_FIELDS: [string, string][] = [['PatientDocument', 'file_uri'], ['SecureDocument', 'file_uri'], ['Document', 'file_uri'], ['Document', 'file_ref_pdf'], ['LabResult', 'pdf_url']];
+/** Adresses que le dossier d'un autre patient utilise encore : elles ne sont pas à effacer. */
+export async function usedElsewhere(db: Row, files: string[], patientId: string): Promise<Set<string>> {
+  const found = await Promise.all(FILE_FIELDS.map(async ([entity, field]) => (await db[entity].filter({ [field]: { $in: files }, patient_id: { $ne: patientId } }, 'created_date', 500)).map((row: Row) => row[field])));
+  return new Set(found.flat());
 }
 
 const PAGE = 200;

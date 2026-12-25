@@ -43,7 +43,7 @@ const openSessions = (db: Row, userId: string): Promise<Row[]> =>
 const setAccess = (db: Row, userId: string, isOpen: boolean) => db.User.update(userId, { acces_dossiers: isOpen ? OPEN : '' });
 
 /** Ferme l'accès s'il ne reste aucune séance. */
-async function closeIfAlone(db: Row, userId: string): Promise<boolean> {
+export async function closeIfAlone(db: Row, userId: string): Promise<boolean> {
   if ((await openSessions(db, userId)).length) return false;
   await setAccess(db, userId, false);
   // Un autre appareil a pu s'ouvrir entre les deux : il ne doit pas rester dehors.

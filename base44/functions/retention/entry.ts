@@ -6,7 +6,7 @@ import { notifyAdmins } from '../../shared/notify.ts';
 import { practiceStamp } from '../../shared/practice.ts';
 import { batches } from '../../shared/records.ts';
 import {
-  CHILDREN, ERASED, findOldRecords, heldBy, holdsPatient, KEEP_TRACES_YEARS, lastContactOf, linksOf, MAX_YEARS, MIN_YEARS, yearsBefore,
+  CHILDREN, ERASED, findOldRecords, hasNewContact, heldBy, holdsPatient, KEEP_TRACES_YEARS, lastContactOf, linksOf, MAX_YEARS, MIN_YEARS, usedElsewhere, yearsBefore,
 } from '../../shared/retention.ts';
 
 /**
@@ -102,11 +102,20 @@ export default async function (req: Request): Promise<Response> {
           await journal('PATIENT_ERASURE_STARTED', patient.id, { dernier_contact: contact.slice(0, 4) });
         }
 
+        else if (await hasNewContact(db, patient.id, erasure.created_date)) {
+          // Coupé au milieu, puis le patient est revenu : ce qui reste, et ce qui vient d'être encodé, est gardé.
+          await db.PatientErasure.delete(erasure.id);
+          await journal('PATIENT_ERASURE_STOPPED', patient.id, { fiches: erasure.fiches || 0 });
+          return bad("Une fiche vient d'être ajoutée à ce dossier : l'effacement est arrêté. Ce qui restait est gardé.", 409);
+        }
+
         let { etape = 0, fiches = 0, fichiers = 0 } = erasure;
         const save = () => db.PatientErasure.update(erasure.id, { etape, fiches, fichiers });
         /** Efface ces fiches, et retient les fichiers qu'elles désignaient avant qu'on ne puisse plus les retrouver. */
         const remove = async (entity: string, rows: Row[]) => {
-          const files = [...new Set(rows.flatMap((row) => filesIn(row)))];
+          const all = [...new Set(rows.flatMap((row) => filesIn(row)))];
+          const used = all.length ? await usedElsewhere(db, all, patient.id) : new Set();
+          const files = all.filter((address) => !used.has(address));
           if (files.length) await db.FileToErase.bulkCreate(files.map((adresse) => ({ adresse, depuis: new Date().toISOString() })));
           await db[entity].deleteMany({ id: { $in: rows.map(({ id }) => id) } });
           fiches += rows.length;

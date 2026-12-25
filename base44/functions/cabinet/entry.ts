@@ -2,7 +2,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { forbidden, isDoctor, serverError, sessionUser } from '../../shared/auth.ts';
 import { asId, readBody } from '../../shared/input.ts';
 import { forgetAgendaLinks } from '../../shared/agendaLinks.ts';
-import { askAgreement, canAnswer, doctorsIn, givesMore, missingAgreements, rememberDoctors, roleAgreement } from '../../shared/entries.ts';
+import { askAgreement, askDoctors, canAnswer, doctorsIn, givesMore, missingAgreements, rememberDoctors, roleAgreement } from '../../shared/entries.ts';
 import { notifyPerson } from '../../shared/notify.ts';
 import { endMandates } from '../../shared/officeBilling.ts';
 import {
@@ -261,6 +261,12 @@ export default async function (req: Request): Promise<Response> {
           return Response.json({ role: target.role, waiting: true });
         }
         await changeRole(db, target, body.role, user);
+        const now = await db.User.get(target.id);
+        if (!isMember(target) && isMember(now) && await roleAgreement(db, { ...now, role: target.role }, body.role, user) !== 'none') {
+          // Elle vient d'entrer dans un cabinet, avec l'accord d'un médecin pour son ancien rôle.
+          await db.User.update(target.id, { role: target.role });
+          return bad("Cette personne vient d'entrer dans un cabinet. Rechargez la page, puis recommencez.", 409);
+        }
         return Response.json({ role: body.role });
       }
 
@@ -402,15 +408,26 @@ export default async function (req: Request): Promise<Response> {
           await db.CabinetEntry.update(entry.id, { role: person.role, ...(again && { attend: [...entry.attend, 'cabinet'] }) });
           return bad('Son rôle vient de changer. Vérifiez la demande, puis répondez à nouveau.', 409);
         }
+        const isAgreed = entry.accord_cabinet === true || side === 'cabinet';
         const attend = entry.attend.filter((other: string) => other !== side);
+        // Demandée quand le cabinet était vide : des médecins s'y sont peut-être installés depuis, avec leurs patients.
+        if (isEntry && !attend.length && !isAgreed && (await doctorsIn(db, cabinet.id)).length) attend.push('cabinet');
         await journal('CABINET_ENTRY_ACCEPTED', cabinet.id, { ...trace, accord: side });
         if (attend.length) {
-          await db.CabinetEntry.update(entry.id, { attend });
+          await db.CabinetEntry.update(entry.id, { attend, accord_cabinet: isAgreed });
+          if (attend.includes('cabinet') && !entry.attend.includes('cabinet')) await askDoctors(db, cabinet, person, entry.role);
           return Response.json({ accepted: true, waiting: true });
         }
         if (isEntry) {
           const staying = await db.User.filter({ cabinet_id: cabinet.id, cabinet_membre: 'oui' }, 'email', 200);
           await enter(db, cabinet, [person]);
+          const now = await db.User.get(person.id);
+          if (givesMore(entry.role, now.role)) {
+            // Son rôle a grandi pendant la réponse : l'accord ne valait pas pour lui.
+            await db.User.update(person.id, { cabinet_id: '', cabinet_membre: '' });
+            await db.CabinetEntry.update(entry.id, { role: now.role, attend: ['cabinet'], accord_cabinet: false });
+            return bad('Son rôle vient de changer. Vérifiez la demande, puis répondez à nouveau.', 409);
+          }
           await announce(db, cabinet, { staying, added: [person], removed: [], by: user });
         } else {
           await changeRole(db, person, entry.role, user);
