@@ -339,7 +339,7 @@ export default function MedicationManager({ patient }) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <CardTitle className="flex items-center gap-2">
             <Pill className="w-5 h-5 text-blue-600" />
-            Médicaments actuels
+            Autres médicaments
             <Badge variant="outline">{activeMedications.length}</Badge>
           </CardTitle>
           <div className="flex gap-2">
@@ -369,7 +369,7 @@ export default function MedicationManager({ patient }) {
 
         {activeMedications.length === 0 ? (
           <p className="text-sm text-muted-foreground italic text-center py-4">
-            Aucun médicament enregistré
+            Notez ici ce qui est pris sans ordonnance du cabinet.
           </p>
         ) : (
           <div className="space-y-3">

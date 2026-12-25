@@ -10,7 +10,7 @@ test('un résultat de labo', async (t) => {
   const { open, server } = await startApp(t, { faults: { lost: ['POST LabResult'] } });
   const page = await open('tom', 'Patients?patient=marc&tab=labo');
   await page.getByRole('button', { name: 'Encoder un résultat' }).click();
-  const form = page.getByRole('dialog');
+  const form = page.getByRole('form');
   await form.getByLabel('Laboratoire').fill('Labo Dinant');
   await form.getByLabel('Ligne 1 : analyse').fill('CRP');
   await form.getByLabel('CRP : valeur').fill('12');

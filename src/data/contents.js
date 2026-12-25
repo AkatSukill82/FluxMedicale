@@ -9,7 +9,7 @@ export const CONTENTS = [
   {
     id: 'medecins', title: 'Pour chaque médecin',
     items: [
-      { id: 'langue', text: 'App, lettres, notes et modèles en français ou en néerlandais. En anglais, une partie des menus seulement' },
+      { id: 'langue', text: 'App, lettres, notes et modèles en français, en néerlandais ou en anglais. Les libellés officiels de l\'INAMI restent en français ou en néerlandais' },
       { id: 'debut', text: 'Première utilisation guidée : le numéro INAMI donne la spécialité, les tarifs et les lettres suivent' },
       { id: 'specialites', text: 'Généralistes et 41 spécialités, avec le code de consultation de chacune, accrédité ou non' },
       { id: 'rapport', text: 'Rapport au médecin traitant, déjà rempli avec la consultation' },
@@ -23,7 +23,10 @@ export const CONTENTS = [
       { id: 'eid', text: "Lecture de la carte eID : le dossier s'ouvre, ou se crée" },
       { id: 'coordonnees', text: 'Adresse, téléphone, e-mail et identité modifiables depuis le dossier' },
       { id: 'famille', text: 'Famille : parents, enfants, conjoint et autres proches reliés entre eux' },
-      { id: 'resume', text: 'Résumé du dossier : allergies, antécédents, traitements en cours' },
+      { id: 'resume', text: 'Le dossier sur une page : mesures, antécédents, traitement et notes à gauche ; consultations, labo, ordonnances et documents au milieu ; ce que vous touchez s\'ouvre à droite, sans fenêtre' },
+      { id: 'notes', text: 'Notes sur le patient, enregistrées toutes seules, jamais lues par le secrétariat' },
+      { id: 'chercher', text: 'Recherche d\'un mot ou d\'une date dans le dossier, et filtre par genre et par année' },
+      { id: 'assistant-dossier', text: 'Assistant du dossier : « Qu\'ai-je noté le 16 décembre ? ». Il cherche dans l\'app, sans IA, et ne conseille aucun traitement' },
       { id: 'documents', text: 'Documents reçus et rédigés' },
       { id: 'vaccins', text: 'Vaccinations encodées dans FluxMed' },
       { id: 'mesures', text: 'Courbe de chaque mesure, deux mesures comparées, avant et après une date, bilan en PDF' },
@@ -37,7 +40,7 @@ export const CONTENTS = [
   {
     id: 'consultation', title: 'Consultation',
     items: [
-      { id: 'ecran', text: 'Un seul écran : ordonnance, Chapitre IV, certificat et attestation' },
+      { id: 'ecran', text: 'Écrite dans la page du patient, à côté de son dossier : ordonnance, Chapitre IV, certificat et attestation au même endroit' },
       { id: 'suite', text: 'Motif repris du rendez-vous, jours de maladie en un clic, puis patient suivant et prochain rendez-vous' },
       { id: 'brouillon', text: "Brouillon gardé en cas de coupure ou d'interruption" },
       { id: 'mesures', text: 'Tension, poids… et les mesures ou les calculs que le médecin crée lui-même' },

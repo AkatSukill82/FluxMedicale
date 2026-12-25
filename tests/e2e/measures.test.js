@@ -26,10 +26,10 @@ test('un médecin crée ses mesures et son calcul, les encode en consultation et
   await eventually(() => mine().length === 8, 'calcul ajouté');
 
   page = await open('tom', 'Patients?patient=marc');
-  await page.getByRole('button', { name: 'Nouvelle consultation' }).first().click();
-  const visit = page.getByRole('dialog', { name: 'Nouvelle consultation' });
+  await page.getByRole('button', { name: 'Consultation', exact: true }).click();
+  const visit = page.getByRole('region', { name: 'Nouvelle consultation' });
   await visit.getByRole('textbox', { name: /Motif/ }).fill('Reprise du sport');
-  await visit.getByRole('button', { name: /Paramètres/ }).first().click();
+  await visit.getByRole('button', { name: 'Autres mesures' }).click();
   await visit.getByLabel('Poids', { exact: true }).fill('80');
   await visit.getByRole('button', { name: /^Sport/ }).click();
   await visit.getByLabel('Masse grasse').fill('15');
@@ -44,7 +44,7 @@ test('un médecin crée ses mesures et son calcul, les encode en consultation et
   calculated.formula = calculated.formula.replace('100', '50');
   page = await open('tom', 'Patients?patient=marc&tab=suivi');
   await page.getByRole('button', { name: /^Masse maigre/ }).click();
-  await page.getByText('68', { exact: false }).first().waitFor();
+  await page.getByText('68', { exact: false }).filter({ visible: true }).first().waitFor();
   assert.deepEqual([...problems, ...serverProblems()], []);
 });
 

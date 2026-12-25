@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { format, isToday } from 'date-fns';
-import { dateLocale, SHORT_DAY } from '@/i18n/dateLocale';
+import { dateLocale, fullHour, SHORT_DAY } from '@/i18n/dateLocale';
 import { cn } from '@/lib/utils';
 import AgendaEvent from './AgendaEvent';
 import { dureeRdv, getRdvPatientName, heureEnMinutes, intervalleCreneau, minutesEnHeure, placerRdv } from './agendaUtils';
@@ -112,7 +112,7 @@ export default function AgendaGrid({
         <div className="grid flex-1" style={{ gridTemplateColumns: colonnes, minHeight: `calc(${heures.length} * var(--heure))` }}>
           <div className="flex flex-col">
             {heures.map((heure) => (
-              <div key={heure} className="tabular flex-1 border-t border-border pr-2 pt-0.5 text-right text-xs text-muted-foreground">{heure} h</div>
+              <div key={heure} className="tabular flex-1 border-t border-border pr-2 pt-0.5 text-right text-xs text-muted-foreground">{fullHour(heure)}</div>
             ))}
           </div>
 

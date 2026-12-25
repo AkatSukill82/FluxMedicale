@@ -144,7 +144,7 @@ export function removeIdentity(text, patient) {
 }
 
 /** Langue demandée à l'IA dans les consignes : celle de l'interface. */
-export const IN_LANGUAGE = LANG === 'nl' ? 'en néerlandais' : 'en français';
+export const IN_LANGUAGE = { nl: 'en néerlandais', en: 'en anglais' }[LANG] || 'en français';
 
 async function requireFeature(feature) {
   const features = await getCabinetFeatures();

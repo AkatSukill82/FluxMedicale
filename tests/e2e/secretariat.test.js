@@ -16,7 +16,7 @@ test('le médecin autorise son secrétariat, qui facture alors en son nom', asyn
   const { open, server, problems, serverProblems } = await startApp(t, { changes: { User: doctors } });
   const before = await open('sofia', 'Patients?patient=helene', { size: 'tablet' });
   await before.getByRole('heading', { name: 'Hélène Vandamme' }).waitFor();
-  assert.equal(await before.getByRole('button', { name: 'Attestation', exact: true }).count(), 0);
+  assert.equal(await before.getByRole('button', { name: 'Facturation', exact: true }).count(), 0);
   assert.equal(await before.getByRole('link', { name: 'Facturation' }).count(), 0);
 
   const doctor = await open('claire', 'ProfilMedecin?onglet=cabinet');
@@ -26,8 +26,8 @@ test('le médecin autorise son secrétariat, qui facture alors en son nom', asyn
   await doctor.getByText(/Facture en votre nom depuis le/).waitFor();
 
   const desk = await open('sofia', 'Patients?patient=helene', { size: 'tablet' });
-  await desk.getByRole('button', { name: 'Attestation', exact: true }).click();
-  const form = desk.getByRole('dialog', { name: 'Attestation' });
+  await desk.getByRole('button', { name: 'Facturation', exact: true }).click();
+  const form = desk.getByRole('region', { name: 'Nouvelle attestation' });
   await form.getByText('au nom de Dr Claire Fontaine', { exact: false }).waitFor();
   await form.getByText(/Code 101032/).waitFor();
   assert.equal(await form.getByText(/Me proposer ceci d'office/).count(), 0, 'les habitudes du médecin ne se changent pas d’ici');
@@ -97,7 +97,7 @@ test('depuis l’agenda, l’attestation prend le médecin du rendez-vous', asyn
   const page = await open('sofia', 'Agenda', { size: 'tablet' });
   await page.getByRole('button', { name: /Marc Delvaux/ }).first().click();
   await page.getByRole('link', { name: 'Attestation' }).click();
-  const form = page.getByRole('dialog', { name: 'Attestation' });
+  const form = page.getByRole('region', { name: 'Nouvelle attestation' });
   await form.getByRole('combobox', { name: 'Au nom de' }).getByText('Dr Tom Maes').waitFor();
   assert.doesNotMatch(page.url(), /@|attestation/, 'ni e-mail ni action dans l’adresse');
   assert.deepEqual([...problems, ...serverProblems()], []);
@@ -199,8 +199,8 @@ for (const size of ['tablet', 'phone']) {
     const { User, BillingMandate } = allowed('claire', 'tom');
     const { open, server, problems, serverProblems } = await startApp(t, { changes: { BillingMandate, User: User.map((user) => (user.id === 'claire' ? { ...user, is_conventionne: false } : user)) } });
     const page = await open('sofia', 'Patients?patient=helene', { size });
-    await page.getByRole('button', { name: 'Attestation', exact: true }).click();
-    const form = page.getByRole('dialog', { name: 'Attestation' });
+    await page.getByRole('button', { name: 'Facturation', exact: true }).click();
+    const form = page.getByRole('region', { name: 'Nouvelle attestation' });
     const choose = async (name) => { await form.getByRole('combobox', { name: 'Au nom de' }).click(); await page.getByRole('option', { name }).click(); await form.getByText(/Code 101032/).waitFor(); };
     await choose('Dr Tom Maes');
     await form.getByText('Tiers payant, frais fixes', { exact: true }).click();
@@ -210,7 +210,7 @@ for (const size of ['tablet', 'phone']) {
     await form.getByRole('button', { name: /^Changer le prix/ }).click();
     await form.getByLabel('Honoraire en euros').fill('50');
     await form.getByRole('checkbox', { name: 'Imprimer le reçu' }).click();
-    // Claire devient conventionnée pendant que la fenêtre est ouverte.
+    // Claire devient conventionnée pendant la saisie.
     server.tables.User.find(({ id }) => id === 'claire').is_conventionne = true;
     await form.getByRole('button', { name: 'Enregistrer' }).click();
     await page.getByText(/50,00\s€ demandés, le tarif officiel est de .* Un médecin conventionné garde le tarif officiel\./).waitFor();

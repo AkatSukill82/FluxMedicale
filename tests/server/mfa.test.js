@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { backend } from '../support/functions.js';
 import { call, setUp, stopClock } from '../support/server.js';
 import { code } from '../support/totp.js';
 
@@ -82,4 +83,20 @@ test('une demande d’enrôlement oubliée ne remplace pas le code en place', as
   const { data: late } = await mfa('enroll_start');
   clock.setTime(START + 16 * MINUTE);
   assert.equal((await mfa('enroll_confirm', { code: code(late.secret, START + 16 * MINUTE) })).status, 410, 'expirée après un quart d’heure');
+});
+
+test('sans la clé du serveur, l’écran dit quoi ajouter au lieu d’une panne', async (t) => {
+  const { secrets } = backend;
+  t.after(() => { backend.secrets = secrets; });
+  const { tables } = setUp();
+  for (const MFA_ENCRYPTION_KEY of [undefined, 'trop-courte', 'z'.repeat(64)]) {
+    backend.secrets = { ...secrets, MFA_ENCRYPTION_KEY };
+    const { status, data } = await mfa('enroll_start');
+    assert.deepEqual([status, data.code], [503, 'cle_absente']);
+    assert.match(data.error, /MFA_ENCRYPTION_KEY/);
+    assert.equal((await mfa('open')).data.open, true, 'sans code activé, le dossier s’ouvre quand même');
+  }
+  assert.equal(tables.MFADevice?.length || 0, 0, 'aucune demande à moitié créée');
+  backend.secrets = { ...secrets, MFA_ENCRYPTION_KEY: ` ${secrets.MFA_ENCRYPTION_KEY}\n` };
+  assert.equal((await mfa('enroll_start')).status, 200, 'un espace recopié avec la clé ne gêne pas');
 });

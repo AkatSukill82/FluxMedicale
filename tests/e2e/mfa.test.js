@@ -36,8 +36,8 @@ for (const size of ['tablet', 'phone']) {
     await page.getByRole('heading', { name: 'Code de vérification' }).waitFor();
     assert.equal(await page.getByText('Delvaux').count(), 0, 'rien avant le code');
     await enterCode(page, next());
-    await page.getByRole('button', { name: 'Nouvelle consultation' }).first().click();
-    const visit = page.getByRole('dialog', { name: 'Nouvelle consultation' });
+    await page.getByRole('button', { name: 'Consultation', exact: true }).click();
+    const visit = page.getByRole('region', { name: 'Nouvelle consultation' });
     await visit.getByRole('textbox', { name: /Motif/ }).fill('Douleur au genou');
 
     shut(server, 'tom');

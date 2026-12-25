@@ -18,8 +18,8 @@ function read() {
 }
 
 export const LANG = read();
-/** Pour les dates et les nombres. L'anglais garde les formats belges. */
-export const LOCALE = LANG === 'nl' ? 'nl-BE' : 'fr-BE';
+/** Pour les dates et les nombres : jour/mois/année dans les trois langues. */
+export const LOCALE = { nl: 'nl-BE', en: 'en-GB' }[LANG] || 'fr-BE';
 
 /** Retient la langue de cet appareil. Renvoie `false` si rien ne change ou si ce n'est pas possible. */
 export function saveLanguage(code) {

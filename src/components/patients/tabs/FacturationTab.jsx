@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Loader2, Plus } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/lib/AuthContext';
@@ -11,7 +11,7 @@ import { callSecretariat, isSecretariat } from '../../secretariat/secretariat';
 const RECENT = 10;
 
 /** Attestations du patient : ce qu'il doit encore, puis la liste. */
-export default function FacturationTab({ patient, onNewBilling }) {
+export default function FacturationTab({ patient }) {
   const [showAll, setShowAll] = useState(false);
   const { user } = useAuth();
   const { data: invoices = [], isLoading, isError, refetch } = useQuery({
@@ -34,12 +34,9 @@ export default function FacturationTab({ patient, onNewBilling }) {
 
   return (
     <section className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold">
-          {due > 0 ? `Le patient doit encore ${formatCents(due)}` : invoices.length > 0 ? 'Tout est payé' : 'Aucune attestation'}
-        </h2>
-        {onNewBilling && <Button variant="outline" size="sm" onClick={onNewBilling}><Plus /> Attestation sans consultation</Button>}
-      </div>
+      <h2 className="text-lg font-semibold">
+        {due > 0 ? `Le patient doit encore ${formatCents(due)}` : invoices.length > 0 ? 'Tout est payé' : 'Aucune attestation'}
+      </h2>
       {invoices.length > 0 && <InvoiceList invoices={showAll ? invoices : invoices.slice(0, RECENT)} getPatient={() => patient} />}
       {!showAll && invoices.length > RECENT && (
         <Button variant="outline" onClick={() => setShowAll(true)}>Voir les {invoices.length} attestations</Button>

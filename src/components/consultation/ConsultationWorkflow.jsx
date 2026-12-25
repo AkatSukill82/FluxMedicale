@@ -2,14 +2,13 @@ import React, { useState, useEffect, useRef } from 'react';
 import { format } from 'date-fns';
 import { base44 } from '@/api/base44Client';
 import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { ask } from '@/components/ask';
 import {
-  Activity, BookOpen, CalendarPlus, Camera, Check, ClipboardList, Ellipsis, FileText, Loader2, Pencil, Pill, Receipt,
+  BookOpen, CalendarPlus, Camera, Check, ClipboardList, Ellipsis, FileText, LogOut, Loader2, Pencil, Pill, Receipt,
   Send, Shield, Sparkles, Syringe, TestTubes, X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -26,8 +25,6 @@ import ProtocolSelector from '../protocols/ProtocolSelector';
 import ProtocolViewer from '../protocols/ProtocolViewer';
 import ChapterIVRequestForm from '../chapterIV/ChapterIVRequestForm';
 import QuickVaccination from '../vaccinations/QuickVaccination';
-import AllergyPill from '../patients/AllergyPill';
-import MedicalSummary from '../patients/MedicalSummary';
 import QuestionnaireCard from '../questionnaire/QuestionnaireCard';
 import { PERMISSIONS, usePermissions } from '../auth/RBACGuard';
 import BillingSection, { PAYMENT_METHODS } from './BillingSection';
@@ -43,7 +40,7 @@ import { useCabinetFeatures } from '@/lib/cabinetFeatures';
 import { isSimulated } from '@/lib/integrationStatus';
 import { uploadPrivateFile } from '@/lib/privateFiles';
 import { isSessionOver } from '@/lib/sessionPurge';
-import { describeAllergies, formatDate } from '../prescriptions/drugSafety';
+import { formatDate } from '../prescriptions/drugSafety';
 import { followRenewals } from '../prescriptions/prescriptionService';
 import { confirmPrescriptionSafety, usePrescriptionSafety } from '../prescriptions/usePatientSafetyData';
 import { defaultInvoiceType, formatCents as formatAmount, generateInvoiceNumber } from '../facturation/invoiceUtils';
@@ -65,10 +62,10 @@ import {
 
 /**
  * Ce que le médecin peut ajouter à la note, dans l'ordre où cela s'affiche. Rien n'est
- * ouvert d'office. `action` ouvre une fenêtre au lieu d'une partie de la page.
+ * ouvert d'office. `action` ouvre une fenêtre au lieu d'une partie de la page. Les constantes
+ * sont déjà dans la note.
  */
 const ADDITIONS = [
-  { id: 'vitals', label: 'Paramètres', icon: Activity },
   { id: 'medications', label: 'Ordonnance', icon: Pill },
   { id: 'chapter4', label: 'Chapitre IV', icon: Shield, action: true },
   { id: 'certificates', label: 'Certificat', icon: FileText },
@@ -77,6 +74,15 @@ const ADDITIONS = [
   { id: 'followup', label: 'Suivi', icon: CalendarPlus },
   { id: 'photos', label: 'Photo', icon: Camera },
   { id: 'vaccine', label: 'Vaccin', icon: Syringe, action: true },
+];
+
+/** Champ, titre, exemple et hauteur de départ. */
+const NOTE_FIELDS = [
+  ['motif', 'Motif', 'Ce qui amène le patient', 1],
+  ['anamnese', 'Anamnèse', 'Histoire de la maladie, antécédents utiles', 3],
+  ['examen_clinique', 'Examen clinique', 'Ce que vous avez constaté', 2],
+  ['diagnostic', 'Diagnostic', 'Diagnostic posé', 1],
+  ['traitement', 'Traitement et conseils', 'Conduite à tenir, conseils remis au patient', 2],
 ];
 
 /** Copie du brouillon dans le dossier : celle du poste disparaît à la déconnexion. */
@@ -109,22 +115,27 @@ const CONFLICTS = {
   changee: 'Cette consultation a été modifiée sur un autre appareil.',
 };
 
-/**
- * L'assistant est démonté à la fermeture : la consultation suivante repart d'une
- * saisie vide. Il restait auparavant monté avec les données de la précédente,
- * qu'un second « Enregistrer » dupliquait.
- *
- * @param {object} [resume]  consultation du dossier à reprendre (brouillon, ou du jour)
- */
+/** Constantes toujours visibles dans la note ; les autres s'ajoutent d'un geste. */
+const MAIN_VITALS = ['systolic', 'diastolic', 'heart_rate', 'weight'];
+const hasOtherVitals = (vitals) => Object.entries(vitals).some(([key, value]) => key !== 'own_values' && !MAIN_VITALS.includes(key)
+  && (value && typeof value === 'object' ? Object.values(value).some(Boolean) : value !== '' && value !== undefined && value !== null));
+
 /** Jour de la visite (AAAA-MM-JJ) : aujourd'hui tant que rien n'est enregistré. */
 const visitDayOf = ({ at }) => format(at ? new Date(at) : new Date(), 'yyyy-MM-dd');
 
-export default function ConsultationWorkflow({ isOpen, ...props }) {
-  if (!isOpen) return null;
-  return <ConsultationDialog key={`${props.patient?.id}-${props.resume?.id}`} isOpen {...props} />;
+/**
+ * La consultation, écrite dans la page du patient, à côté de son dossier. Une autre consultation
+ * repart d'une saisie vide : elle est remontée, jamais remplie avec les données de la précédente.
+ *
+ * @param {object} [resume]  consultation du dossier à reprendre (brouillon, ou du jour)
+ * @param {(isBusy: boolean) => void} onBusyChange  quelque chose est écrit et pas encore terminé
+ * @param {{ current: object }} controls  reçoit `renew(médicaments)` et `consultationId()`
+ */
+export default function ConsultationWorkflow(props) {
+  return <ConsultationPane key={`${props.patient?.id}-${props.resume?.id}`} {...props} />;
 }
 
-function ConsultationDialog({ patient, isOpen, onClose, resume }) {
+function ConsultationPane({ patient, onClose, resume, onBusyChange, controls }) {
   const queryClient = useQueryClient();
   const [openSections, setOpenSections] = useState([]); // parties ouvertes, même encore vides
   const [goTo, setGoTo] = useState(null); // partie à montrer : { id }, un nouvel objet à chaque demande
@@ -445,8 +456,7 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
     }
   };
 
-  // Retour du navigateur, tablette mise en veille, autre page ouverte : la fenêtre
-  // disparaît sans passer par handleClose.
+  // Autre patient, autre page, tablette mise en veille : la saisie disparaît sans passer par handleClose.
   const leave = useRef(null);
   const closed = useRef(false);
   useEffect(() => {
@@ -781,7 +791,7 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
       queryClient.invalidateQueries();
     },
     onError: (error) => {
-      // Un conflit s'affiche dans la fenêtre, avec la marche à suivre.
+      // Un conflit s'affiche au-dessus de la note, avec la marche à suivre.
       if (!Object.values(CONFLICTS).includes(error.message)) {
         toast.error('L\'enregistrement n\'est pas complet', {
           id: INCOMPLETE_TOAST,
@@ -801,7 +811,6 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
   const payment = PAYMENT_METHODS.find(({ value }) => value === paymentMethod);
 
   const isFilled = {
-    vitals: !!vitalsText(vitalSigns),
     medications: selectedMedications.length > 0,
     photos: attachedImages.length > 0,
     chapter4: selectedMedications.some((m) => m.chapter_iv_request_id),
@@ -809,8 +818,7 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
   };
   const clearSection = async (id) => {
     if (isFilled[id] && !await ask({ title: 'Retirer cette partie et ce qui y est écrit ?', confirm: 'Retirer', danger: true })) return;
-    if (id === 'vitals') setVitalSigns({});
-    else if (id === 'medications') setSelectedMedications([]);
+    if (id === 'medications') setSelectedMedications([]);
     else if (id === 'photos') setAttachedImages([]);
     else setCarePlanData((prev) => ({ ...prev, ...Object.fromEntries(PLAN_FIELDS[id].map((field) => [field, ''])) }));
     setOpenSections((prev) => prev.filter((open) => open !== id));
@@ -832,7 +840,6 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
     onChapterIV: (medication) => setChapterIV({ medication }),
   };
   const sectionContent = (id) => {
-    if (id === 'vitals') return <VitalSignsInput data={vitalSigns} onChange={setVitalSigns} patientBirthDate={patient?.birthDate} patientGender={patient?.gender} />;
     if (id === 'photos') {
       return (
         <ImageAttachments images={attachedImages} onChange={setAttachedImages} isUploading={isAddingPhoto} onUploadingChange={setIsAddingPhoto} patient={patient} />
@@ -854,32 +861,57 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
   /** Texte dicté ou proposé : toujours à la suite de la saisie, jamais à sa place. */
   const appendTo = (field, text) => setConsultationData((prev) => ({ ...prev, [field]: addText(prev[field], text) }));
 
+  const applyTemplate = (template) => {
+    const content = template.content || {};
+    setConsultationData(prev => ({
+      ...prev,
+      // Un modèle choisi passe avant le motif repris du rendez-vous, jamais avant ce qui est écrit.
+      motif: (prev.motif !== proposedReason && prev.motif) || content.motif || prev.motif,
+      anamnese: addText(prev.anamnese, content.anamnese),
+      examen_clinique: addText(prev.examen_clinique, content.examen_clinique),
+      diagnostic: addText(prev.diagnostic, content.diagnostic),
+      traitement: addText(prev.traitement, content.prescriptions)
+    }));
+    toast.info('Modèle ajouté à la suite de vos notes', {
+      description: 'La touche Tab va d\'un champ [à remplir] au suivant. Gardez seulement ce que vous avez constaté.',
+    });
+  };
+
+  const isBusy = (hasContent && !finished) || isSaving || isAddingPhoto;
+  const noteBusy = useRef(onBusyChange);
+  noteBusy.current = onBusyChange;
+  useEffect(() => { noteBusy.current(isBusy); }, [isBusy]);
+  useEffect(() => () => noteBusy.current(false), []);
+  useEffect(() => {
+    controls.current = {
+      renew: (drugs) => { setSelectedMedications((prev) => addDrugs(prev, drugs)); showSection('medications'); },
+      consultationId: () => saved.current.consultationId,
+    };
+    return () => { controls.current = null; };
+  });
+
+  const canWrite = !finished && !hasDraft;
+  const showAllVitals = openSections.includes('vitals') || hasOtherVitals(vitalSigns);
+
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => { if (!open && !isSaving) handleClose(); }}>
-      <DialogContent
-        className="flex h-[94dvh] max-w-[84rem] flex-col gap-0 overflow-hidden p-0 sm:p-0"
-        onInteractOutside={(e) => e.preventDefault()}
-        // Une fenêtre ouverte par-dessus garde ses propres touches.
-        onKeyDown={(e) => {
-          if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || !e.currentTarget.contains(e.target)) return;
-          e.preventDefault();
-          if (!finished && !hasDraft && !conflict && !isSaving && !isAddingPhoto) handleSave();
-        }}
-      >
-        <DialogHeader className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 space-y-0 px-4 pb-3 pr-14 pt-1.5 sm:flex sm:flex-row sm:px-6 sm:pr-16 sm:pt-3.5">
-          <div className="min-w-0">
-            <DialogTitle>{resume ? `Consultation du ${formatDate(resume.date_consultation)}` : 'Nouvelle consultation'}</DialogTitle>
-            <p className="text-sm text-muted-foreground">
-              {patientName}
-              {keptAt && !finished && `, brouillon gardé dans le dossier à ${format(keptAt, 'HH:mm')}`}
-            </p>
+    <section
+      aria-labelledby="consultation-titre"
+      className="flex flex-col rounded-3xl bg-blush-soft/50 md:h-full md:overflow-hidden"
+      // Une fenêtre ouverte par-dessus garde ses propres touches.
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || !e.currentTarget.contains(e.target)) return;
+        e.preventDefault();
+        if (canWrite && !conflict && !isSaving && !isAddingPhoto && !showTemplates) handleSave();
+      }}
+    >
+        <header className="flex shrink-0 items-center gap-x-3 px-4 pb-2 pt-3 xl:px-5">
+          <div className="min-w-0 flex-1">
+            <h2 id="consultation-titre" className="text-xl font-semibold leading-snug">{resume ? `Consultation du ${formatDate(resume.date_consultation)}` : 'Nouvelle consultation'}</h2>
+            {keptAt && !finished && <p className="text-sm text-muted-foreground">{`Brouillon gardé dans le dossier à ${format(keptAt, 'HH:mm')}`}</p>}
           </div>
-          <AllergyPill className="max-sm:order-last max-sm:col-span-2 max-sm:justify-self-start" info={describeAllergies({ ...prescriptionSafety, freeText: patient?.allergies })} />
-          {!finished && !hasDraft && (
-            <div className="ml-auto flex items-center gap-1">
-              <Button variant="outline" className="max-sm:w-11 max-sm:px-0" aria-label="Utiliser un modèle" onClick={() => setShowTemplates(true)}>
-                <ClipboardList /> <span className="max-sm:hidden">Modèle</span>
-              </Button>
+          {canWrite && !showTemplates && (
+            <div className="flex shrink-0 items-center gap-1">
+              <Button variant="outline" onClick={() => setShowTemplates(true)} aria-label="Utiliser un modèle"><ClipboardList /> Modèle</Button>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" size="icon" aria-label="Autres outils"><Ellipsis /></Button>
@@ -890,11 +922,12 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
                     <DropdownMenuItem onSelect={() => setShowAIAssistant(true)}><Sparkles /> Relire mes notes avec l&apos;IA</DropdownMenuItem>
                   )}
                   <DropdownMenuItem onSelect={() => setShowReportGenerator(true)}><FileText /> Rapport PDF</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={handleClose}><LogOut /> {isBusy ? 'Arrêter et garder en brouillon' : 'Fermer la consultation'}</DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
           )}
-        </DialogHeader>
+        </header>
 
         {finished ? (
           <ConsultationSaved patient={patient} result={finished} onClose={onClose} />
@@ -908,16 +941,16 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
         ) : (
         <>
         {conflict && (
-          <div role="alert" className="mx-4 mb-3 shrink-0 rounded-2xl bg-orange-50 p-4 text-orange-950 sm:mx-6">
+          <div role="alert" className="mx-4 mb-3 shrink-0 rounded-2xl bg-orange-50 p-4 text-orange-950 xl:mx-5">
             <p className="font-bold">{CONFLICTS[conflict]}</p>
             <p>
-              Plus rien n&apos;est enregistré ici. Copiez ce qui manque, fermez cette fenêtre, puis ouvrez la
-              consultation dans le dossier.
+              Plus rien n&apos;est enregistré ici. Copiez ce qui manque, fermez cette consultation, puis
+              rouvrez-la dans le dossier.
             </p>
           </div>
         )}
-        <div className="grid min-h-0 flex-1 content-start gap-5 overflow-y-auto px-4 pb-5 pt-1 sm:px-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
-          <div className="min-w-0 space-y-4">
+        {showTemplates && <ConsultationTemplates onClose={() => setShowTemplates(false)} onSelectTemplate={applyTemplate} />}
+        <div className={cn('min-h-0 flex-1 space-y-4 px-4 pb-5 pt-1 md:overflow-y-auto xl:px-5', showTemplates && 'hidden')}>
             {resume?.statut === 'Brouillon' && !fullDraft && (
               <p className="rounded-2xl bg-orange-50 p-4 text-sm text-orange-900">
                 Brouillon repris en texte. Si des médicaments, un certificat ou des prestations étaient prévus, ajoutez-les à
@@ -928,26 +961,30 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
             <QuestionnaireCard patientId={patient.id} day={visitDay} anamnesis={consultationData.anamnese} onReuse={(text) => appendTo('anamnese', text)} />
 
             <section id="consultation-note" className="scroll-mt-2 space-y-3">
-              {[
-                ['motif', 'Motif', 'Ce qui amène le patient', 1],
-                ['anamnese', 'Anamnèse', 'Histoire de la maladie, antécédents utiles', 3],
-                ['examen_clinique', 'Examen clinique', 'Ce que vous avez constaté', 3],
-                ['diagnostic', 'Diagnostic', 'Diagnostic posé', 1],
-                ['traitement', 'Traitement et conseils', 'Conduite à tenir, conseils remis au patient', 2],
-              ].map(([field, label, placeholder, rows]) => (
-                <div key={field} className="grid gap-1 sm:grid-cols-[11.5rem_minmax(0,1fr)] sm:gap-3">
-                  <Label htmlFor={`consultation-${field}`} className="sm:pt-[calc(0.875rem+1px)] sm:leading-5">{label}</Label>
-                  <Textarea
-                    id={`consultation-${field}`}
-                    value={consultationData[field]}
-                    onChange={setField(field)}
-                    onKeyDown={goToNextGap}
-                    placeholder={placeholder}
-                    rows={rows}
-                    autoFocus={field === 'motif'}
-                    className="min-h-0 resize-none [field-sizing:content]"
-                  />
-                </div>
+              {NOTE_FIELDS.map(([field, label, placeholder, rows]) => (
+                <React.Fragment key={field}>
+                  {field === 'examen_clinique' && (
+                    <div id="consultation-vitals" className="scroll-mt-2">
+                      <VitalSignsInput
+                        data={vitalSigns} onChange={setVitalSigns} patientBirthDate={patient?.birthDate} patientGender={patient?.gender}
+                        only={showAllVitals ? undefined : MAIN_VITALS} onShowAll={() => showSection('vitals')}
+                      />
+                    </div>
+                  )}
+                  <div className="grid gap-1">
+                    <Label htmlFor={`consultation-${field}`}>{label}</Label>
+                    <Textarea
+                      id={`consultation-${field}`}
+                      value={consultationData[field]}
+                      onChange={setField(field)}
+                      onKeyDown={goToNextGap}
+                      placeholder={placeholder}
+                      rows={rows}
+                      autoFocus={field === 'motif'}
+                      className="min-h-0 resize-none py-2.5 [field-sizing:content]"
+                    />
+                  </div>
+                </React.Fragment>
               ))}
               <CodingFields
                 reason={consultationData}
@@ -978,7 +1015,7 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
               )}
             </section>
 
-            <section aria-label="Ajouter à la consultation" className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-9">
+            <section aria-label="Ajouter à la consultation" className="grid grid-cols-[repeat(auto-fit,minmax(5.75rem,1fr))] gap-2">
               {additions.map((addition) => (
                 <ActionTile
                   key={addition.id} compact icon={isFilled[addition.id] ? Check : addition.icon} label={addition.label}
@@ -996,20 +1033,12 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
                 {sectionContent(id)}
               </section>
             ))}
-          </div>
-
-          <aside aria-label="Rappel du dossier" className="min-w-0 lg:sticky lg:top-0 lg:self-start">
-            <MedicalSummary
-              patientId={patient.id} safetyData={prescriptionSafety}
-              onRenew={(drugs) => { setSelectedMedications((prev) => addDrugs(prev, drugs)); showSection('medications'); }}
-            />
-          </aside>
         </div>
 
         {/* L'attestation est prête d'avance : un seul bouton pour finir. */}
-        <div className="shrink-0 border-t">
+        <div className={cn('shrink-0 border-t bg-blush-soft max-md:sticky max-md:bottom-0 max-md:rounded-b-3xl', showTemplates && 'hidden')}>
           {isBillingOpen && (
-            <section id="consultation-billing" aria-label="Attestation" className="max-h-[55dvh] overflow-y-auto border-b px-4 py-4 sm:px-6">
+            <section id="consultation-billing" aria-label="Attestation" className="max-h-[55dvh] overflow-y-auto border-b bg-card px-4 py-4 xl:px-5">
               <BillingSection
                 patient={patient} patientName={patientName} user={currentUser}
                 codes={selectedCodes} setCodes={setSelectedCodes}
@@ -1019,7 +1048,7 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
               />
             </section>
           )}
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 sm:px-6">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 xl:px-5">
             <button
               type="button"
               aria-expanded={isBillingOpen}
@@ -1040,7 +1069,7 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
             </button>
             <Button size="lg" onClick={handleSave} disabled={isSaving || isAddingPhoto || !!conflict}>
               {isSaving || isAddingPhoto ? <Loader2 className="animate-spin" /> : <Check />}
-              {isSaving ? 'Enregistrement' : isAddingPhoto ? 'Ajout de la photo' : 'Terminer'}
+              {isSaving ? 'Enregistrement' : isAddingPhoto ? 'Ajout de la photo' : selectedCodes.length > 0 ? 'Terminer et facturer' : 'Terminer'}
             </Button>
           </div>
         </div>
@@ -1120,30 +1149,6 @@ function ConsultationDialog({ patient, isOpen, onClose, resume }) {
           }}
         />
       )}
-
-      {/* Modal Templates */}
-      {showTemplates && (
-        <ConsultationTemplates
-          isOpen={showTemplates}
-          onClose={() => setShowTemplates(false)}
-          onSelectTemplate={(template) => {
-            const content = template.content || {};
-            setConsultationData(prev => ({
-              ...prev,
-              // Un modèle choisi passe avant le motif repris du rendez-vous, jamais avant ce qui est écrit.
-              motif: (prev.motif !== proposedReason && prev.motif) || content.motif || prev.motif,
-              anamnese: addText(prev.anamnese, content.anamnese),
-              examen_clinique: addText(prev.examen_clinique, content.examen_clinique),
-              diagnostic: addText(prev.diagnostic, content.diagnostic),
-              traitement: addText(prev.traitement, content.prescriptions)
-            }));
-            toast.info('Modèle ajouté à la suite de vos notes', {
-              description: 'La touche Tab va d\'un champ [à remplir] au suivant. Gardez seulement ce que vous avez constaté.',
-            });
-          }}
-        />
-      )}
-      </DialogContent>
-      </Dialog>
+    </section>
       );
       }

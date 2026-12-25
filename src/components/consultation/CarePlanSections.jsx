@@ -35,7 +35,7 @@ function MedicationsSection({ patient, selectedMedications, setSelectedMedicatio
       patient={patient} medications={selectedMedications} setMedications={setSelectedMedications} safetyData={prescriptionSafety}
       diagnosis={consultationData?.diagnostic} onChapterIV={onChapterIV}
       // Sur grand écran, le rappel du dossier reste à côté.
-      currentClassName="lg:hidden"
+      currentClassName="xl:hidden"
     />
   );
 }
@@ -210,7 +210,7 @@ function ReferralSection({ data, onChange }) {
         className="h-24 resize-none"
       />
       <PlanNotice>
-        Ce texte va dans la note. La lettre n&apos;est ni créée ni envoyée : rédigez-la avec « Document » dans le dossier.
+        Ce texte va dans la note. La lettre n&apos;est ni créée ni envoyée : rédigez-la avec ⋯, puis « Certificat ou document ».
       </PlanNotice>
       <TaskDate
         id="referral-check-date"

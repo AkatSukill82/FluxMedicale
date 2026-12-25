@@ -27,7 +27,9 @@ import { useI18n } from '../../i18n/i18nContext';
 import AIDocumentAnalyzer from '../../documents/AIDocumentAnalyzer';
 import PatientDocumentsManager from '../../documents/PatientDocumentsManager';
 import DocumentScanner from '../../documents/DocumentScanner';
+import { isLetter } from '../../documents/documentTypes';
 import { fileOf, openPatientFile } from '../../documents/fileAddress';
+import { useWrittenDocuments } from '../../documents/usePatientDocuments';
 import { usePermissions, PERMISSIONS } from '../../auth/RBACGuard';
 import { recordPatientAccess } from '@/lib/auditLog';
 import { createPageUrl } from '@/utils';
@@ -37,9 +39,6 @@ const safeFormat = (value, pattern, options) => {
   const date = value ? new Date(value) : null;
   return date && !isNaN(date.getTime()) ? format(date, pattern, options) : '';
 };
-
-/** Lettre écrite dans la page Lettres : elle s'y rouvre, avec sa mise en page. */
-const isLetter = (doc) => doc.type === 'LETTER' && (doc.tags || []).includes('lettre');
 
 export default function DocumentsTab({ patient }) {
   const navigate = useNavigate();
@@ -56,11 +55,7 @@ export default function DocumentsTab({ patient }) {
   });
   const canEdit = usePermissions(currentUser).hasPermission(PERMISSIONS.EDIT_MEDICAL_DATA);
 
-  const { data: documents = [], isLoading, isError, refetch } = useQuery({
-    queryKey: ['documents', patient.id],
-    queryFn: () => base44.entities.Document.filter({ patient_id: patient.id }, '-created_date'),
-    enabled: !!patient.id
-  });
+  const { data: documents = [], isLoading, isError, refetch } = useWrittenDocuments(patient.id);
 
   const { data: templates = [], isLoading: isLoadingTemplates } = useQuery({
     // Même préfixe que la page Modèles, pour être rafraîchi avec elle

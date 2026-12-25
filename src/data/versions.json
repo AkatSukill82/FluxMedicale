@@ -1,5 +1,20 @@
 [
   {
+    "number": "0.19",
+    "date": "2026-12-25",
+    "title": "Nouvelle fiche patient, en trois langues",
+    "items": [
+      { "id": "0.19-1", "kind": "nouveau", "text": "La fiche patient montre tout sur un seul écran : à gauche le résumé médical et la courbe, au milieu les consultations, le labo, les ordonnances et les documents, à droite ce que vous touchez" },
+      { "id": "0.19-2", "kind": "nouveau", "text": "Filtrez le dossier par genre, par année, par mot ou par date" },
+      { "id": "0.19-3", "kind": "nouveau", "text": "Demandez à l'assistant ce qui est écrit dans le dossier, par exemple « Qu'ai-je noté le 16 décembre 1998 ? ». Il cherche dans l'app, sans IA, et ne conseille aucun traitement" },
+      { "id": "0.19-4", "kind": "nouveau", "text": "Gardez vos notes sur le patient à côté de son dossier. Le secrétariat ne les voit pas" },
+      { "id": "0.19-5", "kind": "nouveau", "text": "L'app existe entièrement en néerlandais et en anglais" },
+      { "id": "0.19-6", "kind": "mieux", "text": "Consultation, Médicaments, Labo, Documents et Facturation sont des onglets de la fiche. Vous écrivez la consultation à droite en relisant le dossier" },
+      { "id": "0.19-7", "kind": "mieux", "text": "L'app demande avant de quitter une ordonnance, une attestation ou un labo pas encore enregistré" },
+      { "id": "0.19-8", "kind": "mieux", "text": "Si la double authentification n'est pas encore réglée par l'administrateur, le message le dit clairement" }
+    ]
+  },
+  {
     "number": "0.18.1",
     "date": "2026-12-25",
     "title": "Créer son cabinet sans blocage",

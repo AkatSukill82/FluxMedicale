@@ -35,7 +35,7 @@ function PrescriptionRow({ prescription, patient, due, onRenew, isRenewing, isBu
           {(prescription.medicaments || []).map((med, index) => (
             <p key={index} className="break-words">
               <span className="font-semibold">{med.nom_produit || 'Médicament sans nom'}</span>
-              {med.posologie && <span className="text-muted-foreground">, {med.posologie}</span>}
+              {med.posologie && <span translate="no" className="text-muted-foreground">, {med.posologie}</span>}
             </p>
           ))}
           <p className="text-sm text-muted-foreground">

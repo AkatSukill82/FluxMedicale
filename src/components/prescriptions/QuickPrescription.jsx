@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle, Ellipsis, Loader2, Pill, Settings } from 'lucide-react';
 import { toast } from 'sonner';
@@ -23,7 +23,7 @@ import { confirmPrescriptionSafety, invalidatePrescriptionQueries, usePrescripti
 const RECURRING_FIELDS = ['is_recurring', 'recurring_frequency', 'max_renewals', 'chronic_condition', 'next_renewal_date', 'recurring_end_date'];
 
 /** Ordonnance faite : il reste à l'imprimer. */
-function Created({ prescription, patient, onClose }) {
+function Created({ prescription, patient, onClose, closeLabel }) {
   return (
     <>
       <p className="flex items-center gap-3 rounded-2xl bg-green-50 p-4 text-lg font-semibold text-green-900">
@@ -33,7 +33,7 @@ function Created({ prescription, patient, onClose }) {
       <p className="rounded-2xl bg-orange-50 p-4 text-sm text-orange-900">
         {prescription.recip_e_rid ? `RID Recip-e : ${prescription.recip_e_rid}` : NOT_SENT_MESSAGE}
       </p>
-      <Button variant="outline" size="lg" onClick={onClose}>Fermer</Button>
+      <Button variant="outline" size="lg" onClick={onClose}>{closeLabel}</Button>
     </>
   );
 }
@@ -41,10 +41,12 @@ function Created({ prescription, patient, onClose }) {
 /**
  * Ordonnance sans consultation : la même saisie que dans la consultation, allergies en vue.
  *
+ * @param {boolean} [isInPage]  dans l'onglet Médicaments du patient ; sinon dans une fenêtre
+ * @param {(isDirty: boolean) => void} [onDirtyChange]  des médicaments sont choisis et pas encore enregistrés
  * @param {object[]} [initialMedications]  déjà dans l'ordonnance à l'ouverture, à relire (renouvellement)
  * @param {(prescription: object) => void} [onCreated]
  */
-export default function QuickPrescription({ patient, onClose, initialMedications = [], onCreated }) {
+export default function QuickPrescription({ patient, onClose, initialMedications = [], onCreated, isInPage = false, onDirtyChange }) {
   const queryClient = useQueryClient();
   const [medications, setMedications] = useState(() => addDrugs([], initialMedications));
   const [created, setCreated] = useState(null);
@@ -52,6 +54,12 @@ export default function QuickPrescription({ patient, onClose, initialMedications
   const [showSettings, setShowSettings] = useState(false);
   const [recurring, setRecurring] = useState({});
   const [chapterIV, setChapterIV] = useState(null); // médicament dont on fait la demande
+
+  const isDirty = medications.length > 0 && !created;
+  const noteDirty = useRef(onDirtyChange);
+  noteDirty.current = onDirtyChange;
+  useEffect(() => { noteDirty.current?.(isDirty); }, [isDirty]);
+  useEffect(() => () => noteDirty.current?.(false), []);
 
   const safetyData = usePrescriptionSafety(patient, medications);
   // Une ordonnance récurrente renouvelée garde son propre calendrier.
@@ -101,14 +109,61 @@ export default function QuickPrescription({ patient, onClose, initialMedications
     );
   }
 
+  const saveOnKey = (event) => {
+    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && event.currentTarget.contains(event.target) && !created) handlePrescribe();
+  };
+  const tools = !created && (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon" className="ml-auto" aria-label="Autres outils"><Ellipsis /></Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onSelect={() => setShowSettings(true)}><Settings /> Présentation de mes ordonnances</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+  const body = created ? <Created prescription={created} patient={patient} onClose={onClose} closeLabel={isInPage ? 'Nouvelle ordonnance' : 'Fermer'} /> : (
+    <>
+      <MedicationEditor
+        patient={patient} medications={medications} setMedications={setMedications} safetyData={safetyData} onChapterIV={setChapterIV}
+      />
+      {canRecur && <RecurringPrescriptionForm value={recurring} onChange={setRecurring} />}
+    </>
+  );
+  const footer = !created && medications.length > 0 && (
+    <div className="flex shrink-0 flex-wrap items-center justify-end gap-x-4 gap-y-2 border-t px-4 py-3 sm:px-6">
+      {incomplete && <p className="min-w-0 flex-1 basis-52 text-sm text-orange-900">Il manque la posologie ou la durée de {incomplete.product_name}.</p>}
+      <Button size="lg" onClick={handlePrescribe} disabled={prescribe.isPending}>
+        {prescribe.isPending ? <Loader2 className="animate-spin" /> : <Pill />} Enregistrer l&apos;ordonnance
+      </Button>
+    </div>
+  );
+  const chapterForm = chapterIV && (
+    <ChapterIVRequestForm
+      isOpen
+      onClose={() => setChapterIV(null)}
+      patient={patient}
+      medication={chapterIV}
+      onSuccess={(request) => setMedications((prev) => prev.map((m) => (m.id === chapterIV.id ? { ...m, chapter_iv_request_id: request.id } : m)))}
+    />
+  );
+
+  if (isInPage) {
+    return (
+      <section aria-labelledby="ordonnance-titre" className="flex flex-col rounded-3xl bg-blush-soft/50" onKeyDown={saveOnKey}>
+        <div className="flex shrink-0 items-center gap-3 px-4 pb-2 pt-3 sm:px-6"><h2 id="ordonnance-titre" className="text-xl font-semibold">Nouvelle ordonnance</h2>{tools}</div>
+        <div className="grid grid-cols-[minmax(0,1fr)] content-start gap-4 px-4 pb-5 pt-1 sm:px-6">{body}</div>
+        {footer}
+        {chapterForm}
+      </section>
+    );
+  }
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent
         className="flex max-h-[94dvh] max-w-4xl flex-col gap-0 overflow-hidden p-0 sm:p-0"
-        onInteractOutside={(event) => { if (medications.length > 0 && !created) event.preventDefault(); }}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && event.currentTarget.contains(event.target) && !created) handlePrescribe();
-        }}
+        onInteractOutside={(event) => { if (isDirty) event.preventDefault(); }}
+        onKeyDown={saveOnKey}
       >
         <DialogHeader className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 space-y-0 px-4 pb-3 pr-14 pt-3.5 text-left sm:flex sm:flex-row sm:px-6 sm:pr-16">
           <div className="min-w-0">
@@ -116,47 +171,11 @@ export default function QuickPrescription({ patient, onClose, initialMedications
             <p className="text-sm text-muted-foreground" translate="no">{getPatientFullName(patient)}</p>
           </div>
           <AllergyPill className="max-sm:order-last max-sm:col-span-2 max-sm:justify-self-start" info={describeAllergies({ ...safetyData, freeText: patient.allergies })} />
-          {!created && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" className="ml-auto" aria-label="Autres outils"><Ellipsis /></Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={() => setShowSettings(true)}><Settings /> Présentation de mes ordonnances</DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
+          {tools}
         </DialogHeader>
-
-        <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] content-start gap-4 overflow-y-auto px-4 pb-5 pt-1 sm:px-6">
-          {created ? <Created prescription={created} patient={patient} onClose={onClose} /> : (
-            <>
-              <MedicationEditor
-                patient={patient} medications={medications} setMedications={setMedications} safetyData={safetyData} onChapterIV={setChapterIV}
-              />
-              {canRecur && <RecurringPrescriptionForm value={recurring} onChange={setRecurring} />}
-            </>
-          )}
-        </div>
-
-        {!created && medications.length > 0 && (
-          <div className="flex shrink-0 flex-wrap items-center justify-end gap-x-4 gap-y-2 border-t px-4 py-3 sm:px-6">
-            {incomplete && <p className="min-w-0 flex-1 basis-52 text-sm text-orange-900">Il manque la posologie ou la durée de {incomplete.product_name}.</p>}
-            <Button size="lg" onClick={handlePrescribe} disabled={prescribe.isPending}>
-              {prescribe.isPending ? <Loader2 className="animate-spin" /> : <Pill />} Enregistrer l&apos;ordonnance
-            </Button>
-          </div>
-        )}
-
-        {chapterIV && (
-          <ChapterIVRequestForm
-            isOpen
-            onClose={() => setChapterIV(null)}
-            patient={patient}
-            medication={chapterIV}
-            onSuccess={(request) => setMedications((prev) => prev.map((m) => (m.id === chapterIV.id ? { ...m, chapter_iv_request_id: request.id } : m)))}
-          />
-        )}
+        <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] content-start gap-4 overflow-y-auto px-4 pb-5 pt-1 sm:px-6">{body}</div>
+        {footer}
+        {chapterForm}
       </DialogContent>
     </Dialog>
   );

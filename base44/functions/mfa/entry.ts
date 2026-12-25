@@ -25,7 +25,7 @@ import { asText, readBody } from '../../shared/input.ts';
  * Un code juste ouvre aussi l'accès aux dossiers (`shared/access.ts`) : les règles des entités l'exigent, un
  * mot de passe seul ne lit donc rien. `open` et `close` l'ouvrent et le ferment à la connexion et au départ.
  *
- * Variable d'environnement requise :
+ * Secret requis dans Base44 (voir README, « Double authentification ») :
  *   MFA_ENCRYPTION_KEY   32 octets en hexadécimal (64 caractères)
  */
 
@@ -145,11 +145,17 @@ async function verifyTotp(secretB32: string, code: string): Promise<number | nul
 
 // --- Chiffrement au repos ---------------------------------------------------
 
+/** La clé n'a pas été ajoutée dans Base44, ou elle est mal recopiée : rien ne sert de réessayer. */
+class MissingKey extends Error {}
+
+function serverKey(): string {
+  const hex = (secrets.get('MFA_ENCRYPTION_KEY') || '').trim();
+  if (!/^[0-9a-f]{64}$/i.test(hex)) throw new MissingKey();
+  return hex;
+}
+
 async function encryptionKey(): Promise<CryptoKey> {
-  const hex = secrets.get('MFA_ENCRYPTION_KEY');
-  if (!hex || hex.length !== 64) {
-    throw new Error('MFA_ENCRYPTION_KEY absente ou invalide (32 octets hex attendus)');
-  }
+  const hex = serverKey();
   return crypto.subtle.importKey(
     'raw', fromHex(hex), { name: 'AES-GCM' }, false, ['encrypt', 'decrypt'],
   );
@@ -179,9 +185,8 @@ async function sha256Hex(value: string): Promise<string> {
 
 /** Empreinte liée à la clé du serveur : la base seule ne permet pas de tester des codes. */
 async function backupCodeHash(value: string): Promise<string> {
-  const hex = secrets.get('MFA_ENCRYPTION_KEY') || '';
   const key = await crypto.subtle.importKey(
-    'raw', new TextEncoder().encode(`backup:${hex}`), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'],
+    'raw', new TextEncoder().encode(`backup:${serverKey()}`), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'],
   );
   return toHex(new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(value))));
 }
@@ -591,6 +596,13 @@ export default async function (req: Request): Promise<Response> {
         return Response.json({ error: 'Action non reconnue' }, { status: 400 });
     }
   } catch (error) {
+    if (error instanceof MissingKey) {
+      console.error('mfa : MFA_ENCRYPTION_KEY absente, ou pas 64 caractères hexadécimaux');
+      return Response.json({
+        error: "La double authentification n'est pas encore prête. L'administrateur doit ajouter une clé dans Base44 : page « Secrets », nom MFA_ENCRYPTION_KEY.",
+        code: 'cle_absente',
+      }, { status: 503 });
+    }
     return serverError('mfa', error);
   }
 }

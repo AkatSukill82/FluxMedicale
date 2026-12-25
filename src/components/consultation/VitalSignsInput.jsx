@@ -48,7 +48,10 @@ const statusColor = (value, field, isAdult) => {
   return 'bg-green-100 text-green-700 border-green-300';
 };
 
-export default function VitalSignsInput({ data, onChange, patientBirthDate, patientGender, at }) {
+/**
+ * @param {string[]} [only]  champs à montrer ; les autres derrière « Autres mesures » (onShowAll)
+ */
+export default function VitalSignsInput({ data, onChange, patientBirthDate, patientGender, at, only, onShowAll }) {
   const id = useId();
   const { measures } = useMyMeasures();
   const [isCreating, setIsCreating] = useState(false);
@@ -109,7 +112,7 @@ export default function VitalSignsInput({ data, onChange, patientBirthDate, pati
 
   return (
     <div className="space-y-4">
-      {!isAdult && (
+      {!isAdult && !only && (
         <p className="text-sm text-muted-foreground">
           Enfant : les repères de tension et de pouls de l&apos;adulte ne sont pas affichés.
         </p>
@@ -120,8 +123,8 @@ export default function VitalSignsInput({ data, onChange, patientBirthDate, pati
         </p>
       )}
 
-      <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3 xl:grid-cols-5">
-        {FIELDS.map(({ key, label, unit, placeholder, step }) => (
+      <div className={cn('grid gap-x-3 gap-y-3', only ? 'grid-cols-2 sm:grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))]' : 'grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))]')}>
+        {FIELDS.filter(({ key }) => !only || only.includes(key)).map(({ key, label, unit, placeholder, step }) => (
           <div key={key} className="min-w-0 space-y-1">
             <Label htmlFor={`${id}-${key}`}>{label}</Label>
             <div className="flex items-center gap-2">
@@ -148,6 +151,7 @@ export default function VitalSignsInput({ data, onChange, patientBirthDate, pati
         )}
       </div>
 
+      {only ? <Button type="button" variant="ghost" size="sm" className="!-mt-0 -ml-3" onClick={onShowAll}><Plus /> Autres mesures</Button> : <>
       <div className="space-y-1.5" role="group" aria-label="Score de douleur de 0 à 10">
         <p className="text-sm font-medium">
           Douleur : {vitals.pain_score === '' ? 'non notée' : `${vitals.pain_score} sur 10`}
@@ -171,6 +175,7 @@ export default function VitalSignsInput({ data, onChange, patientBirthDate, pati
       <OwnMeasureFields measures={measures} typed={vitals.own} context={contextFor(vitals)} onChange={(own) => handleChange('own', own)} />
       <Button type="button" variant="ghost" size="sm" className="-ml-3" onClick={() => setIsCreating(true)}><Plus /> Créer ma propre mesure</Button>
       {isCreating && <MeasureEditor onClose={() => setIsCreating(false)} />}
+      </>}
     </div>
   );
 }

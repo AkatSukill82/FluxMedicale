@@ -1,3 +1,5 @@
+import { LANG } from './language.js';
+
 /**
  * Traduit ce qui s'affiche, jamais ce qui s'enregistre.
  *
@@ -5,7 +7,7 @@
  * trouvée telle quelle dans le dictionnaire est remplacée ; tout le reste (noms, notes du
  * médecin, montants) passe sans changement. En français, rien de tout cela ne sert.
  *
- * Dictionnaire (nl.json) : `phrases` = français → néerlandais, avec {0}, {1}… à la place des
+ * Dictionnaire (nl.json, en.json) : `phrases` = français → autre langue, avec {0}, {1}… à la place des
  * valeurs ; `motifs` = phrases que le serveur ou un document compose, reconnues par leur forme.
  */
 let phrases = null;
@@ -49,10 +51,10 @@ export function keepAsWritten(texts) {
 
 export const isTranslating = () => phrases !== null;
 
-/** Textes officiels qui ont déjà leur version néerlandaise : [[français, néerlandais], …]. */
+/** Textes officiels ou chargés plus tard, dans la langue de l'interface : [[français, traduction], …]. */
 export function addPhrases(pairs) {
   if (!phrases) return;
-  for (const [french, dutch] of pairs) if (dutch && !phrases.has(french)) phrases.set(french, dutch);
+  for (const [french, text] of pairs) if (text && !phrases.has(french)) phrases.set(french, text);
   // Un texte déjà cherché sans succès a peut-être sa traduction maintenant.
   seen.clear();
 }
@@ -65,8 +67,12 @@ const flip = (text) => {
   return (first === first.toLowerCase() ? first.toUpperCase() : first.toLowerCase()) + text.slice(1);
 };
 
+/** En anglais, ces mots gardent leur majuscule partout. */
+const PROPER = /^(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day|^(January|February|March|April|May|June|July|August|September|October|November|December|English|French|Dutch|German|Belgian|I)\b/;
+
 /** « 's Middags » : la majuscule suit le « 's ». Un sigle (BIM) garde les siennes. */
 function recase(text, isCapital) {
+  if (LANG === 'en' && PROPER.test(text)) return text;
   const at = /^['’]s /.test(text) ? 3 : 0;
   if (/^\p{Lu}{2}/u.test(text.slice(at))) return text;
   const letter = text.charAt(at);
@@ -226,7 +232,7 @@ export function translateFragment(html) {
 function translatedPage(html) {
   const page = new DOMParser().parseFromString(html, 'text/html');
   if (page.documentElement.getAttribute('translate') === 'no') return null;
-  page.documentElement.lang = 'nl';
+  page.documentElement.lang = LANG;
   const texts = page.createTreeWalker(page.documentElement, NodeFilter.SHOW_TEXT);
   while (texts.nextNode()) {
     const node = texts.currentNode;

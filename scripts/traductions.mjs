@@ -4,9 +4,9 @@
  *   npm run traductions            ce qui manque, fichier par fichier
  *   npm run traductions -- --json  la même liste, pour un script ou un agent
  *
- * Une traduction s'ajoute dans src/i18n/nl.json : `phrases` (français → néerlandais, {0} {1} pour
+ * Une traduction s'ajoute dans src/i18n/nl.json et en.json : `phrases` (français → autre langue, {0} {1} pour
  * les valeurs) ou `motifs` (textes composés par le serveur ou dans un document à imprimer). Les textes
- * des modèles de consultation vont dans src/i18n/nl.modeles.json, chargé seulement avec eux.
+ * des modèles de consultation vont dans nl.modeles.json et en.modeles.json, chargés seulement avec eux.
  * Ce qui ressemble à une phrase et ne s'affiche jamais va dans scripts/i18n/ignore.json.
  */
 import { readdirSync, readFileSync } from 'node:fs';
@@ -161,11 +161,17 @@ export function collect() {
   return [...found.values()];
 }
 
+/** Phrases sans traduction, avec les langues qui manquent : `{ …phrase, languages: ['en'] }`. */
 export function missing() {
-  const dictionary = read('src/i18n/nl.json');
-  Object.assign(dictionary.phrases, read('src/i18n/nl.modeles.json').phrases);
+  const dictionaries = ['nl', 'en'].map((language) => {
+    const { phrases, motifs } = read(`src/i18n/${language}.json`);
+    return { language, phrases: { ...phrases, ...read(`src/i18n/${language}.modeles.json`).phrases }, motifs };
+  });
   const ignored = new Set(read('scripts/i18n/ignore.json'));
-  return collect().filter(({ kind, text }) => !ignored.has(text) && !(text in dictionary.phrases) && !(kind === 'motif' && text in dictionary.motifs));
+  return collect().filter(({ text }) => !ignored.has(text)).map((phrase) => ({
+    ...phrase,
+    languages: dictionaries.filter(({ phrases, motifs }) => !(phrase.text in phrases) && !(phrase.kind === 'motif' && phrase.text in motifs)).map(({ language }) => language),
+  })).filter(({ languages }) => languages.length > 0);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -174,7 +180,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   else {
     for (const [file, items] of Map.groupBy(list, (item) => item.file)) {
       console.log(`\n${file}`);
-      items.forEach(({ line, text }) => console.log(`  ${line}  ${text.slice(0, 160)}`));
+      items.forEach(({ line, text, languages }) => console.log(`  ${line}  ${languages.join(' ')}  ${text.slice(0, 160)}`));
     }
     console.log(list.length ? `\n${list.length} phrases sans traduction.` : 'Toutes les phrases sont traduites.');
   }

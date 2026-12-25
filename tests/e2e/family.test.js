@@ -56,10 +56,8 @@ for (const size of ['computer', 'phone']) {
 
     await mother.click();
     await page.getByRole('heading', { level: 1, name: 'Hélène Vandamme' }).waitFor();
-    if (size === 'phone') {
-      await page.getByRole('navigation', { name: 'Dossier du patient' }).getByRole('button', { name: 'Plus' }).click();
-      await page.getByRole('menuitem', { name: 'Identité' }).click();
-    } else await page.getByRole('button', { name: 'Identité' }).click();
+    await page.getByRole('navigation', { name: 'Dossier du patient' }).getByRole('button', { name: 'Plus' }).click();
+    await page.getByRole('menuitem', { name: 'Identité' }).click();
     await familyOn(page).getByRole('link', { name: /Léa Vandamme.*Fille/ }).waitFor();
     assert.deepEqual([...problems, ...serverProblems()], []);
   });

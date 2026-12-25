@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { ask } from '@/components/ask';
 import {
-  ArrowLeft, CalendarPlus, ChevronDown, ClipboardList, CreditCard, Ellipsis, FileText, Pencil, Pill, Plus, Search, Syringe, UserPlus, FileInput, FolderInput, FolderOutput } from 'lucide-react';
+  ArrowLeft, CalendarPlus, ChevronDown, ClipboardList, Ellipsis, FileText, Pencil, Pill, Plus, Search, Syringe, UserPlus, FileInput, FolderInput, FolderOutput } from 'lucide-react';
 import { differenceInYears } from 'date-fns';
 import { useI18n } from '../components/i18n/i18nContext';
 import { createPageUrl } from '@/utils';
@@ -25,12 +25,16 @@ import PageHeader from '../components/PageHeader';
 import { ToolPage } from '../components/TaskList';
 import PageLoader from '../components/PageLoader';
 import { lazyPage } from '@/lib/lazyPage';
+import { useCabinetFeatures } from '@/lib/cabinetFeatures';
+import { openPanel } from '@/lib/panels';
+import { askToLeave, useLeaveGuard } from '@/hooks/useLeaveGuard';
 import { nissValidator } from '../components/eid/nissValidator';
 import OfflineBanner from '../components/offline/OfflineBanner';
 
 // Import tabs
 import ConsultationWorkflow from '../components/consultation/ConsultationWorkflow';
-import ConsultationTab from '../components/patients/tabs/ConsultationTab';
+import PatientRecord from '../components/patients/record/PatientRecord';
+import { TreatmentSection } from '../components/patients/record/FactSections';
 import FicheAdministrativeTab from '../components/patients/tabs/FicheAdministrativeTab';
 import HubsTab from '../components/patients/tabs/HubsTab';
 import FacturationTab from '../components/patients/tabs/FacturationTab';
@@ -64,7 +68,6 @@ import { useRecalls } from '../components/recalls/useRecalls';
 import MedicalDocumentGenerator from '../components/documents/MedicalDocumentGenerator';
 import NewPatientDialog from '../components/patients/NewPatientDialog';
 import QuestionnaireDialog from '../components/questionnaire/QuestionnaireDialog';
-import LabResultsManager from '@/components/lab/LabResultsManager';
 import FollowUpDashboard from '@/components/followup/FollowUpDashboard';
 
 const ImportPanel = lazyPage(() => import('../components/import/ImportPanel'));
@@ -90,8 +93,10 @@ const getAge = (patient) => {
 };
 /** Anciens noms d'onglets, encore utilisés par des notifications et des liens gardés. */
 const TAB_ALIASES = {
-  prescriptions: 'ordonnances', chapter4: 'ordonnances', medicaments: 'ordonnances', vaccinations: 'antecedents',
+  prescriptions: 'ordonnances', chapter4: 'ordonnances', medicaments: 'ordonnances', vaccinations: 'antecedents', consultation: 'dossier', visite: 'dossier',
 };
+/** Onglets de la page du dossier : gauche, milieu et droite restent en place de l'un à l'autre. */
+const RECORD_TABS = { dossier: 'read', visite: 'write', labo: 'labo' };
 const GENDER_LABELS = { male: 'Homme', female: 'Femme', other: 'Autre' };
 const normalize = (text) => String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
@@ -125,6 +130,14 @@ function AllergyCell({ patient, records, isLoading }) {
   return <span className="text-muted-foreground">{text}</span>;
 }
 
+/** À la place d'une saisie qui ferait double emploi avec la consultation commencée. */
+const DuringVisit = ({ text, onOpen }) => (
+  <div className="space-y-3 rounded-3xl bg-blush-soft/50 p-4 sm:p-6">
+    <p>{text}</p>
+    <Button onClick={onOpen}>Revenir à la consultation</Button>
+  </div>
+);
+
 export default function Patients() {
   const { t } = useI18n();
   const queryClient = useQueryClient();
@@ -156,11 +169,10 @@ export default function Patients() {
     });
   }, []);
   
-  const [activeTab, setActiveTab] = useState('consultation');
-  const [showQuickBilling, setShowQuickBilling] = useState(false);
+  const [activeTab, setActiveTab] = useState('dossier');
   const [showAskPrescription, setShowAskPrescription] = useState(false);
-  // Fenêtre d'ordonnance : null, ou les médicaments à y mettre d'avance (renouvellement).
-  const [quickPrescription, setQuickPrescription] = useState(null);
+  // Ordonnance de l'onglet Médicaments : ce qu'elle contient déjà (renouvellement), et un numéro pour repartir à zéro.
+  const [prescription, setPrescription] = useState({ id: 0, medications: [] });
   const [showQuickVaccination, setShowQuickVaccination] = useState(false);
   const [showSumehrEditor, setShowSumehrEditor] = useState(false);
   const [showDocumentGenerator, setShowDocumentGenerator] = useState(false);
@@ -171,11 +183,15 @@ export default function Patients() {
   const [addAllergy, setAddAllergy] = useState(false);
   const [editIdentity, setEditIdentity] = useState(false);
   const endEditRequest = useCallback(() => setEditIdentity(false), []);
-  // La fiche d'identité contient des changements pas encore enregistrés.
+  // L'onglet ouvert contient une saisie pas encore enregistrée : fiche d'identité, ordonnance, résultat de labo.
   const hasUnsaved = useRef(false);
   const noteUnsaved = useCallback((isDirty) => { hasUnsaved.current = isDirty; }, []);
-  // Fenêtre de consultation : { patientId, resume } — jamais reportée sur un autre patient.
+  useLeaveGuard(hasUnsaved);
+  // Consultation en cours : { patientId, resume } — jamais reportée sur un autre patient.
   const [consultation, setConsultation] = useState(null);
+  const [isVisitBusy, setIsVisitBusy] = useState(false);
+  const visit = useRef(null); // ce que la consultation permet de l'extérieur : voir ConsultationWorkflow
+  const { features } = useCabinetFeatures();
   
   const [search, setSearch] = useState(() => urlParams.get('search') || '');
   const [listLimit, setListLimit] = useState(LIST_STEP);
@@ -184,17 +200,17 @@ export default function Patients() {
 
   // Chaque dossier s'ouvre sur l'onglet demandé ou le premier, sans fenêtre du précédent.
   useEffect(() => {
-    setActiveTab(TAB_ALIASES[requestedTab] || requestedTab || 'consultation');
-    setShowQuickBilling(false);
+    setActiveTab(TAB_ALIASES[requestedTab] || requestedTab || 'dossier');
     setShowAskPrescription(false);
     setBillingDoctor(undefined);
-    setQuickPrescription(null);
+    setPrescription(({ id }) => ({ id: id + 1, medications: [] }));
     setShowQuickVaccination(false);
     setShowDocumentGenerator(false);
     setShowSumehrEditor(false);
     setShowQuestionnaire(false);
     setAddAllergy(false);
     setEditIdentity(false);
+    hasUnsaved.current = false;
     setConsultation(null);
   }, [patientId, requestedTab]);
 
@@ -232,11 +248,14 @@ export default function Patients() {
       });
       if (!isCurrent) return;
       if (found && !found.length) toast.info('Cette consultation est déjà terminée');
-      else setConsultation({ patientId: openedId, resume: found?.[0] });
+      else {
+        setConsultation({ patientId: openedId, resume: found?.[0] });
+        setActiveTab('visite');
+      }
     };
     start()
       .catch((error) => { if (isCurrent) toast.error('La consultation n\'a pas pu être reprise', { description: plainError(error) }); })
-      // Retiré de l'adresse : recharger la page ne doit pas rouvrir la fenêtre.
+      // Retiré de l'adresse : recharger la page ne doit pas commencer une autre consultation.
       .finally(() => { if (isCurrent) navigate(createPageUrl(`Patients?patient=${openedId}`), { replace: true }); });
     return () => { isCurrent = false; };
   }, [startConsultation, draftToResume, canConsult, openedId, doctorEmail, navigate]);
@@ -246,7 +265,7 @@ export default function Patients() {
   useEffect(() => {
     if (!startBilling || !canBill || !openedId) return;
     setBillingDoctor(appointmentDoctor || undefined);
-    setShowQuickBilling(true);
+    setActiveTab('billing');
     navigate(createPageUrl(`Patients?patient=${openedId}`), { replace: true });
   }, [startBilling, appointmentDoctor, canBill, openedId, navigate]);
 
@@ -272,6 +291,30 @@ export default function Patients() {
     if (await ask({ title: 'Noter que le patient ne signale aucune allergie ?', confirm: 'Noter au dossier' })) noAllergyMutation.mutate(patient.id);
   };
 
+  /** Change d'onglet, après avoir demandé si une saisie serait perdue. Rend `false` si la personne reste. */
+  const openTab = async (key) => {
+    if (key === activeTab) return true;
+    if (hasUnsaved.current && !await askToLeave()) return false;
+    hasUnsaved.current = false;
+    if (key === 'visite') setConsultation((current) => current || { patientId: patient.id });
+    // Rien d'écrit, ou tout est terminé : l'onglet quitté ne laisse pas une consultation vide derrière lui.
+    else if (activeTab === 'visite' && !isVisitBusy) setConsultation(null);
+    setActiveTab(key);
+    return true;
+  };
+  const resumeConsultation = (resume) => {
+    if (isVisitBusy && visit.current?.consultationId() !== resume.id) {
+      toast.info('Une autre consultation est en cours', { description: 'Terminez-la, ou gardez-la en brouillon avec « ⋯ ».' });
+    } else if (!isVisitBusy) setConsultation({ patientId: patient.id, resume });
+    setActiveTab('visite');
+  };
+  /** Le traitement de fond va dans la consultation si elle est ouverte, sinon dans une nouvelle ordonnance. */
+  const renew = async (medications) => {
+    if (consultation && (isVisitBusy || activeTab === 'visite')) {
+      if (await openTab('visite')) visit.current?.renew(medications);
+    } else if (await openTab('ordonnances')) setPrescription(({ id }) => ({ id: id + 1, medications }));
+  };
+
   useEffect(() => {
     const handleKeyDown = (e) => {
       // AltGr (Ctrl+Alt sous Windows) sert à taper €, @… : ce n'est pas un raccourci.
@@ -283,20 +326,19 @@ export default function Patients() {
             handleReadEID();
             break;
           case 'f':
-            if (!patientId || !canBill || consultation) return;
+            if (!patient || !canBill) return;
             e.preventDefault();
-            setShowQuickBilling(true);
+            openTab('billing');
             break;
           case 'p':
-            // Pendant une consultation, l'ordonnance se fait dans la consultation.
-            if (!patientId || !canPrescribe || consultation) return;
+            if (!patient || !canPrescribe) return;
             e.preventDefault();
-            setQuickPrescription([]);
+            openTab('ordonnances');
             break;
           case 'n':
             if (!patient || !canConsult) return;
             e.preventDefault();
-            if (!consultation) setConsultation({ patientId: patient.id });
+            openTab('visite');
             break;
           case 'v':
             if (!patientId || !canEditMedical) return;
@@ -527,72 +569,76 @@ export default function Patients() {
   const age = getAge(patient);
 
   const mainTabs = [
-    canSeeMedical && { key: 'consultation', label: t('patient.file') },
-    permissions.hasPermission(PERMISSIONS.VIEW_PRESCRIPTIONS) && { key: 'ordonnances', label: t('nav.prescriptions') },
-    canSeeMedical && { key: 'documents', label: t('patient.documents') },
-    { key: 'admin', label: t('patient.identity'), className: cn(canSeeMedical && 'max-sm:hidden') },
-    isOffice && canSeeInvoices && { key: 'billing', label: t('patient.receipts') },
-  ].filter(Boolean);
-  // Ce dont on se sert de temps en temps.
-  const moreTabs = [
-    canSeeMedical && { key: 'antecedents', label: t('patient.background') },
+    canSeeMedical && { key: 'dossier', label: t('patient.file') },
+    canSeeMedical && canConsult && { key: 'visite', label: t('patient.visit') },
+    permissions.hasPermission(PERMISSIONS.VIEW_PRESCRIPTIONS) && { key: 'ordonnances', label: t('patient.medications') },
     canSeeMedical && { key: 'labo', label: t('patient.lab') },
-    !isOffice && canSeeInvoices && { key: 'billing', label: t('patient.receipts') },
-    canSeeMedical && { key: 'suivi', label: t('patient.goals') },
-    canSeeMedical && { key: 'history', label: t('patient.history') },
-    canSeeMedical && { key: 'secure-files', label: t('patient.secureFiles') },
-    canSeeMedical && { key: 'protocoles', label: t('patient.protocols') },
-    canSeeMedical && { key: 'hubs', label: t('patient.hubs') },
-    canSeeMedical && { key: 'admin', label: t('patient.identity'), className: 'sm:hidden' },
+    canSeeMedical && { key: 'documents', label: t('patient.documents'), className: 'max-sm:hidden' },
+    !canSeeMedical && { key: 'admin', label: t('patient.identity') },
+    canSeeInvoices && { key: 'billing', label: t('nav.billing'), className: cn(canSeeMedical && 'max-sm:hidden') },
   ].filter(Boolean);
+  // Ce dont on se sert de temps en temps, et sur téléphone ce qui n'a pas la place.
+  const moreTabs = canSeeMedical ? [
+    { key: 'documents', label: t('patient.documents'), className: 'sm:hidden' },
+    canSeeInvoices && { key: 'billing', label: t('nav.billing'), className: 'sm:hidden' },
+    { key: 'admin', label: t('patient.identity') },
+    { key: 'antecedents', label: t('patient.background') },
+    { key: 'suivi', label: t('patient.goals') },
+    { key: 'history', label: t('patient.history') },
+    { key: 'secure-files', label: t('patient.secureFiles') },
+    { key: 'protocoles', label: t('patient.protocols') },
+    { key: 'hubs', label: t('patient.hubs') },
+  ].filter(Boolean) : [];
 
   // Onglet non autorisé pour ce rôle : on affiche le premier disponible.
   const currentTab = [...mainTabs, ...moreTabs].some((tab) => tab.key === activeTab) ? activeTab : mainTabs[0].key;
-  const openMore = moreTabs.find((tab) => tab.key === currentTab && tab.key !== 'admin');
-  // Sur téléphone, « Identité » se trouve dans ce menu.
-  const isIdentityInMore = canSeeMedical && currentTab === 'admin';
-  const openConsultation = (resume) => setConsultation({ patientId: patient.id, resume });
-  /** Change d'onglet, après avoir demandé si une saisie serait perdue. Rend `false` si la personne reste. */
-  const openTab = async (key) => {
-    if (key !== currentTab && hasUnsaved.current
-      && !await ask({ title: 'Quitter sans enregistrer ?', text: 'Vos changements dans la fiche seront perdus.', confirm: 'Quitter', cancel: 'Continuer' })) return false;
-    setActiveTab(key);
-    return true;
-  };
+  const isMain = mainTabs.some((tab) => tab.key === currentTab);
+  const openMore = !isMain && moreTabs.find((tab) => tab.key === currentTab);
+  // Sur téléphone, Documents et Facturation se trouvent dans ce menu.
+  const isInPhoneMenu = isMain && moreTabs.some((tab) => tab.key === currentTab);
+  const recordMode = RECORD_TABS[currentTab];
 
   const renderContent = () => {
     switch (currentTab) {
-      case 'consultation': return (
-        <ConsultationTab
-          patient={patient}
-          safetyData={safetyData}
-          currentUser={currentUser}
-          onOpenHistory={() => setActiveTab('antecedents')}
-          onOpenLab={() => setActiveTab('labo')}
-          onRenew={canPrescribe ? setQuickPrescription : undefined}
-          onResume={canConsult ? openConsultation : undefined}
-        />
-      );
       case 'antecedents': return (
         <div className="space-y-8">
           <MedicalHistoryPanel patientId={patient.id} recordHolder={patient.created_by} addAllergy={addAllergy} onAddAllergyDone={() => setAddAllergy(false)} />
-          <MedicationManager patient={patient} />
           <VaccinationsPanel patient={patient} onAdd={canEditMedical ? () => setShowQuickVaccination(true) : undefined} />
         </div>
       );
       case 'ordonnances': return (
-        <div className="space-y-6">
-          <PrescriptionRenewalPanel patient={patient} canRenew={canPrescribe} />
-          <ChapitreIVTab patient={patient} />
+        <div className={cn('grid items-start gap-5', canPrescribe && 'lg:grid-cols-2')}>
+          <div className="min-w-0 space-y-6">
+            {/* La nouvelle ordonnance montre déjà le traitement en cours. */}
+            {canSeeMedical && (!canPrescribe || isVisitBusy) && <div className="rounded-3xl bg-secondary p-4"><TreatmentSection safetyData={safetyData} /></div>}
+            {canSeeMedical && <MedicationManager patient={patient} />}
+            <PrescriptionRenewalPanel patient={patient} canRenew={canPrescribe} />
+            <ChapitreIVTab patient={patient} />
+          </div>
+          {canPrescribe && <div className="min-w-0 max-lg:order-first">
+            {isVisitBusy ? <DuringVisit text="L'ordonnance se fait dans la consultation en cours." onOpen={() => openTab('visite')} /> : (
+              <QuickPrescription
+                key={prescription.id} isInPage patient={patient} initialMedications={prescription.medications} onDirtyChange={noteUnsaved}
+                onClose={() => setPrescription(({ id }) => ({ id: id + 1, medications: [] }))}
+              />
+            )}
+          </div>}
         </div>
       );
-      case 'history': return <MedicalHistory patient={patient} onOpenConsultations={() => setActiveTab('consultation')} />;
+      case 'history': return <MedicalHistory patient={patient} onOpenConsultations={() => openTab('dossier')} />;
       case 'documents': return <DocumentsTab patient={patient} />;
       case 'secure-files': return <SecureDocuments patient={patient} />;
-      case 'billing': return <FacturationTab patient={patient} onNewBilling={canBill ? () => setShowQuickBilling(true) : undefined} />;
+      case 'billing': return (
+        <div className={cn('grid items-start gap-5', canBill && 'lg:grid-cols-2')}>
+          <div className="min-w-0"><FacturationTab patient={patient} /></div>
+          {canBill && <div className="min-w-0 max-lg:order-first">
+            {isVisitBusy ? <DuringVisit text="L'attestation de la visite se prépare dans la consultation en cours." onOpen={() => openTab('visite')} />
+              : <QuickBilling key={billingDoctor} patient={patient} doctorEmail={billingDoctor} onDirtyChange={noteUnsaved} />}
+          </div>}
+        </div>
+      );
       case 'protocoles': return <ProtocolesTab patient={patient} />;
       case 'hubs': return <HubsTab patient={patient} onOpenSumehr={() => setShowSumehrEditor(true)} />;
-      case 'labo': return <LabResultsManager patientId={patient.id} />;
       case 'suivi': return (
         <div className="space-y-6">
           <MeasuresPanel patient={patient} />
@@ -617,63 +663,52 @@ export default function Patients() {
   return (
     <div key="dossier" data-full className="flex flex-col duration-200 animate-in fade-in md:h-full">
       {/* L'en-tête et le dossier réservent la même place à la barre de défilement : leurs bords restent alignés. */}
-      <header className={cn('shrink-0 md:overflow-hidden', EVEN_GUTTER)}><Page width="wide" className="space-y-4 pb-3">
-        {/* La flèche, le nom et les boutons partagent la même ligne, centrés sur le même axe. */}
-        <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 lg:grid-cols-[auto_minmax(0,1fr)_auto]">
-          <Button variant="ghost" size="icon" asChild className="-ml-2 text-muted-foreground">
+      <header className={cn('shrink-0 md:overflow-hidden', EVEN_GUTTER)}><Page width="wide" className="space-y-3 pb-3">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <Button variant="ghost" size="icon" asChild className="-ml-2 -mr-2 text-muted-foreground">
             <Link to={createPageUrl('Patients')} aria-label="Retour à la liste des patients"><ArrowLeft /></Link>
           </Button>
-          <div className="flex min-w-0 items-center gap-1">
+          <div className="min-w-0 max-sm:flex-1">
             <h1 className="min-w-0 text-2xl font-semibold leading-tight [overflow-wrap:anywhere]">{fullName}</h1>
-            {canEditPatient && currentTab !== 'admin' && (
-              <Button variant="ghost" className="shrink-0 px-3 text-muted-foreground max-sm:w-11 max-sm:px-0" aria-label="Modifier la fiche" onClick={() => { setActiveTab('admin'); setEditIdentity(true); }}>
-                <Pencil /> <span className="max-sm:hidden">Modifier</span>
-              </Button>
-            )}
-          </div>
-          <div className="col-start-2 space-y-2.5">
-            <p className="tabular text-muted-foreground">
+            <p className="tabular text-sm text-muted-foreground">
               {identity}{identity && niss && ', '}
               {niss && <span className="whitespace-nowrap">NISS {nissValidator.format(niss, true)}</span>}
             </p>
-            {canSeeMedical && <AllergyPill info={allergyInfo} className={cn('w-fit', allergyInfo.status === 'known' && 'max-sm:flex-nowrap')}>
-              {canEditMedical && allergyInfo.status === 'unknown' && (
-                <Button size="sm" variant="outline" onClick={handleConfirmNoAllergy} disabled={noAllergyMutation.isPending}>Aucune allergie connue</Button>
-              )}
-              {canEditMedical && allergyInfo.status !== 'loading' && (
-                <Button
-                  size="sm" variant={allergyInfo.status === 'known' ? 'ghost' : 'outline'}
-                  className={cn(allergyInfo.status === 'known' && '-mr-2 text-white hover:bg-white/15 hover:text-white')}
-                  onClick={async () => { if (await openTab('antecedents')) setAddAllergy(true); }}
-                >
-                  <Plus /> <span className={cn(allergyInfo.status === 'known' && 'max-sm:sr-only')}>Allergie</span>
-                </Button>
-              )}
-            </AllergyPill>}
           </div>
+          {canEditPatient && currentTab !== 'admin' && (
+            <Button variant="ghost" size="icon" className="-ml-1 text-muted-foreground [&_svg]:size-5" aria-label="Modifier la fiche" onClick={async () => { if (await openTab('admin')) setEditIdentity(true); }}>
+              <Pencil />
+            </Button>
+          )}
+          {canSeeMedical && <AllergyPill info={allergyInfo} className={cn('w-fit max-sm:order-last', allergyInfo.status === 'known' && 'max-sm:flex-nowrap')}>
+            {canEditMedical && allergyInfo.status === 'unknown' && (
+              <Button size="sm" variant="outline" onClick={handleConfirmNoAllergy} disabled={noAllergyMutation.isPending}>Aucune allergie connue</Button>
+            )}
+            {canEditMedical && allergyInfo.status !== 'loading' && (
+              <Button
+                size="sm" variant={allergyInfo.status === 'known' ? 'ghost' : 'outline'}
+                className={cn(allergyInfo.status === 'known' && '-my-1 -mr-2 text-white hover:bg-white/15 hover:text-white')}
+                onClick={async () => { if (await openTab('antecedents')) setAddAllergy(true); }}
+              >
+                <Plus /> <span className={cn(allergyInfo.status === 'known' && 'max-sm:sr-only')}>Allergie</span>
+              </Button>
+            )}
+          </AllergyPill>}
 
-          <div className="col-span-2 mt-2 flex flex-wrap gap-2 lg:col-span-1 lg:col-start-3 lg:row-start-1 lg:mt-0">
-            {canConsult && (
-              <Button size="lg" className="max-sm:w-full" onClick={() => openConsultation()}><Plus /> {t('consultation.new')}</Button>
-            )}
-            {canPrescribe && (
-              <Button size="lg" variant="outline" className="max-sm:flex-1 max-sm:px-3" onClick={() => setQuickPrescription([])}><Pill /> Ordonnance</Button>
-            )}
-            {canSeeMedical && <Button size="lg" variant="outline" className="max-sm:flex-1 max-sm:px-3" onClick={() => setShowDocumentGenerator(true)}><FileText /> Document</Button>}
-            {isOffice && canBill && <Button size="lg" className="max-sm:flex-1" onClick={() => setShowQuickBilling(true)}><CreditCard /> Attestation</Button>}
+          <div className="ml-auto flex flex-wrap gap-2">
             {isOffice && isMember(currentUser) && !isPrivatePatient(patient) && (
-              <Button size="lg" variant="outline" className="max-sm:flex-1 max-sm:px-3" onClick={() => setShowAskPrescription(true)}><Pill /> Demande d&apos;ordonnance</Button>
+              <Button variant="outline" onClick={() => setShowAskPrescription(true)}><Pill /> Demande d&apos;ordonnance</Button>
             )}
-            {(canBill || canEditMedical || canPrepareVisit) && (
+            {(canSeeMedical || canPrepareVisit) && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button size="lg" variant="outline" className="px-3" aria-label="Autres actions"><Ellipsis /></Button>
+                  <Button variant="outline" size="icon" aria-label="Autres actions"><Ellipsis /></Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                  {canEditMedical && <DropdownMenuItem onSelect={() => setShowQuickVaccination(true)}><Syringe /> Vaccin</DropdownMenuItem>}
                   {canPrepareVisit && <DropdownMenuItem asChild><Link to={createPageUrl(`Agenda?patient=${patient.id}`)}><CalendarPlus /> Rendez-vous</Link></DropdownMenuItem>}
+                  {canEditMedical && <DropdownMenuItem onSelect={() => setShowQuickVaccination(true)}><Syringe /> Vaccin</DropdownMenuItem>}
+                  {canSeeMedical && <DropdownMenuItem onSelect={() => setShowDocumentGenerator(true)}><FileText /> Certificat ou document</DropdownMenuItem>}
                   {canPrepareVisit && <DropdownMenuItem onSelect={() => setShowQuestionnaire(true)}><ClipboardList /> Questionnaire avant la visite</DropdownMenuItem>}
-                  {canBill && !isOffice && <DropdownMenuItem onSelect={() => setShowQuickBilling(true)}><CreditCard /> Attestation sans consultation</DropdownMenuItem>}
                   {canEditMedical && <DropdownMenuItem onSelect={() => setShowReceive(true)}><FolderInput /> Ajouter un dossier reçu</DropdownMenuItem>}
                   {canExportRecord && <DropdownMenuItem onSelect={() => setShowExport(true)}><FolderOutput /> Exporter le dossier</DropdownMenuItem>}
                 </DropdownMenuContent>
@@ -691,15 +726,16 @@ export default function Patients() {
         {mainTabs.length + moreTabs.length > 1 && <nav aria-label="Dossier du patient" className="flex flex-wrap gap-1.5 max-sm:gap-1">
           {mainTabs.map(({ key, label, className }) => (
             <Button
-              key={key} variant={currentTab === key ? 'default' : 'secondary'} className={cn('max-sm:px-2', className)}
+              key={key} variant={currentTab === key ? 'default' : 'secondary'} className={cn('max-sm:px-2.5', className)}
               aria-current={currentTab === key ? 'page' : undefined} onClick={() => openTab(key)}
             >
               {label}
+              {key === 'visite' && isVisitBusy && currentTab !== 'visite' && <span className="h-2.5 w-2.5 rounded-full bg-primary"><span className="sr-only">en cours</span></span>}
             </Button>
           ))}
           {moreTabs.length > 0 && <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant={openMore ? 'default' : 'secondary'} className={cn('max-sm:gap-1 max-sm:px-2', isIdentityInMore && 'max-sm:bg-primary max-sm:text-primary-foreground max-sm:hover:bg-primary/90')}>
+              <Button variant={openMore ? 'default' : 'secondary'} className={cn('max-sm:gap-1 max-sm:px-2', isInPhoneMenu && 'max-sm:bg-primary max-sm:text-primary-foreground max-sm:hover:bg-primary/90')}>
                 {openMore ? openMore.label : t('nav.more')} <ChevronDown />
               </Button>
             </DropdownMenuTrigger>
@@ -710,31 +746,29 @@ export default function Patients() {
         </nav>}
       </Page></header>
 
-      <div className={cn('min-w-0 flex-1 md:min-h-0 md:overflow-y-auto', EVEN_GUTTER)}><Page width="wide">
+      <div className={cn('min-w-0 flex-1 md:min-h-0 md:overflow-y-auto', EVEN_GUTTER)}><Page width="wide" className={cn(recordMode && 'pb-4 pt-0 md:h-full')}>
         {/* Tout l'état d'un dossier disparaît avec lui : une consultation ouverte ne doit
             jamais se retrouver sous le nom du patient suivant. */}
         <React.Fragment key={patient.id}>
-          <div key={currentTab} className="duration-200 animate-in fade-in slide-in-from-bottom-1">{renderContent()}</div>
-          {consultation?.patientId === patient.id && (
-            <ConsultationWorkflow isOpen patient={patient} resume={consultation.resume} onClose={() => setConsultation(null)} />
+          {canSeeMedical && (
+            <PatientRecord
+              patient={patient} mode={recordMode || 'read'} isHidden={!recordMode} safetyData={safetyData} allergyInfo={allergyInfo} currentUser={currentUser} canEdit={canEditMedical}
+              onOpenTab={openTab} onUnsaved={noteUnsaved} onRenew={canPrescribe ? renew : undefined} onResume={canConsult ? resumeConsultation : undefined}
+              onAskAi={features.ai_text_enabled ? () => openPanel('assistant') : undefined}
+              writing={consultation?.patientId === patient.id && (
+                <ConsultationWorkflow
+                  patient={patient} resume={consultation.resume} onBusyChange={setIsVisitBusy} controls={visit}
+                  onClose={() => { setConsultation(null); setActiveTab('dossier'); }}
+                />
+              )}
+            />
           )}
+          {!recordMode && <div key={currentTab} className="duration-200 animate-in fade-in slide-in-from-bottom-1">{renderContent()}</div>}
         </React.Fragment>
       </Page></div>
 
       {/* Modals */}
-      {showQuickBilling && (
-        <QuickBilling
-          patient={patient}
-          isOpen={showQuickBilling}
-          onClose={() => setShowQuickBilling(false)}
-          doctorEmail={billingDoctor}
-        />
-      )}
       {showAskPrescription && <AskPrescription patient={patient} onClose={() => setShowAskPrescription(false)} />}
-
-      {quickPrescription && (
-        <QuickPrescription patient={patient} initialMedications={quickPrescription} onClose={() => setQuickPrescription(null)} />
-      )}
 
       {showQuickVaccination && (
         <QuickVaccination

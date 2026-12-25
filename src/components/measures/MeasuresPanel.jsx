@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, FileDown, Plus } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
@@ -12,11 +12,12 @@ import { shortDate, Sparkline } from '../lab/LabCurve';
 import MeasureCurve from './MeasureCurve';
 import MeasureReportDialog from './MeasureReportDialog';
 import { showNumber } from './measures';
-import { beforeAfter, entriesOf, measureSeries, rowsOf } from './measureSeries';
+import { beforeAfter, entriesOf } from './measureSeries';
 import NewMeasureDialog from './NewMeasureDialog';
+import { usePatientMeasures } from './usePatientMeasures';
 
 const time = (date) => new Date(date).getTime();
-const canDraw = (row) => row.lines.some((line) => line.points.length > 1);
+export const canDraw = (row) => row.lines.some((line) => line.points.length > 1);
 
 export function BeforeAfter({ row, mark }) {
   return row.lines.map((line) => {
@@ -33,14 +34,65 @@ export function BeforeAfter({ row, mark }) {
   });
 }
 
-function Measure({ row, others, isOpen, onToggle, mark, onMark }) {
+/** Une mesure en grand : sa courbe, à comparer avec une autre ou autour d'un jour, puis toutes ses valeurs. */
+export function MeasureDetails({ row, others, mark, onMark }) {
   const [compared, setCompared] = useState('');
   const entries = entriesOf(row);
-  const [latest] = entries;
   const other = others.find((r) => r.key === compared);
   const times = [row, other].filter(Boolean).flatMap((r) => r.lines.flatMap((line) => line.points.map((p) => time(p.date))));
   const period = other && [Math.min(...times), Math.max(...times)];
   const domId = `mesure-${row.key.replace(/[^a-z0-9]/gi, '-')}`;
+
+  return (
+    <div className="space-y-4">
+      {canDraw(row) ? (
+        <>
+          <MeasureCurve row={row} period={period} mark={mark} />
+          {mark && <BeforeAfter row={row} mark={mark} />}
+          {other && (
+            <div className="space-y-2 border-t pt-4">
+              <h3 className="font-semibold">{other.name}</h3>
+              <MeasureCurve row={other} period={period} mark={mark} isShort />
+              {mark && <BeforeAfter row={other} mark={mark} />}
+            </div>
+          )}
+          <div className="flex flex-wrap items-end gap-4">
+            {others.length > 0 && (
+              <div className="w-full sm:w-64">
+                <Label htmlFor={`${domId}-autre`}>Voir en même temps</Label>
+                <Select value={compared || 'aucune'} onValueChange={(value) => setCompared(value === 'aucune' ? '' : value)}>
+                  <SelectTrigger id={`${domId}-autre`}><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="aucune">Aucune autre mesure</SelectItem>
+                    {others.map((r) => <SelectItem key={r.key} value={r.key}>{r.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+            <div>
+              <Label htmlFor={`${domId}-repere`}>Avant et après le</Label>
+              <Input id={`${domId}-repere`} type="date" value={mark} onChange={(e) => onMark(e.target.value)} className="w-48" />
+            </div>
+          </div>
+        </>
+      ) : <p className="text-sm text-muted-foreground">La courbe apparaît à partir de deux valeurs chiffrées.</p>}
+      <table className="tabular w-full max-w-xl text-left text-sm">
+        <thead className="text-muted-foreground"><tr><th className="py-1 font-medium">Date</th><th className="py-1 font-medium">Valeur</th></tr></thead>
+        <tbody>
+          {entries.map((entry, i) => (
+            <tr key={entry.id} className="border-t align-top">
+              <td className="py-1.5">{shortDate(entry.date)}</td>
+              <td className="py-1.5"><span className="font-medium">{entry.text} {row.unit}</span>{entry.formula && entry.formula !== entries[i - 1]?.formula && <span className="block text-muted-foreground">{entry.formula}</span>}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function Measure({ row, others, isOpen, onToggle, mark, onMark }) {
+  const [latest] = entriesOf(row);
 
   return (
     <li>
@@ -55,50 +107,7 @@ function Measure({ row, others, isOpen, onToggle, mark, onMark }) {
         <ChevronDown className={cn('h-5 w-5 text-muted-foreground transition-transform duration-200', isOpen && 'rotate-180')} />
       </button>
       {isOpen && (
-        <div className="space-y-4 px-5 pb-5 pt-1 duration-200 animate-in fade-in">
-          {canDraw(row) ? (
-            <>
-              <MeasureCurve row={row} period={period} mark={mark} />
-              {mark && <BeforeAfter row={row} mark={mark} />}
-              {other && (
-                <div className="space-y-2 border-t pt-4">
-                  <h3 className="font-semibold">{other.name}</h3>
-                  <MeasureCurve row={other} period={period} mark={mark} isShort />
-                  {mark && <BeforeAfter row={other} mark={mark} />}
-                </div>
-              )}
-              <div className="flex flex-wrap items-end gap-4">
-                {others.length > 0 && (
-                  <div className="w-full sm:w-64">
-                    <Label htmlFor={`${domId}-autre`}>Voir en même temps</Label>
-                    <Select value={compared || 'aucune'} onValueChange={(value) => setCompared(value === 'aucune' ? '' : value)}>
-                      <SelectTrigger id={`${domId}-autre`}><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="aucune">Aucune autre mesure</SelectItem>
-                        {others.map((r) => <SelectItem key={r.key} value={r.key}>{r.name}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                )}
-                <div>
-                  <Label htmlFor={`${domId}-repere`}>Avant et après le</Label>
-                  <Input id={`${domId}-repere`} type="date" value={mark} onChange={(e) => onMark(e.target.value)} className="w-48" />
-                </div>
-              </div>
-            </>
-          ) : <p className="text-sm text-muted-foreground">La courbe apparaît à partir de deux valeurs chiffrées.</p>}
-          <table className="tabular w-full max-w-xl text-left text-sm">
-            <thead className="text-muted-foreground"><tr><th className="py-1 font-medium">Date</th><th className="py-1 font-medium">Valeur</th></tr></thead>
-            <tbody>
-              {entries.map((entry, i) => (
-                <tr key={entry.id} className="border-t align-top">
-                  <td className="py-1.5">{shortDate(entry.date)}</td>
-                  <td className="py-1.5"><span className="font-medium">{entry.text} {row.unit}</span>{entry.formula && entry.formula !== entries[i - 1]?.formula && <span className="block text-muted-foreground">{entry.formula}</span>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <div className="px-5 pb-5 pt-1 duration-200 animate-in fade-in"><MeasureDetails row={row} others={others} mark={mark} onMark={onMark} /></div>
       )}
     </li>
   );
@@ -111,17 +120,7 @@ export default function MeasuresPanel({ patient }) {
   const [dialog, setDialog] = useState(null);
   const { data: currentUser } = useQuery({ queryKey: ['currentUser'], queryFn: () => base44.auth.me() });
   const canEdit = usePermissions(currentUser).hasPermission(PERMISSIONS.EDIT_MEDICAL_DATA);
-  const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ['measures', patient.id],
-    queryFn: async () => {
-      const [vitals, growth] = await Promise.all([
-        base44.entities.VitalSigns.filter({ patient_id: patient.id }, '-measured_at', 1000),
-        base44.entities.GrowthMeasurement.filter({ patient_id: patient.id }, '-date_mesure', 1000),
-      ]);
-      return { vitals, growth };
-    },
-  });
-  const rows = useMemo(() => (data ? rowsOf(measureSeries(data.vitals, data.growth)) : []), [data]);
+  const { rows, isLoading, isError, refetch } = usePatientMeasures(patient.id);
   const drawable = rows.filter(canDraw);
 
   return (

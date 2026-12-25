@@ -15,7 +15,7 @@ export default function CodingFields({ reason, onReason, diagnosisCodes, onDiagn
       <summary className="cursor-pointer font-medium">
         {count > 0 ? `Codes du motif et du diagnostic (${count})` : 'Ajouter un code CISP ou CIM-10'}
       </summary>
-      <div className="grid gap-5 pb-2 pt-3 lg:grid-cols-2">
+      <div className="grid gap-5 pb-2 pt-3 2xl:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="consultation-icpc2">Code du motif (ICPC-2)</Label>
           <Input id="consultation-icpc2" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Toux, R05…" />

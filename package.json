@@ -1,7 +1,7 @@
 {
   "name": "base44-app",
   "private": true,
-  "version": "0.18.1",
+  "version": "0.19.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,7 +10,7 @@
     "lint:fix": "eslint . --fix",
     "test": "node --test tests/unit/ tests/server/",
     "test:e2e": "node tests/e2e/run.js",
-    "demo": "node tests/e2e/server.js",
+    "demo": "node tests/e2e/run.js --demo",
     "capture": "node scripts/capture.mjs",
     "traductions": "node scripts/traductions.mjs",
     "release": "node scripts/version.mjs",

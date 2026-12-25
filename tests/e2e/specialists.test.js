@@ -30,8 +30,8 @@ test('un cardiologue commence, facture son code et écrit au médecin traitant',
   });
 
   await page.goto(page.url().replace(/\/[^/]*$/, '/Patients?patient=marc'));
-  await page.getByRole('button', { name: 'Nouvelle consultation' }).first().click();
-  const visit = page.getByRole('dialog', { name: 'Nouvelle consultation' });
+  await page.getByRole('button', { name: 'Consultation', exact: true }).click();
+  const visit = page.getByRole('region', { name: 'Nouvelle consultation' });
   await visit.getByRole('textbox', { name: /Motif/ }).fill('Palpitations');
   await visit.getByRole('button', { name: /cardiologie accrédité/ }).click();
   await visit.getByText(/il lui reste 12,00/).waitFor();
@@ -55,8 +55,8 @@ test('un cardiologue commence, facture son code et écrit au médecin traitant',
 test('la recherche d’un acte montre d’abord ceux du médecin, et dit pour qui sont les autres', async (t) => {
   const { open } = await startApp(t, { changes: { User: User.map((u) => (u.id === 'nora' ? { ...u, specialite: 'Dermatologie', numero_inami: '1-23456-25-550' } : u)) } });
   const page = await open('nora', 'Patients?patient=marc');
-  await page.getByRole('button', { name: 'Nouvelle consultation' }).first().click();
-  const visit = page.getByRole('dialog', { name: 'Nouvelle consultation' });
+  await page.getByRole('button', { name: 'Consultation', exact: true }).click();
+  const visit = page.getByRole('region', { name: 'Nouvelle consultation' });
   await visit.getByRole('button', { name: /Sans attestation/ }).click();
   await visit.getByLabel('Ajouter une prestation').fill('consultation cabinet');
   const found = visit.getByRole('button', { name: /^Ajouter le code/ });

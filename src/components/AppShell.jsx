@@ -11,6 +11,7 @@ import { lazyPage, OnDemand, preloadPages } from '@/lib/lazyPage';
 import TemplateLibrary from '@/components/consultation-templates/loadLibrary';
 import { glide } from '@/lib/motion';
 import { usePanelRequest } from '@/lib/panels';
+import { openRecordAssistant } from './agent/recordAssistant';
 import { cn } from '@/lib/utils';
 import { APP_VERSION, isVersionSeen } from '@/lib/version';
 import { createPageUrl } from '@/utils';
@@ -260,6 +261,7 @@ function AccountPanel({ user, onHomeVisit, onLogout }) {
             </button>
           ))}
         </div>
+        {locale === 'en' && <p className="mt-1.5 text-sm text-muted-foreground">Les documents s&apos;impriment aussi en anglais. Une mutuelle ou un employeur peut demander le français ou le néerlandais.</p>}
       </div>
       <div className="grid gap-2">
         <Button asChild variant="secondary" className="justify-start">
@@ -337,6 +339,7 @@ export default function AppShell({ children }) {
   const [showFeedback, setShowFeedback] = useState(false);
   usePanelRequest('feedback', setShowFeedback);
   usePanelRequest('domicile', setShowOfflinePanel);
+  usePanelRequest('assistant', setShowAssistant);
   const mainRef = useRef(null);
 
   // La visite à domicile sert justement quand le réseau manque : elle est chargée avant, avec les modèles.
@@ -399,7 +402,7 @@ export default function AppShell({ children }) {
                 <Button
                   variant="ghost"
                   size="icon"
-                  onClick={() => setShowAssistant(!showAssistant)}
+                  onClick={() => { if (showAssistant || !openRecordAssistant()) setShowAssistant(!showAssistant); }}
                   aria-label="Assistant FluxMed"
                   title="Assistant FluxMed"
                   aria-pressed={showAssistant}

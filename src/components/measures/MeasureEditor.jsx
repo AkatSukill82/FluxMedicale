@@ -120,7 +120,7 @@ export default function MeasureEditor({ measure, group = '', onClose }) {
     if (checked.mistake) { setMistake(checked); return; }
     save.mutate(
       (known) => (known.some((m) => m.id === checked.measure.id) ? known.map((m) => (m.id === checked.measure.id ? checked.measure : m)) : [...known, checked.measure]),
-      { onSuccess: () => { toast.success(measure ? 'Mesure changée' : 'Mesure ajoutée', { description: measure ? 'Les résultats déjà dans les dossiers ne bougent pas.' : 'Elle se trouve dans la consultation, sous « Paramètres ».' }); onClose(); } },
+      { onSuccess: () => { toast.success(measure ? 'Mesure changée' : 'Mesure ajoutée', { description: measure ? 'Les résultats déjà dans les dossiers ne bougent pas.' : 'Elle se trouve dans la consultation, sous « Autres mesures ».' }); onClose(); } },
     );
   };
   const errorOf = (field) => mistake?.field === field && <p role="alert" className="mt-1 text-sm text-red-700">{mistake.mistake}</p>;

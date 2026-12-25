@@ -5,8 +5,8 @@ import { eventually, startApp } from '../support/browser.js';
 test('un médicament hors liste se prescrit, et l’interaction s’affiche avec sa source', async (t) => {
   const { open, server, problems, serverProblems } = await startApp(t);
   const page = await open('tom', 'Patients?patient=marc');
-  await page.getByRole('button', { name: 'Nouvelle consultation' }).first().click();
-  const visit = page.getByRole('dialog', { name: 'Nouvelle consultation' });
+  await page.getByRole('button', { name: 'Consultation', exact: true }).click();
+  const visit = page.getByRole('region', { name: 'Nouvelle consultation' });
   await visit.getByRole('textbox', { name: /Motif/ }).fill('Palpitations');
   await visit.getByRole('button', { name: 'Ordonnance' }).click();
   await visit.getByLabel('Rechercher un médicament').fill('Isoptine 80 mg');
@@ -37,8 +37,8 @@ test('un médicament hors liste se prescrit, et l’interaction s’affiche avec
 test('un médicament auquel le patient est allergique est signalé', async (t) => {
   const { open } = await startApp(t);
   const page = await open('tom', 'Patients?patient=marc');
-  await page.getByRole('button', { name: 'Nouvelle consultation' }).first().click();
-  const visit = page.getByRole('dialog', { name: 'Nouvelle consultation' });
+  await page.getByRole('button', { name: 'Consultation', exact: true }).click();
+  const visit = page.getByRole('region', { name: 'Nouvelle consultation' });
   await visit.getByRole('button', { name: 'Ordonnance' }).click();
   await visit.getByLabel('Rechercher un médicament').fill('Asaflow');
   await visit.getByRole('button', { name: 'Ajouter', exact: true }).click();

@@ -18,6 +18,9 @@ import {
  */
 const OFFLINE_CAPABLE = { networkMode: 'always' };
 
+/** Un dossier suivi depuis trente ans doit se lire en entier. */
+const RECORD_LIMIT = 1000;
+
 /** Le cache local n'est pas trié : même ordre (décroissant) que la version en ligne. */
 const sortDesc = (items, field) =>
   [...items].sort((a, b) => String(b[field] ?? '').localeCompare(String(a[field] ?? '')));
@@ -96,7 +99,7 @@ export function useOfflineConsultations(patientId) {
     queryKey: ['consultations', patientId, isOnline ? 'online' : 'offline'],
     queryFn: async () => {
       if (isOnline) {
-        return await base44.entities.Consultation.filter({ patient_id: patientId }, '-date_consultation', 100);
+        return await base44.entities.Consultation.filter({ patient_id: patientId }, '-date_consultation', RECORD_LIMIT);
       }
       await requireCachedPatient(patientId);
       return sortDesc(await getCachedConsultations(patientId), 'date_consultation');
@@ -117,7 +120,7 @@ export function useOfflinePrescriptions(patientId) {
     queryKey: ['prescriptions', patientId, isOnline ? 'online' : 'offline'],
     queryFn: async () => {
       if (isOnline) {
-        return await base44.entities.Prescription.filter({ patient_id: patientId }, '-date_prescription', 100);
+        return await base44.entities.Prescription.filter({ patient_id: patientId }, '-date_prescription', RECORD_LIMIT);
       }
       await requireCachedPatient(patientId);
       return sortDesc(await getCachedPrescriptions(patientId), 'date_prescription');

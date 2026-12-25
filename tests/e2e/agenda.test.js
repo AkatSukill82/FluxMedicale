@@ -13,7 +13,7 @@ test('le secrétariat note l’arrivée, le médecin la voit et commence', async
 
   const doctor = await open('claire', 'Agenda');
   await doctor.getByRole('region', { name: "Salle d'attente" }).getByRole('link', { name: /Vandamme/ }).click();
-  await doctor.getByRole('dialog', { name: 'Nouvelle consultation' }).waitFor();
+  await doctor.getByRole('region', { name: 'Nouvelle consultation' }).waitFor();
   await eventually(() => statusOf('rdv-1') === 'En cours', 'rendez-vous en cours');
 
   await doctor.getByRole('textbox', { name: /Motif/ }).fill('Contrôle');

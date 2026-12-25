@@ -1,5 +1,5 @@
 /** Champ d'un modèle laissé à remplir, comme [temp]. La mention d'IA et [inaudible] n'en sont pas. */
-const GAP = /\[(?!Proposé par une IA|Voorgesteld door een AI|inaudible)[^\]\n]{1,60}\]/g;
+const GAP = /\[(?!Proposé par une IA|Voorgesteld door een AI|Suggested by an AI|inaudible)[^\]\n]{1,60}\]/g;
 
 export const templateGaps = (data) => [...new Set(Object.values(data).join('\n').match(GAP) || [])];
 

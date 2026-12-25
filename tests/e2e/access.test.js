@@ -45,7 +45,7 @@ test('ouvrir un dossier depuis la liste, puis revenir', async (t) => {
   await page.locator('main input:visible').first().fill('Mertens');
   await page.getByRole('row', { name: /Mertens/ }).click();
   await page.getByRole('heading', { name: 'Inès Mertens' }).waitFor();
-  await page.getByText(/Créatinine 1,4 mg\/dL, à vérifier/).waitFor();
+  await page.getByRole('region', { name: 'Tout le dossier' }).getByRole('button', { name: /Créatinine à vérifier/i }).waitFor();
   await page.getByRole('link', { name: 'Retour à la liste des patients' }).click();
   await page.getByRole('heading', { name: 'Tous les patients' }).waitFor();
   assert.deepEqual(problems, []);

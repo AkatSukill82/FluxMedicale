@@ -36,8 +36,8 @@ test('chercher un code reçu sur papier', async (t) => {
 test('le statut BIM change la part du patient et reste dans sa fiche', async (t) => {
   const { open, server, problems, serverProblems } = await startApp(t);
   const page = await open('claire', 'Patients?patient=helene');
-  await page.getByRole('button', { name: 'Nouvelle consultation' }).first().click();
-  const visit = page.getByRole('dialog', { name: 'Nouvelle consultation' });
+  await page.getByRole('button', { name: 'Consultation', exact: true }).click();
+  const visit = page.getByRole('region', { name: 'Nouvelle consultation' });
   await visit.getByRole('textbox', { name: /Motif/ }).fill('Contrôle');
   await visit.getByRole('button', { name: /Sans attestation/ }).click();
   await visit.getByLabel('Ajouter une prestation').fill('101032');
@@ -187,9 +187,9 @@ test('vérifier la facture : le prix et l’assurance, jamais pour un eAttest', 
 test('l’attestation d’une visite : la vérification apparaît avec le tiers payant ou le papier', async (t) => {
   const { open, problems } = await startApp(t);
   const page = await open('claire', 'Patients?patient=helene', { size: 'phone' });
-  await page.getByRole('button', { name: 'Autres actions' }).click();
-  await page.getByRole('menuitem', { name: 'Attestation sans consultation' }).click();
-  const form = page.getByRole('dialog', { name: 'Attestation' });
+  await page.getByRole('navigation', { name: 'Dossier du patient' }).getByRole('button', { name: 'Plus' }).click();
+  await page.getByRole('menuitem', { name: 'Facturation' }).click();
+  const form = page.getByRole('region', { name: 'Nouvelle attestation' });
   await form.getByLabel('Ajouter une prestation').fill('101032');
   await form.getByRole('button', { name: 'Ajouter le code 101032' }).click();
   await form.getByText(/il lui reste/).waitFor();

@@ -34,7 +34,7 @@ export default function LetterSheet({ editor, settings, doctor, pages, zoom, isP
   const head = settings.header === false ? '' : letterhead(doctor);
   const style = <style>{LETTER_CSS + EDITOR_CSS}</style>;
 
-  useEffect(() => { editor?.view.dom.setAttribute('lang', locale === 'nl' ? 'nl' : 'fr'); }, [editor, locale]);
+  useEffect(() => { editor?.view.dom.setAttribute('lang', locale); }, [editor, locale]);
 
   if (!isPaper) {
     return (

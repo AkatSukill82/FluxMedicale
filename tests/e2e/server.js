@@ -228,7 +228,7 @@ export async function startServer({ dist, data, port = 0, enforceRules = true, l
 // `node tests/e2e/server.js [port]` : essayer l'application à la main, sans toucher au vrai Base44.
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   const { env } = process;
-  const { default: data } = await import(env.DATA ? pathToFileURL(env.DATA).href : './data.js');
+  const data = env.DATA ? (await import(pathToFileURL(env.DATA).href)).default : (await import('./fullRecord.js')).withFullRecord;
   const output = env.LOG && fs.createWriteStream(env.LOG);
   globalThis.fetch = onlyOfficialSite(officialSite(!!env.OUTAGE));
   const { url } = await startServer({
@@ -236,5 +236,5 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
     log: output ? (line) => output.write(`${line}\n`) : undefined,
     faults: { failOnce: env.FAIL_ONCE, lost: env.LOST?.replace(/_/g, ' ').split(','), uploadDelay: Number(env.SLOW_UPLOAD) || 0 },
   });
-  console.log(`FluxMed simulé : ${url}`);
+  console.log(`FluxMed simulé : ${url}\nMédecin : tom.maes@example.be, mot de passe : ${PASSWORD}`);
 }

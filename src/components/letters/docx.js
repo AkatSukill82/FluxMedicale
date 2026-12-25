@@ -1,3 +1,4 @@
+import { LOCALE } from '../../i18n/language.js';
 import { DEFAULT_FONT, DEFAULT_SIZE, MARGINS, MM, PAGE, pageBox, widestImage } from './letterStyle.js';
 import { doctorName, formatInami, needsPatient, valueOf } from './macros.js';
 
@@ -176,7 +177,7 @@ export function letterDocument({ json, contexts, settings, title }, docx) {
 
   return new Document({
     title, creator: 'FluxMed',
-    styles: { default: { document: { run: { font: DEFAULT_FONT, size: DEFAULT_SIZE * 2, color: '000000', language: { value: 'fr-BE' } } }, ...Object.fromEntries([1, 2, 3].map((n) => [`heading${n}`, { run: { font: DEFAULT_FONT, color: '000000' } }])) } },
+    styles: { default: { document: { run: { font: DEFAULT_FONT, size: DEFAULT_SIZE * 2, color: '000000', language: { value: LOCALE } } }, ...Object.fromEntries([1, 2, 3].map((n) => [`heading${n}`, { run: { font: DEFAULT_FONT, color: '000000' } }])) } },
     numbering: { config: [
       { reference: 'puces', levels: levels(() => LevelFormat.BULLET, ['•', '◦', '•', '◦', '•']) },
       { reference: 'numeros', levels: levels((level) => (level % 2 ? LevelFormat.LOWER_LETTER : LevelFormat.DECIMAL), ['%1.', '%2.', '%3.', '%4.', '%5.']) },

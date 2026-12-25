@@ -15,13 +15,13 @@ const counter = () => {
   return { tap: async (target) => { count += 1; await target.click(); }, get count() { return count; } };
 };
 
-test('renouveler le traitement : l’allergie est en vue, et trois clics suffisent', async (t) => {
+test('renouveler le traitement : l’allergie est en vue, et deux clics suffisent', async (t) => {
   const { open, server, problems, serverProblems } = await startApp(t);
   const page = await open('claire', 'Patients?patient=helene');
   const hand = counter();
   await hand.tap(page.getByRole('button', { name: 'Renouveler', exact: true }));
-  const form = page.getByRole('dialog', { name: 'Ordonnance' });
-  await form.getByText(/Pénicilline/).first().waitFor();
+  const form = page.getByRole('region', { name: 'Nouvelle ordonnance' });
+  await page.getByText(/Allergies : Pénicilline/).first().waitFor();
   await form.getByRole('heading', { name: 'Metformine 850 mg' }).waitFor();
   assert.equal(await form.getByLabel(/Posologie imprimée/).inputValue(), '1 matin et soir', 'à relire avant d’enregistrer');
   assert.equal(await form.getByLabel(/Durée du traitement/).inputValue(), '90');
@@ -31,8 +31,7 @@ test('renouveler le traitement : l’allergie est en vue, et trois clics suffise
   const saved = server.tables.Prescription.filter((p) => p.patient_id === 'helene' && p.id !== 'rx-1');
   assert.equal(saved.length, 1);
   assert.match(JSON.stringify(saved[0].medicaments), /Metformine 850 mg.*1 matin et soir.*90 jours/);
-  await hand.tap(form.getByRole('button', { name: 'Fermer' }).first());
-  assert.ok(hand.count <= 3, `${hand.count} clics`);
+  assert.ok(hand.count <= 2, `${hand.count} clics`);
   assert.deepEqual([...problems, ...serverProblems()], []);
 });
 
@@ -41,7 +40,7 @@ test('une ordonnance récurrente renouvelée avance d’une échéance', async (
   const { open, server } = await startApp(t, { changes: { Prescription: [recurring] } });
   const page = await open('claire', 'Patients?patient=helene');
   await page.getByRole('button', { name: 'Renouveler', exact: true }).click();
-  const form = page.getByRole('dialog', { name: 'Ordonnance' });
+  const form = page.getByRole('region', { name: 'Nouvelle ordonnance' });
   await form.getByRole('button', { name: /^Enregistrer l.ordonnance/ }).click();
   await form.getByText('Ordonnance enregistrée').waitFor();
   const first = server.tables.Prescription.find((p) => p.id === 'rx-1');
@@ -53,14 +52,14 @@ test('mes médicaments habituels : un clic, ma dernière posologie ; pour un enf
   const child = { ...data.Patient[1], id: 'lou', name: [{ use: 'official', family: 'Delvaux', given: ['Lou'] }], birthDate: addDays(TODAY, -365 * 6), allergies: '' };
   const { open } = await startApp(t, { changes: { Patient: [...data.Patient, child], Prescription: data.Prescription.map((p) => ({ ...p, patient_id: 'jeanne' })) } });
   const page = await open('tom', 'Patients?patient=marc');
-  await page.getByRole('button', { name: 'Ordonnance', exact: true }).click();
-  const form = page.getByRole('dialog', { name: 'Ordonnance' });
+  await page.getByRole('button', { name: 'Médicaments', exact: true }).click();
+  const form = page.getByRole('region', { name: 'Nouvelle ordonnance' });
   await form.getByRole('region', { name: 'Mes médicaments habituels' }).getByRole('button', { name: /Bisoprolol 2,5 mg/ }).click();
   assert.equal(await form.getByLabel(/Posologie imprimée/).inputValue(), '1 le matin');
 
   const other = await open('tom', 'Patients?patient=lou');
-  await other.getByRole('button', { name: 'Ordonnance', exact: true }).click();
-  const childForm = other.getByRole('dialog', { name: 'Ordonnance' });
+  await other.getByRole('button', { name: 'Médicaments', exact: true }).click();
+  const childForm = other.getByRole('region', { name: 'Nouvelle ordonnance' });
   await childForm.getByText(/La dose reste à écrire/).waitFor();
   await childForm.getByRole('region', { name: 'Mes médicaments habituels' }).getByRole('button', { name: /Bisoprolol 2,5 mg/ }).click();
   assert.equal(await childForm.getByLabel(/Posologie imprimée/).inputValue(), '', 'jamais la dose d’un adulte');
@@ -75,8 +74,8 @@ test('de la consultation au patient suivant : motif repris, certificat en jours,
   };
   const { open, server, problems, serverProblems } = await startApp(t, { changes: { RendezVous: [data.RendezVous[1], next], Consultation: [] } });
   const page = await open('tom', 'Patients?patient=marc');
-  await page.getByRole('button', { name: 'Nouvelle consultation' }).first().click();
-  const visit = page.getByRole('dialog', { name: 'Nouvelle consultation' });
+  await page.getByRole('button', { name: 'Consultation', exact: true }).click();
+  const visit = page.getByRole('region', { name: 'Nouvelle consultation' });
   const reason = visit.getByRole('textbox', { name: /Motif/ });
   await eventually(async () => await reason.inputValue() === 'Tension', 'motif du rendez-vous');
   await visit.getByRole('textbox', { name: /Diagnostic/ }).first().fill('Hypertension');
@@ -102,10 +101,10 @@ test('de la consultation au patient suivant : motif repris, certificat en jours,
 test('le motif repris du rendez-vous ne laisse pas de brouillon à lui seul', async (t) => {
   const { open, server } = await startApp(t, { changes: { Consultation: [] } });
   const page = await open('tom', 'Patients?patient=marc');
-  await page.getByRole('button', { name: 'Nouvelle consultation' }).first().click();
-  const visit = page.getByRole('dialog', { name: 'Nouvelle consultation' });
+  await page.getByRole('button', { name: 'Consultation', exact: true }).click();
+  const visit = page.getByRole('region', { name: 'Nouvelle consultation' });
   await eventually(async () => await visit.getByRole('textbox', { name: /Motif/ }).inputValue() === 'Tension', 'motif du rendez-vous');
-  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Dossier', exact: true }).click();
   await visit.waitFor({ state: 'detached' });
   assert.equal(server.tables.Consultation.length, 0);
 });
@@ -121,11 +120,11 @@ test('au clavier : chercher, consulter, ajouter un médicament et passer d’un 
   await page.keyboard.press('Enter');
   await page.getByRole('heading', { name: /Marc/ }).first().waitFor();
   await page.keyboard.press('Alt+n');
-  const visit = page.getByRole('dialog', { name: 'Nouvelle consultation' });
+  const visit = page.getByRole('region', { name: 'Nouvelle consultation' });
   await visit.waitFor();
 
   await visit.getByRole('button', { name: 'Utiliser un modèle' }).click();
-  const templates = page.getByRole('dialog', { name: 'Utiliser un modèle' });
+  const templates = page.getByRole('region', { name: 'Utiliser un modèle' });
   await templates.getByRole('searchbox').fill('œil rouge');
   await templates.getByRole('button', { name: /^Œil rouge/ }).first().click();
   await templates.waitFor({ state: 'detached' });
@@ -151,10 +150,9 @@ test('au clavier : chercher, consulter, ajouter un médicament et passer d’un 
 test('le certificat fait depuis « Document » est le même que celui de la consultation', async (t) => {
   const { open, problems } = await startApp(t);
   const page = await open('tom', 'Patients?patient=marc');
-  await page.getByRole('button', { name: 'Document', exact: true }).click();
+  await page.getByRole('button', { name: 'Autres actions' }).click();
   const hand = counter();
-  const entry = page.getByRole('menuitem', { name: /Certificat|Document/ }).first();
-  if (await entry.isVisible().catch(() => false)) await hand.tap(entry);
+  await hand.tap(page.getByRole('menuitem', { name: 'Certificat ou document' }));
   const form = page.getByRole('dialog').last();
   await hand.tap(form.getByText(/incapacité de travail/i).first());
   await hand.tap(form.getByRole('button', { name: '2 jours' }));
@@ -170,8 +168,8 @@ test('le certificat fait depuis « Document » est le même que celui de la cons
 test('Entrée n’accepte jamais une alerte, même au clavier', async (t) => {
   const { open, server } = await startApp(t);
   const page = await open('tom', 'Patients?patient=marc');
-  await page.getByRole('button', { name: 'Ordonnance', exact: true }).click();
-  const form = page.getByRole('dialog', { name: 'Ordonnance' });
+  await page.getByRole('button', { name: 'Médicaments', exact: true }).click();
+  const form = page.getByRole('region', { name: 'Nouvelle ordonnance' });
   await form.getByLabel('Rechercher un médicament').fill('Isoptine 80 mg');
   await form.getByRole('button', { name: 'Ajouter « Isoptine 80 mg » tel quel' }).waitFor();
   await page.keyboard.press('Enter');

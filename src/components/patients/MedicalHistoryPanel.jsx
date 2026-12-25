@@ -30,6 +30,7 @@ import { usePermissions, PERMISSIONS } from '../auth/RBACGuard';
 import { recordPatientAccess } from '@/lib/auditLog';
 import { plainError } from '@/lib/plainError';
 import ArchiveDialog from './ArchiveDialog';
+import { FAMILY_MEMBERS } from './historyTypes';
 
 const formatDate = (value) => {
   const date = value ? new Date(value) : null;
@@ -58,12 +59,6 @@ const SEVERITY_CONFIG = {
   moderee: { label: 'Modérée', color: 'bg-orange-100 text-orange-700' },
   severe: { label: 'Sévère', color: 'bg-red-100 text-red-700' },
   critique: { label: 'Critique', color: 'bg-red-200 text-red-800' }
-};
-
-const FAMILY_MEMBERS = {
-  pere: 'Père', mere: 'Mère', frere: 'Frère', soeur: 'Sœur',
-  grand_parent_paternel: 'Grand-parent paternel', grand_parent_maternel: 'Grand-parent maternel',
-  oncle_tante: 'Oncle/Tante', autre: 'Autre'
 };
 
 /**

@@ -1,12 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Check, Loader2 } from 'lucide-react';
+import { Check, CheckCircle, Loader2, Plus } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { recordPatientAccess } from '@/lib/auditLog';
@@ -86,7 +85,7 @@ const saveForDoctor = ({ attempt, codes, conventioned, doctor, hasPaid, patient,
 });
 
 /** Prestations, prix et paiement. `doctor` : celui dont l'attestation porte le nom. */
-function BillingForm({ patient, doctor, isForDoctor, onSaved }) {
+function BillingForm({ patient, doctor, isForDoctor, onSaved, onDirtyChange }) {
   const queryClient = useQueryClient();
   const [codes, setCodes] = useState([]);
   const [conventioned, setConventioned] = useState(doctor.is_conventionne !== false);
@@ -107,6 +106,14 @@ function BillingForm({ patient, doctor, isForDoctor, onSaved }) {
     if (usual.payment) setPayment(usual.payment);
     setIsReady(true);
   }, [usual, isReady]);
+
+  // Les prestations habituelles se remettent seules : seul un vrai choix serait perdu.
+  const codesOf = (list = []) => list.map((c) => c.code).join();
+  const isDirty = isReady && codes.length > 0 && codesOf(codes) !== codesOf(usual?.codes);
+  const noteDirty = useRef(onDirtyChange);
+  noteDirty.current = onDirtyChange;
+  useEffect(() => { noteDirty.current?.(isDirty); }, [isDirty]);
+  useEffect(() => () => noteDirty.current?.(false), []);
 
   const patientName = getPatientName(patient, 'Patient');
   const totals = invoiceTotals(codes, { conventioned, type });
@@ -165,32 +172,31 @@ function BillingForm({ patient, doctor, isForDoctor, onSaved }) {
 }
 
 /**
- * Attestation sans consultation : la même saisie que dans la consultation, et un seul bouton.
+ * Attestation sans consultation, dans la page du patient : la même saisie que dans la consultation, et un seul bouton.
  *
  * @param {string} [doctorEmail]  secrétariat : médecin du rendez-vous, proposé d'office
+ * @param {(isDirty: boolean) => void} [onDirtyChange]  des prestations choisies ne sont pas encore enregistrées
  */
-export default function QuickBilling({ patient, isOpen, onClose, doctorEmail }) {
+export default function QuickBilling({ patient, doctorEmail, onDirtyChange }) {
   const { user } = useBillingAccess();
   const isForDoctor = isSecretariat(user);
   const { doctors, isError } = useBillingDoctors(user);
   const [chosenId, setChosenId] = useState(null);
+  const [isSaved, setIsSaved] = useState(false);
   const find = (id) => doctors.find((doctor) => doctor.id === id);
   // Plusieurs médecins et aucun indice : on demande, car l'attestation porte son nom.
   const doctor = !isForDoctor ? user : find(chosenId) || doctors.find(({ email }) => email === doctorEmail)
     || (doctors.length === 1 ? doctors[0] : !doctorEmail && find(lastDoctorId()));
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent className="max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>Attestation</DialogTitle>
-          <DialogDescription>
-            {getPatientName(patient, 'Patient')}{isForDoctor && doctors.length === 1 && doctor && `, au nom de Dr ${doctor.full_name}`}
-          </DialogDescription>
-        </DialogHeader>
+    <section aria-labelledby="attestation-titre" className="space-y-4 rounded-3xl bg-blush-soft/50 p-4 sm:p-6">
+        <div>
+          <h2 id="attestation-titre" className="text-xl font-semibold">Nouvelle attestation</h2>
+          {isForDoctor && doctors.length === 1 && doctor && <p className="text-sm text-muted-foreground">{`Au nom de Dr ${doctor.full_name}`}</p>}
+        </div>
 
-        {isError && <p role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-red-800">Les médecins pour qui vous facturez n&apos;ont pas pu être lus. Fermez, puis réessayez.</p>}
-        {isForDoctor && doctors.length > 1 && (
+        {isError && <p role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-red-800">Les médecins pour qui vous facturez n&apos;ont pas pu être lus. Rechargez la page, puis réessayez.</p>}
+        {isForDoctor && doctors.length > 1 && !isSaved && (
           <div className="flex flex-wrap items-center gap-3">
             <Label htmlFor="medecin-attestation" className="text-base">Au nom de</Label>
             <Select value={doctor ? doctor.id : ''} onValueChange={(id) => { setChosenId(id); rememberDoctor(id); }}>
@@ -202,8 +208,13 @@ export default function QuickBilling({ patient, isOpen, onClose, doctorEmail }) 
           </div>
         )}
         {/* Un autre médecin a d'autres prestations et un autre tarif : la saisie recommence. */}
-        {doctor && <BillingForm key={doctor.id} patient={patient} doctor={doctor} isForDoctor={isForDoctor} onSaved={onClose} />}
-      </DialogContent>
-    </Dialog>
+        {/* Enregistrée, elle ne laisse pas une saisie prête derrière elle : un second toucher la créerait deux fois. */}
+        {isSaved ? (
+          <div className="space-y-4">
+            <p role="status" className="flex items-center gap-3 rounded-2xl bg-green-50 p-4 text-lg font-semibold text-green-900"><CheckCircle className="h-6 w-6 shrink-0" aria-hidden="true" /> Attestation enregistrée</p>
+            <Button variant="outline" onClick={() => setIsSaved(false)}><Plus /> Une autre attestation</Button>
+          </div>
+        ) : doctor && <BillingForm key={doctor.id} patient={patient} doctor={doctor} isForDoctor={isForDoctor} onSaved={() => setIsSaved(true)} onDirtyChange={onDirtyChange} />}
+    </section>
   );
 }

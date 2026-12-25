@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 /** Fenêtres tenues par le menu, ouvertes depuis n'importe quel écran. */
 const requests = new EventTarget();
 
-/** @param {'feedback' | 'domicile'} name */
+/** @param {'feedback' | 'domicile' | 'assistant'} name */
 export const openPanel = (name) => requests.dispatchEvent(new Event(name));
 
 /** @param {(isOpen: boolean) => void} setOpen  fonction stable, comme celle de `useState` */

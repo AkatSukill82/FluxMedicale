@@ -7,8 +7,8 @@ import { ApiError } from './database.js';
  */
 
 const SECRETS = { MFA_ENCRYPTION_KEY: 'ab'.repeat(32), TURNSTILE_SECRET_KEY: 'essai', BOOKING_IP_SALT: 'essai', FEEDBACK_AGENT_KEY: 'cle-de-l-agent-pour-les-essais-1234567890' };
-/** `sendEmail` : ce que Base44 répond à un envoi fait par une fonction serveur. `files` : fichiers privés, par identifiant. */
-export const backend = { database: null, userOf: () => null, sendEmail: async () => ({ success: true }), files: new Map() };
+/** `secrets` : ceux de Base44. `sendEmail` : ce que Base44 répond à un envoi fait par une fonction serveur. `files` : fichiers privés, par identifiant. */
+export const backend = { secrets: SECRETS, database: null, userOf: () => null, sendEmail: async () => ({ success: true }), files: new Map() };
 
 globalThis.fluxmedTestPlatform = {
   createClientFromRequest(request) {
@@ -33,7 +33,7 @@ globalThis.fluxmedTestPlatform = {
       },
     };
   },
-  secrets: { get: (name) => SECRETS[name] },
+  secrets: { get: (name) => backend.secrets[name] },
 };
 
 const module = (code) => ({ format: 'module', shortCircuit: true, source: code });

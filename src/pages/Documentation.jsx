@@ -46,7 +46,7 @@ const HOW_TO = [
   { title: 'Envoyer un rappel la veille du rendez-vous', text: 'L\'administrateur allume ce rappel dans Utilisateurs, onglet « Services externes ». Il faut d\'abord, dans Base44, une formule payante et un nom de domaine relié. L\'agenda dit ensuite si le rappel est parti, ou pourquoi il ne partira pas.' },
   { title: 'Relier un agenda externe', text: 'Dans l\'agenda, ouvrez ⋯ puis « Relier un agenda externe ». Collez le lien .ics de Google, Outlook, Apple ou d\'un autre outil : ses rendez-vous s\'affichent dans FluxMed et se relisent toutes les cinq minutes tant que l\'agenda est ouvert. Leur heure se change là-bas. Dans l\'autre sens, « Créer le lien » montre vos heures prises, sans aucun nom.' },
   { title: 'Créer un patient au secrétariat', text: 'Le secrétariat touche « Nouveau patient » ou lit la carte eID. Il corrige ensuite l\'identité, les coordonnées et la mutuelle. Il n\'a pas besoin d\'autorisation, et ne voit rien de médical. Tout le cabinet voit ce dossier.' },
-  { title: 'Laisser le secrétariat facturer', text: 'Le médecin ouvre Paramètres, onglet « Cabinet », et allume le nom de la personne. Elle trouve alors « Facturation » dans son menu et « Attestation » dans la fiche du patient. Tout est au nom du médecin, qui voit qui a encodé. Ne donnez jamais le mot de passe de votre certificat eHealth : personne n\'en a besoin. Pour une ordonnance, le secrétariat touche « Demande d\'ordonnance », et le médecin décide.' },
+  { title: 'Laisser le secrétariat facturer', text: 'Le médecin ouvre Paramètres, onglet « Cabinet », et allume le nom de la personne. Elle trouve alors « Facturation » dans son menu et dans la fiche du patient. Tout est au nom du médecin, qui voit qui a encodé. Ne donnez jamais le mot de passe de votre certificat eHealth : personne n\'en a besoin. Pour une ordonnance, le secrétariat touche « Demande d\'ordonnance », et le médecin décide.' },
   { title: 'Comprendre un prix refusé', text: 'Le serveur compare chaque prix au tarif officiel, quand le secrétariat facture et avant l\'envoi à la mutuelle. Un médecin conventionné garde ce tarif. Les autres fixent leur prix, sauf pour un patient BIM, et la mutuelle paie au plus son remboursement officiel. Votre conventionnement se note dans Paramètres. Si FluxMed ne connaît pas un code, il le dit et ne bloque rien.' },
   { title: 'Changer la langue', text: 'Touchez vos initiales en bas du menu (sur téléphone, « Plus »), puis choisissez la langue. Les prochaines lettres et notes sont écrites dans cette langue. Ce qui est déjà dans un dossier ne change pas.' },
 ];
@@ -58,7 +58,7 @@ const SHORTCUTS = [
   { key: 'Tab', action: 'Aller au prochain champ [à remplir] d\'un modèle' },
   { key: 'Entrée', action: 'Ajouter le premier médicament trouvé' },
   { key: 'Alt + E', action: 'Lire la carte eID (page Patients)' },
-  { key: 'Alt + F', action: 'Attestation sans consultation (dossier patient ouvert)' },
+  { key: 'Alt + F', action: 'Nouvelle attestation (dossier patient ouvert)' },
   { key: 'Alt + P', action: 'Ordonnance (dossier patient ouvert)' },
   { key: 'Alt + V', action: 'Vaccin (dossier patient ouvert)' },
   { key: 'Echap', action: 'Fermer les fenêtres de dialogue' }

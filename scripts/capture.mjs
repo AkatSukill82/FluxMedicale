@@ -5,10 +5,12 @@
  *
  * Forme : personne (tom médecin, claire administratrice, `-` visiteur), taille (computer, tablet,
  * phone), page, puis `#` et les boutons à toucher, séparés par `|`. `OUTAGE=1` : services eHealth en panne.
+ * `LANGUE=nl` ou `LANGUE=en` : l'app dans cette langue. `patient=georges` a un dossier bien rempli.
  */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { withFullRecord } from '../tests/e2e/fullRecord.js';
 import { SIZES, startApp } from '../tests/support/browser.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -24,9 +26,9 @@ if (build.status) process.exit(build.status);
 
 fs.mkdirSync(OUT, { recursive: true });
 const closing = [];
-const app = await startApp({ after: (close) => closing.push(close) }, { hasOutage: !!process.env.OUTAGE });
+const app = await startApp({ after: (close) => closing.push(close) }, { changes: withFullRecord, hasOutage: !!process.env.OUTAGE });
 for (const { view, person, size, path, clicks } of views) {
-  const page = await app.open(person, path, { size });
+  const page = await app.open(person, path, { size, language: process.env.LANGUE || 'fr' });
   await page.waitForLoadState('networkidle').catch(() => {});
   for (const name of clicks) await page.getByRole('button', { name }).filter({ visible: true }).first().click();
   await page.waitForTimeout(600);

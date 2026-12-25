@@ -14,11 +14,11 @@ const User = [...Object.values(people), nora];
 test('une ophtalmologue voit d’abord ses modèles, en choisit un, et cherche dans les autres spécialités', async (t) => {
   const { open, problems, serverProblems } = await startApp(t, { changes: { User, Consultation: [] } });
   const page = await open('nora', 'Patients?patient=marc');
-  await page.getByRole('button', { name: 'Nouvelle consultation' }).first().click();
-  const visit = page.getByRole('dialog', { name: 'Nouvelle consultation' });
+  await page.getByRole('button', { name: 'Consultation', exact: true }).click();
+  const visit = page.getByRole('region', { name: 'Nouvelle consultation' });
   const openTemplates = async () => {
     await visit.getByRole('button', { name: 'Utiliser un modèle' }).click();
-    return page.getByRole('dialog', { name: 'Utiliser un modèle' });
+    return page.getByRole('region', { name: 'Utiliser un modèle' });
   };
 
   const templates = await openTemplates();

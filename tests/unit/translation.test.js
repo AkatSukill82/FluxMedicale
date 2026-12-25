@@ -7,7 +7,10 @@ import { collect, missing } from '../../scripts/traductions.mjs';
 import { keepNames } from '../../src/i18n/names.js';
 import { addPhrases, isTranslating, joinPhrases, localize, setDictionary, tpl, tr } from '../../src/i18n/translate.js';
 
-const { phrases, motifs } = JSON.parse(readFileSync(new URL('../../src/i18n/nl.json', import.meta.url), 'utf8'));
+const read = (name) => JSON.parse(readFileSync(new URL(`../../src/i18n/${name}.json`, import.meta.url), 'utf8'));
+const { phrases, motifs } = read('nl');
+const LANGUAGES = { nl: read('nl'), en: read('en') };
+const MODELS = { nl: read('nl.modeles').phrases, en: read('en.modeles').phrases };
 const slots = (text) => (text.match(/\{\d+\}/g) || []).sort().join(' ');
 const dutch = (more = {}) => setDictionary({
   phrases: {
@@ -77,24 +80,42 @@ test('la compilation prépare les phrases à trous, sans toucher aux autres', ()
 
 test('toutes les phrases de l’application ont leur traduction', () => {
   const list = missing().filter(({ kind }) => kind !== 'note');
-  assert.deepEqual(list.map(({ file, line, text }) => `${file}:${line} ${text}`).slice(0, 20), [], 'à traduire : npm run traductions');
+  assert.deepEqual(list.map(({ file, line, text, languages }) => `${languages} ${file}:${line} ${text}`).slice(0, 20), [], 'à traduire : npm run traductions');
 });
 
 test('les valeurs et la mise en page restent dans chaque traduction', () => {
-  const wrong = Object.entries({ ...phrases, ...motifs }).filter(([french, text]) => slots(french) !== slots(text)
-    || !text.trim() || french.split('\n').length !== text.split('\n').length);
-  assert.deepEqual(wrong, []);
+  for (const [language, words] of Object.entries(LANGUAGES)) {
+    const wrong = Object.entries({ ...words.phrases, ...words.motifs, ...MODELS[language] }).filter(([french, text]) => slots(french) !== slots(text)
+      || !text.trim() || french.split('\n').length !== text.split('\n').length);
+    assert.deepEqual(wrong, [], language);
+  }
 });
 
 test('traduire deux fois ne change plus rien', () => {
-  assert.deepEqual(Object.values(phrases).filter((text) => text in phrases && phrases[text] !== text), []);
+  for (const [language, { phrases: words }] of Object.entries(LANGUAGES)) {
+    assert.deepEqual(Object.values(words).filter((text) => text in words && words[text] !== text), [], language);
+  }
+});
+
+test('le néerlandais et l’anglais couvrent les mêmes phrases', () => {
+  const keys = (list) => Object.keys(list).sort();
+  assert.deepEqual(keys(LANGUAGES.en.phrases), keys(phrases));
+  assert.deepEqual(keys(LANGUAGES.en.motifs), keys(motifs));
+  assert.deepEqual(keys(MODELS.en), keys(MODELS.nl));
+});
+
+test('en anglais, plus aucune ponctuation française', () => {
+  const left = Object.values({ ...LANGUAGES.en.phrases, ...LANGUAGES.en.motifs, ...MODELS.en }).filter((text) => /[«»]|\p{L} [:;?!](\s|$)/u.test(text));
+  assert.deepEqual(left, []);
 });
 
 test('un nom de famille courant n’est pas un mot du dictionnaire', () => {
   const names = ['Blanc', 'Petit', 'Rose', 'Lambert', 'Martin', 'Simon', 'Dubois', 'Leroy', 'Michel', 'Bernard', 'Noël', 'Claes', 'Mercier', 'Charlier', 'Legrand', 'Lejeune', 'Roux', 'Marchal', 'Denis', 'Léonard', 'Gérard', 'Renard',
     'Poncelet', 'Fontaine', 'Collin', 'Moreau', 'Marie', 'Louise', 'Emma', 'Olivia', 'Violette', 'Clémence', 'Victor', 'Pascal', 'Boucher', 'Berger', 'Fleur', 'Aimée', 'Désirée', 'Juste', 'Loup', 'Leloup', 'Lebrun', 'Legros', 'Carlier', 'Maes', 'Mars', 'Avril', 'Hiver'];
-  setDictionary({ phrases, motifs });
-  assert.deepEqual(names.filter((name) => tr(name) !== name), []);
+  for (const [language, dictionary] of Object.entries(LANGUAGES)) {
+    setDictionary(dictionary);
+    assert.deepEqual(names.filter((name) => tr(name) !== name), [], language);
+  }
 });
 
 test('chaque phrase du code est repérée une seule fois', () => {

@@ -15,7 +15,7 @@ Logiciel pour cabinets médicaux en Belgique, généralistes et spécialistes : 
 | `npm run test:e2e` | Des parcours complets dans un navigateur, avec un serveur simulé. `npm run test:e2e -- lab agenda` n'en lance que certains |
 | `npm run lint` | La qualité du code |
 | `npm run capture -- tom:tablet:Agenda` | Des captures d'écran, avec les mêmes patients inventés |
-| `npm run demo` | L'application avec des patients inventés, sans toucher à Base44 |
+| `npm run demo` | L'application avec des patients inventés, sans toucher à Base44. L'adresse et le compte à utiliser s'affichent |
 
 Aucun essai ne touche à l'application en ligne. À relancer avant chaque envoi.
 
@@ -30,7 +30,7 @@ Chaque page commence par `src/components/Page.jsx`, qui la met au milieu : `narr
 
 ## Langues
 
-L'interface est écrite en français. `src/i18n/nl.json` donne le néerlandais de chaque phrase, et `src/i18n/nl.modeles.json` celui des modèles de consultation. `npm run traductions` montre ce qui n'est pas encore traduit ; `npm test` échoue tant qu'il en manque. Un texte enregistré dans un dossier passe par `tr(…)`, sinon il reste en français. Le patient lit les questionnaires et les e-mails dans sa langue : `src/data/questionnaires.js`, `src/questionnaire/texts.js` et `src/data/patientEmails.js`.
+L'interface est écrite en français. `src/i18n/nl.json` et `src/i18n/en.json` donnent le néerlandais et l'anglais de chaque phrase, `nl.modeles.json` et `en.modeles.json` ceux des modèles de consultation. `npm run traductions` montre ce qui n'est pas encore traduit, et dans quelle langue ; `npm test` échoue tant qu'il en manque. Les libellés officiels de l'INAMI n'existent qu'en français et en néerlandais : en anglais, ils restent en français. Un texte enregistré dans un dossier passe par `tr(…)`, sinon il reste en français. Le patient lit les questionnaires et les e-mails dans sa langue : `src/data/questionnaires.js`, `src/questionnaire/texts.js` et `src/data/patientEmails.js`.
 
 ## Retours des médecins
 
@@ -49,6 +49,16 @@ La clé n'ouvre que les retours, sans le nom de leur auteur, jamais les dossiers
 La fonction `agendaLinks` lit un agenda externe par son lien .ics, à l'ouverture de l'agenda, toutes les cinq minutes tant qu'il est ouvert, et à chaque passage de `notificationScheduler`. `agendaFeed`, ouverte sans connexion, montre les heures prises d'un médecin à qui possède le jeton. Un rendez-vous a un seul maître : celui qui porte `agenda_lien_id` se change dans l'autre agenda.
 
 Le secrétariat ne lit ni n'écrit aucune facture directement : la fonction `secretariat` le fait au nom d'un médecin qui l'autorise, et vérifie chaque prix. Elle crée et corrige aussi la partie administrative des dossiers partagés. Voir `docs/certificat-secretariat.md`.
+
+## Double authentification
+
+Elle ne marche pas tant que sa clé manque dans Base44. À faire une seule fois :
+
+1. `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` crée la clé, 64 caractères.
+2. Dans Base44, Dashboard puis Secrets : l'ajouter sous le nom `MFA_ENCRYPTION_KEY`.
+3. Publier l'app.
+
+Garder une copie de la clé en lieu sûr, jamais dans le code. Si elle change ou se perd, les codes déjà activés ne marchent plus.
 
 ## Accès aux dossiers
 

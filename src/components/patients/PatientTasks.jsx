@@ -53,43 +53,43 @@ export default function PatientTasks({ patient, currentUser }) {
   const today = formatDate(new Date(), 'yyyy-MM-dd');
 
   return (
-    <section className="space-y-3 rounded-2xl bg-yellow-50 p-4">
-      <h3 className="flex items-center gap-2 font-bold"><ClipboardList className="h-6 w-6" /> À faire pour ce patient</h3>
+    <section className="space-y-1.5 rounded-2xl bg-yellow-50 !px-3 py-2.5 text-sm">
+      <h3 className="flex items-center gap-2 text-base font-semibold"><ClipboardList className="h-5 w-5" /> À faire</h3>
       <ul className="space-y-2">
         {tasks.map((task) => (
-          <li key={task.id} className="flex flex-wrap items-center gap-3">
-            <span className="min-w-0 flex-1 basis-56 break-words">
+          <li key={task.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <span className="min-w-0 flex-1 basis-40 break-words">
               <span className="block font-semibold">{task.title}</span>
               {task.due_date && (
-                <span className={`block text-sm ${task.due_date < today ? 'font-semibold text-red-700' : 'text-muted-foreground'}`}>
+                <span className={`block ${task.due_date < today ? 'font-semibold text-red-700' : 'text-muted-foreground'}`}>
                   {task.due_date < today ? 'En retard, prévu le' : 'Prévu le'} {formatDate(task.due_date)}
                 </span>
               )}
-              {task.description && <span className="block whitespace-pre-wrap text-sm">{task.description}</span>}
+              {task.description && <span className="block whitespace-pre-wrap">{task.description}</span>}
             </span>
             {task.task_type === 'SCHEDULE_APPOINTMENT' && (
-              <Button asChild variant="outline">
+              <Button asChild size="sm" variant="outline">
                 <Link to={createPageUrl(`Agenda?patient=${patientId}&date=${task.due_date > today ? task.due_date : today}`)}>
                   <CalendarPlus /> Prendre rendez-vous
                 </Link>
               </Button>
             )}
-            <Button variant="outline" onClick={() => complete.mutate(task)} disabled={complete.isPending}><Check /> Fait</Button>
+            <Button size="sm" variant="outline" onClick={() => complete.mutate(task)} disabled={complete.isPending}><Check /> Fait</Button>
           </li>
         ))}
         {vaccines.map((vaccine) => (
           <li key={vaccine.id}>
             <span className="block font-semibold">{vaccine.title}</span>
-            <span className={`block text-sm ${vaccine.due < today ? 'font-semibold text-red-700' : 'text-muted-foreground'}`}>Dose suivante prévue le {formatDate(vaccine.due)}</span>
+            <span className={`block ${vaccine.due < today ? 'font-semibold text-red-700' : 'text-muted-foreground'}`}>Dose suivante prévue le {formatDate(vaccine.due)}</span>
           </li>
         ))}
         {toScreen.map(({ program, title, last, due }) => (
-          <li key={program} className="flex flex-wrap items-center gap-3">
-            <span className="min-w-0 flex-1 basis-56">
+          <li key={program} className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <span className="min-w-0 flex-1 basis-40">
               <span className="block font-semibold">Dépistage à proposer : {title.replace(/^C/, 'c')}</span>
-              <span className="block text-sm text-muted-foreground">{last ? `Dernier le ${formatDate(last)}, suivant prévu le ${formatDate(due)}` : 'Aucun dépistage noté au dossier'}</span>
+              <span className="block text-muted-foreground">{last ? `Dernier le ${formatDate(last)}, suivant prévu le ${formatDate(due)}` : 'Aucun dépistage noté au dossier'}</span>
             </span>
-            <Button variant="outline" onClick={() => setScreening(program)}>Noter</Button>
+            <Button size="sm" variant="outline" onClick={() => setScreening(program)}>Noter</Button>
           </li>
         ))}
       </ul>

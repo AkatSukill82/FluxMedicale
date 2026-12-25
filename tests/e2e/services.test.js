@@ -10,10 +10,10 @@ test('le médecin retrouve sa consultation pas terminée et la reprend', async (
   const page = await open('claire', 'Dashboard');
   await page.getByRole('link', { name: 'Consultation de Marc Delvaux pas terminée' }).click();
   await page.getByRole('button', { name: 'Reprendre' }).click();
-  const visit = page.getByRole('dialog');
+  const visit = page.getByRole('region', { name: /^Consultation du/ });
   await visit.getByRole('textbox', { name: /Motif/ }).waitFor();
   assert.equal(await visit.getByRole('textbox', { name: /Motif/ }).inputValue(), 'Brouillon de Claire');
-  assert.ok(!page.url().includes('reprise'), 'recharger la page ne rouvre pas la fenêtre');
+  assert.ok(!page.url().includes('reprise'), 'recharger la page ne rouvre pas la consultation');
   await visit.getByRole('button', { name: /^Terminer/ }).click();
   await eventually(() => server.tables.Consultation.find((c) => c.id === 'consult-draft' && c.statut !== 'Brouillon'), 'consultation terminée');
   assert.equal(server.tables.Consultation.filter((c) => c.patient_id === 'marc').length, 1);
@@ -56,7 +56,7 @@ test('une panne de l’app arrive chez l’administrateur sans que le médecin �
   const { open, server } = await startApp(t, { faults: { failOnce: 'LabResult' } });
   const page = await open('tom', 'Patients?patient=marc&tab=labo');
   await page.getByRole('button', { name: 'Encoder un résultat' }).click();
-  const form = page.getByRole('dialog');
+  const form = page.getByRole('form');
   await form.getByLabel('Laboratoire').fill('Labo Dinant');
   await form.getByLabel('Ligne 1 : analyse').fill('CRP');
   await form.getByLabel('CRP : valeur').fill('12');
