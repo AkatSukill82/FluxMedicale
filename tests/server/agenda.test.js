@@ -83,11 +83,11 @@ test('Google Agenda ne reçoit que la date et l’heure', async (t) => {
   await sync();
   assert.deepEqual(calls.map((c) => c.method), ['GET', 'PUT']);
   assert.equal((await sync('inconnu')).status, 404);
-  for (const action of ['create_event', 'update_event', 'delete_event', 'list_calendars']) {
+  for (const action of ['create_event', 'update_event', 'delete_event', 'list_calendars', 'list_events']) {
     assert.equal((await call('googleCalendarSync', { action, data: { calendarId: 'autre@x', event: {} } })).status, 400, action);
   }
   answer = () => [{ error: { message: 'quota' } }, { status: 403 }];
-  const refusal = await call('googleCalendarSync', { action: 'list_events' });
+  const refusal = await sync();
   assert.equal(refusal.status, 502);
   assert.match(refusal.data.error, /^Google Agenda a refusé/, 'le texte technique de Google reste dans le journal');
 });
@@ -110,4 +110,54 @@ test('Google Agenda : un événement étranger n’est jamais modifié', async (
     const methods = calls.map((c) => c.method);
     assert.deepEqual([methods.includes('PUT'), methods.includes('POST')], [isOurs, !isOurs], JSON.stringify(candidate));
   }
+});
+
+const person = (id, role, cabinet_id) => ({ id, email: `${id}@test.be`, full_name: id, role, ...(cabinet_id && { cabinet_id, cabinet_membre: 'oui' }) });
+const config = (fields) => ({ CabinetConfig: [{ id: 'cfg', google_calendar_enabled: true, online_booking_enabled: true, ...fields }] });
+
+test('Google Agenda : un seul cabinet s’en sert, celui qui l’a allumé', async (t) => {
+  const calls = openNetwork(t);
+  const people = [person('boss', 'admin', 'oak'), person('desk', 'user', 'oak'), person('eva', 'editor', 'elm'), person('solo', 'editor')];
+  const visits = [['r1', 'oak', 'boss'], ['r2', 'elm', 'eva'], ['r3', 'solo', 'solo']]
+    .map(([id, cabinet_id, doctor]) => ({ ...appointment, id, cabinet_id, medecin_assigne: `${doctor}@test.be` }));
+  const twoAdmins = [...people, person('chief', 'admin', 'elm')];
+  for (const [User, home, allowed] of [
+    [people, 'oak', { boss: 200, desk: 200, eva: 403, solo: 403 }], [people, undefined, { boss: 200, desk: 200, eva: 403, solo: 403 }],
+    [people, 'elm', { boss: 403, desk: 403, eva: 200, solo: 403 }], [twoAdmins, undefined, { boss: 403, eva: 403 }],
+  ]) {
+    for (const [id, expected] of Object.entries(allowed)) {
+      setUp({ User, RendezVous: visits, ...config({ google_calendar_cabinet_id: home }) }, { id });
+      calls.length = 0;
+      assert.equal((await sync({ boss: 'r1', desk: 'r1', eva: 'r2', solo: 'r3' }[id])).status, expected, `${id}, réglage de ${home}`);
+      assert.equal(calls.length > 0, expected === 200, 'un refus ne parle pas à Google');
+    }
+  }
+});
+
+test('Google Agenda : la réservation en ligne chez un médecin d’un autre cabinet n’y va pas', async (t) => {
+  stopClock(t, '2026-10-20T07:10:00Z');
+  const calls = openNetwork(t);
+  for (const [home, isSent] of [['oak', true], ['elm', false]]) {
+    const { tables } = setUp({ User: [person('boss', 'admin', 'elm'), { ...person('tom', 'editor', 'oak'), email: DR }], ...config({ google_calendar_cabinet_id: home }) });
+    calls.length = 0;
+    assert.equal((await book({ date: '2026-10-26', heure_debut: '14:00' })).status, 200);
+    assert.equal(calls.some(({ url }) => url.includes('googleapis')), isSent);
+    assert.equal(tables.RendezVous[0].google_calendar_event_id, isSent ? 'g' : undefined);
+  }
+});
+
+test('Google Agenda : un rendez-vous annulé s’efface, s’il est à nous ; un rendez-vous externe n’y va pas', async (t) => {
+  let event = { extendedProperties: { private: { fluxmed_rdv: 'r1' } } };
+  const calls = stubNetwork(t, ({ method }) => (method === 'POST' ? { id: 'e2' } : { id: 'e1', ...event }));
+  const run = async (fields) => {
+    calls.length = 0;
+    const { tables } = setUp({ RendezVous: [{ ...appointment, ...fields }] });
+    assert.equal((await sync()).status, 200);
+    return [calls.map(({ method }) => method), tables.RendezVous[0].google_calendar_event_id];
+  };
+  assert.deepEqual(await run({ statut: 'Annulé', google_calendar_event_id: 'e1' }), [['GET', 'DELETE'], '']);
+  assert.deepEqual(await run({ statut: 'Annulé' }), [[], undefined]);
+  assert.deepEqual(await run({ agenda_lien_id: 'lien' }), [[], undefined]);
+  event = { summary: 'Réunion privée' };
+  assert.deepEqual(await run({ statut: 'Annulé', google_calendar_event_id: 'e1' }), [['GET'], '']);
 });

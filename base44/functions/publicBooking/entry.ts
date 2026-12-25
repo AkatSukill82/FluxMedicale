@@ -1,10 +1,10 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { secrets } from 'base44:runtime';
 import { clientIp } from '../../shared/auth.ts';
-import { featureEnabled } from '../../shared/features.ts';
+import { featureEnabled, googleCalendarOpenTo } from '../../shared/features.ts';
 import { readBody } from '../../shared/input.ts';
 import { addDays, brusselsDate, brusselsMidnight, brusselsMinutes, localDateTime, TIME_ZONE } from '../../shared/brussels.ts';
-import { isMember, practiceStamp } from '../../shared/practice.ts';
+import { inAgendaOf, practiceStamp } from '../../shared/practice.ts';
 
 /**
  * Prise de rendez-vous depuis la page publique.
@@ -186,11 +186,6 @@ function bookedIntervals(appointments: Array<Record<string, string>>) {
 const doctorOf = async (base44: any, email: string) => (await base44.asServiceRole.entities.User.filter({
   email, role: { $in: ['admin', 'editor'] },
 }))[0];
-
-/** L'agenda de ce médecin, sans ce qu'un autre cabinet aurait écrit à son nom. */
-const inAgendaOf = (doctor: any) => ({
-  cabinet_id: { $in: [null, '', ...(doctor ? [doctor.id] : []), ...(isMember(doctor) ? [doctor.cabinet_id] : [])] },
-});
 
 /** Indisponibilités encodées par le médecin dans son agenda, en minutes du jour. */
 async function blockedIntervals(base44: any, medecin: string, date: string, agenda: Record<string, unknown>) {
@@ -408,7 +403,7 @@ export default async function (req: Request): Promise<Response> {
         //    donnée de santé : il n'est pas transmis à Google, pas plus que les
         //    coordonnées du patient.
         try {
-          const accessToken = await featureEnabled(base44, 'google_calendar_enabled')
+          const accessToken = await googleCalendarOpenTo(base44, doctor)
             ? await base44.asServiceRole.connectors.getAccessToken('googlecalendar')
             : null;
           if (accessToken) {
