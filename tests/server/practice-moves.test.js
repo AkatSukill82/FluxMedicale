@@ -161,7 +161,7 @@ test('notes d’anne seule sur un patient resté à oak : pas ouvertes à elm sa
 
 test('rattachement coupé puis anne retirée : elle garde les allergies de ses patients', async (t) => {
   t.mock.method(console, 'error', () => {});
-  const w = world({ User: [admin, lone(anne), lone(ben)], Patient: [by(anne, 'p', { ...names, cabinet_id: 'anne' })], Allergy: [by(admin, 'a', { ...latex, dossier_medecin: anne.email, cabinet_id: 'anne' })] });
+  const w = world({ User: [admin, lone(anne), lone(ben)], Patient: [by(anne, 'p', { ...names, cabinet_id: 'anne' })], Allergy: [by(admin, 'a', { ...latex, dossier_medecin: anne.email, cabinet_id: 'anne' })], Vaccination: [by(anne, 'v', { patient_id: 'p', cabinet_id: 'anne' })] });
   assert.deepEqual(await w.see(anne, 'Allergy'), ['a'], 'départ');
   await w.members('oak', [anne, ben]);
   const { entitiesFor } = w.database;
@@ -210,7 +210,7 @@ test('dossier gardé par anne puis repris seule : il ne part pas avec son créat
 });
 
 test('refus noté pendant le rattachement : les fiches ne repartent pas au cabinet', async () => {
-  const w = world({ User: [admin, lone(anne), lone(ben)], Patient: [by(anne, 'p', { ...names, cabinet_id: 'anne' })], Allergy: [by(anne, 'a', { ...latex, cabinet_id: 'anne' })] });
+  const w = world({ User: [admin, lone(anne), lone(ben)], Patient: [by(anne, 'p', { ...names, cabinet_id: 'anne' })], Allergy: [by(anne, 'a', { ...latex, cabinet_id: 'anne' })], ChatMessage: [by(anne, 'c', { cabinet_id: 'anne' })] });
   await w.members('oak', [anne, ben]);
   const { entitiesFor } = w.database;
   let done = false;

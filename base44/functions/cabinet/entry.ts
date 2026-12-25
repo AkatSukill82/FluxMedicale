@@ -9,6 +9,7 @@ import {
   ATTACH_ORDER, ATTACH_VERSION, canOpenPatient, familyHome, FOLLOWING_PATIENT, isMember, keeperOf, NAMED_FIELDS, PATIENT_RECORDS,
   practiceStamp, SEPARATED_SINCE, TEAM_ENTITIES,
 } from '../../shared/practice.ts';
+import { steady } from '../../shared/steady.ts';
 
 /**
  * Le cabinet : qui y travaille, et quels dossiers y sont partagés.
@@ -157,7 +158,7 @@ async function enter(db: any, cabinet: any, people: Person[]): Promise<void> {
   if (!people.length) return;
   for (const { id } of people) await db.User.update(id, { cabinet_id: cabinet.id, cabinet_membre: 'oui' });
   const team = await db.User.filter({ cabinet_id: cabinet.id, cabinet_membre: 'oui' }, 'email', 200);
-  await db.Cabinet.update(cabinet.id, { medecins: team.filter(isDoctor).map((u: Person) => u.email), rattachement: 0 });
+  await db.Cabinet.update(cabinet.id, { medecins: team.filter(isDoctor).map((u: Person) => u.email), rattachement: 0, rattachement_suivi: { qui: '', etape: 0 } });
   await rememberDoctors(db, cabinet);
 }
 
@@ -190,7 +191,7 @@ export default async function (req: Request): Promise<Response> {
     const user = await sessionUser(base44);
     if (!user) return bad('Non autorisé', 401);
 
-    const db = base44.asServiceRole.entities;
+    const db = steady(base44.asServiceRole.entities);
     const body = await readBody(req);
     const journal = (action: string, id: string, details: unknown) => db.AuditLog.create({
       cabinet_id: practiceStamp(user).cabinet_id, user_email: user.email, action, target_entity: 'Cabinet', target_id: id,
@@ -466,6 +467,7 @@ export default async function (req: Request): Promise<Response> {
         });
         // Fiches qui ne sont pas encore dans un cabinet : sans valeur, ou au nom d'une personne d'ici.
         const unattached = [null, ...memberIds];
+        const looseIn = (entity: string) => (JOURNALS.includes(entity) ? [null] : TEAM_ENTITIES.includes(entity) ? [...unattached, ''] : unattached);
         const authors: (Person | null)[] = [...people, ...(isOnlyOne ? [null] : [])];
         const steps: { entity: string; person: Person | null }[] = [...ATTACH_ORDER, ...JOURNALS].flatMap((entity) => authors.map((person) => ({ entity, person })));
         const start = Date.now();
@@ -475,12 +477,23 @@ export default async function (req: Request): Promise<Response> {
         const progress = cabinet.rattachement_suivi;
         let step = progress?.qui === who ? progress.etape || 0 : 0;
         let attached = 0;
-        while (step < steps.length && Date.now() - start < BATCH_MS) {
+        let checked = '';
+        let failure: unknown = null;
+        const runStep = async () => {
           const { entity, person } = steps[step];
+          // Rien à rattacher pour cette sorte de fiche : une seule demande passe toutes ses étapes.
+          if (entity !== checked) {
+            checked = entity;
+            const [loose] = await db[entity].filter({ cabinet_id: { $in: looseIn(entity) } }, 'created_date', 1, 0, ['id']);
+            if (!loose) {
+              while (steps[step]?.entity === entity) step += 1;
+              return;
+            }
+          }
           if (JOURNALS.includes(entity)) {
             if (person) await updateAll(db[entity], { cabinet_id: null, user_email: person.email }, { cabinet_id: cabinetId });
             step += 1;
-            continue;
+            return;
           }
           const isMedical = FOLLOWING_PATIENT.includes(entity);
           if (!person) {
@@ -493,7 +506,7 @@ export default async function (req: Request): Promise<Response> {
               ],
             }, { cabinet_id: cabinetId });
             step += 1;
-            continue;
+            return;
           }
           const named = NAMED_FIELDS[entity] || [];
           const notOutsiders = outsiders.length ? named.map((field) => ({ [field]: { $nin: outsiders } })) : [];
@@ -502,7 +515,7 @@ export default async function (req: Request): Promise<Response> {
               { $or: [{ created_by_id: person.id }, { created_by: person.email }, { cabinet_id: person.id }, ...named.map((field) => ({
                 $and: [{ [field]: person.email }, { $or: [{ created_by_id: { $nin: others.map((u) => u.id) } }, { created_date: { $lt: SEPARATED_SINCE } }] }],
               }))] },
-              { cabinet_id: { $in: TEAM_ENTITIES.includes(entity) ? [...unattached, ''] : unattached } },
+              { cabinet_id: { $in: looseIn(entity) } },
               ...(isMedical && closed.length ? [{ patient_id: { $nin: closed } }] : []),
               // Le rendez-vous d'un médecin d'ailleurs reste chez lui, même encodé ici.
               ...(isMedical ? [] : notOutsiders),
@@ -514,12 +527,23 @@ export default async function (req: Request): Promise<Response> {
             await updateAll(db[entity], { $and: [{ $or: [{ created_by_id: person.id }, { created_by: person.email }] }, { cabinet_id: null }, ...notOutsiders] }, { cabinet_id: person.id });
           }
           step += 1;
+        };
+        try {
+          while (step < steps.length && Date.now() - start < BATCH_MS) await runStep();
+        } catch (error) {
+          failure = error;
         }
         // Un refus noté pendant ce temps l'emporte : les fiches reviennent au médecin qui garde le dossier.
         const known = new Set(closed);
         for (const id of (await allIds(db.Patient, { cabinet_id: '' })).filter((patientId) => !known.has(patientId))) {
           const keeperId = keeperOf(await db.Patient.get(id));
           for (const entity of FOLLOWING_PATIENT) await updateAll(db[entity], { patient_id: id, cabinet_id: cabinetId }, { cabinet_id: keeperId });
+        }
+        if (failure) {
+          // Ce qui est déjà partagé reste acquis : l'essai suivant reprend à cette étape.
+          console.error(`Rattachement arrêté à l'étape ${step} sur ${steps.length} (${steps[step].entity})`);
+          await db.Cabinet.update(cabinetId, { rattachement_suivi: { qui: who, etape: step } }).catch(() => null);
+          throw failure;
         }
         const next = step < steps.length ? step : null;
         // Les liens de parenté en dernier : ils dépendent du choix de deux patients.

@@ -86,6 +86,8 @@ function TablePicker({ editor }) {
   const [open, setOpen] = useState(false);
   const [size, setSize] = useState([3, 3]);
   const insert = (rows, cols) => {
+    // Tout de suite, sinon les premières lettres tapées iraient encore au menu.
+    editor.view.focus();
     editor.chain().focus().insertTable({ rows, cols, withHeaderRow: true }).run();
     setOpen(false);
   };

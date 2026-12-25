@@ -75,6 +75,8 @@ export default function MacroMenu({ editor, rights, own, onSaveOwn, context, onU
   const mine = own.filter((m) => !wanted || normalizeText(m.name).includes(wanted));
 
   const insert = (key, label) => {
+    // Tout de suite : `focus()` attend l'image suivante, et ce qu'on tape entre-temps irait encore au menu.
+    if (open) editor.view.focus();
     editor.chain().focus().insertMacro(key, label).run();
     onUsed?.();
     setOpen(false);
