@@ -116,7 +116,7 @@ export default function SecuritePage() {
 
   if (showEnrollment) {
     return (
-      <Page width="narrow">
+      <Page isNarrow>
         <Button
           variant="ghost"
           onClick={() => setShowEnrollment(false)}

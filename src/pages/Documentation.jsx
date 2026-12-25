@@ -346,7 +346,7 @@ export default function DocumentationPage() {
         </TabsList>
 
         <TabsContent value="main">
-          <div className="space-y-7">
+          <div className="grid items-start gap-x-6 gap-y-7 xl:grid-cols-2">
             <Section title="Comment faire">
               {HOW_TO.map(({ title, text }) => <Fold key={title} title={title}><p>{text}</p></Fold>)}
             </Section>

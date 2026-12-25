@@ -4,7 +4,7 @@ import StockDashboard from '../components/stock/StockDashboard';
 
 export default function Stock() {
   return (
-    <Page width="wide">
+    <Page>
       <StockDashboard />
     </Page>
   );

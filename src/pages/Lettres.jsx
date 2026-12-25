@@ -104,7 +104,7 @@ function LettersHome({ user, rights, open }) {
 
       <section aria-labelledby="lettres-modeles" className="space-y-3">
         <h2 id="lettres-modeles" className="text-lg font-semibold">Partir d&apos;un modèle</h2>
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {modelsFor(rights).filter(({ key }) => key !== 'vierge').map((model) => (
             <li key={model.key}>
               <button type="button" onClick={() => open({ modele: model.key })} className="flex h-full min-h-[4.5rem] w-full flex-col justify-center rounded-2xl border bg-card px-4 py-3 text-left transition-colors hover:border-blush-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">

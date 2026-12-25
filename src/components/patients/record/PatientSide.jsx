@@ -55,7 +55,7 @@ function Measures({ query, openKey, onOpenMeasure, onOpenAll }) {
           <SmallCurve row={curve} />
         </button>
       )}
-      <ul className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-1">
+      <ul className="grid grid-cols-[minmax(max-content,1.2fr)_minmax(0,1fr)] gap-1">
         {rows.slice(0, SHOWN).map((row) => {
           const [latest] = entriesOf(row);
           const isOpen = row.key === openKey;
@@ -88,7 +88,7 @@ function Measures({ query, openKey, onOpenMeasure, onOpenAll }) {
  */
 export default function PatientSide({ patient, safetyData, currentUser, canEdit, measures, openMeasure, onOpenMeasure, onOpenTab, onRenew }) {
   return (
-    <div className="space-y-4 rounded-3xl bg-secondary p-3 [&>section]:px-1">
+    <div className="space-y-4 rounded-3xl bg-secondary p-3 md:min-h-full [&>section]:px-1">
       <div><Measures query={measures} openKey={openMeasure} onOpenMeasure={onOpenMeasure} onOpenAll={() => onOpenTab('suivi')} /></div>
       <PatientTasks patient={patient} currentUser={currentUser} />
       <HistorySection patient={patient} onOpen={canEdit ? () => onOpenTab('antecedents') : undefined} />

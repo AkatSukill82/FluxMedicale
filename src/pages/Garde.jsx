@@ -4,7 +4,7 @@ import GardeManager from '../components/garde/GardeManager';
 
 export default function Garde() {
   return (
-    <Page width="wide">
+    <Page>
       <GardeManager />
     </Page>
   );

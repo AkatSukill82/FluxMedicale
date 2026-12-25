@@ -45,6 +45,8 @@ const FIELD_LABELS = {
 };
 
 const MAX_LOGO_SIZE = 500 * 1024;
+// Deux cartes côte à côte sur un grand écran, une carte seule prend toute la largeur.
+const CARDS = 'grid items-start gap-5 xl:grid-cols-2 xl:[&>:only-child]:col-span-2';
 
 /** Les onglets, dans l'ordre où on les cherche. La clé sert aussi d'adresse (`?onglet=`). */
 const TABS = [
@@ -368,7 +370,7 @@ export default function ProfilMedecinPage() {
   }
 
   return (
-    <Page width="narrow" className="space-y-5">
+    <Page className="space-y-5">
       <PageHeader title={t('nav.settings')}>
         {isDoctor && (
           <DropdownMenu>
@@ -386,7 +388,7 @@ export default function ProfilMedecinPage() {
           {tabs.map(([value, label]) => <TabsTrigger key={value} value={value}>{label}</TabsTrigger>)}
         </TabsList>
 
-        <TabsContent value="affichage" className="space-y-5">
+        <TabsContent value="affichage" className={CARDS}>
           <AccessibilitySettings />
           <Card>
             <CardHeader><CardTitle>Lecture automatique de la carte eID</CardTitle></CardHeader>
@@ -396,7 +398,7 @@ export default function ProfilMedecinPage() {
 
         <TabsContent value="mesures"><MyMeasuresSettings /></TabsContent>
 
-        <TabsContent value="profil" className="space-y-5">
+        <TabsContent value="profil" className={CARDS}>
           <Card>
             <CardHeader>
               <CardTitle>Identité</CardTitle>
@@ -480,7 +482,7 @@ export default function ProfilMedecinPage() {
           {isDoctor && <BillingMandates user={currentUser} />}
         </TabsContent>
 
-        <TabsContent value="facturation" className="space-y-5">
+        <TabsContent value="facturation" className={CARDS}>
           <Card>
             <CardHeader>
               <CardTitle>Convention INAMI</CardTitle>
@@ -572,7 +574,7 @@ export default function ProfilMedecinPage() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="securite" className="space-y-5">
+        <TabsContent value="securite" className={CARDS}>
           <Card>
             <CardHeader><CardTitle>Connexion en deux étapes</CardTitle></CardHeader>
             <CardContent className="flex flex-wrap items-center gap-x-4 gap-y-3">
@@ -591,7 +593,7 @@ export default function ProfilMedecinPage() {
           <AutoBackupService user={currentUser} />
         </TabsContent>
 
-        <TabsContent value="services" className="space-y-5">
+        <TabsContent value="services" className={CARDS}>
           <Card>
             <CardHeader><CardTitle>Services eHealth</CardTitle></CardHeader>
             <CardContent className="space-y-4">

@@ -117,7 +117,7 @@ export default function AuditPage() {
 
   return (
     <RBACGuard user={currentUser} permission={PERMISSIONS.VIEW_AUDIT}>
-      <Page width="wide" className="space-y-6">
+      <Page className="space-y-6">
       <PageHeader title="Audit">
         <Button onClick={exportToCSV} disabled={filteredLogs.length === 0}><Download /> Exporter le journal</Button>
       </PageHeader>

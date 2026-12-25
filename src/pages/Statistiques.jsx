@@ -10,7 +10,7 @@ export default function Statistiques() {
   const [params, setParams] = useSearchParams();
   const tab = params.get('onglet') === 'activite' ? 'activite' : 'patients';
   return (
-    <Page width="wide">
+    <Page>
       <PageHeader title="Statistiques" className="mb-5" />
       <Tabs value={tab} onValueChange={(next) => setParams(next === 'patients' ? {} : { onglet: next }, { replace: true })}>
         <TabsList>

@@ -222,7 +222,7 @@ export default function InboxPage() {
   const assignedCount = messages.filter(m => m.status === 'ASSIGNED').length;
 
   return (
-    <Page width="wide" className="space-y-6">
+    <Page className="space-y-6">
       <PageHeader title="Messagerie" />
       <Tabs value={tab || (canSeeMedical ? 'main' : 'chat')} onValueChange={setTab}>
         <TabsList>

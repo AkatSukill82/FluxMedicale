@@ -407,7 +407,7 @@ export default function Patients() {
 
   if (!patientId) {
     return (
-      <Page width="wide" className="space-y-5">
+      <Page className="space-y-5">
         <OfflineBanner />
         <PageHeader
           title={showRecalls ? 'Patients à rappeler' : t('patient.allPatients')}
@@ -663,7 +663,7 @@ export default function Patients() {
   return (
     <div key="dossier" data-full className="flex flex-col duration-200 animate-in fade-in md:h-full">
       {/* L'en-tête et le dossier réservent la même place à la barre de défilement : leurs bords restent alignés. */}
-      <header className={cn('shrink-0 md:overflow-hidden', EVEN_GUTTER)}><Page width="wide" className="space-y-3 pb-3">
+      <header className={cn('shrink-0 md:overflow-hidden', EVEN_GUTTER)}><Page className="space-y-3 pb-3">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <Button variant="ghost" size="icon" asChild className="-ml-2 -mr-2 text-muted-foreground">
             <Link to={createPageUrl('Patients')} aria-label="Retour à la liste des patients"><ArrowLeft /></Link>
@@ -746,7 +746,7 @@ export default function Patients() {
         </nav>}
       </Page></header>
 
-      <div className={cn('min-w-0 flex-1 md:min-h-0 md:overflow-y-auto', EVEN_GUTTER)}><Page width="wide" className={cn(recordMode && 'pb-4 pt-0 md:h-full')}>
+      <div className={cn('min-w-0 flex-1 md:min-h-0 md:overflow-y-auto', EVEN_GUTTER)}><Page className={cn(recordMode && 'pb-4 pt-0 md:h-full')}>
         {/* Tout l'état d'un dossier disparaît avec lui : une consultation ouverte ne doit
             jamais se retrouver sous le nom du patient suivant. */}
         <React.Fragment key={patient.id}>

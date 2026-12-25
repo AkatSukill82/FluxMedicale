@@ -108,11 +108,12 @@ export default function PatientRecord({
     right: mode !== 'write' && isTablet,
     writing: mode === 'write' && (isTablet || phoneView === 'write'),
   };
+  // Les colonnes grandissent ensemble avec l'écran.
   const columns = !isTablet || (isForm && !isWide) ? 'grid-cols-[minmax(0,1fr)]'
-    : !isWide ? 'grid-cols-[18rem_minmax(0,1fr)]'
-      : isForm ? 'grid-cols-[17rem_minmax(0,1fr)]'
-        : mode === 'write' ? 'grid-cols-[16rem_19rem_minmax(0,1fr)] 2xl:grid-cols-[19rem_26rem_minmax(0,1fr)]'
-          : 'grid-cols-[14.5rem_17rem_minmax(0,1fr)] xl:grid-cols-[17rem_21rem_minmax(0,1fr)] 2xl:grid-cols-[20rem_26rem_minmax(0,1fr)]';
+    : !isWide ? 'grid-cols-[minmax(18rem,1fr)_minmax(0,1.8fr)]'
+      : isForm ? 'grid-cols-[minmax(17rem,1fr)_minmax(0,3.9fr)]'
+        : mode === 'write' ? 'grid-cols-[16rem_19rem_minmax(0,1fr)] 2xl:grid-cols-[minmax(19rem,1fr)_minmax(24rem,1.3fr)_minmax(0,2.6fr)]'
+          : 'grid-cols-[16rem_17rem_minmax(0,1fr)] xl:grid-cols-[minmax(17rem,1fr)_minmax(21rem,1.3fr)_minmax(0,2.6fr)]';
 
   const renderDetail = () => {
     if (!current) return <p className="py-8 text-center text-muted-foreground">{record.isLoading ? 'Chargement du dossier…' : 'Rien encore dans ce dossier.'}</p>;

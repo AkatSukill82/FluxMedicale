@@ -143,7 +143,7 @@ export default function Services() {
   const notConnected = SERVICES.filter(({ integration }) => integration && isSimulated(integration)).map(({ name }) => tr(name));
 
   return (
-    <Page width="narrow" className="space-y-7 pb-10">
+    <Page className="space-y-7 pb-10">
       <PageHeader title="État des services" />
 
       {notConnected.length > 0 && (

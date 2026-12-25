@@ -10853,7 +10853,11 @@
   "L'app existe entièrement en néerlandais et en anglais": "De app bestaat volledig in het Nederlands en het Engels",
   "Consultation, Médicaments, Labo, Documents et Facturation sont des onglets de la fiche. Vous écrivez la consultation à droite en relisant le dossier": "Raadpleging, Geneesmiddelen, Labo, Documenten en Facturatie zijn tabbladen van de fiche. U schrijft de raadpleging rechts terwijl u het dossier herleest",
   "L'app demande avant de quitter une ordonnance, une attestation ou un labo pas encore enregistré": "De app vraagt bevestiging voor u een voorschrift, getuigschrift of labo verlaat dat nog niet is opgeslagen",
-  "Si la double authentification n'est pas encore réglée par l'administrateur, le message le dit clairement": "Als de beheerder de tweestapsverificatie nog niet heeft ingesteld, zegt de melding dat duidelijk"
+  "Si la double authentification n'est pas encore réglée par l'administrateur, le message le dit clairement": "Als de beheerder de tweestapsverificatie nog niet heeft ingesteld, zegt de melding dat duidelijk",
+  "Les pages remplissent l'écran": "De pagina's vullen het scherm",
+  "La fiche et la liste des patients prennent toute la largeur de l'écran, du portable au grand écran": "De patiëntenfiche en de patiëntenlijst gebruiken de volledige breedte van het scherm, van laptop tot groot scherm",
+  "Facturation, Ordonnances, Lettres, Messagerie et Paramètres remplissent aussi l'écran": "Facturatie, Voorschriften, Brieven, Inbox en Instellingen vullen nu ook het scherm",
+  "Sur une tablette, l'unité de la tension n'est plus coupée dans le résumé du patient": "Op een tablet wordt de eenheid van de bloeddruk niet meer afgekapt in het overzicht van de patiënt"
  },
  "motifs": {
   "Arrivée : {0}.": "Nieuw: {0}.",

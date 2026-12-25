@@ -203,7 +203,7 @@ export default function Utilisateurs() {
   };
 
   return (
-    <Page width="wide" className="space-y-6">
+    <Page className="space-y-6">
       <PageHeader title="Utilisateurs">
         <Button onClick={() => setShowInviteDialog(true)}><UserPlus /> Inviter un utilisateur</Button>
       </PageHeader>

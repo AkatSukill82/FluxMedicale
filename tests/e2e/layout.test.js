@@ -27,12 +27,13 @@ function readMargins() {
   }
   const search = document.querySelector('header [role="search"]')?.getBoundingClientRect();
   return {
+    empty: Math.round(Math.max(left - zone.left, zone.right - right)),
     shift: Math.round((left + right) / 2 - (zone.left + zone.right) / 2),
     searchShift: search ? Math.round((search.left + search.right) / 2 - (zone.left + zone.right) / 2) : 0,
   };
 }
 
-test('sur un grand écran, chaque page est au milieu, comme la recherche du haut', async (t) => {
+test('chaque page remplit un grand écran, au milieu, comme la recherche du haut', async (t) => {
   const { open } = await startApp(t);
   const queue = [...PAGES];
   const offCentre = [];
@@ -43,8 +44,13 @@ test('sur un grand écran, chaque page est au milieu, comme la recherche du haut
       await page.waitForLoadState('networkidle');
       // La page glisse à sa place en arrivant.
       await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))));
-      const { shift, searchShift } = await page.evaluate(readMargins);
-      if (Math.abs(shift) > 3 || Math.abs(searchShift) > 3) offCentre.push(`${path} : page ${shift} px, recherche ${searchShift} px`);
+      for (const width of [1920, 2560]) {
+        await page.setViewportSize({ width, height: 1000 });
+        const { shift, searchShift, empty } = await page.evaluate(readMargins);
+        if (Math.abs(shift) > 3 || Math.abs(searchShift) > 3) offCentre.push(`${path}, ${width} : page ${shift} px, recherche ${searchShift} px`);
+        // L'accueil est une seule question, au milieu.
+        if (path !== 'Dashboard' && empty > 48) offCentre.push(`${path}, ${width} : ${empty} px vides sur le côté`);
+      }
       await page.context().close();
     }
   }));

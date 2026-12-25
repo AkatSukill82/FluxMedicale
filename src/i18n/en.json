@@ -10853,7 +10853,11 @@
   "L'app existe entièrement en néerlandais et en anglais": "The whole app is available in Dutch and English",
   "Consultation, Médicaments, Labo, Documents et Facturation sont des onglets de la fiche. Vous écrivez la consultation à droite en relisant le dossier": "Consultation, Medicines, Lab, Documents and Billing are tabs of the record. You write the consultation on the right while rereading the record",
   "L'app demande avant de quitter une ordonnance, une attestation ou un labo pas encore enregistré": "The app asks before you leave a prescription, a care certificate or a lab result that is not saved yet",
-  "Si la double authentification n'est pas encore réglée par l'administrateur, le message le dit clairement": "If the administrator has not set up two-factor authentication yet, the message says so clearly"
+  "Si la double authentification n'est pas encore réglée par l'administrateur, le message le dit clairement": "If the administrator has not set up two-factor authentication yet, the message says so clearly",
+  "Les pages remplissent l'écran": "Pages fill the screen",
+  "La fiche et la liste des patients prennent toute la largeur de l'écran, du portable au grand écran": "The patient record and the patient list use the full width of the screen, from laptop to large display",
+  "Facturation, Ordonnances, Lettres, Messagerie et Paramètres remplissent aussi l'écran": "Billing, Prescriptions, Letters, Inbox and Settings now fill the screen too",
+  "Sur une tablette, l'unité de la tension n'est plus coupée dans le résumé du patient": "On a tablet, the blood pressure unit is no longer cut off in the patient summary"
  },
  "motifs": {
   "Arrivée : {0}.": "Arrival: {0}.",
