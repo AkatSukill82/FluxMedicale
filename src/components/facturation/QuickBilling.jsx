@@ -21,7 +21,7 @@ import { callSecretariat, isSecretariat, lastDoctorId, rememberDoctor, useBillin
 import { generateStructuredComm } from './PayconiqQR';
 import {
   createInvoiceLines, defaultInvoiceType, formatCents, generateInvoiceNumber, getPatientName, invalidateBilling,
-  toEmbeddedLines, useBillingAccess,
+  toEmbeddedLines, useBillingAccess, warnUnverified,
 } from './invoiceUtils';
 import { recordPayment, toPaymentMethod } from './recordPayment';
 
@@ -77,12 +77,13 @@ async function saveOwn({ attempt, codes, conventioned, doctor, hasPaid, patient,
   }
 }
 
-/** Attestation du secrétariat : le serveur l'enregistre au nom du médecin, s'il l'autorise toujours. */
-const saveForDoctor = async ({ attempt, codes, conventioned, doctor, hasPaid, patient, payment, paymentReference, totals, type }) => (await callSecretariat('bill', {
+/** Attestation du secrétariat : le serveur vérifie le prix, puis l'enregistre au nom du médecin, s'il l'autorise toujours. */
+const saveForDoctor = ({ attempt, codes, conventioned, doctor, hasPaid, patient, payment, paymentReference, totals, type }) => callSecretariat('bill', {
   doctor_id: doctor.id, patient_id: patient.id, ref: attempt.ref, type, payment_method: payment, insurance_contribution: totals.insurance, paid: hasPaid,
   lines: codes.map((code) => ({ code: code.code, label: code.title_fr, price: lineAmount(code, conventioned) })),
+  situation: codes.find((code) => code.situation)?.situation || {},
   ...(payment === 'PAYCONIQ' && { payconiq_reference: paymentReference }),
-})).invoice;
+});
 
 /** Prestations, prix et paiement. `doctor` : celui dont l'attestation porte le nom. */
 function BillingForm({ patient, doctor, isForDoctor, onSaved }) {
@@ -111,12 +112,14 @@ function BillingForm({ patient, doctor, isForDoctor, onSaved }) {
   const totals = invoiceTotals(codes, { conventioned, type });
 
   const save = useMutation({
-    mutationFn: () => (isForDoctor ? saveForDoctor : saveOwn)({
-      attempt, codes, conventioned, doctor, hasPaid, patient, payment, totals, type, paymentReference: generateStructuredComm(qrReference),
-    }),
-    onSuccess: (invoice) => {
+    mutationFn: async () => {
+      const entry = { attempt, codes, conventioned, doctor, hasPaid, patient, payment, totals, type, paymentReference: generateStructuredComm(qrReference) };
+      return isForDoctor ? saveForDoctor(entry) : { invoice: await saveOwn(entry), unverified: [] };
+    },
+    onSuccess: ({ invoice, unverified }) => {
       invalidateBilling(queryClient);
       toast.success(isForDoctor ? `Attestation enregistrée au nom de Dr ${doctor.full_name}` : 'Attestation enregistrée');
+      if (unverified.length > 0) warnUnverified(unverified);
       if (isPrinting) {
         printHtml(receiptHtml({ invoice, codes, conventioned, doctor, patientName, niss: getNiss(patient) }));
         recordPatientAccess({ patientId: patient.id, action: 'PRINT', resourceType: 'Attestation', resourceId: invoice.id });
@@ -124,9 +127,12 @@ function BillingForm({ patient, doctor, isForDoctor, onSaved }) {
       onSaved();
     },
     onError: (error) => {
-      console.error('Attestation non enregistrée :', error);
+      // Le serveur a répondu non, et dit pourquoi : ce n'est pas une panne.
+      const isRefusal = isForDoctor && error?.status < 500;
+      if (!isRefusal) console.error('Attestation non enregistrée :', error);
       toast.error("L'attestation n'a pas été enregistrée", {
-        description: isForDoctor && error?.status < 500 ? plainError(error) : 'Réessayez : rien ne sera créé en double.',
+        description: isRefusal ? plainError(error) : 'Réessayez : rien ne sera créé en double.',
+        duration: 12000,
       });
     },
   });

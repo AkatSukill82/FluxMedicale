@@ -15,7 +15,7 @@ const MOMENTS = [
       ['Agenda externe', 'Votre secrétariat garde Google, Outlook, Apple ou un autre agenda qui donne un lien .ics : ses rendez-vous s\'affichent dans FluxMed. Dans l\'autre sens, seules vos heures prises se voient, jamais un nom. Google ne relit ce lien que quelques fois par jour.'],
       ['Carte eID', 'Sur un ordinateur Windows, insérer la carte ouvre le dossier, sans code PIN. Les doublons sont signalés.'],
       ['Reprise d\'un autre logiciel', 'Les fichiers KMEHR (SMF, PMF, SumEHR), les fichiers FHIR et les tableaux CSV sont lus et comparés aux dossiers existants. Vous voyez ce qui sera repris avant d\'enregistrer. Pas encore essayé avec les exports réels des autres logiciels.'],
-      ['Secrétariat', 'Un accès à part pour encoder les rendez-vous, suivre le stock, facturer au nom d\'un médecin qui l\'autorise et lui transmettre une demande d\'ordonnance. Il voit le motif des rendez-vous, pas le dossier médical.'],
+      ['Secrétariat', 'Un accès à part pour encoder les rendez-vous et les nouveaux patients, corriger leurs coordonnées, suivre le stock, facturer au nom d\'un médecin qui l\'autorise et lui transmettre une demande d\'ordonnance. Il voit le motif des rendez-vous, pas le dossier médical.'],
     ],
   },
   {

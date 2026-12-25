@@ -161,12 +161,16 @@ test('quitter une fiche modifiée demande confirmation', async (t) => {
   assert.equal(server.tables.Patient.find((p) => p.id === 'marc').address[0].city, 'Namur');
 });
 
-test('le secrétariat lit la fiche et la famille, sans pouvoir les changer', async (t) => {
+test('le secrétariat corrige l’identité, pas la famille ni l’entourage', async (t) => {
   const { open, problems, serverProblems } = await startApp(t, { changes: { Patient, FamilyLink: [motherOf('f1', 'lea')] } });
   const page = await open('sofia', 'Patients?patient=lea&tab=admin');
   await familyOn(page).getByRole('link', { name: /Hélène Vandamme.*Mère/ }).waitFor();
   await page.getByText('Rue des Tilleuls 14, 5000 Namur').waitFor();
-  assert.equal(await page.getByRole('button', { name: /Modifier|Ajouter|Autres choix : / }).count(), 0);
+  assert.equal(await page.getByRole('button', { name: /^Ajouter$|Autres choix : |Ajouter : (Médecin traitant|Personne de confiance)/ }).count(), 0);
+  await page.getByRole('button', { name: 'Modifier la fiche' }).click();
+  const form = page.getByRole('form', { name: 'Fiche du patient' });
+  await form.getByLabel('Mutuelle').waitFor();
+  for (const label of ['Médecin traitant', 'Personne de confiance', 'Allergies']) assert.equal(await form.getByLabel(label).count(), 0, label);
   assert.equal(await page.getByText('Volontés de soins').count(), 0);
   assert.deepEqual([...problems, ...serverProblems()], []);
 });

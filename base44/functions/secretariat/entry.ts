@@ -3,10 +3,15 @@ import { clientIp, forbidden, isDoctor, serverError, sessionUser } from '../../s
 import { addDays, brusselsDate } from '../../shared/brussels.ts';
 import { asId, asText, readBody } from '../../shared/input.ts';
 import { balanceOf, doctorIdOf, doctorsFor, ELECTRONIC, isRefused, isSecretary, patientDueOf, setMandate, statusOncePaid } from '../../shared/officeBilling.ts';
-import { isMember } from '../../shared/practice.ts';
+import { matchesNiss, writtenNiss } from '../../shared/niss.ts';
+import { type Billed, checkAmounts, FLAGS, isPreferentialRight, knownSituation, officialRate, type PriceLine, type Situation, type Verdict } from '../../shared/officialRates.ts';
+import { READ_ON } from '../../shared/officialRatesData.ts';
+import { ADMIN_VIEW, adminChanges, hasWrongPostalCode, readAdminFields } from '../../shared/patientAdmin.ts';
+import { isMember, keeperOf, practiceStamp } from '../../shared/practice.ts';
 
 /**
- * Le secrétariat facture au nom d'un médecin qui l'y autorise, et prépare ses ordonnances sans en faire.
+ * Le secrétariat facture au nom d'un médecin qui l'y autorise, prépare ses ordonnances sans en faire, et tient la
+ * partie administrative des dossiers du cabinet.
  *
  * Il ne lit ni n'écrit aucune facture directement : les règles de Invoice le lui refusent. Tout passe par
  * ici, où l'autorisation, le cabinet et les montants sont revérifiés à chaque demande.
@@ -15,6 +20,9 @@ import { isMember } from '../../shared/practice.ts';
  *  - mandates       : le secrétariat de son cabinet, et qui facture pour lui
  *  - set_mandate    : autorise une personne, ou l'arrête
  *  - answer_renewal : répond à une demande d'ordonnance transmise, et prévient qui l'a transmise
+ * Médecin et secrétariat :
+ *  - send           : classe des attestations comme transmises (MyCareNet n'est pas encore relié), sauf celles dont
+ *                     le prix ne tient pas
  * Secrétariat :
  *  - doctors        : médecins pour qui il facture, avec ce qui figure sur un reçu
  *  - patient_status : BIM, DMG et assurance d'un patient, qui décident du prix
@@ -24,9 +32,11 @@ import { isMember } from '../../shared/practice.ts';
  *  - refused_count  : nombre d'attestations refusées par une mutuelle
  *  - bill           : crée une attestation, et note le paiement s'il est fait
  *  - pay            : note le paiement d'une attestation existante
- *  - send           : classe des attestations comme transmises (MyCareNet n'est pas encore relié)
  *  - cancel         : annule le jour même une attestation qu'il a encodée
  *  - ask_renewal    : transmet une demande d'ordonnance ; seul le médecin prescrit
+ * Secrétariat, sans autorisation d'un médecin : c'est le travail d'accueil de tout le cabinet
+ *  - create_patient : crée un dossier partagé, ou rend celui qui porte déjà ce numéro national
+ *  - update_patient : corrige l'identité, les coordonnées ou la mutuelle
  */
 
 const bad = (error: string, status = 400) => Response.json({ error }, { status });
@@ -42,8 +52,6 @@ const INVOICE_FIELDS = [
   'sent_at', 'payment_terms', 'encode_par', 'encode_par_id',
 ];
 const INSURED_FIELDS = ['insurance_period_end', 'last_checked_at'];
-/** Mentions qui valent un statut BIM ; les autres droits du patient ne regardent pas le prix. */
-const PREFERENTIAL = /\b(bim|omnio|rvv)\b|increased|majorée|préférentiel/i;
 const DMG_FIELDS = ['statut', 'date_expiration', 'medecin_dmg_nihii'];
 const NOTED_FIELDS = ['bim', 'bim_note_le', 'dmg_au_cabinet', 'dmg_generaliste'];
 /** Mode de paiement d'une attestation, et celui de l'encaissement. */
@@ -53,7 +61,7 @@ const MAX_LINES = 30;
 const MAX_CENTS = 10_000_00;
 const MAX_INVOICES = 1000;
 const RECENT_DAYS = 90;
-/** Au-delà, une attestation déjà enregistrée ne se corrige plus en la renvoyant. */
+/** Au-delà, une attestation ou un dossier déjà enregistré ne se corrige plus en le renvoyant. */
 const RETRY_MS = 10 * 60_000;
 const MAX_SENT = 200;
 
@@ -79,6 +87,22 @@ async function keepFirst(entity: any, record: Row, query: Row): Promise<Row> {
   return first;
 }
 
+/** Un code INAMI a six chiffres ; le reste est un frais fixe ou une ligne libre, sans tarif officiel. */
+const isOfficial = (code: unknown): boolean => /^\d{6}$/.test(String(code ?? ''));
+
+/** Les prix et la part de la mutuelle tiennent-ils ? Un tarif plus récent, entré dans la base, l'emporte sur la liste officielle : il n'est alors pas vérifié. */
+async function verdictOn(db: Row, lines: PriceLine[], billed: Billed): Promise<Verdict> {
+  const official = lines.filter(({ code }) => isOfficial(code));
+  const verdict = checkAmounts(official, billed);
+  if (!verdict.refusal) return verdict;
+  const rows: Row[] = await db.NomenCode.filter({ code: { $in: [...new Set(official.map(({ code }) => code))] } }, 'code', 200);
+  const newer = rows.filter(({ code, valid_from: from }) => {
+    const day = from?.slice(0, 10) || '';
+    return day > READ_ON && day <= billed.day && day > (officialRate(code, billed.situation, billed)?.from || '');
+  });
+  return newer.length ? checkAmounts(official, billed, newer.map(({ code }) => code)) : verdict;
+}
+
 /** Deux saisies sont les mêmes si elles facturent les mêmes prestations, au même prix. */
 const linesKey = (lines: Row[]): string => lines.map((line) => [line.nomenclature_code, line.description, line.quantity, line.unit_price].join('|')).join('\n');
 
@@ -96,20 +120,112 @@ function readLines(value: unknown): Row[] | null {
   return lines.every(Boolean) ? lines as Row[] : null;
 }
 
+/**
+ * Classe des attestations comme transmises : un envoi par médecin et par mutuelle, car chacun part avec le certificat
+ * de son médecin. Celle dont le prix ne tient pas reste dans la file, avec la raison.
+ *
+ * @param entities  accès avec lequel écrire : celui du médecin, soumis aux règles, ou celui du serveur
+ * @param doctorOf  médecin d'une facture ; inconnu, son prix n'est pas jugé sur sa convention
+ * @param stamp     champs communs aux envois
+ */
+async function sendInvoices({ db, entities, waiting, doctorOf, stamp, batchNumber, journal }: {
+  db: Row; entities: Row; waiting: Row[]; doctorOf: (invoice: Row) => Row | undefined; stamp: Row; batchNumber: string; journal: (id: string, details: Row) => Promise<unknown>;
+}) {
+  const patientIds = [...new Set(waiting.map((invoice) => invoice.patient_id))];
+  const [patients, checks]: Row[][] = await Promise.all([
+    db.Patient.filter({ id: { $in: patientIds } }, 'created_date', MAX_SENT), db.Assurabilite.filter({ patient_id: { $in: patientIds } }, '-last_checked_at', 1000),
+  ]);
+  const refused: Row[] = [];
+  const unverified = new Set<string>();
+  const groups = new Map<string, Row[]>();
+  for (const invoice of waiting) {
+    const patient = patients.find(({ id }) => id === invoice.patient_id) || {};
+    const lines: Row[] = invoice.invoice_lines || [];
+    // Un eAttest payé : le patient attend son remboursement, l'attestation part telle quelle. Une ancienne facture sans lignes n'a rien à comparer.
+    if (lines.length && !(invoice.type === 'EATTEST' && invoice.amount_paid > 0)) {
+      const day = invoice.invoice_date.slice(0, 10);
+      const { situation, checkedOn } = knownSituation({ patient, insured: checks.find((check) => check.patient_id === patient.id), dmgs: [], day });
+      const doctor = doctorOf(invoice);
+      const verdict = await verdictOn(db, lines.map((line) => ({ code: line.nomenclature_code, price: line.unit_price || 0, quantity: line.quantity || 1 })), {
+        day, birthDate: patient.birthDate, isConventioned: !!doctor && doctor.is_conventionne !== false, insurance: invoice.insurance_contribution || 0,
+        // Un statut noté après la visite ne dit pas ce qu'il était ce jour-là.
+        situation: checkedOn && checkedOn <= day ? { preferential: situation.preferential } : {},
+      });
+      if (verdict.refusal) { refused.push({ id: invoice.id, reason: verdict.refusal }); continue; }
+      verdict.unverified.forEach((code) => unverified.add(code));
+    }
+    const insurer = invoice.oa_name?.trim() || patient.mutuelle?.trim() || '';
+    const key = `${doctorIdOf(invoice)}|${insurer}`;
+    groups.set(key, [...(groups.get(key) || []), { ...invoice, oa_name: insurer }]);
+  }
+
+  const sentAt = new Date().toISOString();
+  let sent = 0;
+  let batches = 0;
+  for (const group of groups.values()) {
+    const [first] = group;
+    const describe = (list: Row[]) => {
+      const sum = (field: string) => list.reduce((total, invoice) => total + (invoice[field] || 0), 0);
+      return {
+        invoice_ids: list.map(({ id }) => id), invoice_count: list.length,
+        total_amount: sum('total_amount'), insurance_total: sum('insurance_contribution'), patient_total: sum('patient_contribution'),
+      };
+    };
+    // Trois chiffres : d'anciennes factures portent à cette place le numéro d'affiliation du patient.
+    const insurerCode = group.map(({ oa_code: code }) => code).find((code) => /^\d{3}$/.test(code || ''));
+    const number = batchNumber || `LOT-${sentAt.replace(/\D/g, '').slice(0, 14)}-${crypto.randomUUID().slice(0, 4).toUpperCase()}`;
+    const batch = await entities.InvoiceBatch.create({
+      medecin_id: doctorIdOf(first), ...stamp, status: 'SENDING', trigger: 'manual', sent_at: sentAt, batch_number: batchNumber && batches ? `${number}-${batches + 1}` : number,
+      oa_code: insurerCode || first.oa_name || 'INCONNU', oa_name: first.oa_name || 'Mutuelle inconnue', ...describe(group),
+    });
+    // Chaque attestation n'est prise que si elle attend encore : un autre poste l'envoie ou l'annule peut-être.
+    const taken: Row[] = [];
+    for (const invoice of group) {
+      const { updated } = await entities.Invoice.updateMany({ id: invoice.id, status: 'PENDING' }, { $set: { status: 'SENT', batch_id: batch.id, sent_at: sentAt } });
+      if (updated) taken.push(invoice);
+    }
+    if (!taken.length) { await entities.InvoiceBatch.delete(batch.id); continue; }
+    await entities.InvoiceBatch.update(batch.id, { status: 'SENT', ...describe(taken) });
+    await journal(batch.id, { medecin: doctorOf(first)?.email, nombre: taken.length });
+    sent += taken.length;
+    batches += 1;
+  }
+  return { sent, batches, refused, unverified: [...unverified] };
+}
+
 export default async function (req: Request): Promise<Response> {
   try {
     const base44 = createClientFromRequest(req);
     const user = await sessionUser(base44);
     if (!user) return bad('Non autorisé', 401);
-    if (!isMember(user)) return forbidden('Il faut travailler dans un cabinet');
-
     const db = base44.asServiceRole.entities;
     const body = await readBody(req);
-    const practice = user.cabinet_id;
+    // Un médecin seul envoie aussi ses attestations ; tout le reste se passe entre collègues.
+    const isOwnSending = body.action === 'send' && isDoctor(user);
+    if (!isMember(user) && !isOwnSending) return forbidden('Il faut travailler dans un cabinet');
+    const practice = practiceStamp(user).cabinet_id;
     const journal = (action: string, entity: string, id: string, details: unknown) => db.AuditLog.create({
       cabinet_id: practice, user_email: user.email, action, target_entity: entity, target_id: id,
       details: JSON.stringify(details), timestamp: new Date().toISOString(),
     });
+
+    /** Attestations choisies, encore à envoyer, que cet accès permet de lire. */
+    const readWaiting = async (entities: Row, query: Row = {}): Promise<Row[] | null> => {
+      const ids = [...new Set((Array.isArray(body.invoice_ids) ? body.invoice_ids : []).map(asId))].filter(Boolean);
+      return ids.length && ids.length <= MAX_SENT ? entities.Invoice.filter({ id: { $in: ids }, ...query, status: 'PENDING' }, '-invoice_date', MAX_SENT) : null;
+    };
+    if (isOwnSending) {
+      // Avec l'accès du médecin : les règles de Invoice et de InvoiceBatch décident, comme quand son écran écrivait lui-même.
+      const waiting = await readWaiting(base44.entities);
+      if (!waiting) return bad('Choisissez les attestations à envoyer');
+      const others = [...new Set(waiting.map(doctorIdOf))].filter((id) => id && id !== user.id);
+      const doctors: Row[] = [user, ...(others.length ? await db.User.filter({ id: { $in: others } }, 'full_name', 200) : [])];
+      return Response.json(await sendInvoices({
+        db, entities: base44.entities, waiting, doctorOf: (invoice) => doctors.find(({ id }) => id === (doctorIdOf(invoice) || user.id)),
+        stamp: { cabinet_id: practice, ...(user.role !== 'admin' && { medecin_id: user.id }) }, batchNumber: asText(body.batch_number, 60),
+        journal: (id, details) => journal('SERVER_INVOICES_SENT', 'InvoiceBatch', id, details),
+      }));
+    }
 
     if (body.action === 'mandates' || body.action === 'set_mandate') {
       if (!isDoctor(user)) return forbidden();
@@ -209,10 +325,70 @@ export default async function (req: Request): Promise<Response> {
       return Response.json({ id: request.id });
     }
 
+    if (body.action === 'create_patient' || body.action === 'update_patient') {
+      const isNew = body.action === 'create_patient';
+      const ref = asId(body.ref);
+      const known = isNew ? (ref && (await db.Patient.filter({ creation_ref: ref, cabinet_id: practice }, 'created_date', 1))[0]) || null : await readPatient(body.patient_id);
+      if (!isNew && !known) return bad('Dossier introuvable', 404);
+      const { fields, error } = readAdminFields(body.fields, { isNew });
+      if (error) return bad(error);
+      if (isNew && !ref) return bad('La demande est incomplète.');
+
+      const answer = (patient: Row, isExisting = false) => Response.json({ patient: pick(patient, ADMIN_VIEW), ...(isExisting && { existing: true }) });
+      // Une vieille demande qui revient ne défait pas ce qui a été corrigé depuis.
+      if (isNew && known && Date.now() - Date.parse(known.created_date) > RETRY_MS) return answer(known);
+      const changes = adminChanges(known || {}, fields!);
+      if (hasWrongPostalCode(fields!, changes)) return bad('Un code postal belge a quatre chiffres.');
+      if (known && !Object.keys(changes).length) return answer(known);
+
+      // Tous les cabinets sont lus, pour prévenir le bon médecin. La réponse, elle, ne parle que des dossiers partagés ici.
+      const niss = changes.identifier && fields!.niss ? changes.identifier[0].value : '';
+      const same: Row[] = niss ? (await db.Patient.filter({ 'identifier.value': { $in: writtenNiss(niss) } }, 'created_date', 200))
+        .filter((other: Row) => other.id !== known?.id && matchesNiss(other, niss)) : [];
+      const shared = same.find((other) => other.cabinet_id === practice);
+      if (shared) return known ? bad('Ce numéro national se trouve déjà dans un autre dossier.', 409) : answer(shared, true);
+
+      let patient: Row;
+      if (known) {
+        // Un refus de partage noté entre-temps l'emporte.
+        const { updated } = await db.Patient.updateMany({ id: known.id, cabinet_id: practice }, { $set: changes });
+        if (!updated) return bad('Dossier introuvable', 404);
+        patient = { ...known, ...changes };
+        await journal('SERVER_PATIENT_CORRECTED_BY_SECRETARIAT', 'Patient', patient.id, { champs: Object.keys(changes) });
+      } else {
+        // Écrit par le serveur : l'auteur d'une fiche la lit pour toujours, même après avoir quitté le cabinet.
+        const created = await db.Patient.create({ ...changes, statut: 'Actif', cabinet_id: practice, creation_ref: ref });
+        const first = await keepFirst(db.Patient, created, { creation_ref: ref, cabinet_id: practice });
+        if (first.id !== created.id) return answer(first);
+        const twin = niss ? await keepFirst(db.Patient, created, { cabinet_id: practice, 'identifier.value': { $in: writtenNiss(niss) } }) : created;
+        if (twin.id !== created.id) return answer(twin, true);
+        patient = created;
+        await journal('SERVER_PATIENT_BY_SECRETARIAT', 'Patient', patient.id, { champs: Object.keys(changes) });
+      }
+      await trace(known ? 'UPDATE' : 'CREATE', patient.id, 'Identité et coordonnées', patient.id);
+
+      // Un médecin d'ici suit déjà ce patient dans un dossier que le secrétariat ne voit pas : lui seul l'apprend.
+      // Un dossier d'un autre cabinet n'est dit à personne : ce serait révéler où le patient se soigne.
+      const keeperIds = [...new Set(same.map((other) => other.cabinet_id || keeperOf(other)))].filter(Boolean);
+      const keepers: Row[] = keeperIds.length ? (await db.User.filter({ id: { $in: keeperIds }, cabinet_id: practice, cabinet_membre: 'oui' }, 'email', 50)).filter(isDoctor) : [];
+      for (const keeper of keepers) {
+        await db.Notification.create({
+          recipient_email: keeper.email, type: 'general', read: false, archived: false, title: 'Ce patient a un second dossier',
+          message: `${patientNameOf(patient)} : ${nameOf(user)} a encodé un dossier que tout le cabinet voit. Vous suivez déjà ce patient dans un dossier à vous seul. S'il refuse toujours le partage, notez-le aussi dans ce nouveau dossier, sous « Identité ».`,
+          link: `Patients?patient=${patient.id}`, patient_id: patient.id, patient_name: patientNameOf(patient),
+        }).catch((failure: Error) => console.error('Médecin non prévenu:', failure?.message));
+      }
+      return answer(patient);
+    }
+
     const doctors = await doctorsFor(db, user);
     if (body.action === 'doctors') return Response.json({ doctors: doctors.map((doctor) => pick(doctor, DOCTOR_FIELDS)) });
     if (!doctors.length) return forbidden(NOT_ALLOWED);
     const doctorOf = (invoice: Row) => doctors.find(({ id }) => id === doctorIdOf(invoice));
+    const rightsOf = (patientId: string): Promise<Row[][]> => Promise.all([
+      db.Assurabilite.filter({ patient_id: patientId, cabinet_id: practice }, '-last_checked_at', 1),
+      db.DMG.filter({ patient_id: patientId, cabinet_id: practice }, '-created_date', 50),
+    ]);
     const view = (invoice: Row) => ({ ...pick(invoice, INVOICE_FIELDS), medecin_id: doctorIdOf(invoice), medecin_nom: nameOf(doctorOf(invoice) || {}) });
     /** Facture du cabinet, au nom d'un médecin qui autorise l'appelant. */
     const readInvoice = async (value: unknown): Promise<Row | null> => {
@@ -263,13 +439,10 @@ export default async function (req: Request): Promise<Response> {
       case 'patient_status': {
         const patient = await readPatient(body.patient_id);
         if (!patient) return bad('Dossier introuvable', 404);
-        const [[insured], dmgs] = await Promise.all([
-          db.Assurabilite.filter({ patient_id: patient.id, cabinet_id: practice }, '-last_checked_at', 1),
-          db.DMG.filter({ patient_id: patient.id, cabinet_id: practice }, '-created_date', 50),
-        ]);
+        const [[insured], dmgs] = await rightsOf(patient.id);
         return Response.json({
           noted: pick(patient, NOTED_FIELDS),
-          ...(insured && { insured: { ...pick(insured, INSURED_FIELDS), special_rights: (insured.special_rights || []).filter((right: string) => PREFERENTIAL.test(right)) } }),
+          ...(insured && { insured: { ...pick(insured, INSURED_FIELDS), special_rights: (insured.special_rights || []).filter(isPreferentialRight) } }),
           // Les actifs, sinon le dernier : il suffit à savoir qu'il n'y en a plus.
           dmgs: (dmgs.some((dmg: Row) => dmg.statut === 'ACTIF') ? dmgs.filter((dmg: Row) => dmg.statut === 'ACTIF') : dmgs.slice(0, 1)).map((dmg: Row) => pick(dmg, DMG_FIELDS)),
         });
@@ -320,12 +493,11 @@ export default async function (req: Request): Promise<Response> {
         if (!lines || !ref || !['EFACT', 'EATTEST', 'PAPER'].includes(type) || !PAYMENTS.has(method)
           || insurance === null || insurance > total || total > MAX_CENTS) return bad("L'attestation est incomplète");
 
-        // Un code INAMI a six chiffres ; un frais fixe doit exister dans la liste du cabinet, et la mutuelle ne le paie pas.
-        const isOfficial = (line: Row) => /^\d{6}$/.test(line.nomenclature_code);
-        const extras = [...new Set(lines.filter((line) => !isOfficial(line)).map((line) => line.nomenclature_code))];
+        // Un frais fixe doit exister dans la liste du cabinet, et la mutuelle ne le paie pas.
+        const extras = [...new Set(lines.map((line) => line.nomenclature_code).filter((code) => !isOfficial(code)))];
         const fixed: Row[] = extras.length ? await db.MemoCode.filter({ code: { $in: extras }, is_active: true }, 'code', 200) : [];
         if (extras.some((code) => !fixed.some((memo) => memo.code === code))) return bad('Un des codes est inconnu');
-        if (insurance > lines.filter(isOfficial).reduce((sum, line) => sum + line.amount, 0)) return bad("L'attestation est incomplète");
+        if (insurance > lines.filter((line) => isOfficial(line.nomenclature_code)).reduce((sum, line) => sum + line.amount, 0)) return bad("L'attestation est incomplète");
 
         const [known] = await db.Invoice.filter({ creation_ref: ref, encode_par_id: user.id }, 'created_date', 1);
         // Une référence ne sert qu'à terminer sa propre attestation, jamais à en changer le médecin ou le patient.
@@ -345,6 +517,16 @@ export default async function (req: Request): Promise<Response> {
         const isSame = known && known.type === type && known.payment_method === method && known.insurance_contribution === insurance
           && linesKey(known.invoice_lines || []) === linesKey(values.invoice_lines);
         const content = { medecin: doctor.email, total, part_mutuelle: insurance };
+        // Ce que la fiche du patient dit l'emporte ; le reste (envoyé par son généraliste, trajet de soins…) vient de la saisie.
+        const declared: Situation = Object.fromEntries(FLAGS.map((flag) => [flag, body.situation?.[flag] === true]));
+        const [[insured], dmgs] = await rightsOf(patient.id);
+        const { refusal, unverified } = await verdictOn(db, lines.map((line) => ({ code: line.nomenclature_code, price: line.unit_price, quantity: line.quantity })), {
+          day: today, birthDate: patient.birthDate, isConventioned: doctor.is_conventionne !== false, insurance,
+          situation: { ...declared, ...knownSituation({ patient, insured, dmgs, doctorInami: doctor.numero_inami, day: today }).situation },
+        });
+        // Déjà enregistrée telle quelle : une réponse perdue se retrouve, même si un tarif a changé entre-temps.
+        // 409 : un refus expliqué, que l'app ne note pas comme une panne.
+        if (refusal && !isSame) return bad(refusal, 409);
         let invoice: Row = known;
         if (known && !isSame) {
           // Réponse perdue, puis correction dans la même fenêtre : la dernière saisie compte, si personne n'y a touché.
@@ -360,7 +542,7 @@ export default async function (req: Request): Promise<Response> {
           const created = await db.Invoice.create({ ...values, invoice_number: number, creation_ref: ref });
           invoice = await keepFirst(db.Invoice, created, { creation_ref: ref, encode_par_id: user.id });
           // La même demande est déjà en train d'aboutir : elle s'occupe des lignes et du paiement.
-          if (invoice.id !== created.id) return Response.json({ invoice: view(invoice) });
+          if (invoice.id !== created.id) return Response.json({ invoice: view(invoice), unverified });
           await journal('SERVER_INVOICE_BY_SECRETARIAT', 'Invoice', invoice.id, content);
           await trace('CREATE', patient.id, 'Attestation', invoice.id);
         }
@@ -369,7 +551,7 @@ export default async function (req: Request): Promise<Response> {
           ...line, cabinet_id: practice, medecin_id: doctor.id, invoice_id: invoice.id, date_prestation: today, creation_ref: `${ref}-${index}`,
         }))).catch((error: Error) => console.error('Lignes détaillées non enregistrées:', error?.message));
         if (body.paid === true) invoice = await pay(invoice, PAYMENTS.get(method)!, `${ref}-paiement`);
-        return Response.json({ invoice: view(invoice) });
+        return Response.json({ invoice: view(invoice), unverified });
       }
 
       case 'pay': {
@@ -383,46 +565,13 @@ export default async function (req: Request): Promise<Response> {
       }
 
       case 'send': {
-        const ids = [...new Set((Array.isArray(body.invoice_ids) ? body.invoice_ids : []).map(asId))].filter(Boolean);
-        if (!ids.length || ids.length > MAX_SENT) return bad('Choisissez les attestations à envoyer');
-        const found: Row[] = await db.Invoice.filter({ id: { $in: ids }, cabinet_id: practice, status: 'PENDING' }, '-invoice_date', MAX_SENT);
-        const waiting = found.filter((invoice) => doctorOf(invoice) && ELECTRONIC.includes(invoice.type));
-        // Un envoi par médecin et par mutuelle : chacun part avec le certificat de son médecin.
-        const groups = new Map<string, Row[]>();
-        for (const invoice of waiting) {
-          const key = `${doctorIdOf(invoice)}|${invoice.oa_name?.trim() || ''}`;
-          groups.set(key, [...(groups.get(key) || []), invoice]);
-        }
-        const sentAt = new Date().toISOString();
-        let sent = 0;
-        let batches = 0;
-        for (const group of groups.values()) {
-          const [first] = group;
-          const describe = (list: Row[]) => {
-            const sum = (field: string) => list.reduce((total, invoice) => total + (invoice[field] || 0), 0);
-            return {
-              invoice_ids: list.map(({ id }) => id), invoice_count: list.length,
-              total_amount: sum('total_amount'), insurance_total: sum('insurance_contribution'), patient_total: sum('patient_contribution'),
-            };
-          };
-          const batch = await db.InvoiceBatch.create({
-            cabinet_id: practice, medecin_id: doctorIdOf(first), encode_par: nameOf(user), status: 'SENDING', trigger: 'manual', sent_at: sentAt,
-            batch_number: `LOT-${sentAt.replace(/\D/g, '').slice(0, 14)}-${crypto.randomUUID().slice(0, 4).toUpperCase()}`,
-            oa_code: first.oa_code || first.oa_name || 'INCONNU', oa_name: first.oa_name || 'Mutuelle inconnue', ...describe(group),
-          });
-          // Chaque attestation n'est prise que si elle attend encore : un autre poste l'envoie ou l'annule peut-être.
-          const taken: Row[] = [];
-          for (const invoice of group) {
-            const { updated } = await db.Invoice.updateMany({ id: invoice.id, status: 'PENDING' }, { $set: { status: 'SENT', batch_id: batch.id, sent_at: sentAt } });
-            if (updated) taken.push(invoice);
-          }
-          if (!taken.length) { await db.InvoiceBatch.delete(batch.id); continue; }
-          await db.InvoiceBatch.update(batch.id, { status: 'SENT', ...describe(taken) });
-          await journal('SERVER_INVOICES_SENT_BY_SECRETARIAT', 'InvoiceBatch', batch.id, { medecin: doctorOf(first)?.email, nombre: taken.length });
-          sent += taken.length;
-          batches += 1;
-        }
-        return Response.json({ sent, batches });
+        const waiting = await readWaiting(db, { cabinet_id: practice });
+        if (!waiting) return bad('Choisissez les attestations à envoyer');
+        return Response.json(await sendInvoices({
+          db, entities: db, waiting: waiting.filter((invoice) => doctorOf(invoice) && ELECTRONIC.includes(invoice.type)), doctorOf,
+          stamp: { cabinet_id: practice, encode_par: nameOf(user) }, batchNumber: '',
+          journal: (id, details) => journal('SERVER_INVOICES_SENT_BY_SECRETARIAT', 'InvoiceBatch', id, details),
+        }));
       }
 
       case 'cancel': {

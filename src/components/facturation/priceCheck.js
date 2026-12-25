@@ -2,21 +2,23 @@
  * Contrôle d'une facture avant de la créer : les prix, d'après les tarifs officiels, et ce que la
  * fiche du patient dit de son assurance. Sans réseau ni écran.
  *
+ * Le serveur refait le contrôle des prix avec les mêmes mots : base44/shared/officialRates.ts.
+ *
  * Pas pour un eAttest : le patient paie comptant et sa mutuelle calcule elle-même. MyCareNet range
  * d'ailleurs sa « consultation des tarifs » sous le tiers payant.
  * https://fra.mycarenet.be/services-par-secteur/médecins/services-disponibles/tiers-payant/consultation-des-tarifs
  */
 import { formatCents } from '../../lib/money.js';
 import { readNiss } from '../import/parse/values.js';
-import { getOfficialRate } from './tarifs.js';
+import { forbidsBimSupplement, getOfficialRate } from './tarifs.js';
 
 export const isChecked = (type) => type !== 'EATTEST';
 
 const showDay = (day) => String(day).slice(0, 10).split('-').reverse().join('/');
 
 /** Ce qu'il faut savoir d'un prix plus haut que le tarif officiel. */
-const aboveRate = ({ preferential }, isConventioned) => {
-  if (preferential) return { verdict: 'wrong', why: "Patient BIM : aucun supplément n'est permis." };
+const aboveRate = ({ preferential }, isConventioned, date) => {
+  if (preferential && forbidsBimSupplement(date)) return { verdict: 'wrong', why: "Patient BIM : aucun supplément n'est permis." };
   if (isConventioned) return { verdict: 'wrong', why: 'Un médecin conventionné garde le tarif officiel.' };
   return { verdict: 'extra', why: 'Le patient paie la différence.' };
 };
@@ -45,7 +47,7 @@ export function checkPrices(lines, { situation = {}, date, birthDate, isConventi
     const official = rate.honorarium;
     const result = (verdict, text) => ({ code, official, verdict, text: [`Code ${code} : ${text}`, rate.aVerifier].filter(Boolean).join(' ') });
     if (price > official) {
-      const { verdict, why } = aboveRate(situation, isConventioned);
+      const { verdict, why } = aboveRate(situation, isConventioned, date);
       return result(verdict, `${formatCents(price)} demandés, le tarif officiel est de ${formatCents(official)}. ${why}`);
     }
     if (price < official) return result('wrong', `${formatCents(price)} demandés, le tarif officiel est de ${formatCents(official)}.`);

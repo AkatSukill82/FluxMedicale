@@ -89,6 +89,7 @@ export const CONTENTS = [
       { id: 'refus', text: 'Codes de refus des mutuelles expliqués' },
       { id: 'verifier', text: 'Vérifier une facture avant de la créer : prix comparé au tarif officiel, et ce qui manque pour la mutuelle. Pas pour un eAttest' },
       { id: 'secretariat', text: 'Le secrétariat facture au nom du médecin qui l\'autorise, sans jamais avoir son certificat' },
+      { id: 'controle', text: 'Prix revérifié par le serveur quand le secrétariat facture, et avant chaque envoi à la mutuelle' },
       { id: 'mycarenet', text: 'Envoi à la mutuelle et assurabilité (MyCareNet)', service: 'myCareNet' },
       { id: 'export', text: 'Fichier Excel complet pour le comptable, avec ou sans le nom des patients' },
     ],
@@ -107,6 +108,7 @@ export const CONTENTS = [
     id: 'cabinet', title: 'Cabinet',
     items: [
       { id: 'partage', text: 'Dossiers partagés entre médecins, accès limité pour le secrétariat' },
+      { id: 'accueil', text: 'Le secrétariat crée les patients et corrige leur identité, leurs coordonnées et leur mutuelle, sans rien voir de médical' },
       { id: 'messages', text: 'Messagerie interne avec pièces jointes' },
       { id: 'ehealthbox', text: 'eHealthBox', service: 'ehealthBox' },
       { id: 'stock', text: 'Stock, péremptions et commandes' },

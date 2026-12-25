@@ -18,11 +18,12 @@ import { nissValidator } from '../../eid/nissValidator';
 import GDPRConsentManager from '../../gdpr/GDPRConsentManager';
 import IdSupportButton from '../../idsupport/IdSupportButton';
 import PrescriptionReminders from '../../prescriptions/PrescriptionReminders';
+import { isSecretariat, updatePatient } from '../../secretariat/secretariat';
 import { ageText } from '../family';
 import FamilySection, { telHref } from '../FamilySection';
 import { ChoiceField, Field, TextField } from '../PatientField';
 import {
-  addressText, checkPatientForm, countryChoices, formFromPatient, isSameAddress, nissOf, otherContacts, patientChanges,
+  addressText, checkPatientForm, countryChoices, formFromPatient, isSameAddress, nissOf, OFFICE_FIELDS, otherContacts, patientChanges,
 } from '../patientFields';
 import PatientSharing from '../PatientSharing';
 import { useFamily } from '../useFamily';
@@ -57,9 +58,10 @@ function Row({ label, field, value, onAdd, children }) {
 const Rows = ({ children }) => <dl className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-x-4 gap-y-2.5 sm:grid-cols-[10.5rem_minmax(0,1fr)]">{children}</dl>;
 const contactLink = 'rounded underline decoration-input underline-offset-4 hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
-function Reading({ patient, canSeeMedical, onAdd }) {
+/** @param {boolean} isOffice  le secrétariat ne complète que ses propres cases */
+function Reading({ patient, canSeeMedical, isOffice, onAdd }) {
   const form = formFromPatient(patient);
-  const row = (field) => ({ field, value: form[field], onAdd });
+  const row = (field) => ({ field, value: form[field], onAdd: isOffice && !OFFICE_FIELDS.includes(field) ? undefined : onAdd });
   const phoneLink = (number) => <a href={telHref(number)} className={`tabular ${contactLink}`}>{number}</a>;
   const age = ageText(form.birthDate);
   const others = otherContacts(patient);
@@ -108,7 +110,7 @@ function Reading({ patient, canSeeMedical, onAdd }) {
   );
 }
 
-function Editing({ form, errors, canEditMedical, onChange, onSubmit, onCancel, isSaving, focusOn }) {
+function Editing({ form, errors, canEditMedical, isOffice, onChange, onSubmit, onCancel, isSaving, focusOn }) {
   const formRef = useRef(null);
   useEffect(() => {
     // Au doigt, le clavier ne s'ouvre que pour la case demandée.
@@ -150,7 +152,7 @@ function Editing({ form, errors, canEditMedical, onChange, onSubmit, onCancel, i
             <TextField label="N° d'affiliation" {...field('numero_mutuelle')} />
           </div>
         </Block>
-        <Block title={canEditMedical ? 'Entourage et soins' : 'Entourage'}>
+        {!isOffice && <Block title={canEditMedical ? 'Entourage et soins' : 'Entourage'}>
           <div className="grid gap-4 sm:grid-cols-2">
             <TextField label="Médecin traitant" className="sm:col-span-2" {...field('attending_physician')} />
             <TextField label="Personne de confiance" className="sm:col-span-2" {...field('trusted_name')} />
@@ -166,7 +168,7 @@ function Editing({ form, errors, canEditMedical, onChange, onSubmit, onCancel, i
               </>
             )}
           </div>
-        </Block>
+        </Block>}
       </div>
       <div className="sticky bottom-0 z-10 -mx-4 mt-4 flex justify-end gap-2 border-t bg-background px-4 py-3 md:-bottom-6 md:-mb-6 lg:-mx-6 lg:px-6">
         <Button type="button" variant="outline" className="max-sm:flex-1" onClick={onCancel} disabled={isSaving}>Annuler</Button>
@@ -190,6 +192,7 @@ export default function FicheAdministrativeTab({ patient, startEditing = false, 
   const canEdit = hasPermission(PERMISSIONS.EDIT_PATIENTS);
   const canEditMedical = hasPermission(PERMISSIONS.EDIT_MEDICAL_DATA);
   const canSeeMedical = hasPermission(PERMISSIONS.VIEW_MEDICAL_DATA);
+  const isOffice = isSecretariat(currentUser);
   const family = useFamily(patient);
 
   // Saisie en cours : { before, form, focusOn }. `before` dit ce que la personne a vraiment changé.
@@ -212,6 +215,12 @@ export default function FicheAdministrativeTab({ patient, startEditing = false, 
     return () => onDirtyChange?.(false);
   }, [isDirty, onDirtyChange]);
 
+  /** Pour le secrétariat, le serveur écrit la correction et sa trace. */
+  const correct = async (target, changes, details) => {
+    await updatePatient(target, changes);
+    if (!isOffice) await recordAudit({ action: 'UPDATE_PATIENT_ADMIN', target_entity: 'Patient', target_id: target.id, patient_id: target.id, access_action: 'UPDATE', details });
+  };
+
   /** Un parent, un enfant qui habitait au même endroit : proposer la même nouvelle adresse. */
   const offerSameAddress = async ([oldAddress], [newAddress]) => {
     if (!newAddress?.line?.length) return;
@@ -227,10 +236,9 @@ export default function FicheAdministrativeTab({ patient, startEditing = false, 
     });
     if (!isAccepted) return;
     const { line, postalCode, city, country } = newAddress;
-    const results = await Promise.allSettled(housemates.map(async ({ patient: relative }) => {
+    const results = await Promise.allSettled(housemates.map(({ patient: relative }) => {
       const [current, ...others] = relative.address;
-      await base44.entities.Patient.update(relative.id, { address: [{ ...current, line, postalCode, city, country }, ...others] });
-      await recordAudit({ action: 'UPDATE_PATIENT_ADMIN', target_entity: 'Patient', target_id: relative.id, patient_id: relative.id, access_action: 'UPDATE', details: 'Adresse changée avec celle d\'un proche' });
+      return correct(relative, { address: [{ ...current, line, postalCode, city, country }, ...others] }, 'Adresse changée avec celle d\'un proche');
     }));
     ['patient', 'allPatients', 'family'].forEach((key) => queryClient.invalidateQueries({ queryKey: [key] }));
     const failed = housemates.filter((_, i) => results[i].status === 'rejected');
@@ -248,8 +256,7 @@ export default function FicheAdministrativeTab({ patient, startEditing = false, 
         if (truncated) throw new Error('La recherche d\'un autre dossier avec ce numéro national n\'est pas complète. Laissez l\'ancien numéro, puis réessayez plus tard.');
       }
       const oldAddresses = patient.address || [];
-      await base44.entities.Patient.update(patient.id, changes);
-      await recordAudit({ action: 'UPDATE_PATIENT_ADMIN', target_entity: 'Patient', target_id: patient.id, patient_id: patient.id, access_action: 'UPDATE', details: `Fiche modifiée : ${Object.keys(changes).join(', ')}` });
+      await correct(patient, changes, `Fiche modifiée : ${Object.keys(changes).join(', ')}`);
       // Le dossier à jour d'abord : la lecture ne doit pas remontrer l'ancienne valeur.
       await queryClient.invalidateQueries({ queryKey: ['patient', patient.id] });
       ['allPatients', 'family'].forEach((key) => queryClient.invalidateQueries({ queryKey: [key] }));
@@ -293,7 +300,7 @@ export default function FicheAdministrativeTab({ patient, startEditing = false, 
   if (editing) {
     return (
       <Editing
-        form={editing.form} errors={errors} focusOn={editing.focusOn} canEditMedical={canEditMedical}
+        form={editing.form} errors={errors} focusOn={editing.focusOn} canEditMedical={canEditMedical} isOffice={isOffice}
         onChange={change} onSubmit={submit} onCancel={cancel} isSaving={save.isPending}
       />
     );
@@ -303,9 +310,9 @@ export default function FicheAdministrativeTab({ patient, startEditing = false, 
     <div className="space-y-6">
       <div className="space-y-3">
         {canEdit && <Button onClick={() => edit()}><Pencil /> Modifier la fiche</Button>}
-        <Reading patient={patient} canSeeMedical={canSeeMedical} onAdd={canEdit ? edit : undefined} />
+        <Reading patient={patient} canSeeMedical={canSeeMedical} isOffice={isOffice} onAdd={canEdit ? edit : undefined} />
       </div>
-      <FamilySection patient={patient} family={family} canEdit={canEdit} />
+      <FamilySection patient={patient} family={family} canEdit={canEdit && !isOffice} />
       <PatientSharing patient={patient} />
       <GDPRConsentManager patient={patient} onUpdate={() => queryClient.invalidateQueries({ queryKey: ['patient', patient.id] })} />
       {canSeeMedical && <PrescriptionReminders patient={patient} />}

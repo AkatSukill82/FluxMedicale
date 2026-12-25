@@ -1,4 +1,4 @@
-# Le secrétariat facture pour un médecin
+# Le secrétariat : accueil des patients et facturation
 
 ## Ce que disent les règles
 
@@ -16,7 +16,35 @@
 
 Aucun certificat n'est demandé, gardé ni transmis. L'envoi à la mutuelle est simulé.
 
-Limite connue : le prix de chaque prestation vient de l'écran, qui applique les tarifs officiels. Le serveur vérifie les totaux, les codes de frais fixes et que la mutuelle ne paie que des codes INAMI, pas le tarif lui-même. À ajouter avant de relier MyCareNet, qui le contrôlera aussi (« consultation des tarifs »).
+## Le contrôle du prix
+
+Le serveur compare chaque prix au tarif officiel quand le secrétariat facture, puis avant chaque envoi à la mutuelle, celui du médecin compris. Une attestation fautive reste en attente, avec la raison.
+
+- Médecin conventionné, ou statut pas renseigné : aucun prix au-dessus du tarif officiel. « Partiellement conventionné » et « Non conventionné » se notent dans Paramètres : le prix est alors libre.
+- Patient BIM : aucun supplément depuis le 1er janvier 2026, quel que soit le médecin.
+- La part de la mutuelle ne dépasse jamais le remboursement officiel de ce patient. BIM et DMG viennent de sa fiche.
+- Un code absent de la liste, une année pas encore publiée ou un tarif plus récent entré par l'administrateur ne bloque rien : l'écran dit que le prix n'est pas vérifié.
+- Un eAttest déjà payé par le patient part tel quel : il attend son remboursement.
+
+Les montants viennent de `src/data/tarifs/`, recopiés sans les libellés dans `base44/shared/officialRatesData.ts` par `scripts/tarifs/serveur.mjs`. Un essai échoue si les deux ne concordent plus, ou si l'écran et le serveur ne jugent pas pareil.
+
+Ce que le serveur ne peut pas vérifier :
+
+- « Envoyé par son généraliste », « Trajet de soins », « Affection chronique » et « Soins palliatifs » viennent de la saisie. La facture ne les garde pas : à l'envoi, le cas le plus favorable est admis.
+- Un médecin écrit ses factures directement, sans passer par ce contrôle. Il s'applique à l'envoi, pas à la création, ni au bouton « Renvoyer » d'une attestation refusée.
+
+MyCareNet contrôlera aussi les prix (« consultation des tarifs »).
+
+## Créer et corriger un patient
+
+Tout le secrétariat du cabinet le fait, sans autorisation d'un médecin : c'est l'accueil. La fonction `secretariat` n'écrit que l'identité, les coordonnées, la langue, la mutuelle et le numéro national. Toute autre case fait refuser la demande. Seuls les dossiers partagés du cabinet se corrigent ; pour les autres, la réponse est la même que pour un dossier qui n'existe pas.
+
+- **Numéro national déjà connu.** Dans un dossier partagé du cabinet : ce dossier s'ouvre, aucun autre n'est créé.
+- **Patient qui refuse le partage.** Le secrétariat ne l'apprend pas : le dossier se crée comme d'habitude, et seul le médecin qui garde l'autre dossier est prévenu. Il en parle au patient et note le refus dans le nouveau dossier si besoin. D'ici là, le cabinet y voit l'identité et les coordonnées, rien de médical.
+- **Patient d'un autre cabinet.** Personne n'est prévenu, ni ici ni là-bas : ce serait révéler où il se soigne.
+- **Départ.** Le dossier est écrit par le serveur, pas au nom de la secrétaire : elle ne l'ouvre plus dès qu'elle quitte le cabinet.
+
+Le journal note qui a créé ou corrigé, et le nom des champs, jamais leur contenu.
 
 ## Quand MyCareNet sera relié
 

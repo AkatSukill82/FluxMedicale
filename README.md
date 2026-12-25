@@ -48,7 +48,7 @@ La clé n'ouvre que les retours, sans le nom de leur auteur, jamais les dossiers
 
 La fonction `agendaLinks` lit un agenda externe par son lien .ics, à l'ouverture de l'agenda, toutes les cinq minutes tant qu'il est ouvert, et à chaque passage de `notificationScheduler`. `agendaFeed`, ouverte sans connexion, montre les heures prises d'un médecin à qui possède le jeton. Un rendez-vous a un seul maître : celui qui porte `agenda_lien_id` se change dans l'autre agenda.
 
-Le secrétariat ne lit ni n'écrit aucune facture directement : la fonction `secretariat` le fait au nom d'un médecin qui l'autorise. Voir `docs/certificat-secretariat.md`.
+Le secrétariat ne lit ni n'écrit aucune facture directement : la fonction `secretariat` le fait au nom d'un médecin qui l'autorise, et vérifie chaque prix. Elle crée et corrige aussi la partie administrative des dossiers partagés. Voir `docs/certificat-secretariat.md`.
 
 ## Équipe d'agents
 

@@ -83,8 +83,10 @@ test('une liste exportée laisse une trace dans chaque dossier', async () => {
 });
 
 test('recherche d’un patient par numéro national', async () => {
-  setUp({ Patient: [{ id: 'p', created_by_id: DOCTOR.id, identifier: [{ system: 'https://www.ehealth.fgov.be/standards/fhir/core/NamingSystem/ssin', value: '85.07.30-033.28' }] }] });
-  assert.equal((await call('patientLookup', { action: 'by_niss', niss: '85073003328' })).data.total, 1);
+  setUp({ Patient: [{ id: 'p', created_by_id: DOCTOR.id, identifier: [{ system: 'https://www.ehealth.fgov.be/standards/fhir/core/NamingSystem/ssin', value: '85.07.30-033.28' }], address: [{ city: 'Namur' }] }] });
+  const { data } = await call('patientLookup', { action: 'by_niss', niss: '85073003328' });
+  assert.equal(data.total, 1);
+  assert.deepEqual(data.matches[0].address, [{ city: 'Namur' }], 'sans elle, une carte eID remplaçait l’adresse du dossier');
   assert.equal((await call('patientLookup', { action: 'by_niss', niss: '85073003329' })).status, 400);
 });
 

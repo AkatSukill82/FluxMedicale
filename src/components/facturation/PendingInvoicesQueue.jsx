@@ -4,7 +4,6 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Send, Package, Clock, Loader2 } from 'lucide-react';
-import { base44 } from '@/api/base44Client';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { plainError } from '@/lib/plainError';
@@ -12,7 +11,7 @@ import IntegrationStatusBanner from '@/components/integrations/IntegrationStatus
 import BatchSendDialog from './BatchSendDialog';
 import { callSecretariat, isSecretariat } from '../secretariat/secretariat';
 import { useI18n } from '../i18n/i18nContext';
-import { formatDateSafe, invalidateBilling, invoiceTypeLabel, useBillingAccess } from './invoiceUtils';
+import { formatDateSafe, invalidateBilling, invoiceTypeLabel, useBillingAccess, warnUnverified } from './invoiceUtils';
 
 // Un code d'organisme assureur a trois chiffres. Certaines factures portent à la
 // place le numéro d'affiliation du patient : il ne doit pas servir à grouper.
@@ -24,6 +23,9 @@ const sumBatch = (invoices) => ({
   patientTotal: invoices.reduce((s, i) => s + (i.patient_contribution || 0), 0),
 });
 
+/** Nombre d'attestations que le serveur accepte à la fois. */
+const MAX_SENT = 200;
+
 const formatAmount = (cents) => {
   if (!cents) return '0,00 €';
   return `${(cents / 100).toFixed(2).replace('.', ',')} €`;
@@ -33,6 +35,8 @@ export default function PendingInvoicesQueue({ invoices, isLoading }) {
   const { t } = useI18n();
   const [showSendDialog, setShowSendDialog] = useState(false);
   const [isSending, setIsSending] = useState(false);
+  /** Pourquoi une attestation est restée dans la file, par identifiant. */
+  const [reasons, setReasons] = useState({});
   const queryClient = useQueryClient();
   const { canSend, user } = useBillingAccess();
   const isOffice = isSecretariat(user);
@@ -56,106 +60,39 @@ export default function PendingInvoicesQueue({ invoices, isLoading }) {
       .sort((a, b) => b.invoices.length - a.invoices.length);
   }, [pendingInvoices]);
 
-  /** Classe un groupe dans un lot. Renvoie le nombre de factures classées et en échec. */
-  const sendGroup = async (group) => {
-    const batch = await base44.entities.InvoiceBatch.create({
-      batch_number: group.batchNumber,
-      oa_code: group.oa_code,
-      oa_name: group.oa_name,
-      invoice_count: group.invoices.length,
-      total_amount: group.total,
-      insurance_total: group.insuranceTotal,
-      patient_total: group.patientTotal,
-      status: 'SENDING',
-      invoice_ids: group.invoices.map(i => i.id),
-      trigger: 'manual'
-    });
-
-    const sentAt = new Date().toISOString();
-    const sent = [];
-    for (const inv of group.invoices) {
+  /**
+   * Le serveur vérifie les prix, puis classe chaque attestation au nom de son médecin. Celles qu'il refuse restent
+   * dans la liste, avec la raison.
+   *
+   * @param {{ invoices: object[], batchNumber?: string }[]} lots
+   */
+  const send = async (lots) => {
+    setIsSending(true);
+    const parts = lots.flatMap(({ invoices: list, batchNumber }) => Array.from({ length: Math.ceil(list.length / MAX_SENT) }, (_, i) => ({
+      invoice_ids: list.slice(i * MAX_SENT, (i + 1) * MAX_SENT).map((inv) => inv.id),
+      ...(batchNumber && { batch_number: i ? `${batchNumber}-${i + 1}` : batchNumber }),
+    })));
+    const answers = [];
+    let failure = null;
+    for (const part of parts) {
       try {
-        await base44.entities.Invoice.update(inv.id, { status: 'SENT', batch_id: batch.id, sent_at: sentAt });
-        sent.push(inv);
+        answers.push(await callSecretariat('send', part));
       } catch (error) {
-        console.error('Facture non classée dans le lot:', inv.id, error);
+        failure = error;
       }
     }
-
-    // Le lot ne reprend que les factures réellement classées.
-    const failed = group.invoices.length - sent.length;
-    const totals = sumBatch(sent);
-    await base44.entities.InvoiceBatch.update(batch.id, {
-      status: sent.length > 0 ? 'SENT' : 'ERROR',
-      invoice_ids: sent.map(i => i.id),
-      invoice_count: sent.length,
-      total_amount: totals.total,
-      insurance_total: totals.insuranceTotal,
-      patient_total: totals.patientTotal,
-      ...(sent.length > 0 ? { sent_at: sentAt } : {}),
-      ...(failed > 0 ? { error_message: `${failed} facture(s) non enregistrée(s), restée(s) en attente` } : {})
-    });
-    return { sent: sent.length, failed };
-  };
-
-  /** Le serveur regroupe par médecin et par mutuelle : chaque attestation part au nom de son médecin. */
-  const sendForDoctors = async () => {
-    setIsSending(true);
-    try {
-      const { sent, batches } = await callSecretariat('send', { invoice_ids: pendingInvoices.slice(0, 200).map((inv) => inv.id) });
-      toast.success(`${sent} attestation(s) marquée(s) comme transmises, ${batches} lot(s)`);
-    } catch (error) {
-      toast.error('Les attestations n\'ont pas pu être mises à jour', { description: plainError(error) });
-    } finally {
-      invalidateBilling(queryClient);
-      setIsSending(false);
-    }
-  };
-
-  const handleConfirmSend = async (enrichedGroups) => {
-    setIsSending(true);
-    let totalSent = 0;
-    let totalFailed = 0;
-    let batchCount = 0;
-
-    try {
-      // Une facture peut avoir été envoyée depuis un autre poste entre-temps.
-      const stillPending = new Set(
-        (await base44.entities.Invoice.filter({ status: 'PENDING' }, '-invoice_date', 1000)).map(i => i.id)
-      );
-
-      for (const group of enrichedGroups) {
-        const toSend = group.invoices.filter(inv => stillPending.has(inv.id));
-        if (toSend.length === 0) continue;
-        try {
-          const result = await sendGroup({ ...group, invoices: toSend, ...sumBatch(toSend) });
-          totalSent += result.sent;
-          totalFailed += result.failed;
-          if (result.sent > 0) batchCount += 1;
-        } catch (error) {
-          console.error('Lot non enregistré:', group.oa_name, error);
-          totalFailed += toSend.length;
-        }
-      }
-
-      if (totalSent > 0) {
-        toast.success(`${totalSent} attestation(s) marquée(s) comme transmises, ${batchCount} lot(s)`);
-      }
-      if (totalFailed > 0) {
-        toast.error(`${totalFailed} facture(s) n'ont pas pu être traitées`, {
-          description: 'Vérifiez l\'onglet des lots avant de relancer l\'envoi.'
-        });
-      }
-      if (totalSent === 0 && totalFailed === 0) {
-        toast.info('Ces factures ont déjà été traitées.');
-      }
-      setShowSendDialog(false);
-    } catch (error) {
-      toast.error('Les attestations n\'ont pas pu être mises à jour', { description: plainError(error) });
-    } finally {
-      invalidateBilling(queryClient);
-      setIsSending(false);
-    }
+    const sent = answers.reduce((sum, answer) => sum + answer.sent, 0);
+    const refused = answers.flatMap((answer) => answer.refused);
+    const unverified = [...new Set(answers.flatMap((answer) => answer.unverified))];
+    setReasons(Object.fromEntries(refused.map(({ id, reason }) => [id, reason])));
+    if (sent > 0) toast.success(`${sent} attestation(s) marquée(s) comme transmises, ${answers.reduce((sum, answer) => sum + answer.batches, 0)} lot(s)`);
+    if (refused.length > 0) toast.error(`${refused.length} attestation(s) à corriger avant l'envoi`, { description: 'La raison est écrite dans la liste. Le médecin les corrige dans Facturation.', duration: 12000 });
+    if (sent > 0 && unverified.length > 0) warnUnverified(unverified);
+    if (failure) toast.error('Les attestations n\'ont pas pu être mises à jour', { description: plainError(failure) });
+    if (!sent && !refused.length && !failure) toast.info('Ces factures ont déjà été traitées.');
+    invalidateBilling(queryClient);
+    setShowSendDialog(false);
+    setIsSending(false);
   };
 
   if (isLoading) {
@@ -207,7 +144,7 @@ export default function PendingInvoicesQueue({ invoices, isLoading }) {
               </div>
               {canSend && (
                 <Button
-                  onClick={() => (isOffice ? sendForDoctors() : setShowSendDialog(true))} disabled={isSending}
+                  onClick={() => (isOffice ? send([{ invoices: pendingInvoices }]) : setShowSendDialog(true))} disabled={isSending}
                   className="bg-blue-600 hover:bg-blue-700 h-12 px-6 text-base gap-2"
                 >
                   <Send className="w-5 h-5" />
@@ -236,7 +173,10 @@ export default function PendingInvoicesQueue({ invoices, isLoading }) {
                 {pendingInvoices.map(inv => (
                   <TableRow key={inv.id}>
                     <TableCell>{inv.invoice_number || inv.id.slice(0, 10)}</TableCell>
-                    <TableCell className="font-semibold">{inv.patient_name || 'Patient'}</TableCell>
+                    <TableCell className="font-semibold">
+                      {inv.patient_name || 'Patient'}
+                      {reasons[inv.id] && <p role="alert" className="mt-1 max-w-md text-sm font-normal text-red-700">{reasons[inv.id]}</p>}
+                    </TableCell>
                     <TableCell>{formatDateSafe(inv.invoice_date)}</TableCell>
                     <TableCell>{inv.oa_name || '-'}</TableCell>
                     <TableCell><Badge variant="outline">{invoiceTypeLabel(inv.type)}</Badge></TableCell>
@@ -258,7 +198,7 @@ export default function PendingInvoicesQueue({ invoices, isLoading }) {
         groups={groups}
         open={showSendDialog}
         onOpenChange={(val) => { if (!isSending) setShowSendDialog(val); }}
-        onConfirm={handleConfirmSend}
+        onConfirm={send}
         isSending={isSending}
       />
     </>
