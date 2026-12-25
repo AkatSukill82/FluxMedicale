@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { test } from 'node:test';
 import { jsPDF } from 'jspdf';
 import { autoTable } from 'jspdf-autotable';
@@ -181,7 +182,8 @@ test('les morceaux d’une page se remettent en lignes, les colonnes restent sé
   assert.deepEqual(made.map(({ text }) => text), ['Titre', 'Hémoglobine\t9,8']);
 });
 
-test('un dossier exporté en PDF par FluxMed se relit, page après page', async () => {
+const dutch = JSON.parse(fs.readFileSync(new URL('../../src/i18n/nl.json', import.meta.url))).phrases;
+for (const [language, say] of [['français', (text) => text], ['néerlandais', (text) => dutch[text] ?? text]]) test(`un dossier exporté en PDF par FluxMed se relit, page après page : ${language}`, async () => {
   const visits = Array.from({ length: 30 }, (_, i) => ({
     id: `c${i}`, date_consultation: `2026-0${1 + (i % 9)}-1${i % 9}T09:30:00.000Z`, statut: 'Completee', motif: `Visite ${i}`, anamnese: 'Se sent bien.\nPas de vertige.', examen_clinique: 'Cœur régulier', diagnostic: 'Hypertension', prescriptions: 'Bisoprolol inchangé', author: 'Tom Janssens',
   }));
@@ -197,7 +199,7 @@ test('un dossier exporté en PDF par FluxMed se relit, page après page', async 
       VitalSigns: [{ measured_at: '2026-10-01T08:00:00.000Z', systolic_bp: 142, diastolic_bp: 84, weight: 84.5 }],
       LabResult: [{ laboratory_name: 'Laboratoire du Parc', order_number: 'D-42', sample_date: '2026-12-02T07:00:00.000Z', results: [{ name: 'HbA1c', value: '7,1', unit: '%', reference_high: 6, flag: 'high' }, { name: 'Créatinine', value: '1,12', unit: 'mg/dL', reference_low: 0.7, reference_high: 1.2 }] }],
     },
-  }, { jsPDF, autoTable });
+  }, { jsPDF, autoTable, say });
   const { lines: made, pages, emptyPages } = await readPdfLines(new Uint8Array(doc.output('arraybuffer')));
   assert.ok(pages > 2);
   assert.equal(emptyPages, 0);

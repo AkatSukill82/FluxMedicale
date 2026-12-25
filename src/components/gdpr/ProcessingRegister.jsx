@@ -61,6 +61,14 @@ const STARTERS = [
     data_subjects: ['Patients'],
   },
   {
+    name: 'Dossiers reçus et transmis',
+    purpose: 'Ajouter au dossier ce qu\'un confrère, un hôpital ou un laboratoire envoie, et remettre une copie du dossier au patient ou au médecin qu\'il choisit',
+    data_categories: ['Dossier patient complet, sauf les factures, les rendez-vous et les documents confidentiels non choisis', 'Laboratoire : nom, numéro INAMI et numéro de la demande', 'Destinataire : nom et numéro INAMI', 'Fichier reçu : lu sur l\'appareil du médecin, gardé dans les documents du patient si c\'est un PDF'],
+    data_subjects: ['Patients', 'Médecins et laboratoires'],
+    recipients: ['Le patient, ou le médecin qu\'il choisit', 'eHealthBox : pas encore reliée, envoi simulé'],
+    retention: 'Fiches ajoutées : avec le dossier. Fichiers exportés : à effacer de l\'ordinateur après leur remise',
+  },
+  {
     name: 'Facturation',
     purpose: 'Facturer les prestations et suivre les paiements',
     data_categories: ['Identité et coordonnées', 'Numéro national', 'Prestations et codes INAMI', 'Montants', "Droit à l'intervention majorée (BIM) et dossier médical global"],

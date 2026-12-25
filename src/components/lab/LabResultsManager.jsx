@@ -24,7 +24,7 @@ const Flag = ({ flag }) => (
 );
 
 /** Une analyse : sa dernière valeur, son allure et, une fois ouverte, sa courbe et toutes ses valeurs. */
-function Analysis({ series, isOpen, onToggle }) {
+function Analysis({ series, reports, isOpen, onToggle }) {
   const { name, unit, latest, points, values } = series;
   const range = describeRange(latest);
   return (
@@ -54,7 +54,7 @@ function Analysis({ series, isOpen, onToggle }) {
             <tbody>
               {[...values].reverse().map((v, index) => (
                 <tr key={`${v.reportId}-${index}`} className="border-t">
-                  <td className="py-1.5">{shortDate(v.date)}</td>
+                  <td className="py-1.5" title={reports.find((report) => report.id === v.reportId)?.laboratory_name}>{shortDate(v.date)}</td>
                   <td className={cn('py-1.5 font-medium', isAbnormal(v) && 'text-red-700')}>{v.value} {v.unit}{isAbnormal(v) && `, ${flagLabel(v.flag).toLowerCase()}`}</td>
                   <td className="py-1.5 text-muted-foreground">{describeRange(v) || 'Non indiquées'}</td>
                 </tr>
@@ -66,6 +66,12 @@ function Analysis({ series, isOpen, onToggle }) {
     </li>
   );
 }
+
+const RECEIVED = { ehealthbox: 'reçu par eHealthBox', fichier: "ajouté d'un fichier", hub: 'reçu par un hub' };
+/** D'où vient un rapport : le laboratoire, son numéro, celui de la demande, et par quel chemin il est arrivé. */
+const originOf = (report) => [
+  report.laboratory_code && `INAMI ${report.laboratory_code}`, report.order_number && `demande ${report.order_number}`, RECEIVED[report.source],
+].filter(Boolean).join(', ');
 
 /** Laboratoire d'un patient : l'évolution de chaque analyse, puis les rapports reçus ou encodés. */
 export default function LabResultsManager({ patientId }) {
@@ -122,7 +128,7 @@ export default function LabResultsManager({ patientId }) {
           </p>
         ) : (
           <ul className="divide-y overflow-hidden rounded-3xl border bg-card">
-            {series.map((s) => <Analysis key={s.key} series={s} isOpen={openKey === s.key} onToggle={() => setOpenKey(openKey === s.key ? null : s.key)} />)}
+            {series.map((s) => <Analysis key={s.key} series={s} reports={reports} isOpen={openKey === s.key} onToggle={() => setOpenKey(openKey === s.key ? null : s.key)} />)}
           </ul>
         )}
       </section>
@@ -138,6 +144,7 @@ export default function LabResultsManager({ patientId }) {
                 <li key={report.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
                   <div className="min-w-0 flex-1 basis-60">
                     <p className="font-medium"><span className="tabular">{shortDate(report.sample_date)}</span>, {report.laboratory_name}</p>
+                    {originOf(report) && <p className="tabular break-words text-sm text-muted-foreground">{originOf(report)}</p>}
                     <p className="break-words text-sm text-muted-foreground">
                       {[
                         `${report.results?.length || 0} analyse${report.results?.length > 1 ? 's' : ''}`,

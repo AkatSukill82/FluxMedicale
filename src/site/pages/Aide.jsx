@@ -17,7 +17,7 @@ const QUESTIONS = [
   ['Puis-je l\'utiliser avec de vrais patients ?', <>Non. FluxMed est une version de démonstration : utilisez des patients inventés. La page <LienPage to="/vos-donnees">Vos données</LienPage> explique ce qui manque encore.</>],
   ['Les ordonnances partent-elles par Recip-e ?', <>Non, aucune. La page <LienPage to="/etat-des-services">État des services</LienPage> donne la situation de chaque liaison.</>],
   ['Puis-je reprendre les patients de mon logiciel actuel ?', <>Oui, à partir d&apos;un export KMEHR (SMF, PMF ou SumEHR), d&apos;un export FHIR ou d&apos;un tableau CSV. Chaque médecin le fait depuis FluxMed, à la page Patients, sous « ⋯ ». Les patients déjà présents sont reconnus et leur fiche n&apos;est pas remplacée. Cette reprise n&apos;a pas encore été essayée avec les exports réels des autres logiciels.</>],
-  ['Puis-je récupérer mes données ?', <>Oui. Chaque dossier s&apos;exporte dans une version lisible et imprimable et dans un fichier de données. L&apos;envoi direct vers un autre logiciel médical n&apos;existe pas encore.</>],
+  ['Puis-je récupérer mes données ?', <>Oui. Chaque dossier s&apos;exporte en PDF et en SMF ou PMF, les formats belges que lisent les autres logiciels médicaux, avec ses pièces jointes. Les fichiers ont été vérifiés avec le schéma officiel de la plateforme eHealth, mais pas encore repris dans un autre logiciel.</>],
   ['Combien coûte FluxMed ?', <>Aucun prix n&apos;est fixé et rien n&apos;est en vente sur ce site.</>],
 ];
 

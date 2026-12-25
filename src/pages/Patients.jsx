@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { ask } from '@/components/ask';
 import {
-  ArrowLeft, CalendarPlus, ChevronDown, ClipboardList, CreditCard, Ellipsis, FileText, Pencil, Pill, Plus, Search, Syringe, UserPlus, FileInput } from 'lucide-react';
+  ArrowLeft, CalendarPlus, ChevronDown, ClipboardList, CreditCard, Ellipsis, FileText, Pencil, Pill, Plus, Search, Syringe, UserPlus, FileInput, FolderInput, FolderOutput } from 'lucide-react';
 import { differenceInYears } from 'date-fns';
 import { useI18n } from '../components/i18n/i18nContext';
 import { createPageUrl } from '@/utils';
@@ -68,6 +68,8 @@ import LabResultsManager from '@/components/lab/LabResultsManager';
 import FollowUpDashboard from '@/components/followup/FollowUpDashboard';
 
 const ImportPanel = lazyPage(() => import('../components/import/ImportPanel'));
+const ReceiveDialog = lazyPage(() => import('../components/dossier/ReceiveDialog'));
+const ExportDialog = lazyPage(() => import('../components/dossier/ExportDialog'));
 
 const LIST_STEP = 100;
 const SEARCH_LIMIT = 1000;
@@ -164,6 +166,8 @@ export default function Patients() {
   const [showDocumentGenerator, setShowDocumentGenerator] = useState(false);
   const [showNewPatientDialog, setShowNewPatientDialog] = useState(false);
   const [showQuestionnaire, setShowQuestionnaire] = useState(false);
+  const [showReceive, setShowReceive] = useState(false);
+  const [showExport, setShowExport] = useState(false);
   const [addAllergy, setAddAllergy] = useState(false);
   const [editIdentity, setEditIdentity] = useState(false);
   const endEditRequest = useCallback(() => setEditIdentity(false), []);
@@ -204,6 +208,7 @@ export default function Patients() {
   const canSeeMedical = permissions.hasPermission(PERMISSIONS.VIEW_MEDICAL_DATA);
   // Un dossier repris est complet : allergies, traitements, consultations.
   const canImport = canCreatePatient && canSeeMedical;
+  const canExportRecord = canSeeMedical && permissions.hasPermission(PERMISSIONS.EXPORT_DATA);
   const isOffice = isSecretariat(currentUser);
   const canSeeInvoices = permissions.hasPermission(PERMISSIONS.VIEW_INVOICES);
 
@@ -381,6 +386,7 @@ export default function Patients() {
                 <Button variant="outline" size="icon" aria-label="Autres actions"><Ellipsis /></Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => setShowReceive(true)}><FolderInput /> Ajouter un dossier reçu</DropdownMenuItem>
                 <DropdownMenuItem asChild><Link to={createPageUrl('Patients?vue=reprise')}><FileInput /> Reprendre les patients d'un autre logiciel</Link></DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -495,6 +501,7 @@ export default function Patients() {
           isOpen={showNewPatientDialog}
           onClose={() => setShowNewPatientDialog(false)}
         />
+        {showReceive && <React.Suspense fallback={null}><ReceiveDialog onClose={() => setShowReceive(false)} /></React.Suspense>}
       </Page>
     );
   }
@@ -667,6 +674,8 @@ export default function Patients() {
                   {canPrepareVisit && <DropdownMenuItem asChild><Link to={createPageUrl(`Agenda?patient=${patient.id}`)}><CalendarPlus /> Rendez-vous</Link></DropdownMenuItem>}
                   {canPrepareVisit && <DropdownMenuItem onSelect={() => setShowQuestionnaire(true)}><ClipboardList /> Questionnaire avant la visite</DropdownMenuItem>}
                   {canBill && !isOffice && <DropdownMenuItem onSelect={() => setShowQuickBilling(true)}><CreditCard /> Attestation sans consultation</DropdownMenuItem>}
+                  {canEditMedical && <DropdownMenuItem onSelect={() => setShowReceive(true)}><FolderInput /> Ajouter un dossier reçu</DropdownMenuItem>}
+                  {canExportRecord && <DropdownMenuItem onSelect={() => setShowExport(true)}><FolderOutput /> Exporter le dossier</DropdownMenuItem>}
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
@@ -740,6 +749,13 @@ export default function Patients() {
           patient={patient}
           onClose={() => setShowSumehrEditor(false)}
         />
+      )}
+
+      {(showReceive || showExport) && (
+        <React.Suspense fallback={null}>
+          {showReceive && <ReceiveDialog patient={patient} onClose={() => setShowReceive(false)} />}
+          {showExport && <ExportDialog patient={patient} onClose={() => setShowExport(false)} />}
+        </React.Suspense>
       )}
 
       {showQuestionnaire && <QuestionnaireDialog patient={{ id: patient.id, name: fullName }} onClose={() => setShowQuestionnaire(false)} />}

@@ -40,11 +40,11 @@ export function resetJob() {
 }
 
 /** Tous les patients visibles, avec seulement ce qui sert à les reconnaître. */
-async function loadPatients(signal) {
+export async function loadPatients(signal) {
   const patients = new Map(); // un dossier créé pendant la lecture peut décaler les pages
   for (let skip = 0; ; skip += PAGE) {
     const page = await base44.entities.Patient.list('created_date', PAGE, skip, FIELDS);
-    signal.throwIfAborted();
+    signal?.throwIfAborted();
     page.forEach((patient) => patients.set(patient.id, patient));
     if (page.length < PAGE) return [...patients.values()];
   }

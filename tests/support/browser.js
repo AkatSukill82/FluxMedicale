@@ -27,13 +27,21 @@ async function launch() {
  * Démarre le faux Base44 et un navigateur pour un fichier d'essais.
  *
  * @param {import('node:test').TestContext} t
- * @param {{ changes?: object, faults?: object, hasOutage?: boolean }} [options]  `hasOutage` : services eHealth en panne
+ * @param {{ changes?: object, faults?: object, hasOutage?: boolean, files?: Record<string, Uint8Array> }} [options]
+ *   `hasOutage` : services eHealth en panne ; `files` : contenu des fichiers privés, par identifiant
  * @returns {Promise<{ server: object, open: (person: string | null, path: string, options?: object) => Promise<import('playwright-core').Page>, problems: string[] }>}
  *   `problems` reçoit les erreurs JavaScript, les refus d'accès et les écritures non conformes
  */
-export async function startApp(t, { changes = {}, faults, hasOutage = false } = {}) {
+export async function startApp(t, { changes = {}, faults, hasOutage = false, files = {} } = {}) {
   if (!fs.existsSync(`${DIST}index.html`)) throw new Error('Application non compilée : lancez « npm run test:e2e ».');
-  globalThis.fetch = onlyOfficialSite(officialSite(hasOutage));
+  const official = onlyOfficialSite(officialSite(hasOutage));
+  // Le stockage de Base44, tel que l'atteint une fonction serveur : voir tests/support/functions.js.
+  const STORAGE = 'https://stockage.test/';
+  globalThis.fetch = async (url) => {
+    if (!String(url).startsWith(STORAGE)) return official(url);
+    const content = files[decodeURIComponent(String(url).slice(STORAGE.length))];
+    return content ? new Response(content) : new Response('', { status: 404 });
+  };
   const problems = [];
   const server = await startServer({ dist: DIST, data: { ...data, ...changes }, faults });
   const browser = await launch();

@@ -29,6 +29,9 @@ export const CONTENTS = [
       { id: 'mesures', text: 'Courbe de chaque mesure, deux mesures comparées, avant et après une date, bilan en PDF' },
       { id: 'choix', text: 'Choix du patient : réseaux de santé, e-mail et sa langue, partage dans le cabinet' },
       { id: 'reprise', text: "Reprise des patients d'un autre logiciel (KMEHR, FHIR, CSV, ZIP), par chaque médecin" },
+      { id: 'recu', text: 'Dossier reçu ajouté à un patient : SMF, PMF, FHIR, ou PDF relu ligne par ligne avec vous' },
+      { id: 'export', text: 'Export du dossier en PDF et en SMF ou PMF, pour un confrère ou un autre logiciel' },
+      { id: 'export-ehealthbox', text: 'Envoi et réception de ces dossiers par eHealthBox', service: 'ehealthBox' },
     ],
   },
   {
@@ -58,6 +61,7 @@ export const CONTENTS = [
     id: 'labo', title: 'Laboratoire',
     items: [
       { id: 'encoder', text: "Bilans encodés à la main, avec l'unité et les normes" },
+      { id: 'recus', text: 'Résultats reçus en XML (KMEHR ou FHIR) ou en PDF, avec le nom et le numéro INAMI du laboratoire' },
       { id: 'courbes', text: 'Courbes, et valeurs hors normes dans le résumé' },
     ],
   },

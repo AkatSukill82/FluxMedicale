@@ -27,21 +27,21 @@ const TITLES = new Map([
   ...words('allergie', 'allergies|allergie|allergies et intolerances|intolerances|allergies notees|allergies connues|allergieen|allergieen en intoleranties|overgevoeligheden|intoleranties'),
   ...words('chronique', 'problemes actifs|problemes|liste des problemes|problemes en cours|maladies chroniques|affections chroniques|elements de soins actifs|elements de sante actifs|problemenlijst|actieve problemen|chronische aandoeningen|actieve zorgelementen|huidige problemen'),
   ...words('antecedent', 'antecedents|antecedents medicaux|antecedents personnels|antecedents notes|atcd|antecedents et problemes|elements de soins|elements de sante|problemes passifs|problemes inactifs|voorgeschiedenis|medische voorgeschiedenis|persoonlijke voorgeschiedenis|antecedenten|persoonlijke antecedenten|zorgelementen|inactieve problemen'),
-  ...words('operation', 'antecedents chirurgicaux|chirurgie|operations|interventions|interventions chirurgicales|heelkundige voorgeschiedenis|heelkundige antecedenten|operaties|ingrepen|heelkunde'),
+  ...words('operation', 'antecedents chirurgicaux|chirurgie|operations|interventions|interventions chirurgicales|heelkundige voorgeschiedenis|chirurgische voorgeschiedenis|heelkundige antecedenten|operaties|ingrepen|heelkunde'),
   ...words('famille', 'antecedents familiaux|histoire familiale|familiale voorgeschiedenis|familiale antecedenten|familiaal'),
-  ...words('traitement', 'traitement en cours|traitements en cours|traitement|traitements|traitement actuel|traitement chronique|traitement habituel|medication|medicaments|medicaments en cours|medication en cours|medication actuelle|medication chronique|schema de medication|medicatie|huidige medicatie|chronische medicatie|actieve medicatie|medicatieschema|thuismedicatie'),
-  ...words('arrete', 'anciens traitements|traitements arretes|traitements termines|medicaments arretes|medication passee|vroegere medicatie|gestopte medicatie|inactieve medicatie'),
-  ...words('vaccin', 'vaccins|vaccinations|vaccination|statut vaccinal|vaccinaties|vaccinatie|vaccinatiestatus|inentingen'),
+  ...words('traitement', 'traitement en cours|lopende behandeling|behandeling|huidige behandeling|traitements en cours|traitement|traitements|traitement actuel|traitement chronique|traitement habituel|medication|medicaments|medicaments en cours|medication en cours|medication actuelle|medication chronique|schema de medication|medicatie|huidige medicatie|chronische medicatie|actieve medicatie|medicatieschema|thuismedicatie'),
+  ...words('arrete', 'anciens traitements|vroegere behandelingen|traitements arretes|traitements termines|medicaments arretes|medication passee|vroegere medicatie|gestopte medicatie|inactieve medicatie'),
+  ...words('vaccin', 'vaccins|vaccinations|vaccination|statut vaccinal|vaccinaties|vaccins|vaccinatie|vaccinatiestatus|inentingen'),
   ...words('labo', 'laboratoire|resultats de laboratoire|resultat de laboratoire|labo|biologie|biologie clinique|analyses|analyses de laboratoire|prise de sang|prises de sang|resultats biologiques|laboresultaten|laboratoriumresultaten|laboratorium|bloedonderzoek|bloedresultaten|klinische biologie'),
-  ...words('mesure', 'parametres|parametres mesures|mesures|signes vitaux|biometrie|constantes|metingen|vitale parameters|biometrische gegevens|parameters'),
+  ...words('mesure', 'parametres|parametres mesures|mesures|signes vitaux|biometrie|constantes|metingen|gemeten parameters|vitale parameters|biometrische gegevens|parameters'),
   ...words('visite', 'consultations|consultation|contacts|contact|visites|historique|historique des consultations|consultations precedentes|journal|evolution|raadplegingen|consultaties|contacten|verslagen van contacten|geschiedenis|medisch journaal'),
-  ...words('texte', 'documents|documents recus|documents rediges|courriers|courrier|correspondance|lettres|rapports|rapports medicaux|imagerie|radiologie|ordonnances|ordonnances electroniques|prescriptions|remarques|commentaires|notes|notes importantes|habitudes|habitudes de vie|mode de vie|volontes de soins|famille et proches|certificats d incapacite|certificats|depistages|plans de traitement|croissance|documenten|brieven|briefwisseling|verslagen|voorschriften|opmerkingen|gewoonten|levensstijl|beeldvorming|attesten'),
+  ...words('texte', 'documents|documents recus|documents rediges|courriers|courrier|correspondance|lettres|rapports|rapports medicaux|imagerie|radiologie|ordonnances|ordonnances electroniques|prescriptions|remarques|commentaires|notes|notes importantes|habitudes|habitudes de vie|mode de vie|volontes de soins|famille et proches|certificats d incapacite|certificats|depistages|plans de traitement|croissance|documenten|rapporten|zorgwensen|brieven|briefwisseling|verslagen|voorschriften|opmerkingen|gewoonten|levensstijl|beeldvorming|attesten'),
 ]);
 
 /** Partie d'une consultation, d'après le mot au début de la ligne. */
 const PARTS = new Map([
   ...words('motif', 'motif|motifs|motif de consultation|raison|plainte|plaintes|reden|reden van contact|klacht|klachten|aanleiding'),
-  ...words('anamnese', 'anamnese|s|subjectif|subjectief|histoire|histoire de la maladie|medecin'),
+  ...words('anamnese', 'anamnese|s|subjectif|subjectief|histoire|histoire de la maladie|medecin|arts'),
   ...words('examen_clinique', 'examen|examen clinique|examen physique|o|objectif|objectief|onderzoek|klinisch onderzoek|parametres|tension'),
   ...words('diagnostic', 'diagnostic|diagnostics|conclusion|evaluation|a|e|appreciation|avis|diagnose|besluit|conclusie|evaluatie|beoordeling'),
   ...words('prescriptions', 'traitement|traitements|plan|p|conduite a tenir|prescription|prescriptions|therapie|behandeling|beleid|voorschrift|medicatie'),
@@ -50,7 +50,7 @@ const PARTS = new Map([
 /** Titres des colonnes d'un tableau. */
 const COLUMNS = new Map([
   ...words('date', 'date|datum|le|jour|date de prelevement|afnamedatum'),
-  ...words('name', 'analyse|analyses|test|examen|parametre|parameter|medicament|medicaments|produit|nom|vaccin|allergene|allergie|probleme|diagnostic|antecedent|intitule|libelle|description|element de soins|bepaling|onderzoek|geneesmiddel|naam|omschrijving|allergeen|probleem|diagnose|titre|titel'),
+  ...words('name', 'analyse|analyses|test|examen|parametre|parameter|medicament|medicaments|produit|nom|vaccin|allergene|allergie|probleme|diagnostic|antecedent|intitule|libelle|description|element de soins|bepaling|onderzoek|geneesmiddel|aandoening|naam|omschrijving|beschrijving|allergeen|probleem|diagnose|titre|titel'),
   ...words('value', 'resultat|resultats|valeur|resultaat|resultaten|waarde'),
   ...words('unit', 'unite|unites|eenheid|eenheden'),
   ...words('range', 'normes|norme|valeurs de reference|valeur de reference|valeurs normales|intervalle de reference|reference|references|ref|referentie|referentiewaarden|referentiewaarde|normaalwaarden|normaal|normen'),
@@ -301,18 +301,26 @@ export function classify(lines, today) {
       const field = FIELD.exec(text);
       const next = field && PARTS.get(plain(field[1]));
       if (next) part = next;
-      const said = next && plain(field[1]) !== 'tension' && plain(field[1]) !== 'medecin' ? field[2] : text;
+      const said = next && !['tension', 'medecin', 'arts'].includes(plain(field[1])) ? field[2] : text;
       if (said.trim()) (visit.parts[part] ??= []).push(said.replace(/\t/g, '  '));
       visit.text += `\n${text}`;
       return;
     }
     // Une date seule au-dessus d'un groupe vaut pour les lignes qui suivent.
     const date = findDate(text, today);
-    if (date?.iso && ['labo', 'mesure', 'vaccin'].includes(kind) && !columns && withoutDate(text, date).length < 45 && !readAnalysis(text) && !(kind === 'vaccin' && withoutDate(text, date).length > 2)
+    // Un rapport de laboratoire a déjà donné la sienne dans son en-tête, et une date de naissance n'est jamais celle d'un résultat.
+    const isHeading = !(isLab && header.date) && !/\b(?:n[ée]e?|naissance|geboren|geboortedatum)\b/i.test(text);
+    if (date?.iso && isHeading && ['labo', 'mesure', 'vaccin'].includes(kind) && !columns && withoutDate(text, date).length < 45 && !readAnalysis(text) && !(kind === 'vaccin' && withoutDate(text, date).length > 2)
       && !(kind === 'mesure' && readMeasures(text).length)) {
       when = date.iso;
       const name = withoutDate(text, date).replace(/^[\s,:-]+/, '');
-      if (kind === 'labo') lab = { ...lab, date: when, ...(LAB_WORDS.test(name) && { laboratory: name }) };
+      if (kind === 'labo') {
+        // « Laboratoire du Parc, INAMI 81234567, demande D-42 »
+        const place = name.split(',').find((part) => LAB_WORDS.test(part))?.trim();
+        const code = (/\bINAMI\s+([\d. -]{8,14})/i.exec(name)?.[1] || LAB_NUMBER.exec(name)?.[1] || '').replace(/\D/g, '');
+        const order = /\b(?:demande|aanvraag)\s*:?\s*([\w./-]{2,30})/i.exec(name)?.[1];
+        lab = { ...(isLab && header), date: when, ...(place && { laboratory: place }), ...(code && { code }), ...(order && { order }) };
+      }
       return;
     }
     if (kind === 'labo') {

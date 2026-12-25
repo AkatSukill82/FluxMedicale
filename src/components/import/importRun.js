@@ -175,9 +175,11 @@ const toFile = ({ name, mime, base64, text }) => {
  * @returns bilan : `created`, `completed` et `finished` sont des listes de clés de patients,
  *          `started` donne le dossier de chaque patient commencé
  * @param user  compte du médecin : il devient l'auteur des consultations reprises
+ * @param patients  patients déjà lus et relus par le médecin, à la place des `sources`
+ * @param origin    d'où vient le fichier : { source, source_message_id } pour les résultats de laboratoire
  */
 export async function runImport({
-  sources, plan, api, user, sessionId = '', signal, onProgress, today, wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }),
+  sources, patients = null, origin = null, plan, api, user, sessionId = '', signal, onProgress, today, wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }),
 }) {
   const { entities } = api;
   const retry = createRetry(wait);
@@ -286,7 +288,7 @@ export async function runImport({
     const contacts = await simple('Consultation', patient.consultations, 'consultations', { medecin_email: user.email, statut: 'Completee' });
     const consultationIds = new Map([...(contacts.known || []), ...contacts.written].map((r) => [r.import_ref, r.id]));
     await simple('VitalSigns', patient.vitals.map(({ consultation, ...vitals }) => ({ ...vitals, consultation_id: consultationIds.get(`${patient.ref}.${consultation}`) })), 'vitals');
-    await simple('LabResult', patient.labs, 'labs');
+    await simple('LabResult', patient.labs, 'labs', origin && { ...origin, received_date: new Date().toISOString() });
 
     if (documents.length) {
       const known = await read('PatientDocument');
@@ -300,7 +302,7 @@ export async function runImport({
             let content;
             try { content = toFile(file); } catch { throw new Error('la pièce jointe est abîmée dans le fichier'); }
             const uri = await retry(() => api.upload(content));
-            records.push({ ...record, file_name: file.name, file_uri: uri, file_type: content.type, file_size: content.size, medecin_email: user.email, source: record.document_type === 'resultat_labo' ? 'labo' : 'autre' });
+            records.push({ ...record, file_name: file.name, file_uri: uri, file_type: content.type, file_size: content.size, medecin_email: user.email, source: origin?.source === 'ehealthbox' ? 'ehealthbox' : record.document_type === 'resultat_labo' ? 'labo' : 'autre' });
           } catch (error) {
             const status = error?.status ?? error?.response?.status;
             if (status === 401 || status === 403) throw error;
@@ -353,7 +355,7 @@ export async function runImport({
   const seen = new Set();
   const publish = () => onProgress?.({ ...result });
   try {
-    for await (const patient of readPatients(sources, report, { today })) {
+    for await (const patient of patients || readPatients(sources, report, { today })) {
       const decision = plan.get(patient.ref);
       if (decision && !result.fatal) {
         while (slots.size >= WORKERS) await Promise.race(slots);

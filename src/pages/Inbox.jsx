@@ -21,7 +21,9 @@ import { format, isValid } from 'date-fns';
 import { dateLocale } from '@/i18n/dateLocale';
 import { toast } from 'sonner';
 
+import { lazyPage } from '@/lib/lazyPage';
 import MessageViewer from '../components/inbox/MessageViewer';
+import { isReadable, loadAttachments } from '../components/inbox/attachments';
 import PatientAssignment from '../components/inbox/PatientAssignment';
 import { recordAudit } from '@/lib/auditLog';
 import { handleError } from '@/components/utils/ErrorHandler';
@@ -31,6 +33,8 @@ import { estMessageSortant } from '@/components/ehealth/ehealthBoxUtils';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import ChatInternePanel from '@/components/chat/ChatInternePanel';
 import InternalMessaging from '@/components/messaging/InternalMessaging';
+
+const ReceiveDialog = lazyPage(() => import('../components/dossier/ReceiveDialog'));
 
 const PRIORITES = { URGENT: 'Urgent', HIGH: 'Important', NORMAL: 'Normal', LOW: 'Faible' };
 
@@ -54,6 +58,7 @@ export default function InboxPage() {
   // Dérivé de la liste : le visualiseur suit ainsi l'assignation et les changements de statut.
   const selectedMessage = messages.find(m => m.id === selectedId) || null;
   const [showAssignment, setShowAssignment] = useState(false);
+  const [received, setReceived] = useState(null); // message dont les pièces vont dans un dossier
   const [filters, setFilters] = useState({
     status: 'all',
     type: 'all',
@@ -378,6 +383,7 @@ export default function InboxPage() {
               patients={patients}
               onAssignToPatient={canEdit ? () => setShowAssignment(true) : undefined}
               onArchive={canEdit ? () => handleArchive(selectedMessage) : undefined}
+              onReceive={canEdit && !estMessageSortant(selectedMessage) && selectedMessage.attachments?.some(isReadable) ? () => setReceived(selectedMessage) : undefined}
             />
           ) : (
             <Card className="h-full flex items-center justify-center">
@@ -394,6 +400,19 @@ export default function InboxPage() {
           )}
         </div>
       </div>
+
+      {received && (
+        <React.Suspense fallback={null}>
+          <ReceiveDialog
+            patient={patients.find((p) => p.id === received.assigned_to_patient_id)}
+            load={() => loadAttachments(received)}
+            origin={{ source: 'ehealthbox', source_message_id: received.message_id }}
+            sender={received.message_type === 'LAB_RESULT' ? received.sender_name : ''}
+            onAdded={(patientId) => { if (patientId !== received.assigned_to_patient_id) handleAssignToPatient(received, patientId); }}
+            onClose={() => setReceived(null)}
+          />
+        </React.Suspense>
+      )}
 
       {/* Dialog d'assignation */}
       {showAssignment && selectedMessage && (

@@ -10,7 +10,8 @@ import {
   FileText,
   Image as ImageIcon,
   UserCheck,
-  Archive
+  Archive,
+  FolderInput
 } from 'lucide-react';
 import { format, isValid } from 'date-fns';
 import { atTime, dateLocale } from '@/i18n/dateLocale';
@@ -34,7 +35,7 @@ const formatReception = (valeur) => {
   return isValid(date) ? format(date, atTime('dd MMMM yyyy'), { locale: dateLocale }) : 'Date inconnue';
 };
 
-export default function MessageViewer({ message, patients, onAssignToPatient, onArchive }) {
+export default function MessageViewer({ message, patients, onAssignToPatient, onArchive, onReceive }) {
   const sortant = estMessageSortant(message);
   // Un message en texte brut garde ses retours à la ligne ; un message HTML gère les siens.
   const texteBrut = !/<[a-z][^>]*>/i.test(message.content || '');
@@ -125,10 +126,13 @@ export default function MessageViewer({ message, patients, onAssignToPatient, on
           {/* Pièces jointes */}
           {message.attachments && message.attachments.length > 0 && (
             <div className="mt-6">
-              <h4 className="font-semibold text-slate-900 mb-3 flex items-center gap-2">
-                <Paperclip className="w-4 h-4" />
-                Pièces jointes ({message.attachments.length})
-              </h4>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+                <h4 className="font-semibold text-slate-900 flex items-center gap-2">
+                  <Paperclip className="w-4 h-4" />
+                  Pièces jointes ({message.attachments.length})
+                </h4>
+                {onReceive && <Button onClick={onReceive}><FolderInput /> Ajouter au dossier</Button>}
+              </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {message.attachments.map((attachment, index) => (
                   <div key={index} className="flex items-center justify-between gap-3 p-3 border border-slate-200 rounded-lg">

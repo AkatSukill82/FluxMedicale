@@ -84,7 +84,7 @@ test('même résultat quel que soit le découpage du flux, CDATA et commentaires
 
 test("ce qui n'est pas un export est expliqué", async () => {
   assert.match((await problem('<html><body>Bonjour</body></html>')).message, /pas au format KMEHR/);
-  assert.match((await problem('%PDF-1.4 truc', 'a.pdf')).message, /n'est pas reconnu/);
+  assert.match((await problem('%PDF-1.4 truc', 'a.pdf')).message, /patient par patient/);
   assert.match((await problem('', 'vide.xml')).message, /vide/);
   assert.match((await problem(message(''))).message, /aucun dossier/);
   assert.match((await problem(message('<Base64EncryptedData>AAAA</Base64EncryptedData>'))).message, /chiffré/);

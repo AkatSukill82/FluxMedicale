@@ -67,7 +67,8 @@
         "fhir",
         "manual",
         "ehealthbox",
-        "hub"
+        "hub",
+        "fichier"
       ],
       "default": "manual"
     },

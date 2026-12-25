@@ -161,6 +161,7 @@ export async function* readPatients(sources, report, { signal, onProgress, limit
       }
       const { encoding, warning, start } = source.about;
       const kind = kindOf(start);
+      if (start.startsWith('%PDF') && sources.length === 1) throw new ImportError('Un PDF se relit patient par patient. Dans « Patients », choisissez « Ajouter un dossier reçu ».', 'pdf');
       if (kind === 'zip' || kind === 'unknown') {
         const reason = kind === 'zip' ? "archive dans l'archive : décompressez-la d'abord" : 'format non reconnu';
         if (sources.length === 1) throw new ImportError("Ce fichier n'est pas reconnu. Choisissez un export KMEHR ou FHIR, une liste CSV, ou un ZIP qui en contient.", 'format');
