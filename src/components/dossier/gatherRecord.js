@@ -1,7 +1,7 @@
 import { base44 } from '@/api/base44Client';
 import { getPatientDisplayName } from '@/components/agenda/agendaUtils';
 import { collectPatientData, SECTIONS } from '@/components/gdpr/patientExport';
-import { getDrugName, isPrescriptionCurrent, mergeAllergies, normalizeText } from '@/components/prescriptions/drugSafety';
+import { getDrugName, isPrescriptionCurrent, mergeAllergies, normalizeText, toDrugList } from '@/components/prescriptions/drugSafety';
 import { nissValidator } from '@/components/eid/nissValidator';
 import { sanitizeRichText } from '@/lib/sanitizeHtml';
 import { tr } from '@/i18n/translate';
@@ -23,14 +23,20 @@ const toText = (html) => {
   return (new DOMParser().parseFromString(broken, 'text/html').body.textContent || '').replace(/\n{3,}/g, '\n\n').trim();
 };
 
+/** « Metformine 850 mg, 1 matin et soir » : le nom avec son dosage, puis la posologie. */
+const splitTreatment = (written) => {
+  const [, name, frequency] = /^(.*?\d[\d.,/]*\s?(?:mg|g|µg|mcg|ml|ui|%)(?![a-z]))[\s,:]*(.*)$/i.exec(written) || [null, written, ''];
+  return { name: name.trim(), frequency: frequency.trim() };
+};
+
 /** Traitement de la fiche, puis ce que disent les ordonnances encore en cours. */
 function treatments(patient, prescriptions) {
   let listed = [];
   try {
     const stored = JSON.parse(patient.medicaments_actuels || '[]');
-    if (Array.isArray(stored)) listed = stored.map((m) => (typeof m === 'string' ? { name: m } : m)).filter((m) => m?.name);
+    if (Array.isArray(stored)) listed = stored.map((m) => (typeof m === 'string' ? splitTreatment(m) : m)).filter((m) => m?.name);
   } catch {
-    listed = patient.medicaments_actuels.split(/\n|;/).map((name) => ({ name: name.trim() })).filter(({ name }) => name);
+    listed = toDrugList(patient.medicaments_actuels).map(splitTreatment);
   }
   const names = new Set(listed.map(({ name }) => normalizeText(name)));
   const prescribed = prescriptions.filter((p) => !p.deleted_at && p.statut !== 'brouillon' && isPrescriptionCurrent(p)).flatMap((p) => (p.medicaments || []).map((m, i) => ({

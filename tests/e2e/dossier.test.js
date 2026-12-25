@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { test } from 'node:test';
 import { jsPDF } from 'jspdf';
 import { parseImport } from '../../src/components/import/parse/index.js';
+import { readPdfLines } from '../../src/components/import/parse/pdfText.js';
 import { eventually, startApp } from '../support/browser.js';
 import data from './data.js';
 import { file, item, message, nissOf, patientFolder, text, transaction } from '../unit/importFixtures.js';
@@ -39,6 +40,8 @@ test('exporter un dossier : le PDF et le SMF s’enregistrent, avec une trace', 
   const { patients: [read], problems: errors } = await parseImport([new File([xml], 'a.xml')]);
   assert.deepEqual([errors, read.identity.family, read.identity.birthDate], [[], 'Delvaux', marc.birthDate]);
   assert.deepEqual(read.medications.map((m) => m.name), ['Bisoprolol 2,5 mg']);
+  const printed = await readPdfLines(new Uint8Array(fs.readFileSync(await downloads.find((download) => download.suggestedFilename().endsWith('.pdf')).path())));
+  assert.ok(printed.lines.some(({ text }) => text === 'Dossier de Marc Delvaux') && !printed.lines.some(({ text }) => /undefined|null|false|NaN/.test(text)), 'un PDF lisible, sans mot de programme');
   assert.ok(read.documents.some((d) => d.file.mime === 'application/pdf' && Buffer.from(d.file.base64, 'base64').subarray(0, 5).toString() === '%PDF-'), 'la lettre est jointe');
   assert.ok(!JSON.stringify(read).includes('Brouillon de Claire'));
   await page.getByText('1 consultation non terminée').waitFor();

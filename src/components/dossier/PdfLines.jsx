@@ -22,13 +22,12 @@ const joined = (...parts) => parts.filter(Boolean).join(', ');
 /** Ce qui sera écrit dans le dossier pour cette ligne : c'est cela que le médecin relit, pas la ligne brute. */
 function describe(entry, today) {
   const made = toPatient({ identity: { numbers: [], family: '', given: '', full: '', birthDate: null, gender: 'unknown' }, entries: [entry] }, { today });
-  const [allergy] = made.allergies;
   const [history] = made.history;
   const [drug] = made.medications;
   const [vaccine] = made.vaccinations;
   const [visit] = made.consultations;
   const result = made.labs[0]?.results[0];
-  if (made.allergies.length) return { title: made.allergies.map(({ title }) => title).join(', '), more: allergy.notes.split('\n').slice(0, -1).join(', ') };
+  if (made.allergies.length) return { title: made.allergies.map(({ title, notes }) => { const reaction = /^Réaction : (.+)$/m.exec(notes)?.[1]; return reaction ? `${title} (${reaction})` : title; }).join(', '), more: '' };
   if (history) return { title: history.title, more: joined(frenchDay(history.date_onset), history.icd10_code, history.notes.split('\n').slice(0, -1).join(', ')) };
   if (drug) return { title: drug.name, more: joined(drug.frequency || 'posologie non lue', drug.startDate && `depuis le ${frenchDay(drug.startDate)}`, drug.archived && 'arrêté') };
   if (vaccine) return { title: vaccine.vaccine_name, more: joined(frenchDay(vaccine.vaccination_date), vaccine.lot_number && `lot ${vaccine.lot_number}`) };

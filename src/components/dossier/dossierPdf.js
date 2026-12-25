@@ -19,7 +19,8 @@ export const westernText = (value) => String(value ?? '').replace(/[^\n\x20-\x7E
 const day = (value) => (/^\d{4}-\d\d-\d\d$/.test(value || '') ? value.split('-').reverse().join('/') : value && !Number.isNaN(Date.parse(value)) ? new Date(value).toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '');
 const clock = (value) => new Date(value).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' });
 const recent = (field) => (a, b) => String(b[field] || '').localeCompare(String(a[field] || ''));
-const joined = (...parts) => parts.flat().filter((part) => part !== undefined && part !== null && part !== '').join(', ');
+const joined = (...parts) => parts.flat().filter((part) => part || part === 0).join(', ');
+const comma = (number) => String(number).replace('.', ',');
 const kept = (list) => (list || []).filter((record) => !record.deleted_at);
 
 /**
@@ -122,7 +123,7 @@ export function dossierPdf({ patient, name, niss, records, medications, notes, a
     if (r.results?.length) {
       autoTable(doc, {
         startY: y, margin: { left: MARGIN, right: MARGIN, bottom: 20 }, theme: 'plain', head: [['Analyse', 'Résultat', 'Unité', 'Normes', 'Remarque'].map((label) => say(label))],
-        body: r.results.map((a) => [a.name || a.code, a.value ?? a.numeric_value ?? '', a.unit, a.reference_range || (a.reference_low != null && a.reference_high != null ? `${a.reference_low} - ${a.reference_high}` : a.reference_high != null ? `< ${a.reference_high}` : a.reference_low != null ? `> ${a.reference_low}` : ''), joined(a.flag && a.flag !== 'normal' && say('hors normes'), a.comment)].map(westernText)),
+        body: r.results.map((a) => [a.name || a.code, a.value ?? comma(a.numeric_value ?? ''), a.unit, a.reference_range || (a.reference_low != null && a.reference_high != null ? `${comma(a.reference_low)} - ${comma(a.reference_high)}` : a.reference_high != null ? `< ${comma(a.reference_high)}` : a.reference_low != null ? `> ${comma(a.reference_low)}` : ''), joined(a.flag && a.flag !== 'normal' && say('hors normes'), a.comment)].map(westernText)),
         styles: { font: 'helvetica', fontSize: 9, textColor: INK, cellPadding: { top: 1, bottom: 1, left: 0, right: 4 } }, headStyles: { fontStyle: 'normal', textColor: GREY },
       });
       y = doc.lastAutoTable.finalY + 2;
