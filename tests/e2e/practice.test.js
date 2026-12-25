@@ -47,10 +47,50 @@ test('l’administratrice ajoute un médecin au cabinet', async (t) => {
   assert.ok(await save.isDisabled(), 'les patients doivent d’abord être informés');
   await page.getByRole('checkbox', { name: /Les patients savent/ }).click();
   await save.click();
+  // Lena a déjà une patiente : ses dossiers ne sont partagés qu'avec son accord.
+  await eventually(() => server.tables.CabinetEntry.length === 1, 'Lena est invitée');
+  assert.equal(server.tables.Patient.find((p) => p.id === 'ines').cabinet_id, 'lena');
+  const lena = await open('lena', 'ProfilMedecin?onglet=cabinet', { size: 'phone' });
+  await lena.getByText('Rejoindre le cabinet Cabinet du Chêne').waitFor();
+  await lena.getByRole('button', { name: 'Accepter' }).click();
   await eventually(() => server.tables.User.find((u) => u.id === 'lena').cabinet_membre === 'oui', 'Lena fait partie du cabinet');
   await eventually(() => server.tables.Patient.find((p) => p.id === 'ines').cabinet_id === 'oak', 'ses patients sont partagés');
   assert.equal(server.tables.Patient.find((p) => p.id === 'jeanne').cabinet_id, '', 'un refus reste un refus');
 });
+
+for (const [size, choice] of [['tablet', 'Accepter'], ['phone', 'Refuser']]) {
+  test(`l’administrateur s’ajoute au cabinet : un médecin répond « ${choice} » (${size})`, async (t) => {
+    const boss = { id: 'boss', email: 'boss@example.be', full_name: 'Rita Peeters', role: 'admin' };
+    const { open, server, problems, serverProblems } = await startApp(t, { changes: { User: [...data.User, boss] } });
+    const admin = await open('boss', 'Utilisateurs', { size: 'tablet' });
+    await admin.getByRole('tab', { name: /Cabinets/ }).click();
+    const people = admin.getByRole('button', { name: /personnes y travaillent/ });
+    await people.click();
+    await admin.getByRole('checkbox', { name: /Rita Peeters/ }).click();
+    await admin.getByRole('checkbox', { name: /Les patients savent/ }).click();
+    await admin.getByRole('dialog').getByRole('button', { name: /Enregistrer/ }).click();
+    await admin.getByText(/Une arrivée attend l'accord d'un médecin/).waitFor();
+    await admin.getByRole('dialog').waitFor({ state: 'hidden' });
+    await people.click();
+    await admin.getByRole('dialog').getByText('En attente').waitFor();
+
+    const doctor = await open('tom', 'ProfilMedecin?onglet=cabinet', { size });
+    await doctor.getByText('Rita Peeters, Administrateur').waitFor();
+    await doctor.getByText(/Lira tous les dossiers partagés du cabinet, ses factures/).waitFor();
+    const isMember = () => server.tables.User.find((u) => u.id === 'boss').cabinet_membre === 'oui';
+    assert.equal(isMember(), false);
+    await doctor.getByRole('button', { name: choice }).click();
+    await doctor.getByText('Attend votre accord').waitFor({ state: 'hidden' });
+    assert.equal(isMember(), choice === 'Accepter');
+    const list = await open('boss', 'Patients', { size });
+    if (choice === 'Accepter') await list.getByText('Vandamme').first().waitFor();
+    else {
+      await list.waitForLoadState('networkidle');
+      assert.equal(await list.getByText('Vandamme').count(), 0);
+    }
+    assert.deepEqual([...problems, ...serverProblems()], []);
+  });
+}
 
 test('l’administrateur d’un autre cabinet ne voit aucun patient, et sait pourquoi', async (t) => {
   const boss = { id: 'boss', email: 'boss@example.be', full_name: 'Rita Peeters', role: 'admin', numero_inami: '10000000009', specialite: 'Médecine Générale' };

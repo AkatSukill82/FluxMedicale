@@ -10,11 +10,11 @@
         "user"
       ],
       "default": "user",
-      "description": "R\u00f4le: admin (acc\u00e8s complet), editor (acc\u00e8s clinique + \u00e9dition), user (lecture seule)",
+      "description": "R\u00f4le: admin (acc\u00e8s complet), editor (acc\u00e8s clinique + \u00e9dition), user (lecture seule). Ecrit par la fonction cabinet : plus de droits pour un membre demande l'accord d'un de ses confr\u00e8res",
       "rls": {
         "update": {
           "user_condition": {
-            "role": "admin"
+            "role": "systeme"
           }
         }
       }

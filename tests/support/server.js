@@ -33,6 +33,18 @@ export async function call(name, body, headers) {
   return { status: response.status, data: await response.json() };
 }
 
+/** Chacun accepte dans ses réglages ce qui attend son accord : un médecin du cabinet, puis la personne elle-même. */
+export async function agreeToAll({ tables, signIn }) {
+  for (const { id, cabinet_id, user_id, attend } of [...tables.CabinetEntry]) {
+    for (const side of [...attend]) {
+      const doctor = tables.User.find((u) => u.cabinet_id === cabinet_id && u.cabinet_membre === 'oui' && u.role !== 'user' && u.id !== user_id);
+      signIn(side === 'personne' ? { id: user_id } : doctor);
+      const { status, data } = await call('cabinet', { action: 'answer_entry', entry_id: id, accept: true });
+      assert.equal(status, 200, JSON.stringify(data));
+    }
+  }
+}
+
 /** Remplace le réseau : `answer(url, options)` renvoie ce que le service aurait répondu. */
 export function stubNetwork(t, answer) {
   const calls = [];

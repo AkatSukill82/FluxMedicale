@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { OFFICE_ENTITIES, PATIENT_ENTITIES, practiceStamp, sharePracticeRecords, TEAM_ENTITIES } from '../../src/lib/practice.js';
 import * as server from '../../base44/shared/practice.ts';
-import { call, refused, setUp, stopClock } from '../support/server.js';
+import { agreeToAll, call, refused, setUp, stopClock } from '../support/server.js';
 
 const person = (id, role, fields = {}) => ({ id, email: `${id}@test.be`, full_name: id, role, ...fields });
 const IN_OAK = { cabinet_id: 'oak', cabinet_membre: 'oui' };
@@ -120,7 +120,12 @@ test('l’administrateur compose le cabinet, puis partage les anciennes fiches',
   const chosen = { action: 'set_members', cabinet_id: 'fir', user_ids: ['solo', 'solo2'], patients_informed: true };
   assert.equal((await call('cabinet', { ...chosen, patients_informed: false })).status, 400, 'les patients doivent être informés');
   assert.equal((await call('cabinet', { ...chosen, user_ids: ['solo', 'elm'] })).status, 400, 'déjà dans un autre cabinet');
-  assert.deepEqual((await call('cabinet', chosen)).data, { members: 2, added: 2, removed: 0 });
+  // Chacun a déjà des patients : ils ne sont partagés qu'avec son accord.
+  assert.deepEqual((await call('cabinet', chosen)).data, { members: 0, added: 0, removed: 0, waiting: 2 });
+  assert.deepEqual(tables.Patient.map((p) => p.cabinet_id), [undefined, 'solo2', '']);
+  await agreeToAll({ tables, signIn });
+  signIn(admin);
+  assert.deepEqual((await call('cabinet', chosen)).data, { members: 2, added: 0, removed: 0, waiting: 0 });
 
   let next;
   let rounds = 0;
@@ -181,6 +186,7 @@ function twoPractices(data = {}) {
     async compose(cabinet_id, people) {
       const { status, data: answer } = await as(admin, { action: 'set_members', cabinet_id, user_ids: people.map((u) => u.id), patients_informed: true });
       assert.equal(status, 200, JSON.stringify(answer));
+      await agreeToAll(s);
       for (let next = 0; next !== null;) next = (await as(admin, { action: 'attach', cabinet_id, next })).data.next;
     },
     /** L'application d'une personne, avec le cabinet ajouté à chaque création. */

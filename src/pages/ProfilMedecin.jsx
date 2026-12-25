@@ -16,6 +16,7 @@ import { plainError } from '@/lib/plainError';
 
 import { validateIBAN, validateBIC, validateEmail, validatePhone } from '../components/utils/validators';
 import AutoBackupService from '../components/backup/AutoBackupService';
+import CabinetEntries from '../components/cabinet/CabinetEntries';
 import CabinetManager from '../components/cabinet/CabinetManager';
 import { identityOf, isNumberLocked, saveInami } from '../components/profile/identity';
 import IdentityFields from '../components/profile/IdentityFields';
@@ -460,6 +461,7 @@ export default function ProfilMedecinPage() {
         </TabsContent>
 
         <TabsContent value="cabinet" className="space-y-8">
+          <CabinetEntries />
           <CabinetManager />
           {isDoctor && <BillingMandates user={currentUser} />}
         </TabsContent>

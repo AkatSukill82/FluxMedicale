@@ -92,11 +92,12 @@ export default function Utilisateurs() {
 
   const updateRoleMutation = useMutation({
     mutationFn: async ({ userId, newRole }) => {
-      return await base44.functions.invoke('cabinet', { action: 'set_role', user_id: userId, role: newRole });
+      return (await base44.functions.invoke('cabinet', { action: 'set_role', user_id: userId, role: newRole })).data;
     },
-    onSuccess: () => {
+    onSuccess: ({ waiting }) => {
       queryClient.invalidateQueries({ queryKey: ['users'] });
-      toast.success('Rôle modifié avec succès');
+      if (waiting) toast.success("En attente de l'accord d'un médecin", { description: 'Ce rôle donne plus de droits dans son cabinet. Un de ses médecins est prévenu.' });
+      else toast.success('Rôle modifié avec succès');
       setShowEditDialog(false);
       setSelectedUser(null);
     },
