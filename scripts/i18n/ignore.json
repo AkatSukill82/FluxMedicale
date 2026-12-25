@@ -461,6 +461,7 @@
  "translate(px, spx)",
  "translate(spx, px)",
  "translate(spx, spx)",
+ "trop de dates",
  "trouble du sommeil",
  "ultra k",
  "understand",
@@ -498,5 +499,6 @@
  "écoulement nasal",
  "épuisé",
  "éruption",
- "étourdissement"
+ "étourdissement",
+ "événement trop long"
 ]

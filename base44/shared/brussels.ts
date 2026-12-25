@@ -45,6 +45,8 @@ export function daysBetween(a: string, b: string): number {
 /** Instant UTC d'une heure belge : le jour, et les minutes depuis minuit. */
 export function brusselsInstant(day: string, minutes: number): Date {
   const utc = Date.parse(`${day}T00:00:00Z`) + minutes * 60_000;
+  // Date ou heure illisible : une date invalide, pas une panne. Une seule fiche abîmée fermerait sinon tout l'agenda.
+  if (Number.isNaN(utc)) return new Date(NaN);
   // Le décalage est mesuré à l'instant recherché : +1 h ou +2 h selon la saison.
   for (const hours of [1, 2]) {
     const candidate = new Date(utc - hours * 3_600_000);

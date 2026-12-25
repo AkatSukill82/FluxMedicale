@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import { atTime, dateLocale } from '@/i18n/dateLocale';
 import { recordAudit } from '@/lib/auditLog';
+import { plainError } from '@/lib/plainError';
 import { EXTERNAL_SERVICES, setCabinetFeature, useCabinetFeatures } from '@/lib/cabinetFeatures';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -62,12 +63,6 @@ export default function ExternalServicesPanel() {
   // Sans cette lecture, un interrupteur « éteint » pourrait cacher un service allumé.
   const unreadable = !isLoading && queryClient.getQueryState(['cabinetConfig'])?.status === 'error';
 
-  // Allumé avant que le cabinet ne soit noté : c'est celui de cet administrateur.
-  const isGoogleUnclaimed = features.google_calendar_enabled && !config?.google_calendar_cabinet_id;
-  useEffect(() => {
-    if (isGoogleUnclaimed) setCabinetFeature('google_calendar_enabled', true).catch((error) => console.warn('Cabinet non noté :', error?.message));
-  }, [isGoogleUnclaimed]);
-
   const change = useMutation({
     mutationFn: async ({ key, enabled }) => {
       await setCabinetFeature(key, enabled);
@@ -88,7 +83,7 @@ export default function ExternalServicesPanel() {
     },
     onError: (error) => {
       console.error('Service externe :', error);
-      toast.error("Le service n'a pas changé d'état", { description: 'Vérifiez la connexion et réessayez.' });
+      toast.error("Le service n'a pas changé d'état", { description: plainError(error) });
     },
   });
 

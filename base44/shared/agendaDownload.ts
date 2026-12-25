@@ -15,7 +15,7 @@ const MAX_ADDRESS = 2000;
  * elle n'a pas le certificat https de ce domaine.
  */
 const PUBLIC_HOST = /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z](?:[a-z0-9-]*[a-z0-9])$/;
-const INTERNAL_HOST = /(?:^|\.)(?:localhost|local|localdomain|internal|intranet|private|lan|home|corp|arpa|test|example|invalid|onion)$/;
+const INTERNAL_HOST = /(?:^|\.)(?:localhost|local|localdomain|internal|intranet|private|lan|home|corp|arpa|test|example|invalid|onion|svc|consul|cluster)$/;
 
 export type Failure = 'panne' | 'refus' | 'illisible' | 'trop_grand' | 'vide';
 

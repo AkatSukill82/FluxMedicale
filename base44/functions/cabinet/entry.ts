@@ -18,6 +18,7 @@ import {
  *  - set_inami      : enregistre le numéro INAMI d'un médecin. Il encode le sien une première
  *                     fois ; ensuite seul l'administrateur le corrige, car il signe ses ordonnances
  *  - set_role       : administrateur, change le rôle d'une personne ; ses autorisations de facturer prennent fin
+ *  - use_google     : administrateur, réserve le compte Google de l'app à son cabinet, ou le libère
  *  - delete_cabinet : administrateur, efface un cabinet vide
  *  - set_members    : administrateur, choisit les personnes du cabinet et confirme que les
  *                     patients sont informés du partage. Toutes les personnes concernées sont
@@ -208,6 +209,18 @@ export default async function (req: Request): Promise<Response> {
           details: JSON.stringify({ avant: target.role, apres: body.role }), timestamp: new Date().toISOString(),
         });
         return Response.json({ role: body.role });
+      }
+
+      case 'use_google': {
+        if (user.role !== 'admin') return forbidden("Réservé à l'administrateur");
+        const home = practiceStamp(user).cabinet_id;
+        const [config] = await db.CabinetConfig.list('created_date', 1);
+        const owner = config?.google_calendar_cabinet_id;
+        if (owner && owner !== home) return forbidden('Google Agenda sert déjà à un autre cabinet');
+        const values = { google_calendar_enabled: body.on === true, google_calendar_cabinet_id: body.on === true ? home : '' };
+        if (config) await db.CabinetConfig.update(config.id, values);
+        else await db.CabinetConfig.create(values);
+        return Response.json(values);
       }
 
       case 'delete_cabinet': {

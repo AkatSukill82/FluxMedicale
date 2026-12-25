@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as brussels from '../../base44/shared/brussels.ts';
-import { call, setUp, stopClock, stubNetwork } from '../support/server.js';
+import { call, refused, setUp, stopClock, stubNetwork } from '../support/server.js';
 
 const DR = 'dr@test.be';
 const visitor = { medecin_assigne: DR, patient_nom: 'Du Pont', patient_prenom: 'É', patient_telephone: '+32470000000', patient_email: 'a@b.be', captcha_token: 't' };
@@ -97,7 +97,8 @@ test('Google Agenda : un événement étranger n’est jamais modifié', async (
     [{ extendedProperties: { private: { fluxmed_rdv: 'r1' } } }, true],
     [{ extendedProperties: { private: { fluxmed_rdv: 'autre' } } }, false],
     [{ summary: 'Réunion privée' }, false],
-    [{ summary: 'RDV: X - Consultation' }, true],
+    // Le médecin a pu écrire ce titre lui-même.
+    [{ summary: 'RDV: X - Consultation' }, false],
     [{ description: 'Détails dans FluxMed.' }, true],
   ];
   let event;
@@ -122,7 +123,7 @@ test('Google Agenda : un seul cabinet s’en sert, celui qui l’a allumé', asy
     .map(([id, cabinet_id, doctor]) => ({ ...appointment, id, cabinet_id, medecin_assigne: `${doctor}@test.be` }));
   const twoAdmins = [...people, person('chief', 'admin', 'elm')];
   for (const [User, home, allowed] of [
-    [people, 'oak', { boss: 200, desk: 200, eva: 403, solo: 403 }], [people, undefined, { boss: 200, desk: 200, eva: 403, solo: 403 }],
+    [people, 'oak', { boss: 200, desk: 200, eva: 403, solo: 403 }], [people, undefined, { boss: 403, desk: 403, eva: 403, solo: 403 }],
     [people, 'elm', { boss: 403, desk: 403, eva: 200, solo: 403 }], [twoAdmins, undefined, { boss: 403, eva: 403 }],
   ]) {
     for (const [id, expected] of Object.entries(allowed)) {
@@ -132,6 +133,19 @@ test('Google Agenda : un seul cabinet s’en sert, celui qui l’a allumé', asy
       assert.equal(calls.length > 0, expected === 200, 'un refus ne parle pas à Google');
     }
   }
+});
+
+test('Google Agenda : un administrateur ne prend pas le compte d’un autre cabinet', async (t) => {
+  openNetwork(t);
+  const { database, signIn, tables } = setUp({ User: [person('boss', 'admin', 'oak'), person('chief', 'admin', 'elm'), person('tom', 'editor', 'oak')], ...config({ google_calendar_enabled: false }) }, { id: 'boss' });
+  const use = (id, on) => { signIn({ id }); return call('cabinet', { action: 'use_google', on }); };
+  assert.equal((await use('tom', true)).status, 403);
+  assert.equal((await use('boss', true)).status, 200);
+  assert.equal(tables.CabinetConfig[0].google_calendar_cabinet_id, 'oak');
+  for (const on of [true, false]) assert.equal((await use('chief', on)).status, 403);
+  await refused(database.entity('CabinetConfig', tables.User.find(({ id }) => id === 'chief')).update('cfg', { google_calendar_cabinet_id: 'elm' }));
+  await use('boss', false);
+  assert.equal((await use('chief', true)).status, 200, 'libéré, il peut servir ailleurs');
 });
 
 test('Google Agenda : la réservation en ligne chez un médecin d’un autre cabinet n’y va pas', async (t) => {

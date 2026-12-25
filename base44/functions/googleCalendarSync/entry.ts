@@ -47,9 +47,8 @@ const EVENT_NOTE = 'Détails dans FluxMed.';
  */
 const isOwnEvent = (event: Record<string, any> | null, appointmentId: string) => {
   const mark = event?.extendedProperties?.private?.fluxmed_rdv;
-  // Les événements créés avant la marque se reconnaissent à leur note ou à leur ancien titre.
-  return mark ? mark === appointmentId
-    : event?.description === EVENT_NOTE || /^RDV: /.test(event?.summary || '');
+  // Les événements créés avant la marque se reconnaissent à leur note. Un titre ne prouve rien : le médecin peut l'avoir écrit.
+  return mark ? mark === appointmentId : event?.description === EVENT_NOTE;
 };
 
 const isMissing = (error: unknown) => error instanceof GoogleError && [404, 410].includes(error.status);

@@ -180,7 +180,9 @@ test('l’adresse reste un secret : ni à l’écran, ni dans le journal, ni dan
 });
 
 test('une nouvelle lecture suit l’autre agenda et garde ce qui appartient à FluxMed', async (t) => {
-  const { tables, rows, later } = await linked(t, [visit('a', '20270324', '0900'), visit('b', '20270324', '1000', 'Anne Petit')]);
+  const { tables, rows, later } = await linked(t, [visit('a', '20270324', '0900'), visit('b', '20270324', '1000', 'Anne Petit')], {
+    Patient: [{ id: 'p1', cabinet_id: 'oak', name: [{ family: 'Delvaux', given: ['Marc'] }] }],
+  });
   Object.assign(tables.RendezVous.find(({ agenda_uid }) => agenda_uid === 'a'), { patient_id: 'p1', notes_rdv: 'Clés à l’accueil', statut: 'Confirmé' });
   const { data } = await later(calendar(visit('a', '20270325', '1100', 'Delvaux Marc'), visit('b', '20270324', '1000', 'Anne Petit')));
   assert.equal(data.changed, true);
@@ -420,6 +422,82 @@ test('le même rendez-vous dans deux agendas reliés n’apparaît qu’une fois
   pages['https://outlook.live.com/a.ics'] = calendar(visit('a', '20270324', '0900'), visit('b', '20270324', '1000'));
   assert.equal((await add('https://outlook.live.com/a.ics')).status, 200);
   assert.deepEqual(rows().map(({ agenda_uid }) => agenda_uid), ['a', 'b']);
+});
+
+test('dans deux agendas : retiré de l’un, il reste ; déplacé dans les deux, il suit ; un faux identifiant ne cache rien', async (t) => {
+  const OTHER = 'https://outlook.live.com/a.ics';
+  const { rows, pages, tables, later } = await linked(t, [visit('a', '20270324', '0900')]);
+  const seen = () => rows().filter(({ statut }) => statut !== 'Annulé').map(({ agenda_uid, date, heure_debut }) => `${agenda_uid} ${date} ${heure_debut}`);
+  pages[OTHER] = calendar(visit('a', '20270324', '0900'), visit('reste', '20270324', '1500'));
+  await add(OTHER);
+  // Retiré du premier seulement : la plage est toujours prise dans l'autre.
+  await later(calendar(visit('z', '20270326', '0900')));
+  assert.deepEqual(seen(), ['a 2027-03-24 09:00', 'reste 2027-03-24 15:00', 'z 2027-03-26 09:00']);
+  // Déplacé dans les deux : une seule fiche après deux lectures, à la nouvelle heure.
+  pages[OTHER] = calendar(visit('a', '20270325', '1100'), visit('reste', '20270324', '1500'));
+  for (let i = 0; i < 3; i += 1) await later(calendar(visit('a', '20270325', '1100')));
+  assert.deepEqual(seen(), ['reste 2027-03-24 15:00', 'a 2027-03-25 11:00']);
+
+  // Deux lectures croisées ont créé deux fiches : la plus ancienne reste, et suit l'agenda.
+  const [first] = rows().filter(({ agenda_uid: uid }) => uid === 'a');
+  const [mine, other] = tables.AgendaLink.map(({ id }) => id);
+  for (const agenda_lien_id of [mine, other]) tables.RendezVous.push({ ...first, id: `double-${agenda_lien_id}`, agenda_lien_id, created_date: '2027-03-22T10:00:00.000Z' });
+  pages[OTHER] = calendar(visit('a', '20270325', '1400'), visit('reste', '20270324', '1500'));
+  for (let i = 0; i < 3; i += 1) await later(calendar(visit('a', '20270325', '1400')));
+  assert.deepEqual(seen(), ['reste 2027-03-24 15:00', 'a 2027-03-25 14:00']);
+
+  // Un agenda qui annonce le même identifiant à une autre heure n'empêche pas le vrai rendez-vous d'entrer.
+  pages[OTHER] = calendar(visit('vrai', '20270330', '0600', 'Faux'), visit('reste', '20270324', '1500'));
+  await later(calendar(visit('a', '20270325', '1400')));
+  await later(calendar(visit('a', '20270325', '1400'), visit('vrai', '20270326', '0900')));
+  assert.ok(seen().includes('vrai 2027-03-26 09:00'));
+});
+
+test('changer les titres ne permet pas de deviner un patient que le cabinet ne lit pas', async (t) => {
+  const lambert = { id: 'closed', cabinet_id: '', partage_medecin_id: 'tom', name: [{ family: 'Lambert', given: ['Jeanne'] }] };
+  const guess = (title) => ['a', 'b'].map((uid, i) => visit(uid, '20270324', `${10 + i}00`, title || ['Lambert Jeanne', 'Dupont Jeanne'][i]));
+  const { tables, rows, later } = await linked(t, guess(), { Patient: [lambert, { ...lambert, id: 'far', cabinet_id: 'elm' }] });
+  for (const patient_id of ['closed', 'far']) {
+    await later(calendar(...guess()));
+    tables.RendezVous.forEach((rdv) => { rdv.patient_id = patient_id; });
+    await later(calendar(...guess('zzz')));
+    assert.deepEqual(rows().map((rdv) => rdv.patient_id), ['', ''], 'le bon titre et le mauvais ont la même réponse');
+  }
+});
+
+test('une fiche abîmée ne ferme ni le lien sortant, ni la lecture des autres', async (t) => {
+  const { tables, signIn, later, pages } = await linked(t, [visit('a', '20270324', '0900')]);
+  const { data: { adresse } } = await call('agendaLinks', { action: 'create_feed', medecin_id: 'tom' }, { 'X-Base44-App-Url': 'https://app.test' });
+  tables.RendezVous.push(...['', 'midi', null].map((heure_debut, i) => ({ id: `x${i}`, cabinet_id: 'oak', medecin_assigne: tom.email, date: '2027-03-24', heure_debut, statut: 'Planifié', agenda_uid: `x${i}`, agenda_lien_id: tables.AgendaLink[0].id })));
+  tables.RendezVous.push({ id: 'bon', cabinet_id: 'oak', medecin_assigne: tom.email, date: '2027-03-24', heure_debut: '16:00', heure_fin: '16:20', statut: 'Planifié' });
+  const feed = await (await loadFunction('agendaFeed'))(new Request(adresse));
+  assert.equal(feed.status, 200);
+  assert.match(await feed.text(), /UID:bon@fluxmed/);
+  assert.equal((await later()).status, 200);
+  // Une erreur imprévue chez l'un n'empêche pas de lire l'agenda suivant.
+  signIn(eva);
+  pages['https://calendar.google.com/eva.ics'] = calendar(visit('e', '20270324', '0900'));
+  assert.equal((await add('https://calendar.google.com/eva.ics', 'eva')).status, 200);
+  signIn(desk);
+  const [link] = tables.AgendaLink.filter(({ medecin_id, sens }) => medecin_id === 'tom' && sens === 'entrant');
+  assert.equal((await links('remove', { id: link.id })).status, 200);
+});
+
+test('un fichier conçu pour occuper le serveur est refusé vite, et des années d’archives se lisent', (t) => {
+  stopClock(t, SPRING);
+  const heavy = {
+    'fuseau géant': calendar(event('f', `;TZID=${'A/'.repeat(80_000)}:20270324T090000`, ':20270324T093000', 'SUMMARY:x')),
+    'même identifiant': calendar(...Array.from({ length: 4900 }, () => visit('x', '20270324', '0900'))),
+    'dates répétées': calendar(visit('r', '20270324', '0900', 'x', `RDATE:${Array.from({ length: 9000 }, (_, i) => `20270324T${String(9 + (i % 10)).padStart(2, '0')}0000`).join(',')}`)),
+    archives: calendar(...Array.from({ length: 40_000 }, (_, i) => visit(`v${i}`, '20150324', '0900')), visit('sain', '20270324', '0900')),
+  };
+  for (const [name, text] of Object.entries(heavy)) {
+    const started = performance.now();
+    const read = readCalendar(text);
+    assert.ok(performance.now() - started < 6000, `${name} : ${Math.round(performance.now() - started)} ms`);
+    if (name === 'archives') assert.deepEqual(slots(read), ['2027-03-24 09:00-09:59 Marc Delvaux']);
+  }
+  assert.throws(() => readCalendar(calendar(...Array.from({ length: 5001 }, (_, i) => visit(`v${i}`, '20270324', '0900')))), /trop_grand/);
 });
 
 test('qui quitte le cabinet laisse ses liens coupés, sans annuler les rendez-vous des patients', async (t) => {

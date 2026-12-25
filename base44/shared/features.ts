@@ -17,7 +17,7 @@ export async function featureEnabled(base44: any, key: string): Promise<boolean>
 
 /**
  * Cette personne peut-elle envoyer ses heures à Google Agenda ? Le compte Google est commun à toute l'app :
- * il ne sert qu'au cabinet dont l'administrateur a allumé le réglage, sinon un autre y lirait des créneaux.
+ * il ne sert qu'au cabinet dont l'administrateur a allumé le réglage, noté par la fonction « cabinet ».
  */
 // deno-lint-ignore no-explicit-any
 export async function googleCalendarOpenTo(base44: any, person: any): Promise<boolean> {
@@ -25,8 +25,5 @@ export async function googleCalendarOpenTo(base44: any, person: any): Promise<bo
   const db = base44.asServiceRole.entities;
   const home = practiceStamp(person).cabinet_id;
   const [config] = await db.CabinetConfig.list('created_date', 1);
-  if (config.google_calendar_cabinet_id) return config.google_calendar_cabinet_id === home;
-  // Allumé avant que le cabinet ne soit noté : celui de l'administrateur, s'il n'y a pas de doute.
-  const homes = new Set((await db.User.filter({ role: 'admin' }, 'created_date', 100)).map((admin: never) => practiceStamp(admin).cabinet_id));
-  return homes.size === 1 && homes.has(home);
+  return !!home && config.google_calendar_cabinet_id === home;
 }

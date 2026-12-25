@@ -100,7 +100,14 @@
     },
     "google_calendar_cabinet_id": {
       "type": "string",
-      "description": "Cabinet qui se sert du compte Google commun \u00e0 l'app, ou identifiant du m\u00e9decin qui travaille seul. Vide : le cabinet de l'administrateur."
+      "description": "Cabinet qui se sert du compte Google commun à l'app, ou identifiant du médecin qui travaille seul. Vide : le cabinet de l'administrateur.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
     },
     "epi_collection_enabled": {
       "type": "boolean",

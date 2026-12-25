@@ -1,4 +1,5 @@
 import ICAL from 'npm:ical.js@2.2.1';
+import { AgendaError } from './agendaDownload.ts';
 import { addDays, brusselsDate, brusselsMidnight, brusselsMinutes, TIME_ZONE } from './brussels.ts';
 
 /**
@@ -14,6 +15,11 @@ const MAX_TITLE = 120;
 /** Une règle comme « chaque seconde » ou « chaque 31 février » tournerait sans fin. */
 const MAX_STEPS = 20_000;
 const MAX_STEPS_IN_ALL = 200_000;
+/** Événements à lire en détail, une fois écartés ceux d'un autre temps ; dates ajoutées ou retirées à une série ; signes d'un événement. */
+const MAX_READ = 5000;
+const MAX_DATES = 2000;
+const MAX_LENGTH = 200_000;
+const MAX_ZONES = 100;
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
@@ -59,6 +65,7 @@ const formatters = new Map<string, Intl.DateTimeFormat>();
 function formatterOf(zone: string): Intl.DateTimeFormat {
   const known = formatters.get(zone);
   if (known) return known;
+  if (formatters.size >= MAX_ZONES) formatters.clear();
   const formatter = new Intl.DateTimeFormat('en-CA', {
     timeZone: zone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric',
   });
@@ -67,7 +74,7 @@ function formatterOf(zone: string): Intl.DateTimeFormat {
 }
 
 function zoneOf(name: string | undefined): string {
-  if (!name) return TIME_ZONE;
+  if (!name || name.length > 100) return TIME_ZONE;
   // Certains logiciels écrivent « /freeassociation.sourceforge.net/Europe/Brussels ».
   const zone = WINDOWS_ZONES[name] || /[A-Z]\w+\/[A-Z][\w-]+$/.exec(name)?.[0] || name;
   try {
@@ -104,9 +111,12 @@ function momentOf(value: Ical, tzid?: string): Moment {
   return { wall, isDay: value.isDate, zone: value.zone === ICAL.Timezone.utcTimezone ? 'UTC' : zoneOf(tzid) };
 }
 
-const momentsIn = (event: Ical, name: string): Moment[] => event.getAllProperties(name)
+function momentsIn(event: Ical, name: string): Moment[] {
+  const values = event.getAllProperties(name).flatMap((property: Ical) => property.getValues().map((value: Ical) => ({ value, tzid: property.getParameter('tzid') })));
+  if (values.length > MAX_DATES) throw new Error('trop de dates');
   // RDATE peut donner une période : seul son début compte.
-  .flatMap((property: Ical) => property.getValues().map((value: Ical) => momentOf(value.start || value, property.getParameter('tzid'))));
+  return values.map(({ value, tzid }: Ical) => momentOf(value.start || value, tzid));
+}
 
 /** Heure affichée, sans fuseau : une série se compte en heures d'horloge, pas en heures écoulées. */
 function floating(wall: number): Ical {
@@ -124,7 +134,13 @@ const textOf = (event: Ical, name: string): string => String(event.getFirstPrope
 /** Une ligne de texte simple, bornée, sans caractère de commande ni caractère invisible. */
 const plainLine = (value: string, maxLength: number): string =>
   Array.from(value.replace(/\s+/g, ' ').replace(/\p{C}/gu, '').trim()).slice(0, maxLength).join('').trim();
-const uidIn = (content: string): string => (/^UID[^:\r\n]*:(.*)$/im.exec(content)?.[1] || '').trim().slice(0, 300);
+const uidIn = (content: string): string => Array.from((/^UID[^:\r\n]*:(.*)$/im.exec(content)?.[1] || '').trim().slice(0, 1200)).slice(0, 300).join('');
+/** Un événement unique, entièrement avant ou après la période lue, ne se lit pas : un agenda garde souvent des années d'archives. */
+function isFarAway(content: string, first: string, last: string): boolean {
+  if (/^(?:RRULE|RDATE|DURATION)\b/im.test(content)) return false;
+  const days = Array.from(content.matchAll(/^(?:DTSTART|DTEND|RECURRENCE-ID)\b[^:\r\n]*:(\d{8})/gim), ([, day]) => day);
+  return days.length > 0 && (days.every((day) => day < first) || days.every((day) => day > last));
+}
 const clock = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 
 /** Découpe le fichier en événements : l'un d'eux, illisible, n'empêche pas de lire les autres. */
@@ -184,9 +200,15 @@ export function readCalendar(text: string, isOurs: (uid: string) => boolean = ()
     return [...starts].filter((wall) => wall + length > from - DAY && !removedDays.has(dayOf(wall)) && !removedStarts.has(startOf({ ...first, wall })));
   }
 
+  const compact = (day: string) => day.replaceAll('-', '');
+  const [firstDay, lastDay] = [compact(addDays(today, -DAYS_BEFORE - 2)), compact(addDays(today, DAYS_AFTER + 2))];
+  const near = events.filter((content) => !isFarAway(content, firstDay, lastDay));
+  if (near.length > MAX_READ) throw new AgendaError('trop_grand');
+
   const unreadable = new Set<string>();
-  const parsed = events.flatMap((content) => {
+  const parsed = near.flatMap((content) => {
     try {
+      if (content.length > MAX_LENGTH) throw new Error('événement trop long');
       const event = new ICAL.Component(ICAL.parse(`BEGIN:VEVENT${content}END:VEVENT`));
       const [first] = momentsIn(event, 'dtstart');
       const [occurrence] = momentsIn(event, 'recurrence-id');
@@ -202,6 +224,7 @@ export function readCalendar(text: string, isOurs: (uid: string) => boolean = ()
 
   const found: { uid: string; title: string; start: number; end: number; isAbsence: boolean }[] = [];
   const taken = new Set<string>();
+  const times = new Map<string, number>();
   for (const { event, uid, first, occurrence } of parsed) {
     if (/^TRANSPARENT$/i.test(textOf(event, 'transp')) || /^CANCELLED$/i.test(textOf(event, 'status'))) continue;
     if (uid.endsWith(FLUXMED_UID) || textOf(event, 'description').includes(FLUXMED_NOTE) || isOurs(uid)) continue;
@@ -221,8 +244,12 @@ export function readCalendar(text: string, isOurs: (uid: string) => boolean = ()
         if (isSeries && (apart.has(`${uid} ${start}`) || apart.has(`${uid} ${dayOf(wall)}`))) continue;
         // Le jour d'origine, sans l'heure : une série qui passe de 9 h à 9 h 30 garde ses patients.
         const day = isSeries || occurrence ? ` ${brusselsDate(new Date(occurrence ? startOf(occurrence) : start))}` : '';
+        // Le même identifiant deux fois : un numéro le distingue, sans recompter depuis le début.
         let key = `${uid}${day}`;
-        for (let n = 2; taken.has(key); n += 1) key = `${uid}${day} ${n}`;
+        let n = times.get(key) || 0;
+        while (n > 0 ? taken.has(`${uid}${day} ${n + 1}`) : taken.has(key)) n += 1;
+        times.set(`${uid}${day}`, n + 1);
+        if (n > 0) key = `${uid}${day} ${n + 1}`;
         taken.add(key);
         // Une journée entière, ou une plage qui passe la nuit : personne ne consulte aussi longtemps. Un événement
         // privé n'est qu'une plage prise : son titre ne regarde pas le cabinet.

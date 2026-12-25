@@ -4,7 +4,7 @@ import { backend, loadFunction } from './functions.js';
 
 export const DOCTOR = { id: 'u1', email: 'dr@test.be', full_name: 'Test Admin', role: 'admin', numero_inami: '1' };
 export const SECRETARY = { id: 'u2', email: 'sec@test.be', full_name: 'Test Accueil', role: 'user' };
-const ALL_ON = { ai_text_enabled: true, google_calendar_enabled: true, epi_collection_enabled: true, online_booking_enabled: true };
+const ALL_ON = { ai_text_enabled: true, google_calendar_enabled: true, google_calendar_cabinet_id: 'u1', epi_collection_enabled: true, online_booking_enabled: true };
 
 /**
  * Base neuve pour un essai. Les services facultatifs sont allumés, sauf avis contraire.

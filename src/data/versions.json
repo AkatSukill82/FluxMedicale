@@ -1,5 +1,21 @@
 [
   {
+    "number": "0.17",
+    "date": "2026-12-25",
+    "title": "Le secrétariat travaille avec vous",
+    "items": [
+      { "id": "0.17-1", "kind": "nouveau", "text": "Votre secrétariat peut facturer en votre nom. Vous l'autorisez dans Paramètres, onglet Cabinet, et vous pouvez l'arrêter à tout moment. Votre certificat eHealth ne lui est jamais donné" },
+      { "id": "0.17-2", "kind": "nouveau", "text": "« Relier un agenda externe » : les rendez-vous tenus dans Google, Outlook, Apple ou un autre agenda s'affichent dans FluxMed. Leur heure se change là-bas" },
+      { "id": "0.17-3", "kind": "nouveau", "text": "Un lien montre vos heures prises dans un autre agenda, sans aucun nom ni motif" },
+      { "id": "0.17-4", "kind": "nouveau", "text": "« Demande d'ordonnance » : le secrétariat transmet la demande du patient. Vous prescrivez ou refusez, et il est prévenu de votre réponse" },
+      { "id": "0.17-5", "kind": "nouveau", "text": "Un rendez-vous venu d'un autre agenda propose le bon dossier. Un toucher le relie" },
+      { "id": "0.17-6", "kind": "mieux", "text": "Google Agenda, s'il est allumé, est prévenu tout seul à chaque rendez-vous pris, déplacé ou annulé" },
+      { "id": "0.17-7", "kind": "mieux", "text": "L'historique d'un patient montre qui a facturé, encaissé ou annulé pour lui" },
+      { "id": "0.17-8", "kind": "corrige", "text": "Google Agenda ne sert plus qu'au cabinet qui l'a allumé. S'il l'était déjà, l'administrateur le rallume une fois" },
+      { "id": "0.17-9", "kind": "corrige", "text": "L'ancien écran « Liaison médecin et secrétaire » notait des autorisations sans effet. Il est remplacé" }
+    ]
+  },
+  {
     "number": "0.16.1",
     "date": "2026-12-25",
     "title": "Tout au milieu",

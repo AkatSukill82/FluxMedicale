@@ -44,6 +44,12 @@ Le bouton « Feedback » envoie un problème ou une idée. L'administrateur les 
 
 La clé n'ouvre que les retours, sans le nom de leur auteur, jamais les dossiers. Pour couper l'accès, supprimer le secret dans Base44.
 
+## Agendas externes et secrétariat
+
+La fonction `agendaLinks` lit un agenda externe par son lien .ics, à l'ouverture de l'agenda, toutes les cinq minutes tant qu'il est ouvert, et à chaque passage de `notificationScheduler`. `agendaFeed`, ouverte sans connexion, montre les heures prises d'un médecin à qui possède le jeton. Un rendez-vous a un seul maître : celui qui porte `agenda_lien_id` se change dans l'autre agenda.
+
+Le secrétariat ne lit ni n'écrit aucune facture directement : la fonction `secretariat` le fait au nom d'un médecin qui l'autorise. Voir `docs/certificat-secretariat.md`.
+
 ## Équipe d'agents
 
 Dans Claude Code, `/equipe <demande>` réunit les agents de `.claude/agents` : `medecin` compte les clics, `dpo` et `rssi` contrôlent la vie privée et la sécurité, `developpeur` corrige, `qualite` vérifie. Le CEO reçoit une liste de décisions : aucun agent ne décide à sa place. L'agent `dpo` prépare le travail, il ne remplace pas le délégué à la protection des données à désigner.

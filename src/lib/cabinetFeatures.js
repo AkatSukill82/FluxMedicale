@@ -47,8 +47,9 @@ const QUERY = {
   staleTime: 5 * 60_000,
 };
 
-const flags = (config) => Object.fromEntries(
-  Object.keys(EXTERNAL_SERVICES).map((key) => [key, config?.[key] === true]));
+/** Google Agenda allumé sans cabinet noté : éteint, jusqu'à ce qu'un administrateur l'allume pour le sien. */
+const flags = (config) => Object.fromEntries(Object.keys(EXTERNAL_SERVICES)
+  .map((key) => [key, config?.[key] === true && (key !== 'google_calendar_enabled' || !!config.google_calendar_cabinet_id)]));
 
 /** Pour les écrans. Tout est faux tant que rien n'est chargé ; `isReady` dit que la réponse est connue. */
 export function useCabinetFeatures() {
@@ -69,19 +70,17 @@ export async function getCabinetFeatures() {
 export async function usesGoogleCalendar() {
   const config = await queryClientInstance.fetchQuery(QUERY).catch(() => null);
   if (config?.google_calendar_enabled !== true) return false;
-  const { google_calendar_cabinet_id: home } = config;
-  return !home || home === practiceStamp(await base44.auth.me()).cabinet_id;
+  return !!config.google_calendar_cabinet_id && config.google_calendar_cabinet_id === practiceStamp(await base44.auth.me()).cabinet_id;
 }
 
 /** Active ou éteint un service ; réservé à l'administrateur par les règles d'accès. */
 export async function setCabinetFeature(key, enabled) {
   if (!EXTERNAL_SERVICES[key]) throw new Error(`Service inconnu : ${key}`);
-  const [config] = await base44.entities.CabinetConfig.list('created_date', 1);
-  const values = {
-    [key]: enabled,
-    ...(key === 'google_calendar_enabled' && enabled && { google_calendar_cabinet_id: practiceStamp(await base44.auth.me()).cabinet_id }),
-  };
-  if (config) await base44.entities.CabinetConfig.update(config.id, values);
-  else await base44.entities.CabinetConfig.create(values);
+  if (key === 'google_calendar_enabled') await base44.functions.invoke('cabinet', { action: 'use_google', on: enabled });
+  else {
+    const [config] = await base44.entities.CabinetConfig.list('created_date', 1);
+    if (config) await base44.entities.CabinetConfig.update(config.id, { [key]: enabled });
+    else await base44.entities.CabinetConfig.create({ [key]: enabled });
+  }
   await queryClientInstance.invalidateQueries({ queryKey: QUERY.queryKey });
 }

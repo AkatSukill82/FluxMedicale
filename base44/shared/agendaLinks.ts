@@ -57,19 +57,36 @@ const isComing = (rdv: Row): boolean => COMING.includes(rdv.statut) && !rdv.arri
 const isLived = (rdv: Row): boolean => !!rdv.arrive_a || ['En cours', 'Terminé'].includes(rdv.statut);
 const differs = (record: Row, values: Row): boolean => Object.entries(values).some(([field, value]) => (record[field] ?? '') !== value);
 
+const isActive = (rdv: Row): boolean => !['Annulé', 'Report'].includes(rdv.statut);
+/** Laquelle garder parmi deux fiches du même événement : patient venu, dossier relié, active, puis la plus ancienne. */
+const worthOf = (rdv: Row): number => (isLived(rdv) ? 4 : 0) + (rdv.patient_id ? 2 : 0) + (isActive(rdv) ? 1 : 0);
+const byWorth = (a: Row, b: Row): number => worthOf(b) - worthOf(a) || `${a.created_date} ${a.id}`.localeCompare(`${b.created_date} ${b.id}`);
+
 /**
- * Fiches déjà créées, par événement. Celles d'un lien retiré sont reprises : relier à nouveau ne fait pas
- * de doublon. Celles d'un autre lien encore actif lui restent.
+ * Fiches déjà créées, par événement.
+ *  - `own`    : celle que ce lien tient à jour. Celles d'un lien retiré sont reprises : relier à nouveau ne fait pas de doublon.
+ *  - `extra`  : en trop, nées de deux lectures croisées du même lien.
+ *  - `theirs` : encore valables, tenues par un autre lien du même médecin. Une fiche annulée là-bas ne compte pas : si
+ *               l'événement est toujours ici, la plage est prise.
  */
 function sortKnown(records: Row[], link: Row, otherLinks: Set<string>) {
   const own = new Map<string, Row>();
-  const elsewhere = new Set<string>();
-  for (const record of records) {
-    if (otherLinks.has(record.agenda_lien_id)) elsewhere.add(record.agenda_uid);
-    else if (record.agenda_lien_id === link.id || !own.has(record.agenda_uid)) own.set(record.agenda_uid, record);
+  const extra: Row[] = [];
+  const theirs = new Map<string, Row[]>();
+  const isMine = (record: Row) => record.agenda_lien_id === link.id;
+  for (const record of [...records].sort((a, b) => Number(isMine(b)) - Number(isMine(a)) || byWorth(a, b))) {
+    const uid = record.agenda_uid;
+    if (otherLinks.has(record.agenda_lien_id)) {
+      if (isActive(record)) theirs.set(uid, [...(theirs.get(uid) || []), record]);
+    } else if (!own.has(uid)) own.set(uid, record);
+    else if (isMine(record)) extra.push(record);
   }
-  return { own, elsewhere };
+  return { own, extra, theirs };
 }
+
+/** Fiche en trop. Celle d'un patient déjà venu reste, et se change désormais dans FluxMed. */
+const dropAppointment = (db: Row, rdv: Row) => (isLived(rdv)
+  ? db.RendezVous.update(rdv.id, { agenda_uid: '', agenda_lien_id: '' }) : db.RendezVous.delete(rdv.id));
 
 /** Un événement absent du fichier a-t-il vraiment disparu ? Pas s'il est plus loin que la période lue, ni s'il est illisible. */
 const hasVanished = ({ until, unreadable }: Calendar) => {
@@ -83,8 +100,16 @@ async function storeAppointments(db: Row, link: Row, doctor: Row, calendar: Cale
   const known = await findAll(db.RendezVous, {
     ...home, date: { $gte: addDays(brusselsDate(), -1) }, agenda_uid: { $nin: [null, ''] }, $or: [ours, { medecin_assigne: doctor.email }],
   });
-  const { own, elsewhere } = sortKnown(known, link, otherLinks);
-  const events = calendar.appointments.filter(({ uid }) => !elsewhere.has(uid));
+  const { own, extra: surplus, theirs } = sortKnown(known, link, otherLinks);
+  // Le même rendez-vous, à la même heure, dans deux agendas reliés : une seule fiche, tenue par un seul lien. À une autre
+  // heure, ce n'est pas le même : un second agenda ne peut pas cacher le premier.
+  const events = calendar.appointments.filter((event) => {
+    const twin = (theirs.get(event.uid) || []).find((rdv) => rdv.date === event.date && rdv.heure_debut === event.heure_debut);
+    const mine = own.get(event.uid);
+    if (!twin || (mine && isActive(mine) && byWorth(mine, twin) < 0)) return true;
+    if (mine && isActive(mine) && mine.agenda_lien_id === link.id) surplus.push(mine);
+    return false;
+  });
   // Un événement passé, ramené à un jour à venir, a déjà sa fiche à l'ancienne date.
   (await findAmong(db.RendezVous, 'agenda_uid', events.map(({ uid }) => uid).filter((uid) => !own.has(uid)), { ...home, ...ours }))
     .forEach((rdv) => own.set(rdv.agenda_uid, rdv));
@@ -92,14 +117,15 @@ async function storeAppointments(db: Row, link: Row, doctor: Row, calendar: Cale
   const pairs = events.map((event) => ({ event, rdv: own.get(event.uid) }));
   const isRenamed = ({ event, rdv }: { event: { title: string }; rdv?: Row }) => !!rdv?.patient_id && rdv.patient_nom !== event.title;
   const found = await findPatients(db, sharedPatients(link), pairs.filter((pair) => !pair.rdv?.patient_id || isRenamed(pair)).map(({ event }) => event.title));
-  const previous = new Map((await findAmong(db.Patient, 'id', pairs.filter(isRenamed).map(({ rdv }) => rdv!.patient_id))).map((patient) => [patient.id, patient]));
+  const previous = new Map((await findAmong(db.Patient, 'id', pairs.filter(isRenamed).map(({ rdv }) => rdv!.patient_id), sharedPatients(link))).map((patient) => [patient.id, patient]));
   const patientFor = (rdv: Row, title: string): Row => {
     const next = found.get(title);
     if (!rdv.patient_id) return next ? { patient_id: next } : {};
     const patient = previous.get(rdv.patient_id);
-    if (rdv.patient_nom === title || isLived(rdv) || !patient) return {};
-    // La plage a été donnée à quelqu'un d'autre : garder l'ancien patient ouvrirait le mauvais dossier.
-    const isGivenAway = next ? next !== rdv.patient_id : isAbout(rdv.patient_nom || '', patient) && !isAbout(title, patient);
+    if (rdv.patient_nom === title || isLived(rdv)) return {};
+    // La plage a été donnée à quelqu'un d'autre : garder l'ancien patient ouvrirait le mauvais dossier. Un dossier que le
+    // cabinet ne lit pas est toujours délié : agir selon son contenu permettrait d'en deviner le nom, titre après titre.
+    const isGivenAway = !patient || (next ? next !== rdv.patient_id : isAbout(rdv.patient_nom || '', patient) && !isAbout(title, patient));
     return isGivenAway ? { patient_id: next || '', rappel_pour: '', rappel_envoye: false } : {};
   };
 
@@ -117,12 +143,14 @@ async function storeAppointments(db: Row, link: Row, doctor: Row, calendar: Cale
   }
   const seen = new Set(calendar.appointments.map(({ uid }) => uid));
   const isGone = hasVanished(calendar);
-  const gone = known.filter((rdv) => rdv.agenda_lien_id === link.id && !seen.has(rdv.agenda_uid) && isComing(rdv) && isGone(rdv.agenda_uid, startOf(rdv)));
+  const dropped = new Set(surplus);
+  const gone = known.filter((rdv) => rdv.agenda_lien_id === link.id && !dropped.has(rdv) && !seen.has(rdv.agenda_uid) && isComing(rdv) && isGone(rdv.agenda_uid, startOf(rdv)));
 
+  for (const rdv of surplus) await dropAppointment(db, rdv);
   for (const batch of batches(updates, 10)) await Promise.all(batch.map(({ id, values }) => db.RendezVous.update(id, values)));
   for (const batch of batches(gone.map(({ id }) => id), 500)) await db.RendezVous.updateMany({ id: { $in: batch } }, { $set: { statut: 'Annulé' } });
   for (const batch of batches(created, 100)) await db.RendezVous.bulkCreate(batch);
-  return updates.length + gone.length + created.length > 0;
+  return surplus.length + updates.length + gone.length + created.length > 0;
 }
 
 /** Mêmes champs qu'une absence notée à la main : voir UnavailabilityManager.jsx. */
@@ -132,13 +160,20 @@ async function storeAbsences(db: Row, link: Row, doctor: Row, calendar: Calendar
   const known = await findAll(db.CalendarSlot, {
     ...home, medecin_email: doctor.email, agenda_uid: { $nin: [null, ''] }, end_time: { $gte: brusselsMidnight(addDays(brusselsDate(), -1)).toISOString() },
   });
-  const { own, elsewhere } = sortKnown(known, link, otherLinks);
+  const { own, extra, theirs } = sortKnown(known, link, otherLinks);
+  const isAt = (slot: Row, when: Row) => Date.parse(slot.start_time) === Date.parse(when.start_time) && Date.parse(slot.end_time) === Date.parse(when.end_time);
   const created: Row[] = [];
   let changes = 0;
-  for (const { uid, ...when } of calendar.absences.filter((absence) => !elsewhere.has(absence.uid))) {
+  const surplus = new Set(extra);
+  for (const { uid, ...when } of calendar.absences) {
     const slot = own.get(uid);
+    const twin = (theirs.get(uid) || []).find((other) => isAt(other, when));
+    if (twin && !(slot && byWorth(slot, twin) < 0)) {
+      if (slot?.agenda_lien_id === link.id) surplus.add(slot);
+      continue;
+    }
     if (!slot) created.push({ ...when, ...ours, ...home, agenda_uid: uid, medecin_email: doctor.email, type: 'Bloque', statut: 'Indisponible' });
-    else if (slot.agenda_lien_id !== link.id || Date.parse(slot.start_time) !== Date.parse(when.start_time) || Date.parse(slot.end_time) !== Date.parse(when.end_time)) {
+    else if (slot.agenda_lien_id !== link.id || !isAt(slot, when)) {
       await db.CalendarSlot.update(slot.id, { ...when, ...ours });
       changes += 1;
     }
@@ -146,7 +181,8 @@ async function storeAbsences(db: Row, link: Row, doctor: Row, calendar: Calendar
   const seen = new Set(calendar.absences.map(({ uid }) => uid));
   const isGone = hasVanished(calendar);
   for (const slot of known) {
-    if (slot.agenda_lien_id !== link.id || seen.has(slot.agenda_uid) || Date.parse(slot.end_time) <= Date.now() || !isGone(slot.agenda_uid, Date.parse(slot.start_time))) continue;
+    const hasLeft = slot.agenda_lien_id === link.id && !seen.has(slot.agenda_uid) && Date.parse(slot.end_time) > Date.now() && isGone(slot.agenda_uid, Date.parse(slot.start_time));
+    if (!hasLeft && !surplus.has(slot)) continue;
     await db.CalendarSlot.delete(slot.id);
     changes += 1;
   }
@@ -163,9 +199,9 @@ export async function openCalendar(db: Row, address: string, doctor: Row): Promi
   const googleIds = new Set(sent.map((rdv) => `${rdv.google_calendar_event_id}@google.com`));
   try {
     return readCalendar(text, (uid) => googleIds.has(uid));
-  } catch {
-    // Le texte de l'erreur peut reprendre un morceau de l'agenda.
-    throw new AgendaError('illisible');
+  } catch (error) {
+    // Le texte d'une autre erreur peut reprendre un morceau de l'agenda.
+    throw error instanceof AgendaError ? error : new AgendaError('illisible');
   }
 }
 
@@ -205,17 +241,18 @@ export async function storeCalendar(db: Row, link: Row, doctor: Row, calendar: C
 }
 
 async function reportFailure(db: Row, link: Row, doctor: Row, error: unknown): Promise<void> {
-  if (!(error instanceof AgendaError)) throw error;
+  // Quelle que soit l'erreur, les agendas des autres médecins doivent encore se lire.
+  const reason = error instanceof AgendaError ? error.reason : 'panne';
   // Ni l'adresse ni le nom de l'agenda : seulement de quoi retrouver le lien.
-  console.error('Agenda externe non lu :', link.id, error.reason);
+  console.error('Agenda externe non lu :', link.id, reason, error instanceof AgendaError ? '' : (error as Error)?.name);
   const now = new Date().toISOString();
   const since = link.echec_depuis || now;
   const isAlert = !link.alerte_le && Date.now() - Date.parse(since) >= ALERT_AFTER;
-  await db.AgendaLink.update(link.id, { echec: error.reason, echec_depuis: since, ...(isAlert && { alerte_le: now }) });
+  await db.AgendaLink.update(link.id, { echec: reason, echec_depuis: since, ...(isAlert && { alerte_le: now }) });
   if (isAlert) {
     await notifyPerson(db, doctor.email, {
       title: 'Un agenda relié n\'est plus lu',
-      message: error.reason === 'vide'
+      message: reason === 'vide'
         ? `« ${link.nom} » est vide depuis hier. Ses rendez-vous déjà lus restent dans FluxMed. Si c'est voulu, retirez ce lien.`
         : `« ${link.nom} » ne répond plus depuis hier. Ses rendez-vous déjà lus restent, mais les changements n'arrivent plus. Collez son lien à nouveau.`,
       link: DIALOG,
@@ -232,6 +269,7 @@ export async function readDueLinks(db: Row, query: Row = {}): Promise<{ read: nu
   const result = { read: 0, hasChanged: false };
   const startedAt = Date.now();
   const links = await db.AgendaLink.filter({ ...query, sens: 'entrant' }, 'lecture_debut', 1000);
+  const readBefore = new Map<string, { link: Row; calendar: Calendar }[]>();
   for (const link of links) {
     if (Date.now() - startedAt > BUDGET_MS) break;
     if (link.lecture_debut && Date.now() - Date.parse(link.lecture_debut) < READ_EVERY) continue;
@@ -245,7 +283,14 @@ export async function readDueLinks(db: Row, query: Row = {}): Promise<{ read: nu
       continue;
     }
     try {
-      if (await storeCalendar(db, link, doctor, await openCalendar(db, link.adresse, doctor))) result.hasChanged = true;
+      const calendar = await openCalendar(db, link.adresse, doctor);
+      const others = readBefore.get(doctor.id) || [];
+      if (await storeCalendar(db, link, doctor, calendar)) {
+        result.hasChanged = true;
+        // Une plage que cet agenda vient de libérer est peut-être encore prise dans un autre, lu juste avant.
+        for (const other of others) await storeCalendar(db, other.link, doctor, other.calendar);
+      }
+      readBefore.set(doctor.id, [...others, { link, calendar }]);
       result.read += 1;
     } catch (error) {
       await reportFailure(db, link, doctor, error);
