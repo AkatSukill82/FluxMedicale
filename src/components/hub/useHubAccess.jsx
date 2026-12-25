@@ -12,36 +12,23 @@ const REGIONAL_HUBS = {
 
 export function useHubAccess() {
   const [user, setUser] = useState(null);
-  const [activeDelegation, setActiveDelegation] = useState(null);
   const [loading, setLoading] = useState(true);
   const [hubLoading, setHubLoading] = useState(false);
   const [connectedHubs, setConnectedHubs] = useState([]);
 
   useEffect(() => {
-    loadUserAndDelegation();
+    loadUser();
   }, []);
 
-  const loadUserAndDelegation = async () => {
+  const loadUser = async () => {
     try {
       const userData = await base44.auth.me();
       setUser(userData);
 
-      // Si c'est une secrétaire (role = user), chercher une délégation active
-      if (userData.role === 'user') {
-        const liaisons = await base44.entities.MedecinSecretaireLiaison.filter({
-          secretaire_email: userData.email,
-          statut: 'active',
-          ehealth_delegation_active: true
-        });
-
-        const hubLiaison = liaisons.find(l => l.permissions?.includes('hub_access'));
-        setActiveDelegation(hubLiaison || null);
-      }
-      
       // Simuler les hubs connectés
       setConnectedHubs(['RSW', 'VITALINK', 'COZO']);
     } catch (error) {
-      console.error('Error loading user/delegation:', error);
+      console.error('Error loading user:', error);
     } finally {
       setLoading(false);
     }
@@ -49,17 +36,8 @@ export function useHubAccess() {
 
   const canAccessHub = useCallback(() => {
     if (!user) return false;
-    if (user.role === 'admin') return true;
-    return !!activeDelegation;
-  }, [user, activeDelegation]);
-
-  const getDelegatingDoctor = useCallback(() => {
-    return activeDelegation ? {
-      email: activeDelegation.medecin_email,
-      nom: activeDelegation.medecin_nom,
-      nihii: activeDelegation.medecin_nihii
-    } : null;
-  }, [activeDelegation]);
+    return ['admin', 'editor'].includes(user.role);
+  }, [user]);
 
   const accessHubForPatient = useCallback(async (patient) => {
     if (!canAccessHub()) {
@@ -98,14 +76,12 @@ export function useHubAccess() {
 
   return {
     user,
-    activeDelegation,
     loading,
     hubLoading,
     connectedHubs,
     regionalHubs: REGIONAL_HUBS,
     canAccessHub,
-    getDelegatingDoctor,
     accessHubForPatient,
-    refreshDelegation: loadUserAndDelegation
+    refresh: loadUser
   };
 }

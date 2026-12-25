@@ -3,7 +3,6 @@ import { useHubAccess } from './useHubAccess';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { 
   Shield, 
   RefreshCw, 
@@ -12,9 +11,7 @@ import {
   Pill, 
   Syringe,
   FileWarning,
-  User,
-  Loader2,
-  Lock
+  Loader2
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { dateLocale } from '@/i18n/dateLocale';
@@ -23,12 +20,9 @@ import { isSimulated } from '@/lib/integrationStatus';
 
 export default function HubAccessPanel({ patient }) {
   const { 
-    user, 
-    activeDelegation, 
     loading, 
     hubLoading,
     canAccessHub, 
-    getDelegatingDoctor,
     accessHubForPatient 
   } = useHubAccess();
 
@@ -52,39 +46,12 @@ export default function HubAccessPanel({ patient }) {
     );
   }
 
-  const delegatingDoctor = getDelegatingDoctor();
   const hasAccess = canAccessHub();
-  const isSecretary = user?.role === 'user';
   const isUnavailable = isSimulated('hub');
 
   return (
     <div className="space-y-4">
       <IntegrationStatusBanner service="hub" />
-
-      {/* Statut d'accès */}
-      {isSecretary && (
-        <Alert className={hasAccess ? "bg-green-50 border-green-200" : "bg-amber-50 border-amber-200"}>
-          {hasAccess ? (
-            <>
-              <Shield className="h-4 w-4 text-green-600" />
-              <AlertTitle className="text-green-800">Délégation eHealth active</AlertTitle>
-              <AlertDescription className="text-green-700">
-                Vous accédez au HUB via le certificat de <strong>Dr. {delegatingDoctor?.nom}</strong> 
-                {delegatingDoctor?.nihii && <span className="text-xs ml-1">(NIHII: {delegatingDoctor.nihii})</span>}
-              </AlertDescription>
-            </>
-          ) : (
-            <>
-              <Lock className="h-4 w-4 text-amber-600" />
-              <AlertTitle className="text-amber-800">Accès HUB non disponible</AlertTitle>
-              <AlertDescription className="text-amber-700">
-                Vous devez être liée à un médecin avec délégation eHealth activée pour consulter le HUB.
-                Contactez votre médecin pour activer cette fonctionnalité.
-              </AlertDescription>
-            </>
-          )}
-        </Alert>
-      )}
 
       {/* Bouton d'accès */}
       <Card>
@@ -118,14 +85,9 @@ export default function HubAccessPanel({ patient }) {
                   </>
                 )}
               </Button>
-              {!hasAccess && isSecretary && (
+              {!hasAccess && (
                 <p className="text-xs text-red-500 mt-2">
-                  Délégation eHealth requise
-                </p>
-              )}
-              {!hasAccess && !isSecretary && (
-                <p className="text-xs text-red-500 mt-2">
-                  Votre rôle ne donne pas accès au HUB. Contactez l'administrateur du cabinet.
+                  Réservé aux médecins.
                 </p>
               )}
             </div>
@@ -142,12 +104,6 @@ export default function HubAccessPanel({ patient }) {
                 </div>
               </div>
 
-              {hubData.via_delegation && (
-                <Badge variant="outline" className="bg-purple-50 text-purple-700 border-purple-200">
-                  <User className="w-3 h-3 mr-1" />
-                  Via délégation Dr. {delegatingDoctor?.nom}
-                </Badge>
-              )}
 
               {/* Allergies */}
               {hubData.sumehr?.allergies?.length > 0 && (

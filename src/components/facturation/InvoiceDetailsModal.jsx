@@ -24,11 +24,13 @@ import {
   Undo2,
   Loader2
 } from 'lucide-react';
+import { format } from 'date-fns';
 import { dateLocale } from '@/i18n/dateLocale';
 import { toast } from 'sonner';
 import { ask } from '@/components/ask';
 import { plainError } from '@/lib/plainError';
 import NomenSearch from '../nomenclature/NomenSearch';
+import { callSecretariat, isSecretariat } from '../secretariat/secretariat';
 import RefusalExplanation from './insurerErrors/RefusalExplanation';
 import EAttestCancelButton from './EAttestCancelButton';
 import { downloadBillingPdf, pdfAmount } from './billingPdf';
@@ -68,7 +70,11 @@ export default function InvoiceDetailsModal({ invoice, patient, isOpen, onClose 
   const [editedLines, setEditedLines] = useState([]);
   const [showAddLine, setShowAddLine] = useState(false);
 
-  const { canEdit, canSend } = useBillingAccess();
+  const { user, canEdit, canSend: maySend } = useBillingAccess();
+  // Le secrétariat envoie depuis la liste d'attente et n'annule que ses erreurs du jour ; le reste revient au médecin.
+  const isOffice = isSecretariat(user);
+  const canSend = maySend && !isOffice;
+  const canCancelOwn = isOffice && invoice?.encode_par_id === user.id && invoice.invoice_date === format(new Date(), 'yyyy-MM-dd') && !invoice.sent_at && invoice.status !== 'CANCELLED';
 
   const { data: invoiceLines, isLoading, isError } = useQuery({
     queryKey: ['invoiceLines', invoice?.id],
@@ -127,6 +133,22 @@ export default function InvoiceDetailsModal({ invoice, patient, isOpen, onClose 
     },
     onError: (error) => toast.error('La facture n\'a pas pu être mise en attente', { description: plainError(error) })
   });
+
+  const cancelOwnMutation = useMutation({
+    mutationFn: () => callSecretariat('cancel', { invoice_id: invoice.id }),
+    onSuccess: () => {
+      invalidateBilling(queryClient);
+      toast.success('Attestation annulée');
+      onClose();
+    },
+    onError: (error) => toast.error("L'attestation n'a pas été annulée", { description: plainError(error) }),
+  });
+  const handleCancelOwn = async () => {
+    if (await ask({
+      title: 'Annuler cette attestation ?', text: "Le paiement noté est retiré aussi. Si le patient a payé, rendez-lui l'argent ou refaites l'attestation.",
+      confirm: "Annuler l'attestation", cancel: 'La garder', danger: true,
+    })) cancelOwnMutation.mutate();
+  };
 
   const handleLineChange = (index, field, value) => {
     setEditedLines(prev => prev.map((line, i) => {
@@ -295,6 +317,8 @@ export default function InvoiceDetailsModal({ invoice, patient, isOpen, onClose 
                     <span className="text-slate-600">Paiement:</span>
                     <span className="font-semibold">{PAYMENT_LABELS[invoice.payment_method] || invoice.payment_method}</span>
                   </div>
+                  {invoice.medecin_nom && <p className="text-sm"><span className="text-slate-600">Au nom de :</span> <span className="font-semibold">Dr {invoice.medecin_nom}</span></p>}
+                  {invoice.encode_par && <p className="text-sm"><span className="text-slate-600">Encodée par :</span> <span className="font-semibold">{invoice.encode_par}</span></p>}
                 </div>
               </CardContent>
             </Card>
@@ -501,6 +525,7 @@ export default function InvoiceDetailsModal({ invoice, patient, isOpen, onClose 
               Fermer
             </Button>
             {canEdit && <EAttestCancelButton invoice={invoice} onCancelled={onClose} />}
+            {canCancelOwn && <Button variant="outline" className="text-red-700" disabled={cancelOwnMutation.isPending} onClick={handleCancelOwn}>Annuler l&apos;attestation</Button>}
           </div>
           <div className="flex gap-2">
             {canRequeue && (

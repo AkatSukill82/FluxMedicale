@@ -260,6 +260,20 @@
           }
         }
       }
+    },
+    "facture_pour": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Secrétariat : identifiants des médecins qui l'autorisent à facturer en leur nom. Écrit par le serveur, d'après BillingMandate",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
     }
   },
   "required": [

@@ -7,13 +7,17 @@ import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { recordPatientAccess } from '@/lib/auditLog';
+import { plainError } from '@/lib/plainError';
 import { printHtml } from '@/lib/printHtml';
 import BillingSection from '../consultation/BillingSection';
 import { invoiceTotals, lineAmount } from '../consultation/consultationPayload';
 import { keepRecord } from '../consultation/keepRecord';
 import { receiptHtml } from '../consultation/receiptHtml';
 import { useUsualBilling } from '../consultation/usualBilling';
+import { callSecretariat, isSecretariat, lastDoctorId, rememberDoctor, useBillingDoctors } from '../secretariat/secretariat';
 import { generateStructuredComm } from './PayconiqQR';
 import {
   createInvoiceLines, defaultInvoiceType, formatCents, generateInvoiceNumber, getPatientName, invalidateBilling,
@@ -23,130 +27,176 @@ import { recordPayment, toPaymentMethod } from './recordPayment';
 
 const getNiss = (patient) => patient?.identifier?.find((id) => /ssin/i.test(id.system || ''))?.value || '';
 
-/** Attestation sans consultation : la même saisie que dans la consultation, et un seul bouton. */
-export default function QuickBilling({ patient, isOpen, onClose }) {
+/** Attestation du médecin connecté : elle part de son compte. */
+async function saveOwn({ attempt, codes, conventioned, doctor, hasPaid, patient, payment, paymentReference, totals, type }) {
+  const today = format(new Date(), 'yyyy-MM-dd');
+  const lines = codes.map((code) => ({
+    nomenclature_code: code.code,
+    nomenclature_label: code.title_fr,
+    quantity: 1,
+    unit_price: lineAmount(code, conventioned),
+    amount: lineAmount(code, conventioned),
+  }));
+  const created = await keepRecord(base44.entities.Invoice, attempt.records, 'invoice', {
+    invoice_number: attempt.invoiceNumber,
+    patient_id: patient.id,
+    patient_name: getPatientName(patient, 'Patient'),
+    provider_id: doctor.email,
+    type,
+    payment_method: payment,
+    status: type === 'EFACT' ? 'PENDING' : 'NOT_SENT',
+    subtotal: totals.total,
+    total_amount: totals.total,
+    amount_paid: 0,
+    amount_due: totals.total,
+    patient_contribution: totals.patient,
+    insurance_contribution: totals.insurance,
+    invoice_date: today,
+    // oa_code reste vide : numero_mutuelle est le numéro d'affiliation, pas le code de l'organisme.
+    oa_name: patient.mutuelle || '',
+    invoice_lines: toEmbeddedLines(lines),
+    ...(payment === 'PAYCONIQ' && { payconiq_reference: paymentReference }),
+  }, { ref: attempt.ref });
+
+  // La facture contient déjà ses lignes : un échec ici ne doit pas inciter à facturer une seconde fois.
+  try {
+    await createInvoiceLines(created.id, lines, today);
+  } catch (error) {
+    console.error('Lignes détaillées non enregistrées :', error);
+    toast.warning("Attestation créée, mais le détail par code n'a pas pu être enregistré.");
+  }
+  if (!hasPaid || totals.patient <= 0) return created;
+  try {
+    return await recordPayment({
+      invoiceId: created.id, amountCents: totals.patient, method: toPaymentMethod(payment), ref: `${created.id}/part-patient`,
+    });
+  } catch (error) {
+    console.error('Paiement non enregistré :', error);
+    toast.warning("Attestation créée, mais le paiement n'a pas été noté. Notez-le dans Facturation.");
+    return created;
+  }
+}
+
+/** Attestation du secrétariat : le serveur l'enregistre au nom du médecin, s'il l'autorise toujours. */
+const saveForDoctor = async ({ attempt, codes, conventioned, doctor, hasPaid, patient, payment, paymentReference, totals, type }) => (await callSecretariat('bill', {
+  doctor_id: doctor.id, patient_id: patient.id, ref: attempt.ref, type, payment_method: payment, insurance_contribution: totals.insurance, paid: hasPaid,
+  lines: codes.map((code) => ({ code: code.code, label: code.title_fr, price: lineAmount(code, conventioned) })),
+  ...(payment === 'PAYCONIQ' && { payconiq_reference: paymentReference }),
+})).invoice;
+
+/** Prestations, prix et paiement. `doctor` : celui dont l'attestation porte le nom. */
+function BillingForm({ patient, doctor, isForDoctor, onSaved }) {
   const queryClient = useQueryClient();
-  const { user } = useBillingAccess();
   const [codes, setCodes] = useState([]);
-  const [conventioned, setConventioned] = useState(true);
+  const [conventioned, setConventioned] = useState(doctor.is_conventionne !== false);
   const [type, setType] = useState(() => defaultInvoiceType());
   const [payment, setPayment] = useState('CARD');
   const [hasPaid, setHasPaid] = useState(true);
   const [isPrinting, setIsPrinting] = useState(true);
   // Référence figée : le QR scanné et la facture enregistrée portent la même communication.
-  const [paymentReference] = useState(() => Date.now().toString().slice(-10));
+  const [qrReference] = useState(() => Date.now().toString().slice(-10));
   // Un nouvel essai après une coupure retrouve la facture au lieu d'en créer une seconde.
   const [attempt] = useState(() => ({ ref: crypto.randomUUID(), invoiceNumber: generateInvoiceNumber(), records: {} }));
-  const [isReady, setIsReady] = useState(false);
+  const [isReady, setIsReady] = useState(!doctor.prestations_habituelles?.length);
 
-  const usual = useUsualBilling(user, patient);
+  const usual = useUsualBilling(doctor, patient);
   useEffect(() => {
-    if (!user || isReady) return;
-    if (!user.prestations_habituelles?.length) setIsReady(true);
-    else if (usual) {
-      setCodes((current) => (current.length ? current : usual.codes));
-      if (usual.payment) setPayment(usual.payment);
-      setIsReady(true);
-    }
-    if (user.is_conventionne === false) setConventioned(false);
-  }, [user, usual, isReady]);
+    if (isReady || !usual) return;
+    setCodes((current) => (current.length ? current : usual.codes));
+    if (usual.payment) setPayment(usual.payment);
+    setIsReady(true);
+  }, [usual, isReady]);
 
   const patientName = getPatientName(patient, 'Patient');
   const totals = invoiceTotals(codes, { conventioned, type });
 
   const save = useMutation({
-    mutationFn: async () => {
-      const today = format(new Date(), 'yyyy-MM-dd');
-      const lines = codes.map((code) => ({
-        nomenclature_code: code.code,
-        nomenclature_label: code.title_fr,
-        quantity: 1,
-        unit_price: lineAmount(code, conventioned),
-        amount: lineAmount(code, conventioned),
-      }));
-      const created = await keepRecord(base44.entities.Invoice, attempt.records, 'invoice', {
-        invoice_number: attempt.invoiceNumber,
-        patient_id: patient.id,
-        patient_name: patientName,
-        provider_id: user.email,
-        type,
-        payment_method: payment,
-        status: type === 'EFACT' ? 'PENDING' : 'NOT_SENT',
-        subtotal: totals.total,
-        total_amount: totals.total,
-        amount_paid: 0,
-        amount_due: totals.total,
-        patient_contribution: totals.patient,
-        insurance_contribution: totals.insurance,
-        invoice_date: today,
-        // oa_code reste vide : numero_mutuelle est le numéro d'affiliation, pas le code de l'organisme.
-        oa_name: patient.mutuelle || '',
-        invoice_lines: toEmbeddedLines(lines),
-        ...(payment === 'PAYCONIQ' && { payconiq_reference: generateStructuredComm(paymentReference) }),
-      }, { ref: attempt.ref });
-
-      // La facture contient déjà ses lignes : un échec ici ne doit pas inciter à facturer une seconde fois.
-      try {
-        await createInvoiceLines(created.id, lines, today);
-      } catch (error) {
-        console.error('Lignes détaillées non enregistrées :', error);
-        toast.warning("Attestation créée, mais le détail par code n'a pas pu être enregistré.");
-      }
-      if (!hasPaid || totals.patient <= 0) return created;
-      try {
-        return await recordPayment({
-          invoiceId: created.id, amountCents: totals.patient, method: toPaymentMethod(payment), ref: `${created.id}/part-patient`,
-        });
-      } catch (error) {
-        console.error('Paiement non enregistré :', error);
-        toast.warning("Attestation créée, mais le paiement n'a pas été noté. Notez-le dans Facturation.");
-        return created;
-      }
-    },
+    mutationFn: () => (isForDoctor ? saveForDoctor : saveOwn)({
+      attempt, codes, conventioned, doctor, hasPaid, patient, payment, totals, type, paymentReference: generateStructuredComm(qrReference),
+    }),
     onSuccess: (invoice) => {
       invalidateBilling(queryClient);
-      toast.success('Attestation enregistrée');
+      toast.success(isForDoctor ? `Attestation enregistrée au nom de Dr ${doctor.full_name}` : 'Attestation enregistrée');
       if (isPrinting) {
-        printHtml(receiptHtml({ invoice, codes, conventioned, doctor: user, patientName, niss: getNiss(patient) }));
+        printHtml(receiptHtml({ invoice, codes, conventioned, doctor, patientName, niss: getNiss(patient) }));
         recordPatientAccess({ patientId: patient.id, action: 'PRINT', resourceType: 'Attestation', resourceId: invoice.id });
       }
-      onClose();
+      onSaved();
     },
     onError: (error) => {
       console.error('Attestation non enregistrée :', error);
-      toast.error("L'attestation n'a pas été enregistrée", { description: 'Réessayez : rien ne sera créé en double.' });
+      toast.error("L'attestation n'a pas été enregistrée", {
+        description: isForDoctor && error?.status < 500 ? plainError(error) : 'Réessayez : rien ne sera créé en double.',
+      });
     },
   });
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => { if (!open && !save.isPending) onClose(); }}>
+    <>
+      <BillingSection
+        patient={patient} patientName={patientName} user={doctor} codes={codes} setCodes={setCodes}
+        conventioned={conventioned} setConventioned={setConventioned} type={type} setType={setType}
+        payment={payment} setPayment={setPayment} paymentReference={qrReference} isForDoctor={isForDoctor}
+      />
+
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+        <div className="space-y-2 text-sm">
+          <label className="flex cursor-pointer items-center gap-3">
+            <Checkbox checked={hasPaid} onCheckedChange={(on) => setHasPaid(on === true)} />
+            Le patient a payé {totals.patient > 0 && formatCents(totals.patient)}
+          </label>
+          <label className="flex cursor-pointer items-center gap-3">
+            <Checkbox checked={isPrinting} onCheckedChange={(on) => setIsPrinting(on === true)} />
+            Imprimer le reçu
+          </label>
+        </div>
+        <Button size="lg" onClick={() => save.mutate()} disabled={codes.length === 0 || save.isPending || save.isSuccess}>
+          {save.isPending ? <Loader2 className="animate-spin" /> : <Check />} Enregistrer
+        </Button>
+      </div>
+    </>
+  );
+}
+
+/**
+ * Attestation sans consultation : la même saisie que dans la consultation, et un seul bouton.
+ *
+ * @param {string} [doctorEmail]  secrétariat : médecin du rendez-vous, proposé d'office
+ */
+export default function QuickBilling({ patient, isOpen, onClose, doctorEmail }) {
+  const { user } = useBillingAccess();
+  const isForDoctor = isSecretariat(user);
+  const { doctors, isError } = useBillingDoctors(user);
+  const [chosenId, setChosenId] = useState(null);
+  const find = (id) => doctors.find((doctor) => doctor.id === id);
+  // Plusieurs médecins et aucun indice : on demande, car l'attestation porte son nom.
+  const doctor = !isForDoctor ? user : find(chosenId) || doctors.find(({ email }) => email === doctorEmail)
+    || (doctors.length === 1 ? doctors[0] : !doctorEmail && find(lastDoctorId()));
+
+  return (
+    <Dialog open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle>Attestation</DialogTitle>
-          <DialogDescription>{patientName}</DialogDescription>
+          <DialogDescription>
+            {getPatientName(patient, 'Patient')}{isForDoctor && doctors.length === 1 && doctor && `, au nom de Dr ${doctor.full_name}`}
+          </DialogDescription>
         </DialogHeader>
 
-        <BillingSection
-          patient={patient} patientName={patientName} user={user} codes={codes} setCodes={setCodes}
-          conventioned={conventioned} setConventioned={setConventioned} type={type} setType={setType}
-          payment={payment} setPayment={setPayment} paymentReference={paymentReference}
-        />
-
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
-          <div className="space-y-2 text-sm">
-            <label className="flex cursor-pointer items-center gap-3">
-              <Checkbox checked={hasPaid} onCheckedChange={(on) => setHasPaid(on === true)} />
-              Le patient a payé {totals.patient > 0 && formatCents(totals.patient)}
-            </label>
-            <label className="flex cursor-pointer items-center gap-3">
-              <Checkbox checked={isPrinting} onCheckedChange={(on) => setIsPrinting(on === true)} />
-              Imprimer le reçu
-            </label>
+        {isError && <p role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-red-800">Les médecins pour qui vous facturez n&apos;ont pas pu être lus. Fermez, puis réessayez.</p>}
+        {isForDoctor && doctors.length > 1 && (
+          <div className="flex flex-wrap items-center gap-3">
+            <Label htmlFor="medecin-attestation" className="text-base">Au nom de</Label>
+            <Select value={doctor ? doctor.id : ''} onValueChange={(id) => { setChosenId(id); rememberDoctor(id); }}>
+              <SelectTrigger id="medecin-attestation" className="min-w-0 flex-1"><SelectValue placeholder="Choisissez le médecin" /></SelectTrigger>
+              <SelectContent>
+                {doctors.map(({ id, full_name: name }) => <SelectItem key={id} value={id}>Dr {name}</SelectItem>)}
+              </SelectContent>
+            </Select>
           </div>
-          <Button size="lg" onClick={() => save.mutate()} disabled={codes.length === 0 || !user || save.isPending || save.isSuccess}>
-            {save.isPending ? <Loader2 className="animate-spin" /> : <Check />} Enregistrer
-          </Button>
-        </div>
+        )}
+        {/* Un autre médecin a d'autres prestations et un autre tarif : la saisie recommence. */}
+        {doctor && <BillingForm key={doctor.id} patient={patient} doctor={doctor} isForDoctor={isForDoctor} onSaved={onClose} />}
       </DialogContent>
     </Dialog>
   );

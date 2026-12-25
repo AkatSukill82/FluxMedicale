@@ -28,6 +28,8 @@ export const OFFICE_ENTITIES = [
   'PatientRightsRequest',
 ];
 const AGENDA = new Set(['RendezVous', 'CalendarSlot']);
+/** Un médecin n'écrit ces fiches qu'en son nom ; le serveur le vérifie. Celles du secrétariat passent par la fonction « secretariat ». */
+const IN_DOCTORS_NAME = new Set(['Invoice', 'InvoiceLine', 'InvoiceBatch', 'Payment']);
 
 const PATIENT_BOUND = new Set(PATIENT_ENTITIES);
 const PRACTICE_BOUND = new Set([...TEAM_ENTITIES, ...OFFICE_ENTITIES, 'Patient']);
@@ -149,11 +151,12 @@ export function sharePracticeRecords(client) {
     // Hors d'un cabinet, un rendez-vous suit la personne à qui il est donné.
     if (AGENDA.has(name) && !isMember(user)) return { ...record, cabinet_id: '', ...(name === 'RendezVous' && !record.medecin_assigne && { medecin_assigne: user.email }) };
     if (name === 'Patient') return { ...record, ...(await patientStamp(user, record)) };
+    const author = IN_DOCTORS_NAME.has(name) ? { medecin_id: user?.id } : {};
     // Un médecin seul n'a pas de partage à vérifier.
     const needsPatient = isMember(user) && FOLLOWS_PATIENT.has(name) && record?.patient_id;
     const patient = needsPatient ? await patientOf(record.patient_id) : null;
     if (patient && record.related_patient_id) return { ...record, cabinet_id: familyHome(patient, await patientOf(record.related_patient_id)) };
-    return { ...record, ...practiceStamp(user, patient) };
+    return { ...record, ...author, ...practiceStamp(user, patient) };
   };
 
   client.entities = new Proxy(entities, {

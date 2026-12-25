@@ -33,20 +33,21 @@ import { useI18n } from '../components/i18n/i18nContext';
 import ExportComptablePanel from '@/components/accounting/ExportComptablePanel';
 import MyCareNetManager from '@/components/mycarenet/MyCareNetManager';
 import TiersPayantDashboard from '@/components/tierspayant/TiersPayantDashboard';
+import { callSecretariat, isSecretariat } from '@/components/secretariat/secretariat';
 import { isSimulated } from '@/lib/integrationStatus';
 
 const LIMIT = 1000;
 const RECENT = 25;
 const plural = (count, one, many) => `${count} ${count > 1 ? many : one}`;
 
-/** Ce dont un médecin se sert rarement, ou jamais : hors de la vue de tous les jours. */
+/** Ce dont un médecin se sert rarement, ou jamais : hors de la vue de tous les jours. `forOffice` : aussi pour le secrétariat. */
 const TOOLS = [
   { id: 'revenue', label: "Chiffre d'affaires en détail" },
   { id: 'reminders', label: 'Rappels de paiement', needs: 'canCreate' },
   { id: 'recurring', label: 'Factures répétées', needs: 'canCreate' },
   { id: 'tariffs', label: 'Tarifs', needs: 'canCreate' },
-  { id: 'understand', label: 'Comprendre un refus', group: true },
-  { id: 'pending', label: 'Envois aux mutuelles' },
+  { id: 'understand', label: 'Comprendre un refus', group: true, forOffice: true },
+  { id: 'pending', label: 'Envois aux mutuelles', forOffice: true },
   { id: 'batches', label: 'Envois déjà faits' },
   { id: 'thirdparty', label: 'Tiers payant' },
   { id: 'mycarenet', label: 'MyCareNet' },
@@ -69,9 +70,9 @@ export default function FacturationPage() {
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['facturation_data'],
     queryFn: async () => {
-      const [user, invoices, patients] = await Promise.all([
-        base44.auth.me(),
-        base44.entities.Invoice.list('-invoice_date', LIMIT),
+      const user = await base44.auth.me();
+      const [invoices, patients] = await Promise.all([
+        isSecretariat(user) ? callSecretariat('invoices').then((answer) => answer.invoices) : base44.entities.Invoice.list('-invoice_date', LIMIT),
         base44.entities.Patient.list('-created_date', 500),
       ]);
       const patientsById = new Map(patients.map((p) => [p.id, p]));
@@ -87,6 +88,7 @@ export default function FacturationPage() {
       return { user, invoices: enriched, patients };
     },
   });
+  const isOffice = isSecretariat(access.user);
   const invoices = useMemo(() => data?.invoices || [], [data]);
   const patients = data?.patients || [];
 
@@ -140,10 +142,10 @@ export default function FacturationPage() {
             <Button variant="outline" size="icon" aria-label="Autres outils de facturation"><Ellipsis /></Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            {access.canCreate && <DropdownMenuItem onSelect={() => setIsCreating(true)}>Nouvelle facture libre</DropdownMenuItem>}
-            {TOOLS.filter(({ needs }) => !needs || access[needs]).map(({ id, label, group }) => (
+            {access.canCreate && !isOffice && <DropdownMenuItem onSelect={() => setIsCreating(true)}>Nouvelle facture libre</DropdownMenuItem>}
+            {TOOLS.filter(({ needs, forOffice }) => (isOffice ? forOffice : !needs || access[needs])).map(({ id, label, group }) => (
               <React.Fragment key={id}>
-                {group && <DropdownMenuSeparator />}
+                {group && !isOffice && <DropdownMenuSeparator />}
                 <DropdownMenuItem onSelect={() => setTool(id)}>{label}</DropdownMenuItem>
               </React.Fragment>
             ))}
@@ -165,7 +167,8 @@ export default function FacturationPage() {
           <section aria-label="Résumé" className="grid gap-3 sm:grid-cols-2">
             <div className="rounded-3xl bg-secondary px-5 py-4">
               <div className="flex min-h-11 items-center justify-between gap-2">
-                <h2 className="text-muted-foreground">Reçu en {format(month, 'MMMM yyyy', { locale: dateLocale })}</h2>
+                {/* Les recettes d'un médecin ne regardent pas son secrétariat : il voit combien, pas pour quelle somme. */}
+                <h2 className="text-muted-foreground">{isOffice ? 'Attestations en' : 'Reçu en'} {format(month, 'MMMM yyyy', { locale: dateLocale })}</h2>
                 <div className="-mr-2 flex">
                   <Button
                     variant="ghost" size="icon" aria-label="Mois précédent" onClick={() => setMonth(addMonths(month, -1))}
@@ -174,7 +177,7 @@ export default function FacturationPage() {
                   <Button variant="ghost" size="icon" aria-label="Mois suivant" onClick={() => setMonth(addMonths(month, 1))} disabled={isCurrentMonth}><ChevronRight /></Button>
                 </div>
               </div>
-              <p className="tabular text-3xl font-semibold">{formatCents(received)}</p>
+              <p className="tabular text-3xl font-semibold">{isOffice ? invoices.filter((invoice) => isBillable(invoice) && invoice.invoice_date?.startsWith(monthKey)).length : formatCents(received)}</p>
             </div>
             <div className="rounded-3xl bg-secondary px-5 py-4">
               <div className="flex min-h-11 items-center justify-between gap-2">

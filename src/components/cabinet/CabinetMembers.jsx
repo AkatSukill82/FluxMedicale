@@ -76,7 +76,7 @@ export default function CabinetMembers({ cabinet }) {
             <DialogTitle>Qui travaille à {cabinet.nom} ?</DialogTitle>
             <DialogDescription>
               Les médecins cochés voient les dossiers de tous les patients du cabinet. Le secrétariat voit
-              l&apos;identité, les coordonnées et les rendez-vous avec leur motif, pas le dossier médical.
+              l&apos;identité, les coordonnées et les rendez-vous avec leur motif, pas le dossier médical. Il ne facture que pour un médecin qui l&apos;autorise.
             </DialogDescription>
           </DialogHeader>
 

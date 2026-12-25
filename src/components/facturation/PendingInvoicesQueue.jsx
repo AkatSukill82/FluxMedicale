@@ -10,6 +10,7 @@ import { toast } from 'sonner';
 import { plainError } from '@/lib/plainError';
 import IntegrationStatusBanner from '@/components/integrations/IntegrationStatusBanner';
 import BatchSendDialog from './BatchSendDialog';
+import { callSecretariat, isSecretariat } from '../secretariat/secretariat';
 import { useI18n } from '../i18n/i18nContext';
 import { formatDateSafe, invalidateBilling, invoiceTypeLabel, useBillingAccess } from './invoiceUtils';
 
@@ -33,9 +34,11 @@ export default function PendingInvoicesQueue({ invoices, isLoading }) {
   const [showSendDialog, setShowSendDialog] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const queryClient = useQueryClient();
-  const { canSend } = useBillingAccess();
+  const { canSend, user } = useBillingAccess();
+  const isOffice = isSecretariat(user);
 
   const pendingInvoices = useMemo(() => invoices.filter(inv => inv.status === 'PENDING'), [invoices]);
+  const doctorNames = isOffice ? [...new Set(pendingInvoices.map((inv) => inv.medecin_nom))].filter(Boolean).join(', Dr ') : '';
 
   // Grouper par mutuelle pour l'envoi
   const groups = useMemo(() => {
@@ -93,6 +96,20 @@ export default function PendingInvoicesQueue({ invoices, isLoading }) {
       ...(failed > 0 ? { error_message: `${failed} facture(s) non enregistrée(s), restée(s) en attente` } : {})
     });
     return { sent: sent.length, failed };
+  };
+
+  /** Le serveur regroupe par médecin et par mutuelle : chaque attestation part au nom de son médecin. */
+  const sendForDoctors = async () => {
+    setIsSending(true);
+    try {
+      const { sent, batches } = await callSecretariat('send', { invoice_ids: pendingInvoices.slice(0, 200).map((inv) => inv.id) });
+      toast.success(`${sent} attestation(s) marquée(s) comme transmises, ${batches} lot(s)`);
+    } catch (error) {
+      toast.error('Les attestations n\'ont pas pu être mises à jour', { description: plainError(error) });
+    } finally {
+      invalidateBilling(queryClient);
+      setIsSending(false);
+    }
   };
 
   const handleConfirmSend = async (enrichedGroups) => {
@@ -169,6 +186,7 @@ export default function PendingInvoicesQueue({ invoices, isLoading }) {
     <>
       <div className="space-y-4">
         <IntegrationStatusBanner service="myCareNet" />
+        {doctorNames && <p className="rounded-2xl bg-secondary px-4 py-3 text-sm">Au nom de Dr {doctorNames}. Quand MyCareNet sera relié, l&apos;envoi utilisera le certificat de chaque médecin, sans vous le donner.</p>}
 
         {/* Bandeau résumé + bouton tout envoyer */}
         <Card className="bg-blue-50 border-blue-200">
@@ -189,7 +207,7 @@ export default function PendingInvoicesQueue({ invoices, isLoading }) {
               </div>
               {canSend && (
                 <Button
-                  onClick={() => setShowSendDialog(true)}
+                  onClick={() => (isOffice ? sendForDoctors() : setShowSendDialog(true))} disabled={isSending}
                   className="bg-blue-600 hover:bg-blue-700 h-12 px-6 text-base gap-2"
                 >
                   <Send className="w-5 h-5" />

@@ -227,6 +227,39 @@
     "creation_ref": {
       "type": "string",
       "description": "R\u00e9f\u00e9rence unique pos\u00e9e \u00e0 la cr\u00e9ation, pour ne pas cr\u00e9er deux fois apr\u00e8s une coupure"
+    },
+    "medecin_id": {
+      "type": "string",
+      "description": "Médecin au nom de qui la fiche est faite : il la lit même si le secrétariat l'a encodée",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
+    },
+    "encode_par": {
+      "type": "string",
+      "description": "Personne du secrétariat qui a encodé la fiche au nom du médecin",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
+    },
+    "encode_par_id": {
+      "type": "string",
+      "description": "Son identifiant",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
     }
   },
   "required": [
@@ -248,9 +281,16 @@
               }
             },
             {
-              "user_condition": {
-                "role": "editor"
-              }
+              "$and": [
+                {
+                  "user_condition": {
+                    "role": "editor"
+                  }
+                },
+                {
+                  "data.medecin_id": "{{user.id}}"
+                }
+              ]
             }
           ]
         },
@@ -358,6 +398,9 @@
               "data.cabinet_id": "{{user.id}}"
             }
           ]
+        },
+        {
+          "data.medecin_id": "{{user.id}}"
         }
       ]
     },
@@ -475,6 +518,23 @@
               "data.cabinet_id": "{{user.id}}"
             }
           ]
+        },
+        {
+          "$and": [
+            {
+              "data.medecin_id": "{{user.id}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                }
+              ]
+            }
+          ]
         }
       ]
     },
@@ -590,6 +650,23 @@
             },
             {
               "data.cabinet_id": "{{user.id}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "data.medecin_id": "{{user.id}}"
+            },
+            {
+              "$or": [
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                }
+              ]
             }
           ]
         }

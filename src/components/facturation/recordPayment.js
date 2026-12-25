@@ -1,5 +1,6 @@
 import { format } from 'date-fns';
 import { base44 } from '@/api/base44Client';
+import { callSecretariat, isSecretariat } from '../secretariat/secretariat';
 import { formatCents, getBalance, statusAfterPayment } from './invoiceUtils';
 
 /** Mode de paiement d'une facture → mode d'un encaissement. */
@@ -18,6 +19,7 @@ export const toPaymentMethod = (invoiceMethod) => PAYMENT_METHODS[invoiceMethod]
  */
 export async function recordPayment({ invoiceId, amountCents, method, date, reference = '', notes = '', ref }) {
   const user = await base44.auth.me();
+  if (isSecretariat(user)) return (await callSecretariat('pay', { invoice_id: invoiceId, amount: amountCents, method, ref })).invoice;
   // Relire la facture : un autre paiement a pu être enregistré entre-temps.
   const [current] = await base44.entities.Invoice.filter({ id: invoiceId });
   if (!current) throw new Error("Cette facture n'existe plus.");

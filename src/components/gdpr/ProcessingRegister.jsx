@@ -67,6 +67,12 @@ const STARTERS = [
     data_subjects: ['Patients'],
   },
   {
+    name: 'Facturation par le secrétariat',
+    purpose: 'Facturer et noter les paiements au nom du médecin qui l\'autorise, et lui transmettre une demande d\'ordonnance',
+    data_categories: ['Identité, mutuelle, statut BIM et dossier médical global', 'Prestations et montants des factures de ce médecin, sur un an', 'Texte de la demande d\'ordonnance', 'Autorisation : médecin, personne, dates'],
+    data_subjects: ['Patients', 'Médecins et secrétariat'],
+  },
+  {
     name: 'Fichier pour le comptable',
     purpose: 'Tenir la comptabilité du médecin',
     data_categories: ['Factures, paiements, dates et montants', 'Nom du patient, seulement si le médecin le choisit', 'Ni prestation, ni diagnostic, ni numéro national'],

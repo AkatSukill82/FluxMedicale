@@ -12,6 +12,7 @@ import { createPageUrl } from '@/utils';
 import { PERMISSIONS, usePermissions } from '../auth/RBACGuard';
 import { isInsuranceError } from '../facturation/invoiceUtils';
 import { useSyncManager } from '../offline/useSyncManager';
+import { callSecretariat, isSecretariat } from '../secretariat/secretariat';
 import { useServiceStatus } from './useServiceStatus';
 
 /** Un rappel raté il y a longtemps ne sert plus au patient. */
@@ -21,7 +22,8 @@ const MAX_DRAFTS = 5;
 const count = (n, one, many) => `${n} ${n > 1 ? many : one}`;
 const patientName = (patient) => [patient?.name?.[0]?.given?.[0], patient?.name?.[0]?.family].filter(Boolean).join(' ') || 'un patient';
 
-const loadRefused = async () => (await base44.entities.Invoice.filter({ status: { $in: ['ERROR', 'REJECTED', 'PARTIAL'] } }, '-invoice_date', 200)).filter(isInsuranceError);
+const loadRefused = async (user) => (isSecretariat(user) ? (await callSecretariat('invoices')).invoices
+  : await base44.entities.Invoice.filter({ status: { $in: ['ERROR', 'REJECTED', 'PARTIAL'] } }, '-invoice_date', 200)).filter(isInsuranceError);
 const loadReminders = () => base44.entities.PatientReminder.filter(
   { statut: 'echec', date_rappel: { $gte: subDays(new Date(), REMINDER_DAYS).toISOString() } }, '-date_rappel', 100,
 );
@@ -61,7 +63,7 @@ export function useToFix() {
     enabled: !!user,
     queryFn: async () => {
       const results = await Promise.allSettled([
-        sees.invoices ? loadRefused() : [],
+        sees.invoices ? loadRefused(user) : [],
         sees.calendar ? loadReminders() : [],
         sees.consultations ? loadDrafts(user.email) : [],
         // Un médecin seul sur l'app n'a pas de cabinet à choisir.

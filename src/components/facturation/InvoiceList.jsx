@@ -38,6 +38,8 @@ export default function InvoiceList({ invoices, getPatient, withPatient = false 
   const [opened, setOpened] = useState(null);
   const [paying, setPaying] = useState(null);
   const hasUnpaid = invoices.some((invoice) => getPatientDue(invoice) > 0);
+  // Secrétariat qui facture pour plusieurs médecins.
+  const hasSeveralDoctors = new Set(invoices.map((invoice) => invoice.medecin_nom)).size > 1;
 
   return (
     <>
@@ -53,7 +55,7 @@ export default function InvoiceList({ invoices, getPatient, withPatient = false 
               >
                 <span className="block break-words font-medium">{withPatient ? invoice.patient_name || 'Patient' : services || 'Attestation'}</span>
                 <span className="tabular block text-sm text-muted-foreground">
-                  {[formatDateSafe(invoice.invoice_date), withPatient && services].filter(Boolean).join(', ')}
+                  {[formatDateSafe(invoice.invoice_date), withPatient && services, hasSeveralDoctors && `Dr ${invoice.medecin_nom}`].filter(Boolean).join(', ')}
                 </span>
               </button>
               <Badge className={cn('justify-self-start max-sm:order-3', state.color)}>{state.label}</Badge>

@@ -19,7 +19,7 @@ import AutoBackupService from '../components/backup/AutoBackupService';
 import CabinetManager from '../components/cabinet/CabinetManager';
 import { identityOf, isNumberLocked, saveInami } from '../components/profile/identity';
 import IdentityFields from '../components/profile/IdentityFields';
-import LiaisonMedecinSecretaireTab from '../components/profile/LiaisonMedecinSecretaireTab';
+import BillingMandates from '../components/secretariat/BillingMandates';
 import AutoReadSetup from '../components/eid/AutoReadSetup';
 import Page from '../components/Page';
 import PageHeader from '../components/PageHeader';
@@ -461,7 +461,7 @@ export default function ProfilMedecinPage() {
 
         <TabsContent value="cabinet" className="space-y-8">
           <CabinetManager />
-          {isAdmin && <LiaisonMedecinSecretaireTab user={currentUser} />}
+          {isDoctor && <BillingMandates user={currentUser} />}
         </TabsContent>
 
         <TabsContent value="facturation" className="space-y-5">

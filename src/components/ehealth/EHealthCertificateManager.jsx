@@ -293,6 +293,7 @@ export default function EHealthCertificateManager() {
                     <li>• Téléchargez le fichier .p12</li>
                     <li>• Notez le mot de passe fourni (ne peut pas être récupéré)</li>
                     <li>• Conservez le certificat en lieu sûr (clé USB chiffrée, etc.)</li>
+                    <li>• Ne donnez son mot de passe à personne, pas même à votre secrétariat : autorisez-le plutôt dans Paramètres, onglet « Cabinet »</li>
                     <li>• Le certificat est valide 3 ans</li>
                   </ul>
                 </div>

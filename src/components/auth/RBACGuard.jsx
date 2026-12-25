@@ -18,7 +18,7 @@ export const ROLE_LABELS = {
 export const ROLE_DESCRIPTIONS = {
   [ROLES.ADMIN]: 'Accès complet : gestion utilisateurs, configuration, données cliniques et facturation',
   [ROLES.EDITOR]: 'Accès clinique : consultation, prescription, facturation, sans gestion utilisateurs/système',
-  [ROLES.VIEWER]: 'Agenda, identité et coordonnées des patients, messagerie interne et stock. Rien de médical, aucune facture'
+  [ROLES.VIEWER]: 'Agenda, identité et coordonnées des patients, messagerie interne et stock. Rien de médical. Facture au nom d\'un médecin qui l\'autorise'
 };
 
 export const ROLE_COLORS = {
@@ -109,13 +109,13 @@ const ROLE_PERMISSIONS = {
   ]
 };
 
+/** Avec l'autorisation d'un médecin (Paramètres › Cabinet). Le serveur la revérifie à chaque demande : ceci n'ouvre que les menus. */
+const BILLING_FOR_DOCTOR = [PERMISSIONS.VIEW_INVOICES, PERMISSIONS.CREATE_INVOICES, PERMISSIONS.SEND_INVOICES];
+
 // Hook principal
 export const usePermissions = (user) => {
-  const hasPermission = (permission) => {
-    if (!user) return false;
-    const perms = ROLE_PERMISSIONS[user.role] || [];
-    return perms.includes(permission);
-  };
+  const perms = [...(ROLE_PERMISSIONS[user?.role] || []), ...(user?.role === ROLES.VIEWER && user.facture_pour?.length ? BILLING_FOR_DOCTOR : [])];
+  const hasPermission = (permission) => perms.includes(permission);
 
   const hasAnyPermission = (permissions) => {
     return permissions.some(p => hasPermission(p));
@@ -150,7 +150,7 @@ export const usePermissions = (user) => {
     isSecretaire,
     userRole: user?.role,
     roleLabel: ROLE_LABELS[user?.role] || 'Inconnu',
-    permissions: ROLE_PERMISSIONS[user?.role] || []
+    permissions: perms
   };
 };
 

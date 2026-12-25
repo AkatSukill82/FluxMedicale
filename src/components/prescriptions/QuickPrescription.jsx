@@ -42,8 +42,9 @@ function Created({ prescription, patient, onClose }) {
  * Ordonnance sans consultation : la même saisie que dans la consultation, allergies en vue.
  *
  * @param {object[]} [initialMedications]  déjà dans l'ordonnance à l'ouverture, à relire (renouvellement)
+ * @param {(prescription: object) => void} [onCreated]
  */
-export default function QuickPrescription({ patient, onClose, initialMedications = [] }) {
+export default function QuickPrescription({ patient, onClose, initialMedications = [], onCreated }) {
   const queryClient = useQueryClient();
   const [medications, setMedications] = useState(() => addDrugs([], initialMedications));
   const [created, setCreated] = useState(null);
@@ -75,6 +76,7 @@ export default function QuickPrescription({ patient, onClose, initialMedications
       invalidatePrescriptionQueries(queryClient);
       queryClient.invalidateQueries({ queryKey: ['patientDocuments', patient.id] });
       setCreated(prescription);
+      onCreated?.(prescription);
     },
     onError: (error) => toast.error("L'ordonnance n'a pas été enregistrée", { description: plainError(error) }),
   });

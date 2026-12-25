@@ -260,6 +260,25 @@
           }
         }
       }
+    },
+    "medecin_email": {
+      "type": "string",
+      "description": "Médecin à qui la demande est adressée"
+    },
+    "transmise_par_id": {
+      "type": "string",
+      "description": "Personne du secrétariat qui l'a transmise : elle est prévenue de la réponse, sans lire la demande",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
+    },
+    "creation_ref": {
+      "type": "string",
+      "description": "Référence unique posée à la création, pour ne pas créer deux fois après une coupure"
     }
   },
   "required": [

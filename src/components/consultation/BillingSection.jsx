@@ -82,11 +82,13 @@ function ServiceRow({ code, conventioned, onChange, onRemove }) {
  * Ce que le patient paie. Tout est prêt d'avance : on n'ouvre cette partie que pour changer
  * quelque chose. Les réglages rares (tarif libre, tiers payant, frais fixes) sont repliés.
  *
+ * @param {object} user  médecin dont l'attestation porte le nom
+ * @param {boolean} [isForDoctor]  encodée par le secrétariat en son nom : ses habitudes ne se changent pas d'ici
  * @param {string} [date]  jour de la visite (AAAA-MM-JJ), qui décide du tarif ; aujourd'hui par défaut
  */
 export default function BillingSection({
   patient, patientName, user, codes, setCodes, conventioned, setConventioned, type, setType,
-  payment, setPayment, paymentReference, date,
+  payment, setPayment, paymentReference, date, isForDoctor = false,
 }) {
   const queryClient = useQueryClient();
   const services = codes.filter((c) => !c.is_memo);
@@ -198,7 +200,7 @@ export default function BillingSection({
             />
           )}
 
-          {services.length > 0 && (
+          {services.length > 0 && !isForDoctor && (
             <label className="flex cursor-pointer items-center gap-3 text-sm">
               <Checkbox checked={isUsual} disabled={usual.isPending} onCheckedChange={(on) => usual.mutate(!!on)} />
               Me proposer ceci d&apos;office à chaque consultation

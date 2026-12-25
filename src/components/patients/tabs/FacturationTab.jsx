@@ -3,17 +3,22 @@ import { useQuery } from '@tanstack/react-query';
 import { Loader2, Plus } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
+import { useAuth } from '@/lib/AuthContext';
 import InvoiceList from '../../facturation/InvoiceList';
 import { formatCents, getPatientDue } from '../../facturation/invoiceUtils';
+import { callSecretariat, isSecretariat } from '../../secretariat/secretariat';
 
 const RECENT = 10;
 
 /** Attestations du patient : ce qu'il doit encore, puis la liste. */
 export default function FacturationTab({ patient, onNewBilling }) {
   const [showAll, setShowAll] = useState(false);
+  const { user } = useAuth();
   const { data: invoices = [], isLoading, isError, refetch } = useQuery({
     queryKey: ['invoices', patient.id],
-    queryFn: () => base44.entities.Invoice.filter({ patient_id: patient.id }, '-invoice_date'),
+    queryFn: async () => (isSecretariat(user) ? (await callSecretariat('invoices', { patient_id: patient.id })).invoices
+      : base44.entities.Invoice.filter({ patient_id: patient.id }, '-invoice_date')),
+    enabled: !!user,
   });
   const due = invoices.reduce((sum, invoice) => sum + getPatientDue(invoice), 0);
 

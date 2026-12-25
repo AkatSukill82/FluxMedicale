@@ -1,0 +1,72 @@
+{
+  "name": "BillingMandate",
+  "type": "object",
+  "description": "Autorisation qu'un médecin donne à une personne du secrétariat de facturer en son nom. Seule la fonction « secretariat » y touche.",
+  "properties": {
+    "cabinet_id": {
+      "type": "string",
+      "description": "Cabinet où ils travaillent tous les deux"
+    },
+    "medecin_id": {
+      "type": "string"
+    },
+    "medecin_email": {
+      "type": "string"
+    },
+    "secretaire_id": {
+      "type": "string"
+    },
+    "secretaire_email": {
+      "type": "string"
+    },
+    "statut": {
+      "type": "string",
+      "enum": [
+        "active",
+        "retiree"
+      ],
+      "default": "active"
+    },
+    "debut": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "fin": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "retire_par": {
+      "type": "string",
+      "description": "E-mail de la personne qui l'a retirée"
+    }
+  },
+  "required": [
+    "cabinet_id",
+    "medecin_id",
+    "secretaire_id",
+    "statut",
+    "debut"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "systeme"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "systeme"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "systeme"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "systeme"
+      }
+    }
+  }
+}

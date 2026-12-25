@@ -87,6 +87,7 @@ export const CONTENTS = [
       { id: 'suivi', text: 'Ce qui est reçu et ce qui manque, avec un bouton « Payé »' },
       { id: 'refus', text: 'Codes de refus des mutuelles expliqués' },
       { id: 'verifier', text: 'Vérifier une facture avant de la créer : prix comparé au tarif officiel, et ce qui manque pour la mutuelle. Pas pour un eAttest' },
+      { id: 'secretariat', text: 'Le secrétariat facture au nom du médecin qui l\'autorise, sans jamais avoir son certificat' },
       { id: 'mycarenet', text: 'Envoi à la mutuelle et assurabilité (MyCareNet)', service: 'myCareNet' },
       { id: 'export', text: 'Fichier Excel complet pour le comptable, avec ou sans le nom des patients' },
     ],

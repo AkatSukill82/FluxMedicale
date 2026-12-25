@@ -25,6 +25,7 @@ import { getPatientFullName } from '@/components/prescriptions/prescriptionServi
 import RenewalReview from '@/components/prescriptions/RenewalReview';
 import { useCanPrescribe } from '@/components/prescriptions/useCanPrescribe';
 import { getAgreementDaysLeft, useMedicationTasks } from '@/components/prescriptions/useMedicationRequests';
+import OfficeRequestReview from '@/components/secretariat/OfficeRequestReview';
 import Page from '../components/Page';
 import PageHeader from '../components/PageHeader';
 import ServiceNotice from '../components/services/ServiceNotice';
@@ -43,6 +44,9 @@ const TOOLS = {
   electroniques: { label: 'Ordonnances électroniques', Panel: EPrescriptionsPanel },
 };
 
+/** Transmise par le secrétariat, avec les mots du patient : l'ordonnance reste entièrement à faire. */
+const isOfficeRequest = (record) => !!record.transmise_par_id;
+
 const drugNames = (record) => (record.medications || []).map((m) => m.nom_produit).filter(Boolean).join(', ') || 'médicament non précisé';
 
 export default function PrescriptionsPage() {
@@ -54,6 +58,7 @@ export default function PrescriptionsPage() {
   const [searchParams] = useSearchParams();
   const [tool, setTool] = useState(() => (searchParams.get('vue') in TOOLS ? searchParams.get('vue') : null));
   const [renewal, setRenewal] = useState(null);
+  const [officeRequest, setOfficeRequest] = useState(null);
   const [agreement, setAgreement] = useState(null);
   const [isCreating, setIsCreating] = useState(false);
   const [search, setSearch] = useState('');
@@ -94,7 +99,7 @@ export default function PrescriptionsPage() {
   const isMine = (email) => !shared || !onlyMine || !email || email === user.email;
   const ownerOf = ({ kind, record }) => ({
     chapterIV: record.prescriber_email, expiring: record.prescriber_email, reminder: record.medecin_email,
-  })[kind] || prescriptions.find((p) => p.id === record.original_prescription_id)?.medecin_email;
+  })[kind] || record.medecin_email || prescriptions.find((p) => p.id === record.original_prescription_id)?.medecin_email;
   const tasks = allTasks.filter((task) => isMine(ownerOf(task)));
 
   // Une recherche regarde partout, même dans les ordonnances terminées.
@@ -105,6 +110,14 @@ export default function PrescriptionsPage() {
   const renderTask = ({ kind, record }) => {
     const patientName = nameOf(record.patient_id);
     const key = `${kind}-${record.id}`;
+    if (isOfficeRequest(record)) {
+      return (
+        <Task
+          key={key} title={patientName} detail={`Demandé au secrétariat : ${drugNames(record)}`} disabled={!canPrescribe} action="Décider" onAction={() => setOfficeRequest(record)}
+          badge={record.priority === 'URGENT' && <Badge className="bg-red-600 text-white">Urgent</Badge>}
+        />
+      );
+    }
     if (kind === 'renewal' || kind === 'missing') {
       return (
         <Task
@@ -212,6 +225,7 @@ export default function PrescriptionsPage() {
         {!showAll && visible.length > RECENT && <Button variant="outline" onClick={() => setShowAll(true)}>Voir les {visible.length} ordonnances</Button>}
       </section>
 
+      {officeRequest && <OfficeRequestReview key={officeRequest.id} request={officeRequest} patient={patientsMap[officeRequest.patient_id]} onClose={() => setOfficeRequest(null)} />}
       {renewal && <RenewalReview key={renewal.id} request={renewal} patient={patientsMap[renewal.patient_id]} onClose={() => setRenewal(null)} />}
       {agreement && (
         <ChapterIVRequestDetail

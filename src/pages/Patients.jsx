@@ -2,6 +2,7 @@ import React, { useCallback, useState, useEffect, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { plainError } from '@/lib/plainError';
+import { isMember, isPrivatePatient } from '@/lib/practice';
 import { base44 } from '@/api/base44Client';
 import { recordPatientAccess } from '@/lib/auditLog';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
@@ -52,6 +53,8 @@ import ChapitreIVTab from '../components/patients/tabs/ChapitreIVTab';
 
 // Import modals
 import QuickBilling from '../components/facturation/QuickBilling';
+import AskPrescription from '../components/secretariat/AskPrescription';
+import { isSecretariat } from '../components/secretariat/secretariat';
 import QuickPrescription from '../components/prescriptions/QuickPrescription';
 import QuickVaccination from '../components/vaccinations/QuickVaccination';
 import SumehrEditor from '../components/sumehr/SumehrEditor';
@@ -132,6 +135,9 @@ export default function Patients() {
   // Lien de l'agenda : ouvrir le dossier et commencer aussitôt la consultation.
   const showRecalls = urlParams.get('vue') === 'rappels';
   const startConsultation = urlParams.get('action') === 'consultation';
+  // Lien de l'agenda pour le secrétariat : facturer la visite, au nom du médecin du rendez-vous.
+  const startBilling = urlParams.get('action') === 'attestation';
+  const [billingDoctor, setBillingDoctor] = useState(undefined);
   // Lien de « À régler » : reprendre une consultation restée en brouillon.
   const draftToResume = urlParams.get('reprise');
   
@@ -150,6 +156,7 @@ export default function Patients() {
   
   const [activeTab, setActiveTab] = useState('consultation');
   const [showQuickBilling, setShowQuickBilling] = useState(false);
+  const [showAskPrescription, setShowAskPrescription] = useState(false);
   // Fenêtre d'ordonnance : null, ou les médicaments à y mettre d'avance (renouvellement).
   const [quickPrescription, setQuickPrescription] = useState(null);
   const [showQuickVaccination, setShowQuickVaccination] = useState(false);
@@ -175,6 +182,8 @@ export default function Patients() {
   useEffect(() => {
     setActiveTab(TAB_ALIASES[requestedTab] || requestedTab || 'consultation');
     setShowQuickBilling(false);
+    setShowAskPrescription(false);
+    setBillingDoctor(undefined);
     setQuickPrescription(null);
     setShowQuickVaccination(false);
     setShowDocumentGenerator(false);
@@ -195,6 +204,8 @@ export default function Patients() {
   const canSeeMedical = permissions.hasPermission(PERMISSIONS.VIEW_MEDICAL_DATA);
   // Un dossier repris est complet : allergies, traitements, consultations.
   const canImport = canCreatePatient && canSeeMedical;
+  const isOffice = isSecretariat(currentUser);
+  const canSeeInvoices = permissions.hasPermission(PERMISSIONS.VIEW_INVOICES);
 
   const { data: patient, isLoading } = useOfflinePatient(patientId);
 
@@ -224,6 +235,14 @@ export default function Patients() {
       .finally(() => { if (isCurrent) navigate(createPageUrl(`Patients?patient=${openedId}`), { replace: true }); });
     return () => { isCurrent = false; };
   }, [startConsultation, draftToResume, canConsult, openedId, doctorEmail, navigate]);
+
+  const appointmentDoctor = urlParams.get('medecin');
+  useEffect(() => {
+    if (!startBilling || !canBill || !openedId) return;
+    setBillingDoctor(appointmentDoctor || undefined);
+    setShowQuickBilling(true);
+    navigate(createPageUrl(`Patients?patient=${openedId}`), { replace: true });
+  }, [startBilling, appointmentDoctor, canBill, openedId, navigate]);
 
   const safetyData = usePatientSafetyData(canSeeMedical ? patient : null);
   const allergyInfo = describeAllergies({ ...safetyData, freeText: patient?.allergies });
@@ -504,12 +523,13 @@ export default function Patients() {
     permissions.hasPermission(PERMISSIONS.VIEW_PRESCRIPTIONS) && { key: 'ordonnances', label: t('nav.prescriptions') },
     canSeeMedical && { key: 'documents', label: t('patient.documents') },
     { key: 'admin', label: t('patient.identity'), className: cn(canSeeMedical && 'max-sm:hidden') },
+    isOffice && canSeeInvoices && { key: 'billing', label: t('patient.receipts') },
   ].filter(Boolean);
   // Ce dont on se sert de temps en temps.
   const moreTabs = [
     canSeeMedical && { key: 'antecedents', label: t('patient.background') },
     canSeeMedical && { key: 'labo', label: t('patient.lab') },
-    permissions.hasPermission(PERMISSIONS.VIEW_INVOICES) && { key: 'billing', label: t('patient.receipts') },
+    !isOffice && canSeeInvoices && { key: 'billing', label: t('patient.receipts') },
     canSeeMedical && { key: 'suivi', label: t('patient.goals') },
     canSeeMedical && { key: 'history', label: t('patient.history') },
     canSeeMedical && { key: 'secure-files', label: t('patient.secureFiles') },
@@ -632,6 +652,10 @@ export default function Patients() {
               <Button size="lg" variant="outline" className="max-sm:flex-1 max-sm:px-3" onClick={() => setQuickPrescription([])}><Pill /> Ordonnance</Button>
             )}
             {canSeeMedical && <Button size="lg" variant="outline" className="max-sm:flex-1 max-sm:px-3" onClick={() => setShowDocumentGenerator(true)}><FileText /> Document</Button>}
+            {isOffice && canBill && <Button size="lg" className="max-sm:flex-1" onClick={() => setShowQuickBilling(true)}><CreditCard /> Attestation</Button>}
+            {isOffice && isMember(currentUser) && !isPrivatePatient(patient) && (
+              <Button size="lg" variant="outline" className="max-sm:flex-1 max-sm:px-3" onClick={() => setShowAskPrescription(true)}><Pill /> Demande d&apos;ordonnance</Button>
+            )}
             {(canBill || canEditMedical || canPrepareVisit) && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -641,7 +665,7 @@ export default function Patients() {
                   {canEditMedical && <DropdownMenuItem onSelect={() => setShowQuickVaccination(true)}><Syringe /> Vaccin</DropdownMenuItem>}
                   {canPrepareVisit && <DropdownMenuItem asChild><Link to={createPageUrl(`Agenda?patient=${patient.id}`)}><CalendarPlus /> Rendez-vous</Link></DropdownMenuItem>}
                   {canPrepareVisit && <DropdownMenuItem onSelect={() => setShowQuestionnaire(true)}><ClipboardList /> Questionnaire avant la visite</DropdownMenuItem>}
-                  {canBill && <DropdownMenuItem onSelect={() => setShowQuickBilling(true)}><CreditCard /> Attestation sans consultation</DropdownMenuItem>}
+                  {canBill && !isOffice && <DropdownMenuItem onSelect={() => setShowQuickBilling(true)}><CreditCard /> Attestation sans consultation</DropdownMenuItem>}
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
@@ -654,7 +678,7 @@ export default function Patients() {
           </p>
         )}
 
-        {moreTabs.length > 0 && <nav aria-label="Dossier du patient" className="flex flex-wrap gap-1.5 max-sm:gap-1">
+        {mainTabs.length + moreTabs.length > 1 && <nav aria-label="Dossier du patient" className="flex flex-wrap gap-1.5 max-sm:gap-1">
           {mainTabs.map(({ key, label, className }) => (
             <Button
               key={key} variant={currentTab === key ? 'default' : 'secondary'} className={cn('max-sm:px-2', className)}
@@ -663,7 +687,7 @@ export default function Patients() {
               {label}
             </Button>
           ))}
-          <DropdownMenu>
+          {moreTabs.length > 0 && <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant={openMore ? 'default' : 'secondary'} className={cn('max-sm:gap-1 max-sm:px-2', isIdentityInMore && 'max-sm:bg-primary max-sm:text-primary-foreground max-sm:hover:bg-primary/90')}>
                 {openMore ? openMore.label : t('nav.more')} <ChevronDown />
@@ -672,7 +696,7 @@ export default function Patients() {
             <DropdownMenuContent align="start">
               {moreTabs.map(({ key, label, className }) => <DropdownMenuItem key={key} className={className} onSelect={() => openTab(key)}>{label}</DropdownMenuItem>)}
             </DropdownMenuContent>
-          </DropdownMenu>
+          </DropdownMenu>}
         </nav>}
       </Page></header>
 
@@ -693,8 +717,10 @@ export default function Patients() {
           patient={patient}
           isOpen={showQuickBilling}
           onClose={() => setShowQuickBilling(false)}
+          doctorEmail={billingDoctor}
         />
       )}
+      {showAskPrescription && <AskPrescription patient={patient} onClose={() => setShowAskPrescription(false)} />}
 
       {quickPrescription && (
         <QuickPrescription patient={patient} initialMedications={quickPrescription} onClose={() => setQuickPrescription(null)} />

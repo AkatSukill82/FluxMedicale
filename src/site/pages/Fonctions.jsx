@@ -14,7 +14,7 @@ const MOMENTS = [
       ['Agenda du cabinet', 'La semaine ou le jour, avec les congés et les indisponibilités de chaque médecin. Un rendez-vous se déplace en le glissant.'],
       ['Carte eID', 'Sur un ordinateur Windows, insérer la carte ouvre le dossier, sans code PIN. Les doublons sont signalés.'],
       ['Reprise d\'un autre logiciel', 'Les fichiers KMEHR (SMF, PMF, SumEHR), les fichiers FHIR et les tableaux CSV sont lus et comparés aux dossiers existants. Vous voyez ce qui sera repris avant d\'enregistrer. Pas encore essayé avec les exports réels des autres logiciels.'],
-      ['Secrétariat', 'Un accès à part pour encoder les rendez-vous et suivre le stock. Il voit le motif des rendez-vous, pas le dossier médical.'],
+      ['Secrétariat', 'Un accès à part pour encoder les rendez-vous, suivre le stock, facturer au nom d\'un médecin qui l\'autorise et lui transmettre une demande d\'ordonnance. Il voit le motif des rendez-vous, pas le dossier médical.'],
     ],
   },
   {
