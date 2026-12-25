@@ -32,6 +32,8 @@ function summarize(patient: Record<string, any>) {
     birthDate: patient.birthDate,
     gender: patient.gender,
     identifier: patient.identifier,
+    // Une carte lue ne complète l'adresse que s'il n'y en a pas : encore faut-il le savoir.
+    address: patient.address,
     created_date: patient.created_date,
   };
 }

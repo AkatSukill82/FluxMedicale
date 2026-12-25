@@ -57,8 +57,8 @@ test('la page Facturation du secrétariat : payer, annuler, envoyer, sans les re
     changes: {
       ...allowed('claire', 'tom'),
       Invoice: [
-        invoice('due', 'claire'), invoice('mine', 'tom', { patient_name: 'Marc Delvaux', patient_id: 'marc', encode_par: 'Sofia Rossi', encode_par_id: 'sofia', invoice_lines: [{ id: 'l', description: 'Erreur de saisie', nomenclature_code: '101032', quantity: 1, unit_price: 3000, amount: 3000 }] }),
-        invoice('third', 'tom', { patient_name: 'Marc Delvaux', patient_id: 'marc', type: 'EFACT', status: 'PENDING', patient_contribution: 0, insurance_contribution: 3000 }),
+        invoice('due', 'claire'), invoice('dear', 'claire', { type: 'EFACT', status: 'PENDING', patient_contribution: 1250, insurance_contribution: 1750 }), invoice('mine', 'tom', { patient_name: 'Marc Delvaux', patient_id: 'marc', encode_par: 'Sofia Rossi', encode_par_id: 'sofia', invoice_lines: [{ id: 'l', description: 'Erreur de saisie', nomenclature_code: '101032', quantity: 1, unit_price: 3000, amount: 3000 }] }),
+        invoice('third', 'tom', { patient_name: 'Marc Delvaux', patient_id: 'marc', type: 'EFACT', status: 'PENDING', total_amount: 2350, patient_contribution: 600, insurance_contribution: 1750, invoice_lines: [{ id: 'l', description: 'Consultation', nomenclature_code: '101032', quantity: 1, unit_price: 2350, amount: 2350 }] }),
       ],
     },
   });
@@ -69,7 +69,7 @@ test('la page Facturation du secrétariat : payer, annuler, envoyer, sans les re
   assert.equal(await page.getByRole('button', { name: /comptable/ }).count(), 0);
   await page.getByText(/Dr Tom Maes/).first().waitFor();
 
-  await page.getByRole('button', { name: 'Noter le paiement de Hélène Vandamme' }).click();
+  await page.getByRole('button', { name: 'Noter le paiement de Hélène Vandamme' }).first().click();
   await page.getByRole('button', { name: 'Bancontact' }).click();
   await eventually(() => server.tables.Invoice.find(({ id, amount_paid }) => id === 'due' && amount_paid === 3000), 'paiement noté');
 
@@ -85,7 +85,10 @@ test('la page Facturation du secrétariat : payer, annuler, envoyer, sans les re
   await page.getByText("l'envoi utilisera le certificat de chaque médecin, sans vous le donner", { exact: false }).waitFor();
   await page.getByRole('button', { name: /transmises|Tout/ }).first().click();
   await eventually(() => server.tables.InvoiceBatch?.[0]?.status === 'SENT', 'envoi classé');
-  assert.deepEqual([server.tables.InvoiceBatch[0].medecin_id, server.tables.InvoiceBatch[0].encode_par], ['tom', 'Sofia Rossi']);
+  assert.deepEqual([server.tables.InvoiceBatch.length, server.tables.InvoiceBatch[0].medecin_id, server.tables.InvoiceBatch[0].encode_par], [1, 'tom', 'Sofia Rossi']);
+  // Un prix au-dessus du tarif officiel ne part pas : la raison est écrite sous le nom du patient.
+  await page.getByRole('row', { name: /Hélène Vandamme/ }).getByText(/30,00\s€ demandés, le tarif officiel est de .* Un médecin conventionné garde le tarif officiel\./).waitFor();
+  assert.equal(server.tables.Invoice.find(({ id }) => id === 'dear').status, 'PENDING');
   assert.deepEqual([...problems, ...serverProblems()], []);
 });
 
@@ -124,3 +127,99 @@ test('une demande d’ordonnance passe du secrétariat au médecin, et la répon
   assert.match(note.message, /^Marc Delvaux : Dr Tom Maes ne fait pas l'ordonnance\. Prenez rendez-vous$/);
   assert.deepEqual([...problems, ...serverProblems()], []);
 });
+
+const field = (scope, label) => scope.getByLabel(label, { exact: true });
+/** Fichier de l'eID Viewer, avec une personne inventée. */
+const eidFile = ({ niss, family, given, born, street, zip, city }) => ({
+  name: 'carte.eid', mimeType: 'application/xml',
+  buffer: Buffer.from(`<?xml version="1.0"?><eid><identity nationalnumber="${niss}" dateofbirth="${born}" gender="female"><name>${family}</name><firstname>${given}</firstname></identity><address><streetandnumber>${street}</streetandnumber><zip>${zip}</zip><municipality>${city}</municipality></address></eid>`),
+});
+const validNiss = (base) => `${base}${String(97 - (Number(base) % 97)).padStart(2, '0')}`;
+
+for (const size of ['tablet', 'phone']) {
+  test(`le secrétariat crée un patient, puis corrige sa fiche (${size})`, async (t) => {
+    const { open, server, problems, serverProblems } = await startApp(t);
+    const page = await open('sofia', 'Patients', { size });
+    await page.getByRole('button', { name: 'Nouveau patient' }).click();
+    const form = page.getByRole('dialog', { name: 'Nouveau patient' });
+    await field(form, 'Nom').fill('Peeters');
+    await field(form, 'Prénom').fill('Nora');
+    await field(form, 'Date de naissance').fill('1991-04-12');
+    await field(form, 'Sexe').click();
+    await page.getByRole('option', { name: 'Femme' }).click();
+    await field(form, 'GSM (facultatif)').fill('0470 00 00 21');
+    await form.getByRole('button', { name: 'Créer le dossier' }).click();
+    await page.getByRole('heading', { name: 'Nora Peeters' }).waitFor();
+    const [nora] = server.tables.Patient;
+    assert.deepEqual([nora.cabinet_id, nora.created_by_id, nora.statut, nora.telecom[0].value], ['oak', undefined, 'Actif', '0470 00 00 21']);
+
+    await page.getByRole('button', { name: 'Modifier la fiche' }).click();
+    const file = page.getByRole('form', { name: 'Fiche du patient' });
+    await field(file, 'Mutuelle').fill('Mutualité inventée');
+    await field(file, 'Rue et numéro').fill('Rue Neuve 2');
+    await field(file, 'Code postal').fill('5000');
+    await field(file, 'Commune').fill('Namur');
+    assert.equal(await file.getByLabel(/Allergies|Volontés|Médecin traitant/).count(), 0);
+    await file.getByRole('button', { name: 'Enregistrer' }).click();
+    await page.getByText('Fiche enregistrée').waitFor();
+    await page.getByText('Rue Neuve 2, 5000 Namur').waitFor();
+    assert.deepEqual([nora.mutuelle, nora.address[0].city, nora.name[0].family], ['Mutualité inventée', 'Namur', 'Peeters']);
+    assert.deepEqual(server.tables.AuditLog.filter(({ action }) => /PATIENT_(BY|CORRECTED)/.test(action)).map(({ action }) => action), ['SERVER_PATIENT_CORRECTED_BY_SECRETARIAT', 'SERVER_PATIENT_BY_SECRETARIAT']);
+
+    const doctor = await open('tom', `Patients?patient=${nora.id}`);
+    await doctor.getByRole('heading', { name: 'Nora Peeters' }).waitFor();
+    assert.deepEqual([...problems, ...serverProblems()], []);
+  });
+}
+
+test('la carte eID remplit la fiche pour le secrétariat, et ne remplace jamais une adresse connue', async (t) => {
+  const known = validNiss('640210002');
+  const Patient = data.Patient.map((patient) => (patient.id === 'helene' ? { ...patient, identifier: [{ system: 'https://www.ehealth.fgov.be/standards/fhir/core/NamingSystem/ssin', value: known }] } : patient));
+  const { open, server, problems, serverProblems } = await startApp(t, { changes: { Patient } });
+  const page = await open('sofia', 'Dashboard', { size: 'tablet' });
+  const read = async (card) => {
+    await page.locator('input[type=file][accept*=".eid"]').first().setInputFiles(eidFile(card));
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Lire la carte' }).click();
+  };
+  await read({ niss: validNiss('910412002'), family: 'Peeters', given: 'Nora', born: '19910412', street: 'Rue Neuve 2', zip: '5000', city: 'Namur' });
+  await page.getByRole('heading', { name: 'Nora Peeters' }).waitFor();
+  const [nora] = server.tables.Patient;
+  assert.deepEqual([nora.birthDate, nora.gender, nora.address[0].city, nora.identifier[0].value, nora.created_by_id], ['1991-04-12', 'female', 'Namur', validNiss('910412002'), undefined]);
+
+  await page.goto(page.url().replace(/Patients.*/, 'Dashboard'));
+  await read({ niss: known, family: 'Vandamme', given: 'Hélène', born: '19640210', street: 'Ailleurs 1', zip: '1000', city: 'Bruxelles' });
+  await page.getByRole('heading', { name: 'Hélène Vandamme' }).waitFor();
+  assert.deepEqual(server.tables.Patient.find(({ id }) => id === 'helene').address, data.Patient[0].address);
+  assert.equal(server.tables.Patient.length, data.Patient.length + 1);
+  assert.deepEqual([...problems, ...serverProblems()], []);
+});
+
+for (const size of ['tablet', 'phone']) {
+  test(`un prix trop haut est refusé par le serveur, et l’écran dit pourquoi (${size})`, async (t) => {
+    const { User, BillingMandate } = allowed('claire', 'tom');
+    const { open, server, problems, serverProblems } = await startApp(t, { changes: { BillingMandate, User: User.map((user) => (user.id === 'claire' ? { ...user, is_conventionne: false } : user)) } });
+    const page = await open('sofia', 'Patients?patient=helene', { size });
+    await page.getByRole('button', { name: 'Attestation', exact: true }).click();
+    const form = page.getByRole('dialog', { name: 'Attestation' });
+    const choose = async (name) => { await form.getByRole('combobox', { name: 'Au nom de' }).click(); await page.getByRole('option', { name }).click(); await form.getByText(/Code 101032/).waitFor(); };
+    await choose('Dr Tom Maes');
+    await form.getByText('Tiers payant, frais fixes', { exact: true }).click();
+    assert.equal(await form.getByRole('checkbox', { name: /Tarif libre/ }).count(), 0, 'Tom est conventionné : pas de prix libre au secrétariat');
+
+    await choose('Dr Claire Fontaine');
+    await form.getByRole('button', { name: /^Changer le prix/ }).click();
+    await form.getByLabel('Honoraire en euros').fill('50');
+    await form.getByRole('checkbox', { name: 'Imprimer le reçu' }).click();
+    // Claire devient conventionnée pendant que la fenêtre est ouverte.
+    server.tables.User.find(({ id }) => id === 'claire').is_conventionne = true;
+    await form.getByRole('button', { name: 'Enregistrer' }).click();
+    await page.getByText(/50,00\s€ demandés, le tarif officiel est de .* Un médecin conventionné garde le tarif officiel\./).waitFor();
+    assert.equal(server.tables.Invoice.length, 0);
+
+    server.tables.User.find(({ id }) => id === 'claire').is_conventionne = false;
+    await form.getByRole('button', { name: 'Enregistrer' }).click();
+    await page.getByText('Attestation enregistrée au nom de Dr Claire Fontaine').waitFor();
+    assert.equal(server.tables.Invoice[0].total_amount, 5000);
+    assert.deepEqual([...problems, ...serverProblems()], []);
+  });
+}

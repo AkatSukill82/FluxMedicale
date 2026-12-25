@@ -19,6 +19,15 @@ export const EMPTY_FORM = {
   care_wishes: '', allergies: '',
 };
 
+/** Cases que le secrétariat remplit : rien de médical. Le serveur a la même liste (base44/shared/patientAdmin.ts) et refuse le reste. */
+export const OFFICE_FIELDS = [
+  'family', 'given', 'birthDate', 'gender', 'niss', 'street', 'postalCode', 'city', 'country', 'mobile', 'phone', 'email', 'langue', 'mutuelle', 'numero_mutuelle',
+];
+
+/** Celles de ces cases qui ont changé, à envoyer au serveur. */
+export const officeFields = (form, before = EMPTY_FORM) => Object.fromEntries(OFFICE_FIELDS
+  .map((name) => [name, form[name].trim()]).filter(([name, value]) => value !== before[name].trim()));
+
 const officialName = (patient) => patient.name?.find((n) => n.use === 'official') || patient.name?.[0];
 export const nissOf = (patient) => patient.identifier?.find((id) => id.system === SSIN_SYSTEM)?.value || '';
 

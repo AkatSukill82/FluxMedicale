@@ -338,7 +338,8 @@ export function thirdPartyReason(lines) {
  * Depuis le 1er janvier 2026, aucun supplément pour un patient BIM en ambulatoire, que le médecin
  * soit conventionné ou non. https://www.inami.fgov.be/fr/professionnels/professionnels-de-la-sante/medecins/exercice-du-metier/medecins-interdiction-de-facturer-des-supplements-en-ambulatoire-aux-beneficiaires-de-l-intervention-majoree
  */
-export const hasForbiddenSupplement = (line, amount, date = new Date()) => dayOf(date) >= '2026-01-01'
+export const forbidsBimSupplement = (date = new Date()) => dayOf(date) >= '2026-01-01';
+export const hasForbiddenSupplement = (line, amount, date = new Date()) => forbidsBimSupplement(date)
   && !line.is_memo && !!line.situation?.preferential && !!line.rate_reason && amount > line.original_honorarium;
 
 /**

@@ -1,7 +1,7 @@
 import { format } from 'date-fns';
-import { base44 } from '@/api/base44Client';
 import { recordAudit } from '@/lib/auditLog';
 import { findPatientsByNiss } from '@/lib/patientLookup';
+import { createPatient, updatePatient } from '../secretariat/secretariat';
 import { nissValidator } from './nissValidator';
 
 const SSIN_SYSTEM = 'https://www.ehealth.fgov.be/standards/fhir/core/NamingSystem/ssin';
@@ -49,7 +49,7 @@ export async function openPatientFromCard(card, source, { create = true } = {}) 
     // L'adresse de la carte ne remplace jamais celle du dossier : elle comble un vide.
     const addressAdded = !!card.address && !hasAddress(patient);
     if (addressAdded) {
-      await base44.entities.Patient.update(patient.id, { address: [card.address] });
+      await updatePatient(patient, { address: [card.address] });
       patient = { ...patient, address: [card.address] };
     }
     await audit('EID_PATIENT_OPENED', `Dossier ouvert par carte eID${addressAdded ? ' ; adresse ajoutée' : ''}`, patient.id);
@@ -73,7 +73,7 @@ export async function createPatientFromCard(card) {
   if (!birthDate || !card.lastName) {
     throw new Error('Données de la carte incomplètes : créez le dossier par la saisie du NISS.');
   }
-  const patient = await base44.entities.Patient.create({
+  const { patient } = await createPatient({
     identifier: [{ system: SSIN_SYSTEM, value: niss }],
     name: [{ use: 'official', family: card.lastName, given: card.firstName ? [card.firstName] : [] }],
     gender: ['male', 'female'].includes(card.gender) ? card.gender : nissValidator.extractGender(niss),

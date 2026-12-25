@@ -201,3 +201,20 @@ test('l’attestation d’une visite : la vérification apparaît avec le tiers 
   await form.getByText('Tarif : le prix est bon').waitFor();
   assert.deepEqual(problems, []);
 });
+
+test('avant l’envoi à la mutuelle, le serveur garde une attestation trop chère et dit pourquoi au médecin', async (t) => {
+  const efact = (id, date, price) => bill('tom.maes', id, date, price, { patient_id: 'marc', patient_name: 'Marc Delvaux', type: 'EFACT', status: 'PENDING', oa_name: 'Mutualité inventée', insurance_contribution: 1750, patient_contribution: price - 1750 });
+  const { open, server, problems, serverProblems } = await startApp(t, { changes: { Invoice: [efact('good', 3, 2350), efact('dear', 4, 4000)] } });
+  const page = await open('tom', 'Facturation', { size: 'phone' });
+  await page.getByRole('button', { name: 'Voir', exact: true }).click();
+  await page.getByRole('button', { name: /transmises|Tout/ }).first().click();
+  const summary = page.getByRole('dialog');
+  await summary.getByLabel('Numéro du lot Mutualité inventée').fill('LOT-MARC');
+  await summary.getByRole('button', { name: /transmises/ }).click();
+  await page.getByText(/40,00\s€ demandés, le tarif officiel est de .* Un médecin conventionné garde le tarif officiel\./).waitFor();
+  await page.getByText('1 attestation(s) à corriger avant l\'envoi').waitFor();
+  const status = (id) => server.tables.Invoice.find((invoice) => invoice.id === id).status;
+  assert.deepEqual([status('good'), status('dear')], ['SENT', 'PENDING']);
+  assert.deepEqual(server.tables.InvoiceBatch.map((lot) => [lot.batch_number, lot.invoice_ids, lot.medecin_id, lot.status]), [['LOT-MARC', ['good'], 'tom', 'SENT']]);
+  assert.deepEqual([...problems, ...serverProblems()], []);
+});

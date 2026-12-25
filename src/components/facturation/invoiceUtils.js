@@ -7,6 +7,7 @@
  */
 import { useQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
+import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
 import { PERMISSIONS, usePermissions } from '@/components/auth/RBACGuard';
 import { isSimulated } from '@/lib/integrationStatus';
@@ -235,6 +236,11 @@ export const saveInvoiceWithLines = async ({ invoice, lines, previousLines = [],
   }
   return updated;
 };
+
+/** Le serveur n'a pas pu vérifier ces codes : absents de la liste officielle, ou année pas encore publiée. */
+export const warnUnverified = (codes) => toast.warning(`Prix non vérifié : ${codes.length > 1 ? 'codes' : 'code'} ${codes.join(', ')}`, {
+  description: 'Absent des tarifs officiels connus de FluxMed à cette date. Vérifiez le prix.', duration: 12000,
+});
 
 // --- Cache et droits --------------------------------------------------------
 

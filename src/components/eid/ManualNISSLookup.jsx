@@ -11,6 +11,7 @@ import { format } from 'date-fns';
 import { recordAudit } from '@/lib/auditLog';
 import { findPatientsByNiss } from '@/lib/patientLookup';
 import { plainError } from '@/lib/plainError';
+import { createPatient } from '../secretariat/secretariat';
 
 const SSIN_SYSTEM = 'https://www.ehealth.fgov.be/standards/fhir/core/NamingSystem/ssin';
 
@@ -104,13 +105,13 @@ export default function ManualNISSLookup({ isOpen, onClose, onPatientFound, onPa
     
     let newPatient;
     try {
-      newPatient = await base44.entities.Patient.create({
+      ({ patient: newPatient } = await createPatient({
         identifier: [{ system: SSIN_SYSTEM, value: normalized }],
         name: [{ use: 'official', family: lastName.trim(), given: [firstName.trim()] }],
         gender: parsed.gender || 'unknown',
         birthDate,
         statut: 'Actif'
-      });
+      }));
     } catch (error) {
       toast.error("Le dossier n'a pas été créé", { description: plainError(error) });
       setIsSearching(false);

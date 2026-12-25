@@ -37,8 +37,8 @@ const STARTERS = [
   },
   {
     name: 'Partage des dossiers dans le cabinet',
-    purpose: 'Soigner le patient à plusieurs médecins ; le secrétariat gère les rendez-vous',
-    data_categories: ['Dossier patient, pour les médecins du cabinet', 'Identité, coordonnées, famille et rendez-vous avec leur motif, pour le secrétariat', "Choix du patient, date et personne qui l'a noté"],
+    purpose: 'Soigner le patient à plusieurs médecins ; le secrétariat gère les rendez-vous, crée les patients et tient à jour leurs coordonnées',
+    data_categories: ['Dossier patient, pour les médecins du cabinet', 'Identité, coordonnées, mutuelle, famille et rendez-vous avec leur motif, pour le secrétariat', "Choix du patient, date et personne qui l'a noté"],
     data_subjects: ['Patients'],
   },
   {

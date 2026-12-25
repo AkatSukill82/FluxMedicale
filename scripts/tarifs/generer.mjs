@@ -1,6 +1,7 @@
 /**
  * Écrit les tarifs des médecins à partir des documents de l'INAMI (voir sources.mjs) :
- * src/data/tarifs/officiel.js pour le généraliste, specialistes.js pour tous les autres.
+ * src/data/tarifs/officiel.js pour le généraliste, specialistes.js pour tous les autres, et la copie
+ * compacte du serveur (voir serveur.mjs).
  *
  *   node scripts/tarifs/generer.mjs <dossier de travail> [AAAA-MM-JJ du relevé]
  *
@@ -341,3 +342,7 @@ export const TARIFFS = {
 ${lines.join('\n')}
 };
 `);
+
+// Chargé seulement ici : il lit les deux fichiers qui viennent d'être écrits.
+const { writeServerRates } = await import('./serveur.mjs');
+writeServerRates();

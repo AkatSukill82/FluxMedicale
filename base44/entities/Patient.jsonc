@@ -613,6 +613,10 @@
       "type": "string",
       "description": "Clé de l'élément dans l'export d'un autre logiciel, pour ne pas le reprendre deux fois"
     },
+    "creation_ref": {
+      "type": "string",
+      "description": "Référence unique posée à la création par le secrétariat, pour ne pas créer deux fois après une coupure"
+    },
     "cabinet_id": {
       "type": "string",
       "description": "Cabinet qui partage la fiche, ou identifiant du médecin qui travaille seul. Vide : le patient refuse le partage.",

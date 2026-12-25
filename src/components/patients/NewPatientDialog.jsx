@@ -4,13 +4,13 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { findPatientsByNiss } from '@/lib/patientLookup';
 import { plainError } from '@/lib/plainError';
 import { createPageUrl } from '@/utils';
 import { nissValidator } from '../eid/nissValidator';
+import { createPatient } from '../secretariat/secretariat';
 import { ChoiceField, TextField } from './PatientField';
 import { checkPatientForm, EMPTY_FORM, patientChanges } from './patientFields';
 
@@ -21,6 +21,8 @@ function NewPatientForm({ initial, onCreated, onClose }) {
   const navigate = useNavigate();
   const [form, setForm] = useState({ ...EMPTY_FORM, gender: '', ...initial });
   const [errors, setErrors] = useState({});
+  // Un nouvel essai après une coupure ne crée pas un second dossier.
+  const [ref] = useState(() => crypto.randomUUID());
 
   const open = (patient) => {
     if (onCreated) onCreated(patient);
@@ -38,7 +40,8 @@ function NewPatientForm({ initial, onCreated, onClose }) {
         if (existing) return { existing };
         if (truncated) throw new Error('La recherche d\'un dossier existant n\'est pas complète. Cherchez par le nom, ou créez le dossier sans numéro national.');
       }
-      return { patient: await base44.entities.Patient.create({ ...patientChanges({}, form), statut: 'Actif' }) };
+      const { patient, existing } = await createPatient({ ...patientChanges({}, form), statut: 'Actif' }, ref);
+      return existing ? { existing: patient } : { patient };
     },
     onSuccess: ({ patient, existing }) => {
       if (existing) {

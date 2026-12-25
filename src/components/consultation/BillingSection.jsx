@@ -92,6 +92,8 @@ export default function BillingSection({
 }) {
   const queryClient = useQueryClient();
   const services = codes.filter((c) => !c.is_memo);
+  // Le serveur refuse au secrétariat un prix libre pour un médecin conventionné : le choix ne lui est pas proposé.
+  const canSetPrices = !isForDoctor || user?.is_conventionne === false;
   const totals = invoiceTotals(codes, { conventioned, type });
   const remove = (id) => setCodes(codes.filter((c) => c.id !== id));
 
@@ -210,12 +212,12 @@ export default function BillingSection({
       )}
 
       <details className="border-t pt-3 text-sm">
-        <summary className="cursor-pointer font-medium">Tarif libre, tiers payant, frais fixes</summary>
+        <summary className="cursor-pointer font-medium">{canSetPrices ? 'Tarif libre, tiers payant, frais fixes' : 'Tiers payant, frais fixes'}</summary>
         <div className="space-y-5 pt-4">
-          <label className="flex cursor-pointer items-center gap-3">
+          {canSetPrices && <label className="flex cursor-pointer items-center gap-3">
             <Checkbox checked={!conventioned} onCheckedChange={(on) => setConventioned(!on)} />
             Tarif libre (non conventionné) : le prix de chaque prestation devient modifiable
-          </label>
+          </label>}
           <BillingTypeSelector invoiceType={type} onTypeChange={setType} />
           <MemoCodeSelector
             selectedMemoCodes={codes.filter((c) => c.is_memo)}

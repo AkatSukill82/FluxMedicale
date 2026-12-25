@@ -16,7 +16,7 @@ const MOMENTS = [
       ['Carte eID', 'Sur un ordinateur Windows, insérer la carte ouvre le dossier, sans code PIN. Les doublons sont signalés.'],
       ['Reprise d\'un autre logiciel', 'Les fichiers KMEHR (SMF, PMF, SumEHR), les fichiers FHIR et les tableaux CSV sont lus et comparés aux dossiers existants. Vous voyez ce qui sera repris avant d\'enregistrer. Pas encore essayé avec les exports réels des autres logiciels.'],
       ['Dossier reçu ou exporté', 'Un dossier reçu en SMF ou en PDF, ou un résultat de laboratoire en XML, rejoint celui du patient. Un PDF est relu ligne par ligne avec vous ; une page scannée reste une image. Chaque dossier s\'exporte en PDF et en SMF. L\'eHealthBox n\'est pas encore reliée.'],
-      ['Secrétariat', 'Un accès à part pour encoder les rendez-vous, suivre le stock, facturer au nom d\'un médecin qui l\'autorise et lui transmettre une demande d\'ordonnance. Il voit le motif des rendez-vous, pas le dossier médical.'],
+      ['Secrétariat', 'Un accès à part pour encoder les rendez-vous et les nouveaux patients, corriger leurs coordonnées, suivre le stock, facturer au nom d\'un médecin qui l\'autorise et lui transmettre une demande d\'ordonnance. Il voit le motif des rendez-vous, pas le dossier médical.'],
     ],
   },
   {

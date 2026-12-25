@@ -402,7 +402,7 @@ export default function Utilisateurs() {
                   <SelectItem value="user">
                     <div className="flex items-center gap-2">
                       <Eye className="w-4 h-4 text-green-600" />
-                      Secrétariat : agenda et messagerie
+                      Secrétariat : accueil, agenda et messagerie
                     </div>
                   </SelectItem>
                 </SelectContent>
