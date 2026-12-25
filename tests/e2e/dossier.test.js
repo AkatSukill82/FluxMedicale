@@ -119,8 +119,9 @@ test('eHealthBox : un résultat de laboratoire en XML rejoint le bon patient, av
   assert.deepEqual([saved.laboratory_name, saved.laboratory_code, saved.order_number, saved.source, saved.source_message_id, saved.results[0].value], ['Labo du Parc', '81234567', 'D-42', 'ehealthbox', 'EHB-1', '92']);
   await eventually(() => server.tables.EHealthBoxMessage[0].status === 'ASSIGNED', 'message rangé');
   assert.equal(server.tables.EHealthBoxMessage[0].assigned_to_patient_id, 'marc');
-  const record = await open('claire', 'Patients?patient=marc&onglet=labo', { size: 'tablet' });
-  await record.getByRole('button', { name: /^Plus/ }).last().click();
+  const record = await open('claire', 'Patients?patient=marc', { size: 'tablet' });
+  // Le menu du dossier, pas celui de l'application, qui porte le même nom et s'affiche avant lui.
+  await record.getByRole('navigation', { name: 'Dossier du patient' }).getByRole('button', { name: /^Plus/ }).click();
   await record.getByRole('menuitem', { name: 'Laboratoire' }).click();
   await record.getByText('INAMI 81234567, demande D-42, reçu par eHealthBox').waitFor();
   assert.deepEqual([problems, serverProblems()], [[], []]);
