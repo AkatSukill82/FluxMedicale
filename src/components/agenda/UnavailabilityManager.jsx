@@ -152,7 +152,7 @@ export default function UnavailabilityManager() {
                   </p>
                   {unavail.medecin_email && <p className="text-sm text-muted-foreground">{unavail.medecin_email.split('@')[0]}</p>}
                 </div>
-                <Button
+                {unavail.agenda_lien_id ? <p className="py-2.5 text-sm text-muted-foreground">Autre agenda</p> : <Button
                   variant="ghost"
                   size="icon"
                   onClick={async () => {
@@ -162,7 +162,7 @@ export default function UnavailabilityManager() {
                   aria-label="Supprimer l'absence"
                 >
                   <X className="w-4 h-4" />
-                </Button>
+                </Button>}
             </div>
           );
         })}

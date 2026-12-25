@@ -144,7 +144,7 @@ export async function startServer({ dist, data, port = 0, enforceRules = true, l
       record('FN', match[1], body.action || '');
       const handler = await loadFunction(match[1]);
       const response = await handler(new Request('https://essai.test', {
-        method: 'POST', body: JSON.stringify(body), headers: { authorization: request.headers.authorization || '' },
+        method: 'POST', body: JSON.stringify(body), headers: { authorization: request.headers.authorization || '', 'X-Base44-App-Url': `http://${request.headers.host}` },
       }));
       return [response.status, await response.json()];
     }
@@ -177,9 +177,18 @@ export async function startServer({ dist, data, port = 0, enforceRules = true, l
     return fs.createReadStream(file).pipe(response);
   }
 
+  /** Fonction ouverte par une simple adresse, comme le lien d'agenda qu'un autre logiciel relit. */
+  async function openFunction(name, request, response) {
+    const answer = await (await loadFunction(name))(new Request(`http://${request.headers.host}${request.url}`, { method: request.method }));
+    response.writeHead(answer.status, Object.fromEntries(answer.headers));
+    response.end(await answer.text());
+  }
+
   const server = http.createServer((request, response) => {
     const url = new URL(request.url, 'http://essai.test');
     if (request.method === 'OPTIONS') return response.writeHead(204, CORS).end();
+    const opened = url.pathname.match(/^\/functions\/(\w+)$/);
+    if (opened) return openFunction(opened[1], request, response);
     if (!url.pathname.startsWith('/api')) return page(url, response);
 
     // Allers-retours des pages de Base44 : connexion par Google et déconnexion.

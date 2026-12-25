@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
+import { practiceStamp } from '@/lib/practice';
 import { queryClientInstance } from '@/lib/query-client';
 
 /**
@@ -31,7 +32,8 @@ export const EXTERNAL_SERVICES = {
   },
   google_calendar_enabled: {
     label: 'Envoi des rendez-vous vers Google Agenda',
-    description: "Seuls la date et l'heure sont envoyées, sous le titre « Rendez-vous ». Aucun nom, aucun motif.",
+    description: "Chaque rendez-vous pris, déplacé ou annulé dans l'agenda de votre cabinet y part tout seul. Seuls la date et l'heure sont envoyées, sous le titre « Rendez-vous ». Aucun nom, aucun motif.",
+    limit: 'Un seul cabinet peut s\'en servir : celui de l\'administrateur qui l\'allume.',
   },
   epi_collection_enabled: {
     label: 'Statistiques épidémiologiques du cabinet',
@@ -63,11 +65,23 @@ export async function getCabinetFeatures() {
   }
 }
 
+/** Le compte Google est commun à toute l'app : le serveur ne l'ouvre qu'au cabinet qui l'a allumé. */
+export async function usesGoogleCalendar() {
+  const config = await queryClientInstance.fetchQuery(QUERY).catch(() => null);
+  if (config?.google_calendar_enabled !== true) return false;
+  const { google_calendar_cabinet_id: home } = config;
+  return !home || home === practiceStamp(await base44.auth.me()).cabinet_id;
+}
+
 /** Active ou éteint un service ; réservé à l'administrateur par les règles d'accès. */
 export async function setCabinetFeature(key, enabled) {
   if (!EXTERNAL_SERVICES[key]) throw new Error(`Service inconnu : ${key}`);
   const [config] = await base44.entities.CabinetConfig.list('created_date', 1);
-  if (config) await base44.entities.CabinetConfig.update(config.id, { [key]: enabled });
-  else await base44.entities.CabinetConfig.create({ [key]: enabled });
+  const values = {
+    [key]: enabled,
+    ...(key === 'google_calendar_enabled' && enabled && { google_calendar_cabinet_id: practiceStamp(await base44.auth.me()).cabinet_id }),
+  };
+  if (config) await base44.entities.CabinetConfig.update(config.id, values);
+  else await base44.entities.CabinetConfig.create(values);
   await queryClientInstance.invalidateQueries({ queryKey: QUERY.queryKey });
 }

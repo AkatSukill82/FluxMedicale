@@ -90,6 +90,29 @@ export function getRdvPatientName(rdv, patients = []) {
     || 'Patient inconnu';
 }
 
+/** Mots sans majuscules, accents ni signes : « Léa d'Hondt » donne « lea », « d », « hondt ». */
+const motsDe = (texte) => (texte || '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+const CIVILITES = ['m', 'mr', 'mme', 'mlle', 'monsieur', 'madame', 'mevr', 'dhr'];
+const MAX_PROPOSITIONS = 3;
+
+/**
+ * Patients que désigne peut-être le titre d'un rendez-vous venu d'un autre agenda. À confirmer par la
+ * personne : deux patients peuvent porter le même nom. Jamais un patient d'ailleurs, ni un qui refuse le partage.
+ */
+export function proposerPatients(rdv, patients = []) {
+  if (!rdv.agenda_lien_id || rdv.patient_id) return [];
+  const titre = motsDe(rdv.patient_nom);
+  const partages = patients.filter((patient) => (patient.cabinet_id ?? rdv.cabinet_id) === rdv.cabinet_id);
+  const nommes = partages.filter(({ name }) => name?.some(({ family, given }) => {
+    const [nom, prenom] = [motsDe(family), motsDe(given?.[0])];
+    if (!nom.length || !prenom.length || !nom.every((mot) => titre.includes(mot))) return false;
+    // « M. Delvaux » peut être Marc ; « Anne Delvaux », jamais.
+    return prenom.every((mot) => titre.includes(mot))
+      || titre.every((mot) => nom.includes(mot) || CIVILITES.includes(mot) || mot === prenom[0][0]);
+  }));
+  return nommes.length <= MAX_PROPOSITIONS ? nommes : [];
+}
+
 /** L'arrivée se note le jour même, tant que la consultation n'a pas commencé. */
 export const peutArriver = (rdv, aujourdhui = format(new Date(), 'yyyy-MM-dd')) =>
   rdv.date === aujourdhui && !['En cours', 'Terminé', ...STATUTS_LIBERES].includes(rdv.statut);
