@@ -16,7 +16,7 @@ test('le médecin autorise son secrétariat, qui facture alors en son nom', asyn
   const { open, server, problems, serverProblems } = await startApp(t, { changes: { User: doctors } });
   const before = await open('sofia', 'Patients?patient=helene', { size: 'tablet' });
   await before.getByRole('heading', { name: 'Hélène Vandamme' }).waitFor();
-  assert.equal(await before.getByRole('button', { name: 'Attestation' }).count(), 0);
+  assert.equal(await before.getByRole('button', { name: 'Attestation', exact: true }).count(), 0);
   assert.equal(await before.getByRole('link', { name: 'Facturation' }).count(), 0);
 
   const doctor = await open('claire', 'ProfilMedecin?onglet=cabinet');
@@ -26,7 +26,7 @@ test('le médecin autorise son secrétariat, qui facture alors en son nom', asyn
   await doctor.getByText(/Facture en votre nom depuis le/).waitFor();
 
   const desk = await open('sofia', 'Patients?patient=helene', { size: 'tablet' });
-  await desk.getByRole('button', { name: 'Attestation' }).click();
+  await desk.getByRole('button', { name: 'Attestation', exact: true }).click();
   const form = desk.getByRole('dialog', { name: 'Attestation' });
   await form.getByText('au nom de Dr Claire Fontaine', { exact: false }).waitFor();
   await form.getByText(/Code 101032/).waitFor();
@@ -86,6 +86,17 @@ test('la page Facturation du secrétariat : payer, annuler, envoyer, sans les re
   await page.getByRole('button', { name: /transmises|Tout/ }).first().click();
   await eventually(() => server.tables.InvoiceBatch?.[0]?.status === 'SENT', 'envoi classé');
   assert.deepEqual([server.tables.InvoiceBatch[0].medecin_id, server.tables.InvoiceBatch[0].encode_par], ['tom', 'Sofia Rossi']);
+  assert.deepEqual([...problems, ...serverProblems()], []);
+});
+
+test('depuis l’agenda, l’attestation prend le médecin du rendez-vous', async (t) => {
+  const { open, problems, serverProblems } = await startApp(t, { changes: allowed('claire', 'tom') });
+  const page = await open('sofia', 'Agenda', { size: 'tablet' });
+  await page.getByRole('button', { name: /Marc Delvaux/ }).first().click();
+  await page.getByRole('link', { name: 'Attestation' }).click();
+  const form = page.getByRole('dialog', { name: 'Attestation' });
+  await form.getByRole('combobox', { name: 'Au nom de' }).getByText('Dr Tom Maes').waitFor();
+  assert.doesNotMatch(page.url(), /@|attestation/, 'ni e-mail ni action dans l’adresse');
   assert.deepEqual([...problems, ...serverProblems()], []);
 });
 

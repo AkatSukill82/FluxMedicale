@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { forbidden, isDoctor, serverError, sessionUser } from '../../shared/auth.ts';
 import { asId, readBody } from '../../shared/input.ts';
+import { forgetAgendaLinks } from '../../shared/agendaLinks.ts';
 import { endMandates } from '../../shared/officeBilling.ts';
 import {
   ATTACH_ORDER, ATTACH_VERSION, canOpenPatient, familyHome, FOLLOWING_PATIENT, isMember, keeperOf, NAMED_FIELDS, PATIENT_RECORDS,
@@ -264,6 +265,7 @@ export default async function (req: Request): Promise<Response> {
           }
           await db.User.update(u.id, { cabinet_id: '', cabinet_membre: '' });
           await endMandates(db, u, user.email);
+          await forgetAgendaLinks(db, u);
           await leaveBehind(db, { ...u, cabinet_id: '', cabinet_membre: '' }, present.filter(({ id }: { id: string }) => id !== u.id).map((other: { email: string }) => other.email));
         }
         for (const u of added) await db.User.update(u.id, { cabinet_id: cabinet.id, cabinet_membre: 'oui' });

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Armchair, CalendarX, Check, ClipboardList, Ellipsis, FolderOpen, Link2, Move, Pencil, RotateCcw, Stethoscope, UserCheck } from 'lucide-react';
+import { Armchair, CalendarX, Check, ClipboardList, CreditCard, Ellipsis, FolderOpen, Link2, Move, Pencil, RotateCcw, Stethoscope, UserCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -33,8 +33,9 @@ const couleur = (rdv) => {
  * @param {boolean} detaille vue du jour : le type et le motif suivent le nom
  * @param {object} [questionnaire] questionnaire du jour de ce patient, sans ses réponses
  * @param {string} [origine]  nom de l'agenda externe d'où vient ce rendez-vous
+ * @param {boolean} [canBill]  secrétariat qui facture pour un médecin
  */
-export default function AgendaEvent({ rdv, nom, patients, court, detaille, canConsult, onEdit, onCancel, onRestore, onArrival, onStartMove, questionnaire, onQuestionnaire, origine, onLinkPatient, onDragStart, onDragEnd }) {
+export default function AgendaEvent({ rdv, nom, patients, court, detaille, canConsult, canBill, onEdit, onCancel, onRestore, onArrival, onStartMove, questionnaire, onQuestionnaire, origine, onLinkPatient, onDragStart, onDragEnd }) {
   const [ouvert, setOuvert] = useState(false);
   const estAnnule = ['Annulé', 'Report'].includes(rdv.statut);
   const heures = rdv.heure_fin ? `${rdv.heure_debut} - ${rdv.heure_fin}` : rdv.heure_debut;
@@ -114,6 +115,11 @@ export default function AgendaEvent({ rdv, nom, patients, court, detaille, canCo
           {rdv.patient_id && canConsult && !estAnnule && (
             <Button asChild variant={peutArriver(rdv) && !attend ? 'outline' : 'default'}>
               <Link to={createPageUrl(`Patients?patient=${rdv.patient_id}&action=consultation`)}><Stethoscope /> Commencer la consultation</Link>
+            </Button>
+          )}
+          {rdv.patient_id && canBill && !estAnnule && (
+            <Button asChild variant={peutArriver(rdv) && !attend ? 'outline' : 'default'}>
+              <Link to={createPageUrl(`Patients?patient=${rdv.patient_id}&action=attestation`)} state={{ billFor: rdv.medecin_assigne }}><CreditCard /> Attestation</Link>
             </Button>
           )}
           {rdv.patient_id && (

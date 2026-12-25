@@ -95,6 +95,14 @@ const STARTERS = [
     data_subjects: ['Patients'],
   },
   {
+    name: 'Agendas externes reliés',
+    purpose: "Montrer dans FluxMed les rendez-vous tenus dans un autre agenda, et montrer dans cet agenda les heures prises dans FluxMed",
+    data_categories: ['Reçu : début, fin et titre, avec souvent le nom du patient et parfois le motif', 'Montré dehors : « Rendez-vous » ou « Absent », début et fin', 'Adresse du lien, jamais affichée'],
+    data_subjects: ['Patients', 'Médecins du cabinet'],
+    recipients: ["Éditeur de l'agenda choisi par le cabinet"],
+    retention: 'Lien : effacé dès qu\'il est retiré. Rendez-vous externe sans dossier relié ni patient venu : 30 jours après sa date. Les autres : comme l\'agenda',
+  },
+  {
     name: 'Questionnaire avant la visite',
     purpose: "Préparer la visite avec ce que le patient déclare lui-même, sur une tablette du cabinet. Aucun tri, aucun score",
     legal_basis: 'RGPD, art. 6.1.c et 9.2.h',

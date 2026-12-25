@@ -62,10 +62,10 @@ async function chosenDoctor(db: Row, user: Row, id: string): Promise<Row | null>
 const newToken = (): string => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))
   .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
-/** Origine publique de l'app, posée par Base44. */
+/** Origine publique de l'app, posée par Base44 ; à défaut, celle de la page qui demande, et qui seule lira la réponse. */
 function appOrigin(req: Request): string | null {
   try {
-    return new URL(req.headers.get('X-Base44-App-Url') || '').origin;
+    return new URL(req.headers.get('X-Base44-App-Url') || req.headers.get('Origin') || '').origin;
   } catch {
     return null;
   }

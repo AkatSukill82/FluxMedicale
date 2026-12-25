@@ -236,7 +236,8 @@ export default function Patients() {
     return () => { isCurrent = false; };
   }, [startConsultation, draftToResume, canConsult, openedId, doctorEmail, navigate]);
 
-  const appointmentDoctor = urlParams.get('medecin');
+  // Dans l'état de la navigation, pas dans l'adresse : un e-mail ne s'écrit pas dans l'historique du navigateur.
+  const appointmentDoctor = location.state?.billFor;
   useEffect(() => {
     if (!startBilling || !canBill || !openedId) return;
     setBillingDoctor(appointmentDoctor || undefined);

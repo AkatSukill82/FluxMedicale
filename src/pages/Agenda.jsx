@@ -33,6 +33,7 @@ import {
   decrireConflits, dureeRdv, enAttente, genererCreneaux, getRdvPatientName, heureEnMinutes, minutesEnHeure, parseLocalDate, trouverConflits,
 } from '../components/agenda/agendaUtils';
 import { PERMISSIONS, usePermissions } from '../components/auth/RBACGuard';
+import { isSecretariat } from '../components/secretariat/secretariat';
 import OfflineBanner from '../components/offline/OfflineBanner';
 import { getCachedPatients, getCachedRendezVous } from '../components/offline/OfflineService';
 import { useOnlineStatus } from '../components/OfflineIndicator';
@@ -114,7 +115,9 @@ export default function Agenda() {
 
   const { data: currentUser } = useQuery({ queryKey: ['currentUser'], queryFn: () => base44.auth.me() });
   const { members } = usePractice();
-  const canConsult = usePermissions(currentUser).hasPermission(PERMISSIONS.CREATE_CONSULTATIONS);
+  const { hasPermission } = usePermissions(currentUser);
+  const canConsult = hasPermission(PERMISSIONS.CREATE_CONSULTATIONS);
+  const canBill = isSecretariat(currentUser) && hasPermission(PERMISSIONS.CREATE_INVOICES);
   const estPraticien = ['admin', 'editor'].includes(currentUser?.role);
   const liens = useAgendaLinks({ enabled: isOnline });
   const origines = useMemo(() => Object.fromEntries(liens.map(({ id, nom }) => [id, nom])), [liens]);
@@ -361,7 +364,7 @@ export default function Agenda() {
         ) : (
           <AgendaGrid
             jours={jours} rendezVous={rendezVous} patients={agendaData.patients} slots={slots}
-            enDeplacement={enDeplacement} canConsult={canConsult} questionnaires={questionnaires}
+            enDeplacement={enDeplacement} canConsult={canConsult} canBill={canBill} questionnaires={questionnaires}
             onPick={(date, time) => setFormulaire({ creneau: { date, time } })} onMove={deplacer}
             onSelectDay={(jour) => { setCurrentDate(jour); choisirVue('jour'); }}
             onEdit={(rdv) => setFormulaire({ rdv })} onCancel={annuler} onRestore={retablir} onArrival={noterArrivee} onStartMove={setEnDeplacement}
