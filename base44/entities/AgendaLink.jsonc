@@ -1,0 +1,98 @@
+{
+  "name": "AgendaLink",
+  "type": "object",
+  "properties": {
+    "sens": {
+      "type": "string",
+      "enum": [
+        "entrant",
+        "sortant"
+      ],
+      "description": "entrant : un autre agenda visible dans FluxMed. sortant : FluxMed visible dans un autre agenda."
+    },
+    "nom": {
+      "type": "string",
+      "description": "Nom donné à cet agenda dans l'autre outil"
+    },
+    "domaine": {
+      "type": "string",
+      "description": "Site qui héberge l'agenda. Seule partie de l'adresse montrée à l'écran."
+    },
+    "adresse": {
+      "type": "string",
+      "description": "Adresse complète. Secrète : qui la connaît lit l'agenda. Ne quitte jamais le serveur."
+    },
+    "jeton_hash": {
+      "type": "string",
+      "description": "Empreinte SHA-256 du jeton d'un lien sortant. Le jeton n'est gardé nulle part."
+    },
+    "medecin_id": {
+      "type": "string",
+      "description": "Médecin dont c'est l'agenda"
+    },
+    "cree_par_id": {
+      "type": "string",
+      "description": "Personne qui a relié ou créé le lien"
+    },
+    "cabinet_id": {
+      "type": "string",
+      "description": "Cabinet du médecin, ou son identifiant s'il travaille seul"
+    },
+    "lecture_debut": {
+      "type": "string",
+      "description": "Début de la dernière lecture, noté avant de lire : deux postes ne lisent pas en même temps"
+    },
+    "lu_le": {
+      "type": "string",
+      "description": "Dernière lecture réussie"
+    },
+    "lu_jusqu_au": {
+      "type": "string",
+      "description": "Dernier jour lu quand l'agenda en contient trop. Vide : tout est lu."
+    },
+    "nombre": {
+      "type": "number",
+      "description": "Rendez-vous à venir vus à la dernière lecture"
+    },
+    "echec": {
+      "type": "string",
+      "description": "Pourquoi la dernière lecture a échoué : panne, refus, illisible, trop_grand ou vide. Vide : elle a réussi."
+    },
+    "echec_depuis": {
+      "type": "string",
+      "description": "Moment du premier échec. Vide : aucun échec en cours."
+    },
+    "alerte_le": {
+      "type": "string",
+      "description": "Moment où le médecin a été prévenu de cet échec"
+    }
+  },
+  "required": [
+    "sens",
+    "medecin_id",
+    "cree_par_id",
+    "cabinet_id"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "systeme"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "systeme"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "systeme"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "systeme"
+      }
+    }
+  }
+}

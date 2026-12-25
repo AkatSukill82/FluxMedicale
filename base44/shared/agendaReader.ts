@@ -45,8 +45,9 @@ export type Calendar = {
   unreadable: Set<string>;
   /** Aucun événement du tout, même passé : une panne y ressemble. */
   isEmpty: boolean;
-  /** Fin de ce qui a été lu. Au-delà, ne pas trouver un événement ne veut rien dire. */
+  /** Fin de ce qui a été lu. Au-delà, ne pas trouver un événement ne veut rien dire. `isCut` : il y en avait trop. */
   until: number;
+  isCut: boolean;
 };
 
 // deno-lint-ignore no-explicit-any
@@ -206,9 +207,10 @@ export function readCalendar(text: string, isOurs: (uid: string) => boolean = ()
     if (uid.endsWith(FLUXMED_UID) || textOf(event, 'description').includes(FLUXMED_NOTE) || isOurs(uid)) continue;
     try {
       const [last] = momentsIn(event, 'dtend');
-      const written = last ? startOf(last) - startOf(first) : (event.getFirstPropertyValue('duration')?.toSeconds() ?? 0) * 1000;
+      const written = last ? startOf(last) - startOf(first) : ((event.getFirstPropertyValue('duration') as Ical)?.toSeconds() ?? 0) * 1000;
       const length = written > 0 ? written : first.isDay ? DAY : DEFAULT_LENGTH;
       const isSeries = !occurrence && (event.hasProperty('rrule') || event.hasProperty('rdate'));
+      const isPrivate = /^(PRIVATE|CONFIDENTIAL)$/i.test(textOf(event, 'class'));
       const title = plainLine(textOf(event, 'summary'), MAX_TITLE);
 
       for (const wall of isSeries ? startsOfSeries(event, first, length) : [first.wall]) {
@@ -222,8 +224,9 @@ export function readCalendar(text: string, isOurs: (uid: string) => boolean = ()
         let key = `${uid}${day}`;
         for (let n = 2; taken.has(key); n += 1) key = `${uid}${day} ${n}`;
         taken.add(key);
-        // Une journée entière, ou une plage qui passe la nuit : personne ne consulte aussi longtemps.
-        const isAbsence = first.isDay || length >= 23 * HOUR || brusselsDate(new Date(start)) !== brusselsDate(new Date(end - 1));
+        // Une journée entière, ou une plage qui passe la nuit : personne ne consulte aussi longtemps. Un événement
+        // privé n'est qu'une plage prise : son titre ne regarde pas le cabinet.
+        const isAbsence = isPrivate || first.isDay || length >= 23 * HOUR || brusselsDate(new Date(start)) !== brusselsDate(new Date(end - 1));
         if (isAbsence || start >= from) found.push({ uid: key, title, start, end, isAbsence });
       }
     } catch {
@@ -244,6 +247,6 @@ export function readCalendar(text: string, isOurs: (uid: string) => boolean = ()
     absences: kept.filter(({ isAbsence }) => isAbsence).map(({ uid, start, end }) => ({
       uid, start_time: new Date(start).toISOString(), end_time: new Date(end).toISOString(),
     })),
-    unreadable, isEmpty: events.length === 0, until,
+    unreadable, isEmpty: events.length === 0, until, isCut: found.length > MAX_EVENTS,
   };
 }

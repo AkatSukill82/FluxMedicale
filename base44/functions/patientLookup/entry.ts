@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { isDoctor, serverError, sessionUser } from '../../shared/auth.ts';
 import { readBody } from '../../shared/input.ts';
+import { isValidNiss, matchesNiss, normalizeNiss, writtenNiss } from '../../shared/niss.ts';
 import { isMember } from '../../shared/practice.ts';
 
 /**
@@ -18,27 +19,6 @@ import { isMember } from '../../shared/practice.ts';
 
 const PAGE_SIZE = 500;
 const MAX_PAGES = 40; // plafond de sécurité : 20 000 patients
-
-/** Ne garde que les chiffres : le NISS circule en 85.01.15-123.45 ou brut. */
-function normalizeNiss(value: string): string {
-  return String(value || '').replace(/\D/g, '');
-}
-
-/** Contrôle de validité du NISS belge (modulo 97, avec bascule après 2000). */
-function isValidNiss(niss: string): boolean {
-  if (!/^\d{11}$/.test(niss)) return false;
-  const base = Number(niss.slice(0, 9));
-  const check = Number(niss.slice(9, 11));
-  return (97 - (base % 97)) === check
-    || (97 - ((2_000_000_000 + base) % 97)) === check;
-}
-
-function matchesNiss(patient: Record<string, any>, niss: string): boolean {
-  return (patient.identifier || []).some(
-    (id: Record<string, string>) =>
-      /ssin/i.test(id?.system || '') && normalizeNiss(id.value) === niss,
-  );
-}
 
 /**
  * Vue minimale : la fiche complète n'a pas à transiter pour une recherche.
@@ -75,7 +55,7 @@ export default async function (req: Request): Promise<Response> {
       const db = base44.asServiceRole.entities;
       const colleagues = await db.User.filter({ cabinet_id: user.cabinet_id, cabinet_membre: 'oui' }, 'email', 200);
       const ids = colleagues.map((u: { id: string }) => u.id);
-      const written = wanted.flatMap((n) => [n, `${n.slice(0, 2)}.${n.slice(2, 4)}.${n.slice(4, 6)}-${n.slice(6, 9)}.${n.slice(9)}`]);
+      const written = wanted.flatMap(writtenNiss);
       const patients = await db.Patient.filter({
         $and: [{ cabinet_id: '' }, { $or: [{ created_by_id: { $in: ids } }, { partage_medecin_id: { $in: ids } }] }, { 'identifier.value': { $in: written } }],
       }, 'created_date', 1000);

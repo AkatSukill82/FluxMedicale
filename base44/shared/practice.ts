@@ -119,3 +119,8 @@ export const practiceStamp = (user: User, patient?: { cabinet_id?: string | null
   const elsewhere = patient?.cabinet_id && ![user!.cabinet_id, user!.id].includes(patient.cabinet_id);
   return { cabinet_id: elsewhere ? '' : user!.cabinet_id! };
 };
+
+/** L'agenda de ce médecin, sans ce qu'un autre cabinet aurait écrit à son nom. */
+export const inAgendaOf = (doctor: User) => ({
+  cabinet_id: { $in: [null, '', ...(doctor?.id ? [doctor.id] : []), ...(isMember(doctor) ? [doctor!.cabinet_id] : [])] },
+});

@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { purgeOldAppointments, readDueLinks } from '../../shared/agendaLinks.ts';
 import { remindPatients } from '../../shared/appointmentReminders.ts';
 import { serverError } from '../../shared/auth.ts';
 import { markRemindersDone } from '../../shared/automation.ts';
@@ -9,7 +10,7 @@ import { completeOldRecords } from '../../shared/reprise.ts';
 
 // Génère les notifications automatiques : rappels RDV, prescriptions à
 // renouveler, résultats labo non lus, prochaines doses de vaccin. Rappelle aussi
-// leur rendez-vous de demain aux patients qui l'acceptent.
+// leur rendez-vous de demain aux patients qui l'acceptent, et relit les agendas externes.
 
 const patientName = (p) =>
   p ? `${p.name?.[0]?.given?.[0] || ''} ${p.name?.[0]?.family || ''}`.trim() || 'Patient' : 'Patient';
@@ -30,6 +31,7 @@ export default async function (req) {
       return 0;
     });
     await purgeQuestionnaires(db).catch((e) => console.error('Questionnaires expirés non effacés :', e?.message));
+    await purgeOldAppointments(db).catch((e) => console.error('Anciens rendez-vous externes non effacés :', e?.message));
     // Dates du cabinet : à 0 h 30 en Belgique, le serveur UTC est encore la veille.
     const todayStr = brusselsDate();
     const tomorrowStr = addDays(todayStr, 1);
@@ -74,14 +76,17 @@ export default async function (req) {
     for (const rdv of rdvs) {
       // Un médecin seul a des rendez-vous hors cabinet, pris par lui ou par la réservation en ligne.
       if (!(rdv.cabinet_id === '' ? people.has(rdv.medecin_assigne) : mayTell(rdv.medecin_assigne, rdv)) || already.has(`RendezVous:${rdv.id}`)) continue;
-      const name = rdv.patient_id && canRead(rdv.medecin_assigne, rdv.patient_id) ? patientName(byId.get(rdv.patient_id))
+      const isNamed = rdv.patient_id && canRead(rdv.medecin_assigne, rdv.patient_id);
+      // Le titre d'un agenda externe est un texte libre : il peut dire pourquoi le patient vient.
+      const name = isNamed ? patientName(byId.get(rdv.patient_id)) : rdv.source === 'agenda_externe' ? ''
         : `${rdv.patient_prenom || ''} ${rdv.patient_nom || 'Patient'}`.trim();
       const isToday = rdv.date === todayStr;
+      const [today, tomorrow] = name ? [`RDV aujourd'hui : ${name}`, `RDV demain : ${name}`] : [`RDV aujourd'hui à ${rdv.heure_debut}`, `RDV demain à ${rdv.heure_debut}`];
       toCreate.push({
         recipient_email: rdv.medecin_assigne,
         type: 'rdv_reminder',
         priority: isToday ? 'high' : 'normal',
-        title: isToday ? `RDV aujourd'hui : ${name}` : `RDV demain : ${name}`,
+        title: isToday ? today : tomorrow,
         message: `${rdv.type_consultation || 'Consultation'} à ${rdv.heure_debut || '—'}`,
         link: `Agenda?date=${rdv.date}`,
         related_entity_type: 'RendezVous', related_entity_id: rdv.id,
@@ -152,7 +157,12 @@ export default async function (req) {
       console.error('Rappels aux patients interrompus :', e?.message);
       return null;
     });
-    return Response.json({ success: true, message: 'Notifications générées', results: { ...results, patientReminders }, completed });
+    // Après tout le reste : un agenda qui ne répond pas fait attendre dix secondes.
+    const agendas = await readDueLinks(db).catch((e) => {
+      console.error('Agendas externes non lus :', e?.message);
+      return null;
+    });
+    return Response.json({ success: true, message: 'Notifications générées', results: { ...results, patientReminders, agendas: agendas?.read ?? null }, completed });
   } catch (error) {
     return serverError('notificationScheduler', error);
   }

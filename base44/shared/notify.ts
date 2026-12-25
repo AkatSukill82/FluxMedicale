@@ -12,3 +12,9 @@ export async function notifyAdmins(db: Row, notification: { title: string; messa
     console.error('Administrateurs non prévenus:', (error as Error)?.message);
   }
 }
+
+/** Prévient une personne. Même règle : un échec ici n'arrête rien. */
+export async function notifyPerson(db: Row, email: string, notification: { title: string; message: string; link: string }): Promise<void> {
+  await db.Notification.create({ recipient_email: email, type: 'general', read: false, archived: false, ...notification })
+    .catch((error: Error) => console.error('Personne non prévenue:', error?.message));
+}
