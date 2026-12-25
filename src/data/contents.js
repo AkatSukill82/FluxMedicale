@@ -135,6 +135,7 @@ export const CONTENTS = [
       { id: 'equipe', text: "Personne n'entre dans un cabinet sans l'accord d'un de ses médecins, administrateur compris. Chacun est prévenu d'une arrivée ou d'un départ" },
       { id: 'barriere', text: "Programme caché dans un texte, une lettre ou un fichier : bloqué" },
       { id: 'rgpd', text: 'Registre RGPD, demandes des patients et copie du dossier' },
+      { id: 'conservation', text: 'Dossiers sans contact depuis plus de 30 ans : signalés au médecin, qui décide de les effacer. Impossible avant 30 ans' },
       { id: 'externes', text: 'Services externes (IA, Google, rappel par e-mail) éteints par défaut' },
     ],
   },

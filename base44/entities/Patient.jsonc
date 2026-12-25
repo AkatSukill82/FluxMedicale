@@ -988,46 +988,9 @@
       ]
     },
     "delete": {
-      "$and": [
-        {
-          "user_condition": {
-            "data.acces_dossiers": "ouvert"
-          }
-        },
-        {
-          "$or": [
-            {
-              "$and": [
-                {
-                  "user_condition": {
-                    "role": "admin"
-                  }
-                },
-                {
-                  "user_condition": {
-                    "data.cabinet_membre": "oui"
-                  }
-                },
-                {
-                  "data.cabinet_id": "{{user.data.cabinet_id}}"
-                }
-              ]
-            },
-            {
-              "$and": [
-                {
-                  "user_condition": {
-                    "role": "admin"
-                  }
-                },
-                {
-                  "data.cabinet_id": "{{user.id}}"
-                }
-              ]
-            }
-          ]
-        }
-      ]
+      "user_condition": {
+        "role": "systeme"
+      }
     }
   }
 }

@@ -132,6 +132,7 @@ const STARTERS = [
     name: 'Journal des accès',
     purpose: "Savoir qui a fait quoi dans l'application et protéger les dossiers",
     data_categories: ['Adresse de connexion', 'Adresse IP', 'Date, heure et action', 'Empreintes des appareils qui ont ouvert FluxMed, 90 jours'],
+    retention: "Tant que le dossier existe. Une fois le dossier effacé : 10 ans au total, sans texte ni nom",
     data_subjects: ['Membres du cabinet', 'Patients'],
   },
 ];

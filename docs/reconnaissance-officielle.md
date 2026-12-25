@@ -14,7 +14,7 @@
    - Faible : compter des patients, agenda, facturation.
    - Deux voies : retirer ces fonctions, ou certifier (classe IIa, organisme notifié ; environ 20 000 € au minimum d'après un tarif publié, et 13 à 18 mois, à confirmer).
 3. **Société.** Numéro d'entreprise, assurance, contrat de maintenance, assistance et formation. Compléter `src/site/editeur.js`.
-4. **Protection des données.** Délégué (DPO), analyse d'impact, contrats, liste des personnes tenues au secret, conservation des dossiers de 30 à 50 ans (loi du 22 avril 2019). Faire valider l'analyse des patients de tout un cabinet.
+4. **Protection des données.** Délégué (DPO), analyse d'impact, contrats, liste des personnes tenues au secret, conservation des dossiers de 30 à 50 ans (loi du 22 avril 2019). FluxMed signale les dossiers de plus de 30 ans et un médecin les efface ; Base44 garde les fiches dans sa corbeille et les fichiers joints : fixer par écrit qui les y efface, et faire confirmer par le DPO la durée de 10 ans des traces d'accès. Faire valider l'analyse des patients de tout un cabinet.
 5. **Certificat de test eHealth**, puis liaisons : SAM v2, Recip-e, MyCareNet, Mult-eMediatt, eHealthBox, consentement et lien thérapeutique, réseaux de santé et SumEHR, VIDIS, eForms.
 6. **Enregistrement eHealth.** Critères du 8 juillet 2019 et système modulaire. Première session de tests gratuite, les suivantes payantes.
 7. **Primes INAMI.** La prime de pratique intégrée demande un logiciel enregistré.

@@ -7,6 +7,7 @@ import { markRemindersDone } from '../../shared/automation.ts';
 import { addDays, brusselsDate, daysBetween } from '../../shared/brussels.ts';
 import { canOpenPatient, canOpenRecord } from '../../shared/practice.ts';
 import { purgeQuestionnaires } from '../../shared/questionnaires.ts';
+import { warnOldRecords } from '../../shared/retention.ts';
 import { completeOldRecords } from '../../shared/reprise.ts';
 
 // Génère les notifications automatiques : rappels RDV, prescriptions à
@@ -160,6 +161,7 @@ export default async function (req) {
       console.error('Rappels aux patients interrompus :', e?.message);
       return null;
     });
+    await warnOldRecords(db).catch((e) => console.error('Fins de conservation non vérifiées :', e?.message));
     // Après tout le reste : un agenda qui ne répond pas fait attendre dix secondes.
     const agendas = await readDueLinks(db).catch((e) => {
       console.error('Agendas externes non lus :', e?.message);

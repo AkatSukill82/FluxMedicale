@@ -174,6 +174,12 @@ export function createDatabase({ data = {}, enforceRules = true, onEvent = () =>
         onEvent('UPDATE_MANY', name, chosen.length);
         return { success: true, updated: Math.min(chosen.length, BATCH), has_more: chosen.length > BATCH };
       },
+      async deleteMany(query) {
+        const chosen = tables[name].filter((record) => matchesQuery(record, query) && can('delete', record));
+        tables[name] = tables[name].filter((record) => !chosen.includes(record));
+        onEvent('DELETE_MANY', name, chosen.length);
+        return { success: true, deleted: chosen.length };
+      },
       async delete(id) {
         const record = find(id);
         if (!record) throw new ApiError(404, `${name} introuvable`);

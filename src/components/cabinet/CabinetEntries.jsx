@@ -4,13 +4,18 @@ import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { keepAsWritten } from '@/i18n/translate';
 import { plainError } from '@/lib/plainError';
 import { ROLE_LABELS } from '../auth/RBACGuard';
 
 /** Demandes auxquelles la personne peut répondre, et pour l'administrateur celles qui attendent encore. */
 export const useCabinetEntries = () => useQuery({
   queryKey: ['cabinetEntries'],
-  queryFn: async () => (await base44.functions.invoke('cabinet', { action: 'entries' })).data,
+  queryFn: async () => {
+    const { data } = await base44.functions.invoke('cabinet', { action: 'entries' });
+    keepAsWritten([...data.entries, ...data.waiting].flatMap(({ name, cabinet }) => [name, cabinet]));
+    return data;
+  },
 });
 
 const WILL_READ = {
