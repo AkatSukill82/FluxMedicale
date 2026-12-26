@@ -12,7 +12,7 @@ import {
 const VOID = { DRAFT: 'Brouillon', CANCELLED: 'Annulée', CREDIT_NOTE: 'Note de crédit' };
 
 /** Où en est l'attestation, en mots de tous les jours. */
-const describe = (invoice) => {
+export const describeInvoice = (invoice) => {
   if (VOID[invoice.status]) return { label: VOID[invoice.status], color: 'bg-secondary text-muted-foreground' };
   if (isInsuranceError(invoice)) return { label: 'Refusée par la mutuelle', color: 'bg-red-100 text-red-800' };
   const due = getPatientDue(invoice);
@@ -26,7 +26,7 @@ const describe = (invoice) => {
   return { label: 'Payée', color: 'bg-green-100 text-green-800' };
 };
 
-const servicesOf = (invoice) => (invoice.invoice_lines || []).map((line) => line.description).filter(Boolean).join(', ');
+export const servicesOf = (invoice) => (invoice.invoice_lines || []).map((line) => line.description).filter(Boolean).join(', ');
 
 /**
  * Attestations, une par ligne : pour qui, quoi, combien, et si c'est payé.
@@ -51,7 +51,7 @@ export default function InvoiceList({ invoices, getPatient, withPatient = false 
     <>
       <ul className="divide-y rounded-2xl border bg-card">
         {invoices.map((invoice) => {
-          const state = describe(invoice);
+          const state = describeInvoice(invoice);
           const services = servicesOf(invoice);
           return (
             <li key={invoice.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-4 py-2.5 sm:flex">

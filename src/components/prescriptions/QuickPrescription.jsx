@@ -13,6 +13,7 @@ import { newAttempt } from '../consultation/keepRecord';
 import { addDrugs } from '../medications/medicationList';
 import MedicationEditor from '../medications/MedicationEditor';
 import AllergyPill from '../patients/AllergyPill';
+import { LookIcon } from '../patients/record/look';
 import { describeAllergies } from './drugSafety';
 import PrescriptionPDFGenerator from './PrescriptionPDFGenerator';
 import { followRenewals, getPatientFullName, NOT_SENT_MESSAGE, savePrescription } from './prescriptionService';
@@ -150,10 +151,10 @@ export default function QuickPrescription({ patient, onClose, initialMedications
 
   if (isInPage) {
     return (
-      <section aria-labelledby="ordonnance-titre" className="flex flex-col rounded-3xl bg-blush-soft/50" onKeyDown={saveOnKey}>
-        <div className="flex shrink-0 items-center gap-3 px-4 pb-2 pt-3 sm:px-6"><h2 id="ordonnance-titre" className="text-xl font-semibold">Nouvelle ordonnance</h2>{tools}</div>
-        <div className="grid grid-cols-[minmax(0,1fr)] content-start gap-4 px-4 pb-5 pt-1 sm:px-6">{body}</div>
-        {footer}
+      <section aria-labelledby="ordonnance-titre" className="flex flex-col lg:min-h-full" onKeyDown={saveOnKey}>
+        <div className="flex shrink-0 items-center gap-3 px-4 pb-3 pt-4 xl:px-5 xl:pt-5"><LookIcon look="ordonnance" className="h-12 w-12 rounded-lg [&>svg.lucide]:h-6 [&>svg.lucide]:w-6" /><h2 id="ordonnance-titre" className="text-xl font-semibold">Nouvelle ordonnance</h2>{tools}</div>
+        <div className="grid flex-1 grid-cols-[minmax(0,1fr)] content-start gap-4 px-4 pb-5 pt-1 xl:px-5">{body}</div>
+        {footer && <div className="sticky bottom-0 bg-card">{footer}</div>}
         {chapterForm}
       </section>
     );

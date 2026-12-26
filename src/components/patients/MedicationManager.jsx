@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Badge } from '@/components/ui/badge';
+import { Checkbox } from '@/components/ui/checkbox';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Textarea } from '@/components/ui/textarea';
 import {
   Select,
@@ -14,13 +14,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from '@/components/ui/dialog';
 import {
   Popover,
   PopoverContent,
@@ -34,19 +27,7 @@ import {
   CommandItem,
   CommandList,
 } from '@/components/ui/command';
-import {
-  Pill,
-  Plus,
-  Archive,
-  Edit,
-  Check,
-  ChevronsUpDown,
-  Clock,
-  Calendar,
-  AlertTriangle,
-  ArchiveRestore,
-  Sparkles
-} from 'lucide-react';
+import { AlertTriangle, Check, ChevronsUpDown, Ellipsis, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { plainError } from '@/lib/plainError';
 import { format, isValid } from 'date-fns';
@@ -55,6 +36,8 @@ import { cn } from '@/lib/utils';
 import DrugInteractionChecker from '../clinical/DrugInteractionChecker';
 import { getDrugName, toDrugList } from '../prescriptions/drugSafety';
 import { usePermissions, PERMISSIONS } from '../auth/RBACGuard';
+import { LookIcon } from './record/look';
+import { FREQUENCY_OPTIONS } from './treatment';
 
 // Radix Select interdit une valeur vide : sentinelle pour « Aucune catégorie »
 const NO_CATEGORY = 'aucune';
@@ -137,27 +120,14 @@ const COMMON_MEDICATIONS = [
   { name: 'Allopurinol', category: 'Antigoutteux', defaultDosage: '100mg' },
 ];
 
-const FREQUENCY_OPTIONS = [
-  { value: '1x/jour', label: '1x par jour' },
-  { value: '2x/jour', label: '2x par jour' },
-  { value: '3x/jour', label: '3x par jour' },
-  { value: '4x/jour', label: '4x par jour' },
-  { value: 'matin', label: 'Le matin' },
-  { value: 'soir', label: 'Le soir' },
-  { value: 'matin+soir', label: 'Matin et soir' },
-  { value: 'midi', label: 'À midi' },
-  { value: 'au_repas', label: 'Aux repas' },
-  { value: 'avant_repas', label: 'Avant les repas' },
-  { value: 'apres_repas', label: 'Après les repas' },
-  { value: 'au_coucher', label: 'Au coucher' },
-  { value: 'si_necessaire', label: 'Si nécessaire' },
-  { value: '1x/semaine', label: '1x par semaine' },
-  { value: 'autre', label: 'Autre (préciser)' },
-];
-
-export default function MedicationManager({ patient }) {
+/**
+ * Ce que le patient prend sans ordonnance du cabinet.
+ *
+ * @param {(isDirty: boolean) => void} [onDirtyChange]  un médicament est en cours de saisie
+ */
+export default function MedicationManager({ patient, onDirtyChange }) {
   const queryClient = useQueryClient();
-  const [showAddModal, setShowAddModal] = useState(false);
+  const [isFormOpen, setIsFormOpen] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
   const [editingMedication, setEditingMedication] = useState(null);
   const [comboboxOpen, setComboboxOpen] = useState(false);
@@ -179,6 +149,12 @@ export default function MedicationManager({ patient }) {
     isCustom: false,
     interactionCategory: ''
   });
+
+  const isDirty = isFormOpen && Boolean(formData.name.trim());
+  const noteDirty = useRef(onDirtyChange);
+  noteDirty.current = onDirtyChange;
+  useEffect(() => { noteDirty.current?.(isDirty); }, [isDirty]);
+  useEffect(() => () => noteDirty.current?.(false), []);
 
   // Parse les médicaments du patient (format JSON ou texte)
   const parseMedications = () => {
@@ -307,7 +283,7 @@ export default function MedicationManager({ patient }) {
       isCustom: medication.isCustom || false,
       interactionCategory: medication.interactionCategory || ''
     });
-    setShowAddModal(true);
+    setIsFormOpen(true);
   };
 
   const resetForm = () => {
@@ -324,7 +300,7 @@ export default function MedicationManager({ patient }) {
       interactionCategory: ''
     });
     setEditingMedication(null);
-    setShowAddModal(false);
+    setIsFormOpen(false);
   };
 
   const formatDate = (dateStr) => {
@@ -333,194 +309,70 @@ export default function MedicationManager({ patient }) {
     return isValid(date) ? format(date, 'dd/MM/yyyy', { locale: dateLocale }) : null;
   };
 
+  const labelOf = (frequency) => FREQUENCY_OPTIONS.find((f) => f.value === frequency)?.label;
+
   return (
-    <Card>
-      <CardHeader className="pb-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <CardTitle className="flex items-center gap-2">
-            <Pill className="w-5 h-5 text-blue-600" />
-            Autres médicaments
-            <Badge variant="outline">{activeMedications.length}</Badge>
-          </CardTitle>
-          <div className="flex gap-2">
-            {archivedMedications.length > 0 && (
-              <Button 
-                variant="ghost" 
-                size="sm"
-                onClick={() => setShowArchived(!showArchived)}
-              >
-                <Archive className="w-4 h-4 mr-1" />
-                Archivés ({archivedMedications.length})
-              </Button>
-            )}
-            {canEdit && (
-              <Button size="sm" onClick={() => setShowAddModal(true)}>
-                <Plus className="w-4 h-4 mr-1" />
-                Ajouter
-              </Button>
-            )}
-          </div>
+    <section aria-labelledby="autres-medicaments" className="rounded-xl bg-card p-3.5">
+      <div className="flex items-center gap-3">
+        <LookIcon look="ordonnance" />
+        <div className="min-w-0 flex-1">
+          <h2 id="autres-medicaments" className="text-base font-semibold leading-tight">Autres médicaments</h2>
+          {activeMedications.length === 0 && <p className="text-sm leading-snug text-muted-foreground">Notez ici ce qui est pris sans ordonnance du cabinet.</p>}
         </div>
-      </CardHeader>
-      <CardContent>
-        <div className="mb-4 empty:hidden">
-          <DrugInteractionChecker medications={activeMedications} />
-        </div>
+        {canEdit && !isFormOpen && <Button size="sm" variant="secondary" onClick={() => setIsFormOpen(true)}><Plus /> Ajouter</Button>}
+      </div>
 
-        {activeMedications.length === 0 ? (
-          <p className="text-sm text-muted-foreground italic text-center py-4">
-            Notez ici ce qui est pris sans ordonnance du cabinet.
-          </p>
-        ) : (
-          <div className="space-y-3">
-            {activeMedications.map((med) => (
-              <div 
-                key={med.id} 
-                className="p-3 bg-blue-50 rounded-lg border border-blue-100 hover:border-blue-300 transition-colors"
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-semibold text-blue-900">{med.name}</span>
-                      {med.dosage && (
-                        <Badge variant="secondary" className="bg-blue-100 text-blue-800">
-                          {med.dosage}
-                        </Badge>
-                      )}
-                      {med.isCustom && (
-                        <Badge variant="outline" className="text-purple-600 border-purple-300 gap-1">
-                          <Sparkles className="w-3 h-3" />
-                          Personnalisé
-                        </Badge>
-                      )}
-                      {med.interactionCategory && (
-                        <Badge variant="outline" className="text-orange-600 border-orange-300 text-xs">
-                          {INTERACTION_CATEGORIES.find(c => c.value === med.interactionCategory)?.label || med.interactionCategory}
-                        </Badge>
-                      )}
-                    </div>
-                    {med.frequency && (
-                      <div className="flex items-center gap-1 text-sm text-blue-700 mt-1">
-                        <Clock className="w-3 h-3" />
-                        {FREQUENCY_OPTIONS.find(f => f.value === med.frequency)?.label || med.frequency}
-                      </div>
-                    )}
-                    {(med.startDate || med.endDate) && (
-                      <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
-                        <Calendar className="w-3 h-3" />
-                        {med.startDate && `Depuis ${formatDate(med.startDate)}`}
-                        {med.startDate && med.endDate && ' — '}
-                        {med.endDate && `Jusqu'au ${formatDate(med.endDate)}`}
-                      </div>
-                    )}
-                    {med.notes && (
-                      <p className="text-xs text-slate-600 mt-1 italic">{med.notes}</p>
-                    )}
-                  </div>
-                  {canEdit && <div className="flex gap-1">
-                    <Button 
-                      variant="ghost" 
-                      size="icon" 
-                      onClick={() => handleEdit(med)}
-                      disabled={updatePatientMutation.isPending}
-                      title="Modifier"
-                      aria-label={`Modifier ${med.name}`}
-                    >
-                      <Edit className="w-5 h-5" />
-                    </Button>
-                    <Button 
-                      variant="ghost" 
-                      size="icon" 
-                      className="text-orange-600 hover:text-orange-700 hover:bg-orange-100"
-                      onClick={() => handleArchive(med)}
-                      disabled={updatePatientMutation.isPending}
-                      title="Arrêter ce traitement"
-                      aria-label={`Arrêter ${med.name}`}
-                    >
-                      <Archive className="w-5 h-5" />
-                    </Button>
-                  </div>}
-                </div>
+      <div className="mt-3 empty:hidden"><DrugInteractionChecker medications={activeMedications} /></div>
+
+      {activeMedications.length > 0 && (
+        <ul className="mt-2.5 divide-y rounded-lg bg-green-50/70 px-3">
+          {activeMedications.map((med) => (
+            <li key={med.id} className="flex items-center gap-2 py-2">
+              <div className="min-w-0 flex-1">
+                <p className="break-words"><span translate="no" className="font-semibold">{med.name}</span>{med.dosage && <span translate="no" className="text-muted-foreground"> {med.dosage}</span>}</p>
+                {med.frequency && (labelOf(med.frequency) ? <p className="text-sm">{labelOf(med.frequency)}</p> : <p translate="no" className="break-words text-sm">{med.frequency}</p>)}
+                {(med.startDate || med.endDate) && (
+                  <p className="tabular flex flex-wrap gap-x-2 text-sm text-muted-foreground">
+                    {med.startDate && <span>{`Depuis ${formatDate(med.startDate)}`}</span>}{med.endDate && <span>{`Jusqu'au ${formatDate(med.endDate)}`}</span>}
+                  </p>
+                )}
+                {med.notes && <p translate="no" className="break-words text-sm text-muted-foreground">{med.notes}</p>}
               </div>
+              {canEdit && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" disabled={updatePatientMutation.isPending} aria-label={`Autres actions, ${med.name}`}><Ellipsis /></Button></DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onSelect={() => handleEdit(med)}>Modifier</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => handleArchive(med)}>Arrêter ce traitement</DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {archivedMedications.length > 0 && (
+        <details className="mt-2 text-sm">
+          <summary className="cursor-pointer rounded px-1 py-1.5 text-muted-foreground hover:text-foreground">{`Arrêtés (${archivedMedications.length})`}</summary>
+          <ul className="divide-y px-1">
+            {archivedMedications.map((med) => (
+              <li key={med.id} className="flex items-center gap-2 py-1.5 text-muted-foreground">
+                <p className="min-w-0 flex-1 break-words"><span translate="no">{[med.name, med.dosage].filter(Boolean).join(' ')}</span>{med.endDate && <span className="tabular block">{`Arrêté le ${formatDate(med.endDate)}`}</span>}</p>
+                {canEdit && <Button variant="ghost" size="sm" onClick={() => handleRestore(med)} disabled={updatePatientMutation.isPending} aria-label={`Reprendre ${med.name}`}>Reprendre</Button>}
+              </li>
             ))}
-          </div>
-        )}
+          </ul>
+        </details>
+      )}
 
-        {/* Section archivés */}
-        {showArchived && archivedMedications.length > 0 && (
-          <div className="mt-6 pt-4 border-t">
-            <h4 className="text-sm font-medium text-muted-foreground mb-3 flex items-center gap-2">
-              <Archive className="w-4 h-4" />
-              Médicaments archivés
-            </h4>
-            <div className="space-y-2">
-              {archivedMedications.map((med) => (
-                <div 
-                  key={med.id} 
-                  className="p-3 bg-slate-100 rounded-lg border border-slate-200 opacity-75"
-                >
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2">
-                        <span className="font-medium text-slate-600 line-through">{med.name}</span>
-                        {med.dosage && (
-                          <Badge variant="outline" className="text-slate-500">
-                            {med.dosage}
-                          </Badge>
-                        )}
-                      </div>
-                      {med.endDate && (
-                        <p className="text-xs text-slate-500 mt-1">
-                          Arrêté le {formatDate(med.endDate)}
-                        </p>
-                      )}
-                    </div>
-                    {canEdit && <div className="flex gap-1">
-                      <Button 
-                        variant="ghost" 
-                        size="icon" 
-                        className="text-green-600 hover:text-green-700 hover:bg-green-100"
-                        onClick={() => handleRestore(med)}
-                        disabled={updatePatientMutation.isPending}
-                        title="Restaurer"
-                        aria-label={`Restaurer ${med.name}`}
-                      >
-                        <ArchiveRestore className="w-5 h-5" />
-                      </Button>
-                    </div>}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-      </CardContent>
-
-      {/* Modal Ajout/Modification */}
-      <Dialog open={showAddModal} onOpenChange={(open) => !open && resetForm()}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Pill className="w-5 h-5 text-blue-600" />
-              {editingMedication ? 'Modifier le médicament' : 'Ajouter un médicament'}
-            </DialogTitle>
-          </DialogHeader>
-
-          <div className="space-y-4">
-            {/* Toggle médicament personnalisé */}
-            <div className="flex items-center gap-3 p-3 bg-purple-50 rounded-lg border border-purple-200">
-              <input
-                type="checkbox"
-                id="isCustom"
-                checked={formData.isCustom}
-                onChange={(e) => setFormData({ ...formData, isCustom: e.target.checked })}
-                className="w-4 h-4 rounded border-purple-300 text-purple-600 focus:ring-purple-500"
-              />
-              <Label htmlFor="isCustom" className="flex items-center gap-2 cursor-pointer text-purple-800">
-                <Sparkles className="w-4 h-4" />
-                Médicament absent de la liste proposée
-              </Label>
-            </div>
+      {isFormOpen && (
+        <form aria-label={editingMedication ? 'Modifier le médicament' : 'Ajouter un médicament'} className="mt-3 space-y-4 rounded-xl border p-4 duration-200 animate-in fade-in" onSubmit={(event) => { event.preventDefault(); handleSaveMedication(); }}>
+            <h3 className="text-base font-semibold">{editingMedication ? 'Modifier le médicament' : 'Ajouter un médicament'}</h3>
+            <label className="flex cursor-pointer items-center gap-3">
+              <Checkbox checked={formData.isCustom} onCheckedChange={(on) => setFormData({ ...formData, isCustom: on === true })} />
+              Médicament absent de la liste proposée
+            </label>
 
             {/* Sélecteur de médicament avec combobox */}
             <div className="space-y-2">
@@ -692,18 +544,13 @@ export default function MedicationManager({ patient }) {
                 rows={2}
               />
             </div>
-          </div>
 
-          <DialogFooter>
-            <Button variant="outline" onClick={resetForm}>
-              Annuler
-            </Button>
-            <Button onClick={handleSaveMedication} disabled={updatePatientMutation.isPending}>
-              {updatePatientMutation.isPending ? 'Enregistrement...' : 'Enregistrer'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </Card>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" onClick={resetForm}>Annuler</Button>
+              <Button type="submit" disabled={updatePatientMutation.isPending}>{updatePatientMutation.isPending ? 'Enregistrement...' : 'Enregistrer'}</Button>
+            </div>
+        </form>
+      )}
+    </section>
   );
 }

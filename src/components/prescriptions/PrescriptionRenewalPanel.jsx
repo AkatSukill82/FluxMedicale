@@ -5,7 +5,9 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ask } from '@/components/ask';
 import { plainError } from '@/lib/plainError';
-import { AlertTriangle, Ellipsis, Loader2, RefreshCw } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { LookIcon } from '../patients/record/look';
+import { AlertTriangle, Loader2, Printer, RefreshCw } from 'lucide-react';
 import { format, differenceInCalendarDays, addMonths } from 'date-fns';
 import { toast } from 'sonner';
 import PrescriptionPDFGenerator from './PrescriptionPDFGenerator';
@@ -28,21 +30,14 @@ function PrescriptionRow({ prescription, patient, due, onRenew, isRenewing, isBu
   const [isOpen, setIsOpen] = useState(false);
   const isCancelled = prescription.statut_recip_e === 'Annulé';
   const state = isCancelled ? 'Annulée' : STATUS_LABELS[prescription.tracking_status];
+  const notes = [prescription.chronic_condition, state, !due && onRenew && prescription.next_renewal_date && `à renouveler le ${formatDate(prescription.next_renewal_date)}`].filter(Boolean);
   return (
-    <li className="rounded-2xl border bg-card">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
-        <div className="min-w-0 flex-1 basis-60">
-          {(prescription.medicaments || []).map((med, index) => (
-            <p key={index} className="break-words">
-              <span className="font-semibold">{med.nom_produit || 'Médicament sans nom'}</span>
-              {med.posologie && <span translate="no" className="text-muted-foreground">, {med.posologie}</span>}
-            </p>
-          ))}
-          <p className="text-sm text-muted-foreground">
-            {[`Du ${formatDate(prescription.date_prescription, 'dd/MM/yyyy', 'date inconnue')}`, prescription.chronic_condition,
-              state && state.toLowerCase(), !due && onRenew && prescription.next_renewal_date && `à renouveler le ${formatDate(prescription.next_renewal_date)}`,
-            ].filter(Boolean).join(', ')}
-          </p>
+    <li className={cn('rounded-xl bg-card p-3.5', isCancelled && 'opacity-70')}>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <LookIcon look="ordonnance" />
+        <div className="min-w-0 flex-1 basis-40">
+          <p className="tabular font-semibold leading-snug">{formatDate(prescription.date_prescription, 'd MMMM yyyy', 'Date inconnue')}</p>
+          {notes.length > 0 && <p className="text-sm text-muted-foreground">{notes.map((note, i) => <React.Fragment key={note}>{i > 0 && ', '}<span>{note}</span></React.Fragment>)}</p>}
         </div>
         {due && <Badge className={due.color}>{due.label}</Badge>}
         {onRenew && (
@@ -55,11 +50,19 @@ function PrescriptionRow({ prescription, patient, due, onRenew, isRenewing, isBu
             size="icon" variant="ghost" aria-expanded={isOpen} aria-label="Imprimer, télécharger ou prévenir le patient"
             onClick={() => setIsOpen(!isOpen)}
           >
-            <Ellipsis />
+            <Printer />
           </Button>
         )}
       </div>
-      {isOpen && <div className="border-t px-4 py-3"><PrescriptionPDFGenerator prescription={prescription} patient={patient} /></div>}
+      <ul className="mt-2.5 divide-y rounded-lg bg-green-50/70 px-3">
+        {(prescription.medicaments || []).map((med, index) => (
+          <li key={index} className="flex flex-wrap items-baseline gap-x-3 py-2">
+            <span className="min-w-0 flex-1 basis-40"><span translate="no" className="break-words font-semibold">{med.nom_produit || 'Médicament sans nom'}</span>{med.posologie && <span translate="no" className="block break-words text-sm">{med.posologie}</span>}</span>
+            {med.duree_traitement && <span translate="no" className="text-sm text-muted-foreground">{med.duree_traitement}</span>}
+          </li>
+        ))}
+      </ul>
+      {isOpen && <div className="mt-3 border-t pt-3"><PrescriptionPDFGenerator prescription={prescription} patient={patient} /></div>}
     </li>
   );
 }
@@ -183,12 +186,12 @@ export default function PrescriptionRenewalPanel({ patient, canRenew }) {
   const others = prescriptions.filter((p) => !needsRenewal.includes(p));
   const visible = showAll ? others : others.slice(0, RECENT);
 
-  if (isLoading) return <div className="flex justify-center p-6"><Loader2 className="animate-spin" /></div>;
+  if (isLoading) return <div className="flex justify-center p-6"><Loader2 className="animate-spin" aria-label="Chargement" /></div>;
 
   // En erreur, ou en pause sans connexion : dans les deux cas, rien n'a été lu.
   if (isPending) {
     return (
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-red-50 px-4 py-3 text-red-800">
+      <div className="flex flex-wrap items-center gap-3 rounded-xl bg-card px-4 py-3 text-orange-900">
         <AlertTriangle className="h-5 w-5" />
         <p className="flex-1">Les ordonnances du patient n&apos;ont pas pu être chargées.</p>
         <Button variant="outline" size="sm" onClick={() => refetch()}>Réessayer</Button>
@@ -209,7 +212,7 @@ export default function PrescriptionRenewalPanel({ patient, canRenew }) {
   );
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {allActiveMedications.length > 0 && hasAlert && (
         <RealTimeInteractionAlert
           prescribedDrugs={allActiveMedications}
@@ -221,17 +224,17 @@ export default function PrescriptionRenewalPanel({ patient, canRenew }) {
       )}
 
       {needsRenewal.length > 0 && (
-        <section className="space-y-2.5">
-          <h2 className="text-lg font-semibold">À renouveler</h2>
-          <ul className="space-y-2.5">{needsRenewal.map((p) => row(p, getDue(p)))}</ul>
+        <section className="space-y-2">
+          <h2 className="px-1 text-sm font-semibold text-muted-foreground">À renouveler</h2>
+          <ul className="space-y-2">{needsRenewal.map((p) => row(p, getDue(p)))}</ul>
         </section>
       )}
 
-      <section className="space-y-2.5">
-        <h2 className="text-lg font-semibold">{needsRenewal.length > 0 ? 'Autres ordonnances' : 'Ordonnances'}</h2>
+      <section className="space-y-2">
+        <h2 className="px-1 text-sm font-semibold text-muted-foreground">{needsRenewal.length > 0 ? 'Autres ordonnances' : 'Ordonnances'}</h2>
         {others.length === 0
-          ? <p className="text-muted-foreground">{prescriptions.length === 0 ? 'Aucune ordonnance pour ce patient.' : 'Aucune autre ordonnance.'}</p>
-          : <ul className="space-y-2.5">{visible.map((p) => row(p))}</ul>}
+          ? <p className="rounded-xl bg-card px-4 py-3 text-muted-foreground">{prescriptions.length === 0 ? 'Aucune ordonnance pour ce patient.' : 'Aucune autre ordonnance.'}</p>
+          : <ul className="space-y-2">{visible.map((p) => row(p))}</ul>}
         {visible.length < others.length && (
           <Button variant="outline" onClick={() => setShowAll(true)}>Voir les {others.length} ordonnances</Button>
         )}

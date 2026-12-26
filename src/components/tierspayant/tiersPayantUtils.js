@@ -128,6 +128,7 @@ export const downloadFacturePdf = (facture) =>
       pdfAmount(p.remboursement_inami),
       pdfAmount(p.ticket_moderateur),
     ]),
+    right: [2, 3, 4],
     totals: [
       ['Total honoraires', pdfAmount(facture.montant_total_honoraires)],
       ['Part patient', pdfAmount(facture.montant_patient)],
@@ -152,5 +153,6 @@ export const downloadLotPdf = (lot, factures) =>
       formatDateSafe(f.date_soins),
       pdfAmount(f.montant_a_recevoir_mutuelle),
     ]),
+    right: [3],
     totals: [['Total', pdfAmount(lot.montant_total)]],
   });

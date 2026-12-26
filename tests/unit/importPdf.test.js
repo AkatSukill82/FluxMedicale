@@ -5,7 +5,8 @@ import { jsPDF } from 'jspdf';
 import { autoTable } from 'jspdf-autotable';
 import { classify, findDate, readAnalysis, toPatient } from '../../src/components/import/parse/pdfRecord.js';
 import { readPdfLines, toLines } from '../../src/components/import/parse/pdfText.js';
-import { dossierPdf, westernText } from '../../src/components/dossier/dossierPdf.js';
+import { dossierPdf } from '../../src/components/dossier/dossierPdf.js';
+import { plain as westernText } from '../../src/lib/paper.js';
 import { nissOf } from './importFixtures.js';
 
 const today = '2026-12-25';

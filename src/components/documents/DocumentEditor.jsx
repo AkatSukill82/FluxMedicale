@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { differenceInYears } from 'date-fns';
+import { differenceInYears, format } from 'date-fns';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -10,6 +10,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { sanitizeRichText, escapeHtml } from '@/lib/sanitizeHtml';
+import { paperHtml } from '@/lib/paperHtml';
+import { TONES } from '@/lib/paperTones';
+import { printHtml } from '@/lib/printHtml';
 import { recordPatientAccess } from '@/lib/auditLog';
 import { useCabinetFeatures } from '@/lib/cabinetFeatures';
 import { emailPatient, emailRefusal } from '@/lib/patientEmail';
@@ -112,9 +115,12 @@ const buildAutoValues = (patient, user) => {
   };
 };
 
-// Texte brut d'un contenu HTML, sauts de ligne conservés (pour le PDF)
+const HEADING = '\u0001';
+
+// Texte d'un contenu HTML pour le PDF : sauts de ligne conservés, titres précédés d'une marque.
 const htmlToText = (html) => {
   const withBreaks = sanitizeRichText(html)
+    .replace(/<h[1-6][^>]*>/gi, `$&${HEADING}`)
     .replace(/<li[^>]*>/gi, '- ')
     .replace(/<br\s*\/?>|<\/(p|div|h[1-6]|li|tr)>|<hr[^>]*>/gi, '$&\n')
     .replace(/<\/t[dh]>/gi, '$&  ');
@@ -288,28 +294,18 @@ export default function DocumentEditor({
     setIsGeneratingPDF(true);
 
     try {
-      const { jsPDF } = await import('@/lib/pdf');
-      const pdf = new jsPDF({ unit: 'mm', format: 'a4' });
-      const margin = 20;
-      const bottom = pdf.internal.pageSize.getHeight() - margin;
-      const width = pdf.internal.pageSize.getWidth() - 2 * margin;
-      let y = margin;
-
-      const write = (text, size, lineHeight) => {
-        pdf.setFontSize(size);
-        pdf.splitTextToSize(text, width).forEach(line => {
-          if (y > bottom) {
-            pdf.addPage();
-            y = margin;
-          }
-          pdf.text(line, margin, y);
-          y += lineHeight;
-        });
-      };
-
-      write(title, 16, 8);
-      y += 4;
-      write(htmlToText(previewHtml), 11, 6);
+      const { createPaper, letterhead, plain, say } = await import('@/lib/paper');
+      const paper = createPaper({
+        tone: TONES.certificat, title: plain(title), from: letterhead(currentUser),
+        who: [[say('Patient'), plain(patientFullName)], [say('Né(e) le'), autoValues['patient.date_naissance']]],
+        footer: plain(title),
+      });
+      htmlToText(previewHtml).split('\n').forEach((line) => {
+        if (line.startsWith(HEADING)) paper.section(plain(line.slice(1)));
+        else if (line.trim()) paper.write(plain(line), { gap: 1.5 });
+        else paper.space(2);
+      });
+      const pdf = paper.finish();
 
       pdf.save(`${`${title}_${patientName.family || 'patient'}`.replace(/[^\p{L}\p{N}_-]+/gu, '_')}.pdf`);
       tracer('EXPORT');
@@ -342,30 +338,11 @@ export default function DocumentEditor({
   };
 
   const handlePrint = () => {
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) {
-      toast.error('Impression bloquée : autorisez les fenêtres pop-up pour ce site');
-      return;
-    }
-    printWindow.document.write(`
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <title>${escapeHtml(title)}</title>
-          <style>
-            body { font-family: Arial, sans-serif; margin: 40px; }
-            @media print {
-              body { margin: 0; }
-            }
-          </style>
-        </head>
-        <body>
-          ${sanitizeRichText(previewHtml)}
-        </body>
-      </html>
-    `);
-    printWindow.document.close();
-    printWindow.print();
+    printHtml(paperHtml({
+      title, isOwnTitle: true, tone: TONES.certificat, doctor: currentUser, date: format(new Date(), 'dd/MM/yyyy'),
+      who: [['Patient', patientFullName], ['Né(e) le', autoValues['patient.date_naissance']]],
+      body: `<div translate="no">${sanitizeRichText(previewHtml)}</div>`,
+    }));
     tracer('PRINT');
   };
 

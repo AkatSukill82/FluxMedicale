@@ -16,6 +16,7 @@ import { invoiceTotals, lineAmount } from '../consultation/consultationPayload';
 import { keepRecord } from '../consultation/keepRecord';
 import { receiptHtml } from '../consultation/receiptHtml';
 import { useUsualBilling } from '../consultation/usualBilling';
+import { LookIcon } from '../patients/record/look';
 import { callSecretariat, isSecretariat, lastDoctorId, rememberDoctor, useBillingDoctors } from '../secretariat/secretariat';
 import { generateStructuredComm } from './PayconiqQR';
 import {
@@ -189,10 +190,13 @@ export default function QuickBilling({ patient, doctorEmail, onDirtyChange }) {
     || (doctors.length === 1 ? doctors[0] : !doctorEmail && find(lastDoctorId()));
 
   return (
-    <section aria-labelledby="attestation-titre" className="space-y-4 rounded-3xl bg-blush-soft/50 p-4 sm:p-6">
-        <div>
-          <h2 id="attestation-titre" className="text-xl font-semibold">Nouvelle attestation</h2>
-          {isForDoctor && doctors.length === 1 && doctor && <p className="text-sm text-muted-foreground">{`Au nom de Dr ${doctor.full_name}`}</p>}
+    <section aria-labelledby="attestation-titre" className="space-y-4 p-4 xl:p-5">
+        <div className="flex items-center gap-3">
+          <LookIcon look="facture" className="h-12 w-12 rounded-lg [&>svg.lucide]:h-6 [&>svg.lucide]:w-6" />
+          <div>
+            <h2 id="attestation-titre" className="text-xl font-semibold">Nouvelle attestation</h2>
+            {isForDoctor && doctors.length === 1 && doctor && <p className="text-sm text-muted-foreground">{`Au nom de Dr ${doctor.full_name}`}</p>}
+          </div>
         </div>
 
         {isError && <p role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-red-800">Les médecins pour qui vous facturez n&apos;ont pas pu être lus. Rechargez la page, puis réessayez.</p>}

@@ -29,7 +29,6 @@
  "<sz val=\"11\"/><color rgb=\"FF1F1B3A\"/><name val=\"Calibri\"/><family val=\"2\"/>",
  "@fluxmed",
  "@media print {\n          .no-print { display: none !important; }\n          .print-content { padding: 0; }\n          body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }\n        }",
- "@page { margin: 16mm; }\n  body { font-family: system-ui, sans-serif; font-size: 11pt; line-height: 1.45; }\n  h1 { font-size: 17pt; margin: 0 0 2mm; }\n  h2 { font-size: 13pt; margin: 7mm 0 2mm; border-bottom: 1px solid; padding-bottom: 1mm; }\n  h3 { font-size: 11pt; margin: 4mm 0 1mm; }\n  p { margin: 0 0 2mm; white-space: pre-wrap; }\n  table { width: 100%; border-collapse: collapse; }\n  th, td { text-align: left; vertical-align: top; border-bottom: 1px solid; padding: 1.5mm 2mm 1.5mm 0; font-size: 10pt; }\n  article, tr { break-inside: avoid; }",
  "ADMIN-01",
  "AES-GCM",
  "Africa/Casablanca",
@@ -585,5 +584,10 @@
  "événement trop long",
  "coucher",
  "^\\d+ {0}(?:, \\d+ {1})*(?:, (?:avant|pendant|après) repas)?$",
- "^(\\d+) (?:le |au )?({0}(?:(?:, | et )(?:le |au )?{1})*)$"
+ "^(\\d+) (?:le |au )?({0}(?:(?:, | et )(?:le |au )?{1})*)$",
+ "link",
+ "analysis",
+ "file",
+ "@page { size: A4; margin: 16mm 18mm; }\n  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }\n  body { margin: 0; font: 10.5pt/1.45 Helvetica, Arial, sans-serif; color: {0}; }\n  h1, h2, h3, p, dl, dd, ul, ol { margin: 0; }\n  header { display: flex; justify-content: space-between; gap: 8mm; margin-bottom: 7mm; font-size: 9pt; color: {1}; }\n  header strong { display: block; font-size: 14pt; color: {2}; }\n  .title { border: 1px solid {3}; border-radius: 4mm; overflow: hidden; margin-bottom: 7mm; break-inside: avoid; }\n  .title > div { background: {4}; padding: 5mm 7mm; }\n  .title p { color: {5}; }\n  h1 { font-size: 17pt; line-height: 1.2; }\n  h2 { font-size: 12pt; color: {6}; margin: 6mm 0 1.5mm; break-after: avoid; }\n  h3 { font-size: 10.5pt; margin: 4mm 0 1mm; break-after: avoid; }\n  main p { margin-bottom: 2mm; }\n  main ul, main ol { padding-left: 6mm; margin-bottom: 2mm; }\n  .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3mm 5mm; }\n  .title .facts { padding: 4mm 7mm; border-top: 1px solid {7}; }\n  main .facts { margin-bottom: 5mm; }\n  main .facts > div { background: {8}; border-radius: 3mm; padding: 2.5mm 4mm; break-inside: avoid; }\n  dt { font-size: 8.5pt; color: {9}; }\n  dd { font-size: 11pt; font-weight: bold; overflow-wrap: anywhere; }\n  table { width: 100%; border-collapse: collapse; margin: 0 0 5mm; }\n  thead { display: table-header-group; }\n  th { background: {10}; color: {11}; font-size: 8.5pt; }\n  th, td { text-align: left; vertical-align: top; padding: 2mm 3mm; border-bottom: 1px solid {12}; }\n  tr, article { break-inside: avoid; }\n  .amount { text-align: right; white-space: nowrap; }\n  .totals { margin-left: auto; width: 95mm; break-inside: avoid; }\n  .totals p { display: flex; justify-content: space-between; gap: 6mm; margin: 0; padding: 1mm 4mm; }\n  .totals .due { background: {13}; border-radius: 3mm; padding: 2.5mm 4mm; margin-top: 1mm; font-size: 12pt; font-weight: bold; }\n  footer { margin-top: 9mm; padding-top: 3mm; border-top: 1px solid {14}; font-size: 8.5pt; color: {15}; }",
+ "translate=\"no\""
 ]

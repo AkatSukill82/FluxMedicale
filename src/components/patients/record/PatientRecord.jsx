@@ -1,10 +1,19 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { FolderOpen, MessageCircleQuestion, Plus, TrendingUp } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { Ellipsis, FolderOpen, MessageCircleQuestion, Plus, TrendingUp, Upload } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { ask } from '@/components/ask';
 import { useMinWidth } from '@/hooks/useMinWidth';
 import { cn } from '@/lib/utils';
+import { createPageUrl } from '@/utils';
 import { offerRecordAssistant } from '../../agent/recordAssistant';
+import AddFile from '../../documents/AddFile';
+import DocumentEditor from '../../documents/DocumentEditor';
+import DocumentScanner from '../../documents/DocumentScanner';
+import TemplateChooser from '../../documents/TemplateChooser';
+import { useI18n } from '../../i18n/i18nContext';
 import LabEvolution from '../../lab/LabEvolution';
 import { shortDate } from '../../lab/LabCurve';
 import LabResultForm from '../../lab/LabResultForm';
@@ -12,13 +21,16 @@ import { canDraw, MeasureDetails } from '../../measures/MeasuresPanel';
 import { entriesOf } from '../../measures/measureSeries';
 import { usePatientMeasures } from '../../measures/usePatientMeasures';
 import { searchEntries } from './askRecord';
+import { DetailHeader, Sheet } from './Detail';
 import { LOOKS } from './look';
 import PatientSide from './PatientSide';
 import RecordAssistant from './RecordAssistant';
-import RecordDetail, { DetailHeader, Sheet } from './RecordDetail';
+import RecordDetail from './RecordDetail';
 import RecordList, { BackToList } from './RecordList';
 import { useRecord } from './useRecord';
 
+/** Un onglet qui ne montre qu'un genre de fiches. */
+const ONLY = { labo: 'labo', docs: 'document' };
 const EVERYTHING = { kind: 'all', year: 'all', search: '' };
 const SCROLL = 'md:min-h-0 md:flex-1 md:overflow-y-auto md:[scrollbar-width:thin]';
 
@@ -43,7 +55,7 @@ function Switcher({ choices, value, onChange }) {
  * que l'on touche. Pendant une consultation, la droite sert à écrire et l'on relit le dossier au milieu. Une tablette
  * montre deux colonnes, un téléphone une seule.
  *
- * @param {'read' | 'labo' | 'write'} mode  onglet Dossier, Labo ou Consultation
+ * @param {'read' | 'labo' | 'docs' | 'write'} mode  onglet Dossier, Labo, Documents ou Consultation
  * @param {boolean} isHidden  un autre onglet est ouvert ; tout reste en place, la consultation commencée aussi
  * @param {React.ReactNode} writing  la consultation en cours, gardée tant qu'elle n'est pas finie
  * @param {(tab: string) => void} onOpenTab
@@ -52,28 +64,37 @@ function Switcher({ choices, value, onChange }) {
 export default function PatientRecord({
   patient, mode, isHidden, writing, safetyData, allergyInfo, currentUser, canEdit, onOpenTab, onRenew, onResume, onUnsaved, onAskAi,
 }) {
+  const { t } = useI18n();
+  const queryClient = useQueryClient();
   const isTablet = useMinWidth(768);
   const isWide = useMinWidth(mode === 'write' ? 1280 : 1024);
   const record = useRecord(patient.id);
   const measures = usePatientMeasures(patient.id);
   const [filter, setFilter] = useState(EVERYTHING);
-  // Ce qui est ouvert : { type: 'entry', id }, { type: 'measure' | 'evolution', key }, { type: 'form', report } ou { type: 'assistant' }.
+  // Ce qui est ouvert : { type: 'entry', id }, { type: 'measure' | 'evolution', key }, { type: 'form', report },
+  // { type: 'file' | 'templates' } ou { type: 'assistant' }.
   const [selection, setSelection] = useState(null);
   const [panel, setPanel] = useState('side');
   const [isWriting, setIsWriting] = useState(true); // téléphone : la saisie, ou le dossier
   const [mark, setMark] = useState('');
+  const [editing, setEditing] = useState(null); // document ou modèle ouvert dans l'éditeur
+  const [isScanning, setIsScanning] = useState(false);
   const [talk, setTalk] = useState([]);
   const isFormDirty = useRef(false);
   const noteForm = (isDirty) => { isFormDirty.current = isDirty; onUnsaved(isDirty); };
 
+  const lastMode = useRef(mode);
   useEffect(() => {
-    setSelection((now) => (mode === 'write' && now?.type !== 'form' ? now : null));
-    if (mode === 'labo') setPanel('list');
+    setSelection((now) => (mode === 'write' && !['form', 'file', 'templates'].includes(now?.type) ? now : null));
+    if (ONLY[mode]) setPanel('list');
+    else if (mode === 'read' && ONLY[lastMode.current]) setPanel('side');
     if (mode === 'write') setIsWriting(true);
+    lastMode.current = mode;
   }, [mode]);
 
   const { entries, labs } = record;
-  const kind = mode === 'labo' ? 'labo' : filter.kind;
+  const visits = useMemo(() => entries.filter((e) => e.kind === 'consultation'), [entries]);
+  const kind = ONLY[mode] || filter.kind;
   const years = useMemo(() => [...new Set(entries.filter((e) => e.day).map((e) => e.day.slice(0, 4)))], [entries]);
   const shown = useMemo(
     () => searchEntries(entries.filter((e) => (kind === 'all' || e.kind === kind) && (filter.year === 'all' || e.day.startsWith(filter.year))), filter.search),
@@ -88,7 +109,7 @@ export default function PatientRecord({
   const opened = current?.type === 'entry' ? entries.find((e) => e.id === current.id) : undefined;
 
   const choose = async (next) => {
-    if (isFormDirty.current && !await ask({ title: 'Quitter sans enregistrer ?', text: 'Le résultat commencé sera perdu.', confirm: 'Quitter', cancel: 'Continuer' })) return;
+    if (isFormDirty.current && !await ask({ title: 'Quitter sans enregistrer ?', text: current?.type === 'file' ? "Le fichier choisi n'est pas encore dans le dossier." : 'Le résultat commencé sera perdu.', confirm: 'Quitter', cancel: 'Continuer' })) return;
     noteForm(false);
     setSelection(next);
     if (!next) return;
@@ -146,8 +167,17 @@ export default function PatientRecord({
         />
       );
     }
+    if (current.type === 'file') {
+      return (
+        <>
+          <DetailHeader look="document" label="Document" title="Ajouter un fichier" />
+          <Sheet><AddFile patientId={patient.id} onDirtyChange={noteForm} onAdded={(added) => { noteForm(false); setSelection({ type: 'entry', id: `document:${added.id}` }); }} onClose={back} /></Sheet>
+        </>
+      );
+    }
+    if (current.type === 'templates') return <><DetailHeader look="document" label="Document" title={t('docs.newDocument')} /><TemplateChooser onChoose={setEditing} /></>;
     if (current.type === 'evolution') {
-      return <><DetailHeader look="labo" label="Labo" title="Évolution de chaque analyse" /><Sheet><LabEvolution key={current.key} series={labs.series} reports={labs.reports} initialKey={current.key} /></Sheet></>;
+      return <><DetailHeader look="labo" label="Labo" title="Évolution de chaque analyse" /><LabEvolution key={current.key} series={labs.series} reports={labs.reports} initialKey={current.key} /></>;
     }
     if (current.type === 'measure') {
       const row = measures.rows.find((r) => r.key === current.key);
@@ -166,7 +196,7 @@ export default function PatientRecord({
       <RecordDetail
         key={current.id} entry={opened} sameDay={entries.filter((e) => opened.day && e.day === opened.day && e.id !== opened.id)} onOpen={openEntry} patient={patient} series={labs.series} currentUser={currentUser} canEdit={canEdit} onResume={onResume}
         measures={measures.rows} onOpenMeasure={(key) => choose({ type: 'measure', key })}
-        onEditLab={() => choose({ type: 'form', report: opened.record })}
+        onEditLab={() => choose({ type: 'form', report: opened.record })} onEditDocument={setEditing} visits={visits}
         steps={{ onNewer: at > 0 ? () => openEntry(shown[at - 1].id) : undefined, onOlder: at >= 0 && at < shown.length - 1 ? () => openEntry(shown[at + 1].id) : undefined }}
       />
     );
@@ -176,6 +206,19 @@ export default function PatientRecord({
   const assistantButton = (className) => !isAssistant && !isForm && (
     <Button className={cn('z-20 shadow-xl', className)} onClick={() => choose({ type: 'assistant' })}><MessageCircleQuestion /> Assistant</Button>
   );
+  const documentActions = mode === 'docs' && canEdit && (
+    <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+      <Button asChild size="sm" className="max-sm:[&_svg]:hidden"><Link to={createPageUrl(`Lettres?patient=${patient.id}&modele=simple`)}><Plus /> Écrire une lettre</Link></Button>
+      <Button size="sm" variant="secondary" className="max-sm:[&_svg]:hidden" onClick={() => choose({ type: 'file' })}><Upload /> Ajouter un fichier</Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild><Button size="icon" variant="ghost" className="ml-auto h-9 w-9 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11" aria-label="Autres façons d'ajouter un document"><Ellipsis /></Button></DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onSelect={() => choose({ type: 'templates' })}>{t('docs.newDocument')}</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setIsScanning(true)}>{t('docs.scanDocument')}</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  );
   const labActions = mode === 'labo' && (
     <div className="flex shrink-0 flex-wrap gap-1.5">
       {canEdit && <Button size="sm" onClick={() => choose({ type: 'form' })}><Plus /> Encoder un résultat</Button>}
@@ -183,7 +226,7 @@ export default function PatientRecord({
     </div>
   );
   // Le fond prend la couleur de ce qui est ouvert. L'assistant et la saisie restent sur du blanc.
-  const desk = isAssistant || isForm ? 'border bg-card' : opened ? LOOKS[opened.kind].desk : current?.type === 'measure' ? LOOKS.mesure.desk : current?.type === 'evolution' ? LOOKS.labo.desk : 'bg-secondary';
+  const desk = isAssistant || isForm ? 'border bg-card' : opened ? LOOKS[opened.kind].desk : current?.type === 'measure' ? LOOKS.mesure.desk : current?.type === 'evolution' ? LOOKS.labo.desk : ['file', 'templates'].includes(current?.type) ? LOOKS.document.desk : 'bg-secondary';
   // L'assistant garde sa question en bas : lui seul remplit toute la hauteur.
   const detailClass = cn('flex flex-col', SCROLL, !isAssistant && 'md:block');
 
@@ -191,7 +234,7 @@ export default function PatientRecord({
     <div className={cn('grid gap-3 md:h-full md:min-h-[26rem] md:gap-4', isTablet && !isWide && !isForm ? 'grid-rows-[auto_minmax(0,1fr)]' : 'md:grid-rows-[minmax(0,1fr)]', columns, isHidden && 'hidden')}>
       {!isWide && !isForm && (
         <Switcher
-          choices={[mode === 'write' && !isTablet && ['write', 'Écrire'], ['side', 'Résumé'], ['list', mode === 'labo' ? 'Labo' : 'Consultations et labo']].filter(Boolean)}
+          choices={[mode === 'write' && !isTablet && ['write', 'Écrire'], ['side', 'Résumé'], ['list', mode === 'labo' ? 'Labo' : mode === 'docs' ? 'Documents' : 'Consultations et labo']].filter(Boolean)}
           value={!isTablet && phoneView === 'write' ? 'write' : panel}
           onChange={(key) => { setIsWriting(key === 'write'); if (key !== 'write') { setPanel(key); if (!isTablet && key === panel && !isWriting) setSelection(null); } }}
         />
@@ -207,7 +250,7 @@ export default function PatientRecord({
       <section aria-label="Tout le dossier" className={cn('relative flex min-w-0 flex-col', isTablet && !isWide && 'col-start-1 row-start-2', !shows.middle && 'hidden')}>
         {isReadingInMiddle && current
           ? <>{!isForm && !isAssistant && <div className="shrink-0 pb-1"><BackToList onBack={back} /></div>}<div className={cn(detailClass, 'rounded-3xl p-3', desk, isTablet && !isAssistant && 'pb-16')}>{renderDetail()}</div></>
-          : <RecordList record={record} filter={filter} onFilter={(next) => { setFilter(next); if (!['assistant', 'form'].includes(selection?.type)) setSelection(null); }} years={years} shown={shown} selectedId={current?.id} onSelect={openEntry} isLabOnly={mode === 'labo'} actions={labActions} />}
+          : <RecordList record={record} filter={filter} onFilter={(next) => { setFilter(next); if (!['assistant', 'form', 'file'].includes(selection?.type)) setSelection(null); }} years={years} shown={shown} selectedId={current?.id} onSelect={openEntry} only={ONLY[mode]} actions={labActions || documentActions} />}
         {mode === 'write' && isTablet && assistantButton('absolute bottom-2 right-2')}
       </section>
       {shows.right && (
@@ -218,6 +261,9 @@ export default function PatientRecord({
       )}
       <div className={cn('min-w-0 md:min-h-0', isTablet && !isWide && 'col-start-2 row-span-2 row-start-1', !shows.writing && 'hidden')}>{writing}</div>
       {!isTablet && phoneView !== 'write' && assistantButton('fixed bottom-24 right-4')}
+      {isScanning && <DocumentScanner isOpen patient={patient} onClose={() => setIsScanning(false)} />}
+      {/* L'éditeur reste ouvert après l'enregistrement : signer et envoyer viennent ensuite. */}
+      {editing && <DocumentEditor template={editing} patient={patient} onSaved={() => queryClient.invalidateQueries({ queryKey: ['documents', patient.id] })} onClose={() => setEditing(null)} />}
     </div>
   );
 }

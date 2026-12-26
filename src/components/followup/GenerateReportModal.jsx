@@ -12,7 +12,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Loader2, FileText, Download } from 'lucide-react';
 import { toast } from 'sonner';
 import { format, subMonths } from 'date-fns';
-import { jsPDF } from '@/lib/pdf';
+import { createPaper, letterhead, plain, say, TONES } from '@/lib/paper';
 import { uploadPrivateFile } from '@/lib/privateFiles';
 import { plainError } from '@/lib/plainError';
 import { openPatientFile } from '../documents/fileAddress';
@@ -50,73 +50,26 @@ export default function GenerateReportModal({ isOpen, onClose, plan, progressEnt
   };
 
   const generatePDF = async () => {
-    const doc = new jsPDF();
     const currentUser = await base44.auth.me();
-    
-    // En-tête
-    doc.setFontSize(18);
-    doc.setTextColor(30, 64, 175);
-    doc.text('Rapport de Suivi', 20, 25);
-    
-    doc.setFontSize(10);
-    doc.setTextColor(100);
-    doc.text(`Généré le ${format(new Date(), 'dd/MM/yyyy')}`, 20, 32);
-    
-    // Info patient et plan
-    doc.setFontSize(12);
-    doc.setTextColor(0);
-    doc.text(`Patient: ${plan.patient_name || '-'}`, 20, 45);
-    doc.text(`Plan: ${plan.title}`, 20, 52);
-    doc.text(`Période: ${format(new Date(formData.period_start), 'dd/MM/yyyy')} - ${format(new Date(formData.period_end), 'dd/MM/yyyy')}`, 20, 59);
-    
-    // Progression
-    doc.setFillColor(240, 240, 240);
-    doc.rect(20, 68, 170, 25, 'F');
-    doc.setFontSize(11);
-    doc.text(`Progression globale: ${plan.overall_progress || 0}%`, 25, 78);
-    doc.text(`Adhérence moyenne: ${adherenceLabel}`, 25, 86);
-    
-    let yPos = 105;
+    const jour = (value) => format(new Date(value), 'dd/MM/yyyy');
+    const paper = createPaper({
+      tone: TONES.consultation, title: say('Rapport de suivi'), subtitle: plain(plan.title), from: letterhead(currentUser),
+      who: [[say('Patient'), plain(plan.patient_name)], [say('Période'), say(`du ${jour(formData.period_start)} au ${jour(formData.period_end)}`)]], footer: say('Rapport de suivi'),
+    });
+    paper.tiles([[say('Progression globale'), `${plan.overall_progress || 0} %`], [say('Adhérence moyenne'), say(adherenceLabel)]]);
 
-    // Écrit un titre et ses lignes, en changeant de page si nécessaire
-    const writeSection = (sectionTitle, text) => {
-      if (yPos > 250) {
-        doc.addPage();
-        yPos = 20;
-      }
-      doc.setFontSize(14);
-      doc.setTextColor(30, 64, 175);
-      doc.text(sectionTitle, 20, yPos);
-      yPos += 8;
-      doc.setFontSize(10);
-      doc.setTextColor(0);
-      doc.splitTextToSize(text, 170).forEach(line => {
-        if (yPos > 268) {
-          doc.addPage();
-          yPos = 20;
-        }
-        doc.text(line, 20, yPos);
-        yPos += 5;
-      });
-      yPos += 7;
-    };
-    
     if (plan.objectives?.length > 0) {
-      const statusLabels = { en_cours: 'en cours', atteint: 'atteint', non_atteint: 'non atteint', en_attente: 'en attente' };
-      writeSection('Objectifs', plan.objectives
-        .map(obj => `- ${obj.title}: ${obj.current_value || '-'} / ${obj.target_value || '-'} ${obj.unit || ''} (${statusLabels[obj.status] || 'en cours'})`)
-        .join('\n'));
+      const statusLabels = { en_cours: 'En cours', atteint: 'Atteint', non_atteint: 'Non atteint', en_attente: 'En attente' };
+      paper.section(say('Objectifs'));
+      paper.table(['Objectif', 'Valeur actuelle', 'But', 'État'].map(say), plan.objectives.map((goal) => [
+        plain(goal.title), ...[goal.current_value, goal.target_value].map((value) => plain([value || '-', value && goal.unit].filter(Boolean).join(' '))), say(statusLabels[goal.status] || 'En cours'),
+      ]));
     }
-    if (formData.summary) writeSection('Résumé', formData.summary);
-    if (formData.recommendations) writeSection('Recommandations', formData.recommendations);
-    if (formData.next_steps) writeSection('Prochaines étapes', formData.next_steps);
-
-    // Signature, en bas de la dernière page
-    doc.setFontSize(10);
-    doc.setTextColor(100);
-    doc.text(`Dr. ${(currentUser.full_name || '').replace(/^dr\.?\s+/i, '')}`, 20, 280);
-    
-    return doc;
+    paper.note(say('Résumé'), formData.summary);
+    paper.note(say('Recommandations'), formData.recommendations);
+    paper.note(say('Prochaines étapes'), formData.next_steps);
+    paper.signature({ name: `Dr ${(currentUser.full_name || '').replace(/^dr\.?\s+/i, '')}` });
+    return paper.finish();
   };
 
   const saveMutation = useMutation({

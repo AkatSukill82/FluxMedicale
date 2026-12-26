@@ -9,7 +9,7 @@ import { momentsOf } from './readNote';
 const DAY = [['matin', 'Matin', Sunrise], ['midi', 'Midi', Sun], ['soir', 'Soir', Sunset], ['coucher', 'Coucher', Moon]];
 
 /** La journée du patient. Le texte de l'ordonnance reste au-dessus : c'est lui qui compte. */
-function Day({ moments }) {
+export function Day({ moments }) {
   return (
     <ul className="mt-2.5 flex gap-1.5">
       {DAY.filter(([key]) => key !== 'coucher' || moments.coucher).map(([key, label, Icon]) => (

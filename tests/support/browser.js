@@ -45,7 +45,12 @@ export async function startApp(t, { changes = {}, faults, hasOutage = false, fil
   const problems = [];
   const server = await startServer({ dist: DIST, data: { ...data, ...changes }, faults });
   const browser = await launch();
-  t.after(async () => { await browser.close(); await server.stop(); });
+  t.after(async () => {
+    // Une demande encore en route à la fermeture ne concerne plus l'essai.
+    await Promise.all(browser.contexts().map((context) => context.unrouteAll({ behavior: 'ignoreErrors' })));
+    await browser.close();
+    await server.stop();
+  });
 
   const open = async (person, path, { size = 'computer', language = 'fr' } = {}) => {
     // Le premier affichage suit la langue du navigateur.

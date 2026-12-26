@@ -4,17 +4,10 @@
  * Les titres et les colonnes sont ceux que `parse/pdfRecord.js` reconnaît : un médecin qui reçoit ce PDF
  * dans FluxMed en retrouve l'historique, en français comme en néerlandais (un essai le vérifie).
  */
-const MARGIN = 15;
-const INK = [36, 32, 56];
-const GREY = [105, 99, 122];
+import { INK, LINE, plain as westernText, SOFT as GREY, TONES } from '../../lib/paper.js';
 
-/** Les polices d'un PDF simple ne connaissent que l'alphabet occidental : le reste est écrit autrement, jamais perdu en carrés. */
-const REPLACED = { 'μ': 'µ', '≥': '>=', '≤': '<=', '→': '->', '⁶': '6', '⁹': '9', '−': '-', '\u202f': ' ', '\u00a0': ' ', '\u2011': '-', '₂': '2', '✓': 'oui', '\t': '  ' };
-export const westernText = (value) => String(value ?? '').replace(/[^\n\x20-\x7E\u00A1-\u00FF\u0152\u0153\u0160\u0161\u0178\u017D\u017E\u0192\u2013\u2014\u2018-\u201E\u2020-\u2022\u2026\u2030\u2039\u203A\u20AC\u2122]/gu, (char) => {
-  if (char in REPLACED) return REPLACED[char];
-  const bare = char.normalize('NFD').replace(/\p{M}/gu, '');
-  return /^[\x20-\x7E]+$/.test(bare) ? bare : /\p{M}|\p{C}/u.test(char) ? '' : '?';
-});
+const MARGIN = 15;
+const TONE = TONES.neutre;
 
 const day = (value) => (/^\d{4}-\d\d-\d\d$/.test(value || '') ? value.split('-').reverse().join('/') : value && !Number.isNaN(Date.parse(value)) ? new Date(value).toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '');
 const clock = (value) => new Date(value).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' });
@@ -31,8 +24,11 @@ const kept = (list) => (list || []).filter((record) => !record.deleted_at);
  */
 export function dossierPdf({ patient, name, niss, records, medications, notes, allergies, doctor, now = new Date() }, { jsPDF, autoTable, say = (text) => text }) {
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  // `say` traduit déjà les libellés : le reste ne doit pas l'être.
+  doc.isVerbatim = true;
   const width = doc.internal.pageSize.getWidth() - 2 * MARGIN;
-  const bottom = doc.internal.pageSize.getHeight() - 18;
+  // Le dernier dixième d'une page est réservé au pied : l'import prendrait une ligne répétée là pour un pied de page.
+  const bottom = doc.internal.pageSize.getHeight() - 31;
   let y = 20;
   const room = (height) => { if (y + height > bottom) { doc.addPage(); y = 20; } };
   const write = (text, { size = 10, style = 'normal', color = INK, x = MARGIN, gap = 0 } = {}) => {
@@ -47,7 +43,7 @@ export function dossierPdf({ patient, name, niss, records, medications, notes, a
     });
     y += gap;
   };
-  const title = (text) => { y += 5; room(18); write(say(text), { size: 13, style: 'bold', gap: 1.5 }); };
+  const title = (text) => { y += 5; room(18); write(say(text), { size: 13, style: 'bold', color: TONE.ink, gap: 1.5 }); };
   const table = (heading, head, rows) => {
     if (!rows.length) return;
     title(heading);
@@ -56,15 +52,16 @@ export function dossierPdf({ patient, name, niss, records, medications, notes, a
     const only = (cells) => cells.filter((_, i) => used[i]).map((value) => westernText(value));
     const names = only(head.map((label) => say(label)));
     autoTable(doc, {
-      startY: y, margin: { left: MARGIN, right: MARGIN, bottom: 20 }, head: [names], body: rows.map(only), theme: 'plain', rowPageBreak: 'avoid',
-      styles: { font: 'helvetica', fontSize: 9.5, textColor: INK, cellPadding: { top: 1.4, bottom: 1.4, left: 0, right: 4 }, lineColor: [226, 222, 233], lineWidth: { bottom: 0.2 }, valign: 'top' },
-      headStyles: { fontStyle: 'normal', textColor: GREY, fontSize: 9 },
+      startY: y, margin: { left: MARGIN, right: MARGIN, bottom: 31 }, head: [names], body: rows.map(only), theme: 'plain', rowPageBreak: 'avoid',
+      styles: { font: 'helvetica', fontSize: 9.5, textColor: INK, cellPadding: { top: 1.6, bottom: 1.6, left: 2, right: 3 }, lineColor: LINE, lineWidth: { bottom: 0.2 }, valign: 'top' },
+      headStyles: { fontStyle: 'bold', textColor: TONE.ink, fillColor: TONE.pale, fontSize: 9 },
     });
     y = doc.lastAutoTable.finalY + 3;
   };
   const fields = (rows) => rows.filter(([, value]) => value).forEach(([label, value]) => write([say(label), value].join(' : '), { gap: 0.4 }));
 
-  write(say(`Dossier de ${name}`), { size: 20, style: 'bold', gap: 2 });
+  doc.setFillColor(...TONE.band).roundedRect(MARGIN - 4, 10, width + 8, 17, 4, 4, 'F');
+  write(say(`Dossier de ${name}`), { size: 20, style: 'bold', gap: 6 });
   const address = patient.address?.[0];
   fields([
     ['Nom et prénom', name],
@@ -122,9 +119,9 @@ export function dossierPdf({ patient, name, niss, records, medications, notes, a
     write(`${day(r.sample_date || r.result_date)} ${joined(r.laboratory_name, r.laboratory_code && `INAMI ${r.laboratory_code}`, r.order_number && say(`demande ${r.order_number}`))}`, { style: 'bold', gap: 1 });
     if (r.results?.length) {
       autoTable(doc, {
-        startY: y, margin: { left: MARGIN, right: MARGIN, bottom: 20 }, theme: 'plain', head: [['Analyse', 'Résultat', 'Unité', 'Normes', 'Remarque'].map((label) => say(label))],
+        startY: y, margin: { left: MARGIN, right: MARGIN, bottom: 31 }, theme: 'plain', head: [['Analyse', 'Résultat', 'Unité', 'Normes', 'Remarque'].map((label) => say(label))],
         body: r.results.map((a) => [a.name || a.code, a.value ?? comma(a.numeric_value ?? ''), a.unit, a.reference_range || (a.reference_low != null && a.reference_high != null ? `${comma(a.reference_low)} - ${comma(a.reference_high)}` : a.reference_high != null ? `< ${comma(a.reference_high)}` : a.reference_low != null ? `> ${comma(a.reference_low)}` : ''), joined(a.flag && a.flag !== 'normal' && say('hors normes'), a.comment)].map(westernText)),
-        styles: { font: 'helvetica', fontSize: 9, textColor: INK, cellPadding: { top: 1, bottom: 1, left: 0, right: 4 } }, headStyles: { fontStyle: 'normal', textColor: GREY },
+        styles: { font: 'helvetica', fontSize: 9, textColor: INK, cellPadding: { top: 1.2, bottom: 1.2, left: 2, right: 3 }, lineColor: LINE, lineWidth: { bottom: 0.2 } }, headStyles: { fontStyle: 'bold', textColor: TONE.ink, fillColor: TONE.pale },
       });
       y = doc.lastAutoTable.finalY + 2;
     }

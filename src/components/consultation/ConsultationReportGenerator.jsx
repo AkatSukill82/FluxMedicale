@@ -24,7 +24,7 @@ import {
 import { format } from 'date-fns';
 import { atTime, dateLocale } from '@/i18n/dateLocale';
 import { recordPatientAccess } from '@/lib/auditLog';
-import { autoTable, jsPDF } from '@/lib/pdf';
+import { createPaper, loadImage, plain, say, TONES } from '@/lib/paper';
 import { toast } from 'sonner';
 import { showNumber } from '../measures/measures';
 import { vitalsText } from './consultationPayload';
@@ -120,283 +120,59 @@ export default function ConsultationReportGenerator({
     setIsGenerating(true);
     
     try {
-      const doc = new jsPDF();
-      const pageWidth = doc.internal.pageSize.getWidth();
-      const pageHeight = doc.internal.pageSize.getHeight();
-      const margin = 20;
-      let yPos = margin;
+      const logo = await loadImage(headerConfig.logoUrl);
+      const date = consultation?.date_consultation ? new Date(consultation.date_consultation) : new Date();
+      const paper = createPaper({
+        tone: TONES.consultation, title: say('Rapport de consultation'), logo, date: format(date, atTime('dd MMMM yyyy'), { locale: dateLocale }),
+        from: {
+          name: headerConfig.cabinetName,
+          lines: [plain(headerConfig.address), headerConfig.phone && say(`Tél. : ${headerConfig.phone}`), plain(headerConfig.email), headerConfig.inami && say(`N° INAMI : ${headerConfig.inami}`)].filter(Boolean),
+        },
+        who: [[say('Patient'), plain(getPatientName())], [say('Né(e) le'), patient?.birthDate ? format(new Date(patient.birthDate), 'dd/MM/yyyy') : ''], ['NISS', plain(getPatientNISS())]],
+        footer: [say(footerConfig.text), footerConfig.showDate && say(`Généré le ${format(new Date(), atTime('dd/MM/yyyy'))}`)].filter(Boolean).join('\n'),
+      });
+      const shows = (section) => selectedSections.includes(section);
 
-      // === EN-TÊTE ===
-      if (headerConfig.cabinetName) {
-        doc.setFontSize(16);
-        doc.setFont('helvetica', 'bold');
-        doc.text(headerConfig.cabinetName, margin, yPos);
-        yPos += 7;
+      if (shows('motif')) paper.note(say('Motif de consultation'), consultation?.motif);
+      if (shows('anamnese')) paper.note(say('Anamnèse'), consultation?.anamnese);
+
+      if (shows('vitals') && vitalSigns && vitalsText(vitalSigns)) {
+        const { systolic, diastolic, weight, height, pain_score: pain } = vitalSigns;
+        paper.section(say('Constantes vitales'));
+        paper.tiles([
+          systolic && diastolic && ['Tension artérielle', `${systolic}/${diastolic} mmHg`],
+          vitalSigns.heart_rate && ['Fréquence cardiaque', `${vitalSigns.heart_rate} bpm`],
+          vitalSigns.temperature && ['Température', `${vitalSigns.temperature} °C`],
+          vitalSigns.spo2 && ['SpO2', `${vitalSigns.spo2} %`],
+          vitalSigns.respiratory_rate && ['Fréquence respiratoire', `${vitalSigns.respiratory_rate} /min`],
+          weight && ['Poids', `${weight} kg`],
+          height && ['Taille', `${height} cm`],
+          weight && height && ['IMC', (weight / (height / 100) ** 2).toFixed(1)],
+          pain !== undefined && pain !== null && pain !== '' && ['Douleur (EVA)', `${pain}/10`],
+          vitalSigns.glycemia && ['Glycémie', `${vitalSigns.glycemia} mg/dL`],
+          ...(vitalSigns.own_values || []).map((own) => [own.name, own.text || `${showNumber(own.value)} ${own.unit}`.trim()]),
+        ].filter(Boolean).map(([label, value]) => [say(label), plain(value)]));
       }
 
-      doc.setFontSize(10);
-      doc.setFont('helvetica', 'normal');
-      
-      if (headerConfig.address) {
-        doc.text(headerConfig.address, margin, yPos);
-        yPos += 5;
+      if (shows('examen')) paper.note(say('Examen clinique'), consultation?.examen_clinique);
+      if (shows('diagnostic')) paper.note(say('Diagnostic'), consultation?.diagnostic);
+      if (shows('codes') && diagnosisCodes?.length > 0) {
+        paper.section(say('Codes diagnostiques'));
+        paper.table(['Système', 'Code', 'Description'].map(say), diagnosisCodes.map((code) => [plain(code.system || '-'), plain(code.code), say(code.label || code.description || '')]));
       }
-      
-      const contactLine = [
-        headerConfig.phone ? `Tél: ${headerConfig.phone}` : '',
-        headerConfig.email ? `Email: ${headerConfig.email}` : ''
-      ].filter(Boolean).join(' | ');
-      
-      if (contactLine) {
-        doc.text(contactLine, margin, yPos);
-        yPos += 5;
-      }
-      
-      if (headerConfig.inami) {
-        doc.text(`N° INAMI: ${headerConfig.inami}`, margin, yPos);
-        yPos += 5;
-      }
-
-      // Ligne de séparation
-      yPos += 5;
-      doc.setDrawColor(200, 200, 200);
-      doc.line(margin, yPos, pageWidth - margin, yPos);
-      yPos += 10;
-
-      // === TITRE DU RAPPORT ===
-      doc.setFontSize(18);
-      doc.setFont('helvetica', 'bold');
-      doc.text('Rapport de consultation', pageWidth / 2, yPos, { align: 'center' });
-      yPos += 10;
-
-      // Date de consultation
-      doc.setFontSize(11);
-      doc.setFont('helvetica', 'normal');
-      const consultDate = consultation?.date_consultation 
-        ? format(new Date(consultation.date_consultation), atTime('dd MMMM yyyy'), { locale: dateLocale })
-        : format(new Date(), atTime('dd MMMM yyyy'), { locale: dateLocale });
-      doc.text(`Date: ${consultDate}`, pageWidth / 2, yPos, { align: 'center' });
-      yPos += 15;
-
-      // === INFORMATIONS PATIENT ===
-      doc.setFillColor(240, 240, 240);
-      doc.rect(margin, yPos - 5, pageWidth - 2 * margin, 25, 'F');
-      
-      doc.setFontSize(12);
-      doc.setFont('helvetica', 'bold');
-      doc.text('Patient', margin + 5, yPos + 3);
-      
-      doc.setFontSize(10);
-      doc.setFont('helvetica', 'normal');
-      doc.text(`Nom: ${getPatientName()}`, margin + 5, yPos + 10);
-      
-      const patientInfo = [];
-      if (patient?.birthDate) {
-        patientInfo.push(`Né(e) le: ${format(new Date(patient.birthDate), 'dd/MM/yyyy')}`);
-      }
-      if (getPatientNISS()) {
-        patientInfo.push(`NISS: ${getPatientNISS()}`);
-      }
-      doc.text(patientInfo.join(' | '), margin + 5, yPos + 17);
-      yPos += 30;
-
-      // === SECTIONS SÉLECTIONNÉES ===
-      const addSection = (title, content) => {
-        if (!content) return;
-        
-        // Vérifier si on a besoin d'une nouvelle page
-        if (yPos > pageHeight - 50) {
-          doc.addPage();
-          yPos = margin;
-        }
-        
-        doc.setFontSize(12);
-        doc.setFont('helvetica', 'bold');
-        doc.setTextColor(30, 64, 175); // Bleu
-        doc.text(title, margin, yPos);
-        yPos += 7;
-        
-        doc.setTextColor(0, 0, 0);
-        doc.setFontSize(10);
-        doc.setFont('helvetica', 'normal');
-        
-        const lines = doc.splitTextToSize(content, pageWidth - 2 * margin);
-        lines.forEach(line => {
-          if (yPos > pageHeight - 30) {
-            doc.addPage();
-            yPos = margin;
-          }
-          doc.text(line, margin, yPos);
-          yPos += 5;
-        });
-        yPos += 8;
-      };
-
-      // Motif
-      if (selectedSections.includes('motif') && consultation?.motif) {
-        addSection('Motif de consultation', consultation.motif);
-      }
-
-      // Anamnèse
-      if (selectedSections.includes('anamnese') && consultation?.anamnese) {
-        addSection('Anamnèse', consultation.anamnese);
-      }
-
-      // Constantes vitales
-      if (selectedSections.includes('vitals') && vitalSigns && vitalsText(vitalSigns)) {
-        if (yPos > pageHeight - 60) {
-          doc.addPage();
-          yPos = margin;
-        }
-        
-        doc.setFontSize(12);
-        doc.setFont('helvetica', 'bold');
-        doc.setTextColor(30, 64, 175);
-        doc.text('Constantes vitales', margin, yPos);
-        yPos += 7;
-        doc.setTextColor(0, 0, 0);
-
-        const vitalsData = [];
-        if (vitalSigns.systolic && vitalSigns.diastolic) {
-          vitalsData.push(['Tension artérielle', `${vitalSigns.systolic}/${vitalSigns.diastolic} mmHg`]);
-        }
-        if (vitalSigns.heart_rate) vitalsData.push(['Fréquence cardiaque', `${vitalSigns.heart_rate} bpm`]);
-        if (vitalSigns.temperature) vitalsData.push(['Température', `${vitalSigns.temperature} °C`]);
-        if (vitalSigns.spo2) vitalsData.push(['SpO2', `${vitalSigns.spo2} %`]);
-        if (vitalSigns.respiratory_rate) vitalsData.push(['Fréquence respiratoire', `${vitalSigns.respiratory_rate} /min`]);
-        if (vitalSigns.weight) vitalsData.push(['Poids', `${vitalSigns.weight} kg`]);
-        if (vitalSigns.height) vitalsData.push(['Taille', `${vitalSigns.height} cm`]);
-        if (vitalSigns.weight && vitalSigns.height) {
-          const bmi = (vitalSigns.weight / Math.pow(vitalSigns.height / 100, 2)).toFixed(1);
-          vitalsData.push(['IMC', bmi]);
-        }
-        if (vitalSigns.pain_score !== undefined && vitalSigns.pain_score !== null && vitalSigns.pain_score !== '') {
-          vitalsData.push(['Douleur (EVA)', `${vitalSigns.pain_score}/10`]);
-        }
-        if (vitalSigns.glycemia) vitalsData.push(['Glycémie', `${vitalSigns.glycemia} mg/dL`]);
-        (vitalSigns.own_values || []).forEach((own) => vitalsData.push([own.name, own.text || `${showNumber(own.value)} ${own.unit}`.trim()]));
-
-        if (vitalsData.length > 0) {
-          autoTable(doc, {
-            startY: yPos,
-            head: [['Paramètre', 'Valeur']],
-            body: vitalsData,
-            margin: { left: margin, right: margin },
-            styles: { fontSize: 9 },
-            headStyles: { fillColor: [30, 64, 175] },
-            theme: 'striped'
-          });
-          yPos = doc.lastAutoTable.finalY + 10;
+      if (shows('prescriptions')) {
+        paper.note(say('Traitement et conseils'), consultation?.traitement);
+        if (prescriptions?.length > 0) {
+          paper.section(say('Prescriptions'));
+          paper.table(['Médicament', 'Posologie', 'Durée'].map(say), prescriptions.map((med) => [
+            med.nom_produit || med.product_name || med.name,
+            med.posologie || [med.dosage_prescribed || med.dosage, med.frequency].filter(Boolean).join(' - '),
+            med.duree_traitement || med.duration,
+          ].map(plain)));
         }
       }
-
-      // Examen clinique
-      if (selectedSections.includes('examen') && consultation?.examen_clinique) {
-        addSection('Examen clinique', consultation.examen_clinique);
-      }
-
-      // Diagnostic
-      if (selectedSections.includes('diagnostic') && consultation?.diagnostic) {
-        addSection('Diagnostic', consultation.diagnostic);
-      }
-
-      // Codes CISP-2 / ICD-10
-      if (selectedSections.includes('codes') && diagnosisCodes && diagnosisCodes.length > 0) {
-        if (yPos > pageHeight - 50) {
-          doc.addPage();
-          yPos = margin;
-        }
-        
-        doc.setFontSize(12);
-        doc.setFont('helvetica', 'bold');
-        doc.setTextColor(30, 64, 175);
-        doc.text('Codes diagnostiques', margin, yPos);
-        yPos += 7;
-        doc.setTextColor(0, 0, 0);
-
-        const codesData = diagnosisCodes.map(code => [
-          code.system || 'N/A',
-          code.code,
-          code.label || code.description || ''
-        ]);
-
-        autoTable(doc, {
-          startY: yPos,
-          head: [['Système', 'Code', 'Description']],
-          body: codesData,
-          margin: { left: margin, right: margin },
-          styles: { fontSize: 9 },
-          headStyles: { fillColor: [30, 64, 175] },
-          theme: 'striped'
-        });
-        yPos = doc.lastAutoTable.finalY + 10;
-      }
-
-      if (selectedSections.includes('prescriptions') && consultation?.traitement) {
-        addSection('Traitement et conseils', consultation.traitement);
-      }
-
-      // Prescriptions
-      if (selectedSections.includes('prescriptions') && prescriptions && prescriptions.length > 0) {
-        if (yPos > pageHeight - 50) {
-          doc.addPage();
-          yPos = margin;
-        }
-        
-        doc.setFontSize(12);
-        doc.setFont('helvetica', 'bold');
-        doc.setTextColor(30, 64, 175);
-        doc.text('Prescriptions', margin, yPos);
-        yPos += 7;
-        doc.setTextColor(0, 0, 0);
-
-        const prescData = prescriptions.map(med => [
-          med.nom_produit || med.product_name || med.name || '',
-          med.posologie || [med.dosage_prescribed || med.dosage, med.frequency].filter(Boolean).join(' - '),
-          med.duree_traitement || med.duration || ''
-        ]);
-
-        autoTable(doc, {
-          startY: yPos,
-          head: [['Médicament', 'Posologie', 'Durée']],
-          body: prescData,
-          margin: { left: margin, right: margin },
-          styles: { fontSize: 9 },
-          headStyles: { fillColor: [30, 64, 175] },
-          theme: 'striped'
-        });
-        yPos = doc.lastAutoTable.finalY + 10;
-      }
-
-      // === PIED DE PAGE ===
-      const totalPages = doc.internal.getNumberOfPages();
-      
-      for (let i = 1; i <= totalPages; i++) {
-        doc.setPage(i);
-        
-        doc.setDrawColor(200, 200, 200);
-        doc.line(margin, pageHeight - 20, pageWidth - margin, pageHeight - 20);
-        
-        doc.setFontSize(8);
-        doc.setFont('helvetica', 'normal');
-        doc.setTextColor(100, 100, 100);
-        
-        if (footerConfig.text) {
-          doc.text(footerConfig.text, margin, pageHeight - 12);
-        }
-        
-        const rightText = [];
-        if (footerConfig.showDate) {
-          rightText.push(`Généré le ${format(new Date(), atTime('dd/MM/yyyy'))}`);
-        }
-        if (footerConfig.showPageNumbers) {
-          rightText.push(`Page ${i}/${totalPages}`);
-        }
-        
-        if (rightText.length > 0) {
-          doc.text(rightText.join(' | '), pageWidth - margin, pageHeight - 12, { align: 'right' });
-        }
-      }
+      if (!footerConfig.showPageNumbers) paper.isNumbered = false;
+      const doc = paper.finish();
 
       // Télécharger le PDF
       const fileName = `consultation_${getPatientName().replace(/\s+/g, '_')}_${format(new Date(), 'yyyyMMdd')}.pdf`;

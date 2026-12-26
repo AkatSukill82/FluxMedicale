@@ -27,48 +27,43 @@ export function headline(yes, total, hasIndicator) {
 
 /** Résumé d'une analyse, sans aucun nom : pour un rapport d'activité ou une réunion d'équipe. */
 export async function analysisPdf({ analysis, result, splits, author, scopeText, at }) {
-  const { jsPDF } = await import('@/lib/pdf');
-  const doc = new jsPDF();
-  const [left, right, bottom] = [18, 192, 278];
-  let y = 22;
-  const write = (text, { size = 11, bold = false, gap = 5.5, color = 0 } = {}) => {
-    doc.setFontSize(size).setFont('helvetica', bold ? 'bold' : 'normal');
-    doc.splitTextToSize(plainPdf(text), right - left).forEach((line) => {
-      if (y > bottom) { doc.addPage(); y = 20; }
-      doc.setFontSize(size).setFont('helvetica', bold ? 'bold' : 'normal').setTextColor(color).text(line, left, y);
-      y += gap;
-    });
-  };
+  const { createPaper, SOFT, TONES, WIDTH, X } = await import('../../lib/paper.js');
   const { population, yes, hasIndicator } = result;
+  const paper = createPaper({
+    tone: TONES.mesure, title: plainPdf(analysis.name || 'Analyse des patients'), subtitle: plainPdf(`${author}. ${scopeText}.`),
+    date: plainPdf(`Établi le ${format(parseISO(at), 'dd/MM/yyyy')}`), footer: plainPdf('Analyse des patients'),
+  });
+  const { doc, tone, box, font, split } = paper;
 
-  write(analysis.name || 'Analyse des patients', { size: 17, bold: true, gap: 8 });
-  write(`${author}. ${scopeText}. Établi le ${format(parseISO(at), 'dd/MM/yyyy')}.`, { size: 10, color: 90 });
-  y += 5;
-  write(`Patients étudiés : ${analysis.population.length ? describeLines(analysis.population, at) : 'tous les patients actifs'}.`);
-  if (hasIndicator) write(`Parmi eux : ${describeLines(analysis.indicator, at)}.`);
-  y += 6;
-  write(headline(yes.length, population.length, hasIndicator), { size: 15, bold: true, gap: 8 });
+  paper.write(plainPdf(`Patients étudiés : ${analysis.population.length ? describeLines(analysis.population, at) : 'tous les patients actifs'}.`), { gap: 1.5 });
+  if (hasIndicator) paper.write(plainPdf(`Parmi eux : ${describeLines(analysis.indicator, at)}.`));
+  paper.space(4);
+  box(X, paper.y, WIDTH, 16, { fill: tone.pale });
+  font(16, 'bold');
+  doc.text(plainPdf(headline(yes.length, population.length, hasIndicator)), X + 6, paper.y + 10);
+  paper.space(20);
 
   // Trop peu de patients pour les répartir sans désigner quelqu'un.
   splits.filter(({ groups }) => groups.length > 1 && population.length >= SMALL).forEach(({ label, groups }) => {
-    y += 5;
-    if (y + 14 > bottom) { doc.addPage(); y = 20; }
-    write(label, { bold: true, gap: 6.5 });
+    paper.section(plainPdf(label));
     const hiddenOnes = hiddenGroups(groups, hasIndicator);
     groups.forEach((group) => {
-      if (y > bottom) { doc.addPage(); y = 20; }
-      doc.setFontSize(10).setFont('helvetica', 'normal').setTextColor(0);
-      doc.text(doc.splitTextToSize(plainPdf(group.name), 52)[0], left, y);
+      paper.room(7);
       const hidden = hiddenOnes.has(group);
-      doc.setFillColor(233, 230, 239).rect(left + 56, y - 3, 60, 3.4, 'F');
       const share = hasIndicator ? percent(group.count, group.total) : percent(group.total, population.length);
-      if (!hidden) doc.setFillColor(45, 35, 66).rect(left + 56, y - 3, Math.max(0.01, 0.6 * share), 3.4, 'F');
-      doc.text(plainPdf(hidden ? 'non détaillé' : hasIndicator ? `${group.count} sur ${group.total}, ${showPercent(group.count, group.total)}` : `${group.total} patients`), left + 121, y);
-      y += 6;
+      const name = split(plainPdf(group.name), 52, 10)[0];
+      font(10);
+      doc.text(name, X, paper.y + 3.6);
+      box(X + 56, paper.y + 0.6, 62, 4, { fill: tone.band, radius: 2 });
+      if (!hidden && share > 0) box(X + 56, paper.y + 0.6, Math.max(4, 0.62 * share), 4, { fill: tone.ink, radius: 2 });
+      font(10, hidden ? 'normal' : 'bold', hidden ? SOFT : undefined);
+      doc.text(plainPdf(hidden ? 'non détaillé' : hasIndicator ? `${group.count} sur ${group.total}, ${showPercent(group.count, group.total)}` : `${group.total} patients`), X + 123, paper.y + 3.6);
+      paper.space(6.6);
     });
+    paper.space(3);
   });
 
-  y += 6;
-  write(sentence(`l'analyse compte ce qui est encodé dans FluxMed. Un soin fait ailleurs et non encodé n'y figure pas. « Non détaillé » : le chiffre exact, sous ${SMALL} patients, pourrait désigner quelqu'un. Même sans nom, un petit groupe peut rester reconnaissable : partagez ce résumé avec prudence.`), { size: 9, gap: 4.5, color: 90 });
-  return doc;
+  paper.space(4);
+  paper.write(plainPdf(sentence(`l'analyse compte ce qui est encodé dans FluxMed. Un soin fait ailleurs et non encodé n'y figure pas. « Non détaillé » : le chiffre exact, sous ${SMALL} patients, pourrait désigner quelqu'un. Même sans nom, un petit groupe peut rester reconnaissable : partagez ce résumé avec prudence.`)), { size: 9, color: SOFT });
+  return paper.finish();
 }

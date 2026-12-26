@@ -1,50 +1,26 @@
 /**
- * PDF simple (en-tête, tableau, totaux) pour les écrans de facturation.
+ * Facture, lot ou relevé en PDF : à qui, le détail, puis les montants.
  * jsPDF est chargé à la demande : il pèse lourd et sert rarement.
  */
-import { tr } from '@/i18n/translate';
-import { COLON } from '@/i18n/language';
+import { formatCents } from '@/lib/money';
 import { recordPatientsExport } from '@/lib/auditLog';
 
-/** `patientIds` : patients nommés dans le PDF ; la sortie se lit dans l'historique de leur dossier. */
-export async function downloadBillingPdf({ filename, patientIds, title, subtitle, info = [], head, body, totals = [] }) {
-  const { autoTable, jsPDF } = await import('@/lib/pdf');
-
-  const doc = new jsPDF();
-  doc.setFontSize(16);
-  doc.text(title, 14, 20);
-  doc.setFontSize(10);
-  let y = 28;
-  if (subtitle) {
-    doc.text(subtitle, 14, y);
-    y += 8;
-  }
-  info.forEach(([label, value]) => {
-    doc.text(`${tr(label)}${COLON}${value || '-'}`, 14, y);
-    y += 6;
+/**
+ * @param {string[]} patientIds  patients nommés dans le PDF ; la sortie se lit dans l'historique de leur dossier
+ * @param {object} [doctor]  compte du médecin, pour l'en-tête
+ * @param {number[]} [right]  colonnes de chiffres
+ * @param {number} [strong]  le montant qui compte, parmi `totals` ; le dernier d'office
+ */
+export async function downloadBillingPdf({ filename, patientIds, title, subtitle, doctor, info = [], head, body, right, totals = [], strong }) {
+  const { createPaper, letterhead, say } = await import('@/lib/paper');
+  const paper = createPaper({
+    title: say(title), subtitle: subtitle && say(subtitle), from: letterhead(doctor), who: info.filter(([, value]) => value).map(([label, value]) => [say(label), say(value)]), footer: say(title),
   });
-
-  autoTable(doc, {
-    startY: y + 2,
-    head: [head],
-    body,
-    styles: { fontSize: 9 },
-    headStyles: { fillColor: [37, 99, 235] },
-  });
-
-  y = doc.lastAutoTable.finalY + 10;
-  totals.forEach(([label, value]) => {
-    if (y > 280) {
-      doc.addPage();
-      y = 20;
-    }
-    doc.text(`${tr(label)}${COLON}${value}`, 196, y, { align: 'right' });
-    y += 6;
-  });
-
+  paper.table(head.map(say), body.map((row) => row.map(say)), { right });
+  paper.totals(totals.map(([label, value]) => [say(label), say(value)]), strong);
   recordPatientsExport(patientIds, { action: 'EXPORT_FACTURE_PDF', resourceType: 'Facture', details: JSON.stringify({ fichier: filename }) });
-  doc.save(`${String(filename).replace(/[^\w.-]+/g, '_')}.pdf`);
+  paper.finish().save(`${String(filename).replace(/[^\w.-]+/g, '_')}.pdf`);
 }
 
-/** Montant pour le PDF : les polices standard de jsPDF n'ont pas toutes le signe euro. */
-export const pdfAmount = (euros) => `${(Number(euros) || 0).toFixed(2).replace('.', ',')} EUR`;
+/** Montant écrit comme à l'écran. */
+export const pdfAmount = (euros) => formatCents(Math.round((Number(euros) || 0) * 100));

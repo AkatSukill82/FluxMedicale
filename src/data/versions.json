@@ -1,5 +1,17 @@
 [
   {
+    "number": "0.23",
+    "date": "2026-12-26",
+    "title": "Onglets du patient et impressions redessinés",
+    "items": [
+      { "id": "0.23-1", "kind": "nouveau", "text": "Dans le dossier, l'attestation touchée s'ouvre à côté de la liste, sans fenêtre. En haut, ce que le patient doit encore" },
+      { "id": "0.23-2", "kind": "nouveau", "text": "L'onglet Médicaments montre le traitement en cours, avec matin, midi et soir quand la posologie est claire" },
+      { "id": "0.23-3", "kind": "nouveau", "text": "Dans l'onglet Documents, glissez un fichier pour l'ajouter. Le document se lit à côté de la liste" },
+      { "id": "0.23-4", "kind": "mieux", "text": "Dans un labo, les valeurs hors normes sont en grand, avec la valeur d'avant et une courbe" },
+      { "id": "0.23-5", "kind": "mieux", "text": "Ordonnances, certificats, rapports, mesures, reçus et factures imprimés ont une nouvelle mise en page" }
+    ]
+  },
+  {
     "number": "0.22",
     "date": "2026-12-26",
     "title": "Consultations et documents plus agréables à lire",

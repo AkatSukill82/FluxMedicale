@@ -12,26 +12,26 @@ const Flag = ({ flag }) => (
 function Analysis({ series, reports, isOpen, onToggle }) {
   const { name, unit, latest, points, values } = series;
   const range = describeRange(latest);
+  const isAlert = isAbnormal(latest);
   return (
-    <li>
+    <li className={cn('rounded-xl', isAlert ? 'bg-red-50' : 'bg-card', isOpen && 'col-span-full')}>
       <button
         type="button" aria-expanded={isOpen} onClick={onToggle}
-        className="grid min-h-14 w-full grid-cols-[minmax(0,1fr)_auto_1.25rem] items-center gap-x-4 px-4 py-2.5 text-left transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none 2xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_96px_6rem_1.25rem]"
+        className="flex h-full w-full flex-col rounded-xl p-3.5 text-left transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <span className="min-w-0">
-          <span className="block font-semibold">{name}</span>
-          {range && <span className="tabular block text-sm text-muted-foreground">Normes : {range}</span>}
+        <span className="flex w-full items-start gap-2">
+          <span translate="no" className="min-w-0 flex-1 break-words font-semibold leading-snug">{name}</span>
+          {isAlert && <Flag flag={latest.flag} />}
+          <ChevronDown aria-hidden="true" className={cn('h-5 w-5 shrink-0 text-muted-foreground transition-transform duration-200', isOpen && 'rotate-180')} />
         </span>
-        <span className="flex flex-wrap items-center gap-x-3 gap-y-1 max-2xl:justify-end">
-          <span className={cn('tabular text-lg font-semibold', isAbnormal(latest) && 'text-red-700')}>{latest.value} <span className="text-sm font-normal">{unit}</span></span>
-          {isAbnormal(latest) && <Flag flag={latest.flag} />}
+        <span className="mt-1 flex w-full items-end justify-between gap-3">
+          <span className={cn('tabular min-w-0 break-words text-2xl font-semibold leading-tight', isAlert && 'text-red-700')}><span translate="no">{latest.value}</span> <span translate="no" className="text-sm font-normal">{unit}</span></span>
+          {!isOpen && <Sparkline points={points} />}
         </span>
-        <span className="hidden 2xl:block"><Sparkline points={points} /></span>
-        <span className="tabular hidden text-sm text-muted-foreground 2xl:block">{shortDate(latest.date)}</span>
-        <ChevronDown className={cn('h-5 w-5 text-muted-foreground transition-transform duration-200', isOpen && 'rotate-180')} />
+        <span className="tabular mt-1.5 flex w-full flex-col text-sm text-muted-foreground"><span>{shortDate(latest.date)}</span>{range && <span>Normes : {range}</span>}</span>
       </button>
       {isOpen && (
-        <div className="space-y-4 px-4 pb-4 pt-1 duration-200 animate-in fade-in">
+        <div className="m-2 mt-0 space-y-4 rounded-lg bg-card p-3 duration-200 animate-in fade-in">
           {points.length > 1 ? <LabCurve series={series} />
             : <p className="text-sm text-muted-foreground">La courbe apparaît à partir de deux valeurs chiffrées.</p>}
           <table className="tabular w-full max-w-xl text-left text-sm">
@@ -61,7 +61,7 @@ export default function LabEvolution({ series, reports, initialKey = null }) {
   const [openKey, setOpenKey] = useState(initialKey);
   if (series.length === 0) return <p className="text-muted-foreground">Les rapports de ce patient ne contiennent pas encore de valeurs encodées.</p>;
   return (
-    <ul className="divide-y overflow-hidden rounded-2xl border bg-card">
+    <ul className="grid grid-flow-row-dense grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-2.5">
       {series.map((s) => <Analysis key={s.key} series={s} reports={reports} isOpen={openKey === s.key} onToggle={() => setOpenKey(openKey === s.key ? null : s.key)} />)}
     </ul>
   );

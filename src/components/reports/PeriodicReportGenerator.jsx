@@ -27,6 +27,8 @@ import { askAi, IN_LANGUAGE, isAiRefusal } from '@/lib/ai';
 import { recordPatientAccess } from '@/lib/auditLog';
 import { useCabinetFeatures } from '@/lib/cabinetFeatures';
 import { emailPatient, emailRefusal } from '@/lib/patientEmail';
+import { paperHtml } from '@/lib/paperHtml';
+import { TONES } from '@/lib/paperTones';
 import { printHtml } from '@/lib/printHtml';
 import { escapeHtml } from '@/lib/sanitizeHtml';
 
@@ -285,12 +287,10 @@ ${contexte}`,
         : `${titre}<p>${escapeHtml(generatedContent[key]).replace(/\n/g, '<br/>')}</p>`;
     });
     const jour = (valeur) => format(parseLocalDate(valeur), 'dd/MM/yyyy');
-    printHtml(`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${escapeHtml(generatedContent.title)}</title>
-<style>body{font-family:Arial,sans-serif;margin:2cm;line-height:1.5}h1{font-size:18pt}h2{font-size:12pt}</style></head><body>
-<h1>${escapeHtml(generatedContent.title)}</h1>
-<p>Patient : ${escapeHtml(generatedContent.patient_name)}<br/>Période : du ${jour(generatedContent.period_start)} au ${jour(generatedContent.period_end)}</p>
-${parties.join('\n')}
-<p><small>${escapeHtml(aiMention())}</small></p></body></html>`);
+    printHtml(paperHtml({
+      title: generatedContent.title, tone: TONES.consultation, date: format(new Date(), 'dd/MM/yyyy'), body: parties.join('\n'), footer: aiMention(),
+      who: [['Patient', generatedContent.patient_name], ['Période', `du ${jour(generatedContent.period_start)} au ${jour(generatedContent.period_end)}`, false]],
+    }));
     recordPatientAccess({
       patientId: generatedContent.patient_id, action: 'PRINT', resourceType: 'GeneratedReport', resourceId: savedReport.id
     });

@@ -1,26 +1,22 @@
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { plainError } from '@/lib/plainError';
-import { Plus, Clock, CheckCircle, XCircle, AlertTriangle,
-  RefreshCw, Pill, FileText, ChevronRight,
-  RotateCcw, Loader2
-} from 'lucide-react';
+import { AlertTriangle, CheckCircle, Clock, FileText, Loader2, Plus, RefreshCw, RotateCcw, XCircle } from 'lucide-react';
 import { format, differenceInDays } from 'date-fns';
 import { toast } from 'sonner';
 import ChapterIVRequestForm from '../../chapterIV/ChapterIVRequestForm';
 import ChapterIVRequestDetail from '../../chapterIV/ChapterIVRequestDetail';
 import { useI18n } from '../../i18n/i18nContext';
 import { usePermissions, PERMISSIONS } from '../../auth/RBACGuard';
-import { dateLocale } from '@/i18n/dateLocale';
+import { LookIcon } from '../record/look';
 
-const formatDate = (value, options) => {
+const formatDate = (value) => {
   const date = value ? new Date(value) : null;
-  return date && !isNaN(date.getTime()) ? format(date, 'dd/MM/yyyy', options) : '—';
+  return date && !isNaN(date.getTime()) ? format(date, 'dd/MM/yyyy') : '—';
 };
 
 const STATUS_COLORS = {
@@ -105,142 +101,58 @@ export default function ChapitreIVTab({ patient }) {
   }
 
   return (
-    <section className="space-y-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold">{t('chapter4.title')}</h2>
-        {canEdit && (
-          <Button variant="outline" size="sm" onClick={() => setShowRequestForm(true)}><Plus /> {t('chapter4.newRequest')}</Button>
-        )}
+    <section aria-labelledby="chapitre-iv" className="rounded-xl bg-card p-3.5">
+      <div className="flex items-center gap-3">
+        <LookIcon look="chapitre" />
+        <div className="min-w-0 flex-1">
+          <h2 id="chapitre-iv" className="text-base font-semibold leading-tight">{t('chapter4.title')}</h2>
+          {isError ? <p className="text-sm text-orange-900">Impossible de charger les demandes.</p> : allRequests.length === 0 && <p className="text-sm leading-snug text-muted-foreground">{t('chapter4.noRequests')}</p>}
+        </div>
+        {canEdit && <Button variant="secondary" size="sm" onClick={() => setShowRequestForm(true)}><Plus /> {t('chapter4.newRequest')}</Button>}
       </div>
 
-      {/* Liste */}
-      {isError ? (
-        <p className="text-red-600">Impossible de charger les demandes.</p>
-      ) : allRequests.length === 0 ? (
-        <p className="text-muted-foreground">{t('chapter4.noRequests')}</p>
-      ) : (
-        <div className="space-y-2.5">
-          {allRequests.map(request => {
-            const statusConfig = STATUS_CONFIG[request.status] || STATUS_CONFIG.PENDING;
-            const StatusIcon = statusConfig.icon;
-            const approvalEndDate = request.approval_end_date ? new Date(request.approval_end_date) : null;
-            const daysRemaining = approvalEndDate ? differenceInDays(approvalEndDate, new Date()) : null;
+      {allRequests.length > 0 && (
+        <ul className="mt-2.5 space-y-2">
+          {allRequests.map((request) => {
+            const status = STATUS_CONFIG[request.status] || STATUS_CONFIG.PENDING;
+            const StatusIcon = status.icon;
+            const daysRemaining = request.approval_end_date ? differenceInDays(new Date(request.approval_end_date), new Date()) : null;
             const isExpiringSoon = daysRemaining !== null && daysRemaining <= 30 && daysRemaining > 0;
             // Un renouvellement déjà en cours ne doit pas être créé une seconde fois
-            const hasRenewal = allRequests.some(r =>
-              r.renewal_of === request.id && !['REJECTED', 'CANCELLED'].includes(r.status));
-            const canRenew = canEdit && !hasRenewal
-              && request.status === 'APPROVED' && daysRemaining !== null && daysRemaining <= 60;
-
+            const hasRenewal = allRequests.some((r) => r.renewal_of === request.id && !['REJECTED', 'CANCELLED'].includes(r.status));
+            const canRenew = canEdit && !hasRenewal && request.status === 'APPROVED' && daysRemaining !== null && daysRemaining <= 60;
+            const facts = [
+              request.paragraph && [t('chapter4.paragraph'), `§ ${request.paragraph}`],
+              request.diagnosis_code && [t('chapter4.diagnostic'), request.diagnosis_code],
+              request.submitted_at && [t('chapter4.submittedOn'), formatDate(request.submitted_at)],
+              request.mycarenet_reference && [t('chapter4.ref'), request.mycarenet_reference],
+              request.status === 'APPROVED' && request.approval_start_date && request.approval_end_date && [t('chapter4.validity'), `${formatDate(request.approval_start_date)} - ${formatDate(request.approval_end_date)}`],
+            ].filter(Boolean);
             return (
-              <Card key={request.id} className="hover:shadow-md transition-shadow">
-                <CardContent className="p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex-1 cursor-pointer" onClick={() => setSelectedRequest(request)}>
-                      {/* Médicament et statut */}
-                      <div className="flex items-center gap-2 mb-2 flex-wrap">
-                        <Pill className="w-4 h-4 text-purple-500" />
-                        <span className="font-semibold">{request.medication_name || t('chapter4.medicationUnspecified')}</span>
-                        <Badge className={statusConfig.color}>
-                          <StatusIcon className="w-3 h-3 mr-1" />
-                          {statusConfig.label}
-                        </Badge>
-                        {isExpiringSoon && (
-                          <Badge className="bg-orange-100 text-orange-800">
-                            <AlertTriangle className="w-3 h-3 mr-1" />
-                            {t('chapter4.expiresIn')} {daysRemaining}{t('chapter4.days')}
-                          </Badge>
-                        )}
-                        {request.renewal_of && (
-                          <Badge variant="outline" className="text-xs">{t('chapter4.renewal')}</Badge>
-                        )}
-                      </div>
-
-                      {/* Détails */}
-                      <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm text-slate-600">
-                        {request.paragraph && (
-                          <div>
-                            <span className="text-slate-400">{t('chapter4.paragraph')}:</span> § {request.paragraph}
-                          </div>
-                        )}
-                        {request.diagnosis_code && (
-                          <div>
-                            <span className="text-slate-400">{t('chapter4.diagnostic')}:</span> {request.diagnosis_code}
-                          </div>
-                        )}
-                        {request.submitted_at && (
-                          <div>
-                            <span className="text-slate-400">{t('chapter4.submittedOn')}:</span>{' '}
-                            {formatDate(request.submitted_at, { locale: dateLocale })}
-                          </div>
-                        )}
-                        {request.mycarenet_reference && (
-                          <div>
-                            <span className="text-slate-400">{t('chapter4.ref')}:</span>{' '}
-                            <span className="font-mono text-xs">{request.mycarenet_reference}</span>
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Validité */}
-                      {request.status === 'APPROVED' && request.approval_start_date && request.approval_end_date && (
-                        <div className="mt-2 p-2 bg-green-50 rounded text-sm flex items-center gap-2">
-                          <CheckCircle className="w-4 h-4 text-green-600" />
-                          <span>
-                            {t('chapter4.validity')}: {formatDate(request.approval_start_date)} → {formatDate(request.approval_end_date)}
-                          </span>
-                        </div>
-                      )}
-
-                      {/* Refus */}
-                      {request.status === 'REJECTED' && request.rejection_reason && (
-                        <div className="mt-2 p-2 bg-red-50 rounded text-sm text-red-800 flex items-start gap-2">
-                          <XCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
-                          <span>{request.rejection_reason}</span>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Actions */}
-                    <div className="flex items-center gap-1 ml-2">
-                      {canRenew && (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="text-purple-600 border-purple-200 hover:bg-purple-50"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setRenewingRequestId(request.id);
-                            renewMutation.mutate(request);
-                          }}
-                          disabled={renewMutation.isPending}
-                        >
-                          {renewMutation.isPending && renewingRequestId === request.id ? (
-                            <Loader2 className="w-3 h-3 animate-spin" />
-                          ) : (
-                            <>
-                              <RotateCcw className="w-3 h-3 mr-1" />
-                              {t('chapter4.renew')}
-                            </>
-                          )}
-                        </Button>
-                      )}
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => setSelectedRequest(request)}
-                        title="Voir le détail"
-                        aria-label="Voir le détail"
-                      >
-                        <ChevronRight className="w-4 h-4" />
-                      </Button>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
+              <li key={request.id} className="flex items-center gap-2 rounded-lg bg-green-50/70 pr-2.5">
+                <button type="button" onClick={() => setSelectedRequest(request)} className="min-w-0 flex-1 rounded-lg p-3 text-left hover:bg-green-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span translate="no" className="break-words font-semibold">{request.medication_name || t('chapter4.medicationUnspecified')}</span>
+                    <Badge className={status.color}><StatusIcon className="mr-1 h-3.5 w-3.5" />{status.label}</Badge>
+                    {isExpiringSoon && <Badge className="bg-orange-100 text-orange-800">{t('chapter4.expiresIn')} {daysRemaining}{t('chapter4.days')}</Badge>}
+                    {request.renewal_of && <Badge variant="outline">{t('chapter4.renewal')}</Badge>}
+                  </span>
+                  {facts.length > 0 && (
+                    <span className="mt-1.5 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+                      {facts.map(([label, value]) => <span key={label}><span className="text-muted-foreground">{label}</span> <span translate="no" className="tabular">{value}</span></span>)}
+                    </span>
+                  )}
+                  {request.status === 'REJECTED' && request.rejection_reason && <span translate="no" className="mt-1.5 block break-words text-sm text-red-700">{request.rejection_reason}</span>}
+                </button>
+                {canRenew && (
+                  <Button variant="outline" size="sm" disabled={renewMutation.isPending} onClick={() => { setRenewingRequestId(request.id); renewMutation.mutate(request); }}>
+                    {renewMutation.isPending && renewingRequestId === request.id ? <Loader2 className="animate-spin" /> : <RotateCcw />} {t('chapter4.renew')}
+                  </Button>
+                )}
+              </li>
             );
           })}
-        </div>
+        </ul>
       )}
 
       {/* Modal nouvelle demande */}

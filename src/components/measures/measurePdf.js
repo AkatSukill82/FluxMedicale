@@ -39,64 +39,45 @@ function drawCurve(doc, row, { x, y, width, height, mark }) {
 
 /** Bilan des mesures à remettre au patient. Des chiffres et des courbes ; la conclusion est celle du médecin. */
 export async function measureReport({ rows, mark, conclusion, patientName, birthDate, doctor }) {
-  const { jsPDF } = await import('@/lib/pdf');
-  const doc = new jsPDF();
-  const [left, right, bottom] = [18, 192, 280];
-  let y = 20;
-  const room = (needed) => { if (y + needed > bottom) { doc.addPage(); y = 20; } };
-  const write = (text, { size = 10, bold = false, gap = 5, color = 0 } = {}) => {
-    if (!text) return;
-    doc.setFontSize(size).setFont('helvetica', bold ? 'bold' : 'normal').setTextColor(color);
-    doc.splitTextToSize(plainPdf(text), right - left).forEach((line) => { room(gap); doc.setFontSize(size).setFont('helvetica', bold ? 'bold' : 'normal').setTextColor(color).text(line, left, y); y += gap; });
-  };
-
-  write(doctor?.full_name, { size: 13, bold: true, gap: 6 });
-  write(doctor?.numero_inami && `N° INAMI : ${doctor.numero_inami}`);
-  write(doctor?.adresse_cabinet);
-  y += 6;
-  write('Bilan des mesures', { size: 17, bold: true, gap: 8 });
-  write(`${patientName}${birthDate ? `, né(e) le ${day(birthDate)}` : ''}`, { size: 11, gap: 5.5 });
-  write(`Établi le ${format(new Date(), 'dd/MM/yyyy')}`, { size: 11, gap: 5.5 });
-  y += 5;
+  const { createPaper, letterhead, plain, say, SOFT, TONES, WIDTH, X } = await import('../../lib/paper.js');
+  const paper = createPaper({
+    tone: TONES.mesure, title: say('Bilan des mesures'), from: letterhead(doctor),
+    who: [[say('Patient'), plain(patientName)], [say('Né(e) le'), birthDate ? day(birthDate) : '']],
+    footer: say('Valeurs mesurées ou calculées. Seul le médecin les interprète.'),
+  });
+  const { doc, font, box } = paper;
+  const small = { size: 9, x: X + 6, width: WIDTH - 12 };
 
   rows.forEach((row) => {
     const hasCurve = row.lines.some((line) => line.points.length > 1);
-    room(hasCurve ? 62 : 20);
     const entries = entriesOf(row);
     const [latest] = entries;
-    doc.setDrawColor(222).setLineWidth(0.2).line(left, y - 4, right, y - 4);
-    doc.setFontSize(12).setFont('helvetica', 'bold').setTextColor(0).text(plainPdf(row.name), left, y + 2);
-    doc.text(plainPdf(`${latest.text} ${row.unit}`.trim()), right, y + 2, { align: 'right' });
-    doc.setFontSize(9).setFont('helvetica', 'normal').setTextColor(110).text(`le ${day(latest.date)}`, right, y + 7, { align: 'right' });
-    y += 11;
+    paper.room(hasCurve ? 66 : 24);
+    box(X, paper.y, WIDTH, 13, { fill: paper.tone.pale });
+    font(12, 'bold');
+    doc.text(say(row.name), X + 6, paper.y + 8.2);
+    doc.text(plain(`${latest.text} ${row.unit}`.trim()), X + WIDTH - 6, paper.y + 6, { align: 'right' });
+    font(8.5, 'normal', SOFT);
+    doc.text(say(`le ${day(latest.date)}`), X + WIDTH - 6, paper.y + 10.4, { align: 'right' });
+    paper.space(17);
     if (hasCurve) {
-      drawCurve(doc, row, { x: left, y, width: right - left, height: 28, mark });
-      y += 38;
-      if (row.lines.length > 1) write(row.lines.map((line, i) => `${line.name} : trait ${i ? 'clair' : 'foncé'}`).join('. '), { size: 9, gap: 4.5, color: 110 });
+      drawCurve(doc, row, { x: X + 4, y: paper.y, width: WIDTH - 10, height: 28, mark });
+      paper.space(37);
+      if (row.lines.length > 1) paper.write(row.lines.map((line, i) => say(`${line.name} : trait ${i ? 'clair' : 'foncé'}`)).join('. '), { ...small, color: SOFT, gap: 1 });
     }
     const values = entries.slice(0, 8).map(({ date, text }) => `${day(date)} : ${text}`);
-    if (values.length > 1) write(`${values.length < entries.length ? 'Dernières valeurs. ' : ''}${values.join('   ')}`, { size: 9, gap: 4.5 });
+    if (values.length > 1) paper.write(plain(`${values.length < entries.length ? `${say('Dernières valeurs.')} ` : ''}${values.join('   ')}`), { ...small, gap: 1 });
     if (hasCurve && mark) {
       row.lines.forEach((line) => {
         const { before, after, change } = beforeAfter(line.points, mark);
-        if (change !== null) write(`${row.lines.length > 1 ? `${line.name}, moyenne` : 'Moyenne'} avant le ${day(mark)} : ${showNumber(Number(before.toFixed(1)))} ${row.unit} ; après : ${showNumber(Number(after.toFixed(1)))} ${row.unit}`, { size: 9, gap: 4.5 });
+        if (change !== null) paper.write(say(`${row.lines.length > 1 ? `${line.name}, moyenne` : 'Moyenne'} avant le ${day(mark)} : ${showNumber(Number(before.toFixed(1)))} ${row.unit} ; après : ${showNumber(Number(after.toFixed(1)))} ${row.unit}`), { ...small, gap: 1 });
       });
     }
     const { formula } = row.lines[0].latest;
-    if (formula) write(`Calcul : ${formula}`, { size: 9, gap: 4.5, color: 110 });
-    y += 6;
+    if (formula) paper.write(say(`Calcul : ${formula}`), { ...small, color: SOFT });
+    paper.space(6);
   });
 
-  if (conclusion?.trim()) {
-    room(20);
-    write('Conclusion du médecin', { size: 12, bold: true, gap: 6 });
-    write(conclusion.trim(), { size: 11, gap: 5.5 });
-  }
-  const pages = doc.getNumberOfPages();
-  for (let page = 1; page <= pages; page += 1) {
-    doc.setPage(page).setFontSize(8).setFont('helvetica', 'normal').setTextColor(130);
-    doc.text('Valeurs mesurées ou calculées. Seul le médecin les interprète.', left, 290);
-    doc.text(`${page} / ${pages}`, right, 290, { align: 'right' });
-  }
-  return doc;
+  paper.note(say('Conclusion du médecin'), conclusion);
+  return paper.finish();
 }

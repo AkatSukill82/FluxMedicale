@@ -17,12 +17,12 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { plainError } from '@/lib/plainError';
+import { createPaper, letterhead, plain, say, TONES } from '@/lib/paper';
 import { jsPDF } from '@/lib/pdf';
 import { recordPatientAccess } from '@/lib/auditLog';
 import { describeAllergies } from '../prescriptions/drugSafety';
 import { usePatientSafetyData } from '../prescriptions/usePatientSafetyData';
 import { LOCALE } from '@/i18n/language';
-import { tr } from '@/i18n/translate';
 import { matchesSearch } from '@/lib/searchText';
 import { format } from 'date-fns';
 import SickLeaveDates from '../consultation/SickLeaveDates';
@@ -270,116 +270,26 @@ export default function MedicalDocumentGenerator({ isOpen, onClose, patient }) {
         deliver(doc);
         return;
       }
-      const pageWidth = doc.internal.pageSize.getWidth();
-      let y = 20;
-
-      // En-tête médecin
-      doc.setFontSize(14);
-      doc.setFont('helvetica', 'bold');
-      doc.text(currentUser?.full_name || 'Dr.', 20, y);
-      y += 6;
-      doc.setFontSize(10);
-      doc.setFont('helvetica', 'normal');
-      doc.text(currentUser?.specialite || 'Médecin', 20, y);
-      y += 5;
-      if (currentUser?.numero_inami) {
-        doc.text(`INAMI: ${currentUser.numero_inami}`, 20, y);
-        y += 5;
-      }
-      if (currentUser?.adresse_cabinet) {
-        doc.text(currentUser.adresse_cabinet, 20, y);
-        y += 5;
-      }
-      if (currentUser?.telephone_cabinet) {
-        doc.text(`Tél: ${currentUser.telephone_cabinet}`, 20, y);
-        y += 5;
-      }
-
-      // Date
-      doc.text(`Date: ${formatDate(new Date())}`, pageWidth - 60, 20);
-
-      // Ligne de séparation
-      y += 5;
-      doc.setDrawColor(0);
-      doc.line(20, y, pageWidth - 20, y);
-      y += 15;
-
-      // Titre du document
-      doc.setFontSize(16);
-      doc.setFont('helvetica', 'bold');
-      doc.text(tr(selectedTemplate.name).toUpperCase(), pageWidth / 2, y, { align: 'center' });
-      y += 15;
-
-      // Informations patient
-      doc.setFontSize(11);
-      doc.setFont('helvetica', 'normal');
-      doc.text('Concernant:', 20, y);
-      y += 6;
-      doc.setFont('helvetica', 'bold');
-      doc.text(getPatientName(), 20, y);
-      y += 5;
-      doc.setFont('helvetica', 'normal');
-      if (patient?.birthDate) {
-        doc.text(`Né(e) le: ${formatDate(patient.birthDate)}`, 20, y);
-        y += 5;
-      }
-      const niss = getPatientNISS();
-      if (niss) {
-        doc.text(`NISS: ${niss.replace(/(\d{2})(\d{2})(\d{2})(\d{3})(\d{2})/, '$1.$2.$3-$4.$5')}`, 20, y);
-        y += 5;
-      }
-      
-      y += 10;
-
-      // Contenu basé sur le template
-      doc.setFontSize(11);
-      
-      // Une ligne absente laisserait croire à l'hôpital qu'il n'y a pas d'allergie.
-      const values = { ...formData, ...(hasAllergyField && !formData.allergies?.trim() && { allergies: 'Non renseignées ou non vérifiées' }) };
-      selectedTemplate.fields.forEach(field => {
-        if (values[field.name]) {
-          if (y > 262) {
-            doc.addPage();
-            y = 20;
-          }
-          doc.setFont('helvetica', 'bold');
-          doc.text(`${field.label}:`, 20, y);
-          y += 5;
-          doc.setFont('helvetica', 'normal');
-          
-          const value = values[field.name];
-          if (field.type === 'date' || /^\d{4}-\d{2}-\d{2}$/.test(value)) {
-            doc.text(formatDate(value), 25, y);
-          } else {
-            const lines = doc.splitTextToSize(value, pageWidth - 50);
-            lines.forEach(line => {
-              if (y > 270) {
-                doc.addPage();
-                y = 20;
-              }
-              doc.text(line, 25, y);
-              y += 5;
-            });
-          }
-          y += 8;
-        }
+      const niss = getPatientNISS().replace(/^(\d{2})(\d{2})(\d{2})(\d{3})(\d{2})$/, '$1.$2.$3-$4.$5');
+      const paper = createPaper({
+        doc, tone: selectedTemplate.category === 'CERTIFICAT' ? TONES.certificat : TONES.consultation, title: say(selectedTemplate.name), from: letterhead(currentUser),
+        who: [[say('Patient'), plain(getPatientName())], [say('Né(e) le'), formatDate(patient?.birthDate)], ['NISS', niss]],
       });
 
-      // Signature
-      y += 20;
-      if (y > 250) {
-        doc.addPage();
-        y = 20;
-      }
-      
-      doc.text('Fait pour servir et valoir ce que de droit.', 20, y);
-      y += 20;
-      doc.setFont('helvetica', 'bold');
-      doc.text(currentUser?.full_name || 'Dr.', pageWidth - 70, y);
-      y += 5;
-      doc.setFont('helvetica', 'normal');
-      doc.text('Signature et cachet', pageWidth - 70, y);
+      // Une ligne absente laisserait croire à l'hôpital qu'il n'y a pas d'allergie.
+      const values = { ...formData, ...(hasAllergyField && !formData.allergies?.trim() && { allergies: 'Non renseignées ou non vérifiées' }) };
+      const filled = selectedTemplate.fields.filter(({ name }) => values[name]).map(({ name, label, type, options }) => {
+        const value = values[name];
+        const isDate = type === 'date' || /^\d{4}-\d{2}-\d{2}$/.test(value);
+        // Un choix de la liste se traduit ; ce que le médecin a tapé reste tel quel.
+        const text = isDate ? formatDate(value) : options?.includes(value) || value === 'Non renseignées ou non vérifiées' ? say(value) : plain(value);
+        return { label: say(label), text, isShort: type !== 'textarea' && text.length <= 40 };
+      });
+      paper.facts(filled.filter(({ isShort }) => isShort).map(({ label, text }) => [label, text]));
+      filled.filter(({ isShort }) => !isShort).forEach(({ label, text }) => paper.note(label, text));
 
+      paper.signature({ name: currentUser?.full_name, note: say('Fait pour servir et valoir ce que de droit.') });
+      paper.finish();
       deliver(doc);
     } catch (error) {
       printWindow?.close();

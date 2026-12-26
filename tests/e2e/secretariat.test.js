@@ -42,7 +42,8 @@ test('le médecin autorise son secrétariat, qui facture alors en son nom', asyn
 
   await doctor.goto(doctor.url().replace(/ProfilMedecin.*/, 'Facturation'));
   await doctor.getByRole('button', { name: /Hélène Vandamme/ }).click();
-  await doctor.getByRole('dialog').getByText('Encodée par :').waitFor();
+  await doctor.getByRole('dialog').getByText('Encodée par').waitFor();
+  await doctor.getByRole('dialog').getByText('Sofia Rossi').waitFor();
   assert.deepEqual([...problems, ...serverProblems()], []);
 });
 

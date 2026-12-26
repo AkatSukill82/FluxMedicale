@@ -1,5 +1,6 @@
-import { jsPDF } from '@/lib/pdf';
 import { format, parseISO } from 'date-fns';
+import { createPaper, letterhead, plain, say, TONES } from '@/lib/paper';
+import { jsPDF } from '@/lib/pdf';
 import { CERTIFICATE_LABELS } from './consultationPayload';
 
 export { CERTIFICATE_LABELS };
@@ -33,48 +34,23 @@ const OUTINGS = { oui: 'Sorties autorisées.', non: 'Sorties non autorisées.' }
 
 /** Écrit le certificat à imprimer et à signer sur la page courante du document. */
 export function writeCertificate(doc, { type, startDate, endDate, examDate, outings, notes, patientName, birthDate, doctor }) {
-  const width = doc.internal.pageSize.getWidth();
-  // La page peut suivre une ordonnance, dont le pied de page est gris.
-  doc.setTextColor(0, 0, 0);
-  const left = 20;
-  let y = 22;
+  const born = birthDate ? day(birthDate.slice(0, 10)) : '';
+  const paper = createPaper({
+    doc, tone: TONES.certificat, title: say(CERTIFICATE_LABELS[type] || CERTIFICATE_LABELS.personnalise), from: letterhead(doctor),
+    who: [[say('Patient'), plain(patientName)], [say('Né(e) le'), born]],
+  });
+  const body = { size: 12, gap: 4 };
+  paper.write(say(`Je soussigné(e), ${doctor?.full_name || 'médecin'}, certifie avoir examiné ${isToday(examDate) ? 'ce jour' : `le ${day(examDate)}`} ${patientName}${born && `, né(e) le ${born}`}.`), body);
 
-  const write = (text, { size = 11, bold = false, gap = 6 } = {}) => {
-    if (!text) return;
-    doc.setFontSize(size);
-    doc.setFont('helvetica', bold ? 'bold' : 'normal');
-    for (const line of doc.splitTextToSize(String(text), width - left * 2)) {
-      if (y > 275) {
-        doc.addPage();
-        y = 22;
-      }
-      doc.text(line, left, y);
-      y += gap;
-    }
-  };
-
-  write(doctor?.full_name, { size: 14, bold: true });
-  write(doctor?.numero_inami && `N° INAMI : ${doctor.numero_inami}`, { size: 10, gap: 5 });
-  write(doctor?.adresse_cabinet, { size: 10, gap: 5 });
-  write(doctor?.telephone_cabinet && `Tél. : ${doctor.telephone_cabinet}`, { size: 10, gap: 5 });
-
-  y += 12;
-  write(CERTIFICATE_LABELS[type] || CERTIFICATE_LABELS.personnalise, { size: 16, bold: true, gap: 8 });
-  y += 6;
-
-  const today = format(new Date(), 'dd/MM/yyyy');
-  const born = birthDate ? `, né(e) le ${day(birthDate.slice(0, 10))}` : '';
-  write(`Je soussigné(e), ${doctor?.full_name || 'médecin'}, certifie avoir examiné ${isToday(examDate) ? 'ce jour' : `le ${day(examDate)}`} ${patientName}${born}.`);
-  y += 4;
-  write(certificateStatement(type, { startDate, endDate, examDate }));
-  if (type === 'arret_travail') write(OUTINGS[outings]);
-  y += 4;
-  write(notes);
-
-  y += 14;
-  write(`Fait le ${today}.`);
-  y += 10;
-  write('Signature et cachet du médecin :', { bold: true });
+  // La période se lit d'un coup d'œil ; la phrase en dessous fait foi.
+  if (type === 'arret_travail') {
+    paper.tiles([[say('Du'), day(startDate)], [say("Jusqu'au"), day(endDate)], ...(OUTINGS[outings] ? [[say('Sorties'), say(outings === 'oui' ? 'Autorisées' : 'Non autorisées')]] : [])]);
+  }
+  paper.write(say(certificateStatement(type, { startDate, endDate, examDate })), { ...body, style: 'bold' });
+  if (type === 'arret_travail') paper.write(say(OUTINGS[outings] || ''), body);
+  paper.write(plain(notes), body);
+  paper.signature({ name: doctor?.full_name, note: say(`Fait le ${format(new Date(), 'dd/MM/yyyy')}.`) });
+  paper.finish();
 }
 
 /** Certificat seul, en fichier PDF. */

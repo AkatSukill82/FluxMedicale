@@ -24,7 +24,9 @@ test('le résumé à gauche, le dossier au milieu, la fiche touchée à droite, 
   assert.ok(left.x < middle.x && middle.x < right.x, 'de gauche à droite');
 
   await list.getByRole('button', { name: /HbA1c trop haut, eGFR trop bas/i }).click();
-  await sheet.getByRole('row', { name: /HbA1c.*7,6.*Trop haut.*6,8/ }).waitFor();
+  await sheet.getByText('2 hors normes sur 3').waitFor();
+  await sheet.getByRole('button', { name: /HbA1c.*Trop haut.*7,6.*6,8/ }).waitFor();
+  await sheet.getByRole('row', { name: /LDL.*64.*moins de 70.*62/ }).waitFor();
   await list.getByRole('button', { name: /Toux depuis 10 jours/ }).click();
   await sheet.getByText('Toux grasse, pas de fièvre.').waitFor();
   await sheet.getByRole('button', { name: 'Plus ancien' }).click();

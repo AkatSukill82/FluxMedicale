@@ -76,16 +76,16 @@ function Row({ entry, isSelected, onSelect }) {
  * @param {object} record  résultat de useRecord
  * @param {object} filter  { kind, year, search }
  * @param {object[]} shown  fiches qui passent les filtres
- * @param {boolean} [isLabOnly]  onglet Labo : pas de filtre par genre
+ * @param {'labo' | 'document'} [only]  onglet Labo ou Documents : pas de filtre par genre
  * @param {React.ReactNode} [actions]  au-dessus de la liste
  */
-export default function RecordList({ record, filter, onFilter, years, shown, selectedId, onSelect, isLabOnly = false, actions }) {
+export default function RecordList({ record, filter, onFilter, years, shown, selectedId, onSelect, only, actions }) {
   const [limit, setLimit] = useState(STEP);
   useEffect(() => { setLimit(STEP); }, [filter]);
   // Une partie du dossier n'a pas pu être lue : un nombre serait faux.
   const isCounted = !record.isLoading && record.unread.length === 0;
   const counts = useMemo(() => record.entries.reduce((all, { kind }) => ({ ...all, [kind]: (all[kind] || 0) + 1 }), { all: record.entries.length }), [record.entries]);
-  const isFiltered = filter.search.trim() || filter.year !== 'all' || (!isLabOnly && filter.kind !== 'all');
+  const isFiltered = filter.search.trim() || filter.year !== 'all' || (!only && filter.kind !== 'all');
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2 [container-type:inline-size]">
@@ -107,7 +107,7 @@ export default function RecordList({ record, filter, onFilter, years, shown, sel
           </Select>
         )}
       </div>
-      {!isLabOnly && (
+      {!only && (
         <div role="group" aria-label="Que montrer" className="flex shrink-0 flex-wrap gap-1">
           {[{ key: 'all', filter: 'Tout' }, ...KINDS].map(({ key, filter: label }) => {
             const Icon = LOOKS[key]?.icon;
@@ -135,7 +135,7 @@ export default function RecordList({ record, filter, onFilter, years, shown, sel
       {record.isLoading ? <div className="flex justify-center p-8"><Loader2 className="animate-spin" aria-label="Chargement du dossier" /></div>
         : shown.length === 0 ? (
           <div className="space-y-3 px-3 py-4 text-muted-foreground">
-            <p>{isFiltered ? 'Rien ne correspond dans ce dossier.' : isLabOnly ? 'Aucun résultat pour ce patient.' : 'Rien encore dans ce dossier.'}</p>
+            <p>{isFiltered ? 'Rien ne correspond dans ce dossier.' : only === 'labo' ? 'Aucun résultat pour ce patient.' : only === 'document' ? 'Aucun document pour ce patient.' : 'Rien encore dans ce dossier.'}</p>
             {isFiltered && <Button size="sm" variant="outline" onClick={() => onFilter({ kind: 'all', year: 'all', search: '' })}>Tout montrer</Button>}
           </div>
         ) : (
