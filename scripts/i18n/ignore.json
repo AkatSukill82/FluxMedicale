@@ -582,5 +582,8 @@
  "épuisé",
  "éruption",
  "étourdissement",
- "événement trop long"
+ "événement trop long",
+ "coucher",
+ "^\\d+ {0}(?:, \\d+ {1})*(?:, (?:avant|pendant|après) repas)?$",
+ "^(\\d+) (?:le |au )?({0}(?:(?:, | et )(?:le |au )?{1})*)$"
 ]

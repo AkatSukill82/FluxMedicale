@@ -10977,7 +10977,16 @@
   "La fiche patient est redessinée : une carte par sujet, une ligne du temps par année et une couleur par genre de fiche": "De patiëntenfiche is hertekend: één kaart per onderwerp, een tijdlijn per jaar en één kleur per soort fiche",
   "Une rubrique vide tient sur une ligne, avec un « + » pour la compléter": "Een lege rubriek past op één regel, met een ‘+’ om ze aan te vullen",
   "Quand un laboratoire envoie la suite d'une demande, le rapport est complété et redevient à lire": "Als een laboratorium de rest van een aanvraag stuurt, wordt het verslag aangevuld en staat het weer bij ‘Te lezen’",
-  "Après la réception d'un résultat, la reprise de l'ancien logiciel ne saute plus ce patient": "Na ontvangst van een resultaat slaat de overname uit de oude software deze patiënt niet meer over"
+  "Après la réception d'un résultat, la reprise de l'ancien logiciel ne saute plus ce patient": "Na ontvangst van een resultaat slaat de overname uit de oude software deze patiënt niet meer over",
+  "Avant :": "Vorige:",
+  "Première mesure": "Eerste meting",
+  "Consultation, ordonnance, labo et document mis en forme : le diagnostic en tête, chaque mesure avec celle d'avant et sa courbe, une carte par médicament. Vos mots ne changent pas": "Raadpleging, voorschrift, labo en document overzichtelijk getoond: de diagnose bovenaan, elke meting met de vorige en haar grafiek, één kaart per geneesmiddel. Uw woorden veranderen niet",
+  "Consultations et documents plus agréables à lire": "Raadplegingen en documenten aangenamer om te lezen",
+  "Une consultation s'ouvre avec son diagnostic en haut, puis une carte pour l'anamnèse, l'examen et le traitement. Vos mots ne changent pas": "Een raadpleging opent met de diagnose bovenaan, daarna één kaart voor de anamnese, het onderzoek en de behandeling. Uw woorden veranderen niet",
+  "Chaque mesure de la visite montre celle d'avant et sa courbe. Touchez-la pour l'agrandir": "Elke meting van het bezoek toont de vorige en haar grafiek. Raak ze aan om ze te vergroten",
+  "Une attestation montre l'essentiel en grand, et dit si elle est encore à signer": "Een attest toont het belangrijkste in het groot, en zegt of het nog ondertekend moet worden",
+  "Une ordonnance a une carte par médicament, avec matin, midi et soir quand la posologie est claire": "Een voorschrift heeft één kaart per geneesmiddel, met ochtend, middag en avond als de dosering duidelijk is",
+  "Dans un labo, un trait situe chaque résultat par rapport aux normes du laboratoire": "In een labo situeert een streep elk resultaat ten opzichte van de normen van het laboratorium"
  },
  "motifs": {
   "Arrivée : {0}.": "Nieuw: {0}.",

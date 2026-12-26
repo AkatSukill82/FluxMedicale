@@ -1,7 +1,7 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { isToday } from 'date-fns';
-import { FileText, Paperclip, Pencil } from 'lucide-react';
+import { FileText, MessageSquareText, Paperclip, Pencil, Pill, Stethoscope, Target } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
@@ -10,18 +10,38 @@ import { createPageUrl } from '@/utils';
 import { isSpecialist } from '../../data/specialites';
 import { reportPage } from '../letters/reportLink';
 import { openPatientFile, fileOf } from '../documents/fileAddress';
-import { vitalLines } from '../measures/vitalLines';
 import { toDate } from '../prescriptions/drugSafety';
-import { tr } from '@/i18n/translate';
+import NoteText from './record/NoteText';
+import { readDiagnosis } from './record/readNote';
+import VisitMeasures from './record/VisitMeasures';
 
-/** Le titre à gauche du texte quand la place le permet, sinon au-dessus. */
-function Field({ title, isStrong, children }) {
-  if (!children) return null;
+/** Une partie de la consultation : son dessin, son titre et son texte mis en forme. */
+function Part({ icon: Icon, tile, title, children }) {
   return (
-    <section className="grid gap-x-6 gap-y-0.5 py-3 first:pt-0 last:pb-0 [@container(min-width:40rem)]:grid-cols-[10rem_minmax(0,1fr)]">
-      <h4 className="text-sm font-semibold leading-6 text-muted-foreground">{title}</h4>
-      {/* Ce que le médecin a écrit ne se traduit pas. */}
-      <div translate="no" className={cn('max-w-[75ch] whitespace-pre-wrap break-words', isStrong && 'font-semibold')}>{children}</div>
+    <section className="min-w-0 rounded-xl bg-card p-4 xl:p-5">
+      <h3 className="mb-3 flex items-center gap-2.5 font-semibold"><span aria-hidden="true" className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-md', tile)}><Icon className="h-4 w-4" /></span>{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+/** La conclusion d'abord : ce qu'un médecin cherche en rouvrant une visite. */
+function Diagnosis({ text: written }) {
+  const { text, codes } = readDiagnosis(written);
+  const [first, ...others] = text.split('\n');
+  return (
+    <section className="flex items-start gap-3.5 rounded-xl bg-gradient-to-r from-purple-200 to-purple-100 p-4 xl:p-5">
+      <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-card text-purple-700"><Target className="h-5 w-5" /></span>
+      <div className="min-w-0 flex-1">
+        <h3 className="text-sm font-medium text-purple-800">Diagnostic</h3>
+        {first && <p translate="no" className={cn('break-words font-semibold', first.length <= 90 && 'text-xl')}>{first}</p>}
+        {others.length > 0 && <div className="mt-2"><NoteText text={others.join('\n')} /></div>}
+        {codes.length > 0 && (
+          <ul className="mt-2 flex flex-wrap gap-1.5">
+            {codes.map(({ code, label, system }) => <li key={`${system}-${code}`} translate="no" className="rounded-full bg-card px-3 py-1 text-sm"><span className="font-semibold">{code}</span> {label} <span className="text-muted-foreground">({system})</span></li>)}
+          </ul>
+        )}
+      </div>
     </section>
   );
 }
@@ -38,8 +58,10 @@ function canResume(consultation, currentUser) {
  * Une consultation passée, en entier, constantes et fichiers compris. Son titre reste au-dessus, dans l'historique.
  *
  * @param {(consultation: object) => void} [onResume]  absent si l'utilisateur ne peut pas consulter
+ * @param {object[]} measures  toutes les mesures du patient (usePatientMeasures)
+ * @param {(key: string) => void} onOpenMeasure
  */
-export default function ConsultationDetail({ consultation, patientId, currentUser, onResume }) {
+export default function ConsultationDetail({ consultation, patientId, currentUser, onResume, measures, onOpenMeasure }) {
   const { data: vitals = [], isError, isSuccess } = useQuery({
     queryKey: ['vitalSigns', patientId, 'consultation', consultation.id],
     queryFn: () => base44.entities.VitalSigns.filter({ consultation_id: consultation.id }, '-measured_at', 5),
@@ -50,40 +72,40 @@ export default function ConsultationDetail({ consultation, patientId, currentUse
   const canContinue = Boolean(onResume) && canResume(consultation, currentUser);
   const isEmpty = !consultation.anamnese && !consultation.examen_clinique && !consultation.diagnostic && !consultation.prescriptions && files.length === 0;
 
+  const story = (consultation.anamnese || consultation.examen_clinique) && (
+    <div className="min-w-0 space-y-3">
+      {consultation.anamnese && <Part icon={MessageSquareText} tile="bg-purple-100 text-purple-700" title="Anamnèse"><NoteText text={consultation.anamnese} /></Part>}
+      {consultation.examen_clinique && <Part icon={Stethoscope} tile="bg-sky-100 text-sky-700" title="Examen clinique"><NoteText text={consultation.examen_clinique} /></Part>}
+    </div>
+  );
+  const plan = (consultation.prescriptions || files.length > 0) && (
+    <div className="min-w-0 space-y-3">
+      {consultation.prescriptions && <Part icon={Pill} tile="bg-green-100 text-green-700" title="Traitement et suivi"><NoteText text={consultation.prescriptions} /></Part>}
+      {files.length > 0 && (
+        <Part icon={Paperclip} tile="bg-yellow-100 text-yellow-700" title="Fichiers joints">
+          <div className="flex flex-wrap gap-2">
+            {files.map((address, index) => (
+              <Button
+                key={address}
+                variant="outline"
+                onClick={() => openPatientFile(fileOf(address), { patientId, resourceType: 'Consultation', resourceId: consultation.id })}
+              >
+                <Paperclip /> Fichier {index + 1}
+              </Button>
+            ))}
+          </div>
+        </Part>
+      )}
+    </div>
+  );
+
   return (
-    <div className="space-y-4 [container-type:inline-size]">
-      <div className="divide-y empty:hidden">
-        <Field title="Anamnèse">{consultation.anamnese}</Field>
-        {isError && <p className="text-orange-900">Les constantes n&apos;ont pas pu être lues.</p>}
-        {vitals.map((vital) => (
-          <Field key={vital.id} title="Constantes">
-            <span className="flex flex-wrap gap-2 whitespace-normal pt-0.5">
-              {vitalLines(vital).map(([label, value]) => (
-                <span key={label} className="rounded-md bg-secondary px-3 py-1.5"><span className="block text-xs text-muted-foreground">{tr(label)}</span> <span className="tabular font-semibold">{value}</span></span>
-              ))}
-            </span>
-          </Field>
-        ))}
-        <Field title="Examen clinique">{consultation.examen_clinique}</Field>
-        <Field title="Diagnostic" isStrong>{consultation.diagnostic}</Field>
-        <Field title="Traitement et suivi">{consultation.prescriptions}</Field>
-        {files.length > 0 && (
-          <Field title="Fichiers joints">
-            <span className="flex flex-wrap gap-2 pt-1">
-              {files.map((address, index) => (
-                <Button
-                  key={address}
-                  variant="outline"
-                  onClick={() => openPatientFile(fileOf(address), { patientId, resourceType: 'Consultation', resourceId: consultation.id })}
-                >
-                  <Paperclip /> Fichier {index + 1}
-                </Button>
-              ))}
-            </span>
-          </Field>
-        )}
-      </div>
-      {isEmpty && isSuccess && vitals.length === 0 && <p className="text-muted-foreground">Rien d&apos;autre n&apos;a été noté.</p>}
+    <div className="space-y-3 [container-type:inline-size]">
+      {consultation.diagnostic && <Diagnosis text={consultation.diagnostic} />}
+      {isError && <p className="text-orange-900">Les constantes n&apos;ont pas pu être lues.</p>}
+      {vitals.map((vital) => <VisitMeasures key={vital.id} vital={vital} rows={measures} onOpenMeasure={onOpenMeasure} />)}
+      <div className={cn('grid gap-3 empty:hidden', story && plan && '[@container(min-width:46rem)]:grid-cols-2')}>{story}{plan}</div>
+      {isEmpty && isSuccess && vitals.length === 0 && <p className="rounded-xl bg-card p-4 text-muted-foreground">Rien d&apos;autre n&apos;a été noté.</p>}
       {(canReport || canContinue) && (
         <div className="flex flex-wrap gap-2">
           {canContinue && (

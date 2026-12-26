@@ -15,35 +15,19 @@ import { fileOf, openPatientFile, useFileUrl } from '../../documents/fileAddress
 import PrivateImage from '../../documents/PrivateImage';
 import { useI18n } from '../../i18n/i18nContext';
 import LabReport from '../../lab/LabReport';
-import { formatDate, getDrugName } from '../../prescriptions/drugSafety';
-import PrescriptionPDFGenerator from '../../prescriptions/PrescriptionPDFGenerator';
-import { getDoctorLabel, NOT_SENT_MESSAGE } from '../../prescriptions/prescriptionService';
+import { formatDate } from '../../prescriptions/drugSafety';
+import { getDoctorLabel } from '../../prescriptions/prescriptionService';
 import ConsultationDetail from '../ConsultationDetail';
 import { kindOf } from './entries';
 import { LookIcon, LOOKS } from './look';
+import NoteText from './NoteText';
+import PrescriptionView from './PrescriptionView';
+import WrittenPage from './WrittenPage';
 
 /** La feuille blanche où se lit une fiche, posée sur le fond de sa couleur. */
 export const Sheet = ({ className, children }) => <div className={cn('min-w-0 rounded-xl bg-card p-4 xl:p-5', className)}>{children}</div>;
 
-function Prescription({ prescription, patient }) {
-  const drugs = prescription.medicaments || [];
-  return (
-    <Sheet className="space-y-4">
-      <ul className="divide-y [container-type:inline-size]">
-        {drugs.map((drug, index) => (
-          <li key={`${getDrugName(drug)}-${index}`} translate="no" className="grid gap-x-6 py-2.5 first:pt-0 [@container(min-width:36rem)]:grid-cols-2">
-            <span className="min-w-0 break-words font-semibold">{getDrugName(drug)}</span>
-            <span className="min-w-0 break-words text-muted-foreground">{[drug.posologie, drug.duree_traitement, drug.instructions].filter(Boolean).join(', ')}</span>
-          </li>
-        ))}
-      </ul>
-      <PrescriptionPDFGenerator prescription={prescription} patient={patient} />
-      <p className="text-sm text-muted-foreground">{prescription.recip_e_rid ? `RID Recip-e : ${prescription.recip_e_rid}` : NOT_SENT_MESSAGE}</p>
-    </Sheet>
-  );
-}
-
-/** Un document se lit comme une page : une largeur de feuille, des marges et une ombre légère. */
+/** Une lettre se lit comme une page : une largeur de feuille, des marges et une ombre légère. */
 const PAPER = 'mx-auto min-h-80 w-full max-w-3xl flex-1 overflow-x-auto break-words rounded-lg bg-card p-5 shadow-md xl:p-8 [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:font-semibold [&_h3]:font-semibold [&_li]:ml-5 [&_ol]:list-decimal [&_p]:mb-2 [&_td]:border [&_td]:p-1.5 [&_th]:border [&_th]:p-1.5 [&_ul]:list-disc';
 
 function Preview({ file, title }) {
@@ -56,6 +40,8 @@ function Preview({ file, title }) {
   return <iframe src={url} title={title} className="h-[70vh] w-full rounded-2xl border" />;
 }
 
+const drugsTitle = (drugs = []) => `${drugs.length} médicament${drugs.length > 1 ? 's' : ''}`;
+
 const isAddedFile = (document) => Boolean(document.document_type || document.file_name);
 
 function Document({ document, patient, title }) {
@@ -66,9 +52,10 @@ function Document({ document, patient, title }) {
     recordPatientAccess({ patientId: patient.id, action: 'VIEW', resourceType, resourceId: document.id });
   }, [document.id, patient.id, resourceType]);
   return (
-    <div className="flex flex-1 flex-col gap-4">
-      {document.description && <Sheet><p translate="no" className="whitespace-pre-wrap break-words">{document.description}</p></Sheet>}
-      {document.content_html && (
+    <div className={cn('flex flex-col gap-4', document.type === 'LETTER' && 'flex-1')}>
+      {document.description && <Sheet><NoteText text={document.description} /></Sheet>}
+      {document.content_html && document.type !== 'LETTER' && <WrittenPage document={document} />}
+      {document.content_html && document.type === 'LETTER' && (
         <div translate="no" className={PAPER} dangerouslySetInnerHTML={{ __html: sanitizeRichText(document.content_html) }} />
       )}
       {isAdded && hasFile(document) && <Preview file={document} title={title} />}
@@ -125,8 +112,10 @@ function SameDay({ entries, onOpen }) {
  * @param {{ onNewer?: () => void, onOlder?: () => void }} steps  passer à la fiche voisine
  * @param {object[]} sameDay  les autres fiches de ce jour-là
  * @param {(id: string) => void} onOpen
+ * @param {object[]} measures  mesures du patient, pour situer celles de la consultation
+ * @param {(key: string) => void} onOpenMeasure
  */
-export default function RecordDetail({ entry, patient, series, currentUser, canEdit, onResume, onEditLab, steps, sameDay, onOpen }) {
+export default function RecordDetail({ entry, patient, series, currentUser, canEdit, onResume, onEditLab, steps, sameDay, onOpen, measures, onOpenMeasure }) {
   const { t } = useI18n();
   const { nameOf } = usePractice();
   const { kind, record } = entry;
@@ -139,21 +128,21 @@ export default function RecordDetail({ entry, patient, series, currentUser, canE
   });
 
   return (
-    <article className="flex flex-col md:min-h-full">
+    <article className="flex flex-col duration-200 animate-in fade-in slide-in-from-bottom-2 md:min-h-full">
       <DetailHeader
         look={kind} label={kindOf(kind).label} note={entry.author ? `${date}, ${getDoctorLabel(entry.author, currentUser, nameOf)}` : date}
         type={kind === 'document' && (isAddedFile(record) ? FILE_TYPES[record.document_type] || FILE_TYPES.autre : t(WRITTEN_TYPES[record.type] || WRITTEN_TYPES.REPORT))}
         isWritten={Boolean(entry.title) && kind !== 'ordonnance'}
-        title={kind === 'ordonnance' ? t('patient.kind.ordonnance') : entry.title || (kind === 'consultation' ? t('consultation.general') : t(`patient.kind.${kind}`))}
+        title={kind === 'ordonnance' ? drugsTitle(record.medicaments) : entry.title || (kind === 'consultation' ? t('consultation.general') : t(`patient.kind.${kind}`))}
       >
         <span className="flex shrink-0 gap-1.5">
           <Button variant="ghost" size="icon" className="bg-card" aria-label="Plus récent" disabled={!steps.onNewer} onClick={steps.onNewer}><ChevronUp /></Button>
           <Button variant="ghost" size="icon" className="bg-card" aria-label="Plus ancien" disabled={!steps.onOlder} onClick={steps.onOlder}><ChevronDown /></Button>
         </span>
       </DetailHeader>
-      {kind === 'consultation' && <Sheet><ConsultationDetail consultation={record} patientId={patient.id} currentUser={currentUser} onResume={resume} /></Sheet>}
+      {kind === 'consultation' && <ConsultationDetail consultation={record} patientId={patient.id} currentUser={currentUser} onResume={resume} measures={measures} onOpenMeasure={onOpenMeasure} />}
       {kind === 'labo' && <Sheet><LabReport report={record} series={series} currentUser={currentUser} canEdit={canEdit} onEdit={onEditLab} /></Sheet>}
-      {kind === 'ordonnance' && <Prescription prescription={record} patient={patient} />}
+      {kind === 'ordonnance' && <PrescriptionView prescription={record} patient={patient} />}
       {kind === 'document' && <Document document={record} patient={patient} title={entry.title} />}
       <SameDay entries={sameDay} onOpen={onOpen} />
     </article>

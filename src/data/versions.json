@@ -1,5 +1,17 @@
 [
   {
+    "number": "0.22",
+    "date": "2026-12-26",
+    "title": "Consultations et documents plus agréables à lire",
+    "items": [
+      { "id": "0.22-1", "kind": "nouveau", "text": "Une consultation s'ouvre avec son diagnostic en haut, puis une carte pour l'anamnèse, l'examen et le traitement. Vos mots ne changent pas" },
+      { "id": "0.22-2", "kind": "nouveau", "text": "Chaque mesure de la visite montre celle d'avant et sa courbe. Touchez-la pour l'agrandir" },
+      { "id": "0.22-3", "kind": "mieux", "text": "Une attestation montre l'essentiel en grand, et dit si elle est encore à signer" },
+      { "id": "0.22-4", "kind": "mieux", "text": "Une ordonnance a une carte par médicament, avec matin, midi et soir quand la posologie est claire" },
+      { "id": "0.22-5", "kind": "mieux", "text": "Dans un labo, un trait situe chaque résultat par rapport aux normes du laboratoire" }
+    ]
+  },
+  {
     "number": "0.21",
     "date": "2026-12-26",
     "title": "Fiche patient redessinée et résultats de labo",

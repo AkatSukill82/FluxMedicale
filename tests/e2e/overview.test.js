@@ -70,6 +70,36 @@ test('un dossier presque vide dit ce qui manque et mène où l’ajouter', async
   assert.deepEqual([...problems, ...serverProblems()], []);
 });
 
+test('une fiche se lit mise en forme, sans changer ni traduire un mot du médecin', async (t) => {
+  const visit = withFullRecord.Consultation.find((c) => c.id === 'georges-visit-21');
+  const written = { patient_id: 'georges', cabinet_id: visit.cabinet_id, created_by: visit.medecin_email, created_date: visit.date_consultation };
+  const { open, problems, serverProblems } = await startApp(t, { changes: {
+    ...withFullRecord,
+    Consultation: [...withFullRecord.Consultation.filter((c) => c !== visit), { ...visit,
+      anamnese: 'Fièvre: oui. Toux: non. Douleur: aucune.', diagnostic: 'Grippe\nR80 Grippe (ICPC2)',
+      prescriptions: 'Médicaments prescrits :\n- Paracétamol 1 g, 1 matin, 1 soir\n\nSuivi : 1 semaine',
+    }],
+    Document: [...(withFullRecord.Document || []), { ...written, id: 'zona', type: 'CERTIFICATE', status: 'DRAFT', title: 'Attestation Zona',
+      content_html: '<h2>Attestation de vaccination</h2><p><strong>Patient :</strong> Georges Lemaire</p><p><strong>Vaccin :</strong> Zona</p><p><strong>Lot :</strong> non renseigné</p><p>Texte <em>libre</em>.</p><p><strong>Médecin :</strong> Dr Tom</p><img src=x onerror="document.title=1">' }],
+  } });
+  for (const [language, before, draft] of [['fr', 'Avant', 'Brouillon à relire et à signer'], ['nl', 'Vorige', 'Concept om na te lezen en te ondertekenen']]) {
+    const page = await open('tom', 'Patients?patient=georges', { language });
+    const sheet = page.getByRole('region', { name: language === 'fr' ? 'Fiche ouverte' : 'Geopende fiche' });
+    const list = page.getByRole('list').filter({ has: page.getByRole('button', { name: /Attestation Zona/ }) }).last();
+    await page.getByRole('button', { name: /Contrôle tension et diabète/ }).filter({ visible: true }).first().click();
+    for (const text of [/^Fièvre ?: oui$/, /^Toux ?: non$/, 'aucune', 'Grippe', 'R80', 'Paracétamol 1 g', 'Médicaments prescrits', 'Suivi', '1 semaine']) await sheet.getByText(text, { exact: true }).first().waitFor();
+    await list.getByRole('button', { name: /Attestation Zona/ }).click();
+    for (const text of ['Attestation de vaccination', 'Georges Lemaire', 'Vaccin', 'Zona', 'non renseigné', 'libre', 'Dr Tom', draft]) await sheet.getByText(text, { exact: true }).first().waitFor();
+    // Une mesure de la visite montre celle d'avant, et ouvre sa courbe.
+    await page.getByRole('button', { name: /Contrôle tension et diabète/ }).filter({ visible: true }).first().click();
+    await sheet.getByRole('button', { name: new RegExp(`86,5.*${before}`) }).click();
+    await sheet.getByRole('heading', { name: /86,5/ }).waitFor();
+    assert.notEqual(await page.title(), '1');
+    await page.context().close();
+  }
+  assert.deepEqual([...problems, ...serverProblems()], []);
+});
+
 test('écrire à droite en relisant le dossier : rien ne se perd en changeant d’onglet', async (t) => {
   const { open, server, problems, serverProblems } = await startApp(t, { changes: withFullRecord });
   const page = await open('tom', 'Patients?patient=georges');

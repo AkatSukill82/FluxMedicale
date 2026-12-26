@@ -10977,7 +10977,16 @@
   "La fiche patient est redessinée : une carte par sujet, une ligne du temps par année et une couleur par genre de fiche": "The patient record is redesigned: one card per subject, a timeline by year and one colour per type of entry",
   "Une rubrique vide tient sur une ligne, avec un « + » pour la compléter": "An empty section fits on one line, with a “+” to fill it in",
   "Quand un laboratoire envoie la suite d'une demande, le rapport est complété et redevient à lire": "When a laboratory sends the rest of a request, the report is completed and becomes unread again",
-  "Après la réception d'un résultat, la reprise de l'ancien logiciel ne saute plus ce patient": "After a result is received, the import from the previous software no longer skips that patient"
+  "Après la réception d'un résultat, la reprise de l'ancien logiciel ne saute plus ce patient": "After a result is received, the import from the previous software no longer skips that patient",
+  "Avant :": "Before:",
+  "Première mesure": "First measurement",
+  "Consultation, ordonnance, labo et document mis en forme : le diagnostic en tête, chaque mesure avec celle d'avant et sa courbe, une carte par médicament. Vos mots ne changent pas": "Consultation, prescription, lab and document laid out clearly: the diagnosis first, each measurement with the previous one and its curve, one card per medicine. Your words do not change",
+  "Consultations et documents plus agréables à lire": "Consultations and documents that are nicer to read",
+  "Une consultation s'ouvre avec son diagnostic en haut, puis une carte pour l'anamnèse, l'examen et le traitement. Vos mots ne changent pas": "A consultation opens with its diagnosis at the top, then one card each for the history, the examination and the treatment. Your words do not change",
+  "Chaque mesure de la visite montre celle d'avant et sa courbe. Touchez-la pour l'agrandir": "Each measurement from the visit shows the previous one and its curve. Touch it to enlarge it",
+  "Une attestation montre l'essentiel en grand, et dit si elle est encore à signer": "A certificate shows the essentials in large print, and says whether it still has to be signed",
+  "Une ordonnance a une carte par médicament, avec matin, midi et soir quand la posologie est claire": "A prescription has one card per medicine, with morning, midday and evening when the dosage is clear",
+  "Dans un labo, un trait situe chaque résultat par rapport aux normes du laboratoire": "In a lab report, a bar places each result against the laboratory's reference range"
  },
  "motifs": {
   "Arrivée : {0}.": "Arrival: {0}.",

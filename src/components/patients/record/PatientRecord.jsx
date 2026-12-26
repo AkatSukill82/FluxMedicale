@@ -165,6 +165,7 @@ export default function PatientRecord({
     return (
       <RecordDetail
         key={current.id} entry={opened} sameDay={entries.filter((e) => opened.day && e.day === opened.day && e.id !== opened.id)} onOpen={openEntry} patient={patient} series={labs.series} currentUser={currentUser} canEdit={canEdit} onResume={onResume}
+        measures={measures.rows} onOpenMeasure={(key) => choose({ type: 'measure', key })}
         onEditLab={() => choose({ type: 'form', report: opened.record })}
         steps={{ onNewer: at > 0 ? () => openEntry(shown[at - 1].id) : undefined, onOlder: at >= 0 && at < shown.length - 1 ? () => openEntry(shown[at + 1].id) : undefined }}
       />

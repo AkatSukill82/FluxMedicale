@@ -5,7 +5,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { cn } from '@/lib/utils';
 import { fileOf, openPatientFile } from '../documents/fileAddress';
 import LabCurve, { shortDate } from './LabCurve';
-import { describeRange, flagLabel, isAbnormal, seriesKey } from './labData';
+import { describeRange, flagLabel, isAbnormal, readNumber, seriesKey } from './labData';
 import { useLabActions } from './useLabActions';
 
 const openReport = (report) => openPatientFile(fileOf(report.pdf_url), {
@@ -23,6 +23,23 @@ const previousOf = (serie, report) => {
   const at = serie?.values.findIndex((value) => value.reportId === report.id) ?? -1;
   return at > 0 ? serie.values[at - 1] : null;
 };
+
+/** Le résultat face aux limites imprimées par le laboratoire. Sans limite chiffrée, aucun dessin. */
+function Position({ result }) {
+  const { reference_low: low, reference_high: high } = result;
+  const value = result.numeric_value ?? readNumber(result.value);
+  if (value == null) return null;
+  // La zone normale, en pour cent du trait, et la place du résultat. Une valeur très loin reste au bord.
+  const [start, end, place] = low != null && high > low ? [25, 75, 25 + ((value - low) / (high - low)) * 50]
+    : low == null && high > 0 ? [0, 66, (value / high) * 66] : high == null && low > 0 ? [33, 100, (value / low) * 33] : [];
+  if (place === undefined) return null;
+  return (
+    <span aria-hidden="true" className="relative mt-1.5 block h-2 w-28 rounded-full bg-secondary">
+      <span className="absolute inset-y-0 rounded-full bg-green-200" style={{ left: `${start}%`, width: `${end - start}%` }} />
+      <span className={cn('absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-card', isAbnormal(result) ? 'bg-red-600' : 'bg-green-700')} style={{ left: `${Math.min(96, Math.max(4, place))}%` }} />
+    </span>
+  );
+}
 
 /**
  * Un rapport de laboratoire : chaque analyse avec sa norme et la valeur d'avant. Toucher une analyse montre sa courbe.
@@ -71,7 +88,7 @@ export default function LabReport({ report, series, currentUser, canEdit, onEdit
                     {isAbnormal(result) && <span className="block text-sm font-medium text-red-700">{flagLabel(result.flag)}</span>}
                     {result.comment && <span translate="no" className="block whitespace-pre-wrap break-words text-sm text-muted-foreground">{result.comment}</span>}
                   </td>
-                  <td className="text-muted-foreground max-sm:hidden">{range || 'Non indiquée'}</td>
+                  <td className="text-muted-foreground max-sm:hidden">{range || 'Non indiquée'}<Position result={result} /></td>
                   <td className="text-muted-foreground">{before && <><span translate="no">{before.value}</span><span className="block text-sm">{shortDate(before.date)}</span></>}</td>
                 </tr>
                 {isOpen && <tr><td colSpan={4} className="pb-4 pt-1"><LabCurve series={serie} /></td></tr>}
