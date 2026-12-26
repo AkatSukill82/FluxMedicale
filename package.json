@@ -1,7 +1,7 @@
 {
   "name": "base44-app",
   "private": true,
-  "version": "0.19.1",
+  "version": "0.20.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -13,6 +13,7 @@
     "demo": "node tests/e2e/run.js --demo",
     "capture": "node scripts/capture.mjs",
     "traductions": "node scripts/traductions.mjs",
+    "medicaments": "node scripts/medicaments/generer.mjs",
     "release": "node scripts/version.mjs",
     "release:check": "node scripts/version.mjs --check",
     "retours": "node scripts/retours.mjs",

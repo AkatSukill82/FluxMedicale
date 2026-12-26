@@ -26,7 +26,7 @@ const PRECISIONS = {
   vaccinnet: 'Les vaccins sont suivis au cabinet, sans déclaration au registre régional.',
   ehealthConsent: 'Le consentement et les liens thérapeutiques ne sont pas lus sur la plateforme eHealth.',
   itsme: 'itsme ne sert ni à se connecter ni à signer dans FluxMed.',
-  sam: 'La recherche interroge la base officielle quand elle répond. Sinon, une petite liste interne prend le relais et l\'écran le signale.',
+  sam: 'La recherche se fait dans la liste officielle de l\'État, mise à jour chaque jour. Sa date est toujours affichée.',
   googleCalendar: 'Éteint par défaut. Une fois activé par le cabinet, seules la date et l\'heure partent, sans nom ni motif.',
 };
 

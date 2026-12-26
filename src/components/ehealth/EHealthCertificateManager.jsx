@@ -247,7 +247,7 @@ export default function EHealthCertificateManager() {
                     Connectez-vous au portail eHealth avec votre eID pour demander vos certificats :
                   </p>
                   <Button variant="outline" className="sm:ml-8" asChild>
-                    <a href="https://www.ehealth.fgov.be/ehealthplatform/fr/service-gestion-des-certificats" target="_blank" rel="noopener noreferrer">
+                    <a href="https://www.ehealth.fgov.be/ehealthplatform/fr/service-certificats-ehealth" target="_blank" rel="noopener noreferrer">
                       <ExternalLink className="w-4 h-4 mr-2" />
                       Gérer mes certificats eHealth
                     </a>
@@ -307,9 +307,9 @@ export default function EHealthCertificateManager() {
                   </a>
                 </Button>
                 <Button variant="outline" asChild>
-                  <a href="https://www.ehealth.fgov.be/ehealthplatform/fr/faq" target="_blank" rel="noopener noreferrer">
+                  <a href="https://www.ehealth.fgov.be/ehealthplatform/fr/support" target="_blank" rel="noopener noreferrer">
                     <HelpCircle className="w-4 h-4 mr-2" />
-                    FAQ eHealth
+                    Aide eHealth
                   </a>
                 </Button>
                 <Button variant="outline" asChild>

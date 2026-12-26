@@ -1,4 +1,5 @@
 import { getDrugName, normalizeText } from '../prescriptions/drugSafety.js';
+import { realCnk } from './inventedCnk.js';
 
 const isSame = (a, b) => (a.cnk && b.cnk && String(a.cnk) === String(b.cnk))
   || normalizeText(a.product_name) === normalizeText(b.product_name);
@@ -12,6 +13,7 @@ export function addDrug(list, drug) {
   const isOwn = isOwnPosology(drug);
   return [...list, {
     ...drug,
+    cnk: realCnk(drug.cnk),
     id: crypto.randomUUID(),
     dosage_prescribed: !isOwn && drug.strength ? `${drug.strength}${drug.unit || ''}` : '',
     frequency: (isOwn && drug.frequency) || '',

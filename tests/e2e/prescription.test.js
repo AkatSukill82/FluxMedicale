@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { test } from 'node:test';
+import { createSamBase } from '../../src/components/medications/samBase.js';
 import { eventually, startApp } from '../support/browser.js';
 
 test('un médicament hors liste se prescrit, et l’interaction s’affiche avec sa source', async (t) => {
@@ -41,7 +43,7 @@ test('un médicament auquel le patient est allergique est signalé', async (t) =
   const visit = page.getByRole('region', { name: 'Nouvelle consultation' });
   await visit.getByRole('button', { name: 'Ordonnance' }).click();
   await visit.getByLabel('Rechercher un médicament').fill('Asaflow');
-  await visit.getByRole('button', { name: 'Ajouter', exact: true }).click();
+  await visit.getByRole('button', { name: /^Ajouter Asaflow 80 mg/ }).first().click();
   await visit.getByRole('alert').filter({ hasText: '1 allergie' }).waitFor();
 });
 
@@ -80,4 +82,27 @@ test('un double clic ne valide pas une alerte de médicament sans la lire', asyn
   await question.getByRole('button', { name: 'Continuer sans lui' }).click();
   await warning.getByRole('button', { name: 'Prescrire quand même' }).click();
   await eventually(() => server.tables.Prescription.length === count + 1, 'ordonnance enregistrée après une vraie réponse');
+});
+
+test('la liste officielle : fiche ouverte sur place, équivalent moins cher repris avec la posologie', async (t) => {
+  const list = createSamBase(JSON.parse(fs.readFileSync(new URL('../../src/data/sam/medicaments.json', import.meta.url), 'utf8')));
+  const med = list.search('rosuvastatine', 100).results.find(({ cnk }) => list.cheaper(cnk));
+  const cheaper = list.cheaper(med.cnk);
+  const { open, problems, serverProblems } = await startApp(t);
+  const page = await open('tom', 'Patients?patient=marc');
+  await page.getByRole('button', { name: 'Médicaments', exact: true }).click();
+  const form = page.getByRole('region', { name: 'Nouvelle ordonnance' });
+  await form.getByLabel('Rechercher un médicament').fill(med.cnk);
+  await form.getByText(/^Liste officielle SAM du \d\d\/\d\d\/\d{4}/).waitFor();
+  await form.getByRole('button', { name: med.product_name, expanded: false }).click();
+  await form.getByRole('link', { name: 'Notice et RCP' }).waitFor();
+  assert.equal(await page.getByRole('dialog').count(), 0, 'aucune fenêtre par-dessus');
+  await form.getByRole('button', { name: `Ajouter ${med.product_name}` }).click();
+  await form.getByRole('button', { name: '1x/jour (matin)' }).click();
+  await form.getByText(/^Équivalent moins cher/).waitFor();
+  await form.getByRole('button', { name: 'Remplacer', exact: true }).click();
+  await form.getByText(cheaper.product_name, { exact: true }).first().waitFor();
+  assert.equal(await form.getByText(med.product_name, { exact: true }).count(), 0);
+  assert.equal(await form.getByRole('button', { name: '1x/jour (matin)' }).getAttribute('aria-pressed') ?? 'true', 'true');
+  assert.deepEqual([...problems, ...serverProblems()], []);
 });

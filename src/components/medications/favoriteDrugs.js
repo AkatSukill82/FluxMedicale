@@ -1,4 +1,5 @@
 import { formatCents } from '@/lib/money';
+import { realCnk } from './inventedCnk';
 
 const STORAGE_KEY = 'drug_favorites';
 
@@ -12,9 +13,8 @@ export function readFavorites() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
     if (!Array.isArray(saved)) return [];
-    // Les anciennes versions proposaient des CNK de démonstration (0000123…) : les retirer
     return saved.filter(d => d?.product_name)
-      .map(d => (/^0000\d{3}$/.test(d.cnk || '') ? { ...d, cnk: undefined, price: undefined } : d));
+      .map(d => (d.cnk && !realCnk(d.cnk) ? { ...d, cnk: undefined, price: undefined, reimbursed: undefined } : d));
   } catch {
     return [];
   }

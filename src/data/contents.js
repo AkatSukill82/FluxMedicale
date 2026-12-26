@@ -54,7 +54,7 @@ export const CONTENTS = [
     items: [
       { id: 'pdf', text: 'Ordonnance en PDF, à imprimer et à signer' },
       { id: 'interactions', text: 'Alertes : interactions (liste officielle française), allergies et doublons. Certains médicaments ne sont pas vérifiés' },
-      { id: 'sam', text: 'Recherche de médicaments dans SAM v2', service: 'sam' },
+      { id: 'sam', text: 'Liste officielle des médicaments (SAM) : prix, remboursement, ruptures, équivalent moins cher', service: 'sam' },
       { id: 'recipe', text: 'Envoi électronique Recip-e', service: 'recipE' },
       { id: 'chroniques', text: 'Traitement en cours à renouveler en un clic, avec la dernière posologie à relire' },
       { id: 'habituels', text: 'Médicaments que vous prescrivez le plus, avec votre dernière posologie. Pour un enfant, aucune dose n\'est proposée' },

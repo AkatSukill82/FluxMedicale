@@ -3,6 +3,7 @@ import QRCode from 'qrcode';
 import { tr } from '@/i18n/translate';
 import { isSimulated } from '@/lib/integrationStatus';
 import { fileUrlOf } from '@/lib/privateFiles';
+import { realCnk } from '../medications/inventedCnk';
 import { formatDate, formatDuration } from './drugSafety';
 import { getPatientFullName, getPatientNISS } from './prescriptionService';
 import { atTime } from '@/i18n/dateLocale';
@@ -167,7 +168,7 @@ export async function buildPrescriptionPdf({ prescription, patient, template, do
       med.duree_traitement && `Durée : ${formatDuration(med.duree_traitement)}`,
       med.quantite && `Quantité : ${med.quantite} conditionnement${med.quantite > 1 ? 's' : ''}`,
       med.instructions && `Instructions : ${med.instructions}`,
-      med.cnk && `CNK : ${med.cnk}`
+      realCnk(med.cnk) && `CNK : ${med.cnk}`
     ].filter(Boolean);
     details.forEach(line => write(line, margin + 12, contentWidth - 12, 5));
     y += 5;

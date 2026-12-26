@@ -53,20 +53,6 @@ test('Chapitre IV : impossible pour un patient qu’on ne peut pas lire', async 
   assert.equal(tables.ChapterIVRequest.length, 0);
 });
 
-test('base des médicaments injoignable : l’app le dit au lieu d’inventer', async (t) => {
-  setUp();
-  t.mock.method(globalThis, 'fetch', () => Promise.reject(new Error('panne')));
-  t.mock.method(console, 'error', () => {});
-  const sam = (action, fields) => call('samV2Search', { action, ...fields });
-  assert.equal((await sam('search')).data.total, 0);
-  const { data } = await sam('search', { query: 'dafalgan', limit: 1 });
-  assert.deepEqual([data.source, data.results.length], ['fallback', 1]);
-  assert.equal((await sam('details', { cnk: '123' })).status, 503);
-  assert.equal((await sam('details', { cnk: '../x' })).status, 400);
-  assert.equal((await sam('alternatives', { cnk: '123' })).data.status, 'unavailable');
-  assert.equal((await sam('interactions', { cnk_list: ['1', '2'] })).status, 503);
-});
-
 test('renouvellements : une alerte par échéance, à la bonne date belge', async (t) => {
   const clock = stopClock(t, '2026-12-23T10:00:00Z');
   stubNetwork(t, () => ({}));

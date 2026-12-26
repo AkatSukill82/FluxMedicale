@@ -11,9 +11,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { describeTreatment } from '../patients/treatment';
 import DosageScheduler from './DosageScheduler';
-import GenericAlternatives from './GenericAlternatives';
 import InteractionChecker from './InteractionChecker';
+import { realCnk } from './inventedCnk';
 import { addDrug, addDrugs } from './medicationList';
+import PackNotice from './PackNotice';
 import SAMv2Search from './SAMv2Search';
 import TemplateSelector from './TemplateSelector';
 import UsualDrugs from './UsualDrugs';
@@ -77,7 +78,7 @@ export default function MedicationEditor({ patient, medications, setMedications,
     const known = new Set(medications.map((m) => m.product_name));
     setMedications((prev) => [...prev, ...(data.medications || []).filter((m) => !known.has(m.drug_name)).map((m) => ({
       id: crypto.randomUUID(),
-      cnk: /^\d{7}$/.test(m.drug_id || '') ? m.drug_id : undefined,
+      cnk: /^\d{7}$/.test(m.drug_id || '') ? realCnk(m.drug_id) : undefined,
       product_name: m.drug_name,
       dosage_prescribed: m.dosage || '',
       frequency: m.frequency || '',
@@ -100,7 +101,7 @@ export default function MedicationEditor({ patient, medications, setMedications,
       {!showTemplates ? (
         <div className="space-y-2">
           <SAMv2Search
-            onSelect={onAdd} selectedMedications={medications} patient={patient}
+            onSelect={onAdd} selectedMedications={medications}
             whenEmpty={medications.length === 0 && <UsualDrugs patient={patient} onSelect={onAdd} />}
           />
           <Button variant="ghost" size="sm" onClick={() => setShowTemplates(true)}><BookOpen /> Prendre un de mes modèles</Button>
@@ -172,19 +173,19 @@ export default function MedicationEditor({ patient, medications, setMedications,
                     </Button>
                   </div>
                 </div>
+                <PackNotice
+                  medication={med}
+                  // Rien de l'ancien produit ne subsiste, sauf ce que le médecin a écrit.
+                  onReplace={(other) => setMedications((prev) => prev.map((m, i) => (i === index ? {
+                    ...other, id: med.id, dosage_prescribed: med.dosage_prescribed, frequency: med.frequency, duration: med.duration,
+                    instructions: med.instructions, quantity: med.quantity,
+                  } : m)))}
+                />
                 <DosageScheduler
                   medication={med}
                   onChange={({ frequency, duration, notes, quantity }) => onChange(index, { frequency, duration, instructions: notes, quantity })}
                 />
               </Card>
-              <GenericAlternatives
-                medication={med}
-                // Rien de l'ancien produit ne subsiste, sauf ce que le médecin a écrit.
-                onSelectAlternative={(alt) => setMedications((prev) => prev.map((m, i) => (i === index ? {
-                  ...alt, id: med.id, dosage_prescribed: med.dosage_prescribed, frequency: med.frequency, duration: med.duration,
-                  instructions: med.instructions, quantity: med.quantity,
-                } : m)))}
-              />
             </div>
           ))}
         </section>

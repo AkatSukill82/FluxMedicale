@@ -10,6 +10,7 @@
  * Une donnée qui a un code KMEHR va dans son champ. Le reste est écrit en clair, avec son
  * libellé : l'autre logiciel ne devine rien, et rien ne se perd en silence.
  */
+import { realCnk } from '../medications/inventedCnk.js';
 import { mergeAllergies } from '../prescriptions/drugSafety.js';
 import { plain, readNiss, SSIN_SYSTEM } from '../import/parse/values.js';
 
@@ -166,7 +167,7 @@ const history = (records) => (records.MedicalHistory || []).filter((r) => r.type
 
 const medicine = (id, m, life) => (n) => item(n, 'medication', {
   id,
-  contents: [/^\d{7}$/.test(digits(m.cnk)) && box('medicinalproduct', leaf('intendedcd', digits(m.cnk), { S: 'CD-DRUG-CNK', SV: '1.0' }), leaf('intendedname', m.name)) || text(m.name)],
+  contents: [/^\d{7}$/.test(realCnk(digits(m.cnk))) && box('medicinalproduct', leaf('intendedcd', digits(m.cnk), { S: 'CD-DRUG-CNK', SV: '1.0' }), leaf('intendedname', m.name)) || text(m.name)],
   note: m.notes, begin: m.startDate, end: m.endDate, life, posology: [m.dosage, m.frequency, m.duration && `pendant ${m.duration}`].filter(Boolean).join(', '),
 });
 

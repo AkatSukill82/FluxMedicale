@@ -15,7 +15,7 @@ import { toast } from 'sonner';
 import { ask } from '@/components/ask';
 import { plainError } from '@/lib/plainError';
 import NomenSearch from '../nomenclature/NomenSearch';
-import MedicationSearch from '../medications/MedicationSearch';
+import SAMv2Search from '../medications/SAMv2Search';
 import {
   createInvoiceLines,
   eurosToCents,
@@ -214,9 +214,8 @@ export default function RecurringInvoiceManager() {
       medications: [
         ...formData.medications,
         {
-          drug_id: drug.id,
+          drug_id: drug.cnk,
           drug_name: drug.product_name,
-          dosage: [drug.strength, drug.unit].filter(Boolean).join(' '),
           price: ''
         }
       ]
@@ -474,10 +473,9 @@ export default function RecurringInvoiceManager() {
                 <Pill className="w-4 h-4" />
                 Médicaments à facturer
               </Label>
-              <MedicationSearch 
-                onSelect={handleAddMedication} 
-                selectedMedications={formData.medications}
-                showPrice={true}
+              <SAMv2Search
+                onSelect={handleAddMedication}
+                selectedMedications={formData.medications.map((med) => ({ cnk: med.drug_id, product_name: med.drug_name }))}
               />
             </div>
 

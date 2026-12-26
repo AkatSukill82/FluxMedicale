@@ -92,6 +92,7 @@ La page « État des services » lit l'état publié par eHealth sur status.ehea
 ## Listes officielles à mettre à jour
 
 - `scripts/tarifs/` : tarifs INAMI, chaque mois de janvier
+- `scripts/medicaments/` : liste officielle des médicaments (SAM). GitHub la met à jour sur `main` chaque jour à 5h et à 10h (`.github/workflows/liste-sam.yml`) ; la fonction `samList` la donne à l'app sans publication
 - `scripts/interactions/` : interactions entre médicaments (thésaurus de l'ANSM)
 - `scripts/insurer-errors/` : codes de refus des mutuelles (liste de l'INAMI)
 

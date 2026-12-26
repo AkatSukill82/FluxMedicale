@@ -21,6 +21,7 @@ import {
   Clock, CheckCircle, Building2, FileText, AlertTriangle, ArrowRight
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { useSam } from '../medications/useSam';
 import ConditionsChecklist from './ConditionsChecklist';
 import IntegrationStatusBanner from '@/components/integrations/IntegrationStatusBanner';
 import { 
@@ -58,13 +59,11 @@ export default function ChapterIVRequestForm({
   const medicationName = givenName || typedName.trim();
   const medicationCnk = String(medication?.cnk || typedCnk.trim());
 
+  const { base } = useSam();
+  const officialParagraphs = base?.byCnk(medicationCnk)?.chapter_iv?.paragraphs || [];
+
   // Déterminer automatiquement le paragraphe
-  const detectedParagraph = useMemo(() => {
-    const given = medication?.chapter_iv?.paragraph;
-    // Un code inconnu du formulaire laisserait l'étape bloquée sans explication
-    if (given && PARAGRAPH_CONDITIONS[given]) return given;
-    return findParagraphForMedication(medicationName);
-  }, [medication, medicationName]);
+  const detectedParagraph = useMemo(() => findParagraphForMedication(medicationName), [medicationName]);
 
   const [formData, setFormData] = useState({
     requestType: 'first', // first ou renewal
@@ -357,6 +356,20 @@ export default function ChapterIVRequestForm({
             {/* Paragraphe */}
             <div className="space-y-2">
               <Label>Paragraphe Chapitre IV *</Label>
+              <Alert className="border-orange-300 bg-orange-50">
+                <AlertTriangle className="w-4 h-4 text-orange-700" />
+                <AlertDescription className="text-orange-900">
+                  <p>Les numéros et les conditions proposés ici ne viennent pas de la liste officielle. Vérifiez-les auprès de l&apos;INAMI avant toute demande.</p>
+                  {officialParagraphs.length > 0 && (
+                    <>
+                      <p className="mt-1 font-medium">Paragraphes officiels de ce médicament :</p>
+                      <ul className="mt-1 max-h-32 list-disc space-y-1 overflow-y-auto pl-5">
+                        {officialParagraphs.map(({ code, title }) => <li key={code} translate="no">§ {code}{title && ` : ${title}`}</li>)}
+                      </ul>
+                    </>
+                  )}
+                </AlertDescription>
+              </Alert>
               <Select
                 value={formData.paragraph}
                 onValueChange={(value) => setFormData(prev => ({ ...prev, paragraph: value, checkedConditions: {}, conditionValues: {} }))}

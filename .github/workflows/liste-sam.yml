@@ -1,0 +1,41 @@
+# Liste officielle des médicaments (SAM) : contrôle chaque jour à 5h et à 10h, heure belge.
+# Une version plus récente est essayée, puis envoyée sur main. L'app la lit là, sans publication (fonction samList).
+# Une liste coupée ou un essai raté n'envoie rien : GitHub prévient par e-mail et l'app garde la liste d'avant.
+name: Liste SAM
+
+on:
+  schedule:
+    - cron: '0 5,10 * * *'
+      timezone: 'Europe/Brussels'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: liste-sam
+
+jobs:
+  liste:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Chercher une version plus récente
+        run: node scripts/medicaments/generer.mjs
+      - name: Essayer la liste
+        run: node --test tests/unit/sam.test.js
+      - name: Envoyer sur main
+        run: |
+          git add src/data/sam/medicaments.json
+          if git diff --cached --quiet; then echo "Rien de nouveau."; exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Liste SAM du $(head -c 19 src/data/sam/medicaments.json | cut -d'"' -f4)"
+          git pull --rebase origin main
+          git push origin HEAD:main

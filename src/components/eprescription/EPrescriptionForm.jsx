@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -34,6 +34,8 @@ import {
 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { plainError } from "@/lib/plainError";
+import { SamDate } from "../medications/DrugFacts";
+import { useSam } from "../medications/useSam";
 import * as RecipEService from "./RecipEService";
 import RealTimeInteractionAlert from "../prescriptions/RealTimeInteractionAlert";
 import { getPatientFullName, getPatientNISS, NOT_SENT_MESSAGE } from "../prescriptions/prescriptionService";
@@ -115,10 +117,9 @@ function EPrescriptionFormDialog({ isOpen, onClose, prescription, user }) {
   const queryClient = useQueryClient();
   const [patientSearch, setPatientSearch] = useState("");
   const [drugSearch, setDrugSearch] = useState("");
-  const [searchResults, setSearchResults] = useState([]);
-  const [isSearching, setIsSearching] = useState(false);
-  // '' : résultats SAM ; 'fallback' : liste interne ; 'error' : recherche en échec
-  const [searchIssue, setSearchIssue] = useState("");
+  const { base: drugList, isError: listFailed } = useSam();
+  const isSearching = drugSearch.trim().length >= 2;
+  const searchResults = isSearching && drugList ? drugList.search(drugSearch, 15).results : [];
   const [recipEError, setRecipEError] = useState(null);
 
   const [formData, setFormData] = useState(() => ({
@@ -143,40 +144,6 @@ function EPrescriptionFormDialog({ isOpen, onClose, prescription, user }) {
     || (formData.patient_id ? { id: formData.patient_id } : null);
   const { safety, allergies, currentMeds, isError, isLoading, dataUnavailable } =
     usePrescriptionSafety(selectedPatient, formData.medicaments);
-
-  // Recherche différée dans le référentiel SAM ; une réponse périmée est ignorée
-  useEffect(() => {
-    const query = drugSearch.trim();
-    if (query.length < 2) {
-      setSearchResults([]);
-      setSearchIssue("");
-      setIsSearching(false);
-      return;
-    }
-    let isCurrent = true;
-    setIsSearching(true);
-    const timer = setTimeout(async () => {
-      let medications = [];
-      let issue = "";
-      try {
-        const result = await RecipEService.searchMedications(query, { limit: 15 });
-        medications = result.medications;
-        if (result.isFallback) issue = "fallback";
-        else if (medications.length === 0) issue = "empty";
-      } catch (error) {
-        console.error("Erreur recherche médicaments:", error);
-        issue = "error";
-      }
-      if (!isCurrent) return;
-      setSearchResults(medications);
-      setSearchIssue(issue);
-      setIsSearching(false);
-    }, 400);
-    return () => {
-      isCurrent = false;
-      clearTimeout(timer);
-    };
-  }, [drugSearch]);
 
   const saveMutation = useMutation({
     mutationFn: async (data) => {
@@ -258,11 +225,11 @@ function EPrescriptionFormDialog({ isOpen, onClose, prescription, user }) {
   const addMedicament = (drug = null) => {
     const newMed = drug
       ? {
-          nom: drug.name || drug.nom,
+          nom: drug.product_name,
           cnk: drug.cnk || "",
-          dci: drug.dci || "",
-          dosage: drug.dosage || "",
-          forme: drug.forme || "",
+          dci: drug.substance_name || "",
+          dosage: [drug.strength, drug.unit].filter(Boolean).join(" "),
+          forme: drug.form || "",
           posologie: "",
           quantite: 1,
           duree_jours: "",
@@ -287,7 +254,6 @@ function EPrescriptionFormDialog({ isOpen, onClose, prescription, user }) {
       medicaments: [...prev.medicaments, newMed],
     }));
     setDrugSearch("");
-    setSearchResults([]);
   };
 
   const updateMedicament = (index, field, value) => {
@@ -499,27 +465,20 @@ function EPrescriptionFormDialog({ isOpen, onClose, prescription, user }) {
                     onChange={(e) => setDrugSearch(e.target.value)}
                     className="pl-10"
                   />
-                  {isSearching && (
-                    <div className="absolute right-3 top-1/2 transform -translate-y-1/2">
-                      <Loader2 className="w-4 h-4 animate-spin text-blue-500" />
-                    </div>
-                  )}
                   {searchResults.length > 0 && (
                     <Card className="absolute z-10 w-full rounded-2xl border bg-popover shadow-lg mt-1 max-h-64 overflow-y-auto">
                       <CardContent className="p-2">
-                        {searchResults.map((drug, idx) => (
+                        {searchResults.map((drug) => (
                           <button
                             type="button"
-                            key={`${drug.cnk}-${idx}`}
+                            key={drug.cnk}
                             onClick={() => addMedicament(drug)}
                             className="block w-full text-left p-2 hover:bg-blue-50 rounded cursor-pointer border-b last:border-0"
                           >
                             <div className="flex justify-between items-start">
                               <div>
-                                <p className="font-medium text-gray-900">{drug.name}</p>
-                                <p className="text-xs text-gray-500">
-                                  {[drug.dci, drug.dosage, drug.forme].filter(Boolean).join(" • ")}
-                                </p>
+                                <p className="font-medium text-gray-900" translate="no">{drug.product_name}</p>
+                                <p className="text-xs text-gray-500" translate="no">{drug.substance_name}</p>
                               </div>
                               <span className="text-xs text-gray-400 font-mono">
                                 {drug.cnk}
@@ -532,12 +491,12 @@ function EPrescriptionFormDialog({ isOpen, onClose, prescription, user }) {
                   )}
                 </div>
 
-                {searchIssue && !isSearching && (
-                  <p role="status" className="mb-3 text-xs text-orange-800">
-                    {searchIssue === "error" && "La recherche a échoué. Réessayez ou ajoutez le médicament manuellement."}
-                    {searchIssue === "empty" && "Aucun médicament trouvé."}
-                    {searchIssue === "fallback" && "Référentiel SAM indisponible ou sans résultat : liste interne réduite, codes CNK à vérifier."}
-                  </p>
+                {isSearching && (
+                  <div className="mb-3 space-y-1">
+                    {listFailed && <p role="status" className="text-sm text-orange-800">La liste des médicaments n&apos;a pas pu être chargée. Ajoutez le médicament manuellement.</p>}
+                    {drugList && searchResults.length === 0 && <p role="status" className="text-sm">Aucun médicament trouvé.</p>}
+                    <SamDate base={drugList} />
+                  </div>
                 )}
 
                 <Button

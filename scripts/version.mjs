@@ -40,7 +40,7 @@ export function addVersion(versions, { title, lines, isSmall = false, date }) {
 
 /** `changed` : fichiers modifiés depuis `before`, la liste des versions déjà envoyées. */
 export const isVersionMissing = (changed, before, now) =>
-  changed.some((file) => APP.test(file) && file !== VERSIONS) && before[0]?.number === now[0].number;
+  changed.some((file) => APP.test(file) && file !== VERSIONS && !file.startsWith('src/data/sam/')) && before[0]?.number === now[0].number;
 
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
 

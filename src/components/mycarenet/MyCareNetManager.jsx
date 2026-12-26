@@ -587,13 +587,13 @@ export default function MyCareNetManager() {
                   </a>
                 </Button>
                 <Button variant="outline" asChild>
-                  <a href="https://www.ehealth.fgov.be/ehealthplatform/fr/service-mycarenet" target="_blank" rel="noopener noreferrer">
+                  <a href="https://www.ehealth.fgov.be/ehealthplatform/fr/support" target="_blank" rel="noopener noreferrer">
                     <ExternalLink className="w-4 h-4 mr-2" />
-                    Documentation eHealth
+                    Aide eHealth
                   </a>
                 </Button>
                 <Button variant="outline" asChild>
-                  <a href="https://www.inami.fgov.be/fr/professionnels/autres/Pages/mycarenet.aspx" target="_blank" rel="noopener noreferrer">
+                  <a href="https://www.inami.fgov.be/fr/professionnels/info-pour-tous/mycarenet-une-plate-forme-centrale-de-services-sur-le-web" target="_blank" rel="noopener noreferrer">
                     <ExternalLink className="w-4 h-4 mr-2" />
                     INAMI - MyCareNet
                   </a>

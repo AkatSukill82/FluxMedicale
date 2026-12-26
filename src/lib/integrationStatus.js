@@ -127,10 +127,9 @@ export const INTEGRATIONS = {
   },
   sam: {
     label: 'SAM — référentiel des médicaments',
-    status: STATUS.PARTIAL,
-    impact: "En cas d'indisponibilité, un jeu de données interne prend le relais. "
-      + "Ses codes CNK ne sont pas opposables et l'écran le signale.",
-    remaining: 'Confirmer le point de terminaison SAM v2 et retirer le repli.',
+    status: STATUS.LIVE,
+    impact: "La liste officielle est livrée avec l'app et cherchée chaque jour à 5h et à 10h. Sa date est toujours affichée.",
+    remaining: "Conditions du Chapitre IV et prescription par substance d'après SAM.",
   },
   googleCalendar: {
     label: 'Google Calendar',

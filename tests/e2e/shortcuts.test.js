@@ -171,14 +171,14 @@ test('Entrée n’accepte jamais une alerte, même au clavier', async (t) => {
   await page.getByRole('button', { name: 'Médicaments', exact: true }).click();
   const form = page.getByRole('region', { name: 'Nouvelle ordonnance' });
   await form.getByLabel('Rechercher un médicament').fill('Isoptine 80 mg');
-  await form.getByRole('button', { name: 'Ajouter « Isoptine 80 mg » tel quel' }).waitFor();
+  await form.getByRole('button', { name: /^Ajouter Isoptine 80 mg compr/ }).waitFor();
   await page.keyboard.press('Enter');
   await form.getByRole('button', { name: '1x/jour (matin)' }).click();
   await form.getByRole('button', { name: '1 mois' }).click();
   const before = server.tables.Prescription.length;
   await page.keyboard.press('Control+Enter');
   const question = page.getByRole('alertdialog');
-  await question.getByText(/Isoptine 80 mg \+ Bisoprolol 2,5 mg/).waitFor();
+  await question.getByText(/Isoptine 80 mg .*\+ Bisoprolol 2,5 mg/).waitFor();
   await page.keyboard.press('Enter');
   await question.waitFor({ state: 'detached' });
   assert.equal(server.tables.Prescription.length, before);

@@ -45,7 +45,7 @@ export default function Medicaments() {
           Base de données médicaments
         </h1>
         <p className="text-slate-600 mt-1">
-          Recherche SAM v2, interactions médicamenteuses, informations détaillées
+          Liste officielle SAM, interactions et prix
         </p>
       </div>
 
@@ -126,8 +126,8 @@ export default function Medicaments() {
                     <li>• Code CNK et DCI</li>
                     <li>• Composition et forme galénique</li>
                     <li>• Prix et remboursement</li>
-                    <li>• Conditions de délivrance</li>
-                    <li>• Notice patient (RCP)</li>
+                    <li>• Ruptures et Chapitre IV</li>
+                    <li>• Lien vers la notice et le RCP</li>
                   </ul>
                 </div>
               </CardContent>
@@ -175,7 +175,7 @@ export default function Medicaments() {
               </CardHeader>
               <CardContent className="text-sm">
                 <p className="mb-3">
-                  Recherchez les alternatives génériques moins coûteuses pour vos patients.
+                  Sous un médicament prescrit, FluxMed propose la boîte équivalente la moins chère pour le patient.
                 </p>
                 <p className="text-slate-600">
                   Les génériques ont la même composition et efficacité que les médicaments 

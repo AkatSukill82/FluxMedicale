@@ -17,7 +17,6 @@
  * FAIL-SECURE : en cas d'erreur, la prescription est rejetée (pas acceptée par défaut)
  */
 
-import { base44 } from '@/api/base44Client';
 import { isSimulated } from '@/lib/integrationStatus';
 
 // Une seule source de vérité pour l'état du connecteur : src/lib/integrationStatus.js
@@ -154,27 +153,6 @@ export async function cancelPrescription(rid, reason = "Annulation médecin") {
   }
 
   return NOT_CONNECTED;
-}
-
-/**
- * Recherche de médicaments dans le référentiel SAM (fonction backend samV2Search).
- * `isFallback` : liste interne réduite, codes CNK non garantis.
- */
-export async function searchMedications(query, options = {}) {
-  const { data } = await base44.functions.invoke('samV2Search', {
-    action: 'search', query, limit: options.limit || 20
-  });
-  if (!Array.isArray(data?.results)) throw new Error(data?.error || 'Réponse invalide');
-  return {
-    isFallback: data.source === 'fallback',
-    medications: data.results.map(med => ({
-      name: med.product_name,
-      cnk: med.cnk ? String(med.cnk) : '',
-      dci: med.substance_name || '',
-      dosage: [med.strength, med.unit].filter(Boolean).join(' '),
-      forme: med.form || ''
-    }))
-  };
 }
 
 /**

@@ -1,5 +1,19 @@
 [
   {
+    "number": "0.20",
+    "date": "2026-12-26",
+    "title": "La vraie liste des médicaments",
+    "items": [
+      { "id": "0.20-1", "kind": "nouveau", "text": "La recherche de médicaments utilise la liste officielle belge (SAM) : 10 295 boîtes, avec prix, part du patient, remboursement, ruptures et Chapitre IV" },
+      { "id": "0.20-2", "kind": "nouveau", "text": "Une nouvelle liste est cherchée chaque jour à 5h et à 10h. Sa date est toujours affichée" },
+      { "id": "0.20-3", "kind": "nouveau", "text": "Sous un médicament prescrit, l'app signale une rupture et propose la boîte équivalente la moins chère pour le patient" },
+      { "id": "0.20-4", "kind": "mieux", "text": "Touchez un médicament pour ouvrir sa fiche sur place, avec un lien vers le CBIP, la notice et le RCP" },
+      { "id": "0.20-5", "kind": "corrige", "text": "Les anciens codes CNK étaient inventés. Ils ne s'impriment plus sur les ordonnances" },
+      { "id": "0.20-6", "kind": "corrige", "text": "Le formulaire Chapitre IV prévient que ses numéros ne sont pas officiels, et montre les vrais paragraphes du médicament" },
+      { "id": "0.20-7", "kind": "corrige", "text": "Les liens d'aide vers eHealth, MyCareNet, l'INAMI et l'AFMPS fonctionnent à nouveau" }
+    ]
+  },
+  {
     "number": "0.19.1",
     "date": "2026-12-26",
     "title": "Les pages remplissent l'écran",
