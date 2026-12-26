@@ -12,6 +12,7 @@ export function useLabActions(patientId) {
     mutationFn: ({ id, data }) => base44.entities.LabResult.update(id, data),
     onSuccess: (_, { message }) => {
       queryClient.invalidateQueries({ queryKey: ['labResults', patientId] });
+      queryClient.invalidateQueries({ queryKey: ['receivedLabs'] });
       toast.success(message);
     },
     onError: (error) => toast.error("Le changement n'a pas été enregistré", { description: plainError(error) }),
@@ -20,7 +21,8 @@ export function useLabActions(patientId) {
     isPending: update.isPending,
     markRead: (report, currentUser) => update.mutate({
       id: report.id, message: 'Rapport marqué comme lu',
-      data: { status: 'validated', read_by: currentUser.email, read_at: new Date().toISOString() },
+      // Lu, mais le laboratoire doit encore envoyer la suite
+      data: { status: report.status === 'partial' ? 'partial' : 'validated', read_by: currentUser.email, read_at: new Date().toISOString() },
     }),
     remove: async (report) => {
       if (await ask({

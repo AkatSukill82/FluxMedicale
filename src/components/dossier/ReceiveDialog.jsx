@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, CircleCheck, FileDown, Loader2, Search } from 'lucide-react';
+import { AlertTriangle, CircleCheck, FileDown, Loader2 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { getPatientDisplayName } from '@/components/agenda/agendaUtils';
 import { Button } from '@/components/ui/button';
@@ -16,7 +16,8 @@ import { loadPatients } from '../import/importJob';
 import { runImport } from '../import/importRun';
 import { Notice, plural } from '../import/importUi';
 import { summarize } from '../import/matching';
-import { matchesPatient } from '../patients/patientMatch';
+import LabReport from '../lab/LabReport';
+import Destination, { frenchDay, personText } from './Destination';
 import PdfLines from './PdfLines';
 import { compareIdentity, findRecords, ImportError, joinPeople, readLines, readReceived } from './receive';
 
@@ -25,10 +26,8 @@ const CONTENTS = [
   ['vaccinations', 'vaccin', 'vaccins'], ['consultations', 'consultation', 'consultations'], ['labs', 'résultat de laboratoire', 'résultats de laboratoire'], ['vitals', 'relevé de mesures', 'relevés de mesures'], ['documents', 'document', 'documents'],
 ];
 const UNKNOWN_LAB = 'Laboratoire non précisé';
+const SHOWN_LABS = 3;
 const today = () => new Date().toLocaleDateString('sv-SE');
-const frenchDay = (value) => value?.slice(0, 10).split('-').reverse().join('/') || '';
-const personText = ({ identity }) => [[...identity.given, identity.family].filter(Boolean).join(' '), identity.birthDate && `né(e) le ${frenchDay(identity.birthDate)}`].filter(Boolean).join(', ');
-const recordText = (record) => [getPatientDisplayName(record) || 'Patient sans nom', record.birthDate && `né(e) le ${frenchDay(record.birthDate)}`].filter(Boolean).join(', ');
 
 function Choose({ problems, onFiles }) {
   const [isOver, setIsOver] = useState(false);
@@ -44,38 +43,9 @@ function Choose({ problems, onFiles }) {
       >
         <input ref={input} type="file" multiple className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(event) => { take(event.target.files); event.target.value = ''; }} />
         <Button size="lg" onClick={() => input.current?.click()}><FileDown /> Choisir le fichier</Button>
-        <p className="max-w-md text-muted-foreground">SMF, PMF, SumEHR, FHIR, résultat de laboratoire en XML, ou PDF. Vous relisez tout avant d&apos;enregistrer.</p>
+        <p className="max-w-md text-muted-foreground">SMF, PMF, SumEHR, FHIR, PDF, ou résultat de laboratoire (HealthOne, Medidoc, KMEHR). Vous relisez tout avant d&apos;enregistrer.</p>
       </div>
     </div>
-  );
-}
-
-/** Le dossier où ranger ce qui est reçu. */
-function Destination({ patient, records, choice, onChoose }) {
-  const [text, setText] = useState('');
-  const canCreate = Boolean(patient.identity.family && patient.identity.birthDate);
-  const found = text.trim().length > 1 ? records.filter((record) => matchesPatient(record, text)).slice(0, 5) : [];
-  const chosen = choice?.record;
-  return (
-    <section className="space-y-3 rounded-3xl bg-secondary px-5 py-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="min-w-0 break-words">
-          <span className="block text-sm text-muted-foreground">{chosen ? 'Sera ajouté au dossier de' : choice?.isNew ? 'Un nouveau dossier sera créé pour' : 'Aucun dossier trouvé pour'}</span>
-          <span className="text-lg font-semibold">{chosen ? recordText(chosen) : personText(patient) || 'ce fichier'}</span>
-        </p>
-        {!choice && canCreate && <Button variant="outline" onClick={() => onChoose({ isNew: true })}>Créer le dossier</Button>}
-        {choice && !choice.isFixed && <Button variant="ghost" onClick={() => onChoose(null)}>Changer</Button>}
-      </div>
-      {!choice && (
-        <div className="space-y-2">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
-            <Input type="search" value={text} onChange={(event) => setText(event.target.value)} placeholder="Chercher son dossier" aria-label="Chercher le dossier du patient" className="h-11 rounded-full bg-background pl-12" />
-          </div>
-          {found.length > 0 && <ul className="space-y-1">{found.map((record) => <li key={record.id}><Button variant="ghost" className="h-auto min-h-11 w-full justify-start whitespace-normal text-left" onClick={() => onChoose({ record })}>{recordText(record)}</Button></li>)}</ul>}
-        </div>
-      )}
-    </section>
   );
 }
 
@@ -95,6 +65,7 @@ export default function ReceiveDialog({ patient: opened, load, origin = { source
   const [isSure, setIsSure] = useState(false);
   const [labName, setLabName] = useState('');
   const controller = useRef(null);
+  const started = useRef(null); // dossier déjà créé par un essai interrompu
   const set = (changes) => setState((current) => ({ ...current, ...changes }));
 
   const read = useCallback(async (getFiles) => {
@@ -156,12 +127,14 @@ export default function ReceiveDialog({ patient: opened, load, origin = { source
       const user = await base44.auth.me();
       const name = labName.trim() || (needsLab && sender) || '';
       const ready = { ...patient, labs: patient.labs.map((lab) => (lab.laboratory_name === UNKNOWN_LAB && name ? { ...lab, laboratory_name: name } : lab)) };
-      const decision = choice.record ? { action: 'complete', matchId: choice.record.id } : { action: 'create', birthDate: ready.identity.birthDate };
+      const matchId = choice.record?.id || started.current;
+      const decision = matchId ? { action: 'complete', matchId } : { action: 'create', birthDate: ready.identity.birthDate };
       const outcome = await runImport({
         patients: [ready], origin, plan: new Map([[ready.ref, decision]]), user, sessionId: origin.source_message_id || origin.source,
         api: { entities: base44.entities, upload: uploadPrivateFile, audit: recordAuditBatch },
       });
       const patientId = outcome.started[ready.ref];
+      if (choice.isNew) started.current = patientId || null;
       if (!patientId || outcome.failed.some(({ partial }) => !partial)) throw new Error(outcome.failed[0]?.message || outcome.fatal || '');
       queryClient.invalidateQueries();
       set({ step: 'done', result: { ...outcome, patientId } });
@@ -227,9 +200,15 @@ export default function ReceiveDialog({ patient: opened, load, origin = { source
               <section className="rounded-3xl bg-secondary px-5 py-4">
                 <h3 className="mb-1 font-semibold">Dans ce fichier</h3>
                 <ul className="grid gap-x-6 sm:grid-cols-2">{CONTENTS.filter(([name]) => summary.counts[name]).map(([name, one, many]) => <li key={name} className="tabular py-0.5">{plural(summary.counts[name], one, many)}</li>)}</ul>
-                {patient.labs.length > 0 && <p className="mt-2 break-words text-sm text-muted-foreground">{[...new Set(patient.labs.map((lab) => [lab.laboratory_name, lab.laboratory_code && `INAMI ${lab.laboratory_code}`].filter(Boolean).join(', ')))].join(' ; ')}</p>}
+                {patient.labs.length > SHOWN_LABS && <p className="mt-2 break-words text-sm text-muted-foreground">{[...new Set(patient.labs.map((lab) => [lab.laboratory_name, lab.laboratory_code && `INAMI ${lab.laboratory_code}`].filter(Boolean).join(', ')))].join(' ; ')}</p>}
               </section>
             )}
+            {isStructured && patient.labs.length <= SHOWN_LABS && patient.labs.map((lab) => (
+              <section key={lab.ref} className="rounded-3xl bg-secondary px-5 py-4">
+                <h3 className="mb-1 break-words font-semibold"><span translate="no">{lab.laboratory_name}</span>, {frenchDay(lab.sample_date)}</h3>
+                <LabReport report={lab} series={[]} />
+              </section>
+            ))}
             {patient.warnings.length > 0 && (
               <Notice icon={AlertTriangle}><p className="font-medium">À vérifier avec le patient</p><ul className="space-y-1">{patient.warnings.slice(0, 12).map((warning) => <li key={warning}>{warning}</li>)}</ul></Notice>
             )}

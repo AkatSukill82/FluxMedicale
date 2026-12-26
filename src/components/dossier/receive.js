@@ -1,5 +1,5 @@
 /**
- * Lit ce qu'un médecin reçoit pour un patient : SMF, PMF, SumEHR, FHIR, résultat de laboratoire ou PDF.
+ * Lit ce qu'un médecin reçoit pour un patient : SMF, PMF, SumEHR, FHIR, résultat de laboratoire (HealthOne, Medidoc) ou PDF.
  * Tout est lu dans le navigateur ; rien n'est enregistré avant qu'il ait relu.
  */
 import { indexPatients, nissOf, officialName } from '../import/matching.js';
@@ -55,7 +55,7 @@ export async function readReceived(files, { signal, onProgress } = {}) {
       report.problems.push({ file: file.name, message: error.message });
     }
   }
-  return { people, problems: report.problems.filter((problem) => !problem.minor) };
+  return { people, problems: report.problems.filter((problem) => !problem.minor), hasIgnored: report.ignored.length > 0 };
 }
 
 /** Fiches tirées d'un PDF, d'après le rangement actuel de ses lignes. */

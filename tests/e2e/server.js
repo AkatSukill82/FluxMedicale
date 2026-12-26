@@ -228,9 +228,14 @@ export async function startServer({ dist, data, port = 0, enforceRules = true, l
 // `node tests/e2e/server.js [port]` : essayer l'application à la main, sans toucher au vrai Base44.
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   const { env } = process;
-  const data = env.DATA ? (await import(pathToFileURL(env.DATA).href)).default : (await import('./fullRecord.js')).withFullRecord;
+  const { fullFiles, withFullRecord } = await import('./fullRecord.js');
+  const data = env.DATA ? (await import(pathToFileURL(env.DATA).href)).default : withFullRecord;
   const output = env.LOG && fs.createWriteStream(env.LOG);
-  globalThis.fetch = onlyOfficialSite(officialSite(!!env.OUTAGE));
+  const official = onlyOfficialSite(officialSite(!!env.OUTAGE));
+  globalThis.fetch = async (url) => {
+    const file = fullFiles[decodeURIComponent(String(url).split('https://stockage.test/')[1] || '')];
+    return file ? new Response(file) : official(url);
+  };
   const { url } = await startServer({
     dist: env.DIST || 'dist', data, port: Number(process.argv[2]) || 5290, enforceRules: env.RLS !== '0',
     log: output ? (line) => output.write(`${line}\n`) : undefined,

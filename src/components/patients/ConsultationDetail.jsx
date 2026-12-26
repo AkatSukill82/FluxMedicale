@@ -5,6 +5,7 @@ import { FileText, Paperclip, Pencil } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import { createPageUrl } from '@/utils';
 import { isSpecialist } from '../../data/specialites';
 import { reportPage } from '../letters/reportLink';
@@ -12,15 +13,15 @@ import { openPatientFile, fileOf } from '../documents/fileAddress';
 import { vitalLines } from '../measures/vitalLines';
 import { toDate } from '../prescriptions/drugSafety';
 import { tr } from '@/i18n/translate';
-import { COLON } from '@/i18n/language';
 
-function Field({ title, children }) {
+/** Le titre à gauche du texte quand la place le permet, sinon au-dessus. */
+function Field({ title, isStrong, children }) {
   if (!children) return null;
   return (
-    <section>
-      <h4 className="text-sm font-semibold text-muted-foreground">{title}</h4>
+    <section className="grid gap-x-6 gap-y-0.5 py-3 first:pt-0 last:pb-0 [@container(min-width:40rem)]:grid-cols-[10rem_minmax(0,1fr)]">
+      <h4 className="text-sm font-semibold leading-6 text-muted-foreground">{title}</h4>
       {/* Ce que le médecin a écrit ne se traduit pas. */}
-      <div translate="no" className="whitespace-pre-wrap break-words">{children}</div>
+      <div translate="no" className={cn('max-w-[75ch] whitespace-pre-wrap break-words', isStrong && 'font-semibold')}>{children}</div>
     </section>
   );
 }
@@ -50,34 +51,38 @@ export default function ConsultationDetail({ consultation, patientId, currentUse
   const isEmpty = !consultation.anamnese && !consultation.examen_clinique && !consultation.diagnostic && !consultation.prescriptions && files.length === 0;
 
   return (
-    <div className="space-y-3">
-      <Field title="Anamnèse">{consultation.anamnese}</Field>
-      {isError && <p className="text-orange-900">Les constantes n&apos;ont pas pu être lues.</p>}
-      {vitals.map((vital) => (
-        <Field key={vital.id} title="Constantes">
-          <span className="flex flex-wrap gap-x-4">
-            {vitalLines(vital).map(([label, value]) => <span key={label}>{`${tr(label)}${COLON}${value}`}</span>)}
-          </span>
-        </Field>
-      ))}
-      <Field title="Examen clinique">{consultation.examen_clinique}</Field>
-      <Field title="Diagnostic">{consultation.diagnostic}</Field>
-      <Field title="Traitement et suivi">{consultation.prescriptions}</Field>
-      {files.length > 0 && (
-        <Field title="Fichiers joints">
-          <span className="flex flex-wrap gap-2 pt-1">
-            {files.map((address, index) => (
-              <Button
-                key={address}
-                variant="outline"
-                onClick={() => openPatientFile(fileOf(address), { patientId, resourceType: 'Consultation', resourceId: consultation.id })}
-              >
-                <Paperclip /> Fichier {index + 1}
-              </Button>
-            ))}
-          </span>
-        </Field>
-      )}
+    <div className="space-y-4 [container-type:inline-size]">
+      <div className="divide-y empty:hidden">
+        <Field title="Anamnèse">{consultation.anamnese}</Field>
+        {isError && <p className="text-orange-900">Les constantes n&apos;ont pas pu être lues.</p>}
+        {vitals.map((vital) => (
+          <Field key={vital.id} title="Constantes">
+            <span className="flex flex-wrap gap-2 whitespace-normal pt-0.5">
+              {vitalLines(vital).map(([label, value]) => (
+                <span key={label} className="rounded-md bg-secondary px-3 py-1.5"><span className="block text-xs text-muted-foreground">{tr(label)}</span> <span className="tabular font-semibold">{value}</span></span>
+              ))}
+            </span>
+          </Field>
+        ))}
+        <Field title="Examen clinique">{consultation.examen_clinique}</Field>
+        <Field title="Diagnostic" isStrong>{consultation.diagnostic}</Field>
+        <Field title="Traitement et suivi">{consultation.prescriptions}</Field>
+        {files.length > 0 && (
+          <Field title="Fichiers joints">
+            <span className="flex flex-wrap gap-2 pt-1">
+              {files.map((address, index) => (
+                <Button
+                  key={address}
+                  variant="outline"
+                  onClick={() => openPatientFile(fileOf(address), { patientId, resourceType: 'Consultation', resourceId: consultation.id })}
+                >
+                  <Paperclip /> Fichier {index + 1}
+                </Button>
+              ))}
+            </span>
+          </Field>
+        )}
+      </div>
       {isEmpty && isSuccess && vitals.length === 0 && <p className="text-muted-foreground">Rien d&apos;autre n&apos;a été noté.</p>}
       {(canReport || canContinue) && (
         <div className="flex flex-wrap gap-2">

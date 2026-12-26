@@ -4,7 +4,7 @@ import { plainError } from '@/lib/plainError';
 import { ImportError } from '@/components/import/parse/xml';
 
 /** Pièces que FluxMed sait lire. L'extension ment parfois : le type annoncé compte aussi. */
-export const isReadable = (attachment) => /\.(xml|json|pdf|zip|smf|pmf)$/i.test(attachment.filename || '') || /xml|json|pdf|zip/i.test(attachment.content_type || '');
+export const isReadable = (attachment) => /\.(xml|json|pdf|zip|smf|pmf|txt|lab|hl1|ho1|dat|rep|res)$/i.test(attachment.filename || '') || /xml|json|pdf|zip|text\/plain/i.test(attachment.content_type || '');
 
 /** Contenu des pièces lisibles d'un message, pour les ranger dans un dossier. */
 export async function loadAttachments(message) {

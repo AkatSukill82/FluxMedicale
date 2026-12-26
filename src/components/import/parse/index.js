@@ -1,13 +1,14 @@
 /**
  * Lecture d'un export d'un autre logiciel médical, entièrement dans le navigateur.
  *
- * Formats : KMEHR (SMF, PMF, SumEHR), FHIR, liste CSV, et archives ZIP qui en contiennent.
+ * Formats : KMEHR (SMF, PMF, SumEHR), FHIR, liste CSV, résultats de laboratoire en texte, et archives ZIP qui en contiennent.
  * Les patients sortent un par un ; ce qui ne peut pas être lu est compté ou expliqué.
  */
 import { plainError } from '../../../lib/plainError.js';
 import { checkColumns, createCsvReader, detectDelimiter, readColumns, readRow } from './csv.js';
 import { isFhirXml, readFhir } from './fhirFiles.js';
 import { readFolder, readHeader } from './kmehr.js';
+import { labKind, labTextReader } from './labText.js';
 import { openSources } from './source.js';
 import { inspect, textChunks } from './text.js';
 import { addIgnored, hash, plain } from './values.js';
@@ -25,6 +26,7 @@ function kindOf(start) {
   if (text.startsWith('<')) return isFhirXml(text) ? 'fhir' : 'xml';
   if (/^(\{|\[\s*[{\]])/.test(text)) return 'fhir';
   if (text.startsWith('PK')) return 'zip';
+  if (labKind(text)) return 'labo';
   if (!text || /[\u0000-\u0008]/.test(text) || text.startsWith('%PDF')) return 'unknown'; // eslint-disable-line no-control-regex
   return detectDelimiter(text) ? 'csv' : 'unknown';
 }
@@ -170,7 +172,7 @@ export async function* readPatients(sources, report, { signal, onProgress, limit
       }
       if (warning) report.problems.push({ file: source.name, message: warning, minor: true });
       if (kind === 'fhir') { fhir.push(source); continue; }
-      reader = kind === 'xml' ? kmehrReader(source, report, today) : csvReader(source, report, start);
+      reader = kind === 'xml' ? kmehrReader(source, report, today) : kind === 'labo' ? labTextReader(labKind(start), today) : csvReader(source, report, start);
 
       chunks = textChunks(source, encoding, { signal, onBytes });
       for (;;) {

@@ -24,6 +24,8 @@ import { toast } from 'sonner';
 import { lazyPage } from '@/lib/lazyPage';
 import MessageViewer from '../components/inbox/MessageViewer';
 import { isReadable, loadAttachments } from '../components/inbox/attachments';
+import LabInbox from '../components/inbox/LabInbox';
+import { useLabFiling, useUnreadLabs } from '../components/inbox/useLabFiling';
 import PatientAssignment from '../components/inbox/PatientAssignment';
 import { recordAudit } from '@/lib/auditLog';
 import { handleError } from '@/components/utils/ErrorHandler';
@@ -59,6 +61,7 @@ export default function InboxPage() {
   const selectedMessage = messages.find(m => m.id === selectedId) || null;
   const [showAssignment, setShowAssignment] = useState(false);
   const [received, setReceived] = useState(null); // message dont les pièces vont dans un dossier
+  const [reviewed, setReviewed] = useState(null); // fichier de laboratoire à relire avant de le ranger
   const [filters, setFilters] = useState({
     status: 'all',
     type: 'all',
@@ -95,7 +98,10 @@ export default function InboxPage() {
 
   const handleRefresh = async () => {
     setIsRefreshing(true);
-    if (await loadData()) toast.success('Liste des messages actualisée');
+    if (await loadData()) {
+      filing.retry();
+      toast.success('Liste des messages actualisée');
+    }
     setIsRefreshing(false);
   };
 
@@ -173,6 +179,40 @@ export default function InboxPage() {
     }
   };
 
+  const canFile = canSeeMedical && canEdit;
+  const filing = useLabFiling({
+    messages,
+    user: currentUser,
+    isActive: canFile,
+    onFiled: async (message, patientIds) => {
+      // Un message qui porte plusieurs patients n'est assigné à aucun en particulier
+      const changements = {
+        ...(patientIds.length === 1 && { assigned_to_patient_id: patientIds[0] }),
+        status: 'ASSIGNED', assigned_by: currentUser.email, assigned_at: new Date().toISOString()
+      };
+      try {
+        await base44.entities.EHealthBoxMessage.update(message.id, changements);
+        remplacerMessage(message.id, changements);
+      } catch (error) {
+        handleError(error, "Les résultats sont dans les dossiers, mais le message n'a pas été marqué comme assigné");
+        return;
+      }
+      await recordAudit({
+        user_email: currentUser.email,
+        action: 'ASSIGN_MESSAGE_TO_PATIENT',
+        target_entity: 'EHealthBoxMessage',
+        target_id: message.id,
+        ...(patientIds.length === 1 && { patient_id: patientIds[0] }),
+        access_action: 'UPDATE',
+        resource_type: 'Message eHealthBox',
+        details: 'Résultat de laboratoire rangé dans le dossier',
+        timestamp: new Date().toISOString()
+      });
+    },
+  });
+  const { data: unreadLabs = [] } = useUnreadLabs(currentUser, canFile);
+  const labCount = filing.rows.length + unreadLabs.length;
+
   const getMessageIcon = (message) => {
     if (estMessageSortant(message)) {
       return <Send className="w-5 h-5 text-muted-foreground" />;
@@ -227,6 +267,7 @@ export default function InboxPage() {
       <Tabs value={tab || (canSeeMedical ? 'main' : 'chat')} onValueChange={setTab}>
         <TabsList>
           {canSeeMedical && <TabsTrigger value="main">Boîte de réception</TabsTrigger>}
+          {canFile && <TabsTrigger value="labo">Résultats labo{labCount > 0 && <span className="tabular ml-1.5">{labCount}</span>}</TabsTrigger>}
           <TabsTrigger value="chat">Chat interne</TabsTrigger>
           <TabsTrigger value="messages">Messages internes</TabsTrigger>
         </TabsList>
@@ -348,11 +389,11 @@ export default function InboxPage() {
                             {PRIORITES[message.priority] || PRIORITES.NORMAL}
                           </Badge>
                         </div>
-                        <h4 className="text-sm font-medium text-foreground truncate mb-1">
+                        <h4 translate="no" className="text-sm font-medium text-foreground truncate mb-1">
                           {message.subject}
                         </h4>
                         <p className="text-xs text-muted-foreground mb-2">
-                          De : {message.sender_name || message.sender}
+                          De : <span translate="no">{message.sender_name || message.sender}</span>
                         </p>
                         <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
                           <span>{formatReception(message.received_date)}</span>
@@ -404,19 +445,6 @@ export default function InboxPage() {
         </div>
       </div>
 
-      {received && (
-        <React.Suspense fallback={null}>
-          <ReceiveDialog
-            patient={patients.find((p) => p.id === received.assigned_to_patient_id)}
-            load={() => loadAttachments(received)}
-            origin={{ source: 'ehealthbox', source_message_id: received.message_id }}
-            sender={received.message_type === 'LAB_RESULT' ? received.sender_name : ''}
-            onAdded={(patientId) => { if (patientId !== received.assigned_to_patient_id) handleAssignToPatient(received, patientId); }}
-            onClose={() => setReceived(null)}
-          />
-        </React.Suspense>
-      )}
-
       {/* Dialog d'assignation */}
       {showAssignment && selectedMessage && (
         <PatientAssignment
@@ -429,6 +457,18 @@ export default function InboxPage() {
 </div>
         </TabsContent>
 
+        {canFile && (
+          <TabsContent value="labo" className="space-y-4">
+            <IntegrationStatusBanner service="ehealthBox" />
+            <LabInbox
+              filing={filing}
+              currentUser={currentUser}
+              onReview={(row) => (row.message ? setReceived(row.message) : setReviewed(row))}
+              onOpenMessage={(message) => { setTab('main'); handleMessageOpen(message); }}
+            />
+          </TabsContent>
+        )}
+
         <TabsContent value="chat">
           <ChatInternePanel />
         </TabsContent>
@@ -437,6 +477,24 @@ export default function InboxPage() {
           <InternalMessaging />
         </TabsContent>
       </Tabs>
+
+      {received && (
+        <React.Suspense fallback={null}>
+          <ReceiveDialog
+            patient={patients.find((p) => p.id === received.assigned_to_patient_id)}
+            load={() => loadAttachments(received)}
+            origin={{ source: 'ehealthbox', source_message_id: received.message_id }}
+            sender={received.message_type === 'LAB_RESULT' ? received.sender_name : ''}
+            onAdded={(patientId) => { if (patientId !== received.assigned_to_patient_id) handleAssignToPatient(received, patientId); }}
+            onClose={() => setReceived(null)}
+          />
+        </React.Suspense>
+      )}
+      {reviewed && (
+        <React.Suspense fallback={null}>
+          <ReceiveDialog load={async () => reviewed.files} onAdded={() => filing.drop(reviewed.id)} onClose={() => setReviewed(null)} />
+        </React.Suspense>
+      )}
     </Page>
   );
 }

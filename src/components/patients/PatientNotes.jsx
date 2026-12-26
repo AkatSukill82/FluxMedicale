@@ -7,6 +7,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { plainError } from '@/lib/plainError';
 import { useOnlineStatus } from '../OfflineIndicator';
 import { mergeNotes } from './mergeNotes';
+import { LookIcon } from './record/look';
 
 const DELAY = 1200;
 /** Pas encore enregistré, par personne et par patient : rouvrir le dossier le retrouve. Jamais écrit sur l'appareil. */
@@ -89,9 +90,10 @@ export default function PatientNotes({ patient, currentUser, canEdit }) {
 
   const isReadOnly = !canEdit || !isOnline;
   return (
-    <section className="text-sm">
-      <div className="flex min-h-9 items-center justify-between gap-2">
-        <h3 className="text-base font-semibold">Notes</h3>
+    <section className="rounded-xl bg-card p-3 text-sm">
+      <div className="mb-2.5 flex items-center gap-2.5">
+        <LookIcon look="note" />
+        <h3 className="flex-1 text-base font-semibold">Notes</h3>
         <p role="status" className="text-muted-foreground">
           {{ dirty: 'Enregistrement…', saving: 'Enregistrement…', saved: 'Enregistré' }[status]}
         </p>
@@ -100,7 +102,7 @@ export default function PatientNotes({ patient, currentUser, canEdit }) {
         value={text} readOnly={isReadOnly} maxLength={20000} aria-label="Notes sur ce patient"
         placeholder={isReadOnly ? 'Aucune note.' : 'À retenir sur ce patient…'}
         onChange={(event) => write(event.target.value)} onBlur={save}
-        className="max-h-[50vh] min-h-20 px-3 py-2 shadow-none [field-sizing:content]"
+        className="max-h-[50vh] min-h-20 rounded-lg border-yellow-200 bg-yellow-50 px-3 py-2 shadow-none [field-sizing:content]"
       />
       {status === 'error' && (
         <div role="alert" className="mt-2 flex flex-wrap items-center justify-between gap-2 font-medium text-red-700">

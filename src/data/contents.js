@@ -24,6 +24,7 @@ export const CONTENTS = [
       { id: 'coordonnees', text: 'Adresse, téléphone, e-mail et identité modifiables depuis le dossier' },
       { id: 'famille', text: 'Famille : parents, enfants, conjoint et autres proches reliés entre eux' },
       { id: 'resume', text: 'Le dossier sur une page : mesures, antécédents, traitement et notes à gauche ; consultations, labo, ordonnances et documents au milieu ; ce que vous touchez s\'ouvre à droite, sans fenêtre' },
+      { id: 'dates', text: 'Dernière consultation et prochain rendez-vous en haut du dossier, et sous chaque fiche ce qui a été fait le même jour' },
       { id: 'notes', text: 'Notes sur le patient, enregistrées toutes seules, jamais lues par le secrétariat' },
       { id: 'chercher', text: 'Recherche d\'un mot ou d\'une date dans le dossier, et filtre par genre et par année' },
       { id: 'assistant-dossier', text: 'Assistant du dossier : « Qu\'ai-je noté le 16 décembre ? ». Il cherche dans l\'app, sans IA, et ne conseille aucun traitement' },
@@ -64,7 +65,9 @@ export const CONTENTS = [
     id: 'labo', title: 'Laboratoire',
     items: [
       { id: 'encoder', text: "Bilans encodés à la main, avec l'unité et les normes" },
-      { id: 'recus', text: 'Résultats reçus en XML (KMEHR ou FHIR) ou en PDF, avec le nom et le numéro INAMI du laboratoire' },
+      { id: 'recus', text: 'Résultats reçus en FHIR, KMEHR, HealthOne, Medidoc ou PDF, avec le nom du laboratoire et le numéro de la demande' },
+      { id: 'ranger', text: 'Messagerie, onglet « Résultats labo » : rangés seuls dans le dossier quand le patient est certain, sinon à vérifier' },
+      { id: 'suite', text: 'Quand le laboratoire envoie la suite d\'une demande, le rapport est complété et redevient à lire' },
       { id: 'courbes', text: 'Courbes, et valeurs hors normes dans le résumé' },
     ],
   },

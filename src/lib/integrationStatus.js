@@ -41,7 +41,7 @@ export const INTEGRATIONS = {
   ehealthBox: {
     label: 'eHealthBox — messagerie sécurisée',
     status: STATUS.SIMULATED,
-    impact: "Les documents marqués « envoyés » n'ont pas quitté l'application.",
+    impact: "Les documents marqués « envoyés » n'ont pas quitté l'application, et aucun message n'arrive encore par ce canal.",
     remaining: 'API eHealthBox (publication + consultation), certificat eHealth.',
   },
   medex: {

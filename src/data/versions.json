@@ -1,5 +1,19 @@
 [
   {
+    "number": "0.21",
+    "date": "2026-12-26",
+    "title": "Fiche patient redessinée et résultats de labo",
+    "items": [
+      { "id": "0.21-1", "kind": "nouveau", "text": "Dans Messagerie, l'onglet « Résultats labo » lit les fichiers de laboratoire que vous ajoutez et les range chez le bon patient. Au moindre doute, le résultat attend que vous choisissiez" },
+      { "id": "0.21-2", "kind": "nouveau", "text": "Le nom du laboratoire et le numéro de la demande sont notés avec chaque résultat reçu" },
+      { "id": "0.21-3", "kind": "nouveau", "text": "En haut du dossier, la dernière consultation et le prochain rendez-vous. Sous chaque fiche, ce qui a été fait le même jour" },
+      { "id": "0.21-4", "kind": "mieux", "text": "La fiche patient est redessinée : une carte par sujet, une ligne du temps par année et une couleur par genre de fiche" },
+      { "id": "0.21-5", "kind": "mieux", "text": "Une rubrique vide tient sur une ligne, avec un « + » pour la compléter" },
+      { "id": "0.21-6", "kind": "mieux", "text": "Quand un laboratoire envoie la suite d'une demande, le rapport est complété et redevient à lire" },
+      { "id": "0.21-7", "kind": "corrige", "text": "Après la réception d'un résultat, la reprise de l'ancien logiciel ne saute plus ce patient" }
+    ]
+  },
+  {
     "number": "0.20",
     "date": "2026-12-26",
     "title": "La vraie liste des médicaments",

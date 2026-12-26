@@ -35,12 +35,14 @@ export default function LabReport({ report, series, currentUser, canEdit, onEdit
   const actions = useLabActions(report.patient_id);
   const results = report.results || [];
   const origin = originOf(report);
-  const canCorrect = canEdit && report.source === 'manual';
+  const isText = results.length === 0 && Boolean(report.notes);
+  const canCorrect = onEdit && report.source === 'manual';
 
   return (
     <div className="space-y-4">
       {origin && <p className="tabular break-words text-sm text-muted-foreground">{origin}</p>}
-      {results.length === 0 ? <p className="text-muted-foreground">Ce rapport ne contient pas de valeurs encodées.</p> : (
+      {report.status === 'partial' && <p className="rounded-2xl bg-secondary px-4 py-2.5 text-sm">Rapport partiel : le laboratoire doit encore envoyer la suite.</p>}
+      {isText ? <p className="text-sm text-muted-foreground">Ce laboratoire a envoyé un texte. Lisez-le en entier : FluxMed n&apos;y repère pas les valeurs hors normes et n&apos;en fait pas de courbe.</p> : results.length === 0 ? <p className="text-muted-foreground">Ce rapport ne contient pas de valeurs encodées.</p> : (
         <table className="tabular w-full text-left">
           <thead className="text-sm text-muted-foreground">
             <tr className="[&>th]:pb-1.5 [&>th]:pr-3 [&>th]:font-medium"><th>Analyse</th><th>Résultat</th><th className="max-sm:hidden">Norme</th><th>Avant</th></tr>
@@ -65,8 +67,9 @@ export default function LabReport({ report, series, currentUser, canEdit, onEdit
                     {range && <span className="block text-sm font-normal text-muted-foreground sm:hidden">{range}</span>}
                   </th>
                   <td>
-                    <span className={cn('font-semibold', isAbnormal(result) && 'text-red-700')}><span translate="no">{result.value}</span> <span translate="no" className="text-sm font-normal">{result.unit}</span></span>
+                    <span className={cn('font-semibold', isAbnormal(result) && 'text-red-700')}><span translate="no" className="whitespace-pre-wrap break-words">{result.value}</span> <span translate="no" className="text-sm font-normal">{result.unit}</span></span>
                     {isAbnormal(result) && <span className="block text-sm font-medium text-red-700">{flagLabel(result.flag)}</span>}
+                    {result.comment && <span translate="no" className="block whitespace-pre-wrap break-words text-sm text-muted-foreground">{result.comment}</span>}
                   </td>
                   <td className="text-muted-foreground max-sm:hidden">{range || 'Non indiquée'}</td>
                   <td className="text-muted-foreground">{before && <><span translate="no">{before.value}</span><span className="block text-sm">{shortDate(before.date)}</span></>}</td>
@@ -77,17 +80,23 @@ export default function LabReport({ report, series, currentUser, canEdit, onEdit
           })}
         </table>
       )}
-      {report.notes && <div><h3 className="text-sm font-semibold text-muted-foreground">Remarque</h3><p translate="no" className="whitespace-pre-wrap break-words">{report.notes}</p></div>}
+      {report.notes && <div>{!isText && <h3 className="text-sm font-semibold text-muted-foreground">Remarque</h3>}<p translate="no" className={cn('whitespace-pre-wrap break-words', report.raw_message && 'font-mono text-sm')}>{report.notes}</p></div>}
+      {report.raw_message && !isText && (
+        <details className="text-sm">
+          <summary className="cursor-pointer py-1.5 text-muted-foreground hover:text-foreground">Message d&apos;origine du laboratoire</summary>
+          <pre translate="no" className="mt-1 max-h-80 overflow-auto rounded-2xl bg-secondary p-4 font-mono">{report.raw_message}</pre>
+        </details>
+      )}
       <div className="flex flex-wrap items-center gap-2 empty:hidden">
         {canEdit && !report.read_at && <Button size="sm" disabled={actions.isPending} onClick={() => actions.markRead(report, currentUser)}>Marquer comme lu</Button>}
         {report.pdf_url && <Button size="sm" variant="outline" onClick={() => openReport(report)}><FileText /> Rapport</Button>}
-        {canCorrect && (
+        {canEdit && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon" className="ml-auto" aria-label={`Autres actions, rapport du ${shortDate(report.sample_date)}`}><Ellipsis /></Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={onEdit}>Corriger</DropdownMenuItem>
+              {canCorrect && <DropdownMenuItem onSelect={onEdit}>Corriger</DropdownMenuItem>}
               <DropdownMenuItem onSelect={() => actions.remove(report)}>Retirer du dossier</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

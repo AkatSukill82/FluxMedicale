@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { eventually, startApp } from '../support/browser.js';
-import { withFullRecord } from './fullRecord.js';
+import { fullFiles, withFullRecord } from './fullRecord.js';
 
 const read = (name) => JSON.parse(readFileSync(new URL(`../../src/i18n/${name}`, import.meta.url), 'utf8')).phrases;
 const phrases = { ...read('nl.json'), ...read('nl.modeles.json') };
@@ -74,7 +74,7 @@ const ownTexts = () => {
 };
 
 test('en anglais, aucun écran courant ne garde de phrase française', async (t) => {
-  const { open, problems, serverProblems } = await startApp(t, { changes: withFullRecord });
+  const { open, problems, serverProblems } = await startApp(t, { changes: withFullRecord, files: fullFiles });
   const page = await open('tom', 'Patients');
   await page.getByRole('button', { name: /Tom Maes|Compte/ }).first().click();
   await page.getByRole('button', { name: 'English' }).click();

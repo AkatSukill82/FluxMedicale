@@ -51,7 +51,7 @@ export function flagOf(value, low, high) {
 export const formatNumber = (value) => new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 3 }).format(value);
 
 export function describeRange({ reference_low: low, reference_high: high, reference_range: text } = {}) {
-  if (low != null && high != null) return `${formatNumber(low)} à ${formatNumber(high)}`;
+  if (low != null && high != null) return `${formatNumber(low)} – ${formatNumber(high)}`;
   if (high != null) return `moins de ${formatNumber(high)}`;
   if (low != null) return `plus de ${formatNumber(low)}`;
   return text || '';

@@ -101,18 +101,20 @@ test('le dossier d’une autre personne n’entre pas dans celui-ci', async (t) 
   assert.equal(server.tables.MedicalHistory?.some((r) => r.import_ref) || false, false);
 });
 
-test('eHealthBox : un résultat de laboratoire en XML rejoint le bon patient, avec son laboratoire', async (t) => {
+test('eHealthBox : un résultat envoyé comme simple message s’ajoute à la main, avec son laboratoire', async (t) => {
   const lab = transaction('labresult', item('requestnumber', text('D-42')) + item('lab', '<content><cd S="LOCAL" SV="1.0" SL="L" DN="Glucose">GLU</cd></content><content><decimal>92</decimal><unit><cd S="CD-UNIT" SV="1.0">mg/dl</cd></unit></content>'))
     .replace('<author><hcparty>', '<author><hcparty><id S="ID-HCPARTY" SV="1.0">81234567</id><cd S="CD-HCPARTY" SV="1.0">orglaboratory</cd><name>Labo du Parc</name></hcparty><hcparty>');
   const xml = message(patientFolder({ family: 'Delvaux', given: 'Marc', birth: `<date>${marc.birthDate}</date>` }, lab));
-  const box = { id: 'msg-lab', created_by: claire.email, created_by_id: claire.id, created_date: letter.created_date, message_id: 'EHB-1', sender: '81234567', sender_name: 'Labo du Parc', subject: 'Résultats', content: 'Voir le fichier', message_type: 'LAB_RESULT', received_date: letter.created_date, status: 'UNREAD', attachments: [{ filename: 'resultat.xml', content_type: 'application/xml', file_url: 'prive/labo' }] };
+  const box = { id: 'msg-lab', created_by: claire.email, created_by_id: claire.id, created_date: letter.created_date, message_id: 'EHB-1', sender: '81234567', sender_name: 'Labo du Parc', subject: 'Résultats', content: 'Voir le fichier', message_type: 'OTHER', received_date: letter.created_date, status: 'UNREAD', attachments: [{ filename: 'resultat.xml', content_type: 'application/xml', file_url: 'prive/labo' }] };
   const { open, server, problems, serverProblems } = await startApp(t, { changes: { EHealthBoxMessage: [box] }, files: { 'prive/labo': Buffer.from(xml) } });
   const page = await open('claire', 'Inbox', { size: 'computer' });
   await page.getByRole('button', { name: /Résultats/ }).click();
   await page.getByRole('button', { name: 'Ajouter au dossier' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByText('Marc Delvaux', { exact: false }).first().waitFor();
-  await dialog.getByText('Labo du Parc, INAMI 81234567').waitFor();
+  await dialog.getByRole('heading', { name: /Labo du Parc/ }).waitFor();
+  await dialog.getByText('INAMI 81234567, demande D-42').waitFor();
+  await dialog.getByRole('rowheader', { name: 'Glucose' }).waitFor();
   await dialog.getByRole('button', { name: 'Ajouter au dossier' }).click();
   await dialog.getByRole('button', { name: 'Terminer' }).click();
   const [saved] = server.tables.LabResult.filter((r) => r.patient_id === 'marc');

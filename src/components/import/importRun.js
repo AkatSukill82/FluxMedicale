@@ -153,10 +153,49 @@ const NATURAL_KEYS = {
   MedicalHistory: (r) => `${r.type === 'allergie' ? 'allergie' : 'histoire'}|${plain(r.title)}`,
   Vaccination: (r) => `${plain(r.vaccine_name)}|${r.vaccination_date}`,
   Consultation: (r) => new Date(r.date_consultation).getTime(),
-  LabResult: (r) => `${plain(r.laboratory_name)}|${new Date(r.sample_date).getTime()}`,
+  LabResult: (r) => r.import_ref, // déjà triés par `sortLabs`
   VitalSigns: (r) => new Date(r.measured_at).getTime(),
   PatientDocument: (r) => (r.import_ref ? r.import_ref : `${plain(r.title)}|${r.document_date || ''}|${r.file_name}`),
 };
+
+/** Ce que dit un rapport de laboratoire, analyse par analyse. Une analyse encore en attente ne dit rien. */
+const resultsOf = (lab) => (lab.results || []).map(({ name, unit, value }) => [plain(name), plain(unit), String(value ?? '').trim()].join('|'));
+const remarkOf = (lab) => plain(String(lab.notes || '').replace(/^Sans valeur dans le message : .*$/gm, ''));
+const hasResultsOf = (lab, other) => { const have = new Set(resultsOf(lab)); return resultsOf(other).every((line) => have.has(line)); };
+const hasRemarkOf = (lab, other) => remarkOf(lab).includes(remarkOf(other));
+
+/**
+ * Un laboratoire renvoie souvent la même demande, avec la suite des résultats. Le rapport du dossier est alors complété.
+ * S'il change une valeur, les deux rapports restent, et le second le dit. Sans rien de nouveau, rien n'est écrit.
+ *
+ * @param {object[]} known  rapports du dossier
+ * @param {boolean} isReceived  reçu d'un labo ; sinon, reprise d'un autre logiciel, qui ne change jamais une fiche
+ */
+export function sortLabs(known, incoming, isReceived) {
+  const refs = new Set(known.map((lab) => lab.import_ref));
+  // Un rapport retiré du dossier peut y revenir si le médecin l'ajoute à nouveau
+  const present = isReceived ? known.filter((lab) => lab.status !== 'archived') : known;
+  const sorted = { fresh: [], completed: [], unchanged: 0 };
+  incoming.forEach((lab) => {
+    const isSameLab = (other) => plain(other.laboratory_name) === plain(lab.laboratory_name);
+    const isSameOrder = (other) => other.import_ref === lab.import_ref || other.import_ref?.startsWith(`${lab.import_ref}+`) || (lab.order_number && other.order_number === lab.order_number && isSameLab(other));
+    const isRelated = (other) => isSameOrder(other) || (isSameLab(other) && new Date(other.sample_date).getTime() === new Date(lab.sample_date).getTime());
+    const isIn = (other) => isRelated(other) && hasResultsOf(other, lab) && hasRemarkOf(other, lab);
+    if (present.some(isIn) || sorted.fresh.some(isIn) || (!isReceived && refs.has(lab.import_ref))) { sorted.unchanged += 1; return; }
+    // Un rapport en texte n'est complété que si le nouveau contient tout son texte
+    const isBefore = (other) => isSameOrder(other) && hasResultsOf(lab, other) && (other.results?.length > 0 || hasRemarkOf(lab, other));
+    const report = isReceived && present.find((other) => other.source !== 'manual' && isBefore(other) && !sorted.completed.some((entry) => entry.report === other));
+    if (report) { sorted.completed.push({ report, lab: { ...lab, notes: lines([lab.notes, !hasRemarkOf(lab, report) && report.notes]) } }); return; }
+    const waiting = isReceived ? sorted.fresh.findIndex(isBefore) : -1;
+    if (waiting >= 0) { sorted.fresh[waiting] = { ...lab, import_ref: sorted.fresh[waiting].import_ref }; return; }
+    const isChanged = isReceived && [...present, ...sorted.fresh].some(isSameOrder);
+    const used = new Set([...refs, ...sorted.fresh.map((other) => other.import_ref)]);
+    let ref = lab.import_ref;
+    for (let n = 2; used.has(ref); n += 1) ref = `${lab.import_ref}+${n}`;
+    sorted.fresh.push({ ...lab, import_ref: ref, ...(isChanged && { notes: lines(['Ce rapport change un résultat déjà reçu pour la même demande : comparez les deux.', lab.notes]) }) });
+  });
+  return sorted;
+}
 
 const toFile = ({ name, mime, base64, text }) => {
   // La marque d'ordre fait reconnaître l'UTF-8 à l'ouverture dans le navigateur
@@ -204,7 +243,7 @@ export async function runImport({
   const trace = (patient, patientId, isNew) => audits.push({
     action: isNew ? 'PATIENT_IMPORTED' : 'PATIENT_IMPORT_COMPLETED',
     target_entity: 'Patient', target_id: patientId, patient_id: patientId, access_action: isNew ? 'CREATE' : 'UPDATE',
-    details: `Reprise d'un autre logiciel (${patient.format}), session ${sessionId}`,
+    details: origin ? `Fichier reçu (${patient.format}), origine ${sessionId}` : `Reprise d'un autre logiciel (${patient.format}), session ${sessionId}`,
   });
 
   /** Crée les fiches absentes du dossier, par lots. */
@@ -273,8 +312,11 @@ export async function runImport({
     if (existing ? updates.medicaments_actuels : patient.medications.length) result.written.medications += patient.medications.length;
     // Le compte qui tient le dossier, recopié pour les règles de lecture du serveur
     const holder = { dossier_medecin: existing?.created_by || user.email };
-    const history = await writeAll('MedicalHistory', prepare([...patient.allergies, ...patient.history], holder), { patientId, known: await read('MedicalHistory') });
-    history.fresh.forEach((r) => { result.written[r.type === 'allergie' ? 'allergies' : 'history'] += 1; });
+    const problemsAndAllergies = [...patient.allergies, ...patient.history];
+    if (problemsAndAllergies.length) {
+      const history = await writeAll('MedicalHistory', prepare(problemsAndAllergies, holder), { patientId, known: await read('MedicalHistory') });
+      history.fresh.forEach((r) => { result.written[r.type === 'allergie' ? 'allergies' : 'history'] += 1; });
+    }
     if (patient.identity.allergiesText && (!existing || updates.allergies)) result.written.allergies += 1;
 
     const simple = async (entity, list, name, more) => {
@@ -288,7 +330,14 @@ export async function runImport({
     const contacts = await simple('Consultation', patient.consultations, 'consultations', { medecin_email: user.email, statut: 'Completee' });
     const consultationIds = new Map([...(contacts.known || []), ...contacts.written].map((r) => [r.import_ref, r.id]));
     await simple('VitalSigns', patient.vitals.map(({ consultation, ...vitals }) => ({ ...vitals, consultation_id: consultationIds.get(`${patient.ref}.${consultation}`) })), 'vitals');
-    await simple('LabResult', patient.labs, 'labs', origin && { ...origin, received_date: new Date().toISOString() });
+    if (patient.labs.length) {
+      const { fresh, completed, unchanged } = sortLabs(await read('LabResult'), prepare(patient.labs, origin && { ...origin, received_date: new Date().toISOString() }), Boolean(origin));
+      // La suite des résultats est à lire, même si le début l'a déjà été
+      for (const { report, lab: { patient_id: _, import_ref: __, ...lab } } of completed) await retry(() => entities.LabResult.update(report.id, { ...lab, read_by: null, read_at: null }));
+      const written = await writeAll('LabResult', fresh, { patientId, known: [] });
+      result.unchanged += unchanged;
+      result.written.labs += written.fresh.length + completed.length;
+    }
 
     if (documents.length) {
       const known = await read('PatientDocument');
@@ -320,8 +369,9 @@ export async function runImport({
     const complete = !damaged.has(patient.ref) && parts.get(patient.ref) >= (decision.parts || 1);
     const reference = complete ? patient.ref : `${patient.ref}${UNFINISHED}`;
     const current = existing ? existing.import_ref : `${patient.ref}${UNFINISHED}`;
-    // Un dossier déjà rattaché à une autre reprise garde sa première clé
-    if (current !== reference && (!current || current.startsWith(patient.ref))) await retry(() => entities.Patient.update(patientId, { import_ref: reference }));
+    // Un dossier déjà rattaché à une autre reprise garde sa première clé. Un fichier reçu n'est pas une reprise :
+    // marquer le dossier « déjà repris » ferait sauter ce patient le jour où l'ancien logiciel est repris.
+    if (current !== reference && (current ? current.startsWith(patient.ref) : !origin)) await retry(() => entities.Patient.update(patientId, { import_ref: reference }));
     return { patientId, isNew: !existing, problems, complete };
   }
 

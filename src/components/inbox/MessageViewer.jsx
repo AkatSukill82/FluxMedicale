@@ -57,11 +57,11 @@ export default function MessageViewer({ message, patients, onAssignToPatient, on
         <CardHeader>
           <div className="flex flex-wrap justify-between items-start gap-3">
             <div>
-              <CardTitle className="text-xl mb-2">{message.subject}</CardTitle>
+              <CardTitle translate="no" className="text-xl mb-2">{message.subject}</CardTitle>
               <div className="flex items-center gap-4 text-sm text-slate-600">
                 <div className="flex items-center gap-2">
                   <User className="w-4 h-4" />
-                  <span>{message.sender_name || message.sender}</span>
+                  <span translate="no">{message.sender_name || message.sender}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <Calendar className="w-4 h-4" />

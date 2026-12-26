@@ -10,7 +10,7 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { withFullRecord } from '../tests/e2e/fullRecord.js';
+import { fullFiles, withFullRecord } from '../tests/e2e/fullRecord.js';
 import { SIZES, startApp } from '../tests/support/browser.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -26,7 +26,7 @@ if (build.status) process.exit(build.status);
 
 fs.mkdirSync(OUT, { recursive: true });
 const closing = [];
-const app = await startApp({ after: (close) => closing.push(close) }, { changes: withFullRecord, hasOutage: !!process.env.OUTAGE });
+const app = await startApp({ after: (close) => closing.push(close) }, { changes: withFullRecord, files: fullFiles, hasOutage: !!process.env.OUTAGE });
 for (const { view, person, size, path, clicks } of views) {
   const page = await app.open(person, path, { size, language: process.env.LANGUE || 'fr' });
   await page.waitForLoadState('networkidle').catch(() => {});

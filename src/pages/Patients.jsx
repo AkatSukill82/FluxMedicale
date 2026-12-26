@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { ask } from '@/components/ask';
 import {
-  ArrowLeft, CalendarPlus, ChevronDown, ClipboardList, Ellipsis, FileText, Pencil, Pill, Plus, Search, Syringe, UserPlus, FileInput, FolderInput, FolderOutput } from 'lucide-react';
+  ArrowLeft, CalendarPlus, ChevronDown, ClipboardList, CreditCard, Ellipsis, FileText, FlaskConical, FolderOpen, IdCard, Pencil, Pill, Plus, Search, Stethoscope, Syringe, UserPlus, FileInput, FolderInput, FolderOutput } from 'lucide-react';
 import { differenceInYears } from 'date-fns';
 import { useI18n } from '../components/i18n/i18nContext';
 import { createPageUrl } from '@/utils';
@@ -34,6 +34,7 @@ import OfflineBanner from '../components/offline/OfflineBanner';
 // Import tabs
 import ConsultationWorkflow from '../components/consultation/ConsultationWorkflow';
 import PatientRecord from '../components/patients/record/PatientRecord';
+import VisitDates from '../components/patients/record/VisitDates';
 import { TreatmentSection } from '../components/patients/record/FactSections';
 import FicheAdministrativeTab from '../components/patients/tabs/FicheAdministrativeTab';
 import HubsTab from '../components/patients/tabs/HubsTab';
@@ -566,16 +567,18 @@ export default function Patients() {
   }
 
   const fullName = getFullName(patient);
+  const { given = [], family = '' } = getName(patient);
+  const initials = [given[0], family].map((word) => word?.trim().charAt(0).toUpperCase()).join('');
   const age = getAge(patient);
 
   const mainTabs = [
-    canSeeMedical && { key: 'dossier', label: t('patient.file') },
-    canSeeMedical && canConsult && { key: 'visite', label: t('patient.visit') },
-    permissions.hasPermission(PERMISSIONS.VIEW_PRESCRIPTIONS) && { key: 'ordonnances', label: t('patient.medications') },
-    canSeeMedical && { key: 'labo', label: t('patient.lab') },
-    canSeeMedical && { key: 'documents', label: t('patient.documents'), className: 'max-sm:hidden' },
-    !canSeeMedical && { key: 'admin', label: t('patient.identity') },
-    canSeeInvoices && { key: 'billing', label: t('nav.billing'), className: cn(canSeeMedical && 'max-sm:hidden') },
+    canSeeMedical && { key: 'dossier', label: t('patient.file'), icon: FolderOpen },
+    canSeeMedical && canConsult && { key: 'visite', label: t('patient.visit'), icon: Stethoscope },
+    permissions.hasPermission(PERMISSIONS.VIEW_PRESCRIPTIONS) && { key: 'ordonnances', label: t('patient.medications'), icon: Pill },
+    canSeeMedical && { key: 'labo', label: t('patient.lab'), icon: FlaskConical },
+    canSeeMedical && { key: 'documents', label: t('patient.documents'), icon: FileText, className: 'max-sm:hidden' },
+    !canSeeMedical && { key: 'admin', label: t('patient.identity'), icon: IdCard },
+    canSeeInvoices && { key: 'billing', label: t('nav.billing'), icon: CreditCard, className: cn(canSeeMedical && 'max-sm:hidden') },
   ].filter(Boolean);
   // Ce dont on se sert de temps en temps, et sur téléphone ce qui n'a pas la place.
   const moreTabs = canSeeMedical ? [
@@ -610,7 +613,7 @@ export default function Patients() {
         <div className={cn('grid items-start gap-5', canPrescribe && 'lg:grid-cols-2')}>
           <div className="min-w-0 space-y-6">
             {/* La nouvelle ordonnance montre déjà le traitement en cours. */}
-            {canSeeMedical && (!canPrescribe || isVisitBusy) && <div className="rounded-3xl bg-secondary p-4"><TreatmentSection safetyData={safetyData} /></div>}
+            {canSeeMedical && (!canPrescribe || isVisitBusy) && <div className="rounded-3xl bg-secondary p-2.5"><TreatmentSection safetyData={safetyData} /></div>}
             {canSeeMedical && <MedicationManager patient={patient} />}
             <PrescriptionRenewalPanel patient={patient} canRenew={canPrescribe} />
             <ChapitreIVTab patient={patient} />
@@ -663,11 +666,12 @@ export default function Patients() {
   return (
     <div key="dossier" data-full className="flex flex-col duration-200 animate-in fade-in md:h-full">
       {/* L'en-tête et le dossier réservent la même place à la barre de défilement : leurs bords restent alignés. */}
-      <header className={cn('shrink-0 md:overflow-hidden', EVEN_GUTTER)}><Page className="space-y-3 pb-3">
+      <header className={cn('shrink-0 md:overflow-hidden', EVEN_GUTTER)}><Page className="pb-3"><div className="space-y-3 rounded-3xl bg-gradient-to-r from-purple-100 via-accent to-yellow-50 p-3">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <Button variant="ghost" size="icon" asChild className="-ml-2 -mr-2 text-muted-foreground">
+          <Button variant="ghost" size="icon" asChild className="-mr-2 text-muted-foreground hover:bg-card/70">
             <Link to={createPageUrl('Patients')} aria-label="Retour à la liste des patients"><ArrowLeft /></Link>
           </Button>
+          <span aria-hidden="true" translate="no" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-card text-lg font-semibold max-sm:hidden">{initials}</span>
           <div className="min-w-0 max-sm:flex-1">
             <h1 className="min-w-0 text-2xl font-semibold leading-tight [overflow-wrap:anywhere]">{fullName}</h1>
             <p className="tabular text-sm text-muted-foreground">
@@ -676,7 +680,7 @@ export default function Patients() {
             </p>
           </div>
           {canEditPatient && currentTab !== 'admin' && (
-            <Button variant="ghost" size="icon" className="-ml-1 text-muted-foreground [&_svg]:size-5" aria-label="Modifier la fiche" onClick={async () => { if (await openTab('admin')) setEditIdentity(true); }}>
+            <Button variant="ghost" size="icon" className="-ml-1 text-muted-foreground hover:bg-card/70 [&_svg]:size-5" aria-label="Modifier la fiche" onClick={async () => { if (await openTab('admin')) setEditIdentity(true); }}>
               <Pencil />
             </Button>
           )}
@@ -695,7 +699,8 @@ export default function Patients() {
             )}
           </AllergyPill>}
 
-          <div className="ml-auto flex flex-wrap gap-2">
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <VisitDates patientId={patient.id} hasVisits={canSeeMedical} className="mr-3 flex gap-6 text-sm max-xl:hidden" />
             {isOffice && isMember(currentUser) && !isPrivatePatient(patient) && (
               <Button variant="outline" onClick={() => setShowAskPrescription(true)}><Pill /> Demande d&apos;ordonnance</Button>
             )}
@@ -724,18 +729,18 @@ export default function Patients() {
         )}
 
         {mainTabs.length + moreTabs.length > 1 && <nav aria-label="Dossier du patient" className="flex flex-wrap gap-1.5 max-sm:gap-1">
-          {mainTabs.map(({ key, label, className }) => (
+          {mainTabs.map(({ key, label, icon: Icon, className }) => (
             <Button
-              key={key} variant={currentTab === key ? 'default' : 'secondary'} className={cn('max-sm:px-2.5', className)}
+              key={key} variant={currentTab === key ? 'default' : 'secondary'} className={cn('px-4 max-sm:px-2.5', currentTab !== key && 'bg-card/80 hover:bg-card', className)}
               aria-current={currentTab === key ? 'page' : undefined} onClick={() => openTab(key)}
             >
-              {label}
+              <Icon className="max-lg:hidden" /> {label}
               {key === 'visite' && isVisitBusy && currentTab !== 'visite' && <span className="h-2.5 w-2.5 rounded-full bg-primary"><span className="sr-only">en cours</span></span>}
             </Button>
           ))}
           {moreTabs.length > 0 && <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant={openMore ? 'default' : 'secondary'} className={cn('max-sm:gap-1 max-sm:px-2', isInPhoneMenu && 'max-sm:bg-primary max-sm:text-primary-foreground max-sm:hover:bg-primary/90')}>
+              <Button variant={openMore ? 'default' : 'secondary'} className={cn('max-sm:gap-1 max-sm:px-2', !openMore && 'bg-card/80 hover:bg-card', isInPhoneMenu && 'max-sm:bg-primary max-sm:text-primary-foreground max-sm:hover:bg-primary/90')}>
                 {openMore ? openMore.label : t('nav.more')} <ChevronDown />
               </Button>
             </DropdownMenuTrigger>
@@ -744,7 +749,7 @@ export default function Patients() {
             </DropdownMenuContent>
           </DropdownMenu>}
         </nav>}
-      </Page></header>
+      </div></Page></header>
 
       <div className={cn('min-w-0 flex-1 md:min-h-0 md:overflow-y-auto', EVEN_GUTTER)}><Page className={cn(recordMode && 'pb-4 pt-0 md:h-full')}>
         {/* Tout l'état d'un dossier disparaît avec lui : une consultation ouverte ne doit

@@ -1,25 +1,43 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronRight, Pencil, RefreshCw } from 'lucide-react';
+import { Pencil, Plus, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import { base44 } from '@/api/base44Client';
 import { formatDate } from '../../prescriptions/drugSafety';
 import { useVaccinations } from '../../vaccinations/useVaccinations';
 import { groupHistory } from '../historyTypes';
 import { describeTreatment } from '../treatment';
+import { LookIcon } from './look';
 
-/** Une rubrique du dossier, à gauche : ce qu'on sait, ou pourquoi on ne sait pas. `onOpen` mène là où elle se change. */
-export function Section({ title, isLoading, isError, isEmpty, empty, onOpen, openLabel = 'Modifier', footer, children }) {
-  const Icon = openLabel === 'Modifier' ? Pencil : ChevronRight;
+/**
+ * Une rubrique du dossier, à gauche : ce qu'on sait, ou pourquoi on ne sait pas. Sans rien à montrer, elle tient sur une
+ * ligne et propose d'ajouter. `onOpen` mène là où elle se change.
+ */
+export function Section({ title, look, isLoading, isError, isEmpty, empty, onOpen, footer, children }) {
+  const isBlank = isEmpty && !isLoading && !isError;
   return (
-    <section className="min-w-0 text-sm">
-      <div className="flex min-h-9 items-center justify-between gap-2">
-        <h3 className="min-w-0 text-base font-semibold">{title}</h3>
-        {onOpen && <Button variant="ghost" size="icon" className="-mr-2 h-9 w-9 text-muted-foreground [&_svg]:size-4" aria-label={`${openLabel} : ${title}`} onClick={onOpen}><Icon /></Button>}
+    <section className="min-w-0 rounded-xl bg-card p-3 text-sm">
+      <div className="flex items-center gap-2.5">
+        <LookIcon look={look} />
+        <div className="min-w-0 flex-1">
+          <h3 className="text-base font-semibold leading-tight">{title}</h3>
+          {isBlank && <p className="leading-snug text-muted-foreground">{empty}</p>}
+        </div>
+        {onOpen && (
+          <Button
+            variant={isBlank ? 'secondary' : 'ghost'} size="icon" aria-label={`${isBlank ? 'Ajouter' : 'Modifier'} : ${title}`} onClick={onOpen}
+            className={cn('h-9 w-9 [&_svg]:size-4 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11', !isBlank && 'text-muted-foreground')}
+          >
+            {isBlank ? <Plus /> : <Pencil />}
+          </Button>
+        )}
       </div>
-      {isError ? <p className="text-orange-900">Lecture impossible : à vérifier dans le dossier.</p>
-        : isLoading ? <p className="text-muted-foreground">Chargement…</p>
-          : isEmpty ? <p className="text-muted-foreground">{empty}</p> : children}
+      {!isBlank && (
+        <div className="mt-2.5">
+          {isError ? <p className="text-orange-900">Lecture impossible : à vérifier dans le dossier.</p> : isLoading ? <p className="text-muted-foreground">Chargement…</p> : children}
+        </div>
+      )}
       {footer}
     </section>
   );
@@ -37,9 +55,9 @@ export function HistorySection({ patient, onOpen }) {
   const groups = groupHistory(records);
   const written = patient.antecedents_medicaux?.trim();
   return (
-    <Section title="Antécédents" onOpen={onOpen} isLoading={isLoading} isError={isPending && !isLoading}
+    <Section title="Antécédents" look="antecedent" onOpen={onOpen} isLoading={isLoading} isError={isPending && !isLoading}
       isEmpty={groups.length === 0 && !written} empty="Aucun antécédent encodé.">
-      <div className="space-y-2">
+      <div className="space-y-2.5">
         {groups.map(({ label, items }) => (
           <div key={label}>
             <h4 className="text-muted-foreground">{label}</h4>
@@ -65,7 +83,7 @@ export function HistorySection({ patient, onOpen }) {
 export function TreatmentSection({ safetyData, onOpen, onRenew }) {
   const drugs = [...new Set(describeTreatment(safetyData.ongoingMeds))];
   return (
-    <Section title="Traitement" onOpen={onOpen} isLoading={safetyData.isLoading} isError={safetyData.dataUnavailable && !safetyData.isLoading}
+    <Section title="Traitement" look="ordonnance" onOpen={onOpen} isLoading={safetyData.isLoading} isError={safetyData.dataUnavailable && !safetyData.isLoading}
       isEmpty={drugs.length === 0} empty="Aucun traitement encodé."
       footer={onRenew && safetyData.renewableMeds.length > 0 && (
         <Button variant="outline" size="sm" className="mt-3" onClick={() => onRenew(safetyData.renewableMeds)}><RefreshCw /> Renouveler</Button>
@@ -86,7 +104,7 @@ export function ProfileSection({ patient, onOpen }) {
   ].filter(([, value]) => value?.trim());
   if (facts.length === 0) return null;
   return (
-    <Section title="À savoir" onOpen={onOpen}>
+    <Section title="À savoir" look="profil" onOpen={onOpen}>
       <dl className="space-y-1.5">
         {facts.map(([label, value]) => (
           <div key={label}>
@@ -102,7 +120,7 @@ export function ProfileSection({ patient, onOpen }) {
 export function VaccinesSection({ patientId, onOpen }) {
   const { data = [], isLoading, isPending } = useVaccinations(patientId);
   return (
-    <Section title="Vaccins" onOpen={onOpen} isLoading={isLoading} isError={isPending && !isLoading} isEmpty={data.length === 0} empty="Aucun vaccin encodé.">
+    <Section title="Vaccins" look="vaccin" onOpen={onOpen} isLoading={isLoading} isError={isPending && !isLoading} isEmpty={data.length === 0} empty="Aucun vaccin encodé.">
       <ul className="space-y-1">
         {data.map((v) => (
           <li key={v.id} className="flex justify-between gap-3">

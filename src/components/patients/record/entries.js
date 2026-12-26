@@ -2,10 +2,10 @@ import { fold } from '../../measures/formula.js';
 
 /** Ce qui se lit au milieu du dossier, dans l'ordre des filtres. */
 export const KINDS = [
-  { key: 'consultation', label: 'Consultation', filter: 'Consultations', dot: 'bg-primary' },
-  { key: 'labo', label: 'Labo', filter: 'Labo', dot: 'bg-teal-700' },
-  { key: 'ordonnance', label: 'Ordonnance', filter: 'Ordonnances', dot: 'bg-rose-700' },
-  { key: 'document', label: 'Document', filter: 'Documents', dot: 'bg-amber-700' },
+  { key: 'consultation', label: 'Consultation', filter: 'Consultations' },
+  { key: 'labo', label: 'Labo', filter: 'Labo' },
+  { key: 'ordonnance', label: 'Ordonnance', filter: 'Ordonnances' },
+  { key: 'document', label: 'Document', filter: 'Documents' },
 ];
 export const kindOf = (key) => KINDS.find((kind) => kind.key === key);
 

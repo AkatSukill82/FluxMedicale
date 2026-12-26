@@ -53,8 +53,10 @@ export default function PatientTasks({ patient, currentUser }) {
   const today = formatDate(new Date(), 'yyyy-MM-dd');
 
   return (
-    <section className="space-y-1.5 rounded-2xl bg-yellow-50 !px-3 py-2.5 text-sm">
-      <h3 className="flex items-center gap-2 text-base font-semibold"><ClipboardList className="h-5 w-5" /> À faire</h3>
+    <section className="space-y-2.5 rounded-xl bg-yellow-100 p-3 text-sm">
+      <h3 className="flex items-center gap-2.5 text-base font-semibold">
+        <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-card text-yellow-700"><ClipboardList className="h-4 w-4" /></span> À faire
+      </h3>
       <ul className="space-y-2">
         {tasks.map((task) => (
           <li key={task.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5">

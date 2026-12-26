@@ -12,6 +12,7 @@ import AllergyPill from '../AllergyPill';
 import { askRecord, excerptOf } from './askRecord';
 import { kindOf } from './entries';
 import { HistorySection, TreatmentSection, VaccinesSection } from './FactSections';
+import { LookIcon, LOOKS } from './look';
 
 const SHOWN = 4;
 const LONG = 600;
@@ -22,14 +23,13 @@ const written = ({ kind, start }) => formatDate({ day: start, month: `${start}-0
 function Source({ entry, words, isFull, currentUser, onOpen }) {
   const { t } = useI18n();
   const { nameOf } = usePractice();
-  const { label, dot } = kindOf(entry.kind);
   const excerpt = !isFull && (excerptOf(entry, words) || (entry.fields[0] && { label: entry.fields[0][0], text: entry.fields[0][1].slice(0, 150) }));
   const fields = isFull ? entry.fields.map(([name, text]) => ({ label: name, text: text.length > LONG ? `${text.slice(0, LONG)}…` : text })) : [excerpt].filter(Boolean);
   return (
     <li className="space-y-1.5 rounded-2xl border bg-card p-3">
       <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
-        <span aria-hidden="true" className={cn('h-2.5 w-2.5 rounded-full', dot)} />
-        <span>{label}</span><span className="tabular">{formatDate(entry.day, 'd MMMM yyyy')}{entry.author && `, ${getDoctorLabel(entry.author, currentUser, nameOf)}`}</span>
+        <LookIcon look={entry.kind} className="h-7 w-7" />
+        <span className={cn('font-medium', LOOKS[entry.kind].ink)}>{kindOf(entry.kind).label}</span><span className="tabular">{formatDate(entry.day, 'd MMMM yyyy')}{entry.author && `, ${getDoctorLabel(entry.author, currentUser, nameOf)}`}</span>
       </p>
       {entry.kind !== 'ordonnance' && <p translate="no" className="break-words font-semibold">{entry.title || t('consultation.general')}</p>}
       {fields.map(({ label: name, text }) => (
@@ -69,9 +69,8 @@ function sentenceOf(answer) {
 function Answer({ answer, patient, currentUser, allergyInfo, safetyData, onOpen, onOpenMeasure }) {
   if (answer.type === 'faits') {
     if (answer.fact === 'allergies') return <AllergyPill info={allergyInfo} />;
-    if (answer.fact === 'traitement') return <TreatmentSection safetyData={safetyData} />;
-    if (answer.fact === 'vaccins') return <VaccinesSection patientId={patient.id} />;
-    return <HistorySection patient={patient} />;
+    const Fact = { traitement: TreatmentSection, vaccins: VaccinesSection }[answer.fact] || HistorySection;
+    return <div className="rounded-xl border"><Fact patient={patient} patientId={patient.id} safetyData={safetyData} /></div>;
   }
   if (answer.type === 'mesure') {
     const { name, values, onShow } = answer.measure;

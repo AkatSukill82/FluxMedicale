@@ -7,11 +7,11 @@ import { entriesOf } from '../../measures/measureSeries';
 import QuestionnaireList from '../../questionnaire/QuestionnaireList';
 import PatientNotes from '../PatientNotes';
 import PatientTasks from '../PatientTasks';
-import { HistorySection, ProfileSection, TreatmentSection, VaccinesSection } from './FactSections';
+import { HistorySection, ProfileSection, Section, TreatmentSection, VaccinesSection } from './FactSections';
 
 const SHOWN = 6;
 const [WIDTH, HEIGHT, MARGIN] = [240, 64, 5];
-const COLORS = ['hsl(var(--primary))', 'hsl(var(--chart-3))'];
+const COLORS = ['text-sky-600', 'text-purple-500'];
 const time = (point) => new Date(point.date).getTime();
 
 /** L'allure d'une mesure ; les chiffres sont dans la courbe en grand. */
@@ -24,31 +24,35 @@ function SmallCurve({ row }) {
   const y = (p) => (max === min ? HEIGHT / 2 : HEIGHT - MARGIN - ((p.number - min) / (max - min)) * (HEIGHT - 2 * MARGIN));
   return (
     <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="none" aria-hidden="true" className="block h-16 w-full">
-      {lines.map((points, index) => (
-        <polyline
-          key={row.lines[index].key} points={points.map((p) => `${x(p)},${y(p)}`).join(' ')} fill="none" stroke={COLORS[index]} strokeWidth="2.5"
-          strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke"
-        />
-      ))}
+      {lines.map((points, index) => {
+        const path = points.map((p) => `${x(p)},${y(p)}`).join(' ');
+        const latest = points.reduce((a, b) => (time(b) > time(a) ? b : a));
+        return (
+          <g key={row.lines[index].key} stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" className={COLORS[index]}>
+            {index === 0 && <polygon points={`${x(points[0])},${HEIGHT} ${path} ${x(points[points.length - 1])},${HEIGHT}`} fill="currentColor" stroke="none" opacity="0.14" />}
+            <polyline points={path} fill="none" strokeWidth="2.5" vectorEffect="non-scaling-stroke" />
+            {/* Un trait sans longueur à bouts ronds reste un rond quand le dessin s'étire. */}
+            <path d={`M${x(latest)} ${y(latest)}h0.01`} strokeWidth="8" vectorEffect="non-scaling-stroke" />
+          </g>
+        );
+      })}
     </svg>
   );
 }
 
-function Measures({ query, openKey, onOpenMeasure, onOpenAll }) {
+function Measures({ query, openKey, onOpenMeasure, onOpenAll, canEdit }) {
   const { rows, isLoading, isPending, refetch } = query;
-  if (isLoading) return <p className="text-sm text-muted-foreground">Chargement des mesures…</p>;
-  if (isPending) return <p className="text-sm text-orange-900">Les mesures n&apos;ont pas pu être chargées. <Button size="sm" variant="outline" onClick={() => refetch()}>Réessayer</Button></p>;
-  if (rows.length === 0) return <p className="text-sm text-muted-foreground">Aucune mesure encodée.</p>;
+  if (isPending && !isLoading) return <p className="rounded-xl bg-card p-3 text-sm text-orange-900">Les mesures n&apos;ont pas pu être chargées. <Button size="sm" variant="outline" onClick={() => refetch()}>Réessayer</Button></p>;
   const drawable = rows.filter(canDraw);
   const curve = drawable.find((row) => row.key === openKey) || drawable.find((row) => row.key === 'base:weight') || drawable[0];
   return (
-    <section aria-label="Mesures">
+    <Section title="Mesures" look="mesure" isLoading={isLoading} isEmpty={rows.length === 0} empty="Aucune mesure encodée." onOpen={canEdit ? onOpenAll : undefined}>
       {curve && (
         <button
           type="button" onClick={() => onOpenMeasure(curve.key)} aria-label={`Agrandir la courbe : ${curve.name}`}
-          className="mb-2 block w-full rounded-2xl bg-card p-3 text-left text-sm shadow-sm transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="mb-1.5 block w-full overflow-hidden rounded-lg bg-sky-50 text-left text-sm transition-colors hover:bg-sky-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <span className="mb-1.5 flex items-center justify-between gap-2">
+          <span className="flex items-center justify-between gap-2 px-3 pb-1 pt-2">
             <span className="min-w-0 truncate font-semibold">{curve.name}</span>
             <span className="flex shrink-0 items-center gap-1.5 text-muted-foreground">Agrandir <Maximize2 className="h-4 w-4" /></span>
           </span>
@@ -63,7 +67,7 @@ function Measures({ query, openKey, onOpenMeasure, onOpenAll }) {
             <li key={row.key}>
               <button
                 type="button" aria-pressed={isOpen} onClick={() => onOpenMeasure(row.key)}
-                className={cn('w-full rounded-xl px-2 py-1.5 text-left transition-colors hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', isOpen && 'bg-card shadow-sm')}
+                className={cn('w-full rounded-md px-2 py-1.5 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', isOpen && 'bg-sky-50 hover:bg-sky-50')}
               >
                 <span className="block truncate text-sm text-muted-foreground">{row.name}</span>
                 <span className="tabular block truncate font-semibold">{latest.text} <span className="text-xs font-normal">{row.unit}</span></span>
@@ -73,7 +77,7 @@ function Measures({ query, openKey, onOpenMeasure, onOpenAll }) {
         })}
       </ul>
       {rows.length > SHOWN && <Button variant="ghost" size="sm" className="mt-1 px-2.5" onClick={onOpenAll}>Voir les {rows.length} mesures</Button>}
-    </section>
+    </Section>
   );
 }
 
@@ -88,8 +92,8 @@ function Measures({ query, openKey, onOpenMeasure, onOpenAll }) {
  */
 export default function PatientSide({ patient, safetyData, currentUser, canEdit, measures, openMeasure, onOpenMeasure, onOpenTab, onRenew }) {
   return (
-    <div className="space-y-4 rounded-3xl bg-secondary p-3 md:min-h-full [&>section]:px-1">
-      <div><Measures query={measures} openKey={openMeasure} onOpenMeasure={onOpenMeasure} onOpenAll={() => onOpenTab('suivi')} /></div>
+    <div className="space-y-2.5 rounded-3xl bg-secondary p-2.5 md:min-h-full">
+      <Measures query={measures} openKey={openMeasure} onOpenMeasure={onOpenMeasure} onOpenAll={() => onOpenTab('suivi')} canEdit={canEdit} />
       <PatientTasks patient={patient} currentUser={currentUser} />
       <HistorySection patient={patient} onOpen={canEdit ? () => onOpenTab('antecedents') : undefined} />
       <TreatmentSection safetyData={safetyData} onOpen={canEdit ? () => onOpenTab('ordonnances') : undefined} onRenew={onRenew} />

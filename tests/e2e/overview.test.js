@@ -43,6 +43,33 @@ test('le résumé à gauche, le dossier au milieu, la fiche touchée à droite, 
   assert.deepEqual([...problems, ...serverProblems()], []);
 });
 
+test('un dossier presque vide dit ce qui manque et mène où l’ajouter', async (t) => {
+  const georges = withFullRecord.Patient.find((p) => p.id === 'georges');
+  const visit = withFullRecord.Consultation.find((c) => c.id === 'georges-visit-21');
+  const vaccine = withFullRecord.Vaccination.find((v) => v.id === 'georges-flu');
+  const day = new Date(Date.now() + 9 * 864e5).toISOString().slice(0, 10);
+  const { open, problems, serverProblems } = await startApp(t, { changes: {
+    ...withFullRecord,
+    Patient: [...withFullRecord.Patient, { ...georges, id: 'paul', name: [{ use: 'official', family: 'Vermeulen', given: ['Paul'] }], allergies: undefined, care_wishes: undefined, groupe_sanguin: undefined, trusted_person: undefined, notes_importantes: undefined }],
+    Consultation: [...withFullRecord.Consultation, { ...visit, id: 'paul-visit', patient_id: 'paul', motif: 'Syndrome grippal' }],
+    Document: [...(withFullRecord.Document || []), { ...vaccine, id: 'paul-doc', patient_id: 'paul', created_date: visit.date_consultation, type: 'CERTIFICATE', title: 'Certificat de grippe', content_html: '<p>Repos de trois jours.</p>' }],
+    RendezVous: [...(withFullRecord.RendezVous || []), { ...vaccine, id: 'paul-rdv', patient_id: 'paul', date: day, heure_debut: '09:40', heure_fin: '10:00', statut: 'Planifié', medecin_assigne: visit.medecin_email }],
+  } });
+  const page = await open('tom', 'Patients?patient=paul', { size: 'wide' });
+  const [side, list, sheet] = ['Résumé du patient', 'Tout le dossier', 'Fiche ouverte'].map((name) => partOf(page, name));
+  await page.getByText(`${day.split('-').reverse().join('/')} à 09:40`).waitFor();
+  for (const title of ['Mesures', 'Antécédents', 'Traitement', 'Vaccins']) await side.getByRole('button', { name: `Ajouter : ${title}` }).waitFor();
+  await list.getByRole('button', { name: 'Tout', exact: true }).getByText('2').waitFor();
+
+  // De la visite à son certificat, sans repasser par la liste.
+  await list.getByRole('button', { name: /Syndrome grippal/ }).click();
+  await sheet.getByRole('button', { name: /Certificat de grippe/ }).click();
+  await sheet.getByText('Repos de trois jours.').waitFor();
+  await side.getByRole('button', { name: 'Ajouter : Mesures' }).click();
+  await page.getByRole('button', { name: 'Nouvelle mesure' }).waitFor();
+  assert.deepEqual([...problems, ...serverProblems()], []);
+});
+
 test('écrire à droite en relisant le dossier : rien ne se perd en changeant d’onglet', async (t) => {
   const { open, server, problems, serverProblems } = await startApp(t, { changes: withFullRecord });
   const page = await open('tom', 'Patients?patient=georges');

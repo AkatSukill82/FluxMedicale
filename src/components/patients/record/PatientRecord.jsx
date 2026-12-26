@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { MessageCircleQuestion, Plus, TrendingUp } from 'lucide-react';
+import { FolderOpen, MessageCircleQuestion, Plus, TrendingUp } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ask } from '@/components/ask';
 import { useMinWidth } from '@/hooks/useMinWidth';
@@ -12,9 +12,10 @@ import { canDraw, MeasureDetails } from '../../measures/MeasuresPanel';
 import { entriesOf } from '../../measures/measureSeries';
 import { usePatientMeasures } from '../../measures/usePatientMeasures';
 import { searchEntries } from './askRecord';
+import { LOOKS } from './look';
 import PatientSide from './PatientSide';
 import RecordAssistant from './RecordAssistant';
-import RecordDetail, { DetailHeader } from './RecordDetail';
+import RecordDetail, { DetailHeader, Sheet } from './RecordDetail';
 import RecordList, { BackToList } from './RecordList';
 import { useRecord } from './useRecord';
 
@@ -84,6 +85,7 @@ export default function PatientRecord({
   // Sans choix, la fiche la plus récente est déjà ouverte là où il y a la place.
   const current = isKnown ? selection : mode !== 'write' && isTablet && shown[0] ? { type: 'entry', id: shown[0].id } : null;
   const isForm = current?.type === 'form';
+  const opened = current?.type === 'entry' ? entries.find((e) => e.id === current.id) : undefined;
 
   const choose = async (next) => {
     if (isFormDirty.current && !await ask({ title: 'Quitter sans enregistrer ?', text: 'Le résultat commencé sera perdu.', confirm: 'Quitter', cancel: 'Continuer' })) return;
@@ -116,7 +118,14 @@ export default function PatientRecord({
           : 'grid-cols-[16rem_17rem_minmax(0,1fr)] xl:grid-cols-[minmax(17rem,1fr)_minmax(21rem,1.3fr)_minmax(0,2.6fr)]';
 
   const renderDetail = () => {
-    if (!current) return <p className="py-8 text-center text-muted-foreground">{record.isLoading ? 'Chargement du dossier…' : 'Rien encore dans ce dossier.'}</p>;
+    if (!current) {
+      return (
+        <div className="flex min-h-64 flex-col items-center justify-center gap-3 text-center text-muted-foreground md:h-full">
+          <span aria-hidden="true" className="flex h-16 w-16 items-center justify-center rounded-xl bg-card"><FolderOpen className="h-6 w-6" /></span>
+          <p>{record.isLoading ? 'Chargement du dossier…' : shown.length < entries.length ? 'Rien ne correspond dans ce dossier.' : 'Rien encore dans ce dossier.'}</p>
+        </div>
+      );
+    }
     if (current.type === 'assistant') {
       return (
         <RecordAssistant
@@ -138,25 +147,25 @@ export default function PatientRecord({
       );
     }
     if (current.type === 'evolution') {
-      return <><DetailHeader label="Labo" dot="bg-teal-700" title="Évolution de chaque analyse" /><LabEvolution key={current.key} series={labs.series} reports={labs.reports} initialKey={current.key} /></>;
+      return <><DetailHeader look="labo" label="Labo" title="Évolution de chaque analyse" /><Sheet><LabEvolution key={current.key} series={labs.series} reports={labs.reports} initialKey={current.key} /></Sheet></>;
     }
     if (current.type === 'measure') {
       const row = measures.rows.find((r) => r.key === current.key);
       const [latest] = entriesOf(row);
       return (
         <>
-          <DetailHeader label="Mesure" dot="bg-primary" note={shortDate(latest.date)} title={<>{row.name} <span className="tabular">{latest.text} {row.unit}</span></>}>
+          <DetailHeader look="mesure" label="Mesure" note={shortDate(latest.date)} title={<>{row.name} <span className="tabular">{latest.text} {row.unit}</span></>}>
             <Button variant="outline" size="sm" className="shrink-0" onClick={() => onOpenTab('suivi')}>Toutes les mesures</Button>
           </DetailHeader>
-          <MeasureDetails key={row.key} row={row} others={measures.rows.filter((r) => r !== row && canDraw(r))} mark={mark} onMark={setMark} />
+          <Sheet><MeasureDetails key={row.key} row={row} others={measures.rows.filter((r) => r !== row && canDraw(r))} mark={mark} onMark={setMark} /></Sheet>
         </>
       );
     }
     const at = shown.findIndex((e) => e.id === current.id);
     return (
       <RecordDetail
-        key={current.id} entry={entries.find((e) => e.id === current.id)} patient={patient} series={labs.series} currentUser={currentUser} canEdit={canEdit} onResume={onResume}
-        onEditLab={() => choose({ type: 'form', report: entries.find((e) => e.id === current.id).record })}
+        key={current.id} entry={opened} sameDay={entries.filter((e) => opened.day && e.day === opened.day && e.id !== opened.id)} onOpen={openEntry} patient={patient} series={labs.series} currentUser={currentUser} canEdit={canEdit} onResume={onResume}
+        onEditLab={() => choose({ type: 'form', report: opened.record })}
         steps={{ onNewer: at > 0 ? () => openEntry(shown[at - 1].id) : undefined, onOlder: at >= 0 && at < shown.length - 1 ? () => openEntry(shown[at + 1].id) : undefined }}
       />
     );
@@ -172,6 +181,8 @@ export default function PatientRecord({
       {labs.series.length > 0 && <Button size="sm" variant={current?.type === 'evolution' ? 'default' : 'secondary'} aria-pressed={current?.type === 'evolution'} onClick={() => choose({ type: 'evolution' })}><TrendingUp /> Évolution</Button>}
     </div>
   );
+  // Le fond prend la couleur de ce qui est ouvert. L'assistant et la saisie restent sur du blanc.
+  const desk = isAssistant || isForm ? 'border bg-card' : opened ? LOOKS[opened.kind].desk : current?.type === 'measure' ? LOOKS.mesure.desk : current?.type === 'evolution' ? LOOKS.labo.desk : 'bg-secondary';
   // L'assistant garde sa question en bas : lui seul remplit toute la hauteur.
   const detailClass = cn('flex flex-col', SCROLL, !isAssistant && 'md:block');
 
@@ -194,12 +205,12 @@ export default function PatientRecord({
       </section>
       <section aria-label="Tout le dossier" className={cn('relative flex min-w-0 flex-col', isTablet && !isWide && 'col-start-1 row-start-2', !shows.middle && 'hidden')}>
         {isReadingInMiddle && current
-          ? <>{!isForm && !isAssistant && <div className="shrink-0"><BackToList onBack={back} /></div>}<div className={cn(detailClass, isTablet && !isAssistant && 'pb-16 pr-1')}>{renderDetail()}</div></>
+          ? <>{!isForm && !isAssistant && <div className="shrink-0 pb-1"><BackToList onBack={back} /></div>}<div className={cn(detailClass, 'rounded-3xl p-3', desk, isTablet && !isAssistant && 'pb-16')}>{renderDetail()}</div></>
           : <RecordList record={record} filter={filter} onFilter={(next) => { setFilter(next); if (!['assistant', 'form'].includes(selection?.type)) setSelection(null); }} years={years} shown={shown} selectedId={current?.id} onSelect={openEntry} isLabOnly={mode === 'labo'} actions={labActions} />}
         {mode === 'write' && isTablet && assistantButton('absolute bottom-2 right-2')}
       </section>
       {shows.right && (
-        <section aria-label="Fiche ouverte" className={cn('relative flex min-w-0 flex-col rounded-3xl border bg-card', !isWide && !isForm && 'col-start-2 row-span-2 row-start-1')}>
+        <section aria-label="Fiche ouverte" className={cn('relative flex min-w-0 flex-col overflow-hidden rounded-3xl transition-colors duration-200', desk, !isWide && !isForm && 'col-start-2 row-span-2 row-start-1')}>
           <div className={cn(detailClass, 'p-4 xl:p-5', !isAssistant && !isForm && 'pb-20 xl:pb-20')}>{renderDetail()}</div>
           {assistantButton('absolute bottom-4 right-4')}
         </section>

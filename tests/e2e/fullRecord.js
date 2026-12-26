@@ -1,5 +1,6 @@
 import { addDays, format } from 'date-fns';
 import data, { people } from './data.js';
+import { healthOne, labMessage, medidoc } from '../support/labMessages.js';
 
 /** Un patient inventé au dossier bien rempli, ajouté aux autres pour la démo, les captures et l'essai de sa page. */
 
@@ -68,6 +69,24 @@ export const fullRecord = {
     by(tom, 'georges-pneumo', -700, { vaccine_name: 'Prevenar 20', vaccine_type: 'PNEUMOCOQUE', vaccination_date: day(-700) }),
   ],
   FollowUpTask: [by(tom, 'georges-task', -21, { task_type: 'CUSTOM', title: 'Revoir la tension', due_date: day(6), status: 'PENDING', assigned_to: tom.email })],
+};
+
+const compact = (offset) => day(offset).split('-').reverse().join('');
+const georges = { family: 'Lemaire', given: 'Georges', birth: '08031954' };
+fullRecord.EHealthBoxMessage = [
+  labMessage(tom, 'labo-georges', at(-1), { sender: 'Labo Namur' }),
+  labMessage(tom, 'labo-culture', at(-2), { sender: 'Labo de la Gare', subject: 'Bactériologie' }),
+  labMessage(tom, 'labo-inconnu', at(-3), { sender: 'Labo Namur' }),
+];
+/** Pièces jointes des messages. */
+export const fullFiles = {
+  'prive/labo-georges': Buffer.from(healthOne({ ...georges, sex: 'M', order: 'N26-1184', laboratory: 'Labo Namur', date: compact(-2), text: 'Prélèvement à jeun.', results: [
+    ['HBA1C', 'HbA1c', '<6', '%', '+', '7,9'], ['GFR', 'eGFR', '>60', 'mL/min', '-', '54'], ['K', 'Potassium', '3,5 - 5,1', 'mmol/L', '', '4,6'], ['LDL', 'LDL', '<70', 'mg/dL', '', '66'],
+  ] })),
+  'prive/labo-culture': Buffer.from(medidoc({ ...georges, sex: 'Y', order: 'G-552', laboratory: 'LABO DE LA GARE', date: day(-3).replaceAll('-', ''), title: 'CULTURE D\'URINE', lines: ['Aspect            clair', 'Leucocytes        < 10 /µL', 'Culture           négative', '', 'Pas de germe pathogène.'] })),
+  'prive/labo-inconnu': Buffer.from(healthOne({ family: 'Dumont', given: 'Alice', sex: 'V', birth: '17051988', order: 'N26-1171', laboratory: 'Labo Namur', date: compact(-4), results: [
+    ['TSH', 'TSH', '0,4 - 4,0', 'mU/L', '+', '6,2'], ['FER', 'Ferritine', '15 - 150', 'µg/L', '', '48'],
+  ] })),
 };
 
 /** Les patients habituels, et celui-ci. */

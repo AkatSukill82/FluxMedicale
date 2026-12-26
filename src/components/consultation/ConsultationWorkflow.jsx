@@ -896,7 +896,7 @@ function ConsultationPane({ patient, onClose, resume, onBusyChange, controls }) 
   return (
     <section
       aria-labelledby="consultation-titre"
-      className="flex flex-col rounded-3xl bg-blush-soft/50 md:h-full md:overflow-hidden"
+      className="flex flex-col rounded-3xl bg-purple-50 md:h-full md:overflow-hidden"
       // Une fenêtre ouverte par-dessus garde ses propres touches.
       onKeyDown={(e) => {
         if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || !e.currentTarget.contains(e.target)) return;
@@ -1036,7 +1036,7 @@ function ConsultationPane({ patient, onClose, resume, onBusyChange, controls }) 
         </div>
 
         {/* L'attestation est prête d'avance : un seul bouton pour finir. */}
-        <div className={cn('shrink-0 border-t bg-blush-soft max-md:sticky max-md:bottom-0 max-md:rounded-b-3xl', showTemplates && 'hidden')}>
+        <div className={cn('shrink-0 border-t border-purple-200 bg-purple-100 max-md:sticky max-md:bottom-0 max-md:rounded-b-3xl', showTemplates && 'hidden')}>
           {isBillingOpen && (
             <section id="consultation-billing" aria-label="Attestation" className="max-h-[55dvh] overflow-y-auto border-b bg-card px-4 py-4 xl:px-5">
               <BillingSection
