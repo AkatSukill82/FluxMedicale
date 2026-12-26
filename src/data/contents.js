@@ -144,7 +144,8 @@ export const CONTENTS = [
     id: 'confidentialite', title: 'Sécurité et vie privée',
     items: [
       { id: 'mfa', text: 'Double authentification, si vous l\'activez, vérifiée par le serveur. Déconnexion après 15 minutes sans activité' },
-      { id: 'appareil', text: 'Avertissement quand votre compte est ouvert sur un nouvel appareil' },
+      { id: 'appareil', text: 'Avertissement quand votre compte est ouvert sur un nouvel appareil, ou quand quelqu\'un y essaie plusieurs codes faux' },
+      { id: 'fichiers', text: 'Fichiers ajoutés : type, taille et contenu contrôlés. Un fichier abîmé ou déguisé est refusé, avec la raison' },
       { id: 'journal', text: 'Historique des accès à chaque dossier, avec les impressions et les exports' },
       { id: 'cabinet', text: "Un dossier ne s'ouvre que dans son cabinet : ni un autre cabinet, ni l'administrateur d'ailleurs ne le voient. Un compte du secrétariat sans cabinet ne voit rien" },
       { id: 'equipe', text: "Personne n'entre dans un cabinet sans l'accord d'un de ses médecins, administrateur compris. Chacun est prévenu d'une arrivée ou d'un départ" },

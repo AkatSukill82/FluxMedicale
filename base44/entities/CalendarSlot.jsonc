@@ -4,7 +4,28 @@
   "properties": {
     "medecin_email": {
       "type": "string",
-      "description": "Email du m\u00e9decin propri\u00e9taire du cr\u00e9neau."
+      "description": "Email du m\u00e9decin propri\u00e9taire du cr\u00e9neau. Ne change que dans un cabinet : une fiche hors cabinet reste chez son m\u00e9decin",
+      "rls": {
+        "update": {
+          "$or": [
+            {
+              "data.cabinet_id": "{{user.id}}"
+            },
+            {
+              "$and": [
+                {
+                  "user_condition": {
+                    "data.cabinet_membre": "oui"
+                  }
+                },
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                }
+              ]
+            }
+          ]
+        }
+      }
     },
     "start_time": {
       "type": "string",

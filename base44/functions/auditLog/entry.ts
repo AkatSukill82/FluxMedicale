@@ -1,7 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
-import { clientIp, serverError, sessionUser } from '../../shared/auth.ts';
+import { clientIp, isDoctor, serverError, sessionUser } from '../../shared/auth.ts';
 import { asId, readBody } from '../../shared/input.ts';
-import { practiceStamp } from '../../shared/practice.ts';
+import { isMember, practiceStamp } from '../../shared/practice.ts';
 
 /**
  * Écriture du journal d'audit, côté serveur.
@@ -62,7 +62,7 @@ function accessAction(...candidates: unknown[]): string {
 /** Forme des actions : MAJUSCULES_ET_SOULIGNÉS. Écarte le texte libre du journal. */
 const ACTION_PATTERN = /^[A-Z][A-Z0-9_]{2,99}$/;
 /** Constatées par le serveur : un navigateur ne peut pas les déclarer. */
-const SERVER_ONLY = /^(MFA_|SERVER_|CABINET_|PATIENT_ERAS)/;
+const SERVER_ONLY = /^(MFA_|SERVER_|CABINET_|INAMI_|QUESTIONNAIRE_|PATIENT_(ERAS|SHARED|UNSHARED))/;
 
 export default async function (req: Request): Promise<Response> {
   try {
@@ -72,6 +72,9 @@ export default async function (req: Request): Promise<Response> {
     if (!user) {
       return Response.json({ error: 'Non autorisé' }, { status: 401 });
     }
+
+    // Un compte sans cabinet n'ouvre aucun dossier : il n'a rien à noter, et ne doit pas pouvoir noyer le registre.
+    if (!isDoctor(user) && !isMember(user)) return Response.json({ written: 0 });
 
     const body = await readBody(req, 2_000_000);
     const entries = Array.isArray(body?.entries) ? body.entries : [body];

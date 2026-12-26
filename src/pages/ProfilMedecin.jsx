@@ -14,6 +14,7 @@ import { Badge } from '@/components/ui/badge';
 import { Ellipsis, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { plainError } from '@/lib/plainError';
+import { uploadLogo } from '@/lib/privateFiles';
 
 import { validateIBAN, validateBIC, validateEmail, validatePhone } from '../components/utils/validators';
 import AutoBackupService from '../components/backup/AutoBackupService';
@@ -234,10 +235,6 @@ export default function ProfilMedecinPage() {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    if (!['image/png', 'image/jpeg'].includes(file.type)) {
-      toast.error('Le logo doit être une image PNG ou JPG');
-      return;
-    }
     if (file.size > MAX_LOGO_SIZE) {
       toast.error('Le logo dépasse 500 Ko');
       return;
@@ -245,12 +242,12 @@ export default function ProfilMedecinPage() {
 
     setIsUploadingLogo(true);
     try {
-      const { file_url } = await base44.integrations.Core.UploadFile({ file });
-      setFormData(prev => ({ ...prev, logo_url: file_url }));
+      const logo_url = await uploadLogo(file);
+      setFormData(prev => ({ ...prev, logo_url }));
       toast.success('Logo chargé : enregistrez le profil pour le conserver');
     } catch (error) {
       console.error('Envoi du logo impossible:', error);
-      toast.error('Le logo n\'a pas pu être envoyé');
+      toast.error('Le logo n\'a pas pu être envoyé', { description: plainError(error) });
     } finally {
       setIsUploadingLogo(false);
     }

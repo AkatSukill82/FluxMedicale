@@ -35,6 +35,7 @@ import { dateLocale } from '@/i18n/dateLocale';
 import { toast } from 'sonner';
 import NewThreadDialog from './NewThreadDialog';
 import { handleError } from '../utils/ErrorHandler';
+import { acceptOf, checkFile, LETTERS } from '@/lib/fileCheck';
 import { uploadPrivateFile } from '@/lib/privateFiles';
 import { fileOf, openPatientFile } from '../documents/fileAddress';
 
@@ -206,6 +207,7 @@ export default function InternalMessaging({ patientContext = null }) {
 
     setIsUploading(true);
     try {
+      await Promise.all(files.map((file) => checkFile(file, { types: LETTERS })));
       const uploadedFiles = await Promise.all(
         files.map(async (file) => ({
           name: file.name,
@@ -525,6 +527,7 @@ export default function InternalMessaging({ patientContext = null }) {
                   ref={fileInputRef}
                   className="hidden"
                   multiple
+                  accept={acceptOf(LETTERS)}
                   onChange={handleFileUpload}
                 />
                 <Button

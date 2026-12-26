@@ -18,7 +18,8 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { plainError } from '@/lib/plainError';
-import { uploadPrivateFile } from '@/lib/privateFiles';
+import { acceptOf, checkFile, LOGOS } from '@/lib/fileCheck';
+import { uploadLogo, uploadPrivateFile } from '@/lib/privateFiles';
 import PrivateImage from '../documents/PrivateImage';
 
 const TEMPLATE_FIELDS = [
@@ -91,12 +92,11 @@ export default function PrescriptionTemplateSettings({ onClose }) {
 
     setIsUploading(true);
     try {
-      // Un logo est destiné à être vu : il peut rester public
-      const { file_url } = await base44.integrations.Core.UploadFile({ file });
-      setFormData(prev => ({ ...prev, logo_url: file_url }));
+      const logo_url = await uploadLogo(file);
+      setFormData(prev => ({ ...prev, logo_url }));
       toast.success('Logo ajouté. Sauvegardez le modèle pour le garder.');
     } catch (error) {
-      toast.error("Le fichier n'a pas pu être envoyé");
+      toast.error("Le fichier n'a pas pu être envoyé", { description: plainError(error) });
     } finally {
       setIsUploading(false);
     }
@@ -108,11 +108,12 @@ export default function PrescriptionTemplateSettings({ onClose }) {
 
     setIsUploading(true);
     try {
+      await checkFile(file, { types: LOGOS, maxMb: 2 });
       const signature_uri = await uploadPrivateFile(file);
       setFormData(prev => ({ ...prev, signature_uri }));
       toast.success('Signature ajoutée. Sauvegardez le modèle pour la garder.');
     } catch (error) {
-      toast.error("Le fichier n'a pas pu être envoyé");
+      toast.error("Le fichier n'a pas pu être envoyé", { description: plainError(error) });
     } finally {
       setIsUploading(false);
     }
@@ -210,7 +211,7 @@ export default function PrescriptionTemplateSettings({ onClose }) {
                 <label className="cursor-pointer">
                   <input
                     type="file"
-                    accept="image/*"
+                    accept={acceptOf(LOGOS)}
                     className="hidden"
                     onChange={handleLogoUpload}
                     disabled={isUploading}
@@ -239,7 +240,7 @@ export default function PrescriptionTemplateSettings({ onClose }) {
                 <label className="cursor-pointer">
                   <input
                     type="file"
-                    accept="image/*"
+                    accept={acceptOf(LOGOS)}
                     className="hidden"
                     onChange={handleSignatureUpload}
                     disabled={isUploading}

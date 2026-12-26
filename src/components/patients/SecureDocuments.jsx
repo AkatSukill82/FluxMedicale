@@ -15,6 +15,7 @@ import { toast } from 'sonner';
 import { useI18n } from '../i18n/i18nContext';
 import { usePermissions, PERMISSIONS } from '../auth/RBACGuard';
 import { recordPatientAccess } from '@/lib/auditLog';
+import { acceptOf, fileRefusal, LETTERS } from '@/lib/fileCheck';
 import { openFile, uploadPrivateFile } from '@/lib/privateFiles';
 import { plainError } from '@/lib/plainError';
 import ArchiveDialog from './ArchiveDialog';
@@ -117,11 +118,12 @@ export default function SecureDocuments({ patient }) {
     onError: () => toast.error("Le fichier n'a pas pu être ouvert. Réessayez.")
   });
 
-  const handleFileSelect = (e) => {
+  const handleFileSelect = async (e) => {
     const file = e.target.files[0];
     if (file) {
-      if (file.size > 10 * 1024 * 1024) {
-        toast.error('Le fichier ne doit pas dépasser 10 Mo');
+      const refusal = await fileRefusal(file, { types: LETTERS });
+      if (refusal) {
+        toast.error(refusal);
         return;
       }
       setSelectedFile(file);
@@ -379,7 +381,7 @@ export default function SecureDocuments({ patient }) {
               <Input
                 type="file"
                 onChange={handleFileSelect}
-                accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
+                accept={acceptOf(LETTERS)}
                 disabled={uploading}
               />
               {selectedFile && (

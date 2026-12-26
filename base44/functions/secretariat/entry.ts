@@ -133,7 +133,8 @@ async function sendInvoices({ db, entities, waiting, doctorOf, stamp, batchNumbe
 }) {
   const patientIds = [...new Set(waiting.map((invoice) => invoice.patient_id))];
   const [patients, checks]: Row[][] = await Promise.all([
-    db.Patient.filter({ id: { $in: patientIds } }, 'created_date', MAX_SENT), db.Assurabilite.filter({ patient_id: { $in: patientIds } }, '-last_checked_at', 1000),
+    // Avec le même accès que l'écriture : une attestation peut porter l'identifiant du patient d'un autre cabinet.
+    entities.Patient.filter({ id: { $in: patientIds } }, 'created_date', MAX_SENT), entities.Assurabilite.filter({ patient_id: { $in: patientIds } }, '-last_checked_at', 1000),
   ]);
   const refused: Row[] = [];
   const unverified = new Set<string>();

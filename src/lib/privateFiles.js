@@ -1,4 +1,5 @@
 import { base44 } from '@/api/base44Client';
+import { checkFile, LOGOS } from '@/lib/fileCheck';
 
 /**
  * Fichiers médicaux.
@@ -9,12 +10,22 @@ import { base44 } from '@/api/base44Client';
  * de l'ouvrir.
  */
 const LINK_SECONDS = 300;
+/** Un dossier repris contient parfois de gros scans ; un fichier choisi à l'écran s'arrête à 10 Mo. */
+const MAX_MB = 50;
 
 /** Dépose un fichier et renvoie son identifiant privé, à enregistrer dans `file_uri`. */
 export async function uploadPrivateFile(file) {
+  await checkFile(file, { maxMb: MAX_MB });
   const { file_uri } = await base44.integrations.Core.UploadPrivateFile({ file });
   if (!file_uri) throw new Error("Le fichier n'a pas été enregistré");
   return file_uri;
+}
+
+/** Un logo est fait pour être vu : c'est le seul fichier déposé à une adresse publique. */
+export async function uploadLogo(file) {
+  await checkFile(file, { types: LOGOS, maxMb: 1 });
+  const { file_url } = await base44.integrations.Core.UploadFile({ file });
+  return file_url;
 }
 
 /** Adresse temporaire d'un fichier privé (de 60 à 3600 secondes). */

@@ -20,6 +20,7 @@ import { AiContentNotice, aiMention } from '@/components/ai/AiGate';
 import { askAiAboutFile, IN_LANGUAGE, isAiRefusal } from '@/lib/ai';
 import { recordPatientAccess } from '@/lib/auditLog';
 import { useCabinetFeatures } from '@/lib/cabinetFeatures';
+import { fileRefusal, PICTURES } from '@/lib/fileCheck';
 import { fileUrlOf, uploadPrivateFile } from '@/lib/privateFiles';
 import PrivateImage from '../documents/PrivateImage';
 import { fileOf } from '../documents/fileAddress';
@@ -55,13 +56,9 @@ export default function ImageAttachments({ images = [], onChange, isUploading, o
 
     try {
       for (const file of files) {
-        if (!file.type.startsWith('image/')) {
-          toast.error(`${file.name} n'est pas une image`);
-          continue;
-        }
-
-        if (file.size > 10 * 1024 * 1024) {
-          toast.error(`${file.name} est trop volumineux (10 Mo au plus)`);
+        const refusal = await fileRefusal(file, { types: PICTURES });
+        if (refusal) {
+          toast.error(file.name, { description: refusal });
           continue;
         }
 

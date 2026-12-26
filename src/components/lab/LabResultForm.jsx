@@ -7,6 +7,7 @@ import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { acceptOf, fileRefusal, PAPERS } from '@/lib/fileCheck';
 import { uploadPrivateFile } from '@/lib/privateFiles';
 import { cn } from '@/lib/utils';
 import { plainError } from '@/lib/plainError';
@@ -15,7 +16,6 @@ import { COMMON_ANALYSES, emptyRow, findMistake, FLAGS, flagOf, isAbnormal, read
 import { tr } from '@/i18n/translate';
 import { COLON } from '@/i18n/language';
 
-const MAX_FILE_MB = 10;
 const today = () => format(new Date(), 'yyyy-MM-dd');
 const COLUMNS = 'sm:grid-cols-[minmax(0,1fr)_5.5rem_6rem_6.25rem_6.25rem_2.75rem]';
 
@@ -103,9 +103,10 @@ export default function LabResultForm({ patientId, series, reports, report, onCl
     else save.mutate();
   };
 
-  const chooseFile = (chosen) => {
+  const chooseFile = async (chosen) => {
     if (!chosen) return;
-    if (chosen.size > MAX_FILE_MB * 1024 * 1024) toast.error(`Le fichier dépasse ${MAX_FILE_MB} Mo.`);
+    const refusal = await fileRefusal(chosen, { types: PAPERS });
+    if (refusal) toast.error(refusal);
     else setFile(chosen);
   };
 
@@ -177,7 +178,7 @@ export default function LabResultForm({ patientId, series, reports, report, onCl
         <Input id={`${listId}-note`} value={notes} onChange={(e) => setNotes(e.target.value)} autoComplete="off" />
       </div>
 
-      <input ref={fileInput} type="file" accept="application/pdf,image/*" className="hidden" onChange={(e) => { chooseFile(e.target.files?.[0]); e.target.value = ''; }} />
+      <input ref={fileInput} type="file" accept={acceptOf(PAPERS)} className="hidden" onChange={(e) => { chooseFile(e.target.files?.[0]); e.target.value = ''; }} />
       <Button type="button" variant="outline" onClick={() => fileInput.current.click()}>
         <Paperclip /> <span className="max-w-[16rem] truncate">{file ? file.name : report?.pdf_url ? 'Remplacer le rapport joint' : 'Joindre le rapport (PDF ou photo)'}</span>
       </Button>

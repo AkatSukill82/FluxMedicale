@@ -110,6 +110,10 @@
       "default": "PENDING",
       "description": "Etat de l'enrolement : PENDING tant que le premier code n'a pas ete verifie"
     },
+    "codes_used": {
+      "type": "number",
+      "description": "Nombre de codes acceptés. Deux demandes simultanées ne peuvent pas consommer le même code"
+    },
     "last_used_counter": {
       "type": "number",
       "description": "Dernier pas de temps TOTP consomme. Empeche le rejeu du meme code."

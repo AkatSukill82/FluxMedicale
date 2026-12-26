@@ -2,6 +2,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { secrets } from 'base44:runtime';
 import { closeIfAlone, closeOtherSessions, closeSession, openSession, resumeSession } from '../../shared/access.ts';
 import { serverError, signedInUser } from '../../shared/auth.ts';
+import { notifyPerson } from '../../shared/notify.ts';
 import { practiceStamp } from '../../shared/practice.ts';
 import { asText, readBody } from '../../shared/input.ts';
 
@@ -240,8 +241,34 @@ async function registerFailure(base44: any, device: Record<string, any>) {
     patch.locked_until = new Date(Date.now() + LOCKOUT_MINUTES * 60_000).toISOString();
     patch.failed_attempts = 0;
   }
-  await base44.asServiceRole.entities.MFADevice.update(device.id, patch);
+  const db = base44.asServiceRole.entities;
+  await db.MFADevice.update(device.id, patch);
+  if (patch.locked_until) await warnOwner(db, device.user_email);
   return failed;
+}
+
+const WARNING = 'Plusieurs codes faux sur votre compte';
+
+/** Prévient la personne que quelqu'un essaie des codes sur son compte. Une fois par jour suffit. */
+async function warnOwner(db: Record<string, any>, email: string) {
+  const since = new Date(Date.now() - 86_400_000).toISOString();
+  const [warned] = await db.Notification.filter({ recipient_email: email, title: WARNING, created_date: { $gte: since } }, '-created_date', 1).catch(() => []);
+  if (warned) return;
+  await notifyPerson(db, email, {
+    title: WARNING, message: "La vérification a été bloquée un quart d'heure. Si ce n'était pas vous, changez votre mot de passe.", link: 'Securite',
+  });
+}
+
+/**
+ * Note que le code a servi. Faux si un autre appel, parti au même instant, vient d'en utiliser un :
+ * les deux ont lu le facteur avant que l'un ne l'écrive.
+ */
+async function spendCode(base44: any, device: Record<string, any>, values: Record<string, unknown>): Promise<boolean> {
+  const { updated } = await base44.asServiceRole.entities.MFADevice.updateMany(
+    { id: device.id, codes_used: device.codes_used ?? null },
+    { $set: { ...values, codes_used: (device.codes_used || 0) + 1, failed_attempts: 0, locked_until: null, last_used_at: new Date().toISOString() } },
+  );
+  return updated === 1;
 }
 
 /**
@@ -263,35 +290,21 @@ async function rejectUnlessProven(
     return Response.json({ error: 'Trop de tentatives. Réessayez plus tard.' }, { status: 429 });
   }
 
-  const patch: Record<string, unknown> = {
-    failed_attempts: 0,
-    locked_until: null,
-    last_used_at: new Date().toISOString(),
-  };
+  const alreadyUsed = () => Response.json({ error: 'Code déjà utilisé. Attendez le code suivant.' }, { status: 400 });
 
   if (/^\d{6}$/.test(submitted)) {
     const secret = await decryptSecret(device.totp_secret_encrypted, device.totp_secret_iv);
     const counter = await verifyTotp(secret, submitted);
     if (counter !== null && device.last_used_counter && counter <= device.last_used_counter) {
-      return Response.json(
-        { error: 'Code déjà utilisé. Attendez le code suivant.' }, { status: 400 },
-      );
+      return alreadyUsed();
     }
-    if (counter !== null) {
-      await base44.asServiceRole.entities.MFADevice.update(device.id, {
-        ...patch, last_used_counter: counter,
-      });
-      return null;
-    }
+    if (counter !== null) return await spendCode(base44, device, { last_used_counter: counter }) ? null : alreadyUsed();
   } else {
     const entries = [...(device.backup_code_hashes || [])];
     const index = await findBackupCode(entries, submitted);
     if (index !== -1) {
       entries[index] = { ...entries[index], used: true, used_at: new Date().toISOString() };
-      await base44.asServiceRole.entities.MFADevice.update(device.id, {
-        ...patch, backup_code_hashes: entries,
-      });
-      return null;
+      return await spendCode(base44, device, { backup_code_hashes: entries }) ? null : alreadyUsed();
     }
   }
 
@@ -417,6 +430,7 @@ export default async function (req: Request): Promise<Response> {
           status: 'PENDING',
           remplace: current?.id || '',
           is_active: false,
+          codes_used: 0,
           failed_attempts: 0,
           enrolled_at: new Date().toISOString(),
         });
@@ -513,16 +527,10 @@ export default async function (req: Request): Promise<Response> {
         }
 
         // Un code déjà consommé ne peut pas resservir dans sa fenêtre de 30 s.
-        if (device.last_used_counter && counter <= device.last_used_counter) {
+        const isReplay = device.last_used_counter && counter <= device.last_used_counter;
+        if (isReplay || !await spendCode(base44, device, { last_used_counter: counter })) {
           return Response.json({ valid: false, error: 'Code déjà utilisé' });
         }
-
-        await base44.asServiceRole.entities.MFADevice.update(device.id, {
-          last_used_counter: counter,
-          last_used_at: new Date().toISOString(),
-          failed_attempts: 0,
-          locked_until: null,
-        });
         await journal(base44, email, 'MFA_VERIFY_SUCCESS');
 
         return Response.json({ valid: true, seance: await start() });
@@ -553,12 +561,9 @@ export default async function (req: Request): Promise<Response> {
         }
 
         entries[index] = { ...entries[index], used: true, used_at: new Date().toISOString() };
-        await base44.asServiceRole.entities.MFADevice.update(device.id, {
-          backup_code_hashes: entries,
-          last_used_at: new Date().toISOString(),
-          failed_attempts: 0,
-          locked_until: null,
-        });
+        if (!await spendCode(base44, device, { backup_code_hashes: entries })) {
+          return Response.json({ valid: false, error: 'Code de secours invalide ou déjà utilisé' });
+        }
 
         await journal(base44, email, 'MFA_BACKUP_CODE_USED');
         const remaining = entries.filter((e: any) => !e.used).length;

@@ -1,7 +1,8 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
-import { serverError, signedInUser } from '../../shared/auth.ts';
+import { isDoctor, serverError, signedInUser } from '../../shared/auth.ts';
 import { readBody } from '../../shared/input.ts';
 import { notifyAdmins } from '../../shared/notify.ts';
+import { isMember } from '../../shared/practice.ts';
 
 /**
  * Pannes notées par l'application elle-même, à côté des retours des utilisateurs : l'administrateur
@@ -28,6 +29,8 @@ const REQUIRED = ['page', 'what', 'code'];
 const DAY = 86_400_000;
 /** Au-delà, quelque chose de général est cassé : les premières pannes suffisent à le voir. */
 const MAX_NEW_PER_DAY = 40;
+/** Un compte sans cabinet ne peut pas remplir la journée des autres. */
+const MAX_NEW_FROM_OUTSIDE = 10;
 /** Une panne si fréquente gêne tout le monde. */
 const URGENT_AT = 10;
 const CLOSED = ['fait', 'refuse'];
@@ -59,7 +62,8 @@ const again = (db: Row, row: Row, times = 1) => {
 export default async function (req: Request): Promise<Response> {
   try {
     const base44 = createClientFromRequest(req);
-    if (!await signedInUser(base44)) return Response.json({ error: 'Non autorisé' }, { status: 401 });
+    const user = await signedInUser(base44);
+    if (!user) return Response.json({ error: 'Non autorisé' }, { status: 401 });
     const body = await readBody(req, 20_000);
     const fault: Row = Object.fromEntries(Object.entries(FIELDS)
       .filter(([name, pattern]) => typeof body?.[name] === 'string' && pattern.test(body[name]))
@@ -81,7 +85,7 @@ export default async function (req: Request): Promise<Response> {
     }
 
     const recent = await db.Feedback.filter({ kind: 'panne', created_date: { $gte: new Date(Date.now() - DAY).toISOString() } }, 'created_date', MAX_NEW_PER_DAY);
-    if (recent.length >= MAX_NEW_PER_DAY) return Response.json({ error: 'Trop de pannes différentes aujourd\'hui' }, { status: 429 });
+    if (recent.length >= (isDoctor(user) || isMember(user) ? MAX_NEW_PER_DAY : MAX_NEW_FROM_OUTSIDE)) return Response.json({ error: 'Trop de pannes différentes aujourd\'hui' }, { status: 429 });
     const { page, app_version, browser } = fault;
     const text = describe(fault);
     const created = await db.Feedback.create({

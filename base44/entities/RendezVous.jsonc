@@ -49,7 +49,28 @@
     },
     "medecin_assigne": {
       "type": "string",
-      "description": "Email du m\u00e9decin assign\u00e9"
+      "description": "Email du m\u00e9decin assign\u00e9. Ne change que dans un cabinet : une fiche hors cabinet reste chez son m\u00e9decin",
+      "rls": {
+        "update": {
+          "$or": [
+            {
+              "data.cabinet_id": "{{user.id}}"
+            },
+            {
+              "$and": [
+                {
+                  "user_condition": {
+                    "data.cabinet_membre": "oui"
+                  }
+                },
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                }
+              ]
+            }
+          ]
+        }
+      }
     },
     "salle": {
       "type": "string",

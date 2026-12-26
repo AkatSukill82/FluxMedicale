@@ -11,12 +11,10 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { LOCALE } from '@/i18n/language';
+import { acceptOf, fileRefusal, PAPERS } from '@/lib/fileCheck';
 import { uploadPrivateFile } from '@/lib/privateFiles';
 import { cn } from '@/lib/utils';
 import { FILE_TYPES } from './documentTypes';
-
-const MAX_FILE_SIZE = 10 * 1024 * 1024;
-const ACCEPTED = ['pdf', 'jpg', 'jpeg', 'png', 'gif', 'webp'];
 
 const sizeOf = (bytes) => {
   const isBig = bytes >= 1024 * 1024;
@@ -40,10 +38,10 @@ export default function AddFile({ patientId, onDirtyChange, onAdded, onClose }) 
   noteDirty.current = onDirtyChange;
   useEffect(() => { noteDirty.current(Boolean(file)); }, [file]);
 
-  const choose = (chosen) => {
+  const choose = async (chosen) => {
     if (!chosen) return;
-    if (!ACCEPTED.includes(chosen.name.split('.').pop().toLowerCase())) { toast.error('Choisissez un PDF ou une image'); return; }
-    if (chosen.size > MAX_FILE_SIZE) { toast.error('Le fichier ne doit pas dépasser 10 Mo'); return; }
+    const refusal = await fileRefusal(chosen, { types: PAPERS });
+    if (refusal) { toast.error(refusal); return; }
     setFile(chosen);
     if (!form.title) change({ title: chosen.name.replace(/\.[^/.]+$/, '') });
   };
@@ -88,7 +86,7 @@ export default function AddFile({ patientId, onDirtyChange, onAdded, onClose }) 
           <Upload aria-hidden="true" className="h-8 w-8 text-yellow-700" />
           <span className="font-semibold">Choisissez un fichier, ou glissez-le ici</span>
           <span className="text-sm text-muted-foreground">PDF ou image, 10 Mo au plus</span>
-          <input type="file" className="sr-only" accept={ACCEPTED.map((end) => `.${end}`).join()} onChange={(event) => { choose(event.target.files[0]); event.target.value = ''; }} />
+          <input type="file" className="sr-only" accept={acceptOf(PAPERS)} onChange={(event) => { choose(event.target.files[0]); event.target.value = ''; }} />
         </label>
       )}
 

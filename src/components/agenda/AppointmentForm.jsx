@@ -112,7 +112,7 @@ export default function AppointmentForm({
     const { patient_id, type_consultation, motif } = formData;
     const data = estExterne ? { patient_id, type_consultation, motif } : { ...formData, heure_fin: minutesEnHeure(finMinutes) };
     if (!data.patient_id) delete data.patient_id;
-    if (!data.medecin_assigne) delete data.medecin_assigne;
+    if (!data.medecin_assigne || data.medecin_assigne === appointment?.medecin_assigne) delete data.medecin_assigne;
     // Un autre patient n'a pas reçu le rappel envoyé au premier.
     if (appointment?.rappel_pour && data.patient_id !== appointment.patient_id) Object.assign(data, { rappel_pour: '', rappel_envoye: false });
     setIsSaving(true);
@@ -231,7 +231,7 @@ export default function AppointmentForm({
             <div>
               <Label>Avec</Label>
               {praticiensProposes.length > 0 ? (
-                <Select value={formData.medecin_assigne || undefined} onValueChange={(value) => setFormData({...formData, medecin_assigne: value})}>
+                <Select disabled={!!appointment && !appointment.cabinet_id} value={formData.medecin_assigne || undefined} onValueChange={(value) => setFormData({...formData, medecin_assigne: value})}>
                   <SelectTrigger aria-label="Avec"><SelectValue placeholder="Choisir un praticien" /></SelectTrigger>
                   <SelectContent>
                     {praticiensProposes.map(p => (

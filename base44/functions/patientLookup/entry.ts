@@ -2,7 +2,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { isDoctor, serverError, sessionUser } from '../../shared/auth.ts';
 import { readBody } from '../../shared/input.ts';
 import { isValidNiss, matchesNiss, normalizeNiss, writtenNiss } from '../../shared/niss.ts';
-import { isMember } from '../../shared/practice.ts';
+import { isMember, practiceStamp } from '../../shared/practice.ts';
 
 /**
  * Recherche d'un patient par NISS, côté serveur.
@@ -19,6 +19,9 @@ import { isMember } from '../../shared/practice.ts';
 
 const PAGE_SIZE = 500;
 const MAX_PAGES = 40; // plafond de sécurité : 20 000 patients
+/** Numéros qu'une personne peut comparer aux refus de partage en 24 heures : la reprise d'une grande patientèle. */
+const MAX_CHECKED_PER_DAY = 20_000;
+const CHECKED = 'SERVER_SHARING_REFUSALS_CHECKED';
 
 /**
  * Vue minimale : la fiche complète n'a pas à transiter pour une recherche.
@@ -38,6 +41,31 @@ function summarize(patient: Record<string, any>) {
   };
 }
 
+/**
+ * Note combien de numéros cette personne a comparés, avant de lui répondre : sans trace ni plafond, elle pourrait
+ * en essayer au hasard. Une seule ligne par jour, car une reprise de dossiers appelle une fois par patient.
+ * @returns faux au-delà du plafond
+ */
+async function countChecked(db: Record<string, any>, user: { id: string; email: string }, added: number): Promise<boolean> {
+  const since = new Date(Date.now() - 86_400_000).toISOString();
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const lines = await db.AuditLog.filter({ user_email: user.email, action: CHECKED, timestamp: { $gte: since } }, 'timestamp', 50);
+    const counts = lines.map((line: { details: string }) => JSON.parse(line.details).numeros);
+    if (counts.reduce((sum: number, count: number) => sum + count, added) > MAX_CHECKED_PER_DAY) return false;
+    if (!lines.length) {
+      await db.AuditLog.create({
+        cabinet_id: practiceStamp(user).cabinet_id, user_email: user.email, action: CHECKED, target_entity: 'Patient',
+        details: JSON.stringify({ numeros: added }), timestamp: new Date().toISOString(),
+      });
+      return true;
+    }
+    // Un autre appel du même instant a peut-être déjà changé le compte : on le relit alors.
+    const { updated } = await db.AuditLog.updateMany({ id: lines[0].id, details: lines[0].details }, { $set: { details: JSON.stringify({ numeros: counts[0] + added }) } });
+    if (updated) return true;
+  }
+  return false;
+}
+
 export default async function (req: Request): Promise<Response> {
   try {
     const base44 = createClientFromRequest(req);
@@ -55,6 +83,7 @@ export default async function (req: Request): Promise<Response> {
       const wanted = (Array.isArray(numbers) ? numbers.slice(0, 500) : []).map(normalizeNiss).filter(isValidNiss);
       if (!isMember(user) || wanted.length === 0) return Response.json({ refused: [] });
       const db = base44.asServiceRole.entities;
+      if (!await countChecked(db, user, wanted.length)) return Response.json({ error: 'Trop de numéros vérifiés aujourd\'hui. Réessayez demain.' }, { status: 429 });
       const colleagues = await db.User.filter({ cabinet_id: user.cabinet_id, cabinet_membre: 'oui' }, 'email', 200);
       const ids = colleagues.map((u: { id: string }) => u.id);
       const written = wanted.flatMap(writtenNiss);

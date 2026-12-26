@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { base44 } from '@/api/base44Client';
 import { isSimulated } from '@/lib/integrationStatus';
+import { acceptOf, fileRefusal, LETTERS } from '@/lib/fileCheck';
 import { uploadPrivateFile } from '@/lib/privateFiles';
 import { getPatientFullName, getPatientNISS } from '@/components/prescriptions/prescriptionService';
 import { formatDate, normalizeText } from '@/components/prescriptions/drugSafety';
@@ -197,9 +198,12 @@ export default function ChapterIVRequestForm({
     }
   });
 
-  const handleFileUpload = (e) => {
-    const files = Array.from(e.target.files);
+  const handleFileUpload = async (e) => {
+    const chosen = Array.from(e.target.files);
     e.target.value = ''; // permet de resélectionner un fichier retiré
+    const refusals = await Promise.all(chosen.map((file) => fileRefusal(file, { types: LETTERS })));
+    refusals.forEach((refusal, i) => refusal && toast.error(chosen[i].name, { description: refusal }));
+    const files = chosen.filter((_, i) => !refusals[i]);
     setFormData(prev => ({
       ...prev,
       attachmentFiles: [...prev.attachmentFiles, ...files]
@@ -508,7 +512,7 @@ export default function ChapterIVRequestForm({
                 <Input
                   type="file"
                   multiple
-                  accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
+                  accept={acceptOf(LETTERS)}
                   onChange={handleFileUpload}
                   className="max-w-xs mx-auto"
                 />

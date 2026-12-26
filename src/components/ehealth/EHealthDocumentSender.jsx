@@ -51,6 +51,7 @@ import { format } from 'date-fns';
 import { dateLocale } from '@/i18n/dateLocale';
 import { cn } from '@/lib/utils';
 import { recordAudit } from '@/lib/auditLog';
+import { acceptOf, checkFile, LETTERS } from '@/lib/fileCheck';
 import { uploadPrivateFile } from '@/lib/privateFiles';
 import { isSimulated } from '@/lib/integrationStatus';
 import IntegrationStatusBanner from '@/components/integrations/IntegrationStatusBanner';
@@ -133,6 +134,7 @@ export default function EHealthDocumentSender({ patient }) {
 
     setIsUploading(true);
     try {
+      await checkFile(file, { types: LETTERS });
       setUploadedFile({
         name: file.name,
         uri: await uploadPrivateFile(file),
@@ -407,7 +409,7 @@ export default function EHealthDocumentSender({ patient }) {
                   type="file"
                   onChange={handleFileUpload}
                   disabled={isUploading}
-                  accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+                  accept={acceptOf(LETTERS)}
                 />
                 {isUploading && <Loader2 className="w-4 h-4 animate-spin" />}
               </div>

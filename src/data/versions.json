@@ -1,5 +1,17 @@
 [
   {
+    "number": "0.24",
+    "date": "2026-12-26",
+    "title": "Sécurité renforcée",
+    "items": [
+      { "id": "0.24-1", "kind": "nouveau", "text": "Si quelqu'un essaie plusieurs codes faux sur votre compte, vous recevez un message" },
+      { "id": "0.24-2", "kind": "mieux", "text": "Les fichiers ajoutés sont contrôlés. Un fichier abîmé ou déguisé est refusé, avec la raison" },
+      { "id": "0.24-3", "kind": "mieux", "text": "Un code de vérification ne peut servir qu'une seule fois, même envoyé deux fois au même instant" },
+      { "id": "0.24-4", "kind": "mieux", "text": "Un rendez-vous ou une absence ne change de médecin qu'au sein du même cabinet" },
+      { "id": "0.24-5", "kind": "corrige", "text": "Les cabinets sont encore mieux séparés pour les attestations et les journaux" }
+    ]
+  },
+  {
     "number": "0.23",
     "date": "2026-12-26",
     "title": "Onglets du patient et impressions redessinés",
