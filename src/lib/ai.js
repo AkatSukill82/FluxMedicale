@@ -157,6 +157,24 @@ async function requireFeature(feature) {
   if (!features[feature]) throw new AiDisabledError(feature);
 }
 
+/**
+ * L'appel lui-même passe par la fonction serveur `aiAsk` : les crédits d'intégration
+ * du cabinet ne se consomment pas depuis une page, hors de l'app.
+ */
+async function invokeAi({ prompt, schema, fileUrls }) {
+  let response;
+  try {
+    response = await base44.functions.invoke('aiAsk', {
+      prompt,
+      ...(schema && { schemaJson: JSON.stringify(schema) }),
+      ...(fileUrls?.length > 0 && { fileUrls }),
+    });
+  } catch (error) {
+    throw new Error(error?.response?.data?.error || "L'IA n'a pas répondu.");
+  }
+  return response?.data?.answer;
+}
+
 /** Écrite avant l'envoi : si la réponse échoue, le contenu est quand même parti. */
 async function trace(purpose, patient, kind, files) {
   const isWritten = await recordAudit({
@@ -184,10 +202,7 @@ export async function askAi({ purpose, prompt, patient, schema }) {
   await requireFeature('ai_text_enabled');
   refuse(aiTextRefusal(patient));
   await trace(purpose, patient, 'texte');
-  return base44.integrations.Core.InvokeLLM({
-    prompt: removeIdentity(prompt, patient),
-    ...(schema && { response_json_schema: schema }),
-  });
+  return invokeAi({ prompt: removeIdentity(prompt, patient), schema });
 }
 
 /** Lève une erreur si aucun fichier de ce patient ne peut partir. À appeler avant d'enregistrer une voix. */
@@ -209,10 +224,9 @@ export async function askAiAboutFile({ purpose, prompt, patient, schema, files =
   await requireFileConsent(patient, refusalOf);
   const uploaded = await Promise.all(files.map((file) => uploadPrivateFile(file)));
   await trace(purpose, patient, 'fichier', uploaded.length > 0 ? uploaded : undefined);
-  const answer = await base44.integrations.Core.InvokeLLM({
+  return invokeAi({
     prompt: removeIdentity(prompt, patient),
-    file_urls: [...fileUrls, ...await Promise.all(uploaded.map((uri) => signedUrl(uri)))],
-    ...(schema && { response_json_schema: schema }),
+    fileUrls: [...fileUrls, ...await Promise.all(uploaded.map((uri) => signedUrl(uri)))],
+    schema,
   });
-  return answer;
 }

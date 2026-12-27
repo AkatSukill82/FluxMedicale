@@ -26,11 +26,12 @@ const HEARD = {
 async function openVisit(app, size, mode = 'Écouter la consultation') {
   const page = await app.open('tom', 'Patients?patient=marc', { size });
   const ai = { asked: [], answer: HEARD };
-  await page.route(/Core\/InvokeLLM/, (route) => {
+  // L'IA part de la fonction serveur `aiAsk` : c'est sa demande que l'on regarde.
+  await page.route(/\/functions\/aiAsk(\?|$)/, (route) => {
     if (route.request().method() !== 'POST') return route.fallback();
     ai.asked.push(route.request().postDataJSON());
     const headers = { 'Access-Control-Allow-Origin': '*' };
-    return ai.answer ? route.fulfill({ headers, json: ai.answer }) : route.fulfill({ status: 500, headers, json: { message: 'panne' } });
+    return ai.answer ? route.fulfill({ headers, json: { answer: ai.answer } }) : route.fulfill({ status: 500, headers, json: { error: 'panne' } });
   });
   await page.evaluate(() => {
     window.microphones = [];
@@ -88,7 +89,7 @@ test('la visite écoutée se range par rubrique, et rien n’entre sans relectur
   assert.equal(ai.asked.length, 1);
   assert.match(ai.asked[0].prompt, /Ne propose aucun diagnostic/);
   assert.doesNotMatch(ai.asked[0].prompt, /Marc|Delvaux|cigarettes/);
-  assert.equal(ai.asked[0].file_urls.length, 1);
+  assert.equal(ai.asked[0].fileUrls.length, 1);
   assert.match(JSON.stringify(app.server.tables.AuditLog), /écoute de la consultation/);
 
   await card('Traitement et conseils').getByRole('textbox').fill('Paracétamol 1 g, 3 fois par jour, 5 jours');

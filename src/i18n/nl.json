@@ -1,5 +1,15 @@
 {
  "phrases": {
+  "La demande est vide.": "De vraag is leeg.",
+  "Le texte envoyé est trop long.": "De verzonden tekst is te lang.",
+  "Format de réponse invalide.": "Ongeldig antwoordformaat.",
+  "Trop de fichiers joints.": "Te veel bijgevoegde bestanden.",
+  "L'adresse du patient est illisible.": "Het adres van de patiënt is onleesbaar.",
+  "Le message est vide.": "Het bericht is leeg.",
+  "Dossier manquant.": "Dossier ontbreekt.",
+  "Cette adresse n'est pas celle du dossier. Vérifiez la fiche du patient.": "Dit adres staat niet in het dossier. Controleer de fiche van de patiënt.",
+  "L'e-mail n'est pas parti.": "De e-mail is niet vertrokken.",
+  "L'IA n'a pas répondu.": "De AI heeft niet geantwoord.",
   "(ICPC-2 {0} – {1})": "(ICPC-2 {0} – {1})",
   "(NIHII: {0})": "(RIZIV: {0})",
   "(Réf : {0})": "(Ref: {0})",

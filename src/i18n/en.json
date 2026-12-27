@@ -1,5 +1,15 @@
 {
  "phrases": {
+  "La demande est vide.": "The request is empty.",
+  "Le texte envoyé est trop long.": "The text sent is too long.",
+  "Format de réponse invalide.": "Invalid response format.",
+  "Trop de fichiers joints.": "Too many attached files.",
+  "L'adresse du patient est illisible.": "The patient's address is unreadable.",
+  "Le message est vide.": "The message is empty.",
+  "Dossier manquant.": "Record missing.",
+  "Cette adresse n'est pas celle du dossier. Vérifiez la fiche du patient.": "This address is not the one in the record. Check the patient's file.",
+  "L'e-mail n'est pas parti.": "The e-mail was not sent.",
+  "L'IA n'a pas répondu.": "The AI did not answer.",
   "(ICPC-2 {0} – {1})": "(ICPC-2 {0} – {1})",
   "(NIHII: {0})": "(NIHII: {0})",
   "(Réf : {0})": "(Ref: {0})",

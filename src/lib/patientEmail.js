@@ -5,15 +5,32 @@ import { isUnanswered, statusOf } from '@/lib/plainError';
 
 export { acceptsEmail, emailOf, emailRefusal } from '@/lib/patientEmailText';
 
-async function send(mail) {
+/** Un refus qui vise l'app entière (formule, domaine, crédits) reçoit son propre conseil. */
+const notSent = (error) => {
+  if (!isAccountRefusal(error)) return error;
+  console.error('E-mail refusé par Base44 :', error);
+  return new Error(`L'e-mail n'est pas parti. ${ACCOUNT_ADVICE} Prévenez l'administrateur et téléphonez au patient.`);
+};
+
+/**
+ * L'envoi passe par la fonction serveur `sendPatientEmail` : les crédits du cabinet ne se
+ * consomment pas depuis une page, et l'adresse doit être celle inscrite dans la fiche.
+ */
+async function send(mail, patientId) {
+  let answer;
   try {
-    const refusal = answerRefusal(await base44.integrations.Core.SendEmail(mail));
-    if (refusal) throw Object.assign(new Error(refusal), { status: 400 });
+    ({ data: { answer } = {} } = await base44.functions.invoke('sendPatientEmail', {
+      patient_id: patientId,
+      mail,
+    }));
   } catch (error) {
-    if (!isAccountRefusal(error)) throw error;
-    console.error('E-mail refusé par Base44 :', error);
-    throw new Error(`L'e-mail n'est pas parti. ${ACCOUNT_ADVICE} Prévenez l'administrateur et téléphonez au patient.`);
+    throw notSent(Object.assign(
+      new Error(error?.response?.data?.error || error?.message || "L'e-mail n'est pas parti."),
+      { status: error?.response?.status },
+    ));
   }
+  const refusal = answerRefusal(answer);
+  if (refusal) throw notSent(Object.assign(new Error(refusal), { status: 400 }));
 }
 
 /**
@@ -29,7 +46,7 @@ async function send(mail) {
 export async function emailPatient({ patient, kind, details, cabinet, phone }) {
   const refusal = emailRefusal(patient);
   if (refusal) throw new Error(refusal);
-  await send(composeEmail({ patient, kind, details, cabinet, phone }));
+  await send(composeEmail({ patient, kind, details, cabinet, phone }), patient.id);
 
   await recordAudit({
     action: 'EMAIL_PATIENT',
