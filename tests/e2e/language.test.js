@@ -41,13 +41,13 @@ test('un médecin néerlandophone consulte avec un modèle, et la note s’enreg
 test('la langue se choisit dans le menu, et se retient', async (t) => {
   const { open, problems, serverProblems } = await startApp(t);
   const page = await open('tom', 'Patients');
-  await page.getByRole('link', { name: 'Ordonnances' }).first().waitFor();
+  await page.getByRole('link', { name: 'Facturation' }).first().waitFor();
   await page.getByRole('button', { name: /Tom Maes|Compte/ }).first().click();
   await page.getByRole('button', { name: 'Nederlands' }).click();
-  await page.getByRole('link', { name: nl('Ordonnances') }).first().waitFor();
+  await page.getByRole('link', { name: nl('Facturation') }).first().waitFor();
   assert.equal(await page.locator('html').getAttribute('lang'), 'nl');
   await page.reload();
-  await page.getByRole('link', { name: nl('Ordonnances') }).first().waitFor();
+  await page.getByRole('link', { name: nl('Facturation') }).first().waitFor();
   await page.waitForLoadState('networkidle');
   assert.deepEqual([...problems, ...serverProblems()], []);
 });
@@ -59,7 +59,7 @@ const FRENCH = /(?<![\p{L}'’-])(le|la|les|des|du|une|est|sont|avec|pour|dans|a
 const WRITTEN = /Revoir la tension|Rue des Tilleuls|Pas de réanimation/;
 const PAGES = [
   'Dashboard', 'Patients', 'Patients?patient=georges', 'Patients?patient=georges&tab=admin', 'Patients?patient=georges&tab=antecedents', 'Patients?patient=georges&tab=suivi',
-  'Patients?patient=georges&tab=labo', 'Patients?patient=georges&tab=documents', 'Patients?patient=georges&tab=ordonnances', 'Patients?patient=georges&tab=billing', 'Patients?patient=georges&action=consultation', 'Agenda', 'Prescriptions', 'Facturation', 'Lettres', 'Inbox', 'ProfilMedecin', 'Services', 'Garde', 'Stock', 'Statistiques', 'Documentation',
+  'Patients?patient=georges&tab=labo', 'Patients?patient=georges&tab=documents', 'Patients?patient=georges&tab=ordonnances', 'Patients?patient=georges&tab=billing', 'Patients?patient=georges&action=consultation', 'Agenda', 'Facturation', 'Lettres', 'Inbox', 'ProfilMedecin', 'Services', 'Garde', 'Stock', 'Statistiques', 'Documentation',
 ];
 
 /** Textes visibles que l'app a écrits elle-même. */
@@ -78,7 +78,7 @@ test('en anglais, aucun écran courant ne garde de phrase française', async (t)
   const page = await open('tom', 'Patients');
   await page.getByRole('button', { name: /Tom Maes|Compte/ }).first().click();
   await page.getByRole('button', { name: 'English' }).click();
-  await page.getByRole('link', { name: 'Prescriptions' }).first().waitFor();
+  await page.getByRole('link', { name: 'Billing' }).first().waitFor();
   assert.equal(await page.locator('html').getAttribute('lang'), 'en');
   const left = [];
   const queue = [...PAGES];

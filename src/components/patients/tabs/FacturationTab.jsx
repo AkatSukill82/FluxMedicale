@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { useAuth } from '@/lib/AuthContext';
 import { cn } from '@/lib/utils';
 import InvoiceDetails from '../../facturation/InvoiceDetails';
+import { useInvoiceAuthors } from '../../facturation/useInvoiceAuthors';
 import { describeInvoice, servicesOf } from '../../facturation/InvoiceList';
 import { formatCents, formatDateSafe, getInvoiceLabel, getPatientDue, useBillingAccess } from '../../facturation/invoiceUtils';
 import PaidDialog from '../../facturation/PaidDialog';
@@ -41,7 +42,7 @@ function Due({ due, invoices }) {
 }
 
 /** @param {boolean} hasPayColumn  une autre ligne a le bouton « Payé » : les montants restent alignés */
-function Row({ invoice, isSelected, withDoctor, hasPayColumn, onOpen, onPay }) {
+function Row({ invoice, author, isSelected, withDoctor, hasPayColumn, onOpen, onPay }) {
   const state = describeInvoice(invoice);
   const isDue = getPatientDue(invoice) > 0;
   return (
@@ -52,7 +53,8 @@ function Row({ invoice, isSelected, withDoctor, hasPayColumn, onOpen, onPay }) {
           <span translate="no" className="line-clamp-2 break-words font-semibold leading-snug">{servicesOf(invoice) || getInvoiceLabel(invoice)}</span>
           <span className="tabular mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-muted-foreground">
             <span>{formatDateSafe(invoice.invoice_date)}</span>
-            {withDoctor && <span translate="no">Dr {invoice.medecin_nom}</span>}
+            {withDoctor && <span translate="no">{author.doctor}</span>}
+            {author.creator && author.creator !== author.doctor && <span>{`Créée par ${author.creator}`}</span>}
             <Badge className={state.color}>{state.label}</Badge>
           </span>
         </span>
@@ -86,7 +88,8 @@ export default function FacturationTab({ patient, writing }) {
   });
   const due = invoices.reduce((sum, invoice) => sum + getPatientDue(invoice), 0);
   const opened = invoices.find(({ id }) => id === openId);
-  const hasSeveralDoctors = new Set(invoices.map((invoice) => invoice.medecin_nom)).size > 1;
+  const authorsOf = useInvoiceAuthors();
+  const hasSeveralDoctors = new Set(invoices.map((invoice) => authorsOf(invoice).doctor)).size > 1;
   const open = (id) => {
     setOpenId(id);
     if (!window.matchMedia('(min-width: 1024px)').matches) document.querySelector('main')?.scrollTo(0, 0);
@@ -122,7 +125,7 @@ export default function FacturationTab({ patient, writing }) {
               <h3 className="mb-1.5 px-1 text-sm font-semibold text-muted-foreground">{year || 'Sans date'}</h3>
               <ul className="space-y-2">
                 {list.map((invoice) => (
-                  <Row key={invoice.id} invoice={invoice} isSelected={invoice.id === openId} withDoctor={hasSeveralDoctors && Boolean(invoice.medecin_nom)} onOpen={() => open(invoice.id)} hasPayColumn={canCreate && due > 0} onPay={() => setPaying(invoice)} />
+                  <Row key={invoice.id} invoice={invoice} isSelected={invoice.id === openId} author={authorsOf(invoice)} withDoctor={hasSeveralDoctors} onOpen={() => open(invoice.id)} hasPayColumn={canCreate && due > 0} onPay={() => setPaying(invoice)} />
                 ))}
               </ul>
             </section>

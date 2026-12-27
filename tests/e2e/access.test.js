@@ -3,8 +3,8 @@ import { test } from 'node:test';
 import { startApp } from '../support/browser.js';
 
 const PAGES = {
-  claire: ['Dashboard', 'Patients', 'Patients?patient=helene', 'Patients?vue=rappels', 'Agenda', 'Prescriptions', 'Facturation', 'Inbox', 'Statistiques', 'Utilisateurs', 'Securite', 'Audit'],
-  tom: ['Dashboard', 'Patients?patient=marc', 'Patients?vue=rappels', 'Agenda', 'Prescriptions', 'Facturation', 'Inbox', 'Statistiques', 'Securite'],
+  claire: ['Dashboard', 'Patients', 'Patients?patient=helene', 'Patients?vue=rappels', 'Agenda', 'Facturation', 'Inbox', 'Statistiques', 'Utilisateurs', 'Securite', 'Audit'],
+  tom: ['Dashboard', 'Patients?patient=marc', 'Patients?vue=rappels', 'Agenda', 'Facturation', 'Inbox', 'Statistiques', 'Securite'],
   sofia: ['Dashboard', 'Patients', 'Patients?patient=helene', 'Agenda', 'Inbox', 'Stock', 'Securite'],
 };
 

@@ -19,6 +19,7 @@ import {
   centsToInput, eurosToCents, formatCents, formatDateSafe, getBalance, getCollected, getInvoiceLabel, getPatientName, invalidateBilling,
   invoiceStatusLabel, invoiceTypeLabel, isInsuranceError, resolveInvoiceLines, saveInvoiceWithLines, useBillingAccess,
 } from './invoiceUtils';
+import { useInvoiceAuthors } from './useInvoiceAuthors';
 
 const PAYMENT_LABELS = { CARD: 'Carte', CASH: 'Espèces', BANK: 'Virement', PAPER: 'Papier', DOMICILIATION: 'Domiciliation', PAYCONIQ: 'Code QR' };
 
@@ -97,6 +98,7 @@ export default function InvoiceDetails({ invoice, patient, onChanged }) {
   const { user, canEdit, canSend: maySend } = useBillingAccess();
   // Le secrétariat envoie depuis la liste d'attente et n'annule que ses erreurs du jour ; le reste revient au médecin.
   const isOffice = isSecretariat(user);
+  const author = useInvoiceAuthors()(invoice);
   const canSend = maySend && !isOffice;
   const canCancelOwn = isOffice && invoice.encode_par_id === user.id && invoice.invoice_date === format(new Date(), 'yyyy-MM-dd') && !invoice.sent_at && invoice.status !== 'CANCELLED';
 
@@ -235,8 +237,9 @@ export default function InvoiceDetails({ invoice, patient, onChanged }) {
         <Fact label="Mutuelle" isWritten>{invoice.oa_name}</Fact>
         <Fact label="Type">{invoiceTypeLabel(invoice.type)}</Fact>
         <Fact label="Paiement">{PAYMENT_LABELS[invoice.payment_method] || invoice.payment_method}</Fact>
-        <Fact label="Au nom de" isWritten>{invoice.medecin_nom && `Dr ${invoice.medecin_nom}`}</Fact>
-        <Fact label="Encodée par" isWritten>{invoice.encode_par}</Fact>
+        <Fact label="Au nom de" isWritten>{author.doctor}</Fact>
+        <Fact label="Visite faite par" isWritten>{invoice.stagiaire_nom && `Dr ${invoice.stagiaire_nom}`}</Fact>
+        <Fact label="Créée par" isWritten>{author.creator}</Fact>
       </dl>
 
       <section className="rounded-xl border p-4">

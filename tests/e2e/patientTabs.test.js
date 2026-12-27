@@ -33,7 +33,7 @@ test('Facturation : ce que le patient doit, l’attestation s’ouvre à côté,
   await list.getByRole('button', { name: /^Consultation recente/ }).click();
   const paper = page.getByRole('article');
   await paper.getByRole('heading', { name: 'Facture F-recente' }).waitFor();
-  await paper.getByText('Dr Tom Maes').waitFor();
+  for (const label of ['Au nom de', 'Créée par']) await paper.locator('div').filter({ has: page.getByText(label, { exact: true }) }).getByText('Dr Tom Maes').last().waitFor();
   await paper.getByText('Consultation au cabinet').waitFor();
   assert.equal(await page.getByRole('dialog').count(), 0);
   const [file] = await Promise.all([page.waitForEvent('download'), paper.getByRole('button', { name: 'Télécharger PDF' }).click()]);
@@ -97,7 +97,7 @@ test('Documents : un fichier s’ajoute, se lie à une consultation et s’archi
   const doc = new jsPDF();
   doc.text('Radio du genou', 20, 20);
   await sheet.locator('input[type=file]').setInputFiles({ name: 'radio-genou.pdf', mimeType: 'application/pdf', buffer: Buffer.from(doc.output('arraybuffer')) });
-  assert.equal(await sheet.getByRole('textbox', { name: 'Titre' }).inputValue(), 'radio-genou');
+  await eventually(async () => await sheet.getByRole('textbox', { name: 'Titre' }).inputValue() === 'radio-genou', 'titre repris du fichier');
   await list.getByRole('searchbox').fill('zzz');
   await list.getByRole('searchbox').fill('');
   await sheet.getByText('radio-genou.pdf').waitFor();

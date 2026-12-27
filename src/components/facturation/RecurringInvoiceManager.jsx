@@ -158,7 +158,7 @@ export default function RecurringInvoiceManager() {
       });
 
       try {
-        await createInvoiceLines(invoice.id, lines, today);
+        await createInvoiceLines(invoice, lines, today);
       } catch (error) {
         console.error('Lignes détaillées non enregistrées:', error);
         toast.warning('Facture créée, mais le détail par code INAMI n\'a pas pu être enregistré.');

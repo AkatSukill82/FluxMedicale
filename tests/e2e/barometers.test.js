@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { format, subDays } from 'date-fns';
 import { antibioticPeriods } from '../../src/components/barometers/barometers.js';
+import { barometersToSend } from '../../src/components/barometers/due.js';
 import { startApp } from '../support/browser.js';
 import data, { people } from './data.js';
 
@@ -22,7 +23,7 @@ test('les baromètres : les chiffres du cabinet, qui il manque, et rien d’envo
   const { open, server, problems, serverProblems } = await startApp(t, { changes });
   const page = await open('claire', 'Statistiques', { size: 'tablet' });
   await page.getByRole('tab', { name: 'Baromètres' }).click();
-  await page.getByText("Rien n'est envoyé.", { exact: false }).waitFor();
+  await page.getByText("FluxMed n'envoie rien lui-même.", { exact: false }).waitFor();
   const row = (name) => page.getByRole('listitem').getByRole('button', { name });
   await row(/^HbA1c.*1 sur 1/).waitFor();
   await row(/^Examen des pieds.*0 sur 1/).waitFor();
@@ -39,10 +40,20 @@ test('les baromètres : les chiffres du cabinet, qui il manque, et rien d’envo
   const card = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Bronchite, bronchiolite' }) });
   await card.getByRole('button', { name: 'Âges et patients' }).click();
   await card.getByRole('link', { name: /Marc Delvaux.*Amoxicilline 1 g/ }).waitFor();
+  const collection = page.getByRole('region', { name: 'Dernière collecte' });
+  await collection.getByText('Pas encore créé').waitFor();
+  assert.equal(await collection.getByRole('button', { name: 'Télécharger les totaux' }).count(), 0, 'il faut d’abord le créer');
+  await collection.getByRole('button', { name: 'Créer le baromètre' }).click();
+  await collection.getByText(/^Créé le .* par Claire Fontaine\. Pas encore envoyé/).waitFor();
   const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Télécharger les totaux' }).click()]);
   const text = await (await import('node:fs/promises')).readFile(await file.path(), 'utf8');
   assert.match(text, /"R78";"75 ans et plus";.*"1";"1";"1";"0"/);
   assert.doesNotMatch(text, /Delvaux|Marc/);
+  await collection.getByRole('button', { name: 'Noter comme envoyé' }).click();
+  await collection.getByText(/^Envoyé le .*, noté par Claire Fontaine/).waitFor();
+  const [report] = server.tables.BarometerReport;
+  assert.deepEqual([server.tables.BarometerReport.length, report.cabinet_id, report.barometer, report.envoye_par], [1, 'oak', 'antibiotiques', 'Claire Fontaine']);
+  assert.doesNotMatch(JSON.stringify(report.totals), /Delvaux|Marc/);
   assert.ok(server.tables.AuditLog.some(({ action }) => action === 'ANALYSIS_PATIENTS_VIEW'), 'voir les noms laisse une trace');
 
   await page.getByRole('button', { name: /^Qualité du dossier/ }).click();
@@ -56,4 +67,31 @@ test('un spécialiste n’a pas les baromètres de médecine générale', async 
   await page.getByRole('button', { name: 'Nouvelle analyse' }).waitFor();
   assert.equal(await page.getByRole('tab', { name: 'Baromètres' }).count(), 0);
   assert.deepEqual(problems, []);
+});
+
+test('les baromètres sont pour l’administrateur : lui seul a l’onglet, et le rappel à la connexion', async (t) => {
+  const { open, server, problems, serverProblems } = await startApp(t);
+  const waiting = barometersToSend([], format(new Date(), 'yyyy-MM-dd'));
+  const reminder = (page) => page.getByRole('alertdialog', { name: /baromètres? à envoyer/ });
+  for (const person of ['tom', 'sofia']) {
+    const page = await open(person, 'Dashboard', { hasReminder: true });
+    await page.waitForLoadState('networkidle');
+    assert.equal(await reminder(page).count(), 0, person);
+  }
+  const doctor = await open('tom', 'Statistiques?onglet=barometres');
+  await doctor.getByRole('tab', { name: 'Mes patients DMG' }).waitFor();
+  assert.equal(await doctor.getByRole('tab', { name: 'Baromètres' }).count(), 0);
+
+  const page = await open('claire', 'Dashboard', { hasReminder: true, size: 'phone' });
+  if (waiting.length) {
+    await reminder(page).getByText(waiting[0].name).waitFor();
+    await reminder(page).getByRole('button', { name: 'Voir les baromètres' }).click();
+    await page.getByRole('region', { name: 'Dernière collecte' }).waitFor();
+    assert.equal(await reminder(page).count(), 0);
+  } else {
+    await page.waitForLoadState('networkidle');
+    assert.equal(await reminder(page).count(), 0, 'pas de collecte récente');
+  }
+  assert.equal((server.tables.BarometerReport || []).length, 0);
+  assert.deepEqual([...problems, ...serverProblems()], []);
 });

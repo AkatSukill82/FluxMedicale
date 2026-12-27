@@ -15,6 +15,8 @@ const AS_TEXT = {
   ConsultationNote: 'Note de consultation', VisitQuestionnaire: 'Questionnaire rempli par le patient', GrowthMeasurement: 'Croissance', Screening: 'Dépistage', CareTrajectory: 'Trajet de soins', TreatmentPlan: 'Plan de traitement',
   MedexCertificate: "Certificat d'incapacité", ChapterIVRequest: 'Demande de remboursement (chapitre IV)', MedicalReport: 'Rapport médical',
 };
+/** Tout ce qui se lit pour un dossier exporté. */
+export const RECORD_ENTITIES = [...CORE, ...Object.keys(AS_TEXT)];
 /** Au-delà, un fichier ne passe plus dans une boîte de messagerie. */
 const MAX_ATTACHED = 20 * 1024 * 1024;
 
@@ -64,12 +66,13 @@ export const readFile = async (entity, id, index) => (await base44.functions.inv
  * Rassemble le dossier, prêt pour `toKmehr` et `dossierPdf`.
  * `leftOut` : ce qui n'y est pas, à dire au médecin avant qu'il ne remette le fichier.
  *
- * @param {{ withFiles?: boolean, withConfidential?: boolean, onProgress?: (text: string) => void }} [options]
+ * @param {{ withFiles?: boolean, withConfidential?: boolean, onProgress?: (text: string) => void, maxAttached?: number, source?: { collected: object, doctor: object, letterheads: object } }} [options]
+ *   `source` : déjà lu, pour un export de plusieurs dossiers (exportMany.js)
  */
-export async function gatherRecord(patientId, { withFiles = false, withConfidential = false, onProgress } = {}) {
+export async function gatherRecord(patientId, { withFiles = false, withConfidential = false, onProgress, maxAttached = MAX_ATTACHED, source } = {}) {
   onProgress?.('Lecture du dossier…');
-  const [{ patient, sections, incomplete, relatives }, doctor, { data: letterheads }] = await Promise.all([
-    collectPatientData(patientId, { only: [...CORE, ...Object.keys(AS_TEXT)] }),
+  const [{ patient, sections, incomplete, relatives }, doctor, { data: letterheads }] = source ? [source.collected, source.doctor, { data: source.letterheads }] : await Promise.all([
+    collectPatientData(patientId, { only: RECORD_ENTITIES }),
     base44.auth.me(),
     base44.functions.invoke('cabinet', { action: 'letterheads' }).catch(() => ({ data: {} })),
   ]);
@@ -116,7 +119,7 @@ export async function gatherRecord(patientId, { withFiles = false, withConfident
         const file = await readFile(entity, record.id);
         const mime = isMedia(type) ? type : file.mime;
         size += file.size;
-        if (isMedia(mime) && size <= MAX_ATTACHED) files.set(record.id, { mime, base64: file.base64 });
+        if (isMedia(mime) && size <= maxAttached) files.set(record.id, { mime, base64: file.base64 });
         else missing += 1;
       } catch (error) {
         console.error('Pièce jointe non lue :', error?.message);

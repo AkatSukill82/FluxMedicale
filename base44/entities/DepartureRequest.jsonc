@@ -1,0 +1,79 @@
+{
+  "name": "DepartureRequest",
+  "type": "object",
+  "description": "Un médecin demande à quitter son cabinet avec les patients dont il tient le DMG. Un autre administrateur répond. Écrite et lue par la fonction « cabinet » seule ; aucun patient n'y est nommé.",
+  "properties": {
+    "cabinet_id": {
+      "type": "string",
+      "description": "Cabinet que le médecin quitte"
+    },
+    "medecin_id": {
+      "type": "string",
+      "description": "Médecin qui demande"
+    },
+    "medecin_email": {
+      "type": "string",
+      "description": "Son e-mail"
+    },
+    "nombre": {
+      "type": "integer",
+      "description": "Nombre de patients avec DMG chez lui, le jour de la demande"
+    },
+    "mot": {
+      "type": "string",
+      "description": "Mot du médecin, sans identité de patient"
+    },
+    "statut": {
+      "type": "string",
+      "enum": [
+        "demandee",
+        "acceptee",
+        "refusee",
+        "annulee"
+      ],
+      "default": "demandee"
+    },
+    "demande_le": {
+      "type": "string",
+      "description": "Date de la demande",
+      "format": "date-time"
+    },
+    "repondu_le": {
+      "type": "string",
+      "description": "Date de la réponse",
+      "format": "date-time"
+    },
+    "repondu_par": {
+      "type": "string",
+      "description": "Nom de la personne qui a répondu"
+    }
+  },
+  "required": [
+    "cabinet_id",
+    "medecin_id",
+    "statut",
+    "demande_le"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "systeme"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "systeme"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "systeme"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "systeme"
+      }
+    }
+  }
+}

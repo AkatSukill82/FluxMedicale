@@ -1,4 +1,6 @@
 import { useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { base44 } from '@/api/base44Client';
 import { useOnlineStatus } from '../../OfflineIndicator';
 import { useReceivedFiles, useWrittenDocuments } from '../../documents/usePatientDocuments';
 import { useLabResults } from '../../lab/useLabResults';
@@ -10,15 +12,19 @@ export function useRecord(patientId) {
   const isOnline = useOnlineStatus();
   const consultations = useOfflineConsultations(patientId);
   const prescriptions = useOfflinePrescriptions(patientId);
+  const electronic = useQuery({
+    queryKey: ['ePrescriptions', patientId], enabled: !!patientId,
+    queryFn: () => base44.entities.EPrescription.filter({ patient_id: patientId }, '-date_prescription', 200),
+  });
   const labs = useLabResults(patientId);
   const documents = useWrittenDocuments(patientId);
   const files = useReceivedFiles(patientId);
 
   const entries = useMemo(
-    () => buildEntries({ consultations: consultations.data, reports: labs.reports, prescriptions: prescriptions.data, documents: documents.data, files: files.data }),
-    [consultations.data, labs.reports, prescriptions.data, documents.data, files.data],
+    () => buildEntries({ consultations: consultations.data, reports: labs.reports, prescriptions: prescriptions.data, electronic: electronic.data, documents: documents.data, files: files.data }),
+    [consultations.data, labs.reports, prescriptions.data, electronic.data, documents.data, files.data],
   );
-  const sources = [['consultations', consultations], ['labo', labs], ['ordonnances', prescriptions], ['documents', documents], ['fichiers ajoutés', files]];
+  const sources = [['consultations', consultations], ['labo', labs], ['ordonnances', prescriptions], ...(isOnline ? [['ordonnances électroniques', electronic]] : []), ['documents', documents], ['fichiers ajoutés', files]];
   // Une lecture en pause sans connexion n'est pas une liste vide.
   const failed = sources.filter(([, query]) => query.isError || (query.isPending && !query.isLoading));
   return {

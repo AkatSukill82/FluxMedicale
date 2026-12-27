@@ -56,6 +56,7 @@ import { plainError } from "@/lib/plainError";
 import { ROLES, ROLE_LABELS, ROLE_DESCRIPTIONS, ROLE_COLORS } from '../components/auth/RBACGuard';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import CabinetManager from '@/components/cabinet/CabinetManager';
+import { DepartureRequests } from '@/components/dmg/Departure';
 import SamListPanel from '@/components/referential/SamListPanel';
 import ExternalServicesPanel from '@/components/gdpr/ExternalServicesPanel';
 import { validateEmail } from '@/components/utils/validators';
@@ -511,6 +512,7 @@ export default function Utilisateurs() {
         </TabsContent>
 
         <TabsContent value="cabinets">
+          <DepartureRequests />
           <CabinetManager />
         </TabsContent>
 

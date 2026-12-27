@@ -11,6 +11,7 @@ import { plainError } from '@/lib/plainError';
 import { createPageUrl } from '@/utils';
 import { PERMISSIONS, usePermissions } from '../auth/RBACGuard';
 import { isInsuranceError } from '../facturation/invoiceUtils';
+import { taskOwner, taskText, useMedicationTasks } from '../prescriptions/useMedicationRequests';
 import { useSyncManager } from '../offline/useSyncManager';
 import { callSecretariat, isSecretariat } from '../secretariat/secretariat';
 import { useServiceStatus } from './useServiceStatus';
@@ -18,6 +19,7 @@ import { useServiceStatus } from './useServiceStatus';
 /** Un rappel raté il y a longtemps ne sert plus au patient. */
 const REMINDER_DAYS = 14;
 const MAX_DRAFTS = 5;
+const MAX_REQUESTS = 5;
 
 const count = (n, one, many) => `${n} ${n > 1 ? many : one}`;
 const patientName = (patient) => [patient?.name?.[0]?.given?.[0], patient?.name?.[0]?.family].filter(Boolean).join(' ') || 'un patient';
@@ -28,13 +30,20 @@ const loadReminders = () => base44.entities.PatientReminder.filter(
   { statut: 'echec', date_rappel: { $gte: subDays(new Date(), REMINDER_DAYS).toISOString() } }, '-date_rappel', 100,
 );
 async function loadDrafts(email) {
-  // Celles du jour sont peut-être encore en cours.
-  const drafts = await base44.entities.Consultation.filter(
-    { statut: 'Brouillon', medecin_email: email, date_consultation: { $lt: startOfDay(new Date()).toISOString() } }, '-date_consultation', 50,
-  );
+  const all = await base44.entities.Consultation.filter({ statut: 'Brouillon', medecin_email: email }, '-date_consultation', 100);
+  // Celles du jour sont peut-être encore en cours, sauf si le secrétariat vient de les préparer.
+  const today = startOfDay(new Date());
+  const drafts = all.filter((draft) => draft.encode_par || new Date(draft.date_consultation) < today);
   const ids = [...new Set(drafts.slice(0, MAX_DRAFTS).map((draft) => draft.patient_id))];
   const patients = ids.length ? await base44.entities.Patient.filter({ id: { $in: ids } }) : [];
   return drafts.map((draft) => ({ ...draft, patient: patients.find(({ id }) => id === draft.patient_id) }));
+}
+
+/** Une ligne par patient : ses demandes de médicaments se règlent ensemble, dans son dossier. */
+function byPatient(tasks) {
+  const groups = new Map();
+  tasks.forEach((task) => groups.set(task.record.patient_id, [...(groups.get(task.record.patient_id) || []), task]));
+  return [...groups].map(([patientId, list]) => ({ patientId, list }));
 }
 
 /**
@@ -57,6 +66,14 @@ export function useToFix() {
     calendar: hasPermission(PERMISSIONS.VIEW_CALENDAR),
     consultations: hasPermission(PERMISSIONS.CREATE_CONSULTATIONS),
   };
+
+  const sent = useMedicationTasks({ isEnabled: hasPermission(PERMISSIONS.CREATE_PRESCRIPTIONS) });
+  const requests = byPatient(sent.tasks.filter((task) => [user?.email, ''].includes(taskOwner(task))));
+  const requestIds = requests.slice(0, MAX_REQUESTS).map(({ patientId }) => patientId);
+  const { data: requesters = [] } = useQuery({
+    queryKey: ['toFix', 'patients', requestIds.join()], enabled: requestIds.length > 0,
+    queryFn: () => base44.entities.Patient.filter({ id: { $in: requestIds } }),
+  });
 
   const { data } = useQuery({
     queryKey: ['toFix', user?.id],
@@ -109,6 +126,17 @@ export function useToFix() {
       detail: 'Gardé sur cet appareil. Il faut choisir quoi en faire.',
       action: 'Régler', onAction: () => openPanel('domicile'),
     },
+    ...requests.slice(0, MAX_REQUESTS).map(({ patientId, list }) => ({
+      id: `requests-${patientId}`,
+      title: `Médicaments de ${patientName(requesters.find(({ id }) => id === patientId))}`,
+      detail: list.length > 1 ? `${taskText(list[0])}. Et ${list.length - 1} de plus.` : taskText(list[0]),
+      action: 'Ouvrir', to: createPageUrl(`Patients?patient=${patientId}&tab=ordonnances`),
+    })),
+    requests.length > MAX_REQUESTS && {
+      id: 'more-requests',
+      title: count(requests.length - MAX_REQUESTS, 'autre patient attend une décision pour ses médicaments', 'autres patients attendent une décision pour leurs médicaments'),
+      detail: 'Ils apparaîtront ici après les premiers.',
+    },
     refusedCount > 0 && {
       id: 'refused',
       title: count(refusedCount, 'attestation refusée par la mutuelle', 'attestations refusées par la mutuelle'),
@@ -123,9 +151,11 @@ export function useToFix() {
     },
     ...drafts.slice(0, MAX_DRAFTS).map((draft) => ({
       id: draft.id,
-      title: `Consultation de ${patientName(draft.patient)} pas terminée`,
-      detail: `Commencée le ${format(new Date(draft.date_consultation), 'd MMMM', { locale: dateLocale })}. Votre texte est gardé.`,
-      action: 'Reprendre', to: createPageUrl(`Patients?patient=${draft.patient_id}&action=consultation&reprise=${draft.id}`),
+      title: draft.encode_par ? `Consultation de ${patientName(draft.patient)} à terminer` : `Consultation de ${patientName(draft.patient)} pas terminée`,
+      detail: draft.encode_par
+        ? `Préparée par ${draft.encode_par}. À relire et à enregistrer.`
+        : `Commencée le ${format(new Date(draft.date_consultation), 'd MMMM', { locale: dateLocale })}. Votre texte est gardé.`,
+      action: draft.encode_par ? 'Relire' : 'Reprendre', to: createPageUrl(`Patients?patient=${draft.patient_id}&action=consultation&reprise=${draft.id}`),
     })),
     drafts.length > MAX_DRAFTS && {
       id: 'more-drafts',
@@ -133,5 +163,5 @@ export function useToFix() {
       detail: 'Elles apparaîtront ici après les premières.',
     },
   ].filter(Boolean);
-  return { items, isPartial };
+  return { items, isPartial: isPartial || sent.isError };
 }

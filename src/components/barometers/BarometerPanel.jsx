@@ -1,72 +1,32 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { format, parseISO } from 'date-fns';
-import { Activity, ChevronDown, ChevronRight, Download, Droplets, FolderCheck, Loader2, Pill } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Activity, ChevronDown, Droplets, FolderCheck, Pill } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { COLON } from '@/i18n/language';
 import { recordAudit } from '@/lib/auditLog';
 import { cn } from '@/lib/utils';
 import { createPageUrl } from '@/utils';
-import { entitiesFor, percent, showPercent } from '../analysis/criteria';
-import { Failure, Workbench } from '../analysis/PatientAnalysis';
+import { entitiesFor, showPercent } from '../analysis/criteria';
+import { Bar, Figure, FigureList, FOCUS, Reading } from '../analysis/figures';
+import { Workbench } from '../analysis/PatientAnalysis';
 import { useAnalysisData, useMyAnalyses } from '../analysis/useAnalysisData';
 import { getPatientFullName } from '../prescriptions/prescriptionService';
-import { downloadCsv } from '../utils/csv';
 import {
   analysesOf, antibioticPeriods, antibioticUse, barometerOf, BAROMETERS, computeBarometer, FIRST_CHOICE_TARGET, nextCollection, QUINOLONE_TARGET, totalsOf,
 } from './barometers';
+import CollectionReport from './CollectionReport';
+import { isToSend } from './due';
+import { useBarometerReports } from './reports';
 
 const LOOKS = {
   diabete: [Droplets, 'bg-blush'], reins: [Activity, 'bg-blue-50'], antibiotiques: [Pill, 'bg-green-50'], dmi: [FolderCheck, 'bg-secondary'],
 };
-const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring';
 const showDay = (day) => format(parseISO(day), 'dd/MM/yyyy');
 const today = () => format(new Date(), 'yyyy-MM-dd');
 /** En dessous, un seul patient change tout : on montre le chiffre sans juger. */
 const ENOUGH = 10;
 const nameOf = ({ patient }) => getPatientFullName(patient);
-
-function Bar({ count, total, className }) {
-  return (
-    <span aria-hidden="true" className={cn('block h-2.5 overflow-hidden rounded-full bg-secondary', className)}>
-      <span className="block h-full rounded-full bg-primary" style={{ width: `${total ? percent(count, total) : 0}%` }} />
-    </span>
-  );
-}
-
-/** Un chiffre du baromètre : on le touche pour voir qui il manque. */
-function Indicator({ entry, onOpen }) {
-  const { label, when, count, total } = entry;
-  return (
-    <li>
-      <button type="button" disabled={!total} onClick={() => onOpen(entry.analysis)} className={cn('grid min-h-14 w-full grid-cols-[minmax(0,1fr)_auto_1.25rem] items-center gap-x-4 gap-y-1.5 px-4 py-2.5 text-left transition-colors enabled:hover:bg-accent sm:grid-cols-[minmax(0,15rem)_minmax(0,1fr)_8.5rem_1.25rem] sm:px-5', FOCUS)}>
-        <span className="min-w-0"><span className="block break-words font-medium">{label}</span>{when && <span className="block text-sm text-muted-foreground">{when}</span>}</span>
-        <Bar count={count} total={total} className="order-4 col-span-3 sm:order-none sm:col-span-1" />
-        <span className="tabular text-right">{total ? <><strong className="text-lg">{showPercent(count, total)}</strong> <span className="block text-sm text-muted-foreground">{count} sur {total}</span></> : <span className="text-sm text-muted-foreground">Aucun patient</span>}</span>
-        <ChevronRight className={cn('h-5 w-5 text-muted-foreground', !total && 'invisible')} />
-      </button>
-    </li>
-  );
-}
-
-const List = ({ title, children }) => (
-  <section className="space-y-2.5">
-    <h3 className="text-lg font-semibold">{title}</h3>
-    <ul className="divide-y overflow-hidden rounded-3xl border bg-card">{children}</ul>
-  </section>
-);
-
-function Reading({ isError, refetch }) {
-  if (isError) return <Failure onRetry={refetch} />;
-  return <p className="flex items-center justify-center gap-3 py-16 text-muted-foreground" role="status"><Loader2 className="h-5 w-5 animate-spin" /> Lecture des dossiers…</p>;
-}
-
-const DownloadTotals = ({ barometer, rows }) => (
-  <Button variant="outline" size="sm" onClick={() => {
-    downloadCsv(`barometre-${barometer.id}.csv`, rows());
-    recordAudit({ action: 'BAROMETER_EXPORT_CSV', target_entity: 'Patient', details: `Totaux sans nom : ${barometer.name}` });
-  }}><Download /> Télécharger les totaux</Button>
-);
 
 function Chronic({ barometer, options, onOpen }) {
   const { base, prevalence, indicators, uncoded } = analysesOf(barometer);
@@ -75,6 +35,7 @@ function Chronic({ barometer, options, onOpen }) {
   if (!result) return <Reading isError={isError} refetch={refetch} />;
   return (
     <div className="space-y-6">
+      <CollectionReport barometer={barometer} user={options.user} at={options.at} rows={() => totalsOf(barometer, { result })} />
       {result.uncoded.count > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-orange-100 px-4 py-3 text-orange-950">
           <p className="min-w-0 flex-1 basis-64"><strong className="font-semibold">{result.uncoded.count} {result.uncoded.count > 1 ? 'patients ne sont pas comptés' : "patient n'est pas compté"}.</strong> « {uncoded.text} » se lit dans leur dossier, mais sans code. Ajoutez le code dans l&apos;antécédent.</p>
@@ -82,10 +43,9 @@ function Chronic({ barometer, options, onOpen }) {
         </div>
       )}
       <div className="grid items-start gap-6 2xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-        <List title="Dans le cabinet, parmi les patients avec DMG">{result.prevalence.map((entry) => <Indicator key={entry.label} entry={entry} onOpen={onOpen} />)}</List>
-        <List title={`Suivi de ${result.total} ${result.total > 1 ? 'patients' : 'patient'}`}>{result.indicators.map((entry) => <Indicator key={entry.label} entry={entry} onOpen={onOpen} />)}</List>
+        <FigureList title="Dans le cabinet, parmi les patients avec DMG">{result.prevalence.map((entry) => <Figure key={entry.label} entry={entry} onOpen={onOpen} />)}</FigureList>
+        <FigureList title={`Suivi de ${result.total} ${result.total > 1 ? 'patients' : 'patient'}`}>{result.indicators.map((entry) => <Figure key={entry.label} entry={entry} onOpen={onOpen} />)}</FigureList>
       </div>
-      <DownloadTotals barometer={barometer} rows={() => totalsOf(barometer, { result })} />
     </div>
   );
 }
@@ -156,6 +116,7 @@ function Antibiotics({ barometer, options }) {
   if (!use) return <Reading isError={isError} refetch={refetch} />;
   return (
     <div className="space-y-5">
+      <CollectionReport barometer={barometer} user={options.user} at={options.at} rows={() => totalsOf(barometer, { use: antibioticUse(data, periods.last, options), period: periods.last })} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div role="group" aria-label="Période" className="flex max-w-full flex-wrap gap-1 rounded-3xl bg-secondary p-1">
           {[['last', 'Dernière période'], ['current', 'En cours']].map(([key, label]) => (
@@ -166,17 +127,18 @@ function Antibiotics({ barometer, options }) {
       </div>
       <ul className="grid items-start gap-4 md:grid-cols-2 2xl:grid-cols-3">{use.map((entry) => <Infection key={entry.infection.code} entry={entry} />)}</ul>
       <p className="max-w-[80ch] text-sm text-muted-foreground">Seules les consultations avec un code comptent (par exemple R78 ou J20.9). Un antibiotique compte s&apos;il est prescrit le jour de la consultation. L&apos;équivalence entre les codes CISP-2 et CIM-10 est celle de FluxMed. Ces chiffres décrivent vos habitudes : ils ne disent pas quoi prescrire à un patient.</p>
-      <DownloadTotals barometer={barometer} rows={() => totalsOf(barometer, { use, period })} />
     </div>
   );
 }
 
-/** Les quatre baromètres officiels, calculés dans l'app. Rien ne part : voir docs/barometres.md. */
+/** Les quatre baromètres officiels, calculés dans l'app, pour l'administrateur du cabinet. Rien ne part : voir docs/barometres.md. */
 export default function BarometerPanel() {
   const { user, hasColleagues, doctors } = useMyAnalyses();
-  const [chosen, setChosen] = useState('diabete');
-  const [opened, setOpened] = useState(null);
   const [at] = useState(today);
+  const { reports } = useBarometerReports(user);
+  const [params] = useSearchParams();
+  const [chosen, setChosen] = useState(() => barometerOf(params.get('barometre'))?.id || 'diabete');
+  const [opened, setOpened] = useState(null);
   const options = useMemo(() => ({ user, doctors, at }), [user, doctors, at]);
   const barometer = barometerOf(chosen);
   useEffect(() => {
@@ -188,7 +150,7 @@ export default function BarometerPanel() {
   return (
     <div className="space-y-6">
       <p className="rounded-2xl bg-orange-100 px-4 py-3 text-orange-950">
-        <strong className="font-semibold">Rien n&apos;est envoyé.</strong> FluxMed calcule vos chiffres, mais n&apos;est pas encore relié à healthdata.be et ne vous inscrit pas. Pour la prime de pratique intégrée, inscrivez le cabinet dans un logiciel déjà relié.
+        <strong className="font-semibold">FluxMed n&apos;envoie rien lui-même.</strong> Il calcule les baromètres, mais n&apos;est pas encore relié à healthdata.be et n&apos;inscrit pas le cabinet. Envoyez-les avec un logiciel déjà relié, puis notez-le ici.
       </p>
       <div role="group" aria-label="Baromètre" className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {BAROMETERS.map((b) => {
@@ -196,7 +158,9 @@ export default function BarometerPanel() {
           return (
             <button key={b.id} type="button" aria-pressed={chosen === b.id} onClick={() => setChosen(b.id)} className={cn('flex min-w-0 flex-col gap-2 rounded-3xl border-2 border-transparent p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:flex-row sm:items-center sm:gap-4', color, chosen === b.id && 'border-primary')}>
               <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-card"><Icon className="h-5 w-5" /></span>
-              <span className="min-w-0"><span className="block break-words font-semibold leading-tight">{b.name}</span><span className="tabular mt-0.5 block text-sm text-muted-foreground">Collecte le {showDay(nextCollection(b, at))}</span></span>
+              <span className="min-w-0"><span className="block break-words font-semibold leading-tight">{b.name}</span>{isToSend(b, reports, at)
+                ? <span className="mt-1 inline-block rounded-full bg-orange-100 px-2 text-sm text-orange-950">À envoyer</span>
+                : <span className="tabular mt-0.5 block text-sm text-muted-foreground">{`Collecte le ${showDay(nextCollection(b, at))}`}</span>}</span>
             </button>
           );
         })}
@@ -205,11 +169,12 @@ export default function BarometerPanel() {
       <section aria-label={barometer.name} className="space-y-6">
         <div className="max-w-[90ch] space-y-1">
           <h2 className="text-xl font-bold">{barometer.name}</h2>
-          <p className="text-muted-foreground">{barometer.about && <span>{barometer.about}</span>} <span>Officiellement envoyé {barometer.every}.</span> <span>Envois de FluxMed : aucun.</span></p>
+          <p className="text-muted-foreground">{barometer.about && <span>{barometer.about}</span>} <span>À envoyer {barometer.every}.</span></p>
           {barometer.limits && <p className="text-muted-foreground">{barometer.limits}</p>}
         </div>
         {barometer.population && <Chronic key={barometer.id} barometer={barometer} options={options} onOpen={setOpened} />}
         {barometer.id === 'antibiotiques' && <Antibiotics barometer={barometer} options={options} />}
+        {barometer.id === 'dmi' && <CollectionReport barometer={barometer} user={user} at={at} />}
       </section>
     </div>
   );

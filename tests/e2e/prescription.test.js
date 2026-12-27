@@ -49,21 +49,18 @@ test('un médicament auquel le patient est allergique est signalé', async (t) =
 
 test('un double clic ne valide pas une alerte de médicament sans la lire', async (t) => {
   const { open, server } = await startApp(t);
-  const page = await open('claire', 'Prescriptions');
-  await page.getByRole('button', { name: 'Nouvelle ordonnance' }).click();
-  const form = page.getByRole('dialog');
-  await form.getByRole('combobox').first().click();
-  await page.getByRole('option', { name: /Vandamme/ }).click();
+  const page = await open('claire', 'Patients?patient=helene&tab=ordonnances');
+  const form = page.getByRole('region', { name: 'Nouvelle ordonnance' });
   // Hélène est allergique à la pénicilline.
-  await form.getByRole('button', { name: 'Amoxicilline 1g' }).click();
-  await form.getByRole('button', { name: 'Ajouter ce médicament' }).click();
-  await form.getByRole('button', { name: 'Paracétamol 1g' }).click();
-  const create = form.getByRole('button', { name: 'Créer la prescription' });
+  await form.getByLabel('Rechercher un médicament').fill('Amoxicilline 1 g');
+  await form.getByRole('button', { name: 'Ajouter « Amoxicilline 1 g » tel quel' }).click();
+  await form.getByRole('button', { name: '1x/jour (matin)' }).click();
+  await form.getByLabel(/Durée du traitement/).fill('7');
+  const create = form.getByRole('button', { name: "Enregistrer l'ordonnance" });
   const question = page.getByRole('alertdialog');
   const count = server.tables.Prescription.length;
 
-  await create.click();
-  await question.getByRole('button', { name: 'Continuer sans lui' }).dblclick();
+  await create.dblclick();
   const warning = question.filter({ hasText: 'Prescrire quand même ?' });
   await warning.getByText(/Pénicilline/i).first().waitFor();
   await page.waitForTimeout(700);
@@ -72,14 +69,12 @@ test('un double clic ne valide pas une alerte de médicament sans la lire', asyn
   await question.waitFor({ state: 'detached' });
 
   await create.click();
-  await question.getByRole('button', { name: 'Continuer sans lui' }).click();
   await warning.waitFor();
   await page.keyboard.press('Enter');
   await question.waitFor({ state: 'detached' });
   assert.equal(server.tables.Prescription.length, count, 'la touche Entrée annule');
 
   await create.click();
-  await question.getByRole('button', { name: 'Continuer sans lui' }).click();
   await warning.getByRole('button', { name: 'Prescrire quand même' }).click();
   await eventually(() => server.tables.Prescription.length === count + 1, 'ordonnance enregistrée après une vraie réponse');
 });

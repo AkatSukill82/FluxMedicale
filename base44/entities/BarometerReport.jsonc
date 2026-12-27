@@ -1,0 +1,268 @@
+{
+  "name": "BarometerReport",
+  "type": "object",
+  "description": "Baromètre d'une collecte : des totaux du cabinet, jamais un patient. L'administrateur du cabinet le crée et note son envoi.",
+  "properties": {
+    "cabinet_id": {
+      "type": "string",
+      "description": "Cabinet, ou médecin qui travaille seul"
+    },
+    "barometer": {
+      "type": "string",
+      "enum": [
+        "diabete",
+        "reins",
+        "antibiotiques",
+        "dmi"
+      ]
+    },
+    "collecte": {
+      "type": "string",
+      "description": "Jour officiel de la collecte",
+      "format": "date"
+    },
+    "totals": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "description": "Lignes du tableau des totaux, comme elles se téléchargent"
+    },
+    "cree_par": {
+      "type": "string",
+      "description": "Nom de l'administrateur qui l'a créé"
+    },
+    "cree_le": {
+      "type": "string",
+      "description": "Date de création",
+      "format": "date-time"
+    },
+    "envoye_le": {
+      "type": "string",
+      "description": "Date notée pour l'envoi, fait dans un logiciel relié à healthdata.be",
+      "format": "date-time"
+    },
+    "envoye_par": {
+      "type": "string",
+      "description": "Nom de la personne qui a noté l'envoi"
+    },
+    "sans_suite": {
+      "type": "boolean",
+      "description": "Le cabinet ne participe pas à cette collecte : plus de rappel"
+    }
+  },
+  "required": [
+    "cabinet_id",
+    "barometer",
+    "collecte"
+  ],
+  "rls": {
+    "create": {
+      "$and": [
+        {
+          "user_condition": {
+            "data.acces_dossiers": "ouvert"
+          }
+        },
+        {
+          "$or": [
+            {
+              "$and": [
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "data.cabinet_membre": "oui"
+                  }
+                },
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                }
+              ]
+            },
+            {
+              "$and": [
+                {
+                  "$or": [
+                    {
+                      "user_condition": {
+                        "role": "admin"
+                      }
+                    },
+                    {
+                      "user_condition": {
+                        "role": "editor"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "read": {
+      "$and": [
+        {
+          "user_condition": {
+            "data.acces_dossiers": "ouvert"
+          }
+        },
+        {
+          "$or": [
+            {
+              "$and": [
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "data.cabinet_membre": "oui"
+                  }
+                },
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                }
+              ]
+            },
+            {
+              "$and": [
+                {
+                  "$or": [
+                    {
+                      "user_condition": {
+                        "role": "admin"
+                      }
+                    },
+                    {
+                      "user_condition": {
+                        "role": "editor"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "update": {
+      "$and": [
+        {
+          "user_condition": {
+            "data.acces_dossiers": "ouvert"
+          }
+        },
+        {
+          "$or": [
+            {
+              "$and": [
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "data.cabinet_membre": "oui"
+                  }
+                },
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                }
+              ]
+            },
+            {
+              "$and": [
+                {
+                  "$or": [
+                    {
+                      "user_condition": {
+                        "role": "admin"
+                      }
+                    },
+                    {
+                      "user_condition": {
+                        "role": "editor"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "delete": {
+      "$and": [
+        {
+          "user_condition": {
+            "data.acces_dossiers": "ouvert"
+          }
+        },
+        {
+          "$or": [
+            {
+              "$and": [
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "data.cabinet_membre": "oui"
+                  }
+                },
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                }
+              ]
+            },
+            {
+              "$and": [
+                {
+                  "$or": [
+                    {
+                      "user_condition": {
+                        "role": "admin"
+                      }
+                    },
+                    {
+                      "user_condition": {
+                        "role": "editor"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

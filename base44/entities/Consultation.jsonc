@@ -101,6 +101,28 @@
           }
         }
       }
+    },
+    "encode_par": {
+      "type": "string",
+      "description": "Personne du secrétariat qui a préparé la consultation au nom du médecin",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
+    },
+    "encode_par_id": {
+      "type": "string",
+      "description": "Son identifiant",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
     }
   },
   "required": [
@@ -215,6 +237,46 @@
             {
               "$and": [
                 {
+                  "$or": [
+                    {
+                      "user_condition": {
+                        "role": "editor"
+                      }
+                    },
+                    {
+                      "user_condition": {
+                        "role": "admin"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "data.medecin_email": "{{user.email}}"
+                },
+                {
+                  "$or": [
+                    {
+                      "$and": [
+                        {
+                          "user_condition": {
+                            "data.cabinet_membre": "oui"
+                          }
+                        },
+                        {
+                          "data.cabinet_id": "{{user.data.cabinet_id}}"
+                        }
+                      ]
+                    },
+                    {
+                      "data.cabinet_id": "{{user.id}}"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "$and": [
+                {
                   "user_condition": {
                     "data.cabinet_membre": "oui"
                   }
@@ -293,6 +355,46 @@
             },
             {
               "created_by": "{{user.email}}"
+            },
+            {
+              "$and": [
+                {
+                  "$or": [
+                    {
+                      "user_condition": {
+                        "role": "editor"
+                      }
+                    },
+                    {
+                      "user_condition": {
+                        "role": "admin"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "data.medecin_email": "{{user.email}}"
+                },
+                {
+                  "$or": [
+                    {
+                      "$and": [
+                        {
+                          "user_condition": {
+                            "data.cabinet_membre": "oui"
+                          }
+                        },
+                        {
+                          "data.cabinet_id": "{{user.data.cabinet_id}}"
+                        }
+                      ]
+                    },
+                    {
+                      "data.cabinet_id": "{{user.id}}"
+                    }
+                  ]
+                }
+              ]
             }
           ]
         },
@@ -336,6 +438,46 @@
             },
             {
               "created_by": "{{user.email}}"
+            },
+            {
+              "$and": [
+                {
+                  "$or": [
+                    {
+                      "user_condition": {
+                        "role": "editor"
+                      }
+                    },
+                    {
+                      "user_condition": {
+                        "role": "admin"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "data.medecin_email": "{{user.email}}"
+                },
+                {
+                  "$or": [
+                    {
+                      "$and": [
+                        {
+                          "user_condition": {
+                            "data.cabinet_membre": "oui"
+                          }
+                        },
+                        {
+                          "data.cabinet_id": "{{user.data.cabinet_id}}"
+                        }
+                      ]
+                    },
+                    {
+                      "data.cabinet_id": "{{user.id}}"
+                    }
+                  ]
+                }
+              ]
             }
           ]
         },

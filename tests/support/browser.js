@@ -52,11 +52,17 @@ export async function startApp(t, { changes = {}, faults, hasOutage = false, fil
     await server.stop();
   });
 
-  const open = async (person, path, { size = 'computer', language = 'fr' } = {}) => {
+  const open = async (person, path, { size = 'computer', language = 'fr', hasReminder = false } = {}) => {
     // Le premier affichage suit la langue du navigateur.
     const context = await browser.newContext({ ...SIZES[size], locale: `${language}-BE`, timezoneId: 'Europe/Brussels' });
     // Une session ouverte la veille se ferme : celle-ci vient de commencer.
-    await context.addInitScript(() => { try { sessionStorage.setItem('fluxmed_connexion', String(Date.now())); } catch { /* page vide */ } });
+    // Le rappel des baromètres dépend de la date du jour : il ne s'ouvre que dans l'essai qui le demande.
+    await context.addInitScript((isSeen) => {
+      try {
+        sessionStorage.setItem('fluxmed_connexion', String(Date.now()));
+        if (isSeen) sessionStorage.setItem('fluxmed_rappel_barometres', '1');
+      } catch { /* page vide */ }
+    }, !hasReminder);
     // Rien ne sort de l'ordinateur pendant un essai ; l'adresse de Base44 mène au faux serveur.
     await context.route((url) => url.origin !== server.url, async (route) => {
       const address = route.request().url();

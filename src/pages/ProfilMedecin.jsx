@@ -18,13 +18,16 @@ import { uploadLogo } from '@/lib/privateFiles';
 
 import { validateIBAN, validateBIC, validateEmail, validatePhone } from '../components/utils/validators';
 import AutoBackupService from '../components/backup/AutoBackupService';
+import PracticeExport from '../components/dossier/PracticeExport';
 import OldRecordsDialog from '../components/gdpr/OldRecordsDialog';
 import CabinetEntries from '../components/cabinet/CabinetEntries';
+import { isMember } from '@/lib/practice';
 import CabinetManager from '../components/cabinet/CabinetManager';
 import { identityOf, isNumberLocked, saveInami } from '../components/profile/identity';
 import IdentityFields from '../components/profile/IdentityFields';
 import AskDoctors from '../components/secretariat/AskDoctors';
 import BillingMandates from '../components/secretariat/BillingMandates';
+import Trainees from '../components/internship/Trainees';
 import AutoReadSetup from '../components/eid/AutoReadSetup';
 import Page from '../components/Page';
 import PageHeader from '../components/PageHeader';
@@ -477,7 +480,7 @@ export default function ProfilMedecinPage() {
         <TabsContent value="cabinet" className="space-y-8">
           <CabinetEntries />
           <CabinetManager />
-          {isDoctor ? <BillingMandates user={currentUser} /> : <AskDoctors user={currentUser} />}
+          {isDoctor ? <><BillingMandates user={currentUser} /><Trainees user={currentUser} /></> : <AskDoctors user={currentUser} />}
         </TabsContent>
 
         <TabsContent value="facturation" className={CARDS}>
@@ -589,6 +592,7 @@ export default function ProfilMedecinPage() {
             </CardContent>
           </Card>
           <AutoBackupService user={currentUser} />
+          {(isAdmin || (isDoctor && !isMember(currentUser))) && <PracticeExport user={currentUser} />}
         </TabsContent>
 
         <TabsContent value="services" className={CARDS}>

@@ -8,7 +8,7 @@ import { watchCrashes } from '@/lib/errorJournal'
 import VisualEditAgent from '@/lib/VisualEditAgent'
 import NavigationTracker from '@/lib/NavigationTracker'
 import { pagesConfig } from './pages.config'
-import { BrowserRouter as Router, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { BrowserRouter as Router, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import PageNotFound from './lib/PageNotFound';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
@@ -120,6 +120,8 @@ const AuthenticatedApp = () => {
           }
         />
       ))}
+      {/* Ancienne page Ordonnances : favoris et notifications déjà reçues. */}
+      <Route path="/Prescriptions" element={<Navigate to="/Services" replace />} />
       <Route path="*" element={<PageNotFound />} />
     </Routes>
   );

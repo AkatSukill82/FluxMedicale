@@ -33,7 +33,7 @@ const MOMENTS = [
     titre: 'Après la consultation',
     image: facturation, telephone: facturationTel, alt: 'Écran de facturation de FluxMed, factures fictives',
     points: [
-      ['Demandes de médicaments', 'Une liste courte à traiter. Vous acceptez ou vous refusez, dans une seule fenêtre.'],
+      ['Demandes de médicaments', "Une liste courte à traiter. Vous acceptez ou vous refusez, dans le dossier du patient."],
       ['Factures', 'L\'attestation se prépare pendant la consultation. La part du patient tient compte du tarif BIM et du dossier médical global. Il reste à noter qui a payé. Le comptable reçoit un fichier Excel, avec ou sans les noms des patients, jamais les soins.'],
       ['Lettres', 'Un texte mis en page comme dans Word, avec tableaux et images. Pour un groupe, chaque patient reçoit sa lettre, avec son nom et votre numéro de compte déjà remplis. Elles s\'impriment ou se téléchargent en fichier Word.'],
       ['Refus de la mutuelle', 'Entrez le code reçu : FluxMed explique la raison du refus et ce qu\'il faut corriger. La liste officielle des codes de l\'INAMI est comprise.'],

@@ -1,0 +1,72 @@
+{
+  "name": "Internship",
+  "type": "object",
+  "description": "Lien entre un médecin assistant et son maître de stage, qui l'autorise à attester en son nom. Seule la fonction « cabinet » y touche.",
+  "properties": {
+    "cabinet_id": {
+      "type": "string",
+      "description": "Cabinet où ils travaillent tous les deux"
+    },
+    "maitre_id": {
+      "type": "string"
+    },
+    "maitre_email": {
+      "type": "string"
+    },
+    "assistant_id": {
+      "type": "string"
+    },
+    "assistant_email": {
+      "type": "string"
+    },
+    "statut": {
+      "type": "string",
+      "enum": [
+        "active",
+        "retiree"
+      ],
+      "default": "active"
+    },
+    "debut": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "fin": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "retire_par": {
+      "type": "string",
+      "description": "E-mail de la personne qui l'a retiré"
+    }
+  },
+  "required": [
+    "cabinet_id",
+    "maitre_id",
+    "assistant_id",
+    "statut",
+    "debut"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "systeme"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "systeme"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "systeme"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "systeme"
+      }
+    }
+  }
+}

@@ -16,13 +16,18 @@ test('un collègue ouvre le dossier et voit qui a consulté', async (t) => {
   assert.deepEqual([...problems, ...serverProblems()], []);
 });
 
-test('les ordonnances montrent les siennes, puis celles du cabinet', async (t) => {
-  const { open } = await startApp(t);
-  const page = await open('tom', 'Prescriptions');
-  await page.getByText(/Bisoprolol/).waitFor();
-  assert.equal(await page.getByText(/Metformine/).count(), 0);
-  await page.getByRole('button', { name: 'Tout le cabinet' }).click();
-  await page.getByText(/Metformine.*Dr Claire Fontaine/).waitFor();
+test('les ordonnances sont dans le dossier : plus de page à part, et on peut en arrêter une', async (t) => {
+  const { open, server, problems, serverProblems } = await startApp(t);
+  const page = await open('tom', 'Patients?patient=marc&tab=ordonnances');
+  const row = page.getByRole('listitem').filter({ has: page.getByRole('button', { name: 'Autres actions sur cette ordonnance' }) });
+  await row.getByText('Bisoprolol 2,5 mg').waitFor();
+  assert.equal(await page.getByRole('link', { name: 'Ordonnances' }).count(), 0);
+  await row.getByRole('button', { name: 'Autres actions sur cette ordonnance' }).click();
+  await page.getByRole('menuitem', { name: 'Arrêter' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: "Arrêter l'ordonnance" }).click();
+  await row.getByText('Arrêtée').waitFor();
+  assert.equal(server.tables.Prescription.find(({ id }) => id === 'rx-2').tracking_status, 'DISCONTINUED');
+  assert.deepEqual([...problems, ...serverProblems()], []);
 });
 
 test('un patient refuse le partage, puis change d’avis', async (t) => {

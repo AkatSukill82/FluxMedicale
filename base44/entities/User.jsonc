@@ -299,6 +299,28 @@
           }
         }
       }
+    },
+    "maitre_stage_id": {
+      "type": "string",
+      "description": "Médecin assistant : son maître de stage, au nom de qui il peut attester. Écrit par le serveur, d'après Internship",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
+    },
+    "maitre_stage_lien": {
+      "type": "string",
+      "description": "« oui » tant que ce lien vaut. Écrit par le serveur",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
     }
   },
   "required": [

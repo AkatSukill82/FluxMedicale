@@ -261,7 +261,28 @@
           ]
         }
       }
-    },    "dmg_generaliste": {
+    },
+    "dmg_medecin_id": {
+      "type": "string",
+      "description": "Médecin du cabinet qui tient ce DMG. Vide : pas encore noté",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "dmg_generaliste": {
       "type": "boolean",
       "description": "DMG tenu par un généraliste, noté par un spécialiste",
       "rls": {

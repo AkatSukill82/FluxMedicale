@@ -59,7 +59,7 @@ function Row({ entry, isSelected, onSelect }) {
           <span className="line-clamp-2 break-words text-sm text-muted-foreground"><span className={cn('mr-2 font-medium', LOOKS[kind].ink)}>{kindOf(kind).label}</span><Hint entry={entry} /></span>
           {(record.statut === 'Brouillon' || record.isOffline || (kind === 'labo' && !record.read_at)) && (
             <span className="mt-1 flex flex-wrap gap-1.5">
-              {kind === 'consultation' && record.statut === 'Brouillon' && <Badge variant="outline">Brouillon</Badge>}
+              {kind === 'consultation' && record.statut === 'Brouillon' && <Badge variant="outline">{record.encode_par ? `Préparée par ${record.encode_par}` : 'Brouillon'}</Badge>}
               {kind === 'labo' && !record.read_at && <Badge variant="outline">À lire</Badge>}
               {record.isOffline && <Badge variant="outline" className="border-amber-300 text-amber-700"><WifiOff className="mr-1 h-4 w-4" /> Enregistrée sur cet appareil</Badge>}
             </span>

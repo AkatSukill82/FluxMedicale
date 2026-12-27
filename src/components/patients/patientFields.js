@@ -16,8 +16,12 @@ export const EMPTY_FORM = {
   mobile: '', phone: '', email: '', langue: 'fr',
   mutuelle: '', numero_mutuelle: '', attending_physician: '',
   trusted_name: '', trusted_relation: '', trusted_phone: '',
-  care_wishes: '', allergies: '',
+  care_wishes: '', allergies: '', dmg: '',
 };
+
+/** Où est le DMG : l'identifiant du médecin qui le tient, ou l'une de ces deux réponses. Vide : pas noté. */
+export const DMG_HERE = 'cabinet';
+export const DMG_ELSEWHERE = 'ailleurs';
 
 /** Cases que le secrétariat remplit : rien de médical. Le serveur a la même liste (base44/shared/patientAdmin.ts) et refuse le reste. */
 export const OFFICE_FIELDS = [
@@ -73,6 +77,7 @@ export function formFromPatient(patient) {
     trusted_phone: patient.trusted_person?.phone || '',
     care_wishes: patient.care_wishes || '',
     allergies: patient.allergies || '',
+    dmg: patient.dmg_au_cabinet ? patient.dmg_medecin_id || DMG_HERE : patient.dmg_au_cabinet === false ? DMG_ELSEWHERE : '',
   };
 }
 
@@ -148,6 +153,8 @@ const TARGETS = {
   trusted_person: [['trusted_name', 'trusted_relation', 'trusted_phone'], (_, form) => ({ name: form.trusted_name, phone: form.trusted_phone, relation: form.trusted_relation })],
   care_wishes: [['care_wishes'], (_, form) => form.care_wishes],
   allergies: [['allergies'], (_, form) => form.allergies],
+  dmg_au_cabinet: [['dmg'], (_, form) => form.dmg !== DMG_ELSEWHERE],
+  dmg_medecin_id: [['dmg'], (_, form) => ([DMG_HERE, DMG_ELSEWHERE].includes(form.dmg) ? '' : form.dmg)],
 };
 
 /**

@@ -59,6 +59,7 @@ import ProtocolesTab from '../components/patients/tabs/ProtocolesTab';
 // Import modals
 import QuickBilling from '../components/facturation/QuickBilling';
 import AskPrescription from '../components/secretariat/AskPrescription';
+import PreparedVisits from '../components/secretariat/PreparedVisits';
 import { isSecretariat } from '../components/secretariat/secretariat';
 import QuickPrescription from '../components/prescriptions/QuickPrescription';
 import QuickVaccination from '../components/vaccinations/QuickVaccination';
@@ -100,7 +101,7 @@ const TAB_ALIASES = {
 /** Onglets de la page du dossier : gauche, milieu et droite restent en place de l'un à l'autre. */
 const RECORD_TABS = { dossier: 'read', visite: 'write', labo: 'labo', documents: 'docs' };
 /** Ceux-là aussi remplissent la hauteur de l'écran, avec leurs propres colonnes. */
-const FULL_TABS = ['ordonnances', 'billing'];
+const FULL_TABS = ['ordonnances', 'billing', 'visite'];
 const GENDER_LABELS = { male: 'Homme', female: 'Femme', other: 'Autre' };
 const normalize = (text) => String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
@@ -240,6 +241,8 @@ export default function Patients() {
   const canSeeInvoices = permissions.hasPermission(PERMISSIONS.VIEW_INVOICES);
 
   const { data: patient, isLoading } = useOfflinePatient(patientId);
+  // Le secrétariat prépare consultations et demandes d'ordonnance dans un dossier partagé ; le médecin les termine.
+  const canPrepareConsultation = isOffice && isMember(currentUser) && !!patient && !isPrivatePatient(patient);
 
   // Réuni avec un autre dossier : un ancien lien mène à celui qui est gardé.
   const mergedInto = patient?.fusionne_dans;
@@ -254,6 +257,10 @@ export default function Patients() {
 
   // Les droits et le dossier arrivent après le premier affichage : l'ouverture les attend.
   useEffect(() => {
+    if (startConsultation && isOffice && openedId) {
+      setActiveTab('visite');
+      navigate(createPageUrl(`Patients?patient=${openedId}`), { replace: true });
+    }
     if (!startConsultation || !canConsult || !openedId) return undefined;
     let isCurrent = true;
     const start = async () => {
@@ -262,7 +269,7 @@ export default function Patients() {
         id: draftToResume, patient_id: openedId, statut: 'Brouillon', medecin_email: doctorEmail,
       });
       if (!isCurrent) return;
-      if (found && !found.length) toast.info('Cette consultation est déjà terminée');
+      if (found && !found.length) toast.info('Cette consultation n\'est plus à terminer');
       else {
         setConsultation({ patientId: openedId, resume: found?.[0] });
         setActiveTab('visite');
@@ -273,7 +280,7 @@ export default function Patients() {
       // Retiré de l'adresse : recharger la page ne doit pas commencer une autre consultation.
       .finally(() => { if (isCurrent) navigate(createPageUrl(`Patients?patient=${openedId}`), { replace: true }); });
     return () => { isCurrent = false; };
-  }, [startConsultation, draftToResume, canConsult, openedId, doctorEmail, navigate]);
+  }, [startConsultation, draftToResume, canConsult, isOffice, openedId, doctorEmail, navigate]);
 
   // Dans l'état de la navigation, pas dans l'adresse : un e-mail ne s'écrit pas dans l'historique du navigateur.
   const appointmentDoctor = location.state?.billFor;
@@ -311,7 +318,7 @@ export default function Patients() {
     if (key === activeTab) return true;
     if (hasUnsaved.current && !await askToLeave()) return false;
     forgetUnsaved();
-    if (key === 'visite') setConsultation((current) => current || { patientId: patient.id });
+    if (key === 'visite' && canConsult) setConsultation((current) => current || { patientId: patient.id });
     // Rien d'écrit, ou tout est terminé : l'onglet quitté ne laisse pas une consultation vide derrière lui.
     else if (activeTab === 'visite' && !isVisitBusy) setConsultation(null);
     setActiveTab(key);
@@ -359,7 +366,7 @@ export default function Patients() {
             openTab('ordonnances');
             break;
           case 'n':
-            if (!patient || !canConsult) return;
+            if (!patient || !(canConsult || canPrepareConsultation)) return;
             e.preventDefault();
             openTab('visite');
             break;
@@ -608,6 +615,7 @@ export default function Patients() {
     canSeeMedical && { key: 'labo', label: t('patient.lab'), icon: FlaskConical },
     canSeeMedical && { key: 'documents', label: t('patient.documents'), icon: FileText, className: 'max-sm:hidden' },
     !canSeeMedical && { key: 'admin', label: t('patient.identity'), icon: IdCard },
+    canPrepareConsultation && { key: 'visite', label: t('patient.visit'), icon: Stethoscope },
     canSeeInvoices && { key: 'billing', label: t('nav.billing'), icon: CreditCard, className: cn(canSeeMedical && 'max-sm:hidden') },
   ].filter(Boolean);
   // Ce dont on se sert de temps en temps, et sur téléphone ce qui n'a pas la place.
@@ -630,10 +638,11 @@ export default function Patients() {
   const openMore = !isMain && moreTabs.find((tab) => tab.key === currentTab);
   // Sur téléphone, Documents et Facturation se trouvent dans ce menu.
   const isInPhoneMenu = isMain && moreTabs.some((tab) => tab.key === currentTab);
-  const recordMode = RECORD_TABS[currentTab];
+  const recordMode = canSeeMedical ? RECORD_TABS[currentTab] : undefined;
 
   const renderContent = () => {
     switch (currentTab) {
+      case 'visite': return <PreparedVisits patient={patient} onDirtyChange={noteUnsaved} />;
       case 'antecedents': return (
         <div className="space-y-8">
           <MedicalHistoryPanel patientId={patient.id} recordHolder={patient.created_by} addAllergy={addAllergy} onAddAllergyDone={() => setAddAllergy(false)} />
@@ -722,7 +731,7 @@ export default function Patients() {
 
           <div className="ml-auto flex flex-wrap items-center gap-2">
             <VisitDates patientId={patient.id} hasVisits={canSeeMedical} className="mr-3 flex gap-6 text-sm max-xl:hidden" />
-            {isOffice && isMember(currentUser) && !isPrivatePatient(patient) && (
+            {canPrepareConsultation && (
               <Button variant="outline" onClick={() => setShowAskPrescription(true)}><Pill /> Demande d&apos;ordonnance</Button>
             )}
             {(canSeeMedical || canPrepareVisit) && (

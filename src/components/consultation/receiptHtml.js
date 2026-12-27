@@ -30,8 +30,9 @@ export function receiptHtml({ invoice, codes, conventioned, doctor, patientName,
     title, doctor: { ...doctor, full_name: doctor?.full_name || 'Médecin', specialite: doctor?.specialite || 'Médecin' }, date: format(parseISO(invoice.invoice_date), 'dd/MM/yyyy'), subtitle: `N° ${invoice.invoice_number}`,
     who: [
       ['Patient', patientName], ['NISS', maskedNiss], [paid ? 'Payé par' : 'Mode de paiement prévu', PAYMENTS[invoice.payment_method] || 'non précisé', false],
+      invoice.stagiaire_nom && ['Visite faite par', `Dr ${invoice.stagiaire_nom}, médecin assistant`],
       ['Attestation de soins', TYPES[invoice.type] || 'papier, remise à part', false],
-    ],
+    ].filter(Boolean),
     body: `
   <table>
     <thead><tr><th>Code</th><th>Description</th><th class="amount">Montant</th></tr></thead>

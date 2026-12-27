@@ -46,7 +46,7 @@ test('taper l’adresse d’une page sans être connecté mène à la connexion,
 
 test('taper l’adresse d’une page interdite à son rôle : refusée, et rien n’est demandé au serveur', async (t) => {
   const { open, server } = await startApp(t);
-  const forbidden = { sofia: ['Utilisateurs', 'Audit', 'Prescriptions', 'Statistiques', 'utilisateurs'], tom: ['Utilisateurs'] };
+  const forbidden = { sofia: ['Utilisateurs', 'Audit', 'Statistiques', 'utilisateurs'], tom: ['Utilisateurs'] };
   for (const [person, pages] of Object.entries(forbidden)) {
     for (const path of pages) {
       const page = await open(person, path);

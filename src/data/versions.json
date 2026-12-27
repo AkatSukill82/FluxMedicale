@@ -1,5 +1,22 @@
 [
   {
+    "number": "0.29",
+    "date": "2026-12-27",
+    "title": "Secrétariat, assistants et départ d'un médecin",
+    "items": [
+      { "id": "0.29-1", "kind": "nouveau", "text": "Le secrétariat prépare une consultation, et le médecin la termine depuis « À régler »" },
+      { "id": "0.29-2", "kind": "nouveau", "text": "Le dossier montre qui a créé chaque consultation et chaque attestation" },
+      { "id": "0.29-3", "kind": "nouveau", "text": "Un médecin assistant atteste au nom de son maître de stage, qui l'autorise dans Paramètres, onglet Cabinet" },
+      { "id": "0.29-4", "kind": "nouveau", "text": "Statistiques, onglet « Mes patients DMG » : combien, et qui n'est plus venu depuis un an" },
+      { "id": "0.29-5", "kind": "nouveau", "text": "Un médecin qui quitte le cabinet demande à emporter les dossiers de ses patients DMG. Un autre administrateur accepte ou refuse" },
+      { "id": "0.29-6", "kind": "nouveau", "text": "L'administrateur peut télécharger tous les dossiers du cabinet en PMF, pour un autre logiciel" },
+      { "id": "0.29-7", "kind": "nouveau", "text": "Un rappel à la connexion quand un baromètre est à envoyer, pour l'administrateur seulement" },
+      { "id": "0.29-8", "kind": "mieux", "text": "Le nom et le numéro INAMI du médecin sont ajoutés par le serveur à chaque envoi à la mutuelle" },
+      { "id": "0.29-9", "kind": "mieux", "text": "La page Ordonnances disparaît. Les demandes arrivent dans « À régler » et se décident dans l'onglet Médicaments du patient" },
+      { "id": "0.29-10", "kind": "mieux", "text": "Seul l'administrateur du cabinet voit et crée les baromètres" }
+    ]
+  },
+  {
     "number": "0.28",
     "date": "2026-12-27",
     "title": "Dossiers en double",

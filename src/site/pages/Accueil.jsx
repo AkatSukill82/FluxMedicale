@@ -30,7 +30,7 @@ const JOURNEE = [
   {
     heure: '12:30', couleur: 'bg-yellow-50', titre: 'Les demandes de médicaments, une par une',
     texte: 'Chaque demande montre qui et quoi. Vous acceptez, et l\'ordonnance est prête à imprimer, ou vous refusez en donnant le motif. Rien ne se renouvelle tout seul.',
-    image: medicaments, telephone: medicamentsTel, alt: 'Ordonnances à traiter et ordonnances récentes dans FluxMed, patients fictifs',
+    image: medicaments, telephone: medicamentsTel, alt: "L'onglet Médicaments d'un patient dans FluxMed : une demande à décider, puis le traitement, patient fictif",
   },
   {
     heure: '14:00', couleur: 'bg-sky-50', titre: 'En visite, les dossiers voyagent avec vous',

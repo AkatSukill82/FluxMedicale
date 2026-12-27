@@ -3,13 +3,15 @@ import { base44 } from '@/api/base44Client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { ask } from '@/components/ask';
 import { plainError } from '@/lib/plainError';
 import { cn } from '@/lib/utils';
 import { LookIcon } from '../patients/record/look';
-import { AlertTriangle, Loader2, Printer, RefreshCw } from 'lucide-react';
+import { AlertTriangle, Ellipsis, Loader2, Printer, RefreshCw } from 'lucide-react';
 import { format, differenceInCalendarDays, addMonths } from 'date-fns';
 import { toast } from 'sonner';
+import CreateReminderModal from './CreateReminderModal';
 import PrescriptionPDFGenerator from './PrescriptionPDFGenerator';
 import RealTimeInteractionAlert from './RealTimeInteractionAlert';
 import { confirmPrescriptionSafety, invalidatePrescriptionQueries, usePatientSafetyData } from './usePatientSafetyData';
@@ -23,10 +25,11 @@ const daysUntilRenewal = (prescription) => {
 };
 
 const STATUS_LABELS = { COMPLETED: 'Terminée', DISCONTINUED: 'Arrêtée', ON_HOLD: 'Suspendue' };
+const isStopped = (status) => status === 'COMPLETED' || status === 'DISCONTINUED';
 const RECENT = 8;
 
 /** Une ordonnance : ce qui est prescrit, quand, et de quoi la renouveler ou l'imprimer. */
-function PrescriptionRow({ prescription, patient, due, onRenew, isRenewing, isBusy }) {
+function PrescriptionRow({ prescription, patient, due, onRenew, onStatus, onRemind, isRenewing, isBusy }) {
   const [isOpen, setIsOpen] = useState(false);
   const isCancelled = prescription.statut_recip_e === 'Annulé';
   const state = isCancelled ? 'Annulée' : STATUS_LABELS[prescription.tracking_status];
@@ -53,6 +56,18 @@ function PrescriptionRow({ prescription, patient, due, onRenew, isRenewing, isBu
             <Printer />
           </Button>
         )}
+        {!isCancelled && onStatus && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild><Button size="icon" variant="ghost" aria-label="Autres actions sur cette ordonnance"><Ellipsis /></Button></DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={onRemind}>Créer un rappel</DropdownMenuItem>
+              <DropdownMenuSeparator />
+              {(isStopped(prescription.tracking_status) || prescription.tracking_status === 'ON_HOLD') && <DropdownMenuItem onSelect={() => onStatus('ACTIVE')}>Remettre en cours</DropdownMenuItem>}
+              {!isStopped(prescription.tracking_status) && <DropdownMenuItem onSelect={() => onStatus('COMPLETED')}>Marquer terminée</DropdownMenuItem>}
+              {!isStopped(prescription.tracking_status) && <DropdownMenuItem className="text-red-700" onSelect={() => onStatus('DISCONTINUED')}>Arrêter</DropdownMenuItem>}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
       </div>
       <ul className="mt-2.5 divide-y rounded-lg bg-green-50/70 px-3">
         {(prescription.medicaments || []).map((med, index) => (
@@ -76,6 +91,7 @@ export default function PrescriptionRenewalPanel({ patient, canRenew }) {
   const queryClient = useQueryClient();
   const [renewingId, setRenewingId] = useState(null);
   const [showAll, setShowAll] = useState(false);
+  const [reminding, setReminding] = useState(null);
 
   const { data: prescriptions = [], isLoading, isPending, refetch } = useQuery({
     queryKey: ['patientPrescriptions', patient.id],
@@ -149,6 +165,19 @@ export default function PrescriptionRenewalPanel({ patient, canRenew }) {
     }
   });
 
+  const statusMutation = useMutation({
+    mutationFn: ({ id, status }) => base44.entities.Prescription.update(id, { tracking_status: status }),
+    onSuccess: (_, { status }) => toast.success(status === 'ACTIVE' ? 'Ordonnance remise en cours' : status === 'COMPLETED' ? 'Ordonnance terminée' : 'Ordonnance arrêtée'),
+    onError: (error) => toast.error("L'ordonnance n'a pas été modifiée", { description: plainError(error) }),
+    onSettled: () => invalidatePrescriptionQueries(queryClient),
+  });
+  const handleStatus = async ({ id }, status) => {
+    if (status === 'DISCONTINUED' && !await ask({
+      title: 'Arrêter cette ordonnance ?', text: 'Elle ne sera plus comptée dans le traitement en cours.', confirm: "Arrêter l'ordonnance",
+    })) return;
+    statusMutation.mutate({ id, status });
+  };
+
   const handleRenew = async (prescription) => {
     if (renewMutation.isPending) return;
     const refusal = renewalRefusal(prescription);
@@ -206,8 +235,10 @@ export default function PrescriptionRenewalPanel({ patient, canRenew }) {
       patient={patient}
       due={due}
       onRenew={canRenew && recurringPrescriptions.includes(prescription) ? () => handleRenew(prescription) : undefined}
+      onStatus={canRenew ? (status) => handleStatus(prescription, status) : undefined}
+      onRemind={() => setReminding(prescription)}
       isRenewing={renewingId === prescription.id}
-      isBusy={renewMutation.isPending}
+      isBusy={renewMutation.isPending || statusMutation.isPending}
     />
   );
 
@@ -239,6 +270,7 @@ export default function PrescriptionRenewalPanel({ patient, canRenew }) {
           <Button variant="outline" onClick={() => setShowAll(true)}>Voir les {others.length} ordonnances</Button>
         )}
       </section>
+      {reminding && <CreateReminderModal isOpen prescription={reminding} patient={patient} onClose={() => setReminding(null)} />}
     </div>
   );
 }

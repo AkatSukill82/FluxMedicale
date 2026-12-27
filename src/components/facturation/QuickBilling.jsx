@@ -16,6 +16,7 @@ import { invoiceTotals, lineAmount } from '../consultation/consultationPayload';
 import { keepRecord } from '../consultation/keepRecord';
 import { receiptHtml } from '../consultation/receiptHtml';
 import { useUsualBilling } from '../consultation/usualBilling';
+import { BilledAs, billedFields, useBilledAs } from '../internship/billedAs';
 import { LookIcon } from '../patients/record/look';
 import { callSecretariat, isSecretariat, lastDoctorId, rememberDoctor, useBillingDoctors } from '../secretariat/secretariat';
 import { generateStructuredComm } from './PayconiqQR';
@@ -28,7 +29,7 @@ import { recordPayment, toPaymentMethod } from './recordPayment';
 const getNiss = (patient) => patient?.identifier?.find((id) => /ssin/i.test(id.system || ''))?.value || '';
 
 /** Attestation du médecin connecté : elle part de son compte. */
-async function saveOwn({ attempt, codes, conventioned, doctor, hasPaid, patient, payment, paymentReference, totals, type }) {
+async function saveOwn({ attempt, author, codes, conventioned, doctor, hasPaid, patient, payment, paymentReference, totals, type }) {
   const today = format(new Date(), 'yyyy-MM-dd');
   const lines = codes.map((code) => ({
     nomenclature_code: code.code,
@@ -42,6 +43,7 @@ async function saveOwn({ attempt, codes, conventioned, doctor, hasPaid, patient,
     patient_id: patient.id,
     patient_name: getPatientName(patient, 'Patient'),
     provider_id: doctor.email,
+    ...billedFields(author, doctor),
     type,
     payment_method: payment,
     status: type === 'EFACT' ? 'PENDING' : 'NOT_SENT',
@@ -60,7 +62,7 @@ async function saveOwn({ attempt, codes, conventioned, doctor, hasPaid, patient,
 
   // La facture contient déjà ses lignes : un échec ici ne doit pas inciter à facturer une seconde fois.
   try {
-    await createInvoiceLines(created.id, lines, today);
+    await createInvoiceLines(created, lines, today);
   } catch (error) {
     console.error('Lignes détaillées non enregistrées :', error);
     toast.warning("Attestation créée, mais le détail par code n'a pas pu être enregistré.");
@@ -78,15 +80,15 @@ async function saveOwn({ attempt, codes, conventioned, doctor, hasPaid, patient,
 }
 
 /** Attestation du secrétariat : le serveur vérifie le prix, puis l'enregistre au nom du médecin, s'il l'autorise toujours. */
-const saveForDoctor = ({ attempt, codes, conventioned, doctor, hasPaid, patient, payment, paymentReference, totals, type }) => callSecretariat('bill', {
-  doctor_id: doctor.id, patient_id: patient.id, ref: attempt.ref, type, payment_method: payment, insurance_contribution: totals.insurance, paid: hasPaid,
+const saveForDoctor = ({ attempt, codes, conventioned, doctor, hasPaid, patient, payment, paymentReference, totals, traineeId, type }) => callSecretariat('bill', {
+  doctor_id: doctor.id, ...(traineeId && { trainee_id: traineeId }), patient_id: patient.id, ref: attempt.ref, type, payment_method: payment, insurance_contribution: totals.insurance, paid: hasPaid,
   lines: codes.map((code) => ({ code: code.code, label: code.title_fr, price: lineAmount(code, conventioned) })),
   situation: codes.find((code) => code.situation)?.situation || {},
   ...(payment === 'PAYCONIQ' && { payconiq_reference: paymentReference }),
 });
 
-/** Prestations, prix et paiement. `doctor` : celui dont l'attestation porte le nom. */
-function BillingForm({ patient, doctor, isForDoctor, onSaved, onDirtyChange }) {
+/** Prestations, prix et paiement. `doctor` : celui dont l'attestation porte le nom ; `author` : le médecin connecté ; `traineeId` : l'assistant qui a fait la visite. */
+function BillingForm({ patient, doctor, author, traineeId, isForDoctor, onSaved, onDirtyChange }) {
   const queryClient = useQueryClient();
   const [codes, setCodes] = useState([]);
   const [conventioned, setConventioned] = useState(doctor.is_conventionne !== false);
@@ -121,7 +123,7 @@ function BillingForm({ patient, doctor, isForDoctor, onSaved, onDirtyChange }) {
 
   const save = useMutation({
     mutationFn: async () => {
-      const entry = { attempt, codes, conventioned, doctor, hasPaid, patient, payment, totals, type, paymentReference: generateStructuredComm(qrReference) };
+      const entry = { attempt, author, traineeId, codes, conventioned, doctor, hasPaid, patient, payment, totals, type, paymentReference: generateStructuredComm(qrReference) };
       return isForDoctor ? saveForDoctor(entry) : { invoice: await saveOwn(entry), unverified: [] };
     },
     onSuccess: ({ invoice, unverified }) => {
@@ -150,7 +152,7 @@ function BillingForm({ patient, doctor, isForDoctor, onSaved, onDirtyChange }) {
       <BillingSection
         patient={patient} patientName={patientName} user={doctor} codes={codes} setCodes={setCodes}
         conventioned={conventioned} setConventioned={setConventioned} type={type} setType={setType}
-        payment={payment} setPayment={setPayment} paymentReference={qrReference} isForDoctor={isForDoctor}
+        payment={payment} setPayment={setPayment} paymentReference={qrReference} isForDoctor={isForDoctor || doctor.id !== author.id}
       />
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
@@ -186,8 +188,15 @@ export default function QuickBilling({ patient, doctorEmail, onDirtyChange }) {
   const [isSaved, setIsSaved] = useState(false);
   const find = (id) => doctors.find((doctor) => doctor.id === id);
   // Plusieurs médecins et aucun indice : on demande, car l'attestation porte son nom.
-  const doctor = !isForDoctor ? user : find(chosenId) || doctors.find(({ email }) => email === doctorEmail)
+  const billedAs = useBilledAs(user);
+  // Le rendez-vous est chez un assistant : l'attestation se fait au nom de son maître de stage.
+  const supervisorOf = (email) => email && doctors.find(({ trainees }) => trainees?.some((trainee) => trainee.email === email));
+  const doctor = !isForDoctor ? billedAs.doctor : find(chosenId) || doctors.find(({ email }) => email === doctorEmail) || supervisorOf(doctorEmail)
     || (doctors.length === 1 ? doctors[0] : !doctorEmail && find(lastDoctorId()));
+
+  const trainees = (isForDoctor && doctor?.trainees) || [];
+  const [chosenTrainee, setChosenTrainee] = useState(undefined);
+  const traineeId = trainees.find((trainee) => (chosenTrainee === undefined ? trainee.email === doctorEmail : trainee.id === chosenTrainee))?.id;
 
   return (
     <section aria-labelledby="attestation-titre" className="space-y-4 p-4 xl:p-5">
@@ -211,6 +220,19 @@ export default function QuickBilling({ patient, doctorEmail, onDirtyChange }) {
             </Select>
           </div>
         )}
+        {!isForDoctor && !isSaved && <BilledAs user={user} billedAs={billedAs} />}
+        {trainees.length > 0 && !isSaved && (
+          <div className="flex flex-wrap items-center gap-3">
+            <Label htmlFor="visite-par" className="text-base">Visite faite par</Label>
+            <Select value={traineeId || doctor.id} onValueChange={setChosenTrainee}>
+              <SelectTrigger id="visite-par" className="min-w-0 flex-1"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value={doctor.id}>{`Dr ${doctor.full_name}`}</SelectItem>
+                {trainees.map(({ id, full_name: name }) => <SelectItem key={id} value={id}>{`Dr ${name}, assistant`}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
         {/* Un autre médecin a d'autres prestations et un autre tarif : la saisie recommence. */}
         {/* Enregistrée, elle ne laisse pas une saisie prête derrière elle : un second toucher la créerait deux fois. */}
         {isSaved ? (
@@ -218,7 +240,7 @@ export default function QuickBilling({ patient, doctorEmail, onDirtyChange }) {
             <p role="status" className="flex items-center gap-3 rounded-2xl bg-green-50 p-4 text-lg font-semibold text-green-900"><CheckCircle className="h-6 w-6 shrink-0" aria-hidden="true" /> Attestation enregistrée</p>
             <Button variant="outline" onClick={() => setIsSaved(false)}><Plus /> Une autre attestation</Button>
           </div>
-        ) : doctor && <BillingForm key={doctor.id} patient={patient} doctor={doctor} isForDoctor={isForDoctor} onSaved={() => setIsSaved(true)} onDirtyChange={onDirtyChange} />}
+        ) : doctor && <BillingForm key={doctor.id} patient={patient} doctor={doctor} author={user} traineeId={traineeId} isForDoctor={isForDoctor} onSaved={() => setIsSaved(true)} onDirtyChange={onDirtyChange} />}
     </section>
   );
 }

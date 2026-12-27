@@ -93,6 +93,28 @@
         }
       }
     },
+    "medecin_nom": {
+      "type": "string",
+      "description": "Nom du médecin au nom de qui le lot part",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
+    },
+    "medecin_inami": {
+      "type": "string",
+      "description": "Son numéro INAMI",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
+    },
     "encode_par": {
       "type": "string",
       "description": "Personne du secrétariat qui a encodé la fiche au nom du médecin",

@@ -34,6 +34,7 @@ import CodingFields from './CodingFields';
 import useConsultationDraft from './useConsultationDraft';
 import DraftRecoveryBanner from './DraftRecoveryBanner';
 import ConsultationSaved from './ConsultationSaved';
+import { BilledAs, billedFields, useBilledAs } from '../internship/billedAs';
 import { useUsualBilling } from './usualBilling';
 import { aiMention } from '@/components/ai/AiGate';
 import { useCabinetFeatures } from '@/lib/cabinetFeatures';
@@ -111,7 +112,7 @@ const INCOMPLETE_TOAST = 'consultation-incomplete';
 
 const CONFLICTS = {
   terminee: 'Cette consultation a été terminée sur un autre appareil.',
-  modifiee: 'Ce brouillon a été modifié sur un autre appareil.',
+  modifiee: 'Ce brouillon a été modifié ailleurs entre-temps.',
   changee: 'Cette consultation a été modifiée sur un autre appareil.',
 };
 
@@ -274,6 +275,8 @@ function ConsultationPane({ patient, onClose, resume, onBusyChange, controls }) 
       return null;
     }
     const revision = fullDraftOf(current)?.revision;
+    // Préparée par le secrétariat, qui vient de la corriger pendant que cet écran la montrait.
+    if (!revision && resume?.id === current.id && writtenText(current) !== writtenText(resume)) return 'modifiee';
     return revision && !done.revisions.includes(revision) ? 'modifiee' : null;
   };
 
@@ -525,14 +528,16 @@ function ConsultationPane({ patient, onClose, resume, onBusyChange, controls }) 
   });
 
   // Mettre à jour le statut conventionné basé sur le profil du médecin
+  const billedAs = useBilledAs(currentUser);
+  const biller = billedAs.doctor;
   useEffect(() => {
-    if (currentUser?.is_conventionne === false || currentUser?.conventionnement === 'non_conventionne') {
+    if (biller?.is_conventionne === false || biller?.conventionnement === 'non_conventionne') {
       setIsConventionne(false);
     }
-  }, [currentUser]);
+  }, [biller]);
 
   // Consultation neuve : la prestation habituelle du médecin est déjà là.
-  const usual = useUsualBilling(currentUser, patient);
+  const usual = useUsualBilling(biller, patient);
   useEffect(() => {
     if (resume || hasDraft || restored.current || proposedBilling !== null || !usual) return;
     setSelectedCodes((current) => (current.length ? current : usual.codes));
@@ -716,7 +721,8 @@ function ConsultationPane({ patient, onClose, resume, onBusyChange, controls }) 
           invoice_number: done.invoiceNumber,
           patient_id: patient.id,
           patient_name: patientName,
-          provider_id: doctor.email,
+          provider_id: biller?.email || doctor.email,
+          ...billedFields(doctor, biller),
           type: invoiceType,
           payment_method: paymentMethod,
           status: invoiceType === 'EFACT' ? 'PENDING' : 'NOT_SENT',
@@ -753,6 +759,7 @@ function ConsultationPane({ patient, onClose, resume, onBusyChange, controls }) 
         unit_price: lineAmount(code, isConventionne),
         amount: lineAmount(code, isConventionne),
         date_prestation: visitDay,
+        ...(invoice?.medecin_id && { medecin_id: invoice.medecin_id }),
       }]));
       const removedLines = Object.keys(records).filter((name) => name.startsWith('line:') && !lines[name]);
       for (const name of [...Object.keys(lines), ...removedLines]) {
@@ -788,7 +795,7 @@ function ConsultationPane({ patient, onClose, resume, onBusyChange, controls }) 
         certificate,
         invoice,
         tasks,
-        receipt: { codes: selectedCodes, conventioned: isConventionne, doctor, patientName, niss },
+        receipt: { codes: selectedCodes, conventioned: isConventionne, doctor: biller || doctor, patientName, niss },
       };
     },
     onSuccess: (result) => {
@@ -972,8 +979,9 @@ function ConsultationPane({ patient, onClose, resume, onBusyChange, controls }) 
         <div className={cn('min-h-0 flex-1 space-y-4 px-4 pb-5 pt-1 md:overflow-y-auto xl:px-5', showTemplates && 'hidden')}>
             {resume?.statut === 'Brouillon' && !fullDraft && (
               <p className="rounded-2xl bg-orange-50 p-4 text-sm text-orange-900">
-                Brouillon repris en texte. Si des médicaments, un certificat ou des prestations étaient prévus, ajoutez-les à
-                nouveau ci-dessous pour les créer, puis effacez-les du texte « Traitement et conseils ».
+                {resume.encode_par
+                  ? <><strong className="font-semibold">{`Préparée par ${resume.encode_par}.`}</strong> <span>Relisez et complétez avant de terminer.</span></>
+                  : 'Brouillon repris en texte. Si des médicaments, un certificat ou des prestations étaient prévus, ajoutez-les à nouveau ci-dessous pour les créer, puis effacez-les du texte « Traitement et conseils ».'}
               </p>
             )}
 
@@ -1039,9 +1047,11 @@ function ConsultationPane({ patient, onClose, resume, onBusyChange, controls }) 
         {/* L'attestation est prête d'avance : un seul bouton pour finir. */}
         <div className={cn('shrink-0 border-t border-purple-200 bg-purple-100 max-md:sticky max-md:bottom-0 max-md:rounded-b-3xl', showTemplates && 'hidden')}>
           {isBillingOpen && (
-            <section id="consultation-billing" aria-label="Attestation" className="max-h-[55dvh] overflow-y-auto border-b bg-card px-4 py-4 xl:px-5">
+            <section id="consultation-billing" aria-label="Attestation" className="max-h-[55dvh] space-y-4 overflow-y-auto border-b bg-card px-4 py-4 xl:px-5">
+              {/* Déjà enregistrée par un essai précédent, elle garde son médecin. */}
+              <BilledAs user={currentUser} billedAs={billedAs} disabled={!!saved.current.records.invoice} onChange={(chosen) => setIsConventionne(chosen.is_conventionne !== false)} />
               <BillingSection
-                patient={patient} patientName={patientName} user={currentUser}
+                patient={patient} patientName={patientName} user={biller} isForDoctor={!!biller && biller.id !== currentUser?.id}
                 codes={selectedCodes} setCodes={setSelectedCodes}
                 conventioned={isConventionne} setConventioned={setIsConventionne}
                 type={invoiceType} setType={setInvoiceType}
@@ -1063,7 +1073,7 @@ function ConsultationPane({ patient, onClose, resume, onBusyChange, controls }) 
                     : selectedCodes.length === 1 ? selectedCodes[0].title_fr : `${selectedCodes.length} prestations`}
                 </span>
                 <span className="tabular block text-sm text-muted-foreground">
-                  {selectedCodes.length === 0 ? 'Ajouter' : `${formatAmount(totals.patient)}, ${payment?.label || ''}`}
+                  {selectedCodes.length === 0 ? 'Ajouter' : biller && biller.id !== currentUser?.id ? `${formatAmount(totals.patient)}, au nom de Dr ${biller.full_name}` : `${formatAmount(totals.patient)}, ${payment?.label || ''}`}
                 </span>
               </span>
               <Pencil className="h-4 w-4 shrink-0 text-muted-foreground max-sm:hidden" />

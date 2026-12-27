@@ -30,7 +30,7 @@ const depuis = (valeur) => {
 /** Pages qu'une notification peut ouvrir. */
 const PAGES = [
   'Agenda', 'Audit', 'Dashboard', 'Documentation', 'Facturation', 'Garde', 'Inbox', 'Nouveautes', 'Patients',
-  'Prescriptions', 'ProfilMedecin', 'Securite', 'Services', 'Statistiques', 'Stock', 'Utilisateurs'
+  'ProfilMedecin', 'Securite', 'Services', 'Statistiques', 'Stock', 'Utilisateurs'
 ];
 
 /**
@@ -40,6 +40,8 @@ const PAGES = [
  * antislash ne correspondent pas.
  */
 const lienInterne = (link) => {
+  // La page Ordonnances a disparu : ses demandes sont dans « À régler ».
+  if (link === 'Prescriptions') return createPageUrl('Services');
   const [, page, parametres = ''] = /^\/?([A-Za-z]+)(\?[\w=&%.:+-]*)?$/.exec(String(link || '')) || [];
   return PAGES.includes(page) ? createPageUrl(page + parametres) : null;
 };

@@ -8,6 +8,7 @@ import PaidDialog from './PaidDialog';
 import {
   formatCents, formatDateSafe, getBalance, getPatientDue, isInsuranceError, isOverdue, useBillingAccess,
 } from './invoiceUtils';
+import { useInvoiceAuthors } from './useInvoiceAuthors';
 
 const VOID = { DRAFT: 'Brouillon', CANCELLED: 'Annulée', CREDIT_NOTE: 'Note de crédit' };
 
@@ -45,7 +46,8 @@ export default function InvoiceList({ invoices, getPatient, withPatient = false 
   };
   const hasUnpaid = invoices.some((invoice) => getPatientDue(invoice) > 0);
   // Secrétariat qui facture pour plusieurs médecins.
-  const hasSeveralDoctors = new Set(invoices.map((invoice) => invoice.medecin_nom)).size > 1;
+  const authorsOf = useInvoiceAuthors();
+  const hasSeveralDoctors = new Set(invoices.map((invoice) => authorsOf(invoice).doctor)).size > 1;
 
   return (
     <>
@@ -53,6 +55,7 @@ export default function InvoiceList({ invoices, getPatient, withPatient = false 
         {invoices.map((invoice) => {
           const state = describeInvoice(invoice);
           const services = servicesOf(invoice);
+          const { doctor, creator } = authorsOf(invoice);
           return (
             <li key={invoice.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-4 py-2.5 sm:flex">
               <button
@@ -61,7 +64,8 @@ export default function InvoiceList({ invoices, getPatient, withPatient = false 
               >
                 <span className="block break-words font-medium">{withPatient ? invoice.patient_name || 'Patient' : services || 'Attestation'}</span>
                 <span className="tabular block text-sm text-muted-foreground">
-                  {[formatDateSafe(invoice.invoice_date), withPatient && services, hasSeveralDoctors && `Dr ${invoice.medecin_nom}`].filter(Boolean).join(', ')}
+                  {[formatDateSafe(invoice.invoice_date), withPatient && services, hasSeveralDoctors && doctor].filter(Boolean).join(', ')}
+                  {creator && creator !== doctor && <>, <span>{`créée par ${creator}`}</span></>}
                 </span>
               </button>
               <Badge className={cn('justify-self-start max-sm:order-3', state.color)}>{state.label}</Badge>

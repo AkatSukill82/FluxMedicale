@@ -186,11 +186,12 @@ const otherMeasures = (vitals) => vitals.map((r) => [
 
 // ---------- Transactions
 
-function summary({ patient, records, medications, doctor, vitals }) {
+function summary({ patient, records, medications, doctor, people = [], vitals }) {
+  const keeper = [doctor, ...people].find(({ id }) => id && id === patient.dmg_medecin_id) || doctor;
   const insurer = patient.mutuelle || patient.numero_mutuelle;
   const relatives = (records.FamilyLink || []).filter((link) => !link.related_patient_id && link.related_name);
   const items = number([
-    patient.dmg_au_cabinet && ((n) => item(n, 'gmdmanager', { id: 'fiche-dmg', contents: [physician(doctor)] })),
+    patient.dmg_au_cabinet && ((n) => item(n, 'gmdmanager', { id: 'fiche-dmg', contents: [physician(keeper)] })),
     !patient.dmg_au_cabinet && patient.attending_physician && ((n) => item(n, 'gmdmanager', { id: 'fiche-medecin', contents: [physician({ full_name: patient.attending_physician })] })),
     insurer && ((n) => item(n, 'insurancystatus', {
       id: 'fiche-mutuelle', contents: [box('insurance', leaf('id', patient.mutuelle || '?', { S: /^\d{3}$/.test(patient.mutuelle || '') ? 'ID-INSURANCE' : 'LOCAL', SV: '1.0' }), `<membership>${escapeXml(patient.numero_mutuelle)}</membership>`)],
@@ -280,7 +281,7 @@ export function toKmehr({ patient, records: all, medications = [], notes = [], f
   const authorOf = (email) => physician(people.find((one) => one.email === email) || (email && email !== doctor.email ? null : doctor));
 
   const transactions = [
-    { id: 'resume', type: 'clinicalsummary', at: now, inside: summary({ patient, records, medications, doctor, vitals: vitals.filter((r) => !visited.has(r.consultation_id)) }) },
+    { id: 'resume', type: 'clinicalsummary', at: now, inside: summary({ patient, records, medications, doctor, people, vitals: vitals.filter((r) => !visited.has(r.consultation_id)) }) },
     ...consultations.map((r) => ({
       id: r.id, isSecret: r.isSecret, type: 'contactreport', at: r.date_consultation, by: r.medecin_email, inside: contact(r, vitals.filter((v) => v.consultation_id === r.id)),
     })),

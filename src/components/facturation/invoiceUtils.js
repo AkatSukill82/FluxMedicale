@@ -172,10 +172,12 @@ export const toEmbeddedLines = (lines) =>
   }));
 
 /** Crée les InvoiceLine ; le code INAMI y est obligatoire. */
-export const createInvoiceLines = async (invoiceId, lines, date) => {
+export const createInvoiceLines = async (invoice, lines, date) => {
   for (const line of lines.filter((l) => l.nomenclature_code)) {
     await base44.entities.InvoiceLine.create({
-      invoice_id: invoiceId,
+      invoice_id: invoice.id,
+      // Au nom du même médecin que la facture : un assistant atteste pour son maître de stage.
+      ...(invoice.medecin_id && { medecin_id: invoice.medecin_id }),
       nomenclature_code: line.nomenclature_code,
       nomenclature_label: line.nomenclature_label || '',
       quantity: line.quantity,
@@ -214,7 +216,7 @@ export const saveInvoiceWithLines = async ({ invoice, lines, previousLines = [],
     if (line.id) {
       await base44.entities.InvoiceLine.update(line.id, payload);
     } else {
-      const created = await base44.entities.InvoiceLine.create({ invoice_id: invoice.id, ...payload });
+      const created = await base44.entities.InvoiceLine.create({ invoice_id: invoice.id, ...(invoice.medecin_id && { medecin_id: invoice.medecin_id }), ...payload });
       // Mémorisé sur le brouillon : une nouvelle tentative ne recrée pas la ligne.
       line.id = created.id;
     }

@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   Activity, BarChart3, BookOpen, Bot, Calendar, Cloud, CreditCard, Ellipsis, HeartPulse, Home, LayoutDashboard, LogOut, Mail,
-  MessageSquare, MessageSquarePlus, Package, Phone, Pill, Settings, Shield, UserCog, Users, WifiOff,
+  MessageSquare, MessageSquarePlus, Package, Phone, Settings, Shield, UserCog, Users, WifiOff,
 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
@@ -32,6 +32,7 @@ import TextSizeControl from './settings/TextSizeControl';
 import { useSyncManager } from './offline/useSyncManager';
 
 const MedicalAssistant = lazyPage(() => import('./agent/MedicalAssistant'));
+const BarometerReminder = lazyPage(() => import('./barometers/BarometerReminder'));
 const FeedbackDialog = lazyPage(() => import('./feedback/FeedbackDialog'));
 const OfflineModePanel = lazyPage(() => import('./offline/OfflineModePanel'));
 const ThinLogoutCollector = lazyPage(() => import('./thin/ThinLogoutCollector'));
@@ -41,7 +42,6 @@ const MAIN_ITEMS = [
   { label: 'nav.home', path: 'Dashboard', icon: LayoutDashboard },
   { label: 'nav.patients', path: 'Patients', icon: Users },
   { label: 'nav.agenda', path: 'Agenda', icon: Calendar },
-  { label: 'nav.prescriptions', path: 'Prescriptions', icon: Pill },
   { label: 'nav.billing', path: 'Facturation', icon: CreditCard },
   { label: 'nav.letters', path: 'Lettres', icon: Mail },
   { label: 'nav.messaging', path: 'Inbox', icon: MessageSquare },
@@ -431,6 +431,7 @@ export default function AppShell({ children }) {
 
       {user && <CommandPalette />}
       {user && <PracticeCatchUp />}
+      {isOnline && user && hasPermission(PERMISSIONS.VIEW_MEDICAL_DATA) && <OnDemand panel={BarometerReminder} isOpen user={user} />}
       {user && <OnDemand panel={FeedbackDialog} isOpen={showFeedback} user={user} open={showFeedback} onOpenChange={setShowFeedback} />}
       {canSearch && hasPermission(PERMISSIONS.CREATE_PATIENTS) && <CardWatcher />}
       <OnDemand panel={MedicalAssistant} isOpen={showAssistant && features.ai_text_enabled} onClose={() => setShowAssistant(false)} />

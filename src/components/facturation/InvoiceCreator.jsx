@@ -139,7 +139,7 @@ export default function InvoiceCreator({ isOpen, onClose, patient, onCreated }) 
       }, { ref: attempt.ref });
 
       try {
-        await createInvoiceLines(invoice.id, billedLines, invoiceData.invoice_date);
+        await createInvoiceLines(invoice, billedLines, invoiceData.invoice_date);
       } catch (error) {
         // La facture existe et contient déjà ses lignes : ne pas proposer de la recréer.
         console.error('Lignes détaillées non enregistrées:', error);

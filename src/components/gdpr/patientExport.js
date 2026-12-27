@@ -173,6 +173,31 @@ export async function collectPatientData(patientId, { only } = {}) {
   };
 }
 
+/**
+ * La même chose pour plusieurs patients, lus ensemble : vingt lectures pour cinquante dossiers, pas mille.
+ *
+ * @returns {Promise<Map<string, object>>}  par patient, ce que rend `collectPatientData`
+ */
+export async function collectManyPatients(patientIds, { only }) {
+  const ids = { $in: patientIds };
+  const { records: patients } = await fetchAll('Patient', { id: ids });
+  const all = new Map(patients.map((patient) => [patient.id, { patient, sections: [], incomplete: [], relatives: 0 }]));
+  for (const section of SECTIONS.filter(({ entity }) => only.includes(entity))) {
+    const { records, complete } = await fetchAll(section.entity, section.query?.(ids) || { patient_id: ids }).catch((error) => {
+      console.error(`Export groupé, ${section.entity} illisible :`, error);
+      return { records: [], complete: false };
+    });
+    all.forEach((found, id) => {
+      const theirs = records.filter((r) => r.patient_id === id || r.related_patient_id === id);
+      const his = section.isHis ? theirs.filter(section.isHis) : theirs;
+      found.sections.push({ ...section, records: his, complete, leftOut: theirs.length - his.length });
+      if (!complete) found.incomplete.push(section.label);
+      if (section.entity === 'FamilyLink') found.relatives = theirs.length - his.length;
+    });
+  }
+  return all;
+}
+
 const READ_LIMIT = "Cet export contient ce que la personne qui l'a créé a le droit de lire. Ce qu'un autre médecin du cabinet garde pour lui peut manquer : consultations non terminées, notes personnelles, messages au patient, fichiers privés et factures. Demandez-lui sa part.";
 
 /** Avertissements à faire figurer sur l'export. */

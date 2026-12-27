@@ -151,7 +151,9 @@ export function sharePracticeRecords(client) {
     // Hors d'un cabinet, un rendez-vous suit la personne à qui il est donné.
     if (AGENDA.has(name) && !isMember(user)) return { ...record, cabinet_id: '', ...(name === 'RendezVous' && !record.medecin_assigne && { medecin_assigne: user.email }) };
     if (name === 'Patient') return { ...record, ...(await patientStamp(user, record)) };
-    const author = IN_DOCTORS_NAME.has(name) ? { medecin_id: user?.id } : {};
+    // Un assistant atteste aussi au nom de son maître de stage, qui l'y autorise ; la règle du serveur le revérifie.
+    const isForSupervisor = user?.maitre_stage_lien === 'oui' && !!user.maitre_stage_id && record?.medecin_id === user.maitre_stage_id;
+    const author = IN_DOCTORS_NAME.has(name) && !isForSupervisor ? { medecin_id: user?.id } : {};
     const found = FOLLOWS_PATIENT.has(name) && record?.patient_id ? await patientOf(record.patient_id) : null;
     // Réuni avec un autre dossier pendant que cet écran restait ouvert : la fiche va dans le dossier gardé.
     if (found?.fusionne_dans) return stamp(name, { ...record, patient_id: found.fusionne_dans });

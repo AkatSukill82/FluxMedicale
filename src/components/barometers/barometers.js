@@ -66,6 +66,12 @@ export function nextCollection({ days }, today) {
   return [year, year + 1].flatMap((y) => days.map((day) => `${y}-${day}`)).find((day) => day >= today);
 }
 
+/** Dernière collecte officielle passée, le jour même compris. */
+export function lastCollection({ days }, today) {
+  const year = Number(today.slice(0, 4));
+  return [year - 1, year].flatMap((y) => days.map((day) => `${y}-${day}`)).findLast((day) => day <= today);
+}
+
 /** Chaque chiffre est une analyse de patients : elle s'ouvre, se relit et sert à rappeler. */
 export function analysesOf(barometer) {
   const { name, prevalence, sharing, population, indicators = [], hasAll, uncoded } = barometer;

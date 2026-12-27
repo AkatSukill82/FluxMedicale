@@ -210,6 +210,32 @@
       "type": "string",
       "description": "R\u00e9f\u00e9rence de paiement Payconiq/QR"
     },
+    "medecin_nom": {
+      "type": "string",
+      "description": "Nom du médecin envoyé à la mutuelle, écrit par le serveur au moment de l'envoi",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
+    },
+    "medecin_inami": {
+      "type": "string",
+      "description": "Son numéro INAMI, écrit par le serveur au moment de l'envoi",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
+    },
+    "stagiaire_id": {
+      "type": "string",
+      "description": "Médecin assistant qui a fait la visite, au nom de son maître de stage. Le serveur le vérifie, et relit son nom et son numéro à l'envoi"
+    },
     "stagiaire_email": {
       "type": "string"
     },
@@ -297,7 +323,23 @@
                   }
                 },
                 {
-                  "data.medecin_id": "{{user.id}}"
+                  "$or": [
+                    {
+                      "data.medecin_id": "{{user.id}}"
+                    },
+                    {
+                      "$and": [
+                        {
+                          "user_condition": {
+                            "data.maitre_stage_lien": "oui"
+                          }
+                        },
+                        {
+                          "data.medecin_id": "{{user.data.maitre_stage_id}}"
+                        }
+                      ]
+                    }
+                  ]
                 }
               ]
             }

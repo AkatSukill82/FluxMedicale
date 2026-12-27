@@ -4,7 +4,7 @@ import { startApp } from '../support/browser.js';
 
 /** Pages dont le contenu va d'un bord à l'autre de leur cadre, avec les patients inventés. */
 const PAGES = [
-  'Dashboard', 'Patients', 'Patients?patient=marc', 'Patients?patient=marc&tab=admin', 'Agenda', 'Prescriptions', 'Facturation', 'Facturation?vue=refused',
+  'Dashboard', 'Patients', 'Patients?patient=marc', 'Patients?patient=marc&tab=admin', 'Agenda', 'Facturation', 'Facturation?vue=refused',
   'Lettres', 'Inbox', 'Services', 'Garde', 'Stock', 'Statistiques', 'Utilisateurs', 'Audit', 'Securite', 'Documentation', 'Nouveautes', 'ProfilMedecin',
 ];
 

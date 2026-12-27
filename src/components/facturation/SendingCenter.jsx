@@ -127,7 +127,7 @@ export default function SendingCenter({ invoices, patients, isLoading }) {
   if (isLoading) return <div className="flex justify-center p-10"><Loader2 className="animate-spin" aria-label="Chargement" /></div>;
 
   const numberOf = (id) => batches.find((batch) => batch.id === id)?.batch_number;
-  const facts = (invoice) => [formatDateSafe(invoice.invoice_date), invoice.oa_name || 'mutuelle inconnue', doctorNames.length > 1 && invoice.doctorName && `Dr ${invoice.doctorName}`, invoiceTypeLabel(invoice.type)];
+  const facts = (invoice) => [formatDateSafe(invoice.invoice_date), invoice.oa_name || 'mutuelle inconnue', doctorNames.length > 1 && invoice.doctorName && `Dr ${invoice.doctorName}`, invoiceTypeLabel(invoice.type), invoice.encode_par && `créée par ${invoice.encode_par}`];
   const row = (invoice) => (
     <Row
       key={invoice.id} invoice={invoice} details={facts(invoice)} note={reasons[invoice.id]} onOpen={() => setOpened(invoice)} isChecked={isChosen(invoice)}

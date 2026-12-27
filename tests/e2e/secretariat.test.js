@@ -42,7 +42,7 @@ test('le médecin autorise son secrétariat, qui facture alors en son nom', asyn
 
   await doctor.goto(doctor.url().replace(/ProfilMedecin.*/, 'Facturation'));
   await doctor.getByRole('button', { name: /Hélène Vandamme/ }).click();
-  await doctor.getByRole('dialog').getByText('Encodée par').waitFor();
+  await doctor.getByRole('dialog').getByText('Créée par').waitFor();
   await doctor.getByRole('dialog').getByText('Sofia Rossi').waitFor();
   assert.deepEqual([...problems, ...serverProblems()], []);
 });
@@ -124,9 +124,15 @@ test('une demande d’ordonnance passe du secrétariat au médecin, et la répon
   await form.getByRole('button', { name: 'Transmettre' }).click();
   await desk.getByText('Demande transmise au médecin').waitFor();
 
+  const other = await open('claire', 'Services');
+  await other.getByRole('heading', { name: 'État des services' }).waitFor();
+  await other.waitForLoadState('networkidle');
+  assert.equal(await other.getByText('Son médicament pour la tension').count(), 0, 'la demande est pour Tom');
+  // Un ancien favori de la page Ordonnances mène à la même liste.
   const doctor = await open('tom', 'Prescriptions');
-  await doctor.getByText('Demandé au secrétariat : Son médicament pour la tension').waitFor();
-  await doctor.getByRole('listitem').filter({ hasText: 'Son médicament pour la tension' }).getByRole('button', { name: 'Décider' }).click();
+  const request = doctor.getByRole('listitem').filter({ hasText: 'Demandé au secrétariat : Son médicament pour la tension' });
+  await request.filter({ hasText: 'Médicaments de Marc Delvaux' }).getByRole('button', { name: 'Ouvrir' }).click();
+  await doctor.getByRole('region', { name: 'Demandes pour ce patient' }).getByRole('button', { name: 'Décider' }).click();
   const review = doctor.getByRole('dialog', { name: 'Marc Delvaux' });
   await review.getByText(/Transmis par Sofia Rossi/).waitFor();
   await review.getByLabel(/Mot pour le secrétariat/).fill('Prenez rendez-vous');

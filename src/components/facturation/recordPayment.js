@@ -42,6 +42,7 @@ export async function recordPayment({ invoiceId, amountCents, method, date, refe
   const payment = pending || await base44.entities.Payment.create({
     creation_ref: ref,
     invoice_id: current.id,
+    ...(current.medecin_id && { medecin_id: current.medecin_id }),
     patient_id: current.patient_id,
     amount: amountCents,
     payment_method: method,

@@ -38,9 +38,6 @@ export const ROUTE_PERMISSIONS = {
   Lettres: PERMISSIONS.VIEW_PATIENTS,
   Statistiques: PERMISSIONS.VIEW_MEDICAL_DATA,
 
-  // --- Prescription ---
-  Prescriptions: PERMISSIONS.VIEW_PRESCRIPTIONS,
-
   // --- Facturation ---
   Facturation: PERMISSIONS.VIEW_INVOICES,
 };

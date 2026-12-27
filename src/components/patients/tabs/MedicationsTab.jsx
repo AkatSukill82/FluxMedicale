@@ -1,6 +1,8 @@
 import React from 'react';
 import TreatmentSheetButton from '../../medications/TreatmentSheetButton';
+import PatientMedicationTasks from '../../prescriptions/PatientMedicationTasks';
 import PrescriptionRenewalPanel from '../../prescriptions/PrescriptionRenewalPanel';
+import ServiceNotice from '../../services/ServiceNotice';
 import MedicationManager from '../MedicationManager';
 import { Section } from '../record/FactSections';
 import Panes from '../record/Panes';
@@ -43,7 +45,11 @@ function Treatment({ patient, safetyData }) {
  */
 export default function MedicationsTab({ patient, safetyData, canSeeMedical, canPrescribe, writing, onDirtyChange }) {
   return (
-    <Panes look="ordonnance" label="Médicaments du patient" side={writing}>
+    <Panes
+      look="ordonnance" label="Médicaments du patient" side={writing}
+      first={canSeeMedical && <PatientMedicationTasks patient={patient} canPrescribe={canPrescribe} />}
+    >
+      <ServiceNotice services={['recipE', 'chapterIV', 'connexion']} />
       {canSeeMedical && <Treatment patient={patient} safetyData={safetyData} />}
       {canSeeMedical && <MedicationManager patient={patient} onDirtyChange={onDirtyChange} />}
       <PrescriptionRenewalPanel patient={patient} canRenew={canPrescribe} />

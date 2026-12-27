@@ -49,8 +49,14 @@ export default function PrescriptionView({ prescription, patient }) {
       </ul>
       <div className="space-y-3 rounded-xl bg-card p-4">
         {mentionTexts(prescription.trajectory_mentions).map((text) => <p key={text} className="font-semibold">{text}</p>)}
-        <PrescriptionPDFGenerator prescription={prescription} patient={patient} />
-        <p className="text-sm text-muted-foreground">{prescription.recip_e_rid ? `RID Recip-e : ${prescription.recip_e_rid}` : NOT_SENT_MESSAGE}</p>
+        {prescription.etat_electronique
+          ? <p><span className="font-semibold">{prescription.etat_electronique}</span>. <span>Ordonnance électronique simulée : rien n&apos;est parti chez Recip-e.</span></p>
+          : (
+            <>
+              <PrescriptionPDFGenerator prescription={prescription} patient={patient} />
+              <p className="text-sm text-muted-foreground">{prescription.recip_e_rid ? `RID Recip-e : ${prescription.recip_e_rid}` : NOT_SENT_MESSAGE}</p>
+            </>
+          )}
       </div>
     </div>
   );

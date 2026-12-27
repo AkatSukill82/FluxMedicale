@@ -71,7 +71,7 @@ const isPeriod = (period) => !period || !['last', 'since', 'between'].includes(p
 
 /** Champs lus pour chaque fiche : rien de plus que ce que l'analyse utilise. */
 export const FIELDS = {
-  Patient: ['id', 'name', 'birthDate', 'gender', 'address', 'statut', 'mutuelle', 'bim', 'dmg_au_cabinet', 'antecedents_medicaux', 'allergies', 'medicaments_actuels', 'processing_restricted', 'objections', 'created_by', 'created_by_id', 'cabinet_id', 'partage_medecin_id'],
+  Patient: ['id', 'name', 'birthDate', 'gender', 'address', 'statut', 'mutuelle', 'bim', 'dmg_au_cabinet', 'dmg_medecin_id', 'antecedents_medicaux', 'allergies', 'medicaments_actuels', 'processing_restricted', 'objections', 'created_by', 'created_by_id', 'cabinet_id', 'partage_medecin_id'],
   Vaccination: ['id', 'patient_id', 'vaccine_name', 'vaccine_type', 'vaccine_code', 'vaccination_date', 'next_dose_date', 'deleted_at'],
   MedicalHistory: ['id', 'patient_id', 'type', 'title', 'icd10_code', 'date_onset', 'is_active', 'deleted_at', 'severity', 'reaction'],
   Prescription: ['id', 'patient_id', 'date_prescription', 'medicaments', 'statut_recip_e', 'tracking_status', 'is_recurring'],
@@ -79,11 +79,11 @@ export const FIELDS = {
   LabResult: ['id', 'patient_id', 'sample_date', 'status', 'results'],
   VitalSigns: ['id', 'patient_id', 'measured_at', 'own_values', 'notes', ...BASE_MEASURES.map((m) => m.field).filter(Boolean)],
   GrowthMeasurement: ['id', 'patient_id', 'date_mesure', 'poids_kg', 'taille_cm', 'imc', 'perimetre_cranien_cm', 'tension_systolique', 'tension_diastolique', 'frequence_cardiaque', 'temperature'],
-  Consultation: ['id', 'patient_id', 'date_consultation', 'diagnostic', 'statut'],
+  Consultation: ['id', 'patient_id', 'date_consultation', 'diagnostic', 'statut', 'medecin_email'],
   /** Le texte des consultations, lu seulement quand un critère le demande. */
   ConsultationText: ['id', 'patient_id', 'date_consultation', 'statut', 'anamnese', 'examen_clinique'],
   Screening: ['id', 'patient_id', 'program', 'status', 'done_at', 'test', 'created_date'],
-  DMG: ['id', 'patient_id', 'statut'],
+  DMG: ['id', 'patient_id', 'statut', 'medecin_dmg_nihii'],
 };
 
 /** Entité d'où vient une lecture, quand elle ne porte pas son nom. */
@@ -111,6 +111,16 @@ export function indexData(data) {
     },
   };
 }
+
+// ─── DMG ───
+
+const activeDmg = (patient, index) => index.of('DMG', patient).filter((d) => d.statut === 'ACTIF');
+/** Le DMG de ce patient est-il au cabinet ? Ce que le médecin a coché l'emporte. */
+export const hasDmg = (patient, index) => (typeof patient.dmg_au_cabinet === 'boolean' ? patient.dmg_au_cabinet : activeDmg(patient, index).length > 0);
+const numberOf = (value) => String(value ?? '').replace(/\D/g, '');
+/** Ce médecin tient-il ce DMG ? Le nom noté dans la fiche l'emporte ; à défaut, le numéro INAMI du DMG. */
+export const keepsDmg = ({ id, numero_inami: inami }, patient, index) => (patient.dmg_medecin_id ? patient.dmg_medecin_id === id
+  : !!numberOf(inami) && activeDmg(patient, index).some((d) => numberOf(d.medecin_dmg_nihii) === numberOf(inami)));
 
 // ─── Critères ───
 
@@ -417,11 +427,9 @@ export const CRITERIA = {
   dmg: {
     label: 'DMG au cabinet', reads: ['DMG'], group: 'Cabinet',
     draft: {}, isValid: () => true,
-    text: () => 'DMG au cabinet', notText: () => 'sans DMG noté au cabinet',
-    test: (c, patient, index) => {
-      if (typeof patient.dmg_au_cabinet === 'boolean') return { ok: patient.dmg_au_cabinet };
-      return { ok: index.of('DMG', patient).some((d) => d.statut === 'ACTIF') };
-    },
+    // `keeper`, `inami` : le médecin qui le tient. L'analyse est la sienne, donc « chez vous ».
+    text: (c) => (c.keeper ? 'DMG chez vous' : 'DMG au cabinet'), notText: (c) => (c.keeper ? 'sans DMG chez vous' : 'sans DMG noté au cabinet'),
+    test: (c, patient, index) => ({ ok: hasDmg(patient, index) && (!c.keeper || keepsDmg({ id: c.keeper, numero_inami: c.inami }, patient, index)) }),
   },
   bim: {
     label: 'Statut BIM', reads: [], group: 'Cabinet',

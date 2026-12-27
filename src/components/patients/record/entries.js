@@ -26,6 +26,15 @@ const entry = (kind, record, { date, title, author, fields }) => {
   };
 };
 
+const STATES = { brouillon: 'Brouillon', signe: 'Finalisée', envoye: 'Envoi simulé', delivre: 'Délivrée', annule: 'Annulée', expire: 'Expirée' };
+/** Ordonnance de l'ancien écran « Ordonnances électroniques », lue comme les autres. L'envoi y était simulé. */
+const fromElectronic = ({ medicaments, statut, ...rest }) => ({
+  ...rest, etat_electronique: STATES[statut] || STATES.brouillon,
+  medicaments: (medicaments || []).map(({ nom, dosage, posologie, duree_jours, instructions }) => ({
+    nom_produit: [nom, dosage && !nom?.includes(dosage) && dosage].filter(Boolean).join(' '), posologie, instructions, duree_traitement: duree_jours ? `${duree_jours} jours` : '',
+  })),
+});
+
 /** Texte lisible d'un document mis en page. */
 export const textOf = (html) => String(html || '')
   .replace(/<(style|script)[\s\S]*?<\/\1>/gi, ' ').replace(/<br\s*\/?>|<\/(p|div|li|tr|h\d)>/gi, '\n').replace(/<[^>]+>/g, ' ')
@@ -37,10 +46,10 @@ const drugLine = (drug) => [drug.nom_produit || drug.product_name || drug.name, 
 /**
  * Tout ce qui a été fait pour un patient, du plus récent au plus ancien.
  *
- * @param {object} record  { consultations, reports, prescriptions, documents (écrits dans l'app), files (reçus ou ajoutés) }
+ * @param {object} record  { consultations, reports, prescriptions, electronic (ordonnances électroniques simulées), documents (écrits dans l'app), files (reçus ou ajoutés) }
  * @returns {{ id, kind, record, title, author, time, day, fields: [string, string][], text }[]}
  */
-export function buildEntries({ consultations = [], reports = [], prescriptions = [], documents = [], files = [] }) {
+export function buildEntries({ consultations = [], reports = [], prescriptions = [], electronic = [], documents = [], files = [] }) {
   return [
     ...consultations.map((c) => entry('consultation', c, {
       date: c.date_consultation, title: c.motif, author: c.medecin_email,
@@ -50,7 +59,7 @@ export function buildEntries({ consultations = [], reports = [], prescriptions =
       date: r.sample_date, title: r.laboratory_name, author: r.prescriber_email,
       fields: [['Résultats', (r.results || []).map(({ name, value, unit }) => [name, value, unit].filter(Boolean).join(' ')).join(', ')], ['Remarque', r.notes]],
     })),
-    ...prescriptions.map((p) => entry('ordonnance', p, {
+    ...[...prescriptions, ...electronic.map(fromElectronic)].map((p) => entry('ordonnance', p, {
       date: p.date_prescription, title: (p.medicaments || []).map((drug) => drug.nom_produit || drug.product_name || drug.name).filter(Boolean).join(', '), author: p.medecin_email,
       fields: [['Médicaments', (p.medicaments || []).map(drugLine).join('\n')]],
     })),

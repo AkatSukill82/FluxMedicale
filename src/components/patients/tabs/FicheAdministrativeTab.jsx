@@ -22,8 +22,9 @@ import { isSecretariat, updatePatient } from '../../secretariat/secretariat';
 import { ageText } from '../family';
 import FamilySection, { telHref } from '../FamilySection';
 import { ChoiceField, Field, TextField } from '../PatientField';
+import { usePractice } from '../../cabinet/usePractice';
 import {
-  addressText, checkPatientForm, countryChoices, formFromPatient, isSameAddress, nissOf, OFFICE_FIELDS, otherContacts, patientChanges,
+  addressText, checkPatientForm, countryChoices, DMG_ELSEWHERE, DMG_HERE, formFromPatient, isSameAddress, nissOf, OFFICE_FIELDS, otherContacts, patientChanges,
 } from '../patientFields';
 import PatientSharing from '../PatientSharing';
 import { useFamily } from '../useFamily';
@@ -58,6 +59,16 @@ function Row({ label, field, value, onAdd, children }) {
 const Rows = ({ children }) => <dl className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-x-4 gap-y-2.5 sm:grid-cols-[10.5rem_minmax(0,1fr)]">{children}</dl>;
 const contactLink = 'rounded underline decoration-input underline-offset-4 hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
+/** Réponses possibles à « Qui tient le DMG ? ». Une personne seule n'a pas de collègue à nommer. */
+function useDmgChoices(current) {
+  const { user, shared, members } = usePractice();
+  const doctors = shared ? members.filter(({ role }) => role !== 'user') : [user].filter(Boolean);
+  const choices = doctors.map((doctor) => [doctor.id, `Dr ${doctor.full_name || doctor.email}`]);
+  if (current === DMG_HERE) choices.push([DMG_HERE, 'Au cabinet, médecin pas noté']);
+  else if (current && current !== DMG_ELSEWHERE && !choices.some(([id]) => id === current)) choices.push([current, 'Un médecin qui a quitté le cabinet']);
+  return [...choices, [DMG_ELSEWHERE, 'Pas au cabinet']];
+}
+
 /** @param {boolean} isOffice  le secrétariat ne complète que ses propres cases */
 function Reading({ patient, canSeeMedical, isOffice, onAdd }) {
   const form = formFromPatient(patient);
@@ -65,6 +76,7 @@ function Reading({ patient, canSeeMedical, isOffice, onAdd }) {
   const phoneLink = (number) => <a href={telHref(number)} className={`tabular ${contactLink}`}>{number}</a>;
   const age = ageText(form.birthDate);
   const others = otherContacts(patient);
+  const dmg = useDmgChoices(form.dmg).find(([key]) => key === form.dmg)?.[1];
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <Block title="Identité">
@@ -98,6 +110,7 @@ function Reading({ patient, canSeeMedical, isOffice, onAdd }) {
       <Block title={canSeeMedical ? 'Entourage et soins' : 'Entourage'}>
         <Rows>
           <Row label="Médecin traitant" {...row('attending_physician')} />
+          {canSeeMedical && <Row label="DMG" {...row('dmg')}><span translate={/^Dr\b/.test(dmg) ? 'no' : undefined}>{dmg}</span></Row>}
           <Row label="Personne de confiance" {...row('trusted_name')} value={form.trusted_name || form.trusted_phone}>
             {[form.trusted_name, form.trusted_relation].filter(Boolean).join(', ')}
             {form.trusted_phone && <span className="block">{phoneLink(form.trusted_phone)}</span>}
@@ -116,6 +129,7 @@ function Editing({ form, errors, canEditMedical, isOffice, onChange, onSubmit, o
     // Au doigt, le clavier ne s'ouvre que pour la case demandée.
     if (focusOn || window.matchMedia('(pointer: fine)').matches) formRef.current?.querySelector(`#fiche-${focusOn || 'family'}`)?.focus();
   }, [focusOn]);
+  const dmgChoices = useDmgChoices(form.dmg);
   const field = (name) => ({ id: `fiche-${name}`, value: form[name], error: errors[name], onChange: (value) => onChange(name, value) });
   const area = (name, rows) => <Textarea id={`fiche-${name}`} rows={rows} value={form[name]} onChange={(e) => onChange(name, e.target.value)} />;
   return (
@@ -160,6 +174,7 @@ function Editing({ form, errors, canEditMedical, isOffice, onChange, onSubmit, o
             <TextField label="Son téléphone" type="tel" {...field('trusted_phone')} />
             {canEditMedical && (
               <>
+                <ChoiceField label="Qui tient le DMG ?" options={dmgChoices} placeholder="Pas noté" className="sm:col-span-2" {...field('dmg')} />
                 <Field id="fiche-care_wishes" label="Volontés de soins (déclaration anticipée, refus)" className="sm:col-span-2">{area('care_wishes', 3)}</Field>
                 <Field id="fiche-allergies" label="Allergies" className="sm:col-span-2">
                   {area('allergies', 2)}

@@ -22,7 +22,6 @@ import {
   Users,
   Shield,
   Package,
-  Pill,
   Zap,
   Clock,
   TrendingUp
@@ -110,7 +109,6 @@ export default function CommandPalette() {
     { icon: Users, label: t('nav.patients'), value: 'Patients', keywords: ['patients', 'dossiers'] },
     { icon: Calendar, label: t('nav.agenda'), value: 'Agenda', keywords: ['agenda', 'rendez-vous', 'calendar'] },
     { icon: Clock, label: 'Garde', value: 'Garde', keywords: ['garde', 'permanence'] },
-    { icon: Pill, label: 'Prescriptions', value: 'Prescriptions', keywords: ['prescriptions', 'ordonnances', 'recip-e'] },
     { icon: Inbox, label: t('nav.inbox'), value: 'Inbox', keywords: ['inbox', 'messages', 'ehealth'] },
     { icon: TrendingUp, label: 'Statistiques', value: 'Statistiques', keywords: ['statistiques', 'analyses', 'rapports'] },
     { icon: Package, label: 'Stock', value: 'Stock', keywords: ['stock', 'inventaire', 'matériel'] },

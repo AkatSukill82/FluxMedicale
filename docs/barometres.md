@@ -2,7 +2,11 @@
 
 Quatre baromètres officiels (INAMI, KU Leuven, healthdata.be). Un logiciel relié envoie des totaux par cabinet, jamais une donnée de patient. **Ils ne passent pas par MyCareNet** : l'envoi va à healthdata.be par l'eHealthBox.
 
-FluxMed calcule les chiffres dans l'app (`src/components/barometers/barometers.js`). Il n'envoie rien et n'inscrit personne. Sources lues le 27 décembre 2026.
+FluxMed calcule les chiffres dans l'app (`src/components/barometers/barometers.js`). Il n'envoie rien et n'inscrit personne.
+
+Seul l'administrateur du cabinet (ou le médecin qui travaille seul) voit l'onglet, crée le baromètre d'une collecte et note qu'il est envoyé (`BarometerReport` : des totaux, jamais un patient). Une fenêtre le lui rappelle à la connexion pendant 30 jours après chaque collecte (`due.js`, `BarometerReminder.jsx`).
+
+Sources lues le 27 décembre 2026.
 
 ## Ce qui est calculé
 

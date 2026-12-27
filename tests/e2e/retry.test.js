@@ -24,18 +24,17 @@ test('un résultat de labo', async (t) => {
 
 test('une ordonnance hors consultation', async (t) => {
   const { open, server } = await startApp(t, { faults: { lost: ['POST Prescription'] } });
-  const page = await open('claire', 'Prescriptions');
-  await page.getByRole('button', { name: /Nouvelle ordonnance|Prescrire/ }).first().click();
-  const form = page.getByRole('dialog');
-  await form.getByRole('combobox').first().click();
-  await page.getByRole('option', { name: /Vandamme/ }).click();
-  await form.getByRole('button', { name: 'Paracétamol 1g' }).click();
-  await form.getByRole('button', { name: 'Ajouter ce médicament' }).click();
-  const save = form.getByRole('button', { name: 'Créer la prescription' });
+  const page = await open('claire', 'Patients?patient=helene&tab=ordonnances');
+  const form = page.getByRole('region', { name: 'Nouvelle ordonnance' });
+  await form.getByLabel('Rechercher un médicament').fill('Vitamine inventée');
+  await form.getByRole('button', { name: 'Ajouter « Vitamine inventée » tel quel' }).click();
+  await form.getByRole('button', { name: '1x/jour (matin)' }).click();
+  await form.getByLabel(/Durée du traitement/).fill('30');
+  const save = form.getByRole('button', { name: "Enregistrer l'ordonnance" });
   await save.click();
   await page.getByText("L'ordonnance n'a pas été enregistrée").waitFor();
   await save.click();
-  await form.waitFor({ state: 'hidden' });
+  await save.waitFor({ state: 'detached' });
   assert.equal(server.tables.Prescription.filter(isNew).length, 1);
 });
 
@@ -88,7 +87,7 @@ test('une page demandée pendant une coupure s’ouvre seule au retour de la con
   const page = await open('tom', 'Patients');
   const chunk = /\/assets\/Statistiques[^/]*\.js/;
   await page.route(chunk, (route) => route.abort());
-  await page.getByRole('link', { name: 'Ordonnances' }).first().waitFor();
+  await page.getByRole('link', { name: 'Facturation' }).first().waitFor();
   await page.context().setOffline(true);
   await page.evaluate(() => { window.history.pushState({}, '', '/Statistiques'); window.dispatchEvent(new PopStateEvent('popstate')); });
   await page.getByRole('heading', { name: 'Pas de connexion' }).waitFor();

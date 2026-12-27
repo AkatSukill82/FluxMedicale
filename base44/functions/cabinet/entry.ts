@@ -2,7 +2,9 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { forbidden, isDoctor, serverError, sessionUser } from '../../shared/auth.ts';
 import { asId, readBody } from '../../shared/input.ts';
 import { forgetAgendaLinks } from '../../shared/agendaLinks.ts';
+import { answerers, canAnswerDeparture, currentDeparture } from '../../shared/departure.ts';
 import { askAgreement, askDoctors, canAnswer, doctorsIn, givesMore, missingAgreements, rememberDoctors, roleAgreement } from '../../shared/entries.ts';
+import { endInternships, setTrainee, supervisorOf, traineesOf } from '../../shared/internship.ts';
 import { notifyPerson } from '../../shared/notify.ts';
 import { endMandates } from '../../shared/officeBilling.ts';
 import {
@@ -18,6 +20,11 @@ import { steady } from '../../shared/steady.ts';
  *  - members        : collègues de l'appelant (nom, e-mail, rôle), et `pending` s'il reste d'anciennes
  *                     fiches à rattacher
  *  - letterheads    : en-tête et numéro de compte des médecins du cabinet, pour écrire en leur nom
+ *  - trainees       : médecins du cabinet, et lesquels sont les assistants de l'appelant ; son maître de stage s'il en a un
+ *  - set_trainee    : un maître de stage autorise son assistant à attester en son nom, ou l'arrête (shared/internship.ts)
+ *  - supervisor     : ce qu'il faut du maître de stage de l'appelant pour calculer et imprimer une attestation
+ *  - departure      : où en est la demande de départ de l'appelant, et celles auxquelles il peut répondre (shared/departure.ts)
+ *  - ask_departure, cancel_departure, answer_departure : demander à partir avec ses patients DMG, y renoncer, répondre
  *  - set_inami      : enregistre le numéro INAMI d'un médecin. Il encode le sien une première
  *                     fois ; ensuite seul l'administrateur le corrige, car il signe ses ordonnances
  *  - set_role       : administrateur, change le rôle d'une personne ; ses autorisations de facturer prennent fin.
@@ -45,6 +52,9 @@ const JOURNALS = ['DataAccessLog', 'AuditLog'];
 
 /** Ce qui figure sur le papier à lettres d'un médecin, et rien d'autre de son compte. */
 const LETTERHEAD = ['id', 'full_name', 'email', 'specialite', 'numero_inami', 'adresse_cabinet', 'telephone_cabinet', 'site_web', 'iban', 'bic', 'logo_url'];
+
+/** Ce qu'il faut du maître de stage pour calculer et imprimer une attestation en son nom. */
+const BILLED_AS = ['id', 'full_name', 'email', 'specialite', 'numero_inami', 'is_conventionne', 'iban', 'adresse_cabinet', 'telephone_cabinet', 'prestations_habituelles', 'mode_paiement_habituel'];
 
 const bad = (error: string, status = 400) => Response.json({ error }, { status });
 
@@ -146,6 +156,7 @@ async function changeRole(db: any, target: Person, role: string, by: Person): Pr
   await db.User.update(target.id, { role });
   // Une autorisation donnée pour l'ancien rôle ne doit pas revenir avec lui.
   await endMandates(db, target, by.email);
+  await endInternships(db, target, by.email);
   await db.AuditLog.create({
     cabinet_id: practiceStamp(by).cabinet_id, user_email: by.email, action: 'SERVER_ROLE_CHANGED', target_entity: 'User', target_id: target.id,
     details: JSON.stringify({ avant: target.role, apres: role }), timestamp: new Date().toISOString(),
@@ -217,6 +228,109 @@ export default async function (req: Request): Promise<Response> {
         return Response.json({
           doctors: people.filter(isDoctor).map((person: Record<string, unknown>) => Object.fromEntries(LETTERHEAD.map((field) => [field, person[field] ?? '']))),
         });
+      }
+
+      case 'supervisor': {
+        const supervisor = isDoctor(user) && isMember(user) ? await supervisorOf(db, user) : null;
+        return Response.json({ supervisor: supervisor && Object.fromEntries(BILLED_AS.map((field) => [field, supervisor[field]])) });
+      }
+
+      case 'trainees':
+      case 'set_trainee': {
+        if (!isDoctor(user)) return forbidden();
+        if (!isMember(user)) return Response.json({ people: [], supervisor: null });
+        const [colleagues, mine, supervisor] = await Promise.all([
+          db.User.filter({ cabinet_id: user.cabinet_id, cabinet_membre: 'oui' }, 'full_name', 200), traineesOf(db, [user.id]), supervisorOf(db, user),
+        ]);
+        const others = colleagues.filter((person: Person) => isDoctor(person) && person.id !== user.id);
+        const nameOf = (person: Person) => person.full_name || person.email;
+        if (body.action === 'trainees') {
+          return Response.json({
+            people: others.map((person: Person) => ({ id: person.id, full_name: nameOf(person), since: mine.find((link) => link.person.id === person.id)?.since || null })),
+            supervisor: supervisor && { id: supervisor.id, full_name: nameOf(supervisor as Person) },
+          });
+        }
+        const trainee = others.find(({ id }: Person) => id === asId(body.user_id));
+        if (!trainee) return bad('Choisissez un médecin de votre cabinet', 404);
+        const isOn = body.on === true;
+        if (isOn) {
+          if (supervisor) return bad("Vous êtes vous-même assistant : vous ne pouvez pas être maître de stage.", 409);
+          if (!user.numero_inami) return bad("Enregistrez d'abord votre numéro INAMI : il figure sur chaque attestation.", 409);
+          if (!trainee.numero_inami) return bad("Ce médecin doit d'abord enregistrer son numéro INAMI : l'attestation le cite aussi.", 409);
+          const current = await supervisorOf(db, trainee);
+          if (current && current.id !== user.id) return bad('Ce médecin a déjà un maître de stage, qui doit d\'abord arrêter le lien.', 409);
+          if ((await traineesOf(db, [trainee.id])).length) return bad('Ce médecin est lui-même maître de stage.', 409);
+        }
+        await setTrainee(db, user, trainee, isOn);
+        await journal(isOn ? 'SERVER_INTERNSHIP_STARTED' : 'SERVER_INTERNSHIP_ENDED', user.cabinet_id, { assistant: trainee.email });
+        await notifyPerson(db, trainee.email, {
+          title: isOn ? 'Vous avez un maître de stage' : 'Stage terminé', link: 'ProfilMedecin?onglet=cabinet',
+          message: isOn ? `Dr ${nameOf(user)} vous autorise à attester en son nom. Rechargez la page : vous choisissez « Au nom de » dans chaque attestation.`
+            : `Dr ${nameOf(user)} ne vous autorise plus à attester en son nom.`,
+        });
+        return Response.json({ on: isOn });
+      }
+
+      case 'departure': {
+        const [mine, waiting] = await Promise.all([
+          currentDeparture(db, user), user.role === 'admin' ? db.DepartureRequest.filter({ statut: 'demandee' }, 'demande_le', 200) : [],
+        ]);
+        // deno-lint-ignore no-explicit-any
+        const open = waiting.filter((request: any) => canAnswerDeparture(user, request));
+        // deno-lint-ignore no-explicit-any
+        const people = open.length ? await db.User.filter({ id: { $in: open.map((request: any) => request.medecin_id) } }, 'email', 200) : [];
+        return Response.json({
+          mine: mine && { id: mine.id, state: mine.statut, asked_at: mine.demande_le, answered_at: mine.repondu_le || null, answered_by: mine.repondu_par || '' },
+          // deno-lint-ignore no-explicit-any
+          to_answer: open.map((request: any) => {
+            const doctor = people.find(({ id }: Person) => id === request.medecin_id);
+            return { id: request.id, name: doctor ? nameOf(doctor) : request.medecin_email, count: request.nombre || 0, note: request.mot || '', asked_at: request.demande_le };
+          }),
+        });
+      }
+
+      case 'ask_departure': {
+        if (!isDoctor(user)) return forbidden();
+        if (!isMember(user)) return bad("Vous n'êtes dans aucun cabinet : vos dossiers sont déjà à vous seul.", 409);
+        if (body.informed !== true) return bad("Vos patients doivent d'abord être informés.");
+        const last = await currentDeparture(db, user);
+        if (last && last.statut !== 'refusee') return Response.json({ id: last.id });
+        const admins = await answerers(db, user);
+        if (!admins.length) return bad("Aucun autre administrateur ne peut répondre. Écrivez à FluxMed avec le bouton « Feedback ».", 409);
+        const count = Math.min(100_000, Math.max(0, Math.trunc(Number(body.count) || 0)));
+        const request = await db.DepartureRequest.create({
+          cabinet_id: user.cabinet_id, medecin_id: user.id, medecin_email: user.email, nombre: count,
+          mot: String(body.note ?? '').trim().slice(0, 500), statut: 'demandee', demande_le: new Date().toISOString(),
+        });
+        await journal('SERVER_DEPARTURE_ASKED', user.cabinet_id, { medecin: user.email, nombre: count });
+        for (const admin of admins) {
+          await notifyPerson(db, admin.email, {
+            title: 'Un médecin veut quitter le cabinet', link: 'Utilisateurs?onglet=cabinets',
+            message: `Dr ${nameOf(user)} demande à partir avec ses patients DMG (${count}). Parlez-en ensemble, puis répondez dans Utilisateurs, onglet Cabinets.`,
+          });
+        }
+        return Response.json({ id: request.id });
+      }
+
+      case 'cancel_departure': {
+        const last = await currentDeparture(db, user);
+        if (!last) return bad('Demande introuvable', 404);
+        await db.DepartureRequest.update(last.id, { statut: 'annulee' });
+        await journal('SERVER_DEPARTURE_CANCELLED', user.cabinet_id as string, { medecin: user.email });
+        return Response.json({ success: true });
+      }
+
+      case 'answer_departure': {
+        const request = await db.DepartureRequest.get(asId(body.request_id)).catch(() => null);
+        if (!request || !canAnswerDeparture(user, request)) return bad("Cette demande n'attend plus votre réponse", 404);
+        const isAccepted = body.accept === true;
+        await db.DepartureRequest.update(request.id, { statut: isAccepted ? 'acceptee' : 'refusee', repondu_le: new Date().toISOString(), repondu_par: nameOf(user) });
+        await journal(isAccepted ? 'SERVER_DEPARTURE_ACCEPTED' : 'SERVER_DEPARTURE_REFUSED', request.cabinet_id, { medecin: request.medecin_email });
+        await notifyPerson(db, request.medecin_email, {
+          title: isAccepted ? 'Votre départ est accepté' : 'Votre départ est refusé', link: 'Statistiques?onglet=dmg',
+          message: isAccepted ? `${nameOf(user)} a accepté. Vous pouvez télécharger les dossiers de vos patients DMG dans Statistiques.` : `${nameOf(user)} a refusé pour l'instant. Parlez-en ensemble, puis demandez à nouveau.`,
+        });
+        return Response.json({ accepted: isAccepted });
       }
 
       case 'set_inami': {
@@ -344,6 +458,7 @@ export default async function (req: Request): Promise<Response> {
           }
           await db.User.update(u.id, { cabinet_id: '', cabinet_membre: '' });
           await endMandates(db, u, user.email);
+          await endInternships(db, u, user.email);
           await forgetAgendaLinks(db, u);
           await leaveBehind(db, { ...u, cabinet_id: '', cabinet_membre: '' }, present.filter(({ id }: { id: string }) => id !== u.id).map((other: { email: string }) => other.email));
         }

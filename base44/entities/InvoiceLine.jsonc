@@ -94,7 +94,23 @@
                   }
                 },
                 {
-                  "data.medecin_id": "{{user.id}}"
+                  "$or": [
+                    {
+                      "data.medecin_id": "{{user.id}}"
+                    },
+                    {
+                      "$and": [
+                        {
+                          "user_condition": {
+                            "data.maitre_stage_lien": "oui"
+                          }
+                        },
+                        {
+                          "data.medecin_id": "{{user.data.maitre_stage_id}}"
+                        }
+                      ]
+                    }
+                  ]
                 }
               ]
             }

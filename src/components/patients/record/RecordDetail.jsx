@@ -59,6 +59,7 @@ export default function RecordDetail({ entry, patient, series, currentUser, canE
   const { kind, record } = entry;
   const isTimed = kind === 'consultation';
   const date = formatDate(isTimed ? record.date_consultation : entry.day, isTimed ? atTime('d MMMM yyyy') : 'd MMMM yyyy', t('consultation.dateUnavailable'));
+  const author = entry.author && getDoctorLabel(entry.author, currentUser, nameOf);
   const resume = onResume && (async (consultation) => {
     // La liste peut dater : partir de la version du dossier, complétée peut-être ailleurs.
     const [current] = await base44.entities.Consultation.filter({ id: consultation.id }).catch(() => []);
@@ -68,7 +69,7 @@ export default function RecordDetail({ entry, patient, series, currentUser, canE
   return (
     <article className="flex flex-col duration-200 animate-in fade-in slide-in-from-bottom-2 md:min-h-full">
       <DetailHeader
-        look={kind} label={kindOf(kind).label} note={entry.author ? `${date}, ${getDoctorLabel(entry.author, currentUser, nameOf)}` : date}
+        look={kind} label={kindOf(kind).label} note={!author ? date : kind !== 'consultation' ? `${date}, ${author}` : record.encode_par ? `${date}, ${author}. Créée par ${record.encode_par}` : `${date}, créée par ${author}`}
         type={kind === 'document' && (isAddedFile(record) ? FILE_TYPES[record.document_type] || FILE_TYPES.autre : t(WRITTEN_TYPES[record.type] || WRITTEN_TYPES.REPORT))}
         isWritten={Boolean(entry.title) && kind !== 'ordonnance'}
         title={kind === 'ordonnance' ? drugsTitle(record.medicaments) : entry.title || (kind === 'consultation' ? t('consultation.general') : t(`patient.kind.${kind}`))}
