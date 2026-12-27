@@ -25,13 +25,18 @@ const OUT = fileURLToPath(new URL('../../src/data/sam/medicaments.json', import.
 const CHAPTER_IV = { fr: 'chapitre4.fr.json', nl: 'chapitre4.nl.json' };
 
 const before = existsSync(OUT) ? JSON.parse(readFileSync(OUT, 'utf8')) : null;
+/** Version la plus ancienne des trois fichiers : s'ils ne vont plus ensemble, tout est refait. */
+const oldest = Math.min(before?.version ?? 0, ...Object.values(CHAPTER_IV).map((name) => {
+  const file = path.join(path.dirname(OUT), name);
+  return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')).version : 0;
+}));
 
 /** Dernier fichier de l'État, ou `null` si la liste de l'app en vient déjà. */
 async function downloadLatest() {
   const last = await fetch(`${SITE}/samv2-full-getLastVersion?xsd=${SCHEMA}`);
   const version = (await last.text()).trim();
   if (!last.ok || !/^\d+$/.test(version)) throw new Error(`Version SAM illisible : ${version.slice(0, 80)}`);
-  if (before && Number(version) <= before.version) return null;
+  if (Number(version) <= oldest) return null;
   const cookie = last.headers.getSetCookie().map((line) => line.split(';')[0]).join('; ');
   const file = path.join(mkdtempSync(path.join(tmpdir(), 'sam-')), `sam-${version}.zip`);
   console.log(`Version ${version}, téléchargement…`);

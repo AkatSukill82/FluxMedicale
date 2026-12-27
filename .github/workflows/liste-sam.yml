@@ -38,4 +38,6 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit -m "Liste SAM du $(head -c 19 src/data/sam/medicaments.json | cut -d'"' -f4)"
           git pull --rebase origin main
+          # Si main a bougé pendant le calcul, les trois fichiers doivent encore aller ensemble.
+          node --test tests/unit/sam.test.js tests/unit/chapterIV.test.js
           git push origin HEAD:main
