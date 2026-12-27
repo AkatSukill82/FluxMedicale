@@ -24,7 +24,8 @@ import { isMember, keeperOf, practiceStamp } from '../../shared/practice.ts';
  *  - send           : classe des attestations comme transmises (MyCareNet n'est pas encore relié), sauf celles dont
  *                     le prix ne tient pas
  * Secrétariat :
- *  - doctors        : médecins pour qui il facture, avec ce qui figure sur un reçu
+ *  - doctors        : médecins pour qui il facture, avec ce qui figure sur un reçu, et le nom de ceux qui ne l'ont pas autorisé
+ *  - ask_mandate    : demande à un de ces médecins son autorisation ; lui seul la donne
  *  - patient_status : BIM, DMG et assurance d'un patient, qui décident du prix
  *  - note_status    : note BIM ou DMG dans la fiche
  *  - invoices       : factures de ces médecins : 90 jours, et celles d'un an qui attendent encore quelque chose ;
@@ -49,7 +50,7 @@ const DOCTOR_FIELDS = [
 const INVOICE_FIELDS = [
   'id', 'invoice_number', 'patient_id', 'patient_name', 'type', 'payment_method', 'status', 'oa_code', 'oa_name', 'oa_response', 'oa_error_code',
   'invoice_lines', 'total_amount', 'amount_paid', 'amount_due', 'patient_contribution', 'insurance_contribution', 'invoice_date', 'due_date',
-  'sent_at', 'payment_terms', 'encode_par', 'encode_par_id',
+  'sent_at', 'envoye_par', 'payment_terms', 'encode_par', 'encode_par_id',
 ];
 const INSURED_FIELDS = ['insurance_period_end', 'last_checked_at'];
 const DMG_FIELDS = ['statut', 'date_expiration', 'medecin_dmg_nihii'];
@@ -64,6 +65,10 @@ const RECENT_DAYS = 90;
 /** Au-delà, une attestation ou un dossier déjà enregistré ne se corrige plus en le renvoyant. */
 const RETRY_MS = 10 * 60_000;
 const MAX_SENT = 200;
+/** Pas encore transmise. « Non transmise » : donnée sur papier, ou jamais mise à l'envoi ; elle ne part que si on la choisit. */
+const SENDABLE = ['PENDING', 'NOT_SENT', 'ERROR_CORRECTED'];
+/** Une demande d'autorisation ne se répète pas avant une semaine. */
+const ASK_AGAIN_MS = 7 * 86_400_000;
 
 // deno-lint-ignore no-explicit-any
 type Row = Record<string, any>;
@@ -126,10 +131,11 @@ function readLines(value: unknown): Row[] | null {
  *
  * @param entities  accès avec lequel écrire : celui du médecin, soumis aux règles, ou celui du serveur
  * @param doctorOf  médecin d'une facture ; inconnu, son prix n'est pas jugé sur sa convention
+ * @param sender    nom de la personne qui envoie, gardé sur chaque attestation
  * @param stamp     champs communs aux envois
  */
-async function sendInvoices({ db, entities, waiting, doctorOf, stamp, batchNumber, journal }: {
-  db: Row; entities: Row; waiting: Row[]; doctorOf: (invoice: Row) => Row | undefined; stamp: Row; batchNumber: string; journal: (id: string, details: Row) => Promise<unknown>;
+async function sendInvoices({ db, entities, waiting, doctorOf, sender, stamp, batchNumber, journal }: {
+  db: Row; entities: Row; waiting: Row[]; doctorOf: (invoice: Row) => Row | undefined; sender: string; stamp: Row; batchNumber: string; journal: (id: string, details: Row) => Promise<unknown>;
 }) {
   const patientIds = [...new Set(waiting.map((invoice) => invoice.patient_id))];
   const [patients, checks]: Row[][] = await Promise.all([
@@ -182,7 +188,7 @@ async function sendInvoices({ db, entities, waiting, doctorOf, stamp, batchNumbe
     // Chaque attestation n'est prise que si elle attend encore : un autre poste l'envoie ou l'annule peut-être.
     const taken: Row[] = [];
     for (const invoice of group) {
-      const { updated } = await entities.Invoice.updateMany({ id: invoice.id, status: 'PENDING' }, { $set: { status: 'SENT', batch_id: batch.id, sent_at: sentAt } });
+      const { updated } = await entities.Invoice.updateMany({ id: invoice.id, status: invoice.status }, { $set: { status: 'SENT', batch_id: batch.id, sent_at: sentAt, envoye_par: sender } });
       if (updated) taken.push(invoice);
     }
     if (!taken.length) { await entities.InvoiceBatch.delete(batch.id); continue; }
@@ -210,10 +216,10 @@ export default async function (req: Request): Promise<Response> {
       details: JSON.stringify(details), timestamp: new Date().toISOString(),
     });
 
-    /** Attestations choisies, encore à envoyer, que cet accès permet de lire. */
+    /** Attestations électroniques choisies, encore à envoyer, que cet accès permet de lire. */
     const readWaiting = async (entities: Row, query: Row = {}): Promise<Row[] | null> => {
       const ids = [...new Set((Array.isArray(body.invoice_ids) ? body.invoice_ids : []).map(asId))].filter(Boolean);
-      return ids.length && ids.length <= MAX_SENT ? entities.Invoice.filter({ id: { $in: ids }, ...query, status: 'PENDING' }, '-invoice_date', MAX_SENT) : null;
+      return ids.length && ids.length <= MAX_SENT ? entities.Invoice.filter({ id: { $in: ids }, ...query, type: { $in: ELECTRONIC }, status: { $in: SENDABLE } }, '-invoice_date', MAX_SENT) : null;
     };
     if (isOwnSending) {
       // Avec l'accès du médecin : les règles de Invoice et de InvoiceBatch décident, comme quand son écran écrivait lui-même.
@@ -223,7 +229,7 @@ export default async function (req: Request): Promise<Response> {
       const doctors: Row[] = [user, ...(others.length ? await db.User.filter({ id: { $in: others } }, 'full_name', 200) : [])];
       return Response.json(await sendInvoices({
         db, entities: base44.entities, waiting, doctorOf: (invoice) => doctors.find(({ id }) => id === (doctorIdOf(invoice) || user.id)),
-        stamp: { cabinet_id: practice, ...(user.role !== 'admin' && { medecin_id: user.id }) }, batchNumber: asText(body.batch_number, 60),
+        sender: nameOf(user), stamp: { cabinet_id: practice, ...(user.role !== 'admin' && { medecin_id: user.id }) }, batchNumber: asText(body.batch_number, 60),
         journal: (id, details) => journal('SERVER_INVOICES_SENT', 'InvoiceBatch', id, details),
       }));
     }
@@ -383,7 +389,24 @@ export default async function (req: Request): Promise<Response> {
     }
 
     const doctors = await doctorsFor(db, user);
-    if (body.action === 'doctors') return Response.json({ doctors: doctors.map((doctor) => pick(doctor, DOCTOR_FIELDS)) });
+    if (body.action === 'doctors' || body.action === 'ask_mandate') {
+      const others: Row[] = (await db.User.filter({ cabinet_id: practice, cabinet_membre: 'oui' }, 'full_name', 200))
+        .filter((person: Row) => isDoctor(person) && !doctors.some(({ id }) => id === person.id));
+      if (body.action === 'doctors') {
+        return Response.json({ doctors: doctors.map((doctor) => pick(doctor, DOCTOR_FIELDS)), others: others.map((doctor) => ({ id: doctor.id, full_name: nameOf(doctor) })) });
+      }
+      const doctor = others.find(({ id }) => id === asId(body.doctor_id));
+      if (!doctor) return bad('Choisissez un médecin de votre cabinet qui ne vous a pas encore autorisé', 404);
+      const asked: Row[] = await db.Notification.filter({ recipient_email: doctor.email, type: 'general', related_entity_id: user.id }, '-created_date', 1);
+      if (asked[0] && Date.now() - Date.parse(asked[0].created_date) < ASK_AGAIN_MS) return Response.json({ asked: true, already: true });
+      await db.Notification.create({
+        recipient_email: doctor.email, type: 'general', read: false, archived: false, title: 'Demande pour facturer en votre nom',
+        message: `${nameOf(user)} demande à voir vos attestations et à les envoyer aux mutuelles. Vous décidez dans votre profil, sous « Secrétariat qui facture pour vous ».`,
+        link: 'ProfilMedecin?onglet=cabinet', related_entity_id: user.id, action_required: true,
+      });
+      await journal('SERVER_BILLING_MANDATE_ASKED', 'User', doctor.id, { medecin: doctor.email });
+      return Response.json({ asked: true });
+    }
     if (!doctors.length) return forbidden(NOT_ALLOWED);
     const doctorOf = (invoice: Row) => doctors.find(({ id }) => id === doctorIdOf(invoice));
     const rightsOf = (patientId: string): Promise<Row[][]> => Promise.all([
@@ -573,8 +596,8 @@ export default async function (req: Request): Promise<Response> {
         const waiting = await readWaiting(db, { cabinet_id: practice });
         if (!waiting) return bad('Choisissez les attestations à envoyer');
         return Response.json(await sendInvoices({
-          db, entities: db, waiting: waiting.filter((invoice) => doctorOf(invoice) && ELECTRONIC.includes(invoice.type)), doctorOf,
-          stamp: { cabinet_id: practice, encode_par: nameOf(user) }, batchNumber: '',
+          db, entities: db, waiting: waiting.filter(doctorOf), doctorOf,
+          sender: nameOf(user), stamp: { cabinet_id: practice, encode_par: nameOf(user) }, batchNumber: '',
           journal: (id, details) => journal('SERVER_INVOICES_SENT_BY_SECRETARIAT', 'InvoiceBatch', id, details),
         }));
       }

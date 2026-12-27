@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
+import { isMember } from '@/lib/practice';
 import { formFromPatient, officeFields } from '../patients/patientFields';
 
 /** Ni médecin ni administrateur : ses factures passent par le serveur, au nom d'un médecin qui l'autorise. */
@@ -30,13 +31,16 @@ const LAST_DOCTOR = 'fluxmed_facture_pour';
 export const lastDoctorId = () => { try { return localStorage.getItem(LAST_DOCTOR); } catch { return null; } };
 export const rememberDoctor = (id) => { try { localStorage.setItem(LAST_DOCTOR, id); } catch { /* navigation privée */ } };
 
-/** Médecins pour qui cette personne facture. Vide pour un médecin : il facture en son nom. */
+/**
+ * Médecins pour qui cette personne facture. Vide pour un médecin : il facture en son nom.
+ * `others` : ceux du cabinet qui ne l'ont pas autorisée.
+ */
 export function useBillingDoctors(user) {
   const { data, isLoading, isError } = useQuery({
     queryKey: ['billingDoctors', user?.id],
-    queryFn: async () => (await callSecretariat('doctors')).doctors,
-    enabled: isSecretariat(user) && !!user.facture_pour?.length,
+    queryFn: () => callSecretariat('doctors'),
+    enabled: isSecretariat(user) && isMember(user),
     staleTime: 60_000,
   });
-  return { doctors: data || [], isLoading, isError };
+  return { doctors: data?.doctors || [], others: data?.others || [], isLoading, isError };
 }

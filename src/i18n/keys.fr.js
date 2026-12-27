@@ -278,7 +278,7 @@ export default {
   'billing.recoveryRate': 'Taux de recouvrement',
   'billing.totalReceivables': 'Créances totales',
   'billing.markSentTitle': 'Attestations déjà transmises',
-  'billing.markSentHelp': 'FluxMed n\'envoie rien aux mutuelles. Confirmez seulement si vous avez déjà transmis ces attestations avec votre outil relié à MyCareNet : elles passeront dans « Lots transmis ».',
+  'billing.markSentHelp': 'FluxMed n\'envoie rien aux mutuelles. Confirmez seulement si vous avez déjà transmis ces attestations avec votre outil relié à MyCareNet : elles passeront dans « Envoyé ».',
   'billing.markSentConfirm': 'Oui, elles sont transmises',
   'billing.sendNumber': 'N° d\'envoi',
   'billing.noInsuranceCode': 'Certaines factures n\'ont pas de code mutuelle. Vérifiez les dossiers patients.',

@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
 import { plainError } from '@/lib/plainError';
 import { usePractice } from '../cabinet/usePractice';
-import { FIELDS, indexData } from './criteria';
+import { FIELDS, indexData, SOURCES } from './criteria';
 
 const PAGE = 1000;
 
@@ -12,7 +12,7 @@ const PAGE = 1000;
 async function readAll(entity) {
   const byId = new Map();
   for (let skip = 0; ; skip += PAGE) {
-    const page = await base44.entities[entity].list('created_date', PAGE, skip, FIELDS[entity]);
+    const page = await base44.entities[SOURCES[entity] || entity].list('created_date', PAGE, skip, FIELDS[entity]);
     const before = byId.size;
     page.forEach((record) => byId.set(record.id, record));
     if (page.length < PAGE) return [...byId.values()];

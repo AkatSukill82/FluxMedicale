@@ -84,12 +84,21 @@ test('la page Facturation du secrétariat : payer, annuler, envoyer, sans les re
 
   await page.getByRole('button', { name: 'Voir', exact: true }).click();
   await page.getByText("l'envoi utilisera le certificat de chaque médecin, sans vous le donner", { exact: false }).waitFor();
-  await page.getByRole('button', { name: /transmises|Tout/ }).first().click();
+  await page.getByText('Rien ne part encore', { exact: false }).waitFor();
+  assert.equal(await page.getByRole('checkbox', { name: /Hélène Vandamme/ }).count(), 2, 'celle qui attend, et celle donnée sur papier');
+  assert.equal(await page.getByRole('checkbox', { checked: true }).count(), 2, 'le papier ne part pas sans être choisi');
+  await page.getByRole('button', { name: 'Marquer comme transmises' }).click();
+  const summary = page.getByRole('dialog');
+  await summary.getByText('FluxMed n\'envoie rien aux mutuelles.', { exact: false }).waitFor();
+  assert.equal(await summary.getByRole('button', { name: /numéros de lot/ }).count(), 0);
+  await summary.getByRole('button', { name: /transmises/ }).click();
   await eventually(() => server.tables.InvoiceBatch?.[0]?.status === 'SENT', 'envoi classé');
   assert.deepEqual([server.tables.InvoiceBatch.length, server.tables.InvoiceBatch[0].medecin_id, server.tables.InvoiceBatch[0].encode_par], [1, 'tom', 'Sofia Rossi']);
   // Un prix au-dessus du tarif officiel ne part pas : la raison est écrite sous le nom du patient.
-  await page.getByRole('row', { name: /Hélène Vandamme/ }).getByText(/30,00\s€ demandés, le tarif officiel est de .* Un médecin conventionné garde le tarif officiel\./).waitFor();
+  await page.getByRole('listitem').filter({ hasText: 'Hélène Vandamme' }).getByText(/30,00\s€ demandés, le tarif officiel est de .* Un médecin conventionné garde le tarif officiel\./).waitFor();
   assert.equal(server.tables.Invoice.find(({ id }) => id === 'dear').status, 'PENDING');
+  await page.getByRole('button', { name: /^Envoyé/ }).click();
+  await page.getByRole('listitem').filter({ hasText: 'Marc Delvaux' }).getByText(/Notée envoyée le .* par Sofia Rossi/).waitFor();
   assert.deepEqual([...problems, ...serverProblems()], []);
 });
 
@@ -224,3 +233,14 @@ for (const size of ['tablet', 'phone']) {
     assert.deepEqual([...problems, ...serverProblems()], []);
   });
 }
+
+test('sans autorisation, le secrétariat la demande au médecin, qui trouve où décider', async (t) => {
+  const { open, server, problems, serverProblems } = await startApp(t);
+  const page = await open('sofia', 'ProfilMedecin?onglet=cabinet', { size: 'phone' });
+  await page.getByRole('listitem').filter({ hasText: 'Dr Tom Maes' }).getByRole('button', { name: "Demander l'accord" }).click();
+  await page.getByRole('listitem').filter({ hasText: 'Dr Tom Maes' }).getByText('Demandé').waitFor();
+  await eventually(() => server.tables.Notification?.some((n) => n.recipient_email === people.tom.email && n.link === 'ProfilMedecin?onglet=cabinet'), 'demande reçue');
+  const doctor = await open('tom', 'ProfilMedecin?onglet=cabinet');
+  await doctor.getByRole('switch', { name: 'Sofia Rossi' }).waitFor();
+  assert.deepEqual([...problems, ...serverProblems()], []);
+});

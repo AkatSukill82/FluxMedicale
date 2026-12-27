@@ -49,7 +49,7 @@ test('sans autorisation du médecin, le secrétariat ne facture rien et ne lit r
     { action: 'pay', invoice_id: 'old', method: 'CASH', amount: 3000, ref: 'r' }, { action: 'send', invoice_ids: ['old'] }, { action: 'cancel', invoice_id: 'old' },
   ];
   for (const attempt of attempts) assert.equal((await as(desk, attempt)).status, 403, attempt.action);
-  assert.deepEqual((await as(desk, { action: 'doctors' })).data, { doctors: [] });
+  assert.deepEqual((await as(desk, { action: 'doctors' })).data, { doctors: [], others: ['anne', 'ben', 'boss'].map((id) => ({ id, full_name: id })) }, 'le nom des médecins du cabinet, rien de plus');
   for (const who of [desk, desk2]) {
     const invoices = database.entity('Invoice', who);
     assert.deepEqual(await invoices.list(), []);
@@ -232,7 +232,7 @@ test('un envoi par médecin : chaque attestation part au nom de son médecin', a
   await efact('a', 'anne');
   await efact('b', 'ben');
   await as(desk, bill({ ref: 'c' }));
-  const ids = tables.Invoice.map(({ id }) => id);
+  const ids = tables.Invoice.filter(({ status }) => status === 'PENDING').map(({ id }) => id);
   assert.deepEqual((await as(desk2, { action: 'send', invoice_ids: ids })).data, { sent: 1, batches: 1, refused: [], unverified: [] }, 'desk2 n’envoie que pour Ben');
   assert.deepEqual((await as(desk, { action: 'send', invoice_ids: ids })).data, { sent: 1, batches: 1, refused: [], unverified: [] });
   assert.deepEqual(tables.InvoiceBatch.map((b) => [b.medecin_id, b.encode_par, b.status, b.invoice_count].join()).sort(), ['anne,desk,SENT,1', 'ben,desk2,SENT,1']);
@@ -371,4 +371,39 @@ test('un médecin n’écrit pas une facture au nom d’un collègue', async (t)
   await refused(database.entity('Invoice', ben).create({ ...values, medecin_id: 'anne' }));
   await refused(database.entity('Payment', ben).create({ cabinet_id: 'oak', medecin_id: 'anne', amount: 1, payment_method: 'CASH', payment_date: '2026-12-28' }));
   await database.entity('Invoice', ben).create({ ...values, medecin_id: 'ben' });
+});
+
+test('le secrétariat demande à un médecin de pouvoir envoyer ; lui seul décide', async (t) => {
+  const { as, allow, tables } = start(t);
+  await allow(anne, desk);
+  const asked = (who, doctor_id) => as(who, { action: 'ask_mandate', doctor_id });
+  assert.deepEqual((await as(desk, { action: 'doctors' })).data.others.map(({ id }) => id), ['ben', 'boss']);
+  assert.deepEqual((await asked(desk, 'ben')).data, { asked: true });
+  const notes = () => tables.Notification.filter(({ title }) => title === 'Demande pour facturer en votre nom');
+  assert.deepEqual(notes().map((n) => [n.recipient_email, n.link]), [['ben@test.be', 'ProfilMedecin?onglet=cabinet']]);
+  assert.deepEqual((await asked(desk, 'ben')).data, { asked: true, already: true }, 'pas deux fois la même semaine');
+  assert.equal((await asked(desk2, 'ben')).data.already, undefined, 'une autre personne demande pour elle');
+  assert.equal(notes().length, 2);
+  for (const id of ['anne', 'elmDoctor', 'desk2', '', undefined]) assert.equal((await asked(desk, id)).status, 404, String(id));
+  assert.equal((await asked(ben, 'anne')).status, 403, 'un médecin n’envoie pas pour un collègue');
+  assert.deepEqual((await as(desk, { action: 'doctors' })).data.doctors.map(({ id }) => id), ['anne'], 'demander ne donne rien');
+});
+
+test('chaque attestation garde qui l’a envoyée ; une attestation sur papier ne part que si elle est choisie', async (t) => {
+  const invoice = (id, author, fields) => by(author, id, { cabinet_id: 'oak', patient_id: 'p', medecin_id: author.id, provider_id: author.email, type: 'EATTEST', status: 'PENDING', total_amount: FEE, amount_paid: FEE, invoice_date: '2026-12-20', ...fields });
+  const { as, allow, tables } = start(t, {
+    Invoice: [invoice('queue', anne), invoice('paper', anne, { status: 'NOT_SENT' }), invoice('fixed', anne, { status: 'ERROR_CORRECTED' }), invoice('print', anne, { type: 'PAPER' }), invoice('gone', anne, { status: 'CANCELLED' }), invoice('own', ben, { status: 'NOT_SENT' }), invoice('other', ben)],
+  });
+  await allow(anne, desk);
+  const ids = tables.Invoice.map(({ id }) => id);
+  assert.equal((await as(desk, { action: 'send', invoice_ids: ['queue'] })).data.sent, 1);
+  assert.equal(tables.Invoice.find(({ id }) => id === 'paper').status, 'NOT_SENT', 'pas choisie : elle reste');
+  assert.equal((await as(desk, { action: 'send', invoice_ids: ids })).data.sent, 2);
+  assert.equal((await as(ben, { action: 'send', invoice_ids: ['own'] })).data.sent, 1);
+  assert.equal((await as(boss, { action: 'send', invoice_ids: ids })).data.sent, 1, 'l’administrateur envoie pour tout le cabinet');
+  assert.deepEqual(tables.Invoice.map(({ id, status, envoye_par }) => [id, status, envoye_par]), [
+    ['queue', 'SENT', 'desk'], ['paper', 'SENT', 'desk'], ['fixed', 'SENT', 'desk'], ['print', 'PENDING', undefined], ['gone', 'CANCELLED', undefined], ['own', 'SENT', 'ben'], ['other', 'SENT', 'boss'],
+  ]);
+  const seen = (await as(desk, { action: 'invoices' })).data.invoices.find(({ id }) => id === 'queue');
+  assert.deepEqual([seen.envoye_par, seen.medecin_nom], ['desk', 'anne']);
 });

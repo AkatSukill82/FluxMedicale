@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { canShowTrend, CRITERIA, describe, describeLines, entitiesFor, FIELDS, indexData, isLab, isValidCriterion, rangeOf, runAnalysis, split, trendOf } from '../../src/components/analysis/criteria.js';
+import { canShowTrend, CRITERIA, describe, describeLines, entitiesFor, FIELDS, indexData, isLab, isValidCriterion, rangeOf, runAnalysis, SOURCES, split, trendOf } from '../../src/components/analysis/criteria.js';
 import { headline, hiddenGroups } from '../../src/components/analysis/analysisPdf.js';
 import { MODELS } from '../../src/components/analysis/models.js';
 import { isDrug, isVaccine, problemFinder } from '../../src/components/analysis/vocabulary.js';
@@ -187,7 +187,7 @@ test('chaque modèle est valable, se lit en français et ne lit que des champs d
     }
   }
   const automatic = ['id', 'created_by', 'created_by_id', 'created_date'];
-  Object.entries(FIELDS).forEach(([entity, fields]) => fields.filter((f) => !automatic.includes(f)).forEach((field) => assert.ok(schema(entity).properties[field], `${entity}.${field}`)));
+  Object.entries(FIELDS).forEach(([entity, fields]) => fields.filter((f) => !automatic.includes(f)).forEach((field) => assert.ok(schema(SOURCES[entity] || entity).properties[field], `${entity}.${field}`)));
   Object.entries(CRITERIA).forEach(([type, kind]) => kind.reads.forEach((entity) => assert.ok(FIELDS[entity], `${type} lit ${entity}`)));
 });
 

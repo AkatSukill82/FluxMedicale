@@ -37,6 +37,23 @@ export const isPaymentPartial = (invoice) =>
 export const isInsuranceError = (invoice) =>
   ['ERROR', 'REJECTED', 'PARTIAL'].includes(invoice?.status) && !isPaymentPartial(invoice);
 
+const ELECTRONIC = ['EFACT', 'EATTEST'];
+/** Statuts que le serveur accepte encore d'envoyer. */
+export const canBeSent = (invoice) => ELECTRONIC.includes(invoice?.type) && ['PENDING', 'NOT_SENT', 'ERROR_CORRECTED'].includes(invoice.status);
+
+/**
+ * Où en est une attestation électronique, pour la mutuelle :
+ *  - waiting : attend l'envoi ; paper : jamais mise à l'envoi, le patient a souvent reçu l'attestation papier ;
+ *  - sent    : envoyée, ou acceptée ; refused : refusée, en tout ou en partie.
+ * null : rien à envoyer (papier, brouillon, annulée).
+ */
+export function sendingState(invoice) {
+  if (!ELECTRONIC.includes(invoice?.type) || NON_BILLABLE.includes(invoice.status)) return null;
+  if (isInsuranceError(invoice)) return 'refused';
+  if (canBeSent(invoice)) return invoice.status === 'NOT_SENT' ? 'paper' : 'waiting';
+  return invoice.sent_at || ['SENT', 'ACCEPTED'].includes(invoice.status) ? 'sent' : 'paper';
+}
+
 export const isBillable = (invoice) => !NON_BILLABLE.includes(invoice?.status);
 
 export const isUnpaid = (invoice) => isBillable(invoice) && getBalance(invoice) > 0;

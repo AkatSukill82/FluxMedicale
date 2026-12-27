@@ -278,7 +278,7 @@ export default {
   'billing.recoveryRate': 'Invorderingspercentage',
   'billing.totalReceivables': 'Totale vorderingen',
   'billing.markSentTitle': 'Reeds verstuurde getuigschriften',
-  'billing.markSentHelp': 'FluxMed verstuurt niets naar de ziekenfondsen. Bevestig enkel als u deze getuigschriften al verstuurd hebt met uw hulpmiddel dat verbonden is met MyCareNet: ze gaan dan naar "Verstuurde loten".',
+  'billing.markSentHelp': 'FluxMed verstuurt niets naar de ziekenfondsen. Bevestig enkel als u deze getuigschriften al verstuurd hebt met uw hulpmiddel dat verbonden is met MyCareNet: ze gaan dan naar "Verstuurd".',
   'billing.markSentConfirm': 'Ja, ze zijn verstuurd',
   'billing.sendNumber': 'Verzendnr.',
   'billing.noInsuranceCode': 'Sommige facturen hebben geen mutualiteitscode. Controleer de patiëntdossiers.',

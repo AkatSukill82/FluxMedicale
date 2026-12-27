@@ -6,7 +6,7 @@ import { Settings2, Eye, EyeOff, Trash2 } from 'lucide-react';
 
 // Analyses prédéfinies disponibles
 export const PREDEFINED_ANALYSES = [
-  { id: 'barometres', label: 'Baromètres principaux', description: 'DMG, vaccinations, allergies, maladies chroniques', category: 'Vue d\'ensemble', default: true },
+  { id: 'barometres', label: 'Chiffres principaux', description: 'DMG, vaccinations, allergies, maladies chroniques', category: 'Vue d\'ensemble', default: true },
   { id: 'kpis', label: 'KPIs rapides', description: 'Compteurs patients, vaccinations, allergies, antécédents', category: 'Vue d\'ensemble', default: true },
   { id: 'demographie', label: 'Démographie', description: 'Pyramide des âges par genre, âge moyen, répartition H/F', category: 'Population', default: true },
   { id: 'assurance', label: 'Assurance & mutuelles', description: 'Régimes d\'assurance, statut d\'assurabilité, top mutuelles', category: 'Administration', default: true },

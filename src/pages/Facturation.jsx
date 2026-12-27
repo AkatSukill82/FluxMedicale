@@ -20,14 +20,13 @@ import InvoiceCreator from '../components/facturation/InvoiceCreator';
 import InvoiceList from '../components/facturation/InvoiceList';
 import UnderstandRefusal from '../components/facturation/insurerErrors/UnderstandRefusal';
 import PaymentReminderSystem from '../components/facturation/PaymentReminderSystem';
-import PendingInvoicesQueue from '../components/facturation/PendingInvoicesQueue';
 import RecurringInvoiceManager from '../components/facturation/RecurringInvoiceManager';
 import RevenueOverview from '../components/facturation/RevenueOverview';
-import SentBatchesPanel from '../components/facturation/SentBatchesPanel';
+import SendingCenter from '../components/facturation/SendingCenter';
 import TarifManager from '../components/facturation/TarifManager';
 import {
   formatCents, getBalance, getCollected, getPatientDue, getPatientName, isAwaitingTransmission, isBillable, isInsuranceError,
-  isOverdue, useBillingAccess,
+  isOverdue, sendingState, useBillingAccess,
 } from '../components/facturation/invoiceUtils';
 import { useI18n } from '../components/i18n/i18nContext';
 import ExportComptablePanel from '@/components/accounting/ExportComptablePanel';
@@ -48,8 +47,7 @@ const TOOLS = [
   { id: 'recurring', label: 'Factures répétées', needs: 'canCreate' },
   { id: 'tariffs', label: 'Tarifs', needs: 'canCreate' },
   { id: 'understand', label: 'Comprendre un refus', group: true, forOffice: true },
-  { id: 'pending', label: 'Envois aux mutuelles', forOffice: true },
-  { id: 'batches', label: 'Envois déjà faits' },
+  { id: 'sending', label: 'Envois MyCareNet', forOffice: true },
   { id: 'thirdparty', label: 'Tiers payant' },
   { id: 'mycarenet', label: 'MyCareNet' },
   { id: 'exports', label: 'Export pour un logiciel comptable', needs: 'canExport', group: true },
@@ -60,7 +58,7 @@ export default function FacturationPage() {
   const access = useBillingAccess();
   // Le lien de « À régler » ouvre directement les attestations refusées.
   const [searchParams] = useSearchParams();
-  const [tool, setTool] = useState(() => (searchParams.get('vue') === 'refused' ? 'refused' : null));
+  const [tool, setTool] = useState(() => (['refused', 'sending'].includes(searchParams.get('vue')) ? searchParams.get('vue') : null));
   const [month, setMonth] = useState(() => startOfMonth(new Date()));
   const [search, setSearch] = useState('');
   const [onlyUnpaid, setOnlyUnpaid] = useState(false);
@@ -95,6 +93,8 @@ export default function FacturationPage() {
 
   const refused = invoices.filter(isInsuranceError);
   const waiting = invoices.filter(isAwaitingTransmission);
+  const sendings = invoices.map(sendingState);
+  const inState = (...states) => sendings.filter((state) => states.includes(state)).length;
   const late = invoices.filter((invoice) => isOverdue(invoice) && getPatientDue(invoice) > 0);
   const toReceive = invoices.filter(isBillable).reduce((sum, invoice) => sum + getBalance(invoice), 0);
 
@@ -121,8 +121,7 @@ export default function FacturationPage() {
       >
         {tool === 'refused' && <ErrorInvoicesPanel invoices={invoices} patients={patients} isLoading={isLoading} />}
         {tool === 'understand' && <UnderstandRefusal />}
-        {tool === 'pending' && <PendingInvoicesQueue invoices={invoices} isLoading={isLoading} />}
-        {tool === 'batches' && <SentBatchesPanel />}
+        {tool === 'sending' && <SendingCenter invoices={invoices} patients={patients} isLoading={isLoading} />}
         {tool === 'thirdparty' && <TiersPayantDashboard />}
         {tool === 'mycarenet' && <MyCareNetManager />}
         {tool === 'revenue' && <RevenueOverview />}
@@ -165,7 +164,7 @@ export default function FacturationPage() {
         <div className="flex justify-center p-10"><Loader2 className="animate-spin" /></div>
       ) : (
         <>
-          <section aria-label="Résumé" className="grid gap-3 sm:grid-cols-2">
+          <section aria-label="Résumé" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             <div className="rounded-3xl bg-secondary px-5 py-4">
               <div className="flex min-h-11 items-center justify-between gap-2">
                 {/* Les recettes d'un médecin ne regardent pas son secrétariat : il voit combien, pas pour quelle somme. */}
@@ -191,6 +190,17 @@ export default function FacturationPage() {
               </div>
               <p className="tabular text-3xl font-semibold">{formatCents(toReceive)}</p>
             </div>
+            <div className="rounded-3xl bg-secondary px-5 py-4 sm:col-span-2 xl:col-span-1">
+              <div className="flex min-h-11 items-center justify-between gap-2">
+                <h2 className="text-muted-foreground">Envois MyCareNet{isSimulated('myCareNet') && ' (simulé)'}</h2>
+                <Button variant="outline" size="sm" onClick={() => setTool('sending')}>Voir les envois</Button>
+              </div>
+              <dl className="tabular flex flex-wrap items-baseline gap-x-5 gap-y-1">
+                {[['Pas envoyé', inState('waiting', 'paper')], ['Envoyé', inState('sent')], ['Refusé', inState('refused')]].map(([label, count]) => (
+                  <div key={label} className="flex items-baseline gap-1.5"><dt className="order-2 text-sm text-muted-foreground">{label}</dt><dd className="text-3xl font-semibold">{count}</dd></div>
+                ))}
+              </dl>
+            </div>
           </section>
 
           <section className="space-y-2.5">
@@ -205,12 +215,12 @@ export default function FacturationPage() {
               {waiting.length > 0 && (isSimulated('myCareNet') ? (
                 <Task
                   title={plural(waiting.length, 'attestation pas envoyée à la mutuelle', 'attestations pas envoyées aux mutuelles')}
-                  detail="MyCareNet n'est pas encore relié : remettez l'attestation papier au patient." action="Voir" onAction={() => setTool('pending')}
+                  detail="MyCareNet n'est pas encore relié : remettez l'attestation papier au patient." action="Voir" onAction={() => setTool('sending')}
                 />
               ) : (
                 <Task
                   title={plural(waiting.length, 'attestation prête pour la mutuelle', 'attestations prêtes pour les mutuelles')}
-                  action="Envoyer" onAction={() => setTool('pending')}
+                  action="Envoyer" onAction={() => setTool('sending')}
                 />
               ))}
               {late.length > 0 && (

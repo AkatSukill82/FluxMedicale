@@ -34,7 +34,7 @@ const withScope = (analysis, hasColleagues) => ({ ...analysis, scope: hasColleag
 const isReadable = (a) => [...(a.population || []), ...(a.indicator || [])].flat().every(isValidCriterion);
 const sameQuestion = (a, b) => ['name', 'scope', 'population', 'indicator'].every((key) => JSON.stringify(a?.[key]) === JSON.stringify(b?.[key]));
 
-function Failure({ onRetry }) {
+export function Failure({ onRetry }) {
   return (
     <div role="alert" className="flex flex-col items-center gap-3 rounded-3xl border bg-card px-5 py-12 text-center">
       <p>Les dossiers n&apos;ont pas pu être lus en entier. Sans cela, le compte serait faux.</p>
@@ -99,7 +99,7 @@ function NameDialog({ name, isPending, onSave, onClose }) {
 }
 
 /** Une analyse ouverte : ses critères en haut, sa réponse en dessous, recalculée à chaque changement. */
-function Workbench({ initial, onBack }) {
+export function Workbench({ initial, onBack, backLabel = 'Toutes les analyses' }) {
   const { user, analyses, hasColleagues, doctors, save } = useMyAnalyses();
   const canExport = usePermissions(user).hasPermission(PERMISSIONS.EXPORT_DATA);
   const [analysis, setAnalysis] = useState(initial);
@@ -173,7 +173,7 @@ function Workbench({ initial, onBack }) {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
-          <Button variant="ghost" size="icon" aria-label="Toutes les analyses" onClick={onBack} className="-ml-2 shrink-0"><ArrowLeft /></Button>
+          <Button variant="ghost" size="icon" aria-label={backLabel} onClick={onBack} className="-ml-2 shrink-0"><ArrowLeft /></Button>
           <h2 className="min-w-0 break-words text-xl font-bold leading-tight">{analysis.name || 'Nouvelle analyse'}</h2>
         </div>
         <div className="flex items-center gap-2">

@@ -130,12 +130,12 @@ export default function AnalysesMedicales({ patients, vaccinations, allergies, m
         </div>
       )}
 
-      {/* Baromètres principaux */}
+      {/* Chiffres principaux */}
       {isVisible('barometres') && (
         <div>
           <h2 className="text-lg font-bold mb-4 flex items-center gap-2">
             <Activity className="w-5 h-5" />
-            Baromètres de la patientèle
+            Chiffres de la patientèle
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             <GaugeCard title="DMG Actifs" value={dmgActifs} total={totalPatients} icon={FileCheck} color="bg-green-600" description="Patients avec un DMG actif" />

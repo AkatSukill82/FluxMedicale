@@ -278,7 +278,7 @@ export default {
   'billing.recoveryRate': 'Recovery rate',
   'billing.totalReceivables': 'Total receivables',
   'billing.markSentTitle': 'Care certificates already submitted',
-  'billing.markSentHelp': 'FluxMed sends nothing to the health insurance funds. Confirm only if you have already submitted these care certificates with your tool connected to MyCareNet: they will move to "Submitted batches".',
+  'billing.markSentHelp': 'FluxMed sends nothing to the health insurance funds. Confirm only if you have already submitted these care certificates with your tool connected to MyCareNet: they will move to "Sent".',
   'billing.markSentConfirm': 'Yes, they are submitted',
   'billing.sendNumber': 'Batch #',
   'billing.noInsuranceCode': 'Some invoices have no insurance code. Check patient records.',

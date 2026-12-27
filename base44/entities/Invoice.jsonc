@@ -177,6 +177,10 @@
       "format": "date-time",
       "description": "Date d'envoi \u00e0 la mutuelle"
     },
+    "envoye_par": {
+      "type": "string",
+      "description": "Nom de la personne qui l'a notée comme transmise à la mutuelle"
+    },
     "recurring_invoice_id": {
       "type": "string",
       "description": "ID de la facture r\u00e9currente source"

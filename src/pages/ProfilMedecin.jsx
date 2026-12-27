@@ -23,6 +23,7 @@ import CabinetEntries from '../components/cabinet/CabinetEntries';
 import CabinetManager from '../components/cabinet/CabinetManager';
 import { identityOf, isNumberLocked, saveInami } from '../components/profile/identity';
 import IdentityFields from '../components/profile/IdentityFields';
+import AskDoctors from '../components/secretariat/AskDoctors';
 import BillingMandates from '../components/secretariat/BillingMandates';
 import AutoReadSetup from '../components/eid/AutoReadSetup';
 import Page from '../components/Page';
@@ -476,7 +477,7 @@ export default function ProfilMedecinPage() {
         <TabsContent value="cabinet" className="space-y-8">
           <CabinetEntries />
           <CabinetManager />
-          {isDoctor && <BillingMandates user={currentUser} />}
+          {isDoctor ? <BillingMandates user={currentUser} /> : <AskDoctors user={currentUser} />}
         </TabsContent>
 
         <TabsContent value="facturation" className={CARDS}>

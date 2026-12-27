@@ -12,11 +12,18 @@ const CISP2_CODES = [
   // Système respiratoire (R)
   { code: 'R05', description: 'Toux', category: 'Respiratoire' },
   { code: 'R74', description: 'Infection aiguë voies respiratoires supérieures', category: 'Respiratoire' },
+  { code: 'R72', description: 'Angine à streptocoque', category: 'Respiratoire' },
+  { code: 'R75', description: 'Sinusite aiguë ou chronique', category: 'Respiratoire' },
+  { code: 'R76', description: 'Angine aiguë', category: 'Respiratoire' },
   { code: 'R78', description: 'Bronchite aiguë', category: 'Respiratoire' },
+  { code: 'R81', description: 'Pneumonie', category: 'Respiratoire' },
   { code: 'R80', description: 'Grippe', category: 'Respiratoire' },
   { code: 'R96', description: 'Asthme', category: 'Respiratoire' },
   { code: 'R95', description: 'BPCO', category: 'Respiratoire' },
   
+  // Oreille (H)
+  { code: 'H71', description: 'Otite moyenne aiguë', category: 'Oreille' },
+
   // Système digestif (D)
   { code: 'D01', description: 'Douleur abdominale généralisée', category: 'Digestif' },
   { code: 'D10', description: 'Vomissement', category: 'Digestif' },
@@ -75,6 +82,10 @@ const ICD10_CODES = [
   { code: 'J06.9', description: 'Infection aiguë des voies respiratoires supérieures, sans précision', category: 'Infections' },
   { code: 'J20.9', description: 'Bronchite aiguë, sans précision', category: 'Infections' },
   { code: 'J18.9', description: 'Pneumonie, sans précision', category: 'Infections' },
+  { code: 'J01.9', description: 'Sinusite aiguë, sans précision', category: 'Infections' },
+  { code: 'J03.9', description: 'Angine aiguë, sans précision', category: 'Infections' },
+  { code: 'H66.9', description: 'Otite moyenne, sans précision', category: 'Infections' },
+  { code: 'N30.0', description: 'Cystite aiguë', category: 'Infections' },
   { code: 'A09', description: 'Gastro-entérite infectieuse', category: 'Infections' },
   { code: 'N39.0', description: 'Infection urinaire, siège non précisé', category: 'Infections' },
   
@@ -85,6 +96,7 @@ const ICD10_CODES = [
   { code: 'I50.9', description: 'Insuffisance cardiaque, sans précision', category: 'Cardiovasculaire' },
   
   // Endocrinologie
+  { code: 'E10.9', description: 'Diabète sucré de type 1 sans complication', category: 'Endocrinologie' },
   { code: 'E11.9', description: 'Diabète sucré de type 2 sans complication', category: 'Endocrinologie' },
   { code: 'E78.0', description: 'Hypercholestérolémie pure', category: 'Endocrinologie' },
   { code: 'E66.9', description: 'Obésité, sans précision', category: 'Endocrinologie' },
@@ -96,6 +108,9 @@ const ICD10_CODES = [
   { code: 'M17.9', description: 'Gonarthrose, sans précision', category: 'Musculo-squelettique' },
   { code: 'M16.9', description: 'Coxarthrose, sans précision', category: 'Musculo-squelettique' },
   
+  // Rein
+  { code: 'N18.9', description: 'Maladie rénale chronique, sans précision', category: 'Rein' },
+
   // Psychiatrie
   { code: 'F32.9', description: 'Épisode dépressif, sans précision', category: 'Psychiatrie' },
   { code: 'F41.9', description: 'Trouble anxieux, sans précision', category: 'Psychiatrie' },

@@ -58,6 +58,13 @@ export const INTEGRATIONS = {
       + "un médecin doit facturer par voie électronique : il faut encore un logiciel agréé.",
     remaining: 'Connecteur SOAP MyCareNet (eAttest, eFact, Member data, consultation des tarifs pour InvoiceCheck.jsx).',
   },
+  barometers: {
+    label: 'Baromètres de médecine générale (healthdata.be)',
+    status: STATUS.SIMULATED,
+    impact: "FluxMed calcule les totaux du cabinet, mais ne les envoie pas et n'inscrit pas le cabinet. "
+      + 'Pour la prime de pratique intégrée, il faut un logiciel déjà relié.',
+    remaining: "Accord de healthdata.be et de la KU Leuven, format des messages, certificat eHealth, puis envoi par l'eHealthBox. Voir docs/barometres.md.",
+  },
   chapterIV: {
     label: 'MyCareNet — Chapitre IV',
     status: STATUS.SIMULATED,

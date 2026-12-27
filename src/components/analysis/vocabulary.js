@@ -37,27 +37,44 @@ export function isVaccine(record, id, text = '') {
   return (!!type && record.vaccine_type === type) || (terms || []).some((term) => startsWord(name, term));
 }
 
-// ─── Maladies : [nom proposé, forme dans un texte simplifié, codes CIM-10] ───
+// ─── Maladies : [nom proposé, forme dans un texte simplifié, codes CIM-10, codes CISP-2] ───
 const PROBLEM_TABLE = [
-  ['Diabète', /(?<!pre )\bdiabet(?!es? (insipid|gestation|gravidarum))|\bsuikerziekte|\bdnid\b|\bdid\b|\bdt[12]\b/, ['E10', 'E11', 'E12', 'E13', 'E14']],
-  ['Hypertension artérielle', /\bhta\b|\bhypertendue?\b|\bhypertension\b(?! (portale|pulmonaire|oculaire|intracranienne|arterielle pulmonaire))|(?<!\b(portale|pulmonale|oculaire|intracraniele|pulmonale arteriele) )\bhypertensie\b|\bhoge bloeddruk/, ['I10', 'I11', 'I12', 'I13', 'I15']],
-  ['Insuffisance cardiaque', /\b(insuffisance|decompensation) cardiaque|\bhart(falen|decompensatie|insufficientie)|\bcardiale? decompensatie/, ['I50']],
-  ['Maladie coronarienne ou infarctus', /\binfarctus\b(?! cerebral)|\bidm\b|\bcoronar|\bcardiopathie ischemique|\bangor\b|\bstent|\b(myocard|hart)infarct|\bcoronair|\bangina pectoris|\bischemische (hartziekte|cardiopathie|cardiomyopathie)/, ['I20', 'I21', 'I22', 'I23', 'I24', 'I25']],
-  ['Fibrillation auriculaire', /\bfibrillation (auriculaire|atriale)|\bac?fa\b|^fa$|\bfa (paroxystique|persistante|permanente|chronique|valvulaire|non valvulaire|anticoagulee|connue|rapide)|\b(voorkamer|atrium|boezem)fibrill|\batriale fibrillatie|\bvkf\b/, ['I48']],
-  ['AVC', /\bavc\b|\baccident vasculaire cerebral|\binfarctus cerebral|\bcva\b|\bberoerte|\bherseninfarct|\bhersenbloeding|\bcerebrovasculair accident/, ['I60', 'I61', 'I63', 'I64']],
+  ['Diabète', /(?<!pre )\bdiabet(?!es? (insipid|gestation|gravidarum))|\bsuikerziekte|\bdnid\b|\bdid\b|\bdt[12]\b/, ['E10', 'E11', 'E12', 'E13', 'E14'], ['T89', 'T90']],
+  ['Hypertension artérielle', /\bhta\b|\bhypertendue?\b|\bhypertension\b(?! (portale|pulmonaire|oculaire|intracranienne|arterielle pulmonaire))|(?<!\b(portale|pulmonale|oculaire|intracraniele|pulmonale arteriele) )\bhypertensie\b|\bhoge bloeddruk/, ['I10', 'I11', 'I12', 'I13', 'I15'], ['K86', 'K87']],
+  ['Insuffisance cardiaque', /\b(insuffisance|decompensation) cardiaque|\bhart(falen|decompensatie|insufficientie)|\bcardiale? decompensatie/, ['I50'], ['K77']],
+  ['Maladie coronarienne ou infarctus', /\binfarctus\b(?! cerebral)|\bidm\b|\bcoronar|\bcardiopathie ischemique|\bangor\b|\bstent|\b(myocard|hart)infarct|\bcoronair|\bangina pectoris|\bischemische (hartziekte|cardiopathie|cardiomyopathie)/, ['I20', 'I21', 'I22', 'I23', 'I24', 'I25'], ['K74', 'K75', 'K76']],
+  ['Fibrillation auriculaire', /\bfibrillation (auriculaire|atriale)|\bac?fa\b|^fa$|\bfa (paroxystique|persistante|permanente|chronique|valvulaire|non valvulaire|anticoagulee|connue|rapide)|\b(voorkamer|atrium|boezem)fibrill|\batriale fibrillatie|\bvkf\b/, ['I48'], ['K78']],
+  ['AVC', /\bavc\b|\baccident vasculaire cerebral|\binfarctus cerebral|\bcva\b|\bberoerte|\bherseninfarct|\bhersenbloeding|\bcerebrovasculair accident/, ['I60', 'I61', 'I63', 'I64'], ['K90']],
   ['Insuffisance rénale', /\binsuffisance renale|\bmaladie renale chronique|\bnephropathie chronique|\birc\b|\bnier(insufficientie|falen)|\bchronische nierziekte/, ['N18']],
-  ['Asthme', /\basthm|\bastma/, ['J45']],
-  ['BPCO', /\bbpco\b|\bbroncho ?pneumopathie (chronique|obstructive)|\bbronchite chronique obstructive|\bemphyseme|\bcopd\b|\bemfyseem|\bchronisch obstructie/, ['J43', 'J44']],
-  ['Hypercholestérolémie', /\bhypercholesterol|\bdyslipid|\bhyperlipid|\b(hoge?|verhoogde?) cholesterol/, ['E78']],
-  ['Hypothyroïdie', /\bhypothyr(e)?oid|\bhashimoto/, ['E03', 'E06.3']],
-  ['Obésité', /\bobes/, ['E66']],
-  ['Dépression', /\bdepressi(on|f|ve)\b(?! respiratoire)|(?<!respiratoire )\bdepressie(f|ve|s)?\b/, ['F32', 'F33']],
-  ['Démence', /\bdemen(ce|tie)|\balzheimer/, ['F00', 'F01', 'F02', 'F03', 'G30']],
-  ['Épilepsie', /\bepilep/, ['G40']],
-  ['Ostéoporose', /\bosteoporo/, ['M80', 'M81']],
+  ['Asthme', /\basthm|\bastma/, ['J45'], ['R96']],
+  ['BPCO', /\bbpco\b|\bbroncho ?pneumopathie (chronique|obstructive)|\bbronchite chronique obstructive|\bemphyseme|\bcopd\b|\bemfyseem|\bchronisch obstructie/, ['J43', 'J44'], ['R95']],
+  ['Hypercholestérolémie', /\bhypercholesterol|\bdyslipid|\bhyperlipid|\b(hoge?|verhoogde?) cholesterol/, ['E78'], ['T93']],
+  ['Hypothyroïdie', /\bhypothyr(e)?oid|\bhashimoto/, ['E03', 'E06.3'], ['T86']],
+  ['Obésité', /\bobes/, ['E66'], ['T82']],
+  ['Dépression', /\bdepressi(on|f|ve)\b(?! respiratoire)|(?<!respiratoire )\bdepressie(f|ve|s)?\b/, ['F32', 'F33'], ['P76']],
+  ['Démence', /\bdemen(ce|tie)|\balzheimer/, ['F00', 'F01', 'F02', 'F03', 'G30'], ['P70']],
+  ['Épilepsie', /\bepilep/, ['G40'], ['N88']],
+  ['Ostéoporose', /\bosteoporo/, ['M80', 'M81'], ['L95']],
   ['Cancer', /\bcancer|\bcarcinom|\bneoplas|\btumeur maligne|\blymphom|\bleucemi|\bmelanom|\bsarcom|kanker\b|carcinoom|lymfoom|\bleukemie|melanoom|sarcoom|\b(kwaadaardige|maligne) tumor/, ['C']],
 ];
 export const PROBLEMS = PROBLEM_TABLE.map(([label]) => label);
+
+/** Codes écrits à la fin d'un diagnostic de consultation : « T90 Diabète non insulino-dépendant (CISP2) ». */
+export const codesIn = (text) => String(text || '').split('\n').flatMap((line) => {
+  const [, code, system] = /^\s*([A-Z]\d{2}(?:\.\d+)?)\s.*\((CISP|ICPC|ICD|CIM)-?\d+\)\s*$/.exec(line) || [];
+  return code ? [{ code, system: ['CISP', 'ICPC'].includes(system) ? 'CISP' : 'CIM' }] : [];
+});
+
+/** Prépare une recherche par code seulement : le texte ne compte pas. @returns {(code: string, system?: 'CIM' | 'CISP') => boolean} */
+export function codeFinder(query) {
+  const wanted = normalizeText(query);
+  const [, , cim = [], cisp = []] = PROBLEM_TABLE.find(([label]) => [label, tr(label)].some((name) => normalizeText(name) === wanted))
+    || [null, null, [String(query).trim().toUpperCase()], [String(query).trim().toUpperCase()]];
+  return (code, system = 'CIM') => {
+    const known = String(code || '').trim().toUpperCase();
+    return !!known && (system === 'CISP' ? cisp : cim).some((start) => start && known.startsWith(start));
+  };
+}
 
 /** « Pas de diabète » et « suspicion de diabète » ne disent pas que le patient l'a ; « diabète sans complication », si. */
 const NOT_BEFORE = /\b(pas|aucune?|sans|non|ni|absence|exclure|ecarter|suspicion|depistage|risque|geen|niet(?! insulin)|zonder|afwezig(heid)?|vermoeden|verdenking|uit te sluiten|screening|risico)\b/;

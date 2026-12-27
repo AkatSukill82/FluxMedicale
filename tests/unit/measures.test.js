@@ -107,7 +107,7 @@ test('ajouter deux fois un groupe ne crée pas de doublon', () => {
 });
 
 test('aucun calcul médical n\'est livré par FluxMed', () => {
-  READY_GROUPS.flatMap((group) => addReadyGroup([], group)).forEach((m) => assert.deepEqual([m.kind, m.formula], ['nombre', undefined], m.name));
+  READY_GROUPS.flatMap((group) => addReadyGroup([], group)).forEach((m) => assert.ok(m.kind !== 'calcul' && m.formula === undefined, m.name));
 });
 
 test('une formule différente pour les femmes demande de connaître le sexe', () => {

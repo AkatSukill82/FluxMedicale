@@ -1,5 +1,18 @@
 [
   {
+    "number": "0.25",
+    "date": "2026-12-27",
+    "title": "Baromètres et envois à MyCareNet",
+    "items": [
+      { "id": "0.25-1", "kind": "nouveau", "text": "Dans Statistiques, l'onglet « Baromètres » calcule vos chiffres pour le diabète et les antibiotiques, et une partie de l'insuffisance rénale. Touchez un chiffre pour voir quels patients il manque. Rien n'est encore envoyé à healthdata.be" },
+      { "id": "0.25-2", "kind": "nouveau", "text": "Dans Facturation, « Envois MyCareNet » montre ce qui n'est pas envoyé, ce qui est envoyé (quand et par qui) et ce qui est refusé. MyCareNet reste simulé" },
+      { "id": "0.25-3", "kind": "nouveau", "text": "Une personne du secrétariat s'occupe des envois pour chaque médecin qui l'autorise, et peut demander cet accord dans l'app" },
+      { "id": "0.25-4", "kind": "mieux", "text": "Une attestation donnée sur papier ne part jamais sans être cochée, pour ne pas l'envoyer deux fois" },
+      { "id": "0.25-5", "kind": "mieux", "text": "Plus de codes de diagnostic : angine, sinusite, pneumonie, otite, cystite, maladie rénale" },
+      { "id": "0.25-6", "kind": "mieux", "text": "Un groupe de mesures prêt pour le diabète : tour de taille, examen des pieds et tabac" }
+    ]
+  },
+  {
     "number": "0.24",
     "date": "2026-12-26",
     "title": "Sécurité renforcée",

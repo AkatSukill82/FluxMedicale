@@ -12,13 +12,14 @@ import { BASE_MEASURES } from '../measures/measures';
 import { baseKey, ownKey } from '../measures/measureSeries';
 import { useMyMeasures } from '../measures/useMyMeasures';
 import { PROGRAMS } from '../recalls/recalls';
-import { CRITERIA, describe, isValidCriterion, labChoices, sentence } from './criteria';
+import { CRITERIA, describe, isValidCriterion, labChoices, NOTED, sentence } from './criteria';
 import { DRUG_FAMILIES, PROBLEMS, VACCINES } from './vocabulary';
 
 const GROUPS = ['Patient', 'Prévention', 'Santé', 'Mesures', 'Cabinet'];
 /** Ce qui se dit « oui / non ». Un seuil se retourne en changeant « au moins » en « au plus ». */
 const YES_NO = {
   gender: null, age: null, vaccine: ['Reçu', 'Pas reçu'], vaccineDue: ['Dépassé', 'Aucun dépassé'], screening: ['Fait', 'Pas fait'], problem: ['Présent', 'Absent'],
+  coded: ['Codée', 'Sans code'], noted: ['Noté', 'Pas noté'], kidney: ['Oui', 'Non'],
   diagnosis: ['Posé', 'Pas posé'], drug: ['Oui', 'Non'], drugCount: ['Au moins', 'Moins de'], allergy: ['Présente', 'Absente'],
   lab: ['Faite', 'Pas faite'], measure: ['Mesurée', 'Pas mesurée'], visit: ['Vu', 'Pas vu'], dmg: ['Oui', 'Non'], bim: ['Oui', 'Non'], insurer: ['Oui', 'Non'], city: ['Oui', 'Non'],
 };
@@ -153,6 +154,8 @@ function Fields({ criterion: c, set, records }) {
     );
     case 'screening': return <Pick label="Dépistage" value={c.program} onChange={(program) => set({ program })} options={Object.entries(PROGRAMS).map(([key, { label }]) => [key, label])} />;
     case 'problem': return <TextField label="Maladie, antécédent ou code CIM-10" value={c.text} onChange={(text) => set({ text })} choices={PROBLEMS} help="Lu dans les antécédents. « Pas de diabète », une suspicion ou un antécédent familial ne comptent pas." />;
+    case 'coded': return <TextField label="Maladie ou code" value={c.text} onChange={(text) => set({ text })} choices={PROBLEMS} help="Seul un code compte : celui d'un antécédent, ou d'un diagnostic en consultation." />;
+    case 'noted': return <Pick label="Ce qui est noté" value={c.what} onChange={(what) => set({ what })} options={Object.entries(NOTED).map(([key, { label }]) => [key, label])} />;
     case 'diagnosis': return <TextField label="Diagnostic" value={c.text} onChange={(text) => set({ text })} choices={PROBLEMS} placeholder="Angine" help="Lu dans le champ « Diagnostic » des consultations." />;
     case 'drug': return (
       <>

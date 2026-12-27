@@ -1,4 +1,4 @@
-import { differenceInYears, format, isValid, parseISO, startOfMonth, subDays, subMonths, subYears } from 'date-fns';
+import { differenceInCalendarDays, differenceInYears, format, isValid, parseISO, startOfMonth, subDays, subMonths, subYears } from 'date-fns';
 import { isAbnormal, plain, readNumber, seriesKey } from '../lab/labData.js';
 import { fold } from '../measures/formula.js';
 import { BASE_MEASURES, showNumber } from '../measures/measures.js';
@@ -7,7 +7,7 @@ import { mergeAllergies, normalizeText, ongoingMedicines, toDrugList } from '../
 import { PROGRAMS, sameVaccine } from '../recalls/recalls.js';
 import { usageRefusal } from '../../lib/patientChoices.js';
 import { isMember, isPrivatePatient, keeperOf } from '../../lib/practice.js';
-import { DRUG_FAMILIES, drugKey, isDrug, isVaccine, problemFinder, VACCINES } from './vocabulary.js';
+import { codeFinder, codesIn, DRUG_FAMILIES, drugKey, isDrug, isVaccine, problemFinder, VACCINES } from './vocabulary.js';
 import { LOCALE } from '../../i18n/language.js';
 import { joinPhrases } from '../../i18n/translate.js';
 
@@ -80,9 +80,14 @@ export const FIELDS = {
   VitalSigns: ['id', 'patient_id', 'measured_at', 'own_values', 'notes', ...BASE_MEASURES.map((m) => m.field).filter(Boolean)],
   GrowthMeasurement: ['id', 'patient_id', 'date_mesure', 'poids_kg', 'taille_cm', 'imc', 'perimetre_cranien_cm', 'tension_systolique', 'tension_diastolique', 'frequence_cardiaque', 'temperature'],
   Consultation: ['id', 'patient_id', 'date_consultation', 'diagnostic', 'statut'],
+  /** Le texte des consultations, lu seulement quand un critère le demande. */
+  ConsultationText: ['id', 'patient_id', 'date_consultation', 'statut', 'anamnese', 'examen_clinique'],
   Screening: ['id', 'patient_id', 'program', 'status', 'done_at', 'test', 'created_date'],
   DMG: ['id', 'patient_id', 'statut'],
 };
+
+/** Entité d'où vient une lecture, quand elle ne porte pas son nom. */
+export const SOURCES = { ConsultationText: 'Consultation' };
 
 /** Fiches rangées par patient. `data` : { [entité]: fiches }. */
 export function indexData(data) {
@@ -132,6 +137,7 @@ const isComparison = ({ op, value, value2 }) => !COMPARISONS[op] || (Number.isFi
 const LAB_NAMES = [
   ['hba1c', 'hb a1c', 'hemoglobine glyquee', 'hemoglobine a1c'], ['cholesterol ldl', 'ldl cholesterol', 'ldl'], ['cholesterol hdl', 'hdl cholesterol', 'hdl'],
   ['egfr', 'dfg', 'dfge', 'clairance de la creatinine', 'ckd epi'], ['alat (gpt)', 'alat', 'gpt', 'alt'], ['asat (got)', 'asat', 'got', 'ast'], ['psa total', 'psa'], ['cholesterol total', 'cholesterol'],
+  ['albuminurie', 'microalbuminurie', 'albumine creatinine', 'albumine kreatinine', 'albumin creatinin', 'microalbumine', 'albumine urinaire', 'albumine urines', 'albumine urine', 'albumine in urine'],
 ].map((names) => names.map(normalizeText));
 /** « Cholestérol non-HDL », « rapport total/HDL », « PSA libre » : ce n'est pas l'analyse demandée. */
 const OTHER_LAB = /\b(non|rapport|ratio|libre|index|vldl)\b/;
@@ -144,8 +150,10 @@ export function isLab(result, name) {
   if (!names) return false;
   if (names.includes(a)) return true;
   const found = names.filter((known) => known.length > 4 && holds(a, known)).sort((x, y) => y.length - x.length)[0];
+  // L'albumine des urines se rend souvent en « rapport albumine/créatinine ».
+  const isOther = OTHER_LAB.test(names.includes('albuminurie') ? a.replace(/\b(rapport|ratio|index)\b/g, '') : a);
   // « Cholestérol HDL » contient « cholestérol » sans être le cholestérol total.
-  return !!found && !OTHER_LAB.test(a) && !LAB_NAMES.some((list) => list !== names && list.some((other) => holds(a, other) && !holds(found, other)));
+  return !!found && !isOther && !LAB_NAMES.some((list) => list !== names && list.some((other) => holds(a, other) && !holds(found, other)));
 }
 const sameUnit = (a, b) => plain(a).replace(/\s/g, '') === plain(b).replace(/\s/g, '');
 
@@ -162,7 +170,7 @@ const currentDrugs = (patient, index, at) => {
 /** Un brouillon n'est ni une visite faite, ni un diagnostic posé. */
 const isFinished = (consultation) => consultation.statut !== 'Brouillon';
 /** Diagnostic sans les hypothèses : elles sont écrites sous « Diagnostic différentiel », avant les codes. */
-function posedOnly(diagnosis) {
+export function posedOnly(diagnosis) {
   let isHypothesis = false;
   return String(diagnosis).split('\n').filter((line) => {
     if (/^\s*(Diagnostics? différentiels?|Differenti(ële|aal)[ -]?diagnoses?)\s*:/i.test(line)) isHypothesis = true;
@@ -170,6 +178,20 @@ function posedOnly(diagnosis) {
     return !isHypothesis;
   }).join('\n');
 }
+const isOwnProblem = (history) => !['allergie', 'antecedent_familial'].includes(history.type) && !(history.type === 'maladie_chronique' && history.is_active === false);
+
+/**
+ * Ce qui se note en texte ou dans une mesure du médecin. `fields` : où le chercher dans une consultation ;
+ * `isEver` : aussi dans les antécédents.
+ */
+export const NOTED = {
+  feet: { label: 'Examen des pieds', fields: ['examen_clinique'], text: /\b(pieds|monofilament|voeten|voetonderzoek)\b/, name: /\b(pieds?|voeten|voetonderzoek)\b/ },
+  waist: { label: 'Tour de taille', fields: ['examen_clinique', 'anamnese'], text: /\b(tour de taille|buikomtrek|tailleomtrek|middelomtrek)\b\D{0,12}\d{2,3}/, name: /\b(tour de taille|buikomtrek|tailleomtrek|middelomtrek)\b/ },
+  smoking: { label: 'Tabac', fields: ['anamnese', 'examen_clinique'], isEver: true, text: /\b(tabac|tabagi\w+|fume|fumeu\w+|roker|rookt|rookstatus|rookgedrag|roken|tabak)\b/, name: /\b(tabac|tabagi\w+|fumeu\w+|rook\w*|roke\w*)\b/ },
+};
+/** Un modèle laisse « Pieds: [normaux/anomalies] » tant que le médecin n'a rien écrit : ce n'est pas un examen. */
+const written = (text) => String(text || '').replace(/[^\n.,;:]*:?\s*\[[^\]]*\]/g, ' ').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
 const drugName = (drug) => (typeof drug === 'string' ? drug : drug.nom_produit || drug.name || '');
 const medicines = (n) => (n > 1 ? `${n} médicaments` : `${n} médicament`);
 const drugLabel = ({ family, text }) => (family === 'nom' ? text : DRUG_FAMILIES.find((f) => f.id === family)?.label);
@@ -246,9 +268,44 @@ export const CRITERIA = {
     prepare: (c) => problemFinder(c.text),
     test: (c, patient, index, at, find) => {
       const records = index.of('MedicalHistory', patient)
-        .filter((h) => !['allergie', 'antecedent_familial'].includes(h.type) && !(h.type === 'maladie_chronique' && h.is_active === false));
+        .filter(isOwnProblem);
       const found = records.map((h) => find(h.title, h.icd10_code)).find(Boolean) || find(patient.antecedents_medicaux);
       return { ok: !!found, why: found || '' };
+    },
+  },
+  coded: {
+    label: 'Maladie codée', reads: ['MedicalHistory', 'Consultation'], group: 'Santé',
+    draft: { text: 'Diabète' },
+    isValid: (c) => !!c.text?.trim(),
+    text: ({ text }) => `« ${text} » avec un code`, notText: ({ text }) => `« ${text} » sans code`,
+    prepare: (c) => codeFinder(c.text),
+    test: (c, patient, index, at, has) => {
+      const history = index.of('MedicalHistory', patient).find((h) => isOwnProblem(h) && has(h.icd10_code));
+      if (history) return { ok: true, why: `${history.title || ''} (${history.icd10_code})`.trim() };
+      const visit = index.of('Consultation', patient).filter((x) => x.diagnostic && isFinished(x))
+        .map((x) => ({ x, found: codesIn(posedOnly(x.diagnostic)).find(({ code, system }) => has(code, system)) })).find(({ found }) => found);
+      return { ok: !!visit, why: visit ? `${visit.found.code}, consultation du ${showDay(dayOf(visit.x.date_consultation))}` : 'Aucun code' };
+    },
+  },
+  noted: {
+    label: 'Pieds, tour de taille ou tabac notés', reads: ['ConsultationText', 'VitalSigns', 'MedicalHistory'], isDated: true, group: 'Santé',
+    draft: { what: 'feet', period: { when: 'last', count: 12, unit: 'months' } },
+    isValid: (c) => !!NOTED[c.what] && isPeriod(c.period),
+    text: (c, at) => `« ${NOTED[c.what]?.label} » noté ${describePeriod(c.period, at)}`,
+    notText: (c, at) => `« ${NOTED[c.what]?.label} » pas noté ${describePeriod(c.period, at)}`,
+    test: (c, patient, index, at) => {
+      const { label, fields, text, name, isEver } = NOTED[c.what];
+      const places = [
+        ...index.of('ConsultationText', patient).filter((x) => isFinished(x) && fields.some((field) => text.test(written(x[field])))).map((x) => ({ day: x.date_consultation, where: 'consultation' })),
+        ...index.measuresOf(patient).filter((v) => name.test(fold(v.name))).map((v) => ({ day: v.date, where: 'mesure' })),
+      ];
+      const { inside: [found], last } = dated(places, (x) => x.day, c.period, at);
+      const shown = found || last;
+      if (!found && isEver) {
+        const history = index.of('MedicalHistory', patient).find((h) => h.type !== 'antecedent_familial' && text.test(written(h.title)));
+        if (history) return { ok: true, why: history.title };
+      }
+      return { ok: !!found, why: shown ? `${label} : noté le ${showDay(shown.day)}` : `${label} : rien d'encodé` };
     },
   },
   diagnosis: {
@@ -317,6 +374,21 @@ export const CRITERIA = {
       const shown = (found || last)?.record;
       const ok = !!found && (c.op === 'abnormal' ? isAbnormal(found.record) : COMPARISONS[c.op] ? found.record.number !== null && COMPARISONS[c.op].test(found.record.number, c) : true);
       return { ok, missing: !found, why: shown ? `${shown.name} ${shown.value ?? showNumber(shown.number)} ${shown.unit || ''}`.trim() + `, le ${showDay(dayOf(shown.day))}` : `${c.name} : rien d'encodé` };
+    },
+  },
+  kidney: {
+    label: 'eGFR sous 60, confirmé 3 mois après', reads: ['LabResult'], isDated: true, group: 'Mesures',
+    draft: {}, isValid: () => true,
+    text: () => 'eGFR sous 60, confirmé au moins 3 mois après', notText: () => 'pas d\'eGFR sous 60 confirmé',
+    // La dernière valeur, et une autre au moins 90 jours plus tôt.
+    test: (c, patient, index, at) => {
+      const values = index.of('LabResult', patient).filter((r) => r.status !== 'archived' && dayOf(r.sample_date) && dayOf(r.sample_date) <= at)
+        .flatMap((report) => (report.results || []).filter((r) => isLab(r, 'eGFR')).map((r) => ({ day: dayOf(report.sample_date), number: r.numeric_value ?? readNumber(r.value) })))
+        .filter(({ number }) => Number.isFinite(number)).sort((a, b) => b.day.localeCompare(a.day));
+      const [latest] = values;
+      const isLow = ({ number }) => number < 60;
+      const earlier = latest && isLow(latest) && values.find((v) => isLow(v) && differenceInCalendarDays(parseISO(latest.day), parseISO(v.day)) >= 90);
+      return { ok: !!earlier, why: latest ? `eGFR ${showNumber(latest.number)}, le ${showDay(latest.day)}${earlier ? ` ; ${showNumber(earlier.number)}, le ${showDay(earlier.day)}` : ''}` : "eGFR : rien d'encodé" };
     },
   },
   measure: {
