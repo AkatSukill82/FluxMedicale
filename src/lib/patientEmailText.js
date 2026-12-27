@@ -22,6 +22,13 @@ const plain = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').to
 /** Nom du cabinet s'il ne révèle aucune spécialité, sinon vide. */
 export const neutralName = (name) => (name && !TELLING_NAME.test(plain(name)) ? name.trim() : '');
 
+/** Lien vidéo qui ne révèle aucune spécialité, sinon vide. Chaque mot de l'adresse est lu à part. */
+export function neutralLink(link) {
+  let words = link;
+  try { words = decodeURIComponent(link); } catch { /* adresse mal codée : lue telle quelle */ }
+  return TELLING_NAME.test(plain(words).replace(/[^a-z]+/g, ' ')) ? '' : link;
+}
+
 /** Date et heure d'un rendez-vous, « 2026-12-25 09:00 », ou vide si elles sont illisibles. */
 export const slotOf = (rdv) => {
   const time = /^(\d{1,2}):(\d{2})/.exec(rdv?.heure_debut || '');
@@ -34,15 +41,15 @@ export const isReminded = (rdv) => rdv.rappel_envoye === true && (!rdv.rappel_po
 /**
  * Lignes précises d'un e-mail, sans donnée de santé.
  *
- * @param {{ slot?: string, isRemote?: boolean, invoice?: string, amount?: string, due?: string }} details
+ * @param {{ slot?: string, isRemote?: boolean, video?: string, page?: string, invoice?: string, amount?: string, due?: string }} details
  *   `slot` : voir `slotOf` ; le reste est déjà mis en forme
  */
-export function detailLines({ slot, isRemote, invoice, amount, due }, language = 'fr') {
+export function detailLines({ slot, isRemote, video, page, invoice, amount, due }, language = 'fr') {
   const text = EMAIL_TEXTS[language];
   const day = slot && new Intl.DateTimeFormat(text.locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
     .format(new Date(`${slot.slice(0, 10)}T00:00:00Z`));
   return [
-    slot && text.date(day, slot.slice(11)), isRemote && text.remote,
+    slot && text.date(day, slot.slice(11)), isRemote && (video ? text.remote : text.remoteNoLink), video && text.video(video), video && text.secret, page && text.page(page),
     invoice && text.invoice(invoice), amount && text.amount(amount), due && text.due(due),
   ].filter(Boolean);
 }

@@ -33,7 +33,6 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Textarea } from '@/components/ui/textarea';
 import { ask } from '@/components/ask';
 import {
   Pill,
@@ -44,7 +43,6 @@ import {
   Check,
   ChevronsUpDown,
   Sparkles,
-  Send,
   Bell
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -53,6 +51,7 @@ import { plainError } from '@/lib/plainError';
 import { addDays, format } from 'date-fns';
 import RealTimeInteractionAlert from './RealTimeInteractionAlert';
 import { confirmPrescriptionSafety, invalidatePrescriptionQueries, usePrescriptionSafety } from './usePatientSafetyData';
+import TrajectoryMentions from '../trajectories/TrajectoryMentions';
 import { formatDate, formatDuration, getMaxDurationDays, normalizeText, toDate } from './drugSafety';
 import { newAttempt } from '../consultation/keepRecord';
 import { getPatientFullName, getPatientNISS, NOT_SENT_MESSAGE, savePrescription } from './prescriptionService';
@@ -79,10 +78,9 @@ export default function CreatePrescriptionModal({ isOpen, onClose, onSuccess, pr
   const [medicaments, setMedicaments] = useState([]);
   const [newMed, setNewMed] = useState(EMPTY_MED);
   const [attempt] = useState(newAttempt);
+  const [mentions, setMentions] = useState([]);
   
-  // Options d'envoi et rappels
-  const [sendToPatient, setSendToPatient] = useState(false);
-  const [messageContent, setMessageContent] = useState('');
+  // Rappel de renouvellement
   const [createRenewalReminder, setCreateRenewalReminder] = useState(true);
   const [renewalDays, setRenewalDays] = useState(7); // Rappel X jours avant fin
 
@@ -117,6 +115,7 @@ export default function CreatePrescriptionModal({ isOpen, onClose, onSuccess, pr
         currentUser: doctor,
         medicaments,
         attempt,
+        ...(mentions.length > 0 && { trajectory_mentions: mentions }),
         // Midi : le jour reste le même quel que soit le fuseau d'affichage
         date_prescription: (isToday ? new Date() : new Date(`${datePrescription}T12:00:00`)).toISOString(),
         recip_e_validity_start: datePrescription,
@@ -125,28 +124,8 @@ export default function CreatePrescriptionModal({ isOpen, onClose, onSuccess, pr
 
       const patientFullName = getPatientFullName(selectedPatient);
 
-      // L'ordonnance existe : un échec du message ou du rappel ne doit plus faire échouer l'ensemble.
+      // L'ordonnance existe : un échec du rappel ne doit plus faire échouer l'ensemble.
       const failures = [];
-
-      const sendMessage = async () => {
-        const medsText = medicaments.map(m => 
-          `• ${m.nom_produit} : ${m.posologie}${m.duree_traitement ? `, durée : ${formatDuration(m.duree_traitement)}` : ''}`
-        ).join('\n');
-        
-        const defaultMessage = `Bonjour,\n\nVoici le détail de votre nouvelle ordonnance :\n\n${medsText}\n\n${messageContent ? messageContent + '\n\n' : ''}En pharmacie, présentez l'ordonnance signée remise par votre médecin.\n\nCordialement,\nDr ${doctor.full_name || ''}`;
-        
-        await base44.entities.PatientMessage.create({
-          patient_id: selectedPatient.id,
-          patient_name: patientFullName,
-          sender_type: 'medecin',
-          sender_email: doctor.email,
-          sender_name: doctor.full_name || doctor.email,
-          subject: 'Nouvelle ordonnance',
-          content: defaultMessage,
-          category: 'resultat',
-          priority: 'normale'
-        });
-      };
 
       const sendReminder = async () => {
         const reminderDate = addDays(validityEnd, -renewalDays);
@@ -167,9 +146,6 @@ export default function CreatePrescriptionModal({ isOpen, onClose, onSuccess, pr
         });
       };
 
-      if (sendToPatient) {
-        try { await sendMessage(); } catch (error) { console.error(error); failures.push("le message au patient n'a pas été envoyé"); }
-      }
       // Pas de rappel dans le passé (ordonnance antidatée ou traitement trop court)
       if (createRenewalReminder && maxDuration && addDays(validityEnd, -renewalDays) > new Date()) {
         try { await sendReminder(); } catch (error) { console.error(error); failures.push("le rappel n'a pas été créé"); }
@@ -179,13 +155,12 @@ export default function CreatePrescriptionModal({ isOpen, onClose, onSuccess, pr
     },
     onSuccess: ({ failures }) => {
       invalidatePrescriptionQueries(queryClient);
-      queryClient.invalidateQueries({ queryKey: ['patientMessages'] });
       queryClient.invalidateQueries({ queryKey: ['patientReminders'] });
       if (failures.length > 0) {
         toast.warning(`Ordonnance enregistrée, mais ${failures.join(' et ')}`, { duration: 10000 });
       } else {
         toast.success('Ordonnance enregistrée', {
-          description: `${sendToPatient ? 'Son détail a été envoyé au patient par messagerie. ' : ''}${NOT_SENT_MESSAGE}`, duration: 10000
+          description: NOT_SENT_MESSAGE, duration: 10000
         });
       }
       onClose();
@@ -302,6 +277,7 @@ export default function CreatePrescriptionModal({ isOpen, onClose, onSuccess, pr
                           value={`${getPatientName(patient)} ${getPatientDetail(patient)} ${patient.id}`}
                           onSelect={() => {
                             setSelectedPatient(patient);
+                            setMentions([]);
                             setPatientComboOpen(false);
                           }}
                         >
@@ -454,40 +430,13 @@ export default function CreatePrescriptionModal({ isOpen, onClose, onSuccess, pr
             </div>
           )}
 
-          {/* Options d'envoi et rappels */}
+          {medicaments.length > 0 && selectedPatient && <TrajectoryMentions patientId={selectedPatient.id} value={mentions} onChange={setMentions} />}
+
+          {/* Rappel */}
           {medicaments.length > 0 && (
             <div className="space-y-4 p-4 border rounded-lg bg-blue-50/50">
-              <h4 className="font-medium text-sm flex items-center gap-2">
-                <Send className="w-4 h-4" />
-                Options de transmission
-              </h4>
-              
-              {/* Envoi au patient */}
-              <div className="space-y-3">
-                <div className="flex items-center gap-2">
-                  <Checkbox
-                    id="sendToPatient"
-                    checked={sendToPatient}
-                    onCheckedChange={(checked) => setSendToPatient(checked === true)}
-                  />
-                  <label htmlFor="sendToPatient" className="text-sm cursor-pointer">
-                    Envoyer le détail du traitement au patient via la messagerie
-                  </label>
-                </div>
-                
-                {sendToPatient && (
-                  <Textarea
-                    placeholder="Message personnalisé (optionnel)..."
-                    value={messageContent}
-                    onChange={(e) => setMessageContent(e.target.value)}
-                    className="text-sm"
-                    rows={2}
-                  />
-                )}
-              </div>
-
               {/* Rappel de renouvellement */}
-              <div className="space-y-3 pt-3 border-t">
+              <div className="space-y-3">
                 <div className="flex items-center gap-2">
                   <Checkbox
                     id="createReminder"

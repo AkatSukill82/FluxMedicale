@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/dialog';
 import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { callPatientChat } from '../patientChat/usePatientChat';
 import { REQUEST_TYPES, today } from './rightsRequests';
 
 /** Demandes dont l'acceptation s'inscrit dans la fiche du patient. */
@@ -31,6 +32,8 @@ const applyToPatient = async (request, subject, user) => {
   await base44.entities.Patient.update(patient.id, {
     objections: [...objections, { subject, date: today(), recorded_by: user.email }],
   });
+  // L'opposition bloque déjà la page. Fermée, elle ne rouvrira pas toute seule si l'opposition est retirée un jour.
+  if (subject === OBJECTIONS.messages) await callPatientChat({ action: 'close', patient_id: patient.id }).catch((error) => console.error('Messages du patient :', error));
 };
 
 /**

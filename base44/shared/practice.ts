@@ -20,7 +20,7 @@ export const PATIENT_ENTITIES = [
   'Document', 'PatientDocument', 'Sumehr', 'TimelineEvent',
   'FollowUpTask', 'PatientReminder', 'DMG', 'Assurabilite',
   'CareGoal', 'TherapeuticGoal', 'TreatmentPlan', 'TreatmentProgress', 'PatientPathwayEnrollment', 'FamilyLink',
-  'VisitQuestionnaire',
+  'VisitQuestionnaire', 'PatientChat', 'PatientChatMessage', 'CareTrajectory',
 ];
 
 /** Fiches qui suivent leur patient. Un lien de parenté en a deux : voir `familyHome`. */

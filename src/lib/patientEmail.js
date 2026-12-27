@@ -21,7 +21,7 @@ async function send(mail) {
  *
  * @param {object} mail
  * @param {object} mail.patient  fiche complète
- * @param {'document'|'renouvellement'|'rappel'|'rendezvous'|'rappel_rendezvous'|'paiement'} mail.kind
+ * @param {'document'|'renouvellement'|'rappel'|'rendezvous'|'rappel_rendezvous'|'paiement'|'message'} mail.kind
  * @param {object} [mail.details] lignes sans donnée de santé, voir `detailLines`
  * @param {string} [mail.cabinet] nom du cabinet
  * @param {string} [mail.phone] téléphone du cabinet

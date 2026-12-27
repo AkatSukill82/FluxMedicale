@@ -19,7 +19,7 @@ import { childrenPhrase, sumPhrase, templatePhrase } from './i18n/phrases.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 /** Déjà dans les deux langues, ou sources officielles qui restent dans leur langue. */
-const APART = /src\/(i18n|components\/i18n|data\/tarifs|data\/interactions|components\/ui)\/|insurerErrors\/officialCodes\.js|components\/import\/parse\/|lib\/VisualEditAgent|data\/(questionnaires|patientEmails)|shared\/patientEmail\.ts|questionnaire\/texts\.js|rendezvous\/(texts|calendar)\.js|medications\/treatmentSheet\.js/;
+const APART = /src\/(i18n|components\/i18n|data\/tarifs|data\/interactions|components\/ui)\/|insurerErrors\/officialCodes\.js|components\/import\/parse\/|lib\/VisualEditAgent|data\/(questionnaires|patientEmails)|shared\/patientEmail\.ts|questionnaire\/texts\.js|rendezvous\/(texts|calendar)\.js|messages\/texts\.js|medications\/treatmentSheet\.js/;
 const SOURCES = ['src', 'base44/functions', 'base44/shared'];
 const read = (file) => JSON.parse(readFileSync(path.join(root, file), 'utf8'));
 

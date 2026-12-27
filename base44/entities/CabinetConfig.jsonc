@@ -127,6 +127,11 @@
       "type": "boolean",
       "default": false,
       "description": "Prise de rendez-vous par la page publique"
+    },
+    "patient_messages_enabled": {
+      "type": "boolean",
+      "default": false,
+      "description": "Messages entre un patient et son m\u00e9decin, par un lien secret"
     }
   },
   "rls": {

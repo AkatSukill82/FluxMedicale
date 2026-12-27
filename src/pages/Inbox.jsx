@@ -24,6 +24,9 @@ import { toast } from 'sonner';
 import { lazyPage } from '@/lib/lazyPage';
 import MessageViewer from '../components/inbox/MessageViewer';
 import { isReadable, loadAttachments } from '../components/inbox/attachments';
+import ChatInbox from '../components/patientChat/ChatInbox';
+import { usePatientChats } from '../components/patientChat/usePatientChat';
+import { useCabinetFeatures } from '@/lib/cabinetFeatures';
 import LabInbox from '../components/inbox/LabInbox';
 import { useLabFiling, useUnreadLabs } from '../components/inbox/useLabFiling';
 import PatientAssignment from '../components/inbox/PatientAssignment';
@@ -212,6 +215,10 @@ export default function InboxPage() {
   });
   const { data: unreadLabs = [] } = useUnreadLabs(currentUser, canFile);
   const labCount = filing.rows.length + unreadLabs.length;
+  const { features } = useCabinetFeatures();
+  const { data: patientChats = [] } = usePatientChats(canSeeMedical && !!currentUser);
+  const showsPatientChats = canSeeMedical && (features.patient_messages_enabled || patientChats.length > 0);
+  const unreadChats = patientChats.filter((chat) => chat.unread).length;
 
   const getMessageIcon = (message) => {
     if (estMessageSortant(message)) {
@@ -268,10 +275,12 @@ export default function InboxPage() {
         <TabsList>
           {canSeeMedical && <TabsTrigger value="main">Boîte de réception</TabsTrigger>}
           {canFile && <TabsTrigger value="labo">Résultats labo{labCount > 0 && <span className="tabular ml-1.5">{labCount}</span>}</TabsTrigger>}
+          {showsPatientChats && <TabsTrigger value="patients">Patients{unreadChats > 0 && <span className="tabular ml-1.5">{unreadChats}</span>}</TabsTrigger>}
           <TabsTrigger value="chat">Chat interne</TabsTrigger>
           <TabsTrigger value="messages">Messages internes</TabsTrigger>
         </TabsList>
 
+        {showsPatientChats && <TabsContent value="patients"><ChatInbox patients={patients} /></TabsContent>}
         <TabsContent value="main">
           <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">

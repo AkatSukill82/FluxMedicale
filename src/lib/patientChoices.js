@@ -10,6 +10,7 @@ export const OBJECTIONS = {
   ia: 'Intelligence artificielle',
   statistiques: 'Statistiques et recherche',
   rappels: 'Rappels de vaccins et de dépistages',
+  messages: 'Messages en ligne',
 };
 
 /** Pourquoi cet usage est refusé, ou null s'il est possible. */

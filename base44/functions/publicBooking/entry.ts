@@ -14,8 +14,8 @@ import { inAgendaOf, practiceStamp } from '../../shared/practice.ts';
 /**
  * Prise de rendez-vous depuis la page publique (src/rendezvous).
  *
- * Cet endpoint est, avec « questionnaire », le seul point d'entrée non
- * authentifié de l'application et il opère en `asServiceRole`, donc hors de toute RLS. Chaque garde ci-dessous
+ * Cet endpoint est, avec « questionnaire » et « patientChat », un des trois points d'entrée non
+ * authentifiés de l'application et il opère en `asServiceRole`, donc hors de toute RLS. Chaque garde ci-dessous
  * est la seule chose qui sépare un visiteur anonyme de la base de production.
  *
  * Actions, avec le code public d'un médecin :

@@ -72,6 +72,7 @@ export default {
   'patient.visit': 'Raadpleging',
   'patient.medications': 'Geneesmiddelen',
   'patient.receipts': 'Getuigschriften',
+  'patient.messages': 'Berichten',
   'patient.goals': 'Metingen en doelen',
   'patient.newPatient': 'Nieuwe patiënt',
   'dashboard.greeting.morning': 'Goedemorgen',

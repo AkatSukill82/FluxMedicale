@@ -10,6 +10,7 @@ import { showNumber } from '@/components/measures/measures';
 import { relationLabel } from '@/components/patients/family';
 import { LOCALE } from '@/i18n/language';
 import { kindLabel, readableAnswers } from '@/components/questionnaire/answers';
+import { STATUSES, TRAJECTORIES } from '@/data/careTrajectories';
 
 const medicines = (list, name, duration) => (list || [])
   .map((m) => [m[name], m.posologie, m[duration] && `pendant ${m[duration]}`].filter(Boolean).join(', '))
@@ -61,6 +62,12 @@ export const SECTIONS = [
     query: (id) => ({ patient_id: id, status: 'rempli' }), rows: (r) => [
       ['Questionnaire', kindLabel(r.kind)], ...readableAnswers(r).map(({ label, value }) => [label, value]),
     ] },
+  { entity: 'PatientChat', label: 'Accord pour les messages en ligne', date: 'accord_le', rows: (r) => [
+    ['Noté par', r.accord_par], ['État', r.status === 'ouvert' ? 'Conversation ouverte' : 'Conversation fermée'],
+  ] },
+  { entity: 'PatientChatMessage', label: 'Messages avec le patient', date: 'sent_at', rows: (r) => [
+    ['De', r.from === 'patient' ? 'Patient' : r.author_name], ['Message', r.text],
+  ] },
   { entity: 'VitalSigns', label: 'Paramètres mesurés', date: 'measured_at', rows: (r) => [
     ['Tension', r.systolic_bp && r.diastolic_bp && `${r.systolic_bp}/${r.diastolic_bp} mmHg`], ['Pouls', r.heart_rate], ['Température (°C)', r.temperature], ['Saturation (%)', r.oxygen_saturation], ['Poids (kg)', r.weight], ['Taille (cm)', r.height], ['IMC', r.bmi && showNumber(r.bmi)], ['Respiration (/min)', r.respiratory_rate], ['Glycémie (mg/dL)', r.glycemia], ['Douleur', r.pain_score != null && `${r.pain_score} sur 10`],
     ...(r.own_values || []).map((own) => [own.unit ? `${own.name} (${own.unit})` : own.name, [own.text || showNumber(own.value), own.formula && `(${own.formula})`].filter(Boolean).join(' ')]), ['Notes', r.notes],
@@ -79,6 +86,9 @@ export const SECTIONS = [
   ] },
   { entity: 'Screening', label: 'Dépistages', date: 'done_at', rows: (r) => [
     ['Programme', { SEIN: 'Cancer du sein', COLORECTAL: 'Cancer colorectal', COL_UTERUS: "Cancer du col de l'utérus" }[r.program]], ['Non concerné', r.status === 'NON_CONCERNE' && 'oui'], ['Test', r.test], ['Prochain', showDate(r.next_due)], ['Notes', r.notes],
+  ] },
+  { entity: 'CareTrajectory', label: 'Trajets de soins de la mutualité', date: 'start_date', rows: (r) => [
+    ['Trajet', TRAJECTORIES[r.kind]?.label], ['État', STATUSES[r.status]], ['Fin', showDate(r.end_date)], ['Spécialiste', r.specialist_name], ['Dernière consultation chez le spécialiste', showDate(r.specialist_seen_on)],
   ] },
   { entity: 'TreatmentPlan', label: 'Plans de traitement', date: 'start_date', rows: (r) => [
     ['Titre', r.title], ['Affection', r.condition], ['Description', r.description], ['Notes', r.notes],

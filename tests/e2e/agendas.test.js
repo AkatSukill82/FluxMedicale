@@ -46,8 +46,8 @@ test('la secrétaire relie l’agenda de Tom, note l’arrivée et choisit le pa
   await eventually(() => external().patient_id === 'marc', 'patient relié');
 
   await event.click();
-  assert.equal(await page.getByRole('button', { name: /^C'est / }).count(), 0);
   await page.getByRole('link', { name: 'Ouvrir le dossier' }).waitFor();
+  await page.getByRole('button', { name: /^C'est / }).waitFor({ state: 'detached' });
   await page.getByRole('button', { name: 'Patient arrivé' }).click();
   await page.getByRole('region', { name: "Salle d'attente" }).getByRole('link', { name: /Marc Delvaux/ }).waitFor();
   assert.match(external().arrive_a, /^\d\d:\d\d$/);

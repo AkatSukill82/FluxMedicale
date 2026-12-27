@@ -44,6 +44,12 @@ export const aiFileRefusal = (patient) => usageRefusal(patient, 'ia')
     ? "Le patient n'a pas donné son accord pour l'IA sur photo ou voix (fiche administrative, accords du patient)."
     : null);
 
+/** Pourquoi toute la visite de ce patient ne peut pas être enregistrée, ou null. L'accord pour une dictée ne suffit pas. */
+export const aiListeningRefusal = (patient) => usageRefusal(patient, 'ia')
+  || (patient?.gdpr_consent?.ai_listening_consent !== true || patient.gdpr_consent.revoked
+    ? "Le patient n'a pas donné son accord pour l'écoute de la consultation (fiche administrative, accords du patient)."
+    : null);
+
 /** Refus prévu (service éteint, choix du patient) : son message s'affiche tel quel. */
 export const isAiRefusal = (error) => error instanceof AiDisabledError || error instanceof AiRefusedError;
 
@@ -185,9 +191,9 @@ export async function askAi({ purpose, prompt, patient, schema }) {
 }
 
 /** Lève une erreur si aucun fichier de ce patient ne peut partir. À appeler avant d'enregistrer une voix. */
-export async function requireFileConsent(patient) {
+export async function requireFileConsent(patient, refusalOf = aiFileRefusal) {
   await requireFeature('ai_media_enabled');
-  refuse(aiFileRefusal(patient));
+  refuse(refusalOf(patient));
 }
 
 /**
@@ -197,9 +203,10 @@ export async function requireFileConsent(patient) {
  * @param {File[]} [request.files]      à déposer dans le stockage privé, une fois l'accord vérifié.
  *   Leurs identifiants vont au journal : aucun autre enregistrement ne les garde.
  * @param {string[]} [request.fileUrls] adresses signées de fichiers déjà classés dans le dossier
+ * @param {(patient: object) => string | null} [request.refusalOf] accord à vérifier, celui des photos et des dictées par défaut
  */
-export async function askAiAboutFile({ purpose, prompt, patient, schema, files = [], fileUrls = [] }) {
-  await requireFileConsent(patient);
+export async function askAiAboutFile({ purpose, prompt, patient, schema, files = [], fileUrls = [], refusalOf = aiFileRefusal }) {
+  await requireFileConsent(patient, refusalOf);
   const uploaded = await Promise.all(files.map((file) => uploadPrivateFile(file)));
   await trace(purpose, patient, 'fichier', uploaded.length > 0 ? uploaded : undefined);
   const answer = await base44.integrations.Core.InvokeLLM({

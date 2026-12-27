@@ -6,6 +6,7 @@ import { canDraw } from '../../measures/MeasuresPanel';
 import { entriesOf } from '../../measures/measureSeries';
 import SmallCurve from '../../measures/SmallCurve';
 import QuestionnaireList from '../../questionnaire/QuestionnaireList';
+import TrajectorySection from '../../trajectories/TrajectorySection';
 import PatientNotes from '../PatientNotes';
 import PatientTasks from '../PatientTasks';
 import { HistorySection, ProfileSection, Section, TreatmentSection, VaccinesSection } from './FactSections';
@@ -69,6 +70,7 @@ export default function PatientSide({ patient, safetyData, currentUser, canEdit,
       <PatientTasks patient={patient} currentUser={currentUser} />
       <HistorySection patient={patient} onOpen={canEdit ? () => onOpenTab('antecedents') : undefined} />
       <TreatmentSection safetyData={safetyData} onOpen={canEdit ? () => onOpenTab('ordonnances') : undefined} onRenew={onRenew} />
+      <TrajectorySection patient={patient} currentUser={currentUser} canEdit={canEdit} />
       <PatientNotes patient={patient} currentUser={currentUser} canEdit={canEdit} />
       <ProfileSection patient={patient} onOpen={() => onOpenTab('admin')} />
       <VaccinesSection patientId={patient.id} onOpen={canEdit ? () => onOpenTab('antecedents') : undefined} />

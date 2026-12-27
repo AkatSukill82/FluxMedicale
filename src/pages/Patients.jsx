@@ -69,6 +69,7 @@ import MedicalDocumentGenerator from '../components/documents/MedicalDocumentGen
 import NewPatientDialog from '../components/patients/NewPatientDialog';
 import QuestionnaireDialog from '../components/questionnaire/QuestionnaireDialog';
 import FollowUpDashboard from '@/components/followup/FollowUpDashboard';
+import PatientChatPanel from '@/components/patientChat/PatientChatPanel';
 
 const ImportPanel = lazyPage(() => import('../components/import/ImportPanel'));
 const ReceiveDialog = lazyPage(() => import('../components/dossier/ReceiveDialog'));
@@ -606,6 +607,7 @@ export default function Patients() {
     { key: 'admin', label: t('patient.identity') },
     { key: 'antecedents', label: t('patient.background') },
     { key: 'suivi', label: t('patient.goals') },
+    { key: 'messages', label: t('patient.messages') },
     { key: 'history', label: t('patient.history') },
     { key: 'secure-files', label: t('patient.secureFiles') },
     { key: 'protocoles', label: t('patient.protocols') },
@@ -648,6 +650,7 @@ export default function Patients() {
             : <QuickBilling key={billingDoctor} patient={patient} doctorEmail={billingDoctor} onDirtyChange={noteUnsaved} />)}
         />
       );
+      case 'messages': return <PatientChatPanel patient={patient} currentUser={currentUser} canWrite={canConsult} onDirtyChange={noteUnsaved} />;
       case 'protocoles': return <ProtocolesTab patient={patient} />;
       case 'hubs': return <HubsTab patient={patient} onOpenSumehr={() => setShowSumehrEditor(true)} />;
       case 'suivi': return (

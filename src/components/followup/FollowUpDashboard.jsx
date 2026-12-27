@@ -3,7 +3,6 @@ import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   ClipboardList,
@@ -65,7 +64,6 @@ export default function FollowUpDashboard({ patient = null }) {
       if (!p.next_review_date) return false;
       return differenceInDays(new Date(p.next_review_date), new Date()) <= 7;
     });
-    const unreadMessages = messages.filter(m => !m.read && m.sender_type === 'patient');
     const avgProgress = activePlans.length > 0 
       ? Math.round(activePlans.reduce((sum, p) => sum + (p.overall_progress || 0), 0) / activePlans.length)
       : 0;
@@ -73,10 +71,9 @@ export default function FollowUpDashboard({ patient = null }) {
     return {
       activePlans: activePlans.length,
       needsReview: needsReview.length,
-      unreadMessages: unreadMessages.length,
       avgProgress
     };
-  }, [plans, messages]);
+  }, [plans]);
 
   return (
     <div className="space-y-6">
@@ -97,7 +94,7 @@ export default function FollowUpDashboard({ patient = null }) {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
@@ -139,20 +136,6 @@ export default function FollowUpDashboard({ patient = null }) {
             </div>
           </CardContent>
         </Card>
-
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className={`w-10 h-10 shrink-0 rounded-lg flex items-center justify-center ${stats.unreadMessages > 0 ? 'bg-red-100' : 'bg-slate-100'}`}>
-                <MessageSquare className={`w-5 h-5 ${stats.unreadMessages > 0 ? 'text-red-600' : 'text-slate-600'}`} />
-              </div>
-              <div>
-                <p className="text-2xl font-bold">{stats.unreadMessages}</p>
-                <p className="text-xs text-muted-foreground">Messages non lus</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
       </div>
 
       {/* Tabs */}
@@ -162,13 +145,7 @@ export default function FollowUpDashboard({ patient = null }) {
             <Target className="w-4 h-4" />
             Plans de traitement
           </TabsTrigger>
-          <TabsTrigger value="messages" className="gap-2">
-            <MessageSquare className="w-4 h-4" />
-            Messages
-            {stats.unreadMessages > 0 && (
-              <Badge variant="destructive" className="ml-1 text-xs">{stats.unreadMessages}</Badge>
-            )}
-          </TabsTrigger>
+          {messages.length > 0 && <TabsTrigger value="messages" className="gap-2"><MessageSquare className="w-4 h-4" /> Anciens messages</TabsTrigger>}
           <TabsTrigger value="reports" className="gap-2">
             <FileText className="w-4 h-4" />
             Rapports
@@ -186,12 +163,7 @@ export default function FollowUpDashboard({ patient = null }) {
         </TabsContent>
 
         <TabsContent value="messages">
-          <PatientMessagesPanel 
-            patientId={patient?.id}
-            patientName={patient ? getPatientName(patient) : ''}
-            canEdit={canEdit}
-            messages={messages}
-          />
+          <PatientMessagesPanel messages={messages} />
         </TabsContent>
 
         <TabsContent value="reports">

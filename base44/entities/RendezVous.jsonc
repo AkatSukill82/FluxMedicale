@@ -182,6 +182,10 @@
         }
       }
     },
+    "lien_video": {
+      "type": "string",
+      "description": "Adresse https de la salle vid\u00e9o choisie par le m\u00e9decin, pour une t\u00e9l\u00e9consultation"
+    },
     "arrive_a": {
       "type": "string",
       "description": "Heure (HH:mm) \u00e0 laquelle le patient est arriv\u00e9. Vide : pas encore arriv\u00e9."

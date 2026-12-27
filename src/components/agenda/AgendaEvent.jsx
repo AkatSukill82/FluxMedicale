@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Armchair, CalendarX, Check, ClipboardList, CreditCard, Ellipsis, FolderOpen, Globe, Link2, Move, Pencil, RotateCcw, Stethoscope, UserCheck } from 'lucide-react';
+import { Armchair, CalendarX, Check, ClipboardList, CreditCard, Ellipsis, FolderOpen, Globe, Link2, Move, Pencil, RotateCcw, Stethoscope, UserCheck, Video } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
+import { videoLink } from '@/lib/videoLink';
 import { createPageUrl } from '@/utils';
 import { describeStatus } from '../questionnaire/answers';
 import { enAttente, getPatientDisplayName, peutArriver, proposerPatients } from './agendaUtils';
@@ -44,6 +45,7 @@ export default function AgendaEvent({ rdv, nom, patients, court, detaille, canCo
   // Il se change dans l'autre agenda : ici, ni nouvelle heure ni annulation.
   const estExterne = !!rdv.agenda_lien_id;
   const estEnLigne = rdv.source === 'en_ligne';
+  const video = canConsult && !estAnnule && rdv.type_consultation === 'Téléconsultation' && videoLink(rdv.lien_video);
   const puis = (action) => () => { setOuvert(false); action(rdv); };
 
   return (
@@ -104,6 +106,7 @@ export default function AgendaEvent({ rdv, nom, patients, court, detaille, canCo
           <ReminderLine rdv={rdv} patients={patients} />
         </div>
         <div className="grid gap-2">
+          {video && <Button asChild variant="outline"><a href={video} target="_blank" rel="noopener noreferrer"><Video /> Ouvrir la vidéo</a></Button>}
           {!estAnnule && proposerPatients(rdv, patients).map((patient) => (
             <Button key={patient.id} variant="outline" className="h-auto min-h-11 justify-start whitespace-normal text-balance text-left" onClick={puis(() => onLinkPatient(rdv, patient))}>
               <UserCheck />

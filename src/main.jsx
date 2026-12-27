@@ -4,6 +4,7 @@ import { startLanguage } from '@/i18n/start'
 import { isEntryPage } from '@/connexion/paths'
 import { appParams, frameContext, storedToken } from '@/lib/app-params'
 import { dropPlatformCookies } from '@/lib/platformCookies'
+import { isMessagesPage } from '@/messages/path'
 import { isQuestionnairePage } from '@/questionnaire/path'
 import { isBookingPage } from '@/rendezvous/path'
 import { sitePageOf } from '@/site/paths'
@@ -24,11 +25,13 @@ const onSite = window.location.pathname === '/'
 
 const onQuestionnaire = isQuestionnairePage(window.location.pathname);
 const onBooking = isBookingPage(window.location.pathname);
+const onMessages = isMessagesPage(window.location.pathname);
 
 const loadRoot = async () => {
   // Le patient y choisit sa langue : celle du cabinet ne traduit rien ici.
   if (onQuestionnaire) return import('@/questionnaire/Questionnaire');
   if (onBooking) return import('@/rendezvous/RendezVous');
+  if (onMessages) return import('@/messages/Messages');
   await startLanguage();
   if (onSite) return import('@/site/Site');
   return isEntryPage(window.location.pathname) ? import('@/connexion/Connexion') : import('@/App');
@@ -39,7 +42,7 @@ const loadRoot = async () => {
  * session est fermée, ou les réponses du patient d'avant. Elle est alors rechargée.
  */
 window.addEventListener('pageshow', (event) => {
-  if (!event.persisted || (!onQuestionnaire && !onBooking && storedToken() === appParams.token)) return;
+  if (!event.persisted || (!onQuestionnaire && !onBooking && !onMessages && storedToken() === appParams.token)) return;
   document.body.hidden = true;
   window.location.reload();
 });

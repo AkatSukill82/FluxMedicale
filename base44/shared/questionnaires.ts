@@ -37,7 +37,7 @@ export const endOf = (questionnaire: Row): number =>
   Date.parse(questionnaire.expires_at) + (questionnaire.opened_at ? GRACE_MS : 0);
 
 /** Texte simple : ni caractère de commande, ni caractère invisible qui changerait le sens de lecture. */
-const plainText = (value: string): string =>
+export const plainText = (value: string): string =>
   value.replace(/\r\n?/g, '\n').replace(/\t/g, ' ').replace(/[^\P{C}\n]/gu, '').trim();
 
 /** Réponses à enregistrer, ou `null` si elles ne correspondent pas aux questions posées. */

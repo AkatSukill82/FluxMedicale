@@ -111,7 +111,7 @@ const JOINED: { key: string; label: string; join: (one?: string, other?: string)
 /** Textes réunis des deux dossiers, à ne jamais écraser. */
 export const JOINED_FIELDS = JOINED.map(({ key }) => key);
 
-const CONSENTS = ['hub_access_consent', 'communication_consent', 'research_consent', 'ai_text_consent', 'ai_media_consent'];
+const CONSENTS = ['hub_access_consent', 'communication_consent', 'research_consent', 'ai_text_consent', 'ai_media_consent', 'ai_listening_consent'];
 /** Pour chaque accord, le choix le plus récent. Sans date pour les départager, un seul refus suffit. */
 function joinConsents(one?: Row, other?: Row): Row | undefined {
   if (!one || !other) return one || other;
@@ -276,7 +276,7 @@ export function sortLinks(links: Row[], keepId: string, otherId: string): { drop
 }
 
 /** Listes à relire d'un coup d'œil : la même allergie n'y figure pas deux fois. Ailleurs, deux fiches pareilles sont deux moments. */
-export const FACTS = ['Allergy', 'MedicalHistory', 'Vaccination'];
+export const FACTS = ['Allergy', 'MedicalHistory', 'Vaccination', 'CareTrajectory'];
 const TECHNICAL = ['id', 'patient_id', 'cabinet_id', 'created_date', 'updated_date', 'created_by', 'created_by_id', 'import_ref', 'creation_ref', 'dossier_medecin', 'medecin_email'];
 const contentKey = (record: Row): string => JSON.stringify(Object.entries(record)
   .filter(([field, value]) => !TECHNICAL.includes(field) && !isEmpty(value)).map(([field, value]) => [field, typeof value === 'string' ? low(value) : value]).sort());

@@ -50,6 +50,12 @@ La fonction `agendaLinks` lit un agenda externe par son lien .ics, à l'ouvertur
 
 Le secrétariat ne lit ni n'écrit aucune facture directement : la fonction `secretariat` le fait au nom d'un médecin qui l'autorise, et vérifie chaque prix. Elle crée et corrige aussi la partie administrative des dossiers partagés. Voir `docs/certificat-secretariat.md`.
 
+## Messages avec les patients et vidéo
+
+La page publique `/messages-patient#<code>` (`src/messages`) appelle la fonction `patientChat`, ouverte sans connexion. Le médecin donne le lien dans le dossier, onglet « Plus » puis « Messages ». Seule l'empreinte du lien est gardée : perdu, il se remplace. L'administrateur l'allume dans Utilisateurs, « Services externes ». Aucun secret à ajouter.
+
+Pour une téléconsultation, le médecin colle le lien de son outil vidéo dans le rendez-vous (`lien_video`, en https). FluxMed n'a pas de salle vidéo à lui.
+
 ## Rendez-vous en ligne
 
 La page publique `/rendez-vous/<code>` (`src/rendezvous`) appelle la fonction `publicBooking`, ouverte sans connexion. Le médecin l'ouvre et la règle dans Agenda, menu des réglages, « Rendez-vous en ligne » : la fonction `bookingSettings` écrit `BookingPage`, et `base44/shared/booking.ts` calcule les heures libres pour l'écran comme pour la réservation. Tant qu'un des points suivants manque, la page dit au patient d'appeler. À faire une seule fois :
@@ -110,6 +116,7 @@ La page « État des services » lit l'état publié par eHealth sur status.ehea
 - `scripts/interactions/` : interactions entre médicaments (thésaurus de l'ANSM)
 - `scripts/insurer-errors/` : codes de refus des mutuelles (liste de l'INAMI)
 - `src/components/vaccinations/schedule.js` : calendriers de vaccination, à relire chaque septembre et avant mars 2027 pour la Flandre (dates `review`, montrées à l'écran quand elles sont dépassées)
+- `src/data/careTrajectories.js` : règles des trajets de soins (INAMI et Moniteur belge), chaque mois de janvier. L'adresse de chaque règle y est notée
 - `src/components/measures/scales.js` : échelle de Katz (INAMI) et BPCO (rapport GOLD, chaque novembre)
 
 ## Reconnaissance officielle

@@ -16,7 +16,7 @@ import { toast } from 'sonner';
 import ActionTile from '../ActionTile';
 import { generateStructuredComm } from '../facturation/PayconiqQR';
 import VitalSignsInput from './VitalSignsInput';
-import VoiceDictation from './VoiceDictation';
+import VoicePanel from './VoicePanel';
 import ImageAttachments from './ImageAttachments';
 import ConsultationTemplates from './ConsultationTemplates';
 import ConsultationReportGenerator from './ConsultationReportGenerator';
@@ -179,7 +179,7 @@ function ConsultationPane({ patient, onClose, resume, onBusyChange, controls }) 
     () => (resume?.fichiers_joints || []).map((url, i) => ({ id: url, url, name: `Photo ${i + 1}` })),
   );
   const [showTemplates, setShowTemplates] = useState(false);
-  const [voiceField, setVoiceField] = useState('anamnese');
+  const [isVoiceBusy, setIsVoiceBusy] = useState(false); // voix, ou texte entendu pas encore ajouté
   const [showReportGenerator, setShowReportGenerator] = useState(false);
   const [showAIAssistant, setShowAIAssistant] = useState(false);
   const [showProtocols, setShowProtocols] = useState(false);
@@ -501,7 +501,15 @@ function ConsultationPane({ patient, onClose, resume, onBusyChange, controls }) 
   useEffect(() => {
     latestClose.current = close;
   });
+  /** Une voix en cours, ou un texte pas encore relu, se perd en quittant la consultation. */
+  const canLeaveVoice = async () => !isVoiceBusy || ask({
+    title: 'Continuer sans la voix ?',
+    text: "L'enregistrement, ou le texte pas encore ajouté, sera jeté.",
+    confirm: 'Continuer sans',
+    danger: true,
+  });
   const handleClose = async () => {
+    if (!await canLeaveVoice()) return;
     if (isAddingPhoto && !await ask({
       title: 'Fermer sans la photo ?',
       text: "Elle est encore en cours d'ajout.",
@@ -571,6 +579,7 @@ function ConsultationPane({ patient, onClose, resume, onBusyChange, controls }) 
   }, [goTo]);
 
   const handleSave = async () => {
+    if (!await canLeaveVoice()) return;
     const problem = findProblem();
     if (problem) {
       toast.error(problem.message);
@@ -877,7 +886,7 @@ function ConsultationPane({ patient, onClose, resume, onBusyChange, controls }) 
     });
   };
 
-  const isBusy = (hasContent && !finished) || isSaving || isAddingPhoto;
+  const isBusy = (hasContent && !finished) || isSaving || isAddingPhoto || isVoiceBusy;
   const noteBusy = useRef(onBusyChange);
   noteBusy.current = onBusyChange;
   useEffect(() => { noteBusy.current(isBusy); }, [isBusy]);
@@ -1004,25 +1013,7 @@ function ConsultationPane({ patient, onClose, resume, onBusyChange, controls }) 
                 diagnosisCodes={diagnosisCodes}
                 onDiagnosisCodes={setDiagnosisCodes}
               />
-              {features.ai_media_enabled && (
-                <div className="space-y-2">
-                  <div className="flex flex-wrap items-center gap-2 text-sm">
-                    <span className="font-medium">Dicter dans :</span>
-                    {[['anamnese', 'Anamnèse'], ['examen_clinique', 'Examen clinique']].map(([field, label]) => (
-                      <Button key={field} size="sm" variant={voiceField === field ? 'default' : 'outline'} aria-pressed={voiceField === field} onClick={() => setVoiceField(field)}>
-                        {label}
-                      </Button>
-                    ))}
-                  </div>
-                  <VoiceDictation
-                    patient={patient}
-                    targetField={voiceField === 'anamnese' ? 'Anamnèse' : 'Examen clinique'}
-                    // La transcription arrive après coup : on complète le texte actuel,
-                    // pas celui du début de l'enregistrement.
-                    onTranscript={(text) => appendTo(voiceField, text)}
-                  />
-                </div>
-              )}
+              {features.ai_media_enabled && <VoicePanel patient={patient} onAdd={appendTo} onBusyChange={setIsVoiceBusy} />}
             </section>
 
             <section aria-label="Ajouter à la consultation" className="grid grid-cols-[repeat(auto-fit,minmax(5.75rem,1fr))] gap-2">

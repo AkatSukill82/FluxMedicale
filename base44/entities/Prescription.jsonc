@@ -212,6 +212,17 @@
       "type": "string",
       "description": "Compte qui tient le dossier du patient, recopié pour la règle de lecture"
     },
+    "trajectory_mentions": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "TSD",
+          "TSI"
+        ]
+      },
+      "description": "Mentions « trajet de soins » cochées par le médecin, imprimées sur l'ordonnance"
+    },
     "creation_ref": {
       "type": "string",
       "description": "Référence unique posée à la création, pour ne pas créer deux fois après une coupure"

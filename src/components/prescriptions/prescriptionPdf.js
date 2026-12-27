@@ -5,6 +5,7 @@ import { createPaper, INK, LINE, loadImage, plain, say, SOFT, toneOf, TONES, WID
 import { fileUrlOf } from '@/lib/privateFiles';
 import { realCnk } from '../medications/inventedCnk';
 import { stepLines } from '../medications/posology';
+import { mentionTexts } from '../trajectories/trajectories';
 import { formatDate, formatDuration } from './drugSafety';
 import { getPatientFullName, getPatientNISS } from './prescriptionService';
 
@@ -74,6 +75,7 @@ export async function buildPrescriptionPdf({ prescription, patient, template, do
 
   (prescription.medicaments || []).forEach((med, index) => drawDrug(paper, med, index + 1));
   paper.space(2);
+  mentionTexts(prescription.trajectory_mentions).forEach((text) => paper.write(say(text), { size: 12, style: 'bold', gap: 1.5 }));
   notes.forEach((note) => paper.write(say(note), { size: 10, gap: 1.5 }));
 
   // En simulation, aucun RID n'est valable en pharmacie : on ne l'imprime pas.

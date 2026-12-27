@@ -18,7 +18,7 @@ export const EXTERNAL_SERVICES = {
   },
   ai_media_enabled: {
     label: 'Assistance IA sur photo, voix et document scanné',
-    description: "Une photo, une voix ou un scan ne peut pas être rendu anonyme : l'identité du patient part avec le fichier. La voix et les scans envoyés restent dans le stockage privé de Base44.",
+    description: "Une photo, une voix ou un scan ne peut pas être rendu anonyme : l'identité du patient part avec le fichier. Ce service permet aussi d'écouter toute la consultation, avec un accord du patient à part. La voix et les scans envoyés restent dans le stockage privé de Base44.",
   },
   appointment_reminder_enabled: {
     label: 'Rappel de rendez-vous par e-mail',
@@ -38,6 +38,18 @@ export const EXTERNAL_SERVICES = {
       purpose: 'Permettre au patient de prendre et d\'annuler un rendez-vous en ligne',
       data_categories: ['Nom, prénom et téléphone écrits par la personne', 'Date et heure du rendez-vous, motif si elle en donne un', 'Adresse IP : lue par Cloudflare, gardée sous forme d\'empreinte pour limiter les abus'],
       retention: 'Rendez-vous : avec l\'agenda. Empreinte de l\'adresse IP : effacée à la première réservation faite plus d\'un jour après',
+    },
+  },
+  patient_messages_enabled: {
+    label: 'Messages avec les patients',
+    description: "Le patient lit et écrit à son médecin sur une page ouverte par un lien secret et sa date de naissance. Le médecin note d'abord son accord. L'accueil ne lit pas ces messages. S'il accepte les e-mails, le patient est prévenu, sans rien du contenu.",
+    limit: "Ce lien et cette date ne valent pas une connexion itsme ou eID : évitez les sujets les plus délicats.",
+    register: {
+      purpose: 'Permettre au patient et à son médecin de s\'écrire entre deux visites',
+      legal_basis: "RGPD, art. 6.1.c et 9.2.h. L'accord du patient porte sur le moyen d'écrire, pas sur la tenue du dossier",
+      data_categories: ['Messages écrits par le patient et par ses médecins', 'Accord du patient, date de lecture', "Date de naissance, pour ouvrir la page", 'Date et lien des consultations vidéo, visibles aussi par le secrétariat'],
+      recipients: ['Médecins et administrateur du cabinet', 'Base44 : hébergement et e-mails', "L'outil vidéo choisi par le médecin"],
+      retention: 'Avec le dossier du patient',
     },
   },
   google_calendar_enabled: {

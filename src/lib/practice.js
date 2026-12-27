@@ -19,7 +19,7 @@ export const PATIENT_ENTITIES = [
   'Document', 'PatientDocument', 'Sumehr', 'TimelineEvent',
   'FollowUpTask', 'PatientReminder', 'DMG', 'Assurabilite',
   'CareGoal', 'TherapeuticGoal', 'TreatmentPlan', 'TreatmentProgress', 'PatientPathwayEnrollment', 'FamilyLink',
-  'VisitQuestionnaire',
+  'VisitQuestionnaire', 'PatientChat', 'PatientChatMessage', 'CareTrajectory',
 ];
 export const TEAM_ENTITIES = ['RendezVous', 'CalendarSlot', 'GardeService', 'ChatMessage', 'Letter', 'Stock', 'StockMovement', 'StockOrder', 'ReportTemplate'];
 /** Factures et demandes des patients : lues par leur auteur et par l'administrateur de son cabinet, jamais par les collègues. */

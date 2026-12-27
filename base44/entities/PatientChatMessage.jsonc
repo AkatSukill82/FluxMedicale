@@ -1,0 +1,215 @@
+{
+  "name": "PatientChatMessage",
+  "type": "object",
+  "properties": {
+    "chat_id": {
+      "type": "string",
+      "description": "Conversation"
+    },
+    "patient_id": {
+      "type": "string",
+      "description": "ID du patient"
+    },
+    "from": {
+      "type": "string",
+      "description": "Qui \u00e9crit",
+      "enum": [
+        "medecin",
+        "patient"
+      ]
+    },
+    "author_email": {
+      "type": "string",
+      "description": "M\u00e9decin qui a \u00e9crit. Vide quand c'est le patient"
+    },
+    "author_name": {
+      "type": "string",
+      "description": "Nom du m\u00e9decin, tel que le patient le lit"
+    },
+    "text": {
+      "type": "string",
+      "description": "Texte simple"
+    },
+    "sent_at": {
+      "type": "string",
+      "description": "Envoi",
+      "format": "date-time"
+    },
+    "read_at": {
+      "type": "string",
+      "description": "Premi\u00e8re lecture par le patient",
+      "format": "date-time"
+    },
+    "ref": {
+      "type": "string",
+      "description": "R\u00e9f\u00e9rence pos\u00e9e par l'\u00e9cran, pour ne pas enregistrer deux fois le m\u00eame envoi",
+      "rls": {
+        "read": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        },
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
+    },
+    "cabinet_id": {
+      "type": "string",
+      "description": "Cabinet qui partage la fiche, ou identifiant du m\u00e9decin qui travaille seul. Vide : le patient refuse le partage.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
+    }
+  },
+  "required": [
+    "chat_id",
+    "patient_id",
+    "from",
+    "text",
+    "sent_at"
+  ],
+  "rls": {
+    "create": {
+      "$and": [
+        {
+          "user_condition": {
+            "data.acces_dossiers": "ouvert"
+          }
+        },
+        {
+          "$or": [
+            {
+              "$and": [
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "data.cabinet_membre": "oui"
+                  }
+                },
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                }
+              ]
+            },
+            {
+              "$and": [
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                }
+              ]
+            },
+            {
+              "$and": [
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "read": {
+      "$and": [
+        {
+          "user_condition": {
+            "data.acces_dossiers": "ouvert"
+          }
+        },
+        {
+          "$or": [
+            {
+              "$and": [
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "data.cabinet_membre": "oui"
+                  }
+                },
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                }
+              ]
+            },
+            {
+              "$and": [
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                }
+              ]
+            },
+            {
+              "$and": [
+                {
+                  "user_condition": {
+                    "data.cabinet_membre": "oui"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "editor"
+                  }
+                },
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                }
+              ]
+            },
+            {
+              "$and": [
+                {
+                  "user_condition": {
+                    "role": "editor"
+                  }
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "systeme"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "systeme"
+      }
+    }
+  }
+}

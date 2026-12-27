@@ -20,6 +20,7 @@ import { NOT_SENT_MESSAGE } from '../prescriptions/prescriptionService';
 import { formatCents, isPatientPaid } from '../facturation/invoiceUtils';
 import { recordPayment, toPaymentMethod } from '../facturation/recordPayment';
 import { buildPrescriptionPdf } from '../prescriptions/prescriptionPdf';
+import TrajectoryMentions from '../trajectories/TrajectoryMentions';
 import { writeCertificate } from './certificatePdf';
 import NextPatient from './NextPatient';
 import { receiptHtml } from './receiptHtml';
@@ -58,7 +59,8 @@ export default function ConsultationSaved({ patient, result, onClose }) {
   const safetyData = usePatientSafetyData(patient);
   const [isPreparing, setIsPreparing] = useState(false);
   const [isPrinted, setIsPrinted] = useState(false);
-  const { doctor, prescription, certificate, tasks, receipt } = result;
+  const { doctor, certificate, tasks, receipt } = result;
+  const [prescription, setPrescription] = useState(result.prescription);
   const queryClient = useQueryClient();
   const [invoice, setInvoice] = useState(result.invoice);
   const paid = isPatientPaid(invoice);
@@ -79,6 +81,16 @@ export default function ConsultationSaved({ patient, result, onClose }) {
       console.error('Paiement non enregistré :', error);
       toast.error("Le paiement n'a pas été enregistré. Réessayez, ou notez-le dans Facturation.");
     },
+  });
+  // La fiche d'abord : une réimpression portera la même mention.
+  const mention = useMutation({
+    mutationFn: (codes) => base44.entities.Prescription.update(prescription.id, { trajectory_mentions: codes }),
+    onSuccess: (_, codes) => {
+      setPrescription((prev) => ({ ...prev, trajectory_mentions: codes }));
+      setIsPrinted(false);
+      queryClient.invalidateQueries({ queryKey: ['prescriptions', patient.id] });
+    },
+    onError: () => toast.error("La mention n'a pas été enregistrée. Réessayez."),
   });
   const reportCodes = codesWithReport(receipt.codes);
   const nextVisit = tasks.find((task) => task.task_type === 'SCHEDULE_APPOINTMENT');
@@ -125,8 +137,9 @@ export default function ConsultationSaved({ patient, result, onClose }) {
           <h2 className="text-2xl font-bold">Consultation enregistrée</h2>
         </div>
 
+        {prescription && <TrajectoryMentions patientId={patient.id} value={prescription.trajectory_mentions || []} onChange={(codes) => mention.mutate(codes)} disabled={mention.isPending} />}
         {papers && (
-          <Button size="lg" variant={isPrinted ? 'outline' : 'default'} className="h-auto min-h-14 w-full whitespace-normal py-3 text-lg" onClick={printPapers} disabled={isPreparing}>
+          <Button size="lg" variant={isPrinted ? 'outline' : 'default'} className="h-auto min-h-14 w-full whitespace-normal py-3 text-lg" onClick={printPapers} disabled={isPreparing || mention.isPending}>
             {isPreparing ? <Loader2 className="animate-spin" /> : <Printer />} Imprimer {papers}
           </Button>
         )}

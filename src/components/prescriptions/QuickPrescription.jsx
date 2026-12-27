@@ -14,6 +14,7 @@ import { addDrugs } from '../medications/medicationList';
 import MedicationEditor from '../medications/MedicationEditor';
 import AllergyPill from '../patients/AllergyPill';
 import { LookIcon } from '../patients/record/look';
+import TrajectoryMentions from '../trajectories/TrajectoryMentions';
 import { describeAllergies } from './drugSafety';
 import PrescriptionPDFGenerator from './PrescriptionPDFGenerator';
 import { followRenewals, getPatientFullName, NOT_SENT_MESSAGE, savePrescription } from './prescriptionService';
@@ -54,6 +55,7 @@ export default function QuickPrescription({ patient, onClose, initialMedications
   const [attempt] = useState(newAttempt);
   const [showSettings, setShowSettings] = useState(false);
   const [recurring, setRecurring] = useState({});
+  const [mentions, setMentions] = useState([]);
   const [chapterIV, setChapterIV] = useState(null); // médicament dont on fait la demande
 
   const isDirty = medications.length > 0 && !created;
@@ -74,6 +76,7 @@ export default function QuickPrescription({ patient, onClose, initialMedications
         currentUser: await base44.auth.me(),
         medicaments: prescriptionMedications(medications),
         attempt,
+        ...(mentions.length > 0 && { trajectory_mentions: mentions }),
         ...(canRecur && recurring.is_recurring && {
           ...Object.fromEntries(RECURRING_FIELDS.map((field) => [field, recurring[field]])), renewal_count: 0,
         }),
@@ -128,6 +131,7 @@ export default function QuickPrescription({ patient, onClose, initialMedications
       <MedicationEditor
         patient={patient} medications={medications} setMedications={setMedications} safetyData={safetyData} onChapterIV={setChapterIV}
       />
+      {medications.length > 0 && <TrajectoryMentions patientId={patient.id} value={mentions} onChange={setMentions} />}
       {canRecur && <RecurringPrescriptionForm value={recurring} onChange={setRecurring} />}
     </>
   );

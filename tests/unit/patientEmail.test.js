@@ -7,7 +7,7 @@ import { OBJECTIONS } from '../../src/lib/patientChoices.js';
 import * as app from '../../src/lib/patientEmailText.js';
 
 const patient = { id: 'p', telecom: [{ system: 'phone', value: '0470 00 00 10' }, { system: 'email', value: 'anne@example.be' }], gdpr_consent: { communication_consent: true } };
-const KINDS = ['document', 'renouvellement', 'rappel', 'rendezvous', 'rappel_rendezvous', 'paiement'];
+const KINDS = ['document', 'renouvellement', 'rappel', 'rendezvous', 'rappel_rendezvous', 'paiement', 'message'];
 
 test('le rappel du serveur et celui envoyé à la main sont le même e-mail', () => {
   const slot = '2026-12-25 09:00';
@@ -48,7 +48,7 @@ test('un nom de cabinet qui dit la spécialité ne sort pas', () => {
 });
 
 test('chaque e-mail existe dans les trois langues, sans mot français ailleurs', () => {
-  const details = { slot: '2027-03-01 14:05', isRemote: true, invoice: 'F-1', amount: '25,00 €', due: '31/03/2027' };
+  const details = { slot: '2027-03-01 14:05', isRemote: true, video: 'https://video.example.be/salle', page: 'https://app.example.be/messages-patient', invoice: 'F-1', amount: '25,00 €', due: '31/03/2027' };
   for (const kind of KINDS) {
     const [fr, nl, en] = ['fr', 'nl', 'en'].map((langue) => app.composeEmail({ patient: { ...patient, langue }, kind, details, phone: '081 00 00 10' }));
     assert.equal(new Set([fr, nl, en].map((mail) => mail.subject)).size, 3, kind);
@@ -57,6 +57,12 @@ test('chaque e-mail existe dans les trois langues, sans mot français ailleurs',
   }
   assert.match(app.composeEmail({ patient: { ...patient, langue: 'nl' }, kind: 'rappel_rendezvous', details }).text, /Datum: maandag 1 maart 2027 om 14:05/);
   assert.deepEqual(app.detailLines({ slot: '2026-12-25 09:00' }), ['Date : vendredi 25 décembre 2026 à 09:00']);
+});
+
+test('un lien vidéo qui dit la spécialité ne part pas dans un e-mail', () => {
+  for (const link of ['https://video.example.be/dr-x-psychiatre', 'https://oncologie.example.be/salle', 'https://video.example.be/Gyn%C3%A9cologie']) assert.equal(app.neutralLink(link), '', link);
+  for (const link of ['https://video.example.be/salle-1', 'https://meet.example.be/%E0%A4%A', '']) assert.equal(app.neutralLink(link), link);
+  assert.match(app.detailLines({ isRemote: true }).join(' '), /Le cabinet vous donnera le lien/);
 });
 
 test('les lignes de l’e-mail ne se collent pas, et un nom de cabinet n’est jamais du HTML', () => {

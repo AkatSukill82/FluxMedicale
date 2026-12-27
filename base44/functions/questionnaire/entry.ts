@@ -2,13 +2,14 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { serverError, sessionUser } from '../../shared/auth.ts';
 import { brusselsDate, brusselsMidnight } from '../../shared/brussels.ts';
 import { asId, readBody } from '../../shared/input.ts';
+import { birthDateOf, isSame, RE_DATE, refuseSlowly, responsibleName } from '../../shared/patientDoor.ts';
 import { canOpenPatient, canWritePatient, keeperOf, practiceStamp } from '../../shared/practice.ts';
 import { endOf, LANGUAGES, QUESTIONNAIRES, readAnswers, VALID_MS } from '../../shared/questionnaires.ts';
 
 /**
  * Questionnaire que le patient remplit sur une tablette du cabinet avant la visite.
  *
- * Avec la réservation en ligne, c'est le second point d'entrée ouvert sans connexion. Il opère en
+ * Avec la réservation en ligne et les messages, c'est un des trois points d'entrée ouverts sans connexion. Il opère en
  * `asServiceRole`, donc hors de toute règle d'accès : ce fichier est la seule garde.
  *
  * Sans connexion, avec le code du cabinet et la date de naissance :
@@ -28,18 +29,14 @@ import { endOf, LANGUAGES, QUESTIONNAIRES, readAnswers, VALID_MS } from '../../s
 const MAX_BODY = 40_000;
 const MAX_ATTEMPTS = 5;
 const MAX_PATIENTS = 300;
-/** Un refus met toujours ce temps : sa durée ne dit pas si le code existe. */
-const REFUSAL_MS = 800;
 
 const RE_CODE = /^\d{8}$/;
-const RE_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const RE_REF = /^[\w-]{16,64}$/;
 
 // deno-lint-ignore no-explicit-any
 type Row = Record<string, any>;
 
 const bad = (error: string, status = 400) => Response.json({ error }, { status });
-const birthDateOf = (patient?: Row): string => String(patient?.birthDate || '').slice(0, 10);
 
 /** Huit chiffres tirés au hasard, chacun avec la même chance. */
 function newCode(): string {
@@ -54,14 +51,6 @@ function newCode(): string {
 async function hashCode(code: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`questionnaire:${code}`));
   return Array.from(new Uint8Array(digest)).map((byte) => byte.toString(16).padStart(2, '0')).join('');
-}
-
-/** Comparaison à temps constant : ne renseigne pas sur la position d'un écart. */
-function isSame(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let difference = 0;
-  for (let i = 0; i < a.length; i += 1) difference |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return difference === 0;
 }
 
 /**
@@ -85,12 +74,6 @@ async function findByCode(db: Row, body: Row, isUsable: (questionnaire: Row) => 
     return isSame(birthDateOf(patient), body.birth_date) ? found : null;
   }
   return null;
-}
-
-/** Qui est responsable des réponses : le cabinet, ou le médecin qui garde seul ce dossier. */
-async function responsibleName(db: Row, home: string): Promise<string> {
-  const cabinet = await db.Cabinet.get(home).catch(() => null);
-  return cabinet?.nom || (await db.User.get(home).catch(() => null))?.full_name || '';
 }
 
 /** Réponse au patient, ou `null` pour un refus sans explication. */
@@ -127,11 +110,6 @@ async function answerPatient(db: Row, body: Row): Promise<Response | null> {
   return current && isRepeat(current) ? Response.json({ success: true }) : null;
 }
 
-async function refuseSlowly(startedAt: number): Promise<Response> {
-  await new Promise((done) => { setTimeout(done, Math.max(0, startedAt + REFUSAL_MS - Date.now())); });
-  return bad('Code ou date de naissance refusés', 403);
-}
-
 /** Dossier que cette personne suit encore, ou `null`. */
 async function followed(db: Row, user: Row, id: unknown): Promise<Row | null> {
   if (!asId(id)) return null;
@@ -145,7 +123,7 @@ export default async function (req: Request): Promise<Response> {
     const body = await readBody(req, MAX_BODY);
     const base44 = createClientFromRequest(req);
     const db = base44.asServiceRole.entities;
-    if (body.action === 'open' || body.action === 'submit') return await answerPatient(db, body) || await refuseSlowly(startedAt);
+    if (body.action === 'open' || body.action === 'submit') return await answerPatient(db, body) || await refuseSlowly(startedAt, 'Code ou date de naissance refusés');
 
     const user = await sessionUser(base44);
     if (!user) return bad('Non autorisé', 401);

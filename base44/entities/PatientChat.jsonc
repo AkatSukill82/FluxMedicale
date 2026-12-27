@@ -1,0 +1,246 @@
+{
+  "name": "PatientChat",
+  "type": "object",
+  "properties": {
+    "patient_id": {
+      "type": "string",
+      "description": "ID du patient"
+    },
+    "status": {
+      "type": "string",
+      "description": "Le patient peut lire et \u00e9crire, ou le m\u00e9decin a ferm\u00e9 la conversation",
+      "enum": [
+        "ouvert",
+        "ferme"
+      ]
+    },
+    "medecin_email": {
+      "type": "string",
+      "description": "Dernier m\u00e9decin qui a \u00e9crit ou ouvert la conversation : il est pr\u00e9venu des r\u00e9ponses"
+    },
+    "accord_le": {
+      "type": "string",
+      "description": "Moment o\u00f9 le m\u00e9decin a not\u00e9 l'accord du patient",
+      "format": "date-time"
+    },
+    "accord_par": {
+      "type": "string",
+      "description": "M\u00e9decin qui a not\u00e9 cet accord"
+    },
+    "language": {
+      "type": "string",
+      "description": "Langue choisie par le patient",
+      "enum": [
+        "fr",
+        "nl",
+        "en"
+      ]
+    },
+    "opened_at": {
+      "type": "string",
+      "description": "Premi\u00e8re ouverture par le patient",
+      "format": "date-time"
+    },
+    "last_at": {
+      "type": "string",
+      "description": "Dernier message",
+      "format": "date-time"
+    },
+    "last_from": {
+      "type": "string",
+      "description": "Qui a \u00e9crit le dernier message",
+      "enum": [
+        "medecin",
+        "patient"
+      ]
+    },
+    "unread": {
+      "type": "boolean",
+      "description": "Un message du patient n'a pas encore \u00e9t\u00e9 lu par un m\u00e9decin",
+      "default": false
+    },
+    "expires_at": {
+      "type": "string",
+      "description": "Fin de validit\u00e9 du lien",
+      "format": "date-time"
+    },
+    "attempts": {
+      "type": "number",
+      "description": "Dates de naissance fausses \u00e0 la suite. \u00c0 cinq, le lien est bloqu\u00e9.",
+      "default": 0
+    },
+    "errors": {
+      "type": "number",
+      "description": "Dates de naissance fausses depuis que le lien est donn\u00e9. \u00c0 vingt, il est bloqu\u00e9. Seul un nouveau lien remet \u00e0 z\u00e9ro.",
+      "default": 0
+    },
+    "link_hash": {
+      "type": "string",
+      "description": "Empreinte du lien donn\u00e9 au patient. Jamais lisible depuis l'application.",
+      "rls": {
+        "read": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        },
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
+    },
+    "cabinet_id": {
+      "type": "string",
+      "description": "Cabinet qui partage la fiche, ou identifiant du m\u00e9decin qui travaille seul. Vide : le patient refuse le partage.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
+    }
+  },
+  "required": [
+    "patient_id",
+    "status"
+  ],
+  "rls": {
+    "create": {
+      "$and": [
+        {
+          "user_condition": {
+            "data.acces_dossiers": "ouvert"
+          }
+        },
+        {
+          "$or": [
+            {
+              "$and": [
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "data.cabinet_membre": "oui"
+                  }
+                },
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                }
+              ]
+            },
+            {
+              "$and": [
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                }
+              ]
+            },
+            {
+              "$and": [
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "read": {
+      "$and": [
+        {
+          "user_condition": {
+            "data.acces_dossiers": "ouvert"
+          }
+        },
+        {
+          "$or": [
+            {
+              "$and": [
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "data.cabinet_membre": "oui"
+                  }
+                },
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                }
+              ]
+            },
+            {
+              "$and": [
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                }
+              ]
+            },
+            {
+              "$and": [
+                {
+                  "user_condition": {
+                    "data.cabinet_membre": "oui"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "role": "editor"
+                  }
+                },
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                }
+              ]
+            },
+            {
+              "$and": [
+                {
+                  "user_condition": {
+                    "role": "editor"
+                  }
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "systeme"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "systeme"
+      }
+    }
+  }
+}

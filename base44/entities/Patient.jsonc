@@ -458,6 +458,11 @@
           "default": false,
           "description": "IA sur photo, voix ou scan"
         },
+        "ai_listening_consent": {
+          "type": "boolean",
+          "default": false,
+          "description": "Enregistrement de toute la consultation, voix du patient comprise, pour une IA"
+        },
         "consent_dates": {
           "type": "object",
           "description": "Date du dernier choix, accord par accord",
@@ -479,6 +484,10 @@
               "format": "date-time"
             },
             "ai_media_consent": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "ai_listening_consent": {
               "type": "string",
               "format": "date-time"
             }

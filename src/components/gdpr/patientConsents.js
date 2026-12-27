@@ -16,7 +16,7 @@ export const CONSENTS = [
   {
     key: 'communication_consent',
     label: 'Contact par e-mail',
-    description: "Rendez-vous, rappels, paiements. Ces e-mails ne disent rien de la santé du patient. Sans accord, aucun e-mail ne part.",
+    description: "Rendez-vous, lien de la consultation vidéo, rappels, paiements, avis d'un nouveau message. Ces e-mails ne disent pas pourquoi le patient consulte. Sans accord, aucun e-mail ne part.",
   },
   {
     key: 'research_consent',
@@ -33,10 +33,15 @@ export const CONSENTS = [
     label: 'IA sur photo ou voix',
     description: "Faire transcrire une dictée ou résumer un scan par une IA. Le visage, la voix et le nom écrit sur un document ne peuvent pas être masqués.",
   },
+  {
+    key: 'ai_listening_consent',
+    label: 'Écoute de la consultation par une IA',
+    description: "Enregistrer toute la visite, voix du patient comprise, pour qu'une IA prépare le compte rendu. L'enregistrement part tel quel chez le fournisseur d'IA, puis reste dans le stockage privé de Base44. Redemandez à chaque visite, à toutes les personnes présentes.",
+  },
 ];
 
 /** Version du texte présenté au patient : à changer si CONSENTS change. */
-export const CONSENT_VERSION = '3.3';
+export const CONSENT_VERSION = '3.4';
 
 const isPast = (value) => Boolean(value) && new Date(value) < new Date();
 

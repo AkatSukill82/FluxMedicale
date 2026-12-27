@@ -72,6 +72,7 @@ export default {
   'patient.visit': 'Consultation',
   'patient.medications': 'Médicaments',
   'patient.receipts': 'Attestations',
+  'patient.messages': 'Messages',
   'patient.goals': 'Mesures et objectifs',
   'patient.newPatient': 'Nouveau patient',
   'dashboard.greeting.morning': 'Bonjour',

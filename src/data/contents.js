@@ -34,6 +34,7 @@ export const CONTENTS = [
       { id: 'assistant-dossier', text: 'Assistant du dossier : « Qu\'ai-je noté le 16 décembre ? ». Il cherche dans l\'app, sans IA, et ne conseille aucun traitement' },
       { id: 'documents', text: 'Documents reçus et rédigés : la liste, et le document à côté. Un fichier s\'ajoute en le glissant, se lie à une consultation et s\'archive' },
       { id: 'vaccins', text: "Vaccins de base : le calendrier officiel de la région du patient, à côté des dates encodées" },
+      { id: 'trajets', text: "Trajets de soins : ce qui est fait et ce qui manque dans l'année, et la mention à imprimer sur l'ordonnance" },
       { id: 'echelles', text: "Échelle de Katz pour demander le forfait INAMI, et classement GOLD (BPCO) que vous choisissez, gardés avec les mesures" },
       { id: 'mesures', text: 'Courbe de chaque mesure, deux mesures comparées, avant et après une date, bilan en PDF' },
       { id: 'choix', text: 'Choix du patient : réseaux de santé, e-mail et sa langue, partage dans le cabinet' },
@@ -49,6 +50,7 @@ export const CONTENTS = [
     items: [
       { id: 'ecran', text: 'Écrite dans la page du patient, à côté de son dossier : ordonnance, Chapitre IV, certificat et attestation au même endroit' },
       { id: 'suite', text: 'Motif repris du rendez-vous, jours de maladie en un clic, puis patient suivant et prochain rendez-vous' },
+      { id: 'ecoute', text: "Écoute de la consultation : une IA range ce qui a été dit dans les rubriques, et vous relisez. Éteinte par défaut, avec l'accord du patient" },
       { id: 'brouillon', text: "Brouillon gardé en cas de coupure ou d'interruption" },
       { id: 'mesures', text: 'Tension, poids… et les mesures ou les calculs que le médecin crée lui-même' },
       { id: 'domicile', text: 'Visite à domicile, sans connexion' },
@@ -86,6 +88,7 @@ export const CONTENTS = [
     id: 'agenda', title: 'Agenda',
     items: [
       { id: 'semaine', text: "Semaine ou jour. Un rendez-vous se crée en touchant l'heure et se déplace en le glissant" },
+      { id: 'video', text: "Consultation vidéo avec votre outil : le lien s'ouvre depuis l'agenda, et le patient le trouve dans ses messages. FluxMed n'a pas sa propre vidéo" },
       { id: 'en-ligne', text: "Rendez-vous pris en ligne par le patient, éteints par défaut : chaque médecin ouvre sa page et choisit ses heures. Affiche avec QR code" },
       { id: 'arrive', text: "« Patient arrivé » et salle d'attente" },
       { id: 'conges', text: 'Indisponibilités et congés' },
@@ -133,6 +136,7 @@ export const CONTENTS = [
       { id: 'partage', text: 'Dossiers partagés entre médecins, accès limité pour le secrétariat' },
       { id: 'accueil', text: 'Le secrétariat crée les patients et corrige leur identité, leurs coordonnées et leur mutuelle, sans rien voir de médical' },
       { id: 'messages', text: 'Messagerie interne avec pièces jointes' },
+      { id: 'patient', text: "Messages avec le patient : il lit et répond sur son téléphone, avec un lien secret et sa date de naissance. L'accueil ne les lit pas" },
       { id: 'ehealthbox', text: 'eHealthBox', service: 'ehealthBox' },
       { id: 'stock', text: 'Stock, péremptions et commandes' },
       { id: 'analyse', text: 'Analyse des patients : compter et retrouver selon le vaccin, l\'âge, la maladie, le médicament, le labo ou une mesure, puis rappeler' },

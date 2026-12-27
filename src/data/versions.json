@@ -1,5 +1,18 @@
 [
   {
+    "number": "0.27",
+    "date": "2026-12-27",
+    "title": "Messages avec les patients, vidéo, écoute et trajets de soins",
+    "items": [
+      { "id": "0.27-1", "kind": "nouveau", "text": "Messages avec les patients, éteints par défaut : vous écrivez depuis le dossier, le patient répond sur son téléphone avec un lien et sa date de naissance" },
+      { "id": "0.27-2", "kind": "nouveau", "text": "Écoute de la consultation, éteinte par défaut : une IA range ce qui a été dit dans les rubriques. Rien n'entre dans le dossier sans votre relecture, et le patient doit être d'accord" },
+      { "id": "0.27-3", "kind": "nouveau", "text": "Trajets de soins : ce qui est fait et ce qui manque dans l'année, avec les règles de l'INAMI, et la mention à imprimer sur l'ordonnance" },
+      { "id": "0.27-4", "kind": "nouveau", "text": "Consultation vidéo : mettez le lien de votre outil dans le rendez-vous. Il s'ouvre depuis l'agenda, et le patient le trouve dans ses messages le jour même" },
+      { "id": "0.27-5", "kind": "mieux", "text": "Un lien vidéo qui dit votre spécialité ne part jamais par e-mail" },
+      { "id": "0.27-6", "kind": "corrige", "text": "Les anciens écrans de messages aux patients et de salle vidéo n'envoyaient rien. Ils sont retirés, et vos anciens messages restent lisibles" }
+    ]
+  },
+  {
     "number": "0.26",
     "date": "2026-12-27",
     "title": "Visite préparée, rendez-vous en ligne et Chapitre IV officiel",

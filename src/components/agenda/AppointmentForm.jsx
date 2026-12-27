@@ -12,6 +12,8 @@ import { toast } from 'sonner';
 import { ask } from '@/components/ask';
 import { useI18n } from '../i18n/i18nContext';
 import { matchesPatient } from '../patients/patientMatch';
+import VideoLinkField, { lastVideoLink } from '../teleconsultation/VideoLinkField';
+import { videoLink } from '@/lib/videoLink';
 import {
   DUREE_PAR_DEFAUT, decrireConflits, dureeRdv, getPatientDisplayName, getRdvPatientName,
   heureEnMinutes, minutesEnHeure, trouverConflits
@@ -19,6 +21,7 @@ import {
 
 const DUREES = [10, 15, 20, 30, 45, 60, 90];
 const TYPES = ['Consultation', 'Contrôle', 'Vaccination', 'Bilan', 'Téléconsultation', 'Urgence'];
+const VIDEO = 'Téléconsultation';
 /** Au-delà, on affine la recherche plutôt que de faire défiler. */
 const MAX_PATIENTS = 30;
 
@@ -48,6 +51,7 @@ export default function AppointmentForm({
     motif: '',
     statut: 'Planifié',
     medecin_assigne: praticienParDefaut || (praticiens.length === 1 ? praticiens[0].email : ''),
+    lien_video: '',
   });
   const [isSaving, setIsSaving] = useState(false);
   const [openPatientSelector, setOpenPatientSelector] = useState(false);
@@ -64,6 +68,7 @@ export default function AppointmentForm({
         motif: appointment.motif || '',
         statut: appointment.statut || 'Planifié',
         medecin_assigne: appointment.medecin_assigne || '',
+        lien_video: appointment.lien_video || '',
       });
     } else if (selectedSlot) {
       setFormData(prev => {
@@ -103,6 +108,10 @@ export default function AppointmentForm({
       toast.error('Le rendez-vous doit se terminer avant minuit.');
       return;
     }
+    if (formData.type_consultation === VIDEO && formData.lien_video.trim() && !videoLink(formData.lien_video)) {
+      toast.error('Corrigez le lien de la vidéo, ou effacez-le.');
+      return;
+    }
     if (conflits && !await ask({
       title: 'Enregistrer ce rendez-vous quand même ?',
       text: `Il chevauche : ${conflits}.`,
@@ -110,7 +119,8 @@ export default function AppointmentForm({
     })) return;
 
     const { patient_id, type_consultation, motif } = formData;
-    const data = estExterne ? { patient_id, type_consultation, motif } : { ...formData, heure_fin: minutesEnHeure(finMinutes) };
+    const lien_video = type_consultation === VIDEO ? videoLink(formData.lien_video) : '';
+    const data = estExterne ? { patient_id, type_consultation, motif, lien_video } : { ...formData, lien_video, heure_fin: minutesEnHeure(finMinutes) };
     if (!data.patient_id) delete data.patient_id;
     if (!data.medecin_assigne || data.medecin_assigne === appointment?.medecin_assigne) delete data.medecin_assigne;
     // Un autre patient n'a pas reçu le rappel envoyé au premier.
@@ -211,7 +221,7 @@ export default function AppointmentForm({
         {TYPES.map((type) => (
           <button
             key={type} type="button" aria-pressed={formData.type_consultation === type}
-            onClick={() => setFormData({ ...formData, type_consultation: type })}
+            onClick={() => setFormData({ ...formData, type_consultation: type, ...(type === VIDEO && { lien_video: formData.lien_video || lastVideoLink(rendezVous, formData.medecin_assigne) }) })}
             className={cn(
               'min-h-8 rounded-full bg-secondary px-3.5 text-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:min-h-11',
               formData.type_consultation === type && 'bg-blush font-medium hover:bg-blush',
@@ -219,6 +229,8 @@ export default function AppointmentForm({
           >{type}</button>
         ))}
       </div>
+
+      {formData.type_consultation === VIDEO && <VideoLinkField id="rdv-video" value={formData.lien_video} onChange={(lien_video) => setFormData({ ...formData, lien_video })} />}
 
       <div>
         <Label htmlFor="rdv-motif">{t('agenda.reason')} (facultatif)</Label>

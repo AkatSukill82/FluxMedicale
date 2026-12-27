@@ -6,6 +6,7 @@ import { QUESTIONNAIRES } from '@/data/questionnaires';
 import { LANG } from '@/i18n/language';
 import { storedToken } from '@/lib/app-params';
 import { cn } from '@/lib/utils';
+import BirthDate, { isoDate, NO_DATE } from './BirthDate';
 import PatientPage, { Problem } from './PatientPage';
 import Questions from './Questions';
 import { callServer, newReference } from './send';
@@ -17,14 +18,9 @@ const START = TEXTS[LANG] ? LANG : 'fr';
 const THANKS_MS = 60_000;
 const BIG = 'h-16 w-full rounded-2xl text-xl';
 
-const isRealDate = (date) => {
-  const time = Date.parse(`${date}T00:00:00Z`);
-  return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === date && time < Date.now();
-};
-
 function CodeForm({ texts, onOpen, onSignedIn }) {
   const [code, setCode] = useState('');
-  const [date, setDate] = useState({ day: '', month: '', year: '' });
+  const [date, setDate] = useState(NO_DATE);
   const [problem, setProblem] = useState(null); // clé de TEXTS
   const [isBusy, setIsBusy] = useState(false);
   const codeField = useRef(null);
@@ -34,8 +30,8 @@ function CodeForm({ texts, onOpen, onSignedIn }) {
     event.preventDefault();
     if (isBusy) return;
     if (storedToken()) return onSignedIn();
-    const birthDate = `${date.year}-${date.month.padStart(2, '0')}-${date.day.padStart(2, '0')}`;
-    const missing = code.length < 8 ? 'codeMissing' : isRealDate(birthDate) ? null : 'dateMissing';
+    const birthDate = isoDate(date);
+    const missing = code.length < 8 ? 'codeMissing' : birthDate ? null : 'dateMissing';
     setProblem(missing);
     if (missing) return (missing === 'codeMissing' ? codeField : dayField).current.focus();
     setIsBusy(true);
@@ -49,7 +45,6 @@ function CodeForm({ texts, onOpen, onSignedIn }) {
     }
   };
 
-  const digits = (length) => ({ inputMode: 'numeric', autoComplete: 'off', maxLength: length, className: 'tabular h-16 rounded-2xl text-center text-2xl font-semibold' });
   return (
     <form onSubmit={submit} noValidate autoComplete="off" className="space-y-7">
       <div>
@@ -60,25 +55,12 @@ function CodeForm({ texts, onOpen, onSignedIn }) {
       <div>
         <label htmlFor="q-code" className="mb-2 block text-xl font-medium">{texts.code}</label>
         <Input
-          ref={codeField} id="q-code" {...digits(9)} value={code.replace(/^(\d{4})(\d)/, '$1 $2')}
+          ref={codeField} id="q-code" inputMode="numeric" autoComplete="off" maxLength={9} value={code.replace(/^(\d{4})(\d)/, '$1 $2')}
           onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 8))}
           className="tabular h-16 rounded-2xl text-center text-3xl font-semibold tracking-[0.2em]"
         />
       </div>
-      <fieldset>
-        <legend className="mb-2 text-xl font-medium">{texts.birthDate}</legend>
-        <div className="grid grid-cols-[1fr_1fr_1.5fr] gap-3">
-          {[['day', 2], ['month', 2], ['year', 4]].map(([part, length]) => (
-            <label key={part} className="text-lg text-muted-foreground">
-              {texts[part]}
-              <Input
-                ref={part === 'day' ? dayField : undefined} {...digits(length)} value={date[part]}
-                onChange={(event) => setDate((current) => ({ ...current, [part]: event.target.value.replace(/\D/g, '').slice(0, length) }))}
-              />
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <BirthDate ref={dayField} texts={texts} value={date} onChange={setDate} />
       <Button type="submit" className={BIG} disabled={isBusy} aria-busy={isBusy}>{isBusy && <Loader2 className="animate-spin" />} {texts.start}</Button>
     </form>
   );

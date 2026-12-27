@@ -13,6 +13,7 @@ const STOCKAGE = [
   ['fluxmed_compte', 'Effacer les données de la personne précédente si une autre se connecte', 'Jusqu\'à la déconnexion', 'Application'],
   ['Copie des dossiers pour les visites', 'Lire les dossiers sans réseau, si le médecin prépare une visite', 'Jusqu\'à la déconnexion. Une consultation pas encore envoyée reste jusqu\'à la connexion suivante', 'Application, par un médecin connecté'],
   ['Coordonnées du médecin', 'Préremplir les documents', 'Jusqu\'à la déconnexion', 'Application, par un médecin connecté'],
+  ['fluxmed.messages', 'Retrouver vos messages', 'Jusqu\'à la fermeture de l\'onglet. Si vous touchez « Garder sur ce téléphone » : jusqu\'à « Ne plus garder »', 'Page de messages du patient'],
   ['Langue, menu replié et réglages d\'affichage', 'Retenir vos préférences', 'Jusqu\'à l\'effacement par le navigateur', 'Application'],
 ];
 
@@ -46,6 +47,14 @@ export default function Confidentialite() {
             votre adresse IP et des informations sur votre navigateur. FluxMed garde une empreinte de cette adresse, pour
             limiter les abus, et l&apos;efface à la première réservation faite plus d&apos;un jour après.
           </p>
+          <p className="mt-4">
+            La page de messages est aussi à part. Elle s&apos;ouvre avec le lien donné par votre médecin et votre date de
+            naissance. Vos messages vont dans votre dossier médical, pour vous soigner. Votre cabinet en est responsable :
+            demandez-lui une copie, une correction, ou d&apos;arrêter. Ses médecins et son administrateur peuvent les lire,
+            pas l&apos;accueil. Ils restent de 30 à 50 ans après votre dernier contact : en principe, ils ne s&apos;effacent
+            pas avant. Base44 les héberge. Une consultation vidéo s&apos;ouvre sur un autre site, choisi par votre médecin,
+            qui a ses propres règles.
+          </p>
           {EDITEUR.email && (
             <p className="mt-4">
               Si vous nous écrivez, nous gardons votre message le temps de vous répondre. N&apos;y mettez aucun nom de
@@ -59,8 +68,8 @@ export default function Confidentialite() {
             Il n&apos;y a ni publicité, ni réseau social, et nous ne suivons personne. Base44, qui héberge le site, peut
             déposer deux cookies qui notent d&apos;où vient le visiteur (base44_referrer_id et base44_referrer_origin) :
             FluxMed ne les lit pas et les efface dès l&apos;ouverture. Un visiteur du site ne laisse que la deuxième
-            ligne du tableau. Les autres servent aux médecins connectés, pour le travail qu&apos;ils demandent à
-            l&apos;application. C&apos;est pourquoi aucun bandeau ne vous demande d&apos;accord. Votre adresse e-mail et votre mot de passe partent chez Base44, qui héberge FluxMed et garde les comptes. Si vous choisissez « Continuer avec Google », Google apprend que vous vous connectez à FluxMed.
+            ligne du tableau. « fluxmed.messages » sert au patient qui ouvre sa page de messages. Les autres servent aux médecins
+            connectés, pour le travail qu&apos;ils demandent à l&apos;application. C&apos;est pourquoi aucun bandeau ne vous demande d&apos;accord. Votre adresse e-mail et votre mot de passe partent chez Base44, qui héberge FluxMed et garde les comptes. Si vous choisissez « Continuer avec Google », Google apprend que vous vous connectez à FluxMed.
           </p>
           <div className="mt-6 overflow-x-auto rounded-3xl bg-sidebar p-5 sm:p-7" tabIndex={0} role="region" aria-label="Éléments gardés dans le navigateur">
             <table className="w-full min-w-[42rem] text-left text-base">

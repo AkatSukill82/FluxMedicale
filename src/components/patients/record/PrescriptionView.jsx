@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils';
 import { getDrugName } from '../../prescriptions/drugSafety';
 import PrescriptionPDFGenerator from '../../prescriptions/PrescriptionPDFGenerator';
 import { NOT_SENT_MESSAGE } from '../../prescriptions/prescriptionService';
+import { mentionTexts } from '../../trajectories/trajectories';
 import { momentsOf } from './readNote';
 
 const DAY = [['matin', 'Matin', Sunrise], ['midi', 'Midi', Sun], ['soir', 'Soir', Sunset], ['coucher', 'Coucher', Moon]];
@@ -47,6 +48,7 @@ export default function PrescriptionView({ prescription, patient }) {
         {(prescription.medicaments || []).map((drug, index) => <Drug key={`${getDrugName(drug)}-${index}`} drug={drug} />)}
       </ul>
       <div className="space-y-3 rounded-xl bg-card p-4">
+        {mentionTexts(prescription.trajectory_mentions).map((text) => <p key={text} className="font-semibold">{text}</p>)}
         <PrescriptionPDFGenerator prescription={prescription} patient={patient} />
         <p className="text-sm text-muted-foreground">{prescription.recip_e_rid ? `RID Recip-e : ${prescription.recip_e_rid}` : NOT_SENT_MESSAGE}</p>
       </div>

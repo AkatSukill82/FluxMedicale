@@ -10,7 +10,6 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
-  AlertTriangle,
   Video,
   Mail,
   Loader2
@@ -20,7 +19,9 @@ import { ask } from '@/components/ask';
 import { format, addMinutes, addHours, isValid } from 'date-fns';
 import { atTime, dateLocale } from '@/i18n/dateLocale';
 import { emailPatient, emailRefusal } from '@/lib/patientEmail';
-import { slotOf } from '@/lib/patientEmailText';
+import { neutralLink, slotOf } from '@/lib/patientEmailText';
+import { videoLink } from '@/lib/videoLink';
+import VideoLinkField, { lastVideoLink } from './VideoLinkField';
 import { useCabinetFeatures } from '@/lib/cabinetFeatures';
 import { handleError } from '../utils/ErrorHandler';
 import { decrireConflits, getPatientDisplayName, trouverConflits } from '../agenda/agendaUtils';
@@ -44,6 +45,8 @@ export default function TeleconsultationScheduler({ isOpen, onClose, preSelected
     motif: '',
     send_email: true
   });
+  const doctor = queryClient.getQueryData(['currentUser'])?.email;
+  const [video, setVideo] = useState(() => lastVideoLink(queryClient.getQueryData(['agendaData', 'online'])?.rendezVous || [], doctor));
   const [createdSession, setCreatedSession] = useState(null);
 
   const { data: patients = [] } = useQuery({
@@ -55,11 +58,6 @@ export default function TeleconsultationScheduler({ isOpen, onClose, preSelected
     mutationFn: async (data) => {
       const currentUser = await base44.auth.me();
       
-      // Identifiants de salle et jetons d'accès : aléa cryptographique.
-      const roomId = `tc-${crypto.randomUUID()}`;
-      const patientToken = `pt-${crypto.randomUUID()}`;
-      const medecinToken = `md-${crypto.randomUUID()}`;
-
       const scheduledStart = new Date(`${data.date}T${data.time}`);
       const scheduledEnd = addMinutes(scheduledStart, data.duration);
 
@@ -72,47 +70,30 @@ export default function TeleconsultationScheduler({ isOpen, onClose, preSelected
         type_consultation: 'Téléconsultation',
         motif: data.motif || 'Téléconsultation',
         statut: 'Planifié',
+        lien_video: videoLink(video),
         medecin_assigne: currentUser.email
       });
 
-      let session;
-      try {
-        session = await base44.entities.TeleconsultationSession.create({
-          patient_id: data.patient_id,
-          medecin_email: currentUser.email,
-          rendez_vous_id: rendezVous.id,
-          status: 'SCHEDULED',
-          scheduled_start: scheduledStart.toISOString(),
-          scheduled_end: scheduledEnd.toISOString(),
-          video_room_id: roomId,
-          patient_join_token: patientToken,
-          medecin_join_token: medecinToken
-        });
-      } catch (error) {
-        // Pas de rendez-vous orphelin, ni de doublon au nouvel essai.
-        await base44.entities.RendezVous.delete(rendezVous.id).catch(() => {});
-        throw error;
-      }
-
       // Confirmer au patient. Un échec d'envoi n'annule pas la planification.
+      // Une adresse qui dit la spécialité (« dr-x-psychiatre ») ne va pas dans un e-mail, que d'autres peuvent lire.
+      const mailedLink = neutralLink(videoLink(video));
       let emailStatut = 'non_demande';
       const patient = patients.find(p => p.id === data.patient_id);
       if (data.send_email && !emailRefusal(patient)) {
         emailStatut = await emailPatient({
           patient,
           kind: 'rendezvous',
-          details: { slot: slotOf(rendezVous), isRemote: true },
+          details: { slot: slotOf(rendezVous), isRemote: true, video: mailedLink },
           cabinet: config?.cabinet_name,
           phone: config?.contact?.phone || currentUser.telephone_cabinet
         }).then(() => 'envoye', () => 'echec');
       }
 
       tellGoogle(rendezVous.id);
-      return { session, emailStatut };
+      return { session: { scheduled_start: scheduledStart, lien_video: videoLink(video), isMailed: emailStatut === 'envoye' && !!mailedLink, emailStatut }, emailStatut };
     },
     onSuccess: ({ session, emailStatut }) => {
       queryClient.invalidateQueries({ queryKey: ['agendaData'] });
-      queryClient.invalidateQueries({ queryKey: ['teleconsultations'] });
       setCreatedSession(session);
       toast.success(emailStatut === 'envoye'
         ? 'Téléconsultation planifiée, confirmation envoyée au patient'
@@ -139,6 +120,10 @@ export default function TeleconsultationScheduler({ isOpen, onClose, preSelected
     }
     if (format(addMinutes(debut, formData.duration), 'yyyy-MM-dd') !== formData.date) {
       toast.error('La téléconsultation doit se terminer avant minuit.');
+      return;
+    }
+    if (video.trim() && !videoLink(video)) {
+      toast.error('Corrigez le lien de la vidéo, ou effacez-le.');
       return;
     }
     const agenda = queryClient.getQueryData(['agendaData', 'online']);
@@ -244,6 +229,8 @@ export default function TeleconsultationScheduler({ isOpen, onClose, preSelected
               />
             </div>
 
+            <VideoLinkField id="teleconsult-video" value={video} onChange={setVideo} />
+
             {/* Options d'envoi */}
             <Card className="bg-slate-50">
               <CardContent className="p-4 space-y-3">
@@ -256,13 +243,9 @@ export default function TeleconsultationScheduler({ isOpen, onClose, preSelected
                     onCheckedChange={(checked) => setFormData({ ...formData, send_email: checked === true })}
                   />
                   <Mail className="h-5 w-5 shrink-0 text-slate-500" />
-                  Envoyer la date et l'heure par e-mail
+                  Envoyer la date, l'heure et le lien par e-mail
                 </Label>
                 {refusal && <p className="text-sm text-amber-800">{refusal}</p>}
-                <p className="text-sm text-muted-foreground">
-                  La salle vidéo intégrée n'est pas encore disponible : communiquez vous-même au patient
-                  le moyen de connexion choisi.
-                </p>
               </CardContent>
             </Card>
 
@@ -287,7 +270,7 @@ export default function TeleconsultationScheduler({ isOpen, onClose, preSelected
               </div>
               <h3 className="font-semibold text-lg">Téléconsultation planifiée</h3>
               <p className="text-muted-foreground">
-                {format(new Date(createdSession.scheduled_start), atTime('EEEE dd MMMM yyyy'), { locale: dateLocale })}
+                {format(createdSession.scheduled_start, atTime('EEEE dd MMMM yyyy'), { locale: dateLocale })}
               </p>
             </div>
 
@@ -297,20 +280,11 @@ export default function TeleconsultationScheduler({ isOpen, onClose, preSelected
                   <span className="text-sm text-muted-foreground">Patient:</span>
                   <span className="font-medium">{patientName}</span>
                 </div>
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-sm text-muted-foreground">Salle:</span>
-                  <code className="text-xs bg-slate-100 px-2 py-1 rounded">{createdSession.video_room_id}</code>
-                </div>
+                <p className="text-sm">{!createdSession.lien_video
+                  ? "Aucun lien vidéo n'est noté : donnez-le vous-même au patient."
+                  : createdSession.isMailed ? "Le lien vidéo est dans l'e-mail du patient. Vous l'ouvrez depuis l'agenda." : "Le patient n'a pas reçu le lien par e-mail : donnez-le-lui. Vous ouvrez la vidéo depuis l'agenda."}</p>
               </CardContent>
             </Card>
-
-            <div className="flex items-start gap-2 p-3 bg-orange-50 rounded text-sm text-orange-900">
-              <AlertTriangle className="w-4 h-4 mt-0.5 flex-shrink-0" />
-              <p>
-                La salle vidéo intégrée n'est pas encore disponible : aucun lien de connexion n'a été
-                transmis. Communiquez au patient le moyen de connexion choisi.
-              </p>
-            </div>
 
             <Button className="w-full" onClick={onClose}>
               Fermer
