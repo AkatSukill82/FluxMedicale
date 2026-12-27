@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { forbidden, isDoctor, serverError, sessionUser } from '../../shared/auth.ts';
 import { asId, readBody } from '../../shared/input.ts';
+import { isNurse } from '../../shared/staff.ts';
 
 /**
  * Contenu d'un fichier du dossier, pour le joindre à un export ou le lire ligne par ligne dans le navigateur.
@@ -51,7 +52,7 @@ export default async function (req: Request): Promise<Response> {
     const base44 = createClientFromRequest(req);
     const user = await sessionUser(base44);
     if (!user) return bad('Non autorisé', 401);
-    if (!isDoctor(user)) return forbidden();
+    if (!isDoctor(user) && !isNurse(user)) return forbidden();
 
     const { entity, id, index = 0 } = await readBody(req, 2000);
     const addressOf = Object.hasOwn(ADDRESS, entity) ? ADDRESS[entity] : null;

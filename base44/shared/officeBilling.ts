@@ -11,21 +11,24 @@
  */
 import { isDoctor } from './auth.ts';
 import { isMember } from './practice.ts';
+import { isOffice, mayBill } from './staff.ts';
 
 // deno-lint-ignore no-explicit-any
 type Db = any;
 // deno-lint-ignore no-explicit-any
 type Row = Record<string, any>;
 
-/** Rôle du secrétariat : ni médecin ni administrateur, et dans un cabinet. */
-export const isSecretary = (user: Row | null): boolean => !!user && !isDoctor(user) && isMember(user);
+/** Le secrétariat d'un cabinet, secrétaire médicale ou non. */
+export const isSecretary = (user: Row | null): boolean => isMember(user) && isOffice(user);
+/** Celle qui peut recevoir l'autorisation d'un médecin. */
+export const isBiller = (user: Row | null): boolean => isMember(user) && mayBill(user);
 
 const worksWith = (doctor: Row | null, secretary: Row): boolean =>
   !!doctor && isDoctor(doctor) && isMember(doctor) && doctor.cabinet_id === secretary.cabinet_id;
 
 /** Médecins qui autorisent cette personne, relus à chaque demande : un départ ou un retrait compte aussitôt. */
 export async function doctorsFor(db: Db, secretary: Row): Promise<Row[]> {
-  if (!isSecretary(secretary)) return [];
+  if (!isBiller(secretary)) return [];
   const mandates: Row[] = await db.BillingMandate.filter({ secretaire_id: secretary.id, cabinet_id: secretary.cabinet_id, statut: 'active' }, 'debut', 200);
   if (!mandates.length) return [];
   const people: Row[] = await db.User.filter({ id: { $in: [...new Set(mandates.map((m) => m.medecin_id))] } }, 'full_name', 200);

@@ -219,7 +219,8 @@ export default function Lettres() {
   const wanted = Object.fromEntries(['lettre', 'copie', 'document', 'patient', 'modele', 'consultation'].map((name) => [name, params.get(name)]).filter(([, value]) => value));
   const address = JSON.stringify(wanted);
   const rights = {
-    medical: hasPermission(PERMISSIONS.VIEW_MEDICAL_DATA), billing: hasPermission(PERMISSIONS.VIEW_INVOICES), exports: hasPermission(PERMISSIONS.EXPORT_DATA),
+    // Une infirmière lit le dossier, mais ne signe ni certificat ni rapport.
+    medical: hasPermission(PERMISSIONS.EDIT_MEDICAL_DATA), billing: hasPermission(PERMISSIONS.VIEW_INVOICES), exports: hasPermission(PERMISSIONS.EXPORT_DATA),
     records: hasPermission(PERMISSIONS.EDIT_MEDICAL_DATA), shares: isMember(user),
   };
   if (address === '{}') return <LettersHome user={user} rights={rights} open={(next) => setParams(next)} />;

@@ -1,30 +1,38 @@
 import React from 'react';
 import { Shield, AlertTriangle } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
+import { mayBill, postOf } from '@/lib/staff';
 
 // Définition des rôles
 export const ROLES = {
   ADMIN: 'admin',      // Médecin chef / Administrateur — accès complet
   EDITOR: 'editor',    // Médecin / Collaborateur — accès clinique + édition
-  VIEWER: 'user'       // Secrétariat : identité, coordonnées, mutuelle et rendez-vous, rien de médical
+  VIEWER: 'user'       // Secrétariat ou soins infirmiers : son métier dit ce qu'il voit (lib/staff.js)
 };
 
+/** Par métier (postOf). */
 export const ROLE_LABELS = {
-  [ROLES.ADMIN]: 'Administrateur',
-  [ROLES.EDITOR]: 'Médecin',
-  [ROLES.VIEWER]: 'Secrétariat'
+  admin: 'Administrateur',
+  editor: 'Médecin',
+  infirmier: 'Infirmier(ère)',
+  secretaire_medicale: 'Secrétaire médical(e)',
+  secretaire: 'Secrétaire',
 };
 
 export const ROLE_DESCRIPTIONS = {
-  [ROLES.ADMIN]: 'Accès complet : gestion utilisateurs, configuration, données cliniques et facturation',
-  [ROLES.EDITOR]: 'Accès clinique : consultation, prescription, facturation, sans gestion utilisateurs/système',
-  [ROLES.VIEWER]: 'Agenda, messagerie interne et stock. Crée les patients et tient à jour leur identité, leurs coordonnées et leur mutuelle, pas le dossier médical. Prépare une consultation, que le médecin termine. Facture au nom d\'un médecin qui l\'autorise'
+  admin: 'Accès complet : gestion utilisateurs, configuration, données cliniques et facturation',
+  editor: 'Accès clinique : consultation, prescription, facturation, sans gestion utilisateurs/système',
+  infirmier: 'Lit le dossier médical partagé. Note ses soins, ses mesures et ses vaccins, et suit ce que le médecin demande. Ne prescrit pas, ne signe pas de certificat et ne facture pas',
+  secretaire_medicale: 'Tout ce que fait le secrétariat. Écrit aussi le texte complet d\'une consultation, que le médecin termine. Facture et envoie au nom des médecins qui l\'autorisent',
+  secretaire: 'Agenda, messagerie et stock. Crée les patients et tient à jour leur identité et leur mutuelle, pas le dossier médical. Prépare la consultation pour le médecin : le motif et ce que dit le patient. Ne facture pas',
 };
 
 export const ROLE_COLORS = {
-  [ROLES.ADMIN]: { bg: 'bg-red-100', text: 'text-red-800', border: 'border-red-200' },
-  [ROLES.EDITOR]: { bg: 'bg-blue-100', text: 'text-blue-800', border: 'border-blue-200' },
-  [ROLES.VIEWER]: { bg: 'bg-green-100', text: 'text-green-800', border: 'border-green-200' }
+  admin: { bg: 'bg-red-100', text: 'text-red-800', border: 'border-red-200' },
+  editor: { bg: 'bg-blue-100', text: 'text-blue-800', border: 'border-blue-200' },
+  infirmier: { bg: 'bg-sky-100', text: 'text-sky-800', border: 'border-sky-200' },
+  secretaire_medicale: { bg: 'bg-green-100', text: 'text-green-800', border: 'border-green-200' },
+  secretaire: { bg: 'bg-yellow-100', text: 'text-yellow-800', border: 'border-yellow-200' },
 };
 
 // Permissions granulaires
@@ -50,6 +58,7 @@ export const PERMISSIONS = {
   // Données cliniques
   VIEW_MEDICAL_DATA: 'view_medical_data',
   EDIT_MEDICAL_DATA: 'edit_medical_data',
+  RECORD_MEASURES: 'record_measures', // mesures, dépistages et tâches de suivi
   CREATE_CONSULTATIONS: 'create_consultations',
   EDIT_CONSULTATIONS: 'edit_consultations',
   VIEW_PRESCRIPTIONS: 'view_prescriptions',
@@ -66,7 +75,19 @@ export const PERMISSIONS = {
   SEND_INVOICES: 'send_invoices'
 };
 
-// Matrice de permissions par rôle
+/** Agenda et partie administrative : le serveur l'écrit (fonction « secretariat ») et refuse le reste. */
+const FRONT_DESK = [
+  PERMISSIONS.VIEW_PATIENTS,
+  PERMISSIONS.CREATE_PATIENTS,
+  PERMISSIONS.EDIT_PATIENTS,
+  PERMISSIONS.VIEW_CALENDAR,
+  PERMISSIONS.CREATE_APPOINTMENTS,
+  PERMISSIONS.EDIT_APPOINTMENTS,
+  PERMISSIONS.CANCEL_APPOINTMENTS,
+  PERMISSIONS.VIEW_MESSAGES,
+];
+
+// Permissions par métier
 const ROLE_PERMISSIONS = {
   [ROLES.ADMIN]: Object.values(PERMISSIONS), // Tout
 
@@ -83,6 +104,7 @@ const ROLE_PERMISSIONS = {
     // Clinique
     PERMISSIONS.VIEW_MEDICAL_DATA,
     PERMISSIONS.EDIT_MEDICAL_DATA,
+    PERMISSIONS.RECORD_MEASURES,
     PERMISSIONS.CREATE_CONSULTATIONS,
     PERMISSIONS.EDIT_CONSULTATIONS,
     PERMISSIONS.VIEW_PRESCRIPTIONS,
@@ -97,18 +119,9 @@ const ROLE_PERMISSIONS = {
     PERMISSIONS.EXPORT_DATA,
   ],
 
-  [ROLES.VIEWER]: [
-    // Partie administrative seulement : le serveur l'écrit (fonction « secretariat ») et refuse le reste
-    PERMISSIONS.VIEW_PATIENTS,
-    PERMISSIONS.CREATE_PATIENTS,
-    PERMISSIONS.EDIT_PATIENTS,
-    // Agenda lecture + gestion
-    PERMISSIONS.VIEW_CALENDAR,
-    PERMISSIONS.CREATE_APPOINTMENTS,
-    PERMISSIONS.EDIT_APPOINTMENTS,
-    PERMISSIONS.CANCEL_APPOINTMENTS,
-    PERMISSIONS.VIEW_MESSAGES,
-  ]
+  infirmier: [...FRONT_DESK, PERMISSIONS.VIEW_MEDICAL_DATA, PERMISSIONS.RECORD_MEASURES, PERMISSIONS.VIEW_PRESCRIPTIONS],
+  secretaire_medicale: FRONT_DESK,
+  secretaire: FRONT_DESK,
 };
 
 /** Avec l'autorisation d'un médecin (Paramètres › Cabinet). Le serveur la revérifie à chaque demande : ceci n'ouvre que les menus. */
@@ -116,7 +129,8 @@ const BILLING_FOR_DOCTOR = [PERMISSIONS.VIEW_INVOICES, PERMISSIONS.CREATE_INVOIC
 
 // Hook principal
 export const usePermissions = (user) => {
-  const perms = [...(ROLE_PERMISSIONS[user?.role] || []), ...(user?.role === ROLES.VIEWER && user.facture_pour?.length ? BILLING_FOR_DOCTOR : [])];
+  const post = user && postOf(user);
+  const perms = [...(ROLE_PERMISSIONS[post] || []), ...(mayBill(user) && user.facture_pour?.length ? BILLING_FOR_DOCTOR : [])];
   const hasPermission = (permission) => perms.includes(permission);
 
   const hasAnyPermission = (permissions) => {
@@ -151,7 +165,7 @@ export const usePermissions = (user) => {
     isMedecin,
     isSecretaire,
     userRole: user?.role,
-    roleLabel: ROLE_LABELS[user?.role] || 'Inconnu',
+    roleLabel: ROLE_LABELS[post] || 'Inconnu',
     permissions: perms
   };
 };
@@ -192,7 +206,6 @@ export default function RBACGuard({
   if (!hasAccess()) {
     if (fallback) return fallback;
 
-    const colors = ROLE_COLORS[user.role] || ROLE_COLORS[ROLES.VIEWER];
     return (
       <div className="flex items-center justify-center h-64">
         <Card className="p-5 border-red-200 bg-red-50">
@@ -203,7 +216,7 @@ export default function RBACGuard({
               Vous n'avez pas les permissions nécessaires pour accéder à cette section.
             </p>
             <div className="text-sm text-red-600 bg-red-100 p-3 rounded">
-              <p><strong>Votre rôle :</strong> {ROLE_LABELS[user.role] || user.role}</p>
+              <p><strong>Votre rôle :</strong> {ROLE_LABELS[postOf(user)]}</p>
               {permission && <p><strong>Permission requise :</strong> {permission}</p>}
               {minRole && <p><strong>Rôle minimum requis :</strong> {ROLE_LABELS[minRole]}</p>}
             </div>

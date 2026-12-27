@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
-  Activity, BarChart3, BookOpen, Bot, Calendar, Cloud, CreditCard, Ellipsis, HeartPulse, Home, LayoutDashboard, LogOut, Mail,
+  Activity, Bandage, BarChart3, BookOpen, Bot, Calendar, Cloud, CreditCard, Ellipsis, HeartPulse, Home, LayoutDashboard, LogOut, Mail,
   MessageSquare, MessageSquarePlus, Package, Phone, Settings, Shield, UserCog, Users, WifiOff,
 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
@@ -13,6 +13,7 @@ import { glide } from '@/lib/motion';
 import { usePanelRequest } from '@/lib/panels';
 import { openRecordAssistant } from './agent/recordAssistant';
 import { cn } from '@/lib/utils';
+import { isDoctorAccount, isNurse, postOf } from '@/lib/staff';
 import { APP_VERSION, isVersionSeen } from '@/lib/version';
 import { createPageUrl } from '@/utils';
 import { canOpenPage } from '@/lib/routePermissions';
@@ -42,6 +43,7 @@ const MAIN_ITEMS = [
   { label: 'nav.home', path: 'Dashboard', icon: LayoutDashboard },
   { label: 'nav.patients', path: 'Patients', icon: Users },
   { label: 'nav.agenda', path: 'Agenda', icon: Calendar },
+  { label: 'nav.care', path: 'Soins', icon: Bandage },
   { label: 'nav.billing', path: 'Facturation', icon: CreditCard },
   { label: 'nav.letters', path: 'Lettres', icon: Mail },
   { label: 'nav.messaging', path: 'Inbox', icon: MessageSquare },
@@ -232,7 +234,7 @@ function PageTiles({ items }) {
 /** Compte, taille des lettres, langue, visite à domicile et déconnexion. */
 function AccountPanel({ user, onHomeVisit, onLogout }) {
   const { t, locale, setLocale } = useI18n();
-  const role = { admin: 'common.admin', editor: 'common.editor' }[user?.role] || 'common.reader';
+  const role = { admin: 'common.admin', editor: 'common.editor', infirmier: 'common.nurse', secretaire: 'common.secretary' }[postOf(user)] || 'common.medicalSecretary';
 
   return (
     <div className="space-y-4">
@@ -333,7 +335,7 @@ export default function AppShell({ children }) {
   const { features } = useCabinetFeatures();
   const [showLogout, setShowLogout] = useState(false);
   // La question des statistiques n'a de sens que si le cabinet les a activées.
-  const askLogout = () => (features.epi_collection_enabled && user?.role !== 'user' ? setShowLogout(true) : logout());
+  const askLogout = () => (features.epi_collection_enabled && isDoctorAccount(user) ? setShowLogout(true) : logout());
   const [showOfflinePanel, setShowOfflinePanel] = useState(false);
   const [showAssistant, setShowAssistant] = useState(false);
   const [showFeedback, setShowFeedback] = useState(false);
@@ -367,7 +369,8 @@ export default function AppShell({ children }) {
   const openOffline = () => setShowOfflinePanel(true);
   const account = <AccountPanel user={user} onHomeVisit={openOffline} onLogout={askLogout} />;
   // Un menu qui mène à « accès refusé » ne sert à rien.
-  const canOpen = ({ path }) => !!user && canOpenPage(path, hasPermission);
+  // Le médecin retrouve les soins dans chaque dossier : la liste du jour est l'outil de l'infirmière.
+  const canOpen = ({ path }) => !!user && canOpenPage(path, hasPermission) && (path !== 'Soins' || isNurse(user));
   const mainItems = MAIN_ITEMS.filter(canOpen);
   const moreItems = MORE_ITEMS.filter(canOpen);
 
@@ -431,7 +434,7 @@ export default function AppShell({ children }) {
 
       {user && <CommandPalette />}
       {user && <PracticeCatchUp />}
-      {isOnline && user && hasPermission(PERMISSIONS.VIEW_MEDICAL_DATA) && <OnDemand panel={BarometerReminder} isOpen user={user} />}
+      {isOnline && user && hasPermission(PERMISSIONS.EDIT_MEDICAL_DATA) && <OnDemand panel={BarometerReminder} isOpen user={user} />}
       {user && <OnDemand panel={FeedbackDialog} isOpen={showFeedback} user={user} open={showFeedback} onOpenChange={setShowFeedback} />}
       {canSearch && hasPermission(PERMISSIONS.CREATE_PATIENTS) && <CardWatcher />}
       <OnDemand panel={MedicalAssistant} isOpen={showAssistant && features.ai_text_enabled} onClose={() => setShowAssistant(false)} />

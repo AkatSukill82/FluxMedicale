@@ -7,7 +7,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem } from "@/components/ui/command";
 import { ChevronsUpDown, Loader2 } from "lucide-react";
 import { format } from 'date-fns';
-import { cn } from "@/lib/utils";
+import { isNurse } from '@/lib/staff';
+import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { ask } from '@/components/ask';
 import { useI18n } from '../i18n/i18nContext';
@@ -20,7 +21,8 @@ import {
 } from './agendaUtils';
 
 const DUREES = [10, 15, 20, 30, 45, 60, 90];
-const TYPES = ['Consultation', 'Contrôle', 'Vaccination', 'Bilan', 'Téléconsultation', 'Urgence'];
+const CARE = 'Soin infirmier';
+const TYPES = ['Consultation', 'Contrôle', 'Vaccination', 'Bilan', CARE, 'Téléconsultation', 'Urgence'];
 const VIDEO = 'Téléconsultation';
 /** Au-delà, on affine la recherche plutôt que de faire défiler. */
 const MAX_PATIENTS = 30;
@@ -42,12 +44,13 @@ export default function AppointmentForm({
   praticiens = [], praticienParDefaut = '', rendezVous = [], slots = []
 }) {
   const { t } = useI18n();
+  const estSoignant = (email) => praticiens.some((p) => p.email === email && isNurse(p));
   const [formData, setFormData] = useState({
     patient_id: '',
     date: '',
     heure_debut: '',
     duree_estimee: DUREE_PAR_DEFAUT,
-    type_consultation: 'Consultation',
+    type_consultation: estSoignant(praticienParDefaut) ? CARE : 'Consultation',
     motif: '',
     statut: 'Planifié',
     medecin_assigne: praticienParDefaut || (praticiens.length === 1 ? praticiens[0].email : ''),
@@ -96,6 +99,11 @@ export default function AppointmentForm({
     trouverConflits({ ...formData, heure_fin: undefined, id: appointment?.id }, rendezVous, slots),
     patients
   );
+
+  /** Chez l'infirmière, un rendez-vous est un soin ; chez le médecin, une consultation. Un type choisi exprès reste. */
+  const choisirPraticien = (medecin_assigne) => setFormData(({ type_consultation: type, ...rest }) => ({
+    ...rest, medecin_assigne, type_consultation: estSoignant(medecin_assigne) ? (type === 'Consultation' ? CARE : type) : type === CARE ? 'Consultation' : type,
+  }));
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -218,7 +226,7 @@ export default function AppointmentForm({
       )}
 
       <div role="group" aria-label={t('agenda.type')} className="flex flex-wrap gap-1.5">
-        {TYPES.map((type) => (
+        {TYPES.filter((type) => type !== CARE || formData.type_consultation === CARE || praticiens.some(isNurse)).map((type) => (
           <button
             key={type} type="button" aria-pressed={formData.type_consultation === type}
             onClick={() => setFormData({ ...formData, type_consultation: type, ...(type === VIDEO && { lien_video: formData.lien_video || lastVideoLink(rendezVous, formData.medecin_assigne) }) })}
@@ -243,7 +251,7 @@ export default function AppointmentForm({
             <div>
               <Label>Avec</Label>
               {praticiensProposes.length > 0 ? (
-                <Select disabled={!!appointment && !appointment.cabinet_id} value={formData.medecin_assigne || undefined} onValueChange={(value) => setFormData({...formData, medecin_assigne: value})}>
+                <Select disabled={!!appointment && !appointment.cabinet_id} value={formData.medecin_assigne || undefined} onValueChange={choisirPraticien}>
                   <SelectTrigger aria-label="Avec"><SelectValue placeholder="Choisir un praticien" /></SelectTrigger>
                   <SelectContent>
                     {praticiensProposes.map(p => (

@@ -7,6 +7,7 @@ import { usePractice } from '../../cabinet/usePractice';
 import { FILE_TYPES, WRITTEN_TYPES } from '../../documents/documentTypes';
 import { useI18n } from '../../i18n/i18nContext';
 import LabReport from '../../lab/LabReport';
+import { CareBody } from '../../nursing/CareText';
 import { formatDate } from '../../prescriptions/drugSafety';
 import { getDoctorLabel } from '../../prescriptions/prescriptionService';
 import ConsultationDetail from '../ConsultationDetail';
@@ -57,9 +58,9 @@ export default function RecordDetail({ entry, patient, series, currentUser, canE
   const { t } = useI18n();
   const { nameOf } = usePractice();
   const { kind, record } = entry;
-  const isTimed = kind === 'consultation';
-  const date = formatDate(isTimed ? record.date_consultation : entry.day, isTimed ? atTime('d MMMM yyyy') : 'd MMMM yyyy', t('consultation.dateUnavailable'));
-  const author = entry.author && getDoctorLabel(entry.author, currentUser, nameOf);
+  const isTimed = ['consultation', 'soin'].includes(kind);
+  const date = formatDate(isTimed ? record.date_consultation || record.fait_le : entry.day, isTimed ? atTime('d MMMM yyyy') : 'd MMMM yyyy', t('consultation.dateUnavailable'));
+  const author = kind === 'soin' ? record.infirmier_nom : entry.author && getDoctorLabel(entry.author, currentUser, nameOf);
   const resume = onResume && (async (consultation) => {
     // La liste peut dater : partir de la version du dossier, complétée peut-être ailleurs.
     const [current] = await base44.entities.Consultation.filter({ id: consultation.id }).catch(() => []);
@@ -81,6 +82,7 @@ export default function RecordDetail({ entry, patient, series, currentUser, canE
       </DetailHeader>
       {kind === 'consultation' && <ConsultationDetail consultation={record} patientId={patient.id} currentUser={currentUser} onResume={resume} measures={measures} onOpenMeasure={onOpenMeasure} />}
       {kind === 'labo' && <Sheet><LabReport report={record} series={series} currentUser={currentUser} canEdit={canEdit} onEdit={onEditLab} /></Sheet>}
+      {kind === 'soin' && <Sheet><CareBody care={record} /></Sheet>}
       {kind === 'ordonnance' && <PrescriptionView prescription={record} patient={patient} />}
       {kind === 'document' && <DocumentView document={record} patient={patient} title={entry.title} visits={visits} currentUser={currentUser} canEdit={canEdit} onEdit={onEditDocument} onOpen={onOpen} />}
       <SameDay entries={sameDay} onOpen={onOpen} />

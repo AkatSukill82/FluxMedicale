@@ -12,6 +12,8 @@
  *
  * Même liste que base44/shared/practice.ts ; tests/unit/practice.test.js le vérifie.
  */
+import { isDoctorAccount } from './staff.js';
+
 export const PATIENT_ENTITIES = [
   'Allergy', 'MedicalHistory', 'Vaccination', 'VitalSigns', 'GrowthMeasurement', 'LabResult', 'Screening',
   'Prescription', 'PrescriptionReminder', 'PrescriptionRenewalRequest', 'EPrescription', 'ChapterIVRequest',
@@ -19,7 +21,7 @@ export const PATIENT_ENTITIES = [
   'Document', 'PatientDocument', 'Sumehr', 'TimelineEvent',
   'FollowUpTask', 'PatientReminder', 'DMG', 'Assurabilite',
   'CareGoal', 'TherapeuticGoal', 'TreatmentPlan', 'TreatmentProgress', 'PatientPathwayEnrollment', 'FamilyLink',
-  'VisitQuestionnaire', 'PatientChat', 'PatientChatMessage', 'CareTrajectory',
+  'VisitQuestionnaire', 'PatientChat', 'PatientChatMessage', 'CareTrajectory', 'NursingOrder', 'NursingCare',
 ];
 export const TEAM_ENTITIES = ['RendezVous', 'CalendarSlot', 'GardeService', 'ChatMessage', 'Letter', 'Stock', 'StockMovement', 'StockOrder', 'ReportTemplate'];
 /** Factures et demandes des patients : lues par leur auteur et par l'administrateur de son cabinet, jamais par les collègues. */
@@ -46,10 +48,10 @@ const REFUSAL_TTL = 10 * 60_000;
 export const isMember = (user) => !!user?.cabinet_id && user.cabinet_membre === 'oui';
 
 /**
- * Un compte de secrétariat n'ouvre rien tant que l'administrateur ne l'a pas mis dans un cabinet :
+ * Un compte de secrétariat ou de soins infirmiers n'ouvre rien tant que l'administrateur ne l'a pas mis dans un cabinet :
  * c'est aussi l'état d'un compte que quelqu'un se serait créé tout seul.
  */
-export const isWaitingForPractice = (user) => !!user && !['admin', 'editor'].includes(user.role) && !isMember(user);
+export const isWaitingForPractice = (user) => !!user && !isDoctorAccount(user) && !isMember(user);
 
 /** Le patient a-t-il refusé que son dossier soit partagé ? */
 export const isPrivatePatient = (patient) => patient?.cabinet_id === '';

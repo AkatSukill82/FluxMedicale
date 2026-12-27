@@ -13,7 +13,9 @@ import EIDReaderButton from '../components/patients/EIDReaderButton';
 import NewPatientDialog from '../components/patients/NewPatientDialog';
 import PatientSearch from '../components/patients/PatientSearch';
 import HomeNotices from '../components/services/HomeNotices';
+import TodayCares from '../components/nursing/TodayCares';
 import TodayVisits from '../components/visit/TodayVisits';
+import { isNurse } from '@/lib/staff';
 import { dateLocale } from '@/i18n/dateLocale';
 
 const cachedUser = () => {
@@ -61,7 +63,7 @@ export default function Dashboard() {
             <ActionTile icon={UserPlus} label={t('dashboard.newPatient')} hint={t('dashboard.newPatientHint')} onClick={() => setShowNewPatient(true)} />
           </div>
         )}
-        <HomeNotices>{hasPermission(PERMISSIONS.CREATE_CONSULTATIONS) && <TodayVisits doctorEmail={user?.email} />}</HomeNotices>
+        <HomeNotices>{hasPermission(PERMISSIONS.CREATE_CONSULTATIONS) && <TodayVisits doctorEmail={user?.email} />}{isNurse(user) && <TodayCares />}</HomeNotices>
       </div>
 
       <NewPatientDialog isOpen={showNewPatient} onClose={() => setShowNewPatient(false)} />

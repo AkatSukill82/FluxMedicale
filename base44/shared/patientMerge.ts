@@ -323,6 +323,7 @@ const KINDS: [string, string[]][] = [
   ['Vaccins', ['Vaccination']],
   ['Résultats de labo', ['LabResult']],
   ['Mesures', ['VitalSigns', 'GrowthMeasurement']],
+  ['Soins infirmiers', ['NursingCare', 'NursingOrder']],
   ['Documents', ['Document', 'PatientDocument', 'SecureDocument', 'MedicalReport', 'MedexCertificate', 'Annexe82', 'GeneratedReport', 'FollowUpReport', 'Sumehr']],
   ['Rendez-vous', ['RendezVous']],
   ['Factures et paiements', OFFICE_ENTITIES.filter((name) => name !== 'PatientRightsRequest')],

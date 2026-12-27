@@ -36,7 +36,8 @@ export const ROUTE_PERMISSIONS = {
   Patients: PERMISSIONS.VIEW_PATIENTS,
   Inbox: PERMISSIONS.VIEW_MESSAGES,
   Lettres: PERMISSIONS.VIEW_PATIENTS,
-  Statistiques: PERMISSIONS.VIEW_MEDICAL_DATA,
+  Statistiques: PERMISSIONS.EDIT_MEDICAL_DATA, // listes et baromètres du médecin
+  Soins: PERMISSIONS.VIEW_MEDICAL_DATA,        // soins infirmiers demandés et faits
 
   // --- Facturation ---
   Facturation: PERMISSIONS.VIEW_INVOICES,

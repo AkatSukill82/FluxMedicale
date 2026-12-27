@@ -31,8 +31,9 @@ import { toast } from 'sonner';
 import { handleError } from '../utils/ErrorHandler';
 import { getPatientDisplayName } from '../agenda/agendaUtils';
 import PatientPicker from '../communication/PatientPicker';
+import { ROLE_LABELS } from '../auth/RBACGuard';
+import { postOf } from '@/lib/staff';
 
-const ROLES = { admin: 'Administrateur', editor: 'Médecin', user: 'Équipe' };
 
 function UserRow({ user, selected, onToggle, getInitials, isCabinetMember = false }) {
   return (
@@ -62,7 +63,7 @@ function UserRow({ user, selected, onToggle, getInitials, isCabinetMember = fals
         )}
         {user.role && (
           <Badge variant="outline" className="text-xs">
-            {ROLES[user.role] || ROLES.user}
+            {ROLE_LABELS[postOf(user)]}
           </Badge>
         )}
       </div>

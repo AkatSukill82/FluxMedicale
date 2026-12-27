@@ -9,12 +9,13 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { isNurse } from '@/lib/staff';
 import { cn } from '@/lib/utils';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { ask } from '@/components/ask';
 import {
-  ArrowLeft, CalendarPlus, ChevronDown, ClipboardList, Combine, CreditCard, Ellipsis, FileText, FlaskConical, FolderOpen, IdCard, Pencil, Pill, Plus, Search, Stethoscope, Syringe, UserPlus, FileInput, FolderInput, FolderOutput } from 'lucide-react';
-import { differenceInYears } from 'date-fns';
+  ArrowLeft, Bandage, CalendarPlus, ChevronDown, ClipboardList, Combine, CreditCard, Ellipsis, FileText, FlaskConical, FolderOpen, IdCard, Pencil, Pill, Plus, Search, Stethoscope, Syringe, UserPlus, FileInput, FolderInput, FolderOutput } from 'lucide-react';
+import { differenceInYears, format } from 'date-fns';
 import { useI18n } from '../components/i18n/i18nContext';
 import { createPageUrl } from '@/utils';
 import { useEIDReader } from '../components/eid/useEIDReader';
@@ -59,6 +60,9 @@ import ProtocolesTab from '../components/patients/tabs/ProtocolesTab';
 // Import modals
 import QuickBilling from '../components/facturation/QuickBilling';
 import AskPrescription from '../components/secretariat/AskPrescription';
+import { usePractice } from '../components/cabinet/usePractice';
+import AllergyForm from '../components/nursing/AllergyForm';
+import CaresTab from '../components/nursing/CaresTab';
 import PreparedVisits from '../components/secretariat/PreparedVisits';
 import { isSecretariat } from '../components/secretariat/secretariat';
 import QuickPrescription from '../components/prescriptions/QuickPrescription';
@@ -101,7 +105,16 @@ const TAB_ALIASES = {
 /** Onglets de la page du dossier : gauche, milieu et droite restent en place de l'un à l'autre. */
 const RECORD_TABS = { dossier: 'read', visite: 'write', labo: 'labo', documents: 'docs' };
 /** Ceux-là aussi remplissent la hauteur de l'écran, avec leurs propres colonnes. */
-const FULL_TABS = ['ordonnances', 'billing', 'visite'];
+const FULL_TABS = ['ordonnances', 'billing', 'visite', 'soins'];
+
+/** La consultation que le secrétariat a préparée : celle de ce rendez-vous, sinon celle d'aujourd'hui. */
+const preparedDraft = (consultations, doctorEmail, appointmentId) => {
+  const waiting = (consultations || []).filter((c) => c.statut === 'Brouillon' && c.encode_par && c.medecin_email === doctorEmail);
+  const today = format(new Date(), 'yyyy-MM-dd');
+  const found = waiting.find((c) => appointmentId && c.rendez_vous_id === appointmentId) || waiting.find((c) => format(new Date(c.date_consultation), 'yyyy-MM-dd') === today);
+  // Pas encore ouverte par le médecin : la visite commence maintenant, pas à l'heure prévue.
+  return found && !found.draft_data ? { ...found, date_consultation: new Date().toISOString() } : found;
+};
 const GENDER_LABELS = { male: 'Homme', female: 'Femme', other: 'Autre' };
 const normalize = (text) => String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
@@ -161,6 +174,11 @@ export default function Patients() {
   const [billingDoctor, setBillingDoctor] = useState(undefined);
   // Lien de « À régler » : reprendre une consultation restée en brouillon.
   const draftToResume = urlParams.get('reprise');
+  // Rendez-vous touché dans l'agenda : la consultation préparée pour lui.
+  const appointmentId = urlParams.get('rdv');
+  const [visitFor, setVisitFor] = useState(null);
+  // Visite touchée dans « À facturer ».
+  const [billedVisit, setBilledVisit] = useState(null);
   
   const [currentUser, setCurrentUser] = React.useState(null);
   const permissions = usePermissions(currentUser);
@@ -214,6 +232,8 @@ export default function Patients() {
     setActiveTab(TAB_ALIASES[requestedTab] || requestedTab || 'dossier');
     setShowAskPrescription(false);
     setBillingDoctor(undefined);
+    setBilledVisit(null);
+    setVisitFor(null);
     setPrescription(({ id }) => ({ id: id + 1, medications: [] }));
     setShowQuickVaccination(false);
     setShowDocumentGenerator(false);
@@ -238,11 +258,14 @@ export default function Patients() {
   const canImport = canCreatePatient && canSeeMedical;
   const canExportRecord = canSeeMedical && permissions.hasPermission(PERMISSIONS.EXPORT_DATA);
   const isOffice = isSecretariat(currentUser);
+  const isNursing = isNurse(currentUser);
+  const { members } = usePractice();
   const canSeeInvoices = permissions.hasPermission(PERMISSIONS.VIEW_INVOICES);
 
   const { data: patient, isLoading } = useOfflinePatient(patientId);
   // Le secrétariat prépare consultations et demandes d'ordonnance dans un dossier partagé ; le médecin les termine.
-  const canPrepareConsultation = isOffice && isMember(currentUser) && !!patient && !isPrivatePatient(patient);
+  const isShared = isMember(currentUser) && !!patient && !isPrivatePatient(patient);
+  const canPrepareConsultation = isOffice && isShared;
 
   // Réuni avec un autre dossier : un ancien lien mène à celui qui est gardé.
   const mergedInto = patient?.fusionne_dans;
@@ -258,6 +281,7 @@ export default function Patients() {
   // Les droits et le dossier arrivent après le premier affichage : l'ouverture les attend.
   useEffect(() => {
     if (startConsultation && isOffice && openedId) {
+      setVisitFor(appointmentId);
       setActiveTab('visite');
       navigate(createPageUrl(`Patients?patient=${openedId}`), { replace: true });
     }
@@ -271,7 +295,10 @@ export default function Patients() {
       if (!isCurrent) return;
       if (found && !found.length) toast.info('Cette consultation n\'est plus à terminer');
       else {
-        setConsultation({ patientId: openedId, resume: found?.[0] });
+        // Si le secrétariat l'a préparée, elle s'ouvre déjà remplie. Illisible : le médecin commence sans attendre.
+        const waiting = !found && await base44.entities.Consultation.filter({ patient_id: openedId, statut: 'Brouillon', medecin_email: doctorEmail }, '-date_consultation', 20).catch(() => []);
+        if (!isCurrent) return;
+        setConsultation({ patientId: openedId, resume: found?.[0] || (waiting && preparedDraft(waiting, doctorEmail, appointmentId)) || undefined });
         setActiveTab('visite');
       }
     };
@@ -280,16 +307,18 @@ export default function Patients() {
       // Retiré de l'adresse : recharger la page ne doit pas commencer une autre consultation.
       .finally(() => { if (isCurrent) navigate(createPageUrl(`Patients?patient=${openedId}`), { replace: true }); });
     return () => { isCurrent = false; };
-  }, [startConsultation, draftToResume, canConsult, isOffice, openedId, doctorEmail, navigate]);
+  }, [startConsultation, draftToResume, appointmentId, canConsult, isOffice, openedId, doctorEmail, navigate]);
 
   // Dans l'état de la navigation, pas dans l'adresse : un e-mail ne s'écrit pas dans l'historique du navigateur.
   const appointmentDoctor = location.state?.billFor;
+  const visitToBill = location.state?.visit;
   useEffect(() => {
     if (!startBilling || !canBill || !openedId) return;
     setBillingDoctor(appointmentDoctor || undefined);
+    setBilledVisit(visitToBill || null);
     setActiveTab('billing');
     navigate(createPageUrl(`Patients?patient=${openedId}`), { replace: true });
-  }, [startBilling, appointmentDoctor, canBill, openedId, navigate]);
+  }, [startBilling, appointmentDoctor, visitToBill, canBill, openedId, navigate]);
 
   const safetyData = usePatientSafetyData(canSeeMedical ? patient : null);
   const allergyInfo = describeAllergies({ ...safetyData, freeText: patient?.allergies });
@@ -318,7 +347,10 @@ export default function Patients() {
     if (key === activeTab) return true;
     if (hasUnsaved.current && !await askToLeave()) return false;
     forgetUnsaved();
-    if (key === 'visite' && canConsult) setConsultation((current) => current || { patientId: patient.id });
+    if (key === 'visite' && canConsult) {
+      const read = queryClient.getQueryData(['consultations', patient.id, 'online']);
+      setConsultation((current) => current || { patientId: patient.id, resume: preparedDraft(read, doctorEmail) });
+    }
     // Rien d'écrit, ou tout est terminé : l'onglet quitté ne laisse pas une consultation vide derrière lui.
     else if (activeTab === 'visite' && !isVisitBusy) setConsultation(null);
     setActiveTab(key);
@@ -371,9 +403,10 @@ export default function Patients() {
             openTab('visite');
             break;
           case 'v':
-            if (!patientId || !canEditMedical) return;
+            if (!patientId || !(canEditMedical || isNursing)) return;
             e.preventDefault();
-            setShowQuickVaccination(true);
+            if (isNursing) openTab('soins');
+            else setShowQuickVaccination(true);
             break;
           default:
             break;
@@ -610,9 +643,10 @@ export default function Patients() {
 
   const mainTabs = [
     canSeeMedical && { key: 'dossier', label: t('patient.file'), icon: FolderOpen },
+    isNursing && { key: 'soins', label: t('nav.care'), icon: Bandage },
     canSeeMedical && canConsult && { key: 'visite', label: t('patient.visit'), icon: Stethoscope },
     permissions.hasPermission(PERMISSIONS.VIEW_PRESCRIPTIONS) && { key: 'ordonnances', label: t('patient.medications'), icon: Pill },
-    canSeeMedical && { key: 'labo', label: t('patient.lab'), icon: FlaskConical },
+    canSeeMedical && { key: 'labo', label: t('patient.lab'), icon: FlaskConical, className: isNursing ? 'max-sm:hidden' : undefined },
     canSeeMedical && { key: 'documents', label: t('patient.documents'), icon: FileText, className: 'max-sm:hidden' },
     !canSeeMedical && { key: 'admin', label: t('patient.identity'), icon: IdCard },
     canPrepareConsultation && { key: 'visite', label: t('patient.visit'), icon: Stethoscope },
@@ -620,16 +654,18 @@ export default function Patients() {
   ].filter(Boolean);
   // Ce dont on se sert de temps en temps, et sur téléphone ce qui n'a pas la place.
   const moreTabs = canSeeMedical ? [
+    isNursing && { key: 'labo', label: t('patient.lab'), className: 'sm:hidden' },
     { key: 'documents', label: t('patient.documents'), className: 'sm:hidden' },
     canSeeInvoices && { key: 'billing', label: t('nav.billing'), className: 'sm:hidden' },
+    !isNursing && (members.some(isNurse) || activeTab === 'soins') && { key: 'soins', label: t('patient.care') },
     { key: 'admin', label: t('patient.identity') },
     { key: 'antecedents', label: t('patient.background') },
     { key: 'suivi', label: t('patient.goals') },
-    { key: 'messages', label: t('patient.messages') },
+    canEditMedical && { key: 'messages', label: t('patient.messages') },
     { key: 'history', label: t('patient.history') },
-    { key: 'secure-files', label: t('patient.secureFiles') },
-    { key: 'protocoles', label: t('patient.protocols') },
-    { key: 'hubs', label: t('patient.hubs') },
+    canEditMedical && { key: 'secure-files', label: t('patient.secureFiles') },
+    canEditMedical && { key: 'protocoles', label: t('patient.protocols') },
+    canEditMedical && { key: 'hubs', label: t('patient.hubs') },
   ].filter(Boolean) : [];
 
   // Onglet non autorisé pour ce rôle : on affiche le premier disponible.
@@ -642,11 +678,13 @@ export default function Patients() {
 
   const renderContent = () => {
     switch (currentTab) {
-      case 'visite': return <PreparedVisits patient={patient} onDirtyChange={noteUnsaved} />;
+      case 'visite': return <PreparedVisits patient={patient} currentUser={currentUser} appointmentId={visitFor} onDirtyChange={noteUnsaved} />;
+      case 'soins': return <CaresTab patient={patient} user={currentUser} isShared={isShared} onDirtyChange={noteUnsaved} />;
       case 'antecedents': return (
         <div className="space-y-8">
-          <MedicalHistoryPanel patientId={patient.id} recordHolder={patient.created_by} addAllergy={addAllergy} onAddAllergyDone={() => setAddAllergy(false)} />
-          <VaccinationsPanel patient={patient} onAdd={canEditMedical ? () => setShowQuickVaccination(true) : undefined} />
+          {isNursing && addAllergy && <AllergyForm patient={patient} onClose={() => setAddAllergy(false)} />}
+          <MedicalHistoryPanel patientId={patient.id} recordHolder={patient.created_by} addAllergy={canEditMedical && addAllergy} onAddAllergyDone={() => setAddAllergy(false)} />
+          <VaccinationsPanel patient={patient} onAdd={isNursing ? () => openTab('soins') : canEditMedical ? () => setShowQuickVaccination(true) : undefined} />
         </div>
       );
       case 'ordonnances': return (
@@ -666,7 +704,7 @@ export default function Patients() {
         <FacturationTab
           patient={patient}
           writing={canBill && (isVisitBusy ? <DuringVisit look="facture" text="L'attestation de la visite se prépare dans la consultation en cours." onOpen={() => openTab('visite')} />
-            : <QuickBilling key={billingDoctor} patient={patient} doctorEmail={billingDoctor} onDirtyChange={noteUnsaved} />)}
+            : <QuickBilling key={billedVisit?.id || billingDoctor} patient={patient} doctorEmail={billingDoctor} visit={billedVisit} onDirtyChange={noteUnsaved} />)}
         />
       );
       case 'messages': return <PatientChatPanel patient={patient} currentUser={currentUser} canWrite={canConsult} onDirtyChange={noteUnsaved} />;
@@ -718,7 +756,7 @@ export default function Patients() {
             {canEditMedical && allergyInfo.status === 'unknown' && (
               <Button size="sm" variant="outline" onClick={handleConfirmNoAllergy} disabled={noAllergyMutation.isPending}>Aucune allergie connue</Button>
             )}
-            {canEditMedical && allergyInfo.status !== 'loading' && (
+            {(canEditMedical || (isNursing && isShared)) && allergyInfo.status !== 'loading' && (
               <Button
                 size="sm" variant={allergyInfo.status === 'known' ? 'ghost' : 'outline'}
                 className={cn(allergyInfo.status === 'known' && '-my-1 -mr-2 text-white hover:bg-white/15 hover:text-white')}
@@ -731,7 +769,7 @@ export default function Patients() {
 
           <div className="ml-auto flex flex-wrap items-center gap-2">
             <VisitDates patientId={patient.id} hasVisits={canSeeMedical} className="mr-3 flex gap-6 text-sm max-xl:hidden" />
-            {canPrepareConsultation && (
+            {(canPrepareConsultation || (isNursing && isShared)) && (
               <Button variant="outline" onClick={() => setShowAskPrescription(true)}><Pill /> Demande d&apos;ordonnance</Button>
             )}
             {(canSeeMedical || canPrepareVisit) && (
@@ -742,7 +780,7 @@ export default function Patients() {
                 <DropdownMenuContent align="end">
                   {canPrepareVisit && <DropdownMenuItem asChild><Link to={createPageUrl(`Agenda?patient=${patient.id}`)}><CalendarPlus /> Rendez-vous</Link></DropdownMenuItem>}
                   {canEditMedical && <DropdownMenuItem onSelect={() => setShowQuickVaccination(true)}><Syringe /> Vaccin</DropdownMenuItem>}
-                  {canSeeMedical && <DropdownMenuItem onSelect={() => setShowDocumentGenerator(true)}><FileText /> Certificat ou document</DropdownMenuItem>}
+                  {canEditMedical && <DropdownMenuItem onSelect={() => setShowDocumentGenerator(true)}><FileText /> Certificat ou document</DropdownMenuItem>}
                   {canPrepareVisit && <DropdownMenuItem onSelect={() => setShowQuestionnaire(true)}><ClipboardList /> Questionnaire avant la visite</DropdownMenuItem>}
                   {canEditMedical && <DropdownMenuItem onSelect={() => setShowReceive(true)}><FolderInput /> Ajouter un dossier reçu</DropdownMenuItem>}
                   {canExportRecord && <DropdownMenuItem onSelect={() => setShowExport(true)}><FolderOutput /> Exporter le dossier</DropdownMenuItem>}

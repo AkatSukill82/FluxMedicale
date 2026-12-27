@@ -123,6 +123,28 @@
           }
         }
       }
+    },
+    "facture_id": {
+      "type": "string",
+      "description": "Attestation que le secrétariat a faite pour cette visite",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
+    },
+    "sans_facture": {
+      "type": "string",
+      "description": "Personne qui a noté qu'il n'y a rien à facturer pour cette visite",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
     }
   },
   "required": [
@@ -294,6 +316,31 @@
                       }
                     }
                   ]
+                },
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                },
+                {
+                  "data.statut": {
+                    "$in": [
+                      "Completee",
+                      "Verrouillee"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "$and": [
+                {
+                  "user_condition": {
+                    "data.cabinet_membre": "oui"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "data.fonction": "infirmier"
+                  }
                 },
                 {
                   "data.cabinet_id": "{{user.data.cabinet_id}}"

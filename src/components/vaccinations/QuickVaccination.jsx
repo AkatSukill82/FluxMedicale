@@ -15,41 +15,9 @@ import { keepRecord, newAttempt } from '@/components/consultation/keepRecord';
 import { generateInvoiceNumber } from '@/components/facturation/invoiceUtils';
 import { getPatientFullName } from '@/components/prescriptions/prescriptionService';
 import { translateFragment } from '@/i18n/translate';
+import { COMMON_VACCINES } from './commonVaccines';
 
 const PRICE_CENTS = 2500; // les montants de facturation sont stockés en centimes
-
-const COMMON_VACCINES = [
-  {
-    name: 'Grippe (Influenza)',
-    code: '102735',
-    type: 'GRIPPE'
-  },
-  {
-    name: 'COVID-19',
-    code: '102736',
-    type: 'COVID'
-  },
-  {
-    name: 'Tétanos',
-    code: '102010',
-    type: 'TETANOS'
-  },
-  {
-    name: 'Hépatite B',
-    code: '102015',
-    type: 'HEPATITE_B'
-  },
-  {
-    name: 'Pneumocoque',
-    code: '102020',
-    type: 'PNEUMOCOQUE'
-  },
-  {
-    name: 'Zona',
-    code: '102025',
-    type: 'AUTRE'
-  }
-];
 
 /**
  * Tentatives sans réponse, par patient, vaccin et jour. Gardées même si la fenêtre est fermée :

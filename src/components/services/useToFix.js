@@ -12,6 +12,7 @@ import { createPageUrl } from '@/utils';
 import { PERMISSIONS, usePermissions } from '../auth/RBACGuard';
 import { isInsuranceError } from '../facturation/invoiceUtils';
 import { taskOwner, taskText, useMedicationTasks } from '../prescriptions/useMedicationRequests';
+import { awaitsConfirmation, awaitsReading } from '../nursing/acts';
 import { useSyncManager } from '../offline/useSyncManager';
 import { callSecretariat, isSecretariat } from '../secretariat/secretariat';
 import { useServiceStatus } from './useServiceStatus';
@@ -33,10 +34,26 @@ async function loadDrafts(email) {
   const all = await base44.entities.Consultation.filter({ statut: 'Brouillon', medecin_email: email }, '-date_consultation', 100);
   // Celles du jour sont peut-être encore en cours, sauf si le secrétariat vient de les préparer.
   const today = startOfDay(new Date());
-  const drafts = all.filter((draft) => draft.encode_par || new Date(draft.date_consultation) < today);
+  // Préparée pour un rendez-vous, elle attend le patient : elle ne reste en plan qu'une fois le jour passé.
+  const drafts = all.filter((draft) => (draft.encode_par && !draft.rendez_vous_id) || new Date(draft.date_consultation) < today);
   const ids = [...new Set(drafts.slice(0, MAX_DRAFTS).map((draft) => draft.patient_id))];
   const patients = ids.length ? await base44.entities.Patient.filter({ id: { $in: ids } }) : [];
   return drafts.map((draft) => ({ ...draft, patient: patients.find(({ id }) => id === draft.patient_id) }));
+}
+
+/** Ce que l'infirmière attend de ce médecin : confirmer un soin demandé de vive voix, lire un soin qu'elle lui signale. */
+async function loadNursing(user) {
+  const [orders, cares] = await Promise.all([
+    base44.entities.NursingOrder.filter({ medecin_id: user.id, forme: 'orale', statut: { $ne: 'arretee' } }, '-created_date', 200),
+    base44.entities.NursingCare.filter({ medecin_id: user.id, a_voir: true }, '-fait_le', 200),
+  ]);
+  const byId = new Map();
+  const note = (kind) => ({ patient_id: id }) => { const known = byId.get(id) || { patientId: id, confirm: 0, read: 0 }; known[kind] += 1; byId.set(id, known); };
+  orders.filter((order) => awaitsConfirmation(order, user.id)).forEach(note('confirm'));
+  cares.filter((care) => awaitsReading(care, user.id)).forEach(note('read'));
+  const waiting = [...byId.values()].slice(0, MAX_REQUESTS);
+  const patients = waiting.length ? await base44.entities.Patient.filter({ id: { $in: waiting.map(({ patientId }) => patientId) } }) : [];
+  return waiting.map((each) => ({ ...each, patient: patients.find(({ id }) => id === each.patientId) }));
 }
 
 /** Une ligne par patient : ses demandes de médicaments se règlent ensemble, dans son dossier. */
@@ -85,9 +102,10 @@ export function useToFix() {
         sees.consultations ? loadDrafts(user.email) : [],
         // Un médecin seul sur l'app n'a pas de cabinet à choisir.
         isOutside ? base44.entities.User.list('email', 2) : [],
+        sees.consultations && isMember(user) ? loadNursing(user) : [],
       ]);
-      const [refusedCount = 0, reminders = [], drafts = [], accounts = []] = results.map(({ value }) => value);
-      return { refusedCount, reminders, drafts, accounts, isPartial: results.some((result) => result.status === 'rejected') };
+      const [refusedCount = 0, reminders = [], drafts = [], accounts = [], nursing = []] = results.map(({ value }) => value);
+      return { refusedCount, reminders, drafts, accounts, nursing, isPartial: results.some((result) => result.status === 'rejected') };
     },
   });
 
@@ -98,7 +116,7 @@ export function useToFix() {
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['serviceStatus'] }),
   });
 
-  const { refusedCount = 0, reminders = [], drafts = [], accounts = [], isPartial = false } = data || {};
+  const { refusedCount = 0, reminders = [], drafts = [], accounts = [], nursing = [], isPartial = false } = data || {};
   const items = [
     isOutside && accounts.length > 1 && {
       id: 'practice',
@@ -137,6 +155,12 @@ export function useToFix() {
       title: count(requests.length - MAX_REQUESTS, 'autre patient attend une décision pour ses médicaments', 'autres patients attendent une décision pour leurs médicaments'),
       detail: 'Ils apparaîtront ici après les premiers.',
     },
+    ...nursing.map(({ patientId, patient, confirm, read }) => ({
+      id: `nursing-${patientId}`,
+      title: `Soins infirmiers de ${patientName(patient)}`,
+      detail: confirm > 0 ? 'Un soin demandé de vive voix est à confirmer.' : count(read, 'soin est à lire', 'soins sont à lire'),
+      action: 'Ouvrir', to: createPageUrl(`Patients?patient=${patientId}&tab=soins`),
+    })),
     refusedCount > 0 && {
       id: 'refused',
       title: count(refusedCount, 'attestation refusée par la mutuelle', 'attestations refusées par la mutuelle'),

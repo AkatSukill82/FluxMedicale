@@ -179,6 +179,23 @@
                   ]
                 }
               ]
+            },
+            {
+              "$and": [
+                {
+                  "user_condition": {
+                    "data.cabinet_membre": "oui"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "data.fonction": "infirmier"
+                  }
+                },
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                }
+              ]
             }
           ]
         }
@@ -270,6 +287,23 @@
                       }
                     }
                   ]
+                },
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                }
+              ]
+            },
+            {
+              "$and": [
+                {
+                  "user_condition": {
+                    "data.cabinet_membre": "oui"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "data.fonction": "infirmier"
+                  }
                 },
                 {
                   "data.cabinet_id": "{{user.data.cabinet_id}}"

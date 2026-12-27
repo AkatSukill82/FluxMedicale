@@ -5,7 +5,7 @@ import { call, refused, setUp, stopClock } from '../support/server.js';
 /** Le secrétariat prépare une consultation ; le médecin la termine. */
 const OAK = { cabinet_id: 'oak', cabinet_membre: 'oui' };
 const person = (id, role, fields) => ({ id, email: `${id}@test.be`, full_name: id, role, acces_dossiers: 'ouvert', ...fields });
-const anne = person('anne', 'editor', OAK);
+const anne = person('anne', 'editor', { ...OAK, numero_inami: '10000104004' });
 const ben = person('ben', 'editor', OAK);
 const boss = person('boss', 'admin', OAK);
 const desk = person('desk', 'user', OAK);
@@ -76,4 +76,58 @@ test('ni pour un médecin d’ailleurs, ni dans un dossier fermé, ni n’import
   for (const who of [anne, boss]) assert.equal((await as(who, note())).status, 403, `${who.id} écrit sa consultation lui-même`);
   assert.equal((await as(elmDesk, note())).status, 404);
   assert.deepEqual(tables.Consultation, []);
+});
+
+const plain = person('plain', 'user', { ...OAK, fonction: 'secretaire' });
+const rdv = (id, fields) => ({ id, cabinet_id: 'oak', patient_id: 'p', medecin_assigne: anne.email, date: '2027-01-04', heure_debut: '10:00', heure_fin: '10:15', statut: 'Planifié', ...fields });
+const chain = (t) => {
+  const app = start(t);
+  app.tables.User.push({ ...plain });
+  app.tables.RendezVous = [rdv('r1'), rdv('gone', { statut: 'Annulé' }), rdv('other', { patient_id: 'far' })];
+  return app;
+};
+const ahead = (fields) => note({ rendez_vous_id: 'r1', at: '2027-01-04T09:00:00.000Z', ...fields });
+
+test('préparée depuis un rendez-vous à venir : une seule par rendez-vous, sans déranger le médecin', async (t) => {
+  const { as, tables } = chain(t);
+  assert.equal((await as(plain, note({ at: '2027-01-04T09:00:00.000Z' }))).status, 400, 'sans rendez-vous, pas de jour à venir');
+  for (const id of ['gone', 'other', 'inconnu']) assert.equal((await as(plain, ahead({ rendez_vous_id: id }))).status, 409, id);
+  const { status, data } = await as(plain, ahead({ examen_clinique: 'Râles', diagnostic: 'Bronchite', prescriptions: 'Sirop' }));
+  assert.equal(status, 200, JSON.stringify(data));
+  const [row] = tables.Consultation;
+  assert.deepEqual([row.rendez_vous_id, row.motif, row.anamnese, row.diagnostic, row.examen_clinique, row.prescriptions], ['r1', 'Toux', 'Depuis 3 jours', undefined, undefined, undefined], 'une secrétaire note le motif et ce que dit le patient');
+  assert.equal(tables.Notification?.length || 0, 0, 'elle se voit dans l’agenda');
+  assert.equal((await as(desk, ahead({ ref: 'essai-2' }))).status, 409);
+  const ask = { action: 'prepared', rendez_vous_ids: ['r1', 'gone'] };
+  assert.deepEqual((await as(plain, ask)).data.prepared, [{ rendez_vous_id: 'r1', par: 'plain', id: row.id, patient_id: 'p' }]);
+  assert.deepEqual((await as(desk, ask)).data.prepared, [{ rendez_vous_id: 'r1', par: 'plain' }], 'une collègue voit seulement qu’elle est prête');
+  assert.deepEqual((await as(elmDesk, ask)).data.prepared, []);
+  assert.equal((await as(desk, ahead({ ref: 'essai-1', rendez_vous_id: 'r1' }))).status, 409);
+  tables.Consultation[0].draft_data = '{"revision":"1"}';
+  assert.deepEqual((await as(plain, ask)).data.prepared, [{ rendez_vous_id: 'r1', par: 'plain' }], 'ouverte par le médecin, elle ne se retire plus');
+});
+
+test('terminée, la visite attend sa facture chez la secrétaire médicale autorisée', async (t) => {
+  const { as, tables } = chain(t);
+  const visit = (id, fields) => ({ id, cabinet_id: 'oak', patient_id: 'p', medecin_email: anne.email, statut: 'Completee', date_consultation: '2026-12-24T10:00:00.000Z', motif: 'Toux', diagnostic: 'Bronchite', ...fields });
+  tables.Consultation = [visit('v1'), visit('v2', { date_consultation: '2026-12-23T10:00:00.000Z' }), visit('draft', { statut: 'Brouillon' }), visit('old', { date_consultation: '2026-11-01T10:00:00.000Z' }), visit('ben', { medecin_email: ben.email }), visit('elm', { cabinet_id: 'elm' })];
+  assert.equal((await as(anne, { action: 'set_mandate', secretary_id: 'plain', on: true })).status, 404, 'une secrétaire ne facture pas');
+  await as(anne, { action: 'set_mandate', secretary_id: 'desk', on: true });
+  assert.equal((await as(plain, { action: 'to_bill' })).status, 403);
+  assert.equal((await as(desk2, { action: 'to_bill' })).status, 403, 'sans autorisation');
+  const waiting = async () => (await as(desk, { action: 'to_bill' })).data.visits;
+  const list = await waiting();
+  assert.deepEqual(list.map(({ id }) => id), ['v1', 'v2']);
+  assert.ok(!/Toux|Bronchite/.test(JSON.stringify(list)), 'rien de médical');
+
+  const bill = { action: 'bill', doctor_id: 'anne', patient_id: 'p', ref: 'facture-1', type: 'EATTEST', payment_method: 'CARD', lines: [{ code: '101032', label: 'Consultation', price: 2350 }] };
+  assert.equal((await as(desk, { ...bill, consultation_id: 'ben' })).status, 404);
+  const { status, data } = await as(desk, { ...bill, consultation_id: 'v1' });
+  assert.equal(status, 200, JSON.stringify(data));
+  assert.deepEqual([tables.Invoice[0].invoice_date, tables.Invoice[0].medecin_nom, tables.Invoice[0].encode_par], ['2026-12-24', 'anne', 'desk'], 'le jour de la visite, au nom du médecin');
+  assert.deepEqual((await waiting()).map(({ id }) => id), ['v2']);
+  assert.equal((await as(desk, { action: 'no_bill', consultation_id: 'v2' })).status, 200);
+  assert.deepEqual(await waiting(), []);
+  assert.equal((await as(desk, { action: 'cancel', invoice_id: data.invoice.id })).status, 200);
+  assert.deepEqual((await waiting()).map(({ id }) => id), ['v1'], 'annulée le jour même, la visite attend à nouveau');
 });

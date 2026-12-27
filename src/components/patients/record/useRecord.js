@@ -4,6 +4,7 @@ import { base44 } from '@/api/base44Client';
 import { useOnlineStatus } from '../../OfflineIndicator';
 import { useReceivedFiles, useWrittenDocuments } from '../../documents/usePatientDocuments';
 import { useLabResults } from '../../lab/useLabResults';
+import { useCares } from '../../nursing/useNursing';
 import { useOfflineConsultations, useOfflinePrescriptions } from '../../offline/useOfflineData';
 import { buildEntries } from './entries';
 
@@ -19,12 +20,13 @@ export function useRecord(patientId) {
   const labs = useLabResults(patientId);
   const documents = useWrittenDocuments(patientId);
   const files = useReceivedFiles(patientId);
+  const cares = useCares(patientId);
 
   const entries = useMemo(
-    () => buildEntries({ consultations: consultations.data, reports: labs.reports, prescriptions: prescriptions.data, electronic: electronic.data, documents: documents.data, files: files.data }),
-    [consultations.data, labs.reports, prescriptions.data, electronic.data, documents.data, files.data],
+    () => buildEntries({ consultations: consultations.data, reports: labs.reports, prescriptions: prescriptions.data, electronic: electronic.data, documents: documents.data, files: files.data, cares: cares.data }),
+    [consultations.data, labs.reports, prescriptions.data, electronic.data, documents.data, files.data, cares.data],
   );
-  const sources = [['consultations', consultations], ['labo', labs], ['ordonnances', prescriptions], ...(isOnline ? [['ordonnances électroniques', electronic]] : []), ['documents', documents], ['fichiers ajoutés', files]];
+  const sources = [['consultations', consultations], ['labo', labs], ['ordonnances', prescriptions], ...(isOnline ? [['ordonnances électroniques', electronic], ['soins infirmiers', cares]] : []), ['documents', documents], ['fichiers ajoutés', files]];
   // Une lecture en pause sans connexion n'est pas une liste vide.
   const failed = sources.filter(([, query]) => query.isError || (query.isPending && !query.isLoading));
   return {

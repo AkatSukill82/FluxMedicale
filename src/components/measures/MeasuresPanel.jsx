@@ -121,7 +121,7 @@ export default function MeasuresPanel({ patient }) {
   const [mark, setMark] = useState('');
   const [dialog, setDialog] = useState(null);
   const { data: currentUser } = useQuery({ queryKey: ['currentUser'], queryFn: () => base44.auth.me() });
-  const canEdit = usePermissions(currentUser).hasPermission(PERMISSIONS.EDIT_MEDICAL_DATA);
+  const canEdit = usePermissions(currentUser).hasPermission(PERMISSIONS.RECORD_MEASURES);
   const { rows, isLoading, isError, refetch } = usePatientMeasures(patient.id);
   const drawable = rows.filter(canDraw);
 

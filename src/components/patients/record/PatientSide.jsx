@@ -13,13 +13,13 @@ import { HistorySection, ProfileSection, Section, TreatmentSection, VaccinesSect
 
 const SHOWN = 6;
 
-function Measures({ query, openKey, onOpenMeasure, onOpenAll, canEdit }) {
+function Measures({ query, openKey, onOpenMeasure, onOpenAll }) {
   const { rows, isLoading, isPending, refetch } = query;
   if (isPending && !isLoading) return <p className="rounded-xl bg-card p-3 text-sm text-orange-900">Les mesures n&apos;ont pas pu être chargées. <Button size="sm" variant="outline" onClick={() => refetch()}>Réessayer</Button></p>;
   const drawable = rows.filter(canDraw);
   const curve = drawable.find((row) => row.key === openKey) || drawable.find((row) => row.key === 'base:weight') || drawable[0];
   return (
-    <Section title="Mesures" look="mesure" isLoading={isLoading} isEmpty={rows.length === 0} empty="Aucune mesure encodée." onOpen={canEdit ? onOpenAll : undefined}>
+    <Section title="Mesures" look="mesure" isLoading={isLoading} isEmpty={rows.length === 0} empty="Aucune mesure encodée." onOpen={onOpenAll}>
       {curve && (
         <button
           type="button" onClick={() => onOpenMeasure(curve.key)} aria-label={`Agrandir la courbe : ${curve.name}`}
@@ -66,14 +66,14 @@ function Measures({ query, openKey, onOpenMeasure, onOpenAll, canEdit }) {
 export default function PatientSide({ patient, safetyData, currentUser, canEdit, measures, openMeasure, onOpenMeasure, onOpenTab, onRenew }) {
   return (
     <div className="space-y-2.5 rounded-3xl bg-secondary p-2.5 md:min-h-full">
-      <Measures query={measures} openKey={openMeasure} onOpenMeasure={onOpenMeasure} onOpenAll={() => onOpenTab('suivi')} canEdit={canEdit} />
+      <Measures query={measures} openKey={openMeasure} onOpenMeasure={onOpenMeasure} onOpenAll={() => onOpenTab('suivi')} />
       <PatientTasks patient={patient} currentUser={currentUser} />
-      <HistorySection patient={patient} onOpen={canEdit ? () => onOpenTab('antecedents') : undefined} />
-      <TreatmentSection safetyData={safetyData} onOpen={canEdit ? () => onOpenTab('ordonnances') : undefined} onRenew={onRenew} />
+      <HistorySection patient={patient} onOpen={() => onOpenTab('antecedents')} canEdit={canEdit} />
+      <TreatmentSection safetyData={safetyData} onOpen={() => onOpenTab('ordonnances')} canEdit={canEdit} onRenew={onRenew} />
       <TrajectorySection patient={patient} currentUser={currentUser} canEdit={canEdit} />
       <PatientNotes patient={patient} currentUser={currentUser} canEdit={canEdit} />
       <ProfileSection patient={patient} onOpen={() => onOpenTab('admin')} />
-      <VaccinesSection patientId={patient.id} onOpen={canEdit ? () => onOpenTab('antecedents') : undefined} />
+      <VaccinesSection patientId={patient.id} onOpen={() => onOpenTab(canEdit ? 'antecedents' : 'soins')} />
       <QuestionnaireList patientId={patient.id} />
     </div>
   );

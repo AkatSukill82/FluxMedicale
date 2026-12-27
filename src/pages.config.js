@@ -64,6 +64,7 @@ const Patients = lazyPage(() => import('./pages/Patients'));
 const ProfilMedecin = lazyPage(() => import('./pages/ProfilMedecin'));
 const Securite = lazyPage(() => import('./pages/Securite'));
 const Services = lazyPage(() => import('./pages/Services'));
+const Soins = lazyPage(() => import('./pages/Soins'));
 const Statistiques = lazyPage(() => import('./pages/Statistiques'));
 const Stock = lazyPage(() => import('./pages/Stock'));
 const Utilisateurs = lazyPage(() => import('./pages/Utilisateurs'));
@@ -82,6 +83,7 @@ export const PAGES = {
     "ProfilMedecin": ProfilMedecin,
     "Securite": Securite,
     "Services": Services,
+    "Soins": Soins,
     "Statistiques": Statistiques,
     "Stock": Stock,
     "Utilisateurs": Utilisateurs,

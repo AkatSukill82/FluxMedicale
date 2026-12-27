@@ -12,6 +12,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { atTime } from '@/i18n/dateLocale';
+import { isDoctorAccount, mayBill } from '@/lib/staff';
 import { cn } from '@/lib/utils';
 import { plainError } from '@/lib/plainError';
 import { usePractice } from '../cabinet/usePractice';
@@ -21,6 +22,8 @@ import Panes from '../patients/record/Panes';
 import { formatDate } from '../prescriptions/drugSafety';
 import { callSecretariat, lastDoctorId, rememberDoctor } from './secretariat';
 
+/** Une secrétaire note ce que le patient dit. Une secrétaire médicale peut aussi encoder ce que le médecin lui dicte. */
+const DESK_FIELDS = [['anamnese', 'Ce que dit le patient', 'Depuis quand, ce qui le gêne, ce qu\'il a déjà pris', 4]];
 const FIELDS = [
   ['anamnese', 'Anamnèse', 'Histoire de la maladie, antécédents utiles', 3],
   ['examen_clinique', 'Examen clinique', 'Ce que le médecin a constaté', 2],
@@ -34,19 +37,21 @@ const STATES = {
 };
 const toInput = (date) => format(date, "yyyy-MM-dd'T'HH:mm");
 
-/** La saisie. `visit` : une consultation déjà préparée, à corriger. */
-function VisitForm({ patient, visit, doctors, appointments, onSaved, onDirtyChange }) {
+/** La saisie. `visit` : une consultation déjà préparée, à corriger. `booking` : le rendez-vous pour lequel on la prépare. */
+function VisitForm({ patient, visit, booking, fields, doctors, appointments, onSaved, onDirtyChange }) {
   const queryClient = useQueryClient();
-  const booked = appointments.find((rdv) => rdv.statut !== 'Annulé' && doctors.some(({ email }) => email === rdv.medecin_assigne))?.medecin_assigne;
+  const booked = booking?.medecin_assigne || appointments.find((rdv) => rdv.statut !== 'Annulé' && doctors.some(({ email }) => email === rdv.medecin_assigne))?.medecin_assigne;
   const proposed = doctors.find(({ email }) => email === (visit?.medecin_email || booked)) || (doctors.length === 1 ? doctors[0] : doctors.find(({ id }) => id === lastDoctorId()));
   const [chosenId, setChosenId] = useState(null);
   const doctor = doctors.find(({ id }) => id === chosenId) || proposed;
   const [start] = useState(() => ({
-    at: toInput(visit ? new Date(visit.date_consultation) : new Date()), motif: visit?.motif || (visit ? '' : reasonOf(appointments, booked)),
-    ...Object.fromEntries(FIELDS.map(([field]) => [field, visit?.[field] || ''])),
+    at: toInput(visit ? new Date(visit.date_consultation) : booking ? new Date(`${booking.date}T${booking.heure_debut.slice(0, 5)}`) : new Date()),
+    motif: visit?.motif || (visit ? '' : booking ? booking.motif || '' : reasonOf(appointments, booked)),
+    ...Object.fromEntries(fields.map(([field]) => [field, visit?.[field] || ''])),
   }));
   const [values, setValues] = useState(start);
   const set = (field) => (event) => setValues((prev) => ({ ...prev, [field]: event.target.value }));
+  const rdvId = visit?.rendez_vous_id || booking?.id;
   // Un nouvel essai après une coupure ne crée pas une seconde consultation.
   const [ref] = useState(() => crypto.randomUUID());
 
@@ -59,9 +64,10 @@ function VisitForm({ patient, visit, doctors, appointments, onSaved, onDirtyChan
   const save = useMutation({
     mutationFn: () => callSecretariat('save_consultation', {
       ...values, at: new Date(values.at).toISOString(), patient_id: patient.id, doctor_id: doctor.id, ref, ...(visit && { consultation_id: visit.id }),
+      ...(rdvId && { rendez_vous_id: rdvId }),
     }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['preparedVisits', patient.id] });
+      queryClient.invalidateQueries({ queryKey: ['preparedVisits'] });
       onSaved(doctor);
     },
     onError: (error) => toast.error("La consultation n'a pas été transmise", { description: plainError(error) }),
@@ -79,14 +85,14 @@ function VisitForm({ patient, visit, doctors, appointments, onSaved, onDirtyChan
         </div>
         <div className="space-y-1">
           <Label htmlFor="visite-date">Date et heure</Label>
-          <Input id="visite-date" type="datetime-local" required value={values.at} max={toInput(new Date())} onChange={set('at')} />
+          <Input id="visite-date" type="datetime-local" required value={values.at} max={rdvId ? undefined : toInput(new Date())} onChange={set('at')} />
         </div>
       </div>
       <div className="space-y-1">
         <Label htmlFor="visite-motif">Motif</Label>
         <Input id="visite-motif" autoFocus required maxLength={300} value={values.motif} onChange={set('motif')} placeholder="Ce qui amène le patient" />
       </div>
-      {FIELDS.map(([field, label, placeholder, rows]) => (
+      {fields.map(([field, label, placeholder, rows]) => (
         <div key={field} className="space-y-1">
           <Label htmlFor={`visite-${field}`}>{label}</Label>
           <Textarea id={`visite-${field}`} rows={rows} maxLength={field === 'diagnostic' ? 2000 : 10000} value={values[field]} onChange={set(field)} placeholder={placeholder} className="min-h-0 resize-none py-2.5 [field-sizing:content]" />
@@ -105,11 +111,13 @@ function VisitForm({ patient, visit, doctors, appointments, onSaved, onDirtyChan
 /**
  * Consultation écrite par le secrétariat, au nom d'un médecin du cabinet : à gauche celles que cette personne a préparées
  * pour ce patient, à droite la saisie. Le médecin seul la termine.
+ *
+ * @param {string} [appointmentId]  rendez-vous touché dans l'agenda : son heure, son médecin et son motif sont repris
  */
-export default function PreparedVisits({ patient, onDirtyChange }) {
+export default function PreparedVisits({ patient, currentUser, appointmentId, onDirtyChange }) {
   const queryClient = useQueryClient();
   const { members } = usePractice();
-  const doctors = useMemo(() => members.filter(({ role }) => ['admin', 'editor'].includes(role)), [members]);
+  const doctors = useMemo(() => members.filter(isDoctorAccount), [members]);
   const queryKey = ['preparedVisits', patient.id];
   const { data: visits = [], isLoading, isError, refetch } = useQuery({
     queryKey, queryFn: async () => (await callSecretariat('consultations', { patient_id: patient.id })).consultations,
@@ -119,7 +127,16 @@ export default function PreparedVisits({ patient, onDirtyChange }) {
     // Sans agenda, la saisie reste possible : le médecin et le motif se choisissent.
     queryFn: () => base44.entities.RendezVous.filter({ patient_id: patient.id, date: format(new Date(), 'yyyy-MM-dd') }, 'heure_debut', 20).catch(() => []),
   });
+  const bookingQuery = useQuery({
+    queryKey: ['rendezvous', 'un', appointmentId], enabled: !!appointmentId,
+    queryFn: () => base44.entities.RendezVous.filter({ id: appointmentId, patient_id: patient.id }).then(([found]) => found || null).catch(() => null),
+  });
+  const booking = bookingQuery.data;
+  const [isBookingDone, setIsBookingDone] = useState(false);
   const [editing, setEditing] = useState(null);
+  // Déjà préparée pour ce rendez-vous : on la corrige, au lieu d'en écrire une seconde.
+  const forBooking = booking && visits.find((visit) => visit.rendez_vous_id === booking.id && visit.state === 'waiting');
+  useEffect(() => { if (forBooking && !isBookingDone) setEditing(forBooking); }, [forBooking?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [sentTo, setSentTo] = useState(null); // médecin à qui la dernière vient d'être transmise
   const isDirty = useRef(false);
   const noteDirty = (dirty) => { isDirty.current = dirty; onDirtyChange(dirty); };
@@ -130,7 +147,7 @@ export default function PreparedVisits({ patient, onDirtyChange }) {
     mutationFn: (visit) => callSecretariat('cancel_consultation', { consultation_id: visit.id }),
     onSuccess: (_, visit) => { toast.success('Consultation retirée'); if (editing?.id === visit.id) setEditing(null); },
     onError: (error) => toast.error("La consultation n'a pas été retirée", { description: plainError(error) }),
-    onSettled: () => queryClient.invalidateQueries({ queryKey }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['preparedVisits'] }),
   });
   const askRemove = async (visit) => {
     if (await ask({ title: 'Retirer cette consultation ?', text: 'Le médecin ne la verra plus.', confirm: 'Retirer', danger: true })) remove.mutate(visit);
@@ -140,7 +157,7 @@ export default function PreparedVisits({ patient, onDirtyChange }) {
     <section aria-labelledby="visite-titre" className="space-y-4 p-4 xl:p-5">
       <div className="flex items-center gap-3">
         <LookIcon look="consultation" className="h-12 w-12 rounded-lg [&>svg.lucide]:h-6 [&>svg.lucide]:w-6" />
-        <h2 id="visite-titre" className="flex-1 text-xl font-semibold">{editing ? 'Corriger la consultation' : 'Nouvelle consultation'}</h2>
+        <h2 id="visite-titre" className="flex-1 text-xl font-semibold">{editing ? 'Corriger la consultation' : booking && !isBookingDone ? `Pour le rendez-vous du ${formatDate(booking.date)} à ${booking.heure_debut.slice(0, 5)}` : 'Nouvelle consultation'}</h2>
         {editing && <Button variant="ghost" size="icon" aria-label="Fermer la correction" onClick={() => edit(null)}><X /></Button>}
       </div>
       {sentTo ? (
@@ -148,8 +165,10 @@ export default function PreparedVisits({ patient, onDirtyChange }) {
           <p role="status" className="flex items-center gap-3 rounded-2xl bg-green-50 p-4 text-lg font-semibold text-green-900"><CheckCircle className="h-6 w-6 shrink-0" aria-hidden="true" /> {`Transmise à Dr ${sentTo.full_name || sentTo.email}`}</p>
           <Button variant="outline" onClick={() => setSentTo(null)}><Plus /> Une autre consultation</Button>
         </div>
-      ) : doctors.length === 0 || isPending ? <div className="flex justify-center p-6"><Loader2 className="animate-spin" aria-label="Chargement" /></div> : (
-        <VisitForm key={editing?.id || 'nouvelle'} patient={patient} visit={editing} doctors={doctors} appointments={appointments} onDirtyChange={noteDirty} onSaved={(doctor) => { setEditing(null); setSentTo(doctor); }} />
+      ) : doctors.length === 0 || isPending || (appointmentId && (bookingQuery.isPending || isLoading)) ? <div className="flex justify-center p-6"><Loader2 className="animate-spin" aria-label="Chargement" /></div> : (
+        <VisitForm
+          key={editing?.id || (isBookingDone ? 'nouvelle' : booking?.id) || 'nouvelle'} patient={patient} visit={editing} booking={isBookingDone ? undefined : booking} fields={mayBill(currentUser) ? FIELDS : DESK_FIELDS} doctors={doctors} appointments={appointments} onDirtyChange={noteDirty} onSaved={(doctor) => { setEditing(null); setSentTo(doctor); setIsBookingDone(true); }}
+        />
       )}
     </section>
   );

@@ -2,13 +2,14 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { clientIp, forbidden, isDoctor, serverError, sessionUser } from '../../shared/auth.ts';
 import { addDays, brusselsDate } from '../../shared/brussels.ts';
 import { asId, asText, readBody } from '../../shared/input.ts';
-import { balanceOf, doctorIdOf, doctorsFor, ELECTRONIC, isRefused, isSecretary, patientDueOf, setMandate, statusOncePaid } from '../../shared/officeBilling.ts';
+import { balanceOf, doctorIdOf, doctorsFor, ELECTRONIC, isBiller, isRefused, isSecretary, patientDueOf, setMandate, statusOncePaid } from '../../shared/officeBilling.ts';
 import { internshipFields, traineeOnDay, traineesOf } from '../../shared/internship.ts';
 import { matchesNiss, writtenNiss } from '../../shared/niss.ts';
 import { type Billed, checkAmounts, FLAGS, isKnownCode, isPreferentialRight, knownSituation, officialRate, type PriceLine, type Situation, type Verdict } from '../../shared/officialRates.ts';
 import { READ_ON } from '../../shared/officialRatesData.ts';
 import { ADMIN_VIEW, adminChanges, hasWrongPostalCode, readAdminFields } from '../../shared/patientAdmin.ts';
 import { isMember, keeperOf, NOT_MERGED, practiceStamp } from '../../shared/practice.ts';
+import { isNurse } from '../../shared/staff.ts';
 
 /**
  * Le secrétariat facture au nom d'un médecin qui l'y autorise, prépare ses ordonnances sans en faire, et tient la
@@ -24,7 +25,7 @@ import { isMember, keeperOf, NOT_MERGED, practiceStamp } from '../../shared/prac
  * Médecin et secrétariat :
  *  - send           : classe des attestations comme transmises (MyCareNet n'est pas encore relié), sauf celles dont
  *                     le prix ne tient pas
- * Secrétariat :
+ * Secrétaire médicale :
  *  - doctors        : médecins pour qui il facture, avec ce qui figure sur un reçu, et le nom de ceux qui ne l'ont pas autorisé
  *  - ask_mandate    : demande à un de ces médecins son autorisation ; lui seul la donne
  *  - patient_status : BIM, DMG et assurance d'un patient, qui décident du prix
@@ -32,16 +33,21 @@ import { isMember, keeperOf, NOT_MERGED, practiceStamp } from '../../shared/prac
  *  - invoices       : factures de ces médecins : 90 jours, et celles d'un an qui attendent encore quelque chose ;
  *                     toutes pour un patient précis
  *  - refused_count  : nombre d'attestations refusées par une mutuelle
- *  - bill           : crée une attestation, et note le paiement s'il est fait
+ *  - to_bill        : visites terminées des 14 derniers jours sans attestation, chez ces médecins : qui, quand, rien de médical
+ *  - no_bill        : rien à facturer pour cette visite ; elle quitte la liste
+ *  - bill           : crée une attestation, et note le paiement s'il est fait. Pour une visite de la liste, à la date de la visite
  *  - pay            : note le paiement d'une attestation existante
  *  - cancel         : annule le jour même une attestation qu'il a encodée
+ * Secrétariat et infirmière, sans autorisation d'un médecin : c'est le travail d'accueil de tout le cabinet
  *  - ask_renewal    : transmet une demande d'ordonnance ; seul le médecin prescrit
- * Secrétariat, sans autorisation d'un médecin : c'est le travail d'accueil de tout le cabinet
  *  - create_patient : crée un dossier partagé, ou rend celui qui porte déjà ce numéro national
  *  - update_patient : corrige l'identité, les coordonnées ou la mutuelle
+ * Secrétariat :
  *  - consultations, save_consultation, cancel_consultation : prépare une consultation au nom d'un médecin du cabinet,
  *                     en brouillon. Elle n'entre au dossier que lorsque ce médecin la termine ; dès qu'il l'ouvre, le
- *                     secrétariat ne la lit et ne la change plus
+ *                     secrétariat ne la lit et ne la change plus. Une secrétaire note le motif et ce que dit le patient,
+ *                     une secrétaire médicale tout le texte
+ *  - prepared       : rendez-vous dont la consultation est déjà préparée, pour le montrer dans l'agenda
  */
 
 const bad = (error: string, status = 400) => Response.json({ error }, { status });
@@ -64,8 +70,13 @@ const PAYMENTS = new Map([['CARD', 'CARD'], ['CASH', 'CASH'], ['BANK', 'BANK_TRA
 const RECEIVED = [...new Set(PAYMENTS.values())];
 /** Ce que le secrétariat écrit dans une consultation, et la longueur admise. */
 const NOTE_FIELDS: Record<string, number> = { motif: 300, anamnese: 10_000, examen_clinique: 10_000, diagnostic: 2_000, prescriptions: 10_000 };
-/** Une visite encodée après coup : pas plus d'un an en arrière, et jamais à venir. */
+/** Ce qu'une secrétaire sans fonction médicale en écrit : ce que le patient dit au téléphone ou au guichet. */
+const DESK_FIELDS = ['motif', 'anamnese'];
+/** Une visite encodée après coup : pas plus d'un an en arrière. À venir : seulement pour un rendez-vous de l'agenda, dans l'année. */
 const VISIT_DAYS = 365;
+const FREED = ['Annulé', 'Report', 'Reporté'];
+/** Jours pendant lesquels une visite terminée attend dans « À facturer ». */
+const TO_BILL_DAYS = 14;
 const MAX_LINES = 30;
 const MAX_CENTS = 10_000_00;
 const MAX_INVOICES = 1000;
@@ -255,7 +266,7 @@ export default async function (req: Request): Promise<Response> {
 
     if (body.action === 'mandates' || body.action === 'set_mandate') {
       if (!isDoctor(user)) return forbidden();
-      const office: Row[] = (await db.User.filter({ cabinet_id: practice, cabinet_membre: 'oui' }, 'full_name', 200)).filter(isSecretary);
+      const office: Row[] = (await db.User.filter({ cabinet_id: practice, cabinet_membre: 'oui' }, 'full_name', 200)).filter(isBiller);
       const active: Row[] = await db.BillingMandate.filter({ medecin_id: user.id, cabinet_id: practice, statut: 'active' }, 'debut', 200);
       // Une autorisation reste visible, et s'arrête, même si la personne a changé de rôle entre-temps.
       for (const { secretaire_id: id } of active) {
@@ -268,9 +279,9 @@ export default async function (req: Request): Promise<Response> {
         });
       }
       const person = office.find(({ id }) => id === asId(body.secretary_id));
-      if (!person) return bad('Cette personne ne fait pas partie du secrétariat de votre cabinet', 404);
+      if (!person) return bad("Cette personne n'est pas secrétaire médicale dans votre cabinet", 404);
       const isOn = body.on === true;
-      if (isOn && !isSecretary(person)) return bad('Cette personne ne fait pas partie du secrétariat de votre cabinet', 404);
+      if (isOn && !isBiller(person)) return bad("Cette personne n'est pas secrétaire médicale dans votre cabinet", 404);
       if (isOn && !user.numero_inami) return bad("Enregistrez d'abord votre numéro INAMI : il figure sur chaque attestation.", 409);
       await setMandate(db, user, person, isOn);
       await journal(isOn ? 'SERVER_BILLING_MANDATE_GIVEN' : 'SERVER_BILLING_MANDATE_ENDED', 'User', person.id, { secretariat: person.email });
@@ -311,7 +322,7 @@ export default async function (req: Request): Promise<Response> {
       return Response.json({ status });
     }
 
-    if (!isSecretary(user)) return forbidden('Réservé au secrétariat');
+    if (isDoctor(user)) return forbidden('Réservé au secrétariat');
 
     /** Le patient voit dans l'historique de son dossier qui a facturé, encaissé ou annulé en son nom. */
     const trace = (action: 'CREATE' | 'UPDATE', patientId: string, type: string, id: string) => db.DataAccessLog.create({
@@ -337,7 +348,7 @@ export default async function (req: Request): Promise<Response> {
       const isUrgent = body.urgent === true;
       const created = await db.PrescriptionRenewalRequest.create({
         // Un nom, pas un e-mail : l'adresse ouvrirait la demande, et la décision, à qui l'a transmise.
-        patient_id: patient.id, requested_at: new Date().toISOString(), requested_by: `${nameOf(user)} (secrétariat)`, transmise_par_id: user.id, medecin_email: doctor.email,
+        patient_id: patient.id, requested_at: new Date().toISOString(), requested_by: `${nameOf(user)} (${isNurse(user) ? 'soins infirmiers' : 'secrétariat'})`, transmise_par_id: user.id, medecin_email: doctor.email,
         status: 'PENDING', priority: isUrgent ? 'URGENT' : 'NORMAL', medications: [{ nom_produit: wanted }], cabinet_id: practice, creation_ref: ref,
       });
       const request = await keepFirst(db.PrescriptionRenewalRequest, created, { creation_ref: ref, transmise_par_id: user.id });
@@ -407,6 +418,18 @@ export default async function (req: Request): Promise<Response> {
       return answer(patient);
     }
 
+    if (!isSecretary(user)) return forbidden('Réservé au secrétariat');
+
+    if (body.action === 'prepared') {
+      const ids = [...new Set((Array.isArray(body.rendez_vous_ids) ? body.rendez_vous_ids : []).map(asId))].filter(Boolean).slice(0, 500);
+      const found: Row[] = ids.length ? await db.Consultation.filter({ rendez_vous_id: { $in: ids }, cabinet_id: practice, encode_par: { $nin: [null, ''] } }, '-date_consultation', 500) : [];
+      return Response.json({ prepared: found.map((row) => ({
+        rendez_vous_id: row.rendez_vous_id, par: row.encode_par,
+        // Retirer la sienne se peut tant que le médecin ne l'a pas ouverte ; la fiche n'est désignée que dans ce cas.
+        ...(row.encode_par_id === user.id && row.statut === 'Brouillon' && !row.draft_data && { id: row.id, patient_id: row.patient_id }),
+      })) });
+    }
+
     if (['consultations', 'save_consultation', 'cancel_consultation'].includes(body.action)) {
       const id = asId(body.consultation_id);
       const mine: Row[] = await db.Consultation.filter({
@@ -425,7 +448,7 @@ export default async function (req: Request): Promise<Response> {
         const doctorName = await doctorNames(mine);
         return Response.json({
           consultations: mine.map((row) => ({
-            id: row.id, date_consultation: row.date_consultation, medecin_nom: doctorName(row),
+            id: row.id, date_consultation: row.date_consultation, medecin_nom: doctorName(row), ...(row.rendez_vous_id && { rendez_vous_id: row.rendez_vous_id }),
             state: isUntouched(row) ? 'waiting' : row.statut === 'Brouillon' ? 'opened' : 'done',
             // Son propre texte, tant que le médecin n'y a pas touché. Après, c'est le dossier médical.
             ...(isUntouched(row) && { medecin_email: row.medecin_email, ...pick(row, Object.keys(NOTE_FIELDS)) }),
@@ -447,11 +470,23 @@ export default async function (req: Request): Promise<Response> {
       if (!patient) return bad("Ce dossier n'est pas partagé dans le cabinet : seul son médecin peut y écrire", 404);
       if (!isDoctor(doctor) || !isMember(doctor) || doctor.cabinet_id !== practice) return bad('Choisissez un médecin de votre cabinet');
       const ref = asId(body.ref);
-      const texts = Object.fromEntries(Object.entries(NOTE_FIELDS).map(([field, length]) => [field, asText(body[field], length)]));
+      const mayWrite = Object.entries(NOTE_FIELDS).filter(([field]) => isBiller(user) || DESK_FIELDS.includes(field));
+      const texts = Object.fromEntries(mayWrite.map(([field, length]) => [field, asText(body[field], length)]));
+      // Le rendez-vous de ce patient, dans cet agenda : sans lui, rien ne se prépare pour un autre jour à venir.
+      const rdvId = asId(body.rendez_vous_id);
+      const rdv = rdvId ? await db.RendezVous.get(rdvId).catch(() => null) : null;
+      if (rdvId && (rdv?.cabinet_id !== practice || rdv.patient_id !== patient.id || FREED.includes(rdv.statut))) return bad("Ce rendez-vous n'est plus dans l'agenda de ce patient. Rechargez la page.", 409);
       const at = Date.parse(typeof body.at === 'string' ? body.at : '');
       if (!ref || !texts.motif) return bad('Écrivez au moins le motif de la consultation');
-      if (Number.isNaN(at) || at > Date.now() + RETRY_MS || at < Date.now() - VISIT_DAYS * 86_400_000) return bad("Vérifiez la date : une consultation se note le jour même ou après, jusqu'à un an plus tard.");
-      const values = { ...texts, medecin_email: doctor.email, date_consultation: new Date(at).toISOString(), last_updated_by: user.email };
+      const latest = rdv ? addDays(brusselsDate(), VISIT_DAYS) : brusselsDate();
+      if (Number.isNaN(at) || at < Date.now() - VISIT_DAYS * 86_400_000 || brusselsDate(new Date(at)) > latest) {
+        return bad("Vérifiez la date : pour un autre jour à venir, préparez la consultation depuis son rendez-vous dans l'agenda.");
+      }
+      if (rdv && !known) {
+        const [other] = (await db.Consultation.filter({ rendez_vous_id: rdv.id, cabinet_id: practice }, '-date_consultation', 5)).filter((row: Row) => row.creation_ref !== ref || row.encode_par_id !== user.id);
+        if (other) return bad(other.encode_par && other.encode_par_id !== user.id ? `${other.encode_par} a déjà préparé cette consultation.` : 'Cette consultation est déjà préparée ou commencée.', 409);
+      }
+      const values = { ...texts, ...(rdv && { rendez_vous_id: rdv.id }), medecin_email: doctor.email, date_consultation: new Date(at).toISOString(), last_updated_by: user.email };
       const previousDoctor = known?.medecin_email;
       if (known) {
         if (known.patient_id !== patient.id) return bad('Consultation introuvable', 404);
@@ -473,6 +508,8 @@ export default async function (req: Request): Promise<Response> {
         await journal('SERVER_CONSULTATION_BY_SECRETARIAT', 'Consultation', created.id, { medecin: doctor.email });
         await trace('CREATE', patient.id, 'Consultation préparée', created.id);
       }
+      // Une visite à venir se voit dans l'agenda du médecin : une alerte par patient le noierait.
+      if (rdv && brusselsDate(new Date(at)) >= brusselsDate()) return Response.json({ id: consultation.id });
       await db.Notification.create({
         recipient_email: doctor.email, type: 'general', read: false, archived: false, title: 'Consultation à terminer',
         message: `${patientNameOf(patient)}, préparée par ${nameOf(user)}. Relisez-la, puis enregistrez-la.`,
@@ -485,7 +522,7 @@ export default async function (req: Request): Promise<Response> {
     const doctors = await doctorsFor(db, user);
     if (body.action === 'doctors' || body.action === 'ask_mandate') {
       const others: Row[] = (await db.User.filter({ cabinet_id: practice, cabinet_membre: 'oui' }, 'full_name', 200))
-        .filter((person: Row) => isDoctor(person) && !doctors.some(({ id }) => id === person.id));
+        .filter((person: Row) => isBiller(user) && isDoctor(person) && !doctors.some(({ id }) => id === person.id));
       if (body.action === 'doctors') {
         const trainees = await traineesOf(db, doctors.map(({ id }) => id));
         return Response.json({ doctors: doctors.map((doctor) => ({
@@ -515,6 +552,24 @@ export default async function (req: Request): Promise<Response> {
     const readInvoice = async (value: unknown): Promise<Row | null> => {
       const invoice = await db.Invoice.get(asId(value)).catch(() => null);
       return invoice && invoice.cabinet_id === practice && doctorOf(invoice) ? invoice : null;
+    };
+
+    /** Visite terminée chez un médecin qui autorise l'appelant, ou chez son assistant : à qui l'attester. */
+    const billedFor = async (): Promise<(visit: Row) => { doctor: Row; trainee?: Row } | null> => {
+      const trainees = await traineesOf(db, doctors.map(({ id }) => id));
+      return (visit) => {
+        const doctor = doctors.find(({ email }) => email === visit.medecin_email);
+        if (doctor) return { doctor };
+        const link = trainees.find(({ person }) => person.email === visit.medecin_email);
+        const supervisor = link && doctors.find(({ id }) => id === link.supervisorId);
+        return supervisor ? { doctor: supervisor, trainee: link.person } : null;
+      };
+    };
+    const FINISHED = { cabinet_id: practice, statut: { $in: ['Completee', 'Verrouillee'] } };
+    const readVisit = async (value: unknown) => {
+      const [visit] = asId(value) ? await db.Consultation.filter({ id: asId(value), ...FINISHED }, '-date_consultation', 1) : [];
+      const billed = visit && (await billedFor())(visit);
+      return billed ? { visit, ...billed } : null;
     };
 
     const paymentsOf = async (invoice: Row): Promise<Row[]> =>
@@ -601,10 +656,39 @@ export default async function (req: Request): Promise<Response> {
         return Response.json({ invoices: theirs.filter(isUseful).map(view) });
       }
 
+      case 'to_bill': {
+        const from = addDays(brusselsDate(), -TO_BILL_DAYS);
+        const forWhom = await billedFor();
+        const recent: Row[] = await db.Consultation.filter({ ...FINISHED, date_consultation: { $gte: `${from}T00:00:00.000Z` }, facture_id: { $in: [null, ''] }, sans_facture: { $in: [null, ''] } }, '-date_consultation', 500);
+        const visits = recent.flatMap((visit) => { const billed = forWhom(visit); return billed && !visit.import_ref ? [{ visit, day: brusselsDate(new Date(visit.date_consultation)), ...billed }] : []; });
+        const ids = [...new Set(visits.map(({ visit }) => visit.patient_id))];
+        const [patients, invoices]: Row[][] = ids.length ? await Promise.all([
+          db.Patient.filter({ id: { $in: ids }, cabinet_id: practice }, 'created_date', 500),
+          db.Invoice.filter({ patient_id: { $in: ids }, cabinet_id: practice, invoice_date: { $gte: from }, status: { $ne: 'CANCELLED' } }, '-invoice_date', MAX_INVOICES),
+        ]) : [[], []];
+        const isBilled = ({ visit, day, doctor, trainee }: { visit: Row; day: string; doctor: Row; trainee?: Row }) => invoices.some((invoice) =>
+          invoice.patient_id === visit.patient_id && invoice.invoice_date?.slice(0, 10) === day && [doctor.id, trainee?.id].includes(doctorIdOf(invoice)));
+        return Response.json({ visits: visits.filter((each) => patients.some(({ id }) => id === each.visit.patient_id) && !isBilled(each)).map(({ visit, doctor, trainee }) => ({
+          id: visit.id, patient_id: visit.patient_id, patient_name: patientNameOf(patients.find(({ id }) => id === visit.patient_id)!), date_consultation: visit.date_consultation,
+          doctor_id: doctor.id, medecin_nom: nameOf(trainee || doctor), ...(trainee && { trainee_id: trainee.id }),
+        })) });
+      }
+
+      case 'no_bill': {
+        const found = await readVisit(body.consultation_id);
+        if (!found) return bad('Visite introuvable', 404);
+        await db.Consultation.update(found.visit.id, { sans_facture: nameOf(user) });
+        await journal('SERVER_VISIT_NOT_BILLED', 'Consultation', found.visit.id, { medecin: found.doctor.email });
+        return Response.json({ id: found.visit.id });
+      }
+
       case 'bill': {
         const doctor = doctors.find(({ id }) => id === asId(body.doctor_id));
         if (!doctor) return forbidden("Ce médecin ne vous autorise pas à facturer en son nom");
-        const traineeId = asId(body.trainee_id);
+        const visitId = asId(body.consultation_id);
+        const found = visitId ? await readVisit(visitId) : null;
+        if (visitId && (!found || found.visit.patient_id !== asId(body.patient_id) || found.doctor.id !== doctor.id)) return bad('Visite introuvable', 404);
+        const traineeId = found ? found.trainee?.id || '' : asId(body.trainee_id);
         const trainee = traineeId ? (await traineesOf(db, [doctor.id])).find(({ person }) => person.id === traineeId)?.person : null;
         if (traineeId && !trainee) return bad("Ce médecin n'est pas l'assistant de celui au nom de qui vous facturez", 409);
         const patient = await readPatient(body.patient_id);
@@ -630,7 +714,8 @@ export default async function (req: Request): Promise<Response> {
         const [known] = await db.Invoice.filter({ creation_ref: ref, encode_par_id: user.id }, 'created_date', 1);
         // Une référence ne sert qu'à terminer sa propre attestation, jamais à en changer le médecin ou le patient.
         if (known && (known.cabinet_id !== practice || known.medecin_id !== doctor.id || known.patient_id !== patient.id)) return bad("Cette attestation n'est plus modifiable. Fermez cette fenêtre et recommencez.", 409);
-        const today = brusselsDate();
+        // L'attestation porte la date de la prestation, pas celle où on l'encode.
+        const today = found ? brusselsDate(new Date(found.visit.date_consultation)) : brusselsDate();
         const values = {
           cabinet_id: practice, medecin_id: doctor.id, encode_par: nameOf(user), encode_par_id: user.id, provider_id: doctor.email,
           medecin_nom: nameOf(doctor), medecin_inami: doctor.numero_inami || '', ...(trainee && internshipFields(doctor, trainee)),
@@ -679,6 +764,7 @@ export default async function (req: Request): Promise<Response> {
         if (!isSame) await db.InvoiceLine.bulkCreate(lines.map((line, index) => ({
           ...line, cabinet_id: practice, medecin_id: doctor.id, invoice_id: invoice.id, date_prestation: today, creation_ref: `${ref}-${index}`,
         }))).catch((error: Error) => console.error('Lignes détaillées non enregistrées:', error?.message));
+        if (found) await db.Consultation.update(found.visit.id, { facture_id: invoice.id });
         if (body.paid === true) invoice = await pay(invoice, PAYMENTS.get(method)!, `${ref}-paiement`);
         return Response.json({ invoice: view(invoice), unverified });
       }
@@ -706,7 +792,7 @@ export default async function (req: Request): Promise<Response> {
       case 'cancel': {
         const invoice = await readInvoice(body.invoice_id);
         if (!invoice || invoice.encode_par_id !== user.id) return bad('Vous ne pouvez annuler que vos propres attestations. Demandez au médecin.', 404);
-        if (invoice.invoice_date !== brusselsDate() || invoice.sent_at) return bad("Cette attestation est déjà envoyée ou date d'un autre jour : demandez au médecin de l'annuler.", 409);
+        if (brusselsDate(new Date(invoice.created_date)) !== brusselsDate() || invoice.sent_at) return bad("Cette attestation est déjà envoyée ou date d'un autre jour : demandez au médecin de l'annuler.", 409);
         const payments = await paymentsOf(invoice);
         if (payments.some((payment) => payment.reconciled_by !== user.email)) return bad("Une autre personne a noté un paiement sur cette attestation : demandez au médecin de l'annuler.", 409);
         const { updated } = await db.Invoice.updateMany(
@@ -714,6 +800,8 @@ export default async function (req: Request): Promise<Response> {
           { $set: { status: 'CANCELLED', amount_paid: 0, amount_due: 0, paid_at: null } },
         );
         if (!updated) return bad('Cette attestation vient de changer. Rechargez la page.', 409);
+        // Sa visite revient dans « À facturer ».
+        await db.Consultation.updateMany({ facture_id: invoice.id }, { $set: { facture_id: '' } });
         // Relancé après une coupure, il termine de retirer les paiements.
         for (const payment of payments) await db.Payment.delete(payment.id);
         const refunds = payments.map(({ amount, payment_method: mode }) => ({ montant: amount, mode }));

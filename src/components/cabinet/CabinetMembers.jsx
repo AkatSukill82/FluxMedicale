@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 import { plainError } from '@/lib/plainError';
+import { postOf } from '@/lib/staff';
 import { ROLE_LABELS } from '../auth/RBACGuard';
 import { useCabinetEntries } from './CabinetEntries';
 
@@ -99,7 +100,7 @@ export default function CabinetMembers({ cabinet }) {
                     )}>
                       <Checkbox checked={chosen.has(u.id)} disabled={elsewhere || isBusy} onCheckedChange={() => toggle(u.id)} />
                       <span className="min-w-0 flex-1 truncate font-medium">{u.full_name || u.email}</span>
-                      <span className="shrink-0 text-sm text-muted-foreground">{elsewhere ? 'Autre cabinet' : waiting.includes(u.id) ? 'En attente' : ROLE_LABELS[u.role]}</span>
+                      <span className="shrink-0 text-sm text-muted-foreground">{elsewhere ? 'Autre cabinet' : waiting.includes(u.id) ? 'En attente' : ROLE_LABELS[postOf(u)]}</span>
                     </label>
                   </li>
                 );

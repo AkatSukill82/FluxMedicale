@@ -50,7 +50,7 @@ export const CONTENTS = [
     id: 'consultation', title: 'Consultation',
     items: [
       { id: 'ecran', text: 'Écrite dans la page du patient, à côté de son dossier : ordonnance, Chapitre IV, certificat et attestation au même endroit' },
-      { id: 'preparee', text: "Consultation préparée par le secrétariat : motif, anamnèse et mesures. Le médecin la relit, la complète et la termine" },
+      { id: 'preparee', text: "Consultation préparée depuis le rendez-vous par la secrétaire : le motif et ce que dit le patient. Elle s'ouvre déjà remplie chez le médecin, qui la complète et la termine" },
       { id: 'suite', text: 'Motif repris du rendez-vous, jours de maladie en un clic, puis patient suivant et prochain rendez-vous' },
       { id: 'ecoute', text: "Écoute de la consultation : une IA range ce qui a été dit dans les rubriques, et vous relisez. Éteinte par défaut, avec l'accord du patient" },
       { id: 'brouillon', text: "Brouillon gardé en cas de coupure ou d'interruption" },
@@ -102,6 +102,17 @@ export const CONTENTS = [
     ],
   },
   {
+    id: 'soins', title: 'Soins infirmiers',
+    items: [
+      { id: 'demande', text: "Le médecin demande un soin dans le dossier : une seule fois ou à répéter jusqu'à une date. L'équipe infirmière est prévenue" },
+      { id: 'liste', text: 'Soins à faire de tout le cabinet : en retard, aujourd\'hui et les 7 prochains jours' },
+      { id: 'note', text: 'Chaque soin garde la date, l\'heure et le nom de l\'infirmière : plaie mesurée, tension, vaccin avec son lot, conseils' },
+      { id: 'oral', text: 'Un soin demandé de vive voix attend la confirmation du médecin' },
+      { id: 'lecture', text: "L'infirmière peut demander au médecin de lire un soin : il le trouve dans « À régler »" },
+      { id: 'dossier', text: 'L\'infirmière lit le dossier partagé, note mesures, vaccins et allergies, et demande une ordonnance. Elle ne prescrit pas, ne signe pas de certificat et ne facture pas' },
+    ],
+  },
+  {
     id: 'rappels', title: 'À rappeler',
     items: [
       { id: 'liste', text: 'Contrôles, vaccins et dépistages, pour ses patients ou tout le cabinet' },
@@ -116,7 +127,8 @@ export const CONTENTS = [
       { id: 'suivi', text: 'Ce qui est reçu et ce qui manque, avec un bouton « Payé ». Dans le dossier, une attestation s\'ouvre à côté de la liste' },
       { id: 'refus', text: 'Codes de refus des mutuelles expliqués' },
       { id: 'verifier', text: 'Vérifier une facture avant de la créer : prix comparé au tarif officiel, et ce qui manque pour la mutuelle. Pas pour un eAttest' },
-      { id: 'secretariat', text: 'Le secrétariat facture au nom du médecin qui l\'autorise, sans jamais avoir son certificat' },
+      { id: 'secretariat', text: 'La secrétaire médicale facture au nom du médecin qui l\'autorise, sans jamais avoir son certificat' },
+      { id: 'a-facturer', text: 'Visites à facturer : celles que le médecin a terminées et qui n\'ont pas encore d\'attestation' },
       { id: 'stage', text: "Médecin assistant : son maître de stage l'autorise, puis il atteste au nom du maître de stage. Les deux noms et numéros INAMI sont gardés" },
       { id: 'inami', text: "Nom et numéro INAMI du médecin ajoutés par le serveur à chaque envoi à la mutuelle, même quand le secrétariat facture" },
       { id: 'controle', text: 'Prix revérifié par le serveur quand le secrétariat facture, et avant chaque envoi à la mutuelle' },
@@ -138,6 +150,7 @@ export const CONTENTS = [
   {
     id: 'cabinet', title: 'Cabinet',
     items: [
+      { id: 'metiers', text: 'Cinq métiers : administrateur, médecin, infirmier, secrétaire médical et secrétaire. Chacun voit seulement ce qu\'il lui faut' },
       { id: 'partage', text: 'Dossiers partagés entre médecins, accès limité pour le secrétariat' },
       { id: 'accueil', text: 'Le secrétariat crée les patients et corrige leur identité, leurs coordonnées et leur mutuelle, sans rien voir de médical' },
       { id: 'messages', text: 'Messagerie interne avec pièces jointes' },

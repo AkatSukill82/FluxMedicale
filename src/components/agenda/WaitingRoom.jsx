@@ -36,7 +36,7 @@ export default function WaitingRoom({ rendezVous, patients, canConsult, question
             <li key={rdv.id}>
               {rdv.patient_id ? (
                 <Link
-                  to={createPageUrl(`Patients?patient=${rdv.patient_id}${canConsult ? '&action=consultation' : ''}`)}
+                  to={createPageUrl(`Patients?patient=${rdv.patient_id}${canConsult ? `&action=consultation&rdv=${rdv.id}` : ''}`)}
                   className={`${style} font-medium transition-colors hover:bg-blush focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
                 >{content}</Link>
               ) : <span className={style}>{content}</span>}

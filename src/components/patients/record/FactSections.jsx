@@ -1,6 +1,6 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Pencil, Plus, RefreshCw } from 'lucide-react';
+import { ChevronRight, Pencil, Plus, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { base44 } from '@/api/base44Client';
@@ -12,9 +12,9 @@ import { LookIcon } from './look';
 
 /**
  * Une rubrique du dossier, à gauche : ce qu'on sait, ou pourquoi on ne sait pas. Sans rien à montrer, elle tient sur une
- * ligne et propose d'ajouter. `onOpen` mène là où elle se change.
+ * ligne et propose d'ajouter. `onOpen` mène là où elle se change, ou se lit en entier sans `canEdit`.
  */
-export function Section({ title, look, isLoading, isError, isEmpty, empty, onOpen, footer, children }) {
+export function Section({ title, look, isLoading, isError, isEmpty, empty, onOpen, canEdit = true, footer, children }) {
   const isBlank = isEmpty && !isLoading && !isError;
   return (
     <section className="min-w-0 rounded-xl bg-card p-3 text-sm">
@@ -24,12 +24,12 @@ export function Section({ title, look, isLoading, isError, isEmpty, empty, onOpe
           <h3 className="text-base font-semibold leading-tight">{title}</h3>
           {isBlank && <p className="leading-snug text-muted-foreground">{empty}</p>}
         </div>
-        {onOpen && (
+        {onOpen && (canEdit || !isBlank) && (
           <Button
-            variant={isBlank ? 'secondary' : 'ghost'} size="icon" aria-label={`${isBlank ? 'Ajouter' : 'Modifier'} : ${title}`} onClick={onOpen}
+            variant={isBlank ? 'secondary' : 'ghost'} size="icon" aria-label={`${!canEdit ? 'Voir' : isBlank ? 'Ajouter' : 'Modifier'} : ${title}`} onClick={onOpen}
             className={cn('h-9 w-9 [&_svg]:size-4 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11', !isBlank && 'text-muted-foreground')}
           >
-            {isBlank ? <Plus /> : <Pencil />}
+            {!canEdit ? <ChevronRight /> : isBlank ? <Plus /> : <Pencil />}
           </Button>
         )}
       </div>
@@ -46,7 +46,7 @@ export function Section({ title, look, isLoading, isError, isEmpty, empty, onOpe
 const List = ({ children }) => <ul className="space-y-1 break-words">{children}</ul>;
 
 /** Antécédents encore valables, par genre, et ce qui reste d'une ancienne fiche. */
-export function HistorySection({ patient, onOpen }) {
+export function HistorySection({ patient, onOpen, canEdit }) {
   const { data: records = [], isLoading, isPending } = useQuery({
     queryKey: ['medicalHistory', patient.id],
     queryFn: () => base44.entities.MedicalHistory.filter({ patient_id: patient.id }, '-created_date'),
@@ -55,7 +55,7 @@ export function HistorySection({ patient, onOpen }) {
   const groups = groupHistory(records);
   const written = patient.antecedents_medicaux?.trim();
   return (
-    <Section title="Antécédents" look="antecedent" onOpen={onOpen} isLoading={isLoading} isError={isPending && !isLoading}
+    <Section title="Antécédents" look="antecedent" onOpen={onOpen} canEdit={canEdit} isLoading={isLoading} isError={isPending && !isLoading}
       isEmpty={groups.length === 0 && !written} empty="Aucun antécédent encodé.">
       <div className="space-y-2.5">
         {groups.map(({ label, items }) => (
@@ -80,10 +80,10 @@ export function HistorySection({ patient, onOpen }) {
 }
 
 /** @param {(medications: object[]) => void} [onRenew]  prépare une ordonnance avec le traitement de fond, à relire */
-export function TreatmentSection({ safetyData, onOpen, onRenew }) {
+export function TreatmentSection({ safetyData, onOpen, canEdit, onRenew }) {
   const drugs = [...new Set(describeTreatment(safetyData.ongoingMeds))];
   return (
-    <Section title="Traitement" look="ordonnance" onOpen={onOpen} isLoading={safetyData.isLoading} isError={safetyData.dataUnavailable && !safetyData.isLoading}
+    <Section title="Traitement" look="ordonnance" onOpen={onOpen} canEdit={canEdit} isLoading={safetyData.isLoading} isError={safetyData.dataUnavailable && !safetyData.isLoading}
       isEmpty={drugs.length === 0} empty="Aucun traitement encodé."
       footer={onRenew && safetyData.renewableMeds.length > 0 && (
         <Button variant="outline" size="sm" className="mt-3" onClick={() => onRenew(safetyData.renewableMeds)}><RefreshCw /> Renouveler</Button>

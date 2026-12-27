@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { plainError } from '@/lib/plainError';
+import { isDoctorAccount } from '@/lib/staff';
 import { usePractice } from '../cabinet/usePractice';
 import { getPatientName } from '../facturation/invoiceRules';
 import { callSecretariat, lastDoctorId, rememberDoctor } from './secretariat';
@@ -16,7 +17,7 @@ import { callSecretariat, lastDoctorId, rememberDoctor } from './secretariat';
 /** Le patient demande une ordonnance au téléphone : le secrétariat note, le médecin décide. */
 export default function AskPrescription({ patient, onClose }) {
   const { members } = usePractice();
-  const doctors = members.filter(({ role }) => ['admin', 'editor'].includes(role));
+  const doctors = members.filter(isDoctorAccount);
   const [chosenId, setChosenId] = useState(null);
   const doctorId = chosenId || (doctors.length === 1 ? doctors[0].id : doctors.find(({ id }) => id === lastDoctorId())?.id) || '';
   const [text, setText] = useState('');

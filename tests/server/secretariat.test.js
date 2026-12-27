@@ -246,9 +246,10 @@ test('annuler : ses propres attestations, le jour même, et le paiement avec', a
   await as(desk, bill({ paid: true }));
   const { id } = tables.Invoice[0];
   assert.equal((await as(desk2, { action: 'cancel', invoice_id: id })).status, 404, 'pas celle d’une autre personne');
-  tables.Invoice[0].invoice_date = '2026-12-27';
+  const { created_date: createdOn } = tables.Invoice[0];
+  tables.Invoice[0].created_date = '2026-12-27T09:00:00.000Z';
   assert.equal((await as(desk, { action: 'cancel', invoice_id: id })).status, 409, 'pas celle d’hier');
-  tables.Invoice[0].invoice_date = '2026-12-28';
+  tables.Invoice[0].created_date = createdOn;
   for (const who of [anne, desk2]) {
     tables.Payment[0].reconciled_by = who.email;
     assert.equal((await as(desk, { action: 'cancel', invoice_id: id })).status, 409, `pas un paiement noté par ${who.id}`);

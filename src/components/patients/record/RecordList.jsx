@@ -37,6 +37,7 @@ function Hint({ entry }) {
       </React.Fragment>
     ));
   }
+  if (kind === 'soin') return <span translate="no">{record.infirmier_nom}</span>;
   if (kind === 'document') return record.document_type ? FILE_TYPES[record.document_type] || FILE_TYPES.autre : t(WRITTEN_TYPES[record.type] || WRITTEN_TYPES.REPORT);
   return NOT_ACTIVE[record.tracking_status] || null;
 }
@@ -109,11 +110,12 @@ export default function RecordList({ record, filter, onFilter, years, shown, sel
       </div>
       {!only && (
         <div role="group" aria-label="Que montrer" className="flex shrink-0 flex-wrap gap-1">
-          {[{ key: 'all', filter: 'Tout' }, ...KINDS].map(({ key, filter: label }) => {
+          {/* Sans infirmière au cabinet, pas de filtre de plus. */}
+          {[{ key: 'all', filter: 'Tout' }, ...KINDS.filter(({ key }) => key !== 'soin' || counts.soin)].map(({ key, filter: label }) => {
             const Icon = LOOKS[key]?.icon;
             return (
               <Button
-                key={key} size="sm" variant={filter.kind === key ? 'default' : 'secondary'} aria-pressed={filter.kind === key} className="h-9 gap-1.5 px-2.5 [@media(pointer:coarse)]:h-11"
+                key={key} size="sm" variant={filter.kind === key ? 'default' : 'secondary'} aria-pressed={filter.kind === key} className={cn('h-9 gap-1.5 px-2.5 [@media(pointer:coarse)]:h-11', counts.soin && '[@container(max-width:32.99rem)]:px-2')}
                 title={label} onClick={() => onFilter({ ...filter, kind: key })}
               >
                 {/* Colonne étroite : les dessins de la liste remplacent les mots, pour tenir sur une ligne. */}

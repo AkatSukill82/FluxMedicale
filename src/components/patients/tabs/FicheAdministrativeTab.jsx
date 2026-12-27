@@ -18,7 +18,8 @@ import { nissValidator } from '../../eid/nissValidator';
 import GDPRConsentManager from '../../gdpr/GDPRConsentManager';
 import IdSupportButton from '../../idsupport/IdSupportButton';
 import PrescriptionReminders from '../../prescriptions/PrescriptionReminders';
-import { isSecretariat, updatePatient } from '../../secretariat/secretariat';
+import { isDoctorAccount } from '@/lib/staff';
+import { updatePatient } from '../../secretariat/secretariat';
 import { ageText } from '../family';
 import FamilySection, { telHref } from '../FamilySection';
 import { ChoiceField, Field, TextField } from '../PatientField';
@@ -207,7 +208,8 @@ export default function FicheAdministrativeTab({ patient, startEditing = false, 
   const canEdit = hasPermission(PERMISSIONS.EDIT_PATIENTS);
   const canEditMedical = hasPermission(PERMISSIONS.EDIT_MEDICAL_DATA);
   const canSeeMedical = hasPermission(PERMISSIONS.VIEW_MEDICAL_DATA);
-  const isOffice = isSecretariat(currentUser);
+  // Le secrétariat et l'infirmière corrigent la même chose : l'identité et la mutuelle.
+  const isOffice = !!currentUser && !isDoctorAccount(currentUser);
   const family = useFamily(patient);
 
   // Saisie en cours : { before, form, focusOn }. `before` dit ce que la personne a vraiment changé.

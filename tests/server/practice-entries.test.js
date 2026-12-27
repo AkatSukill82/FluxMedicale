@@ -135,7 +135,7 @@ test('un membre ne reçoit pas plus de droits sans l’accord d’un médecin du
   assert.equal(w.now('desk').role, 'user');
   for (const who of [owner, desk, eva]) assert.equal((await w.answer(who, true)).status, 404, who.id);
   const { entries: [entry] } = await w.entries(ben);
-  assert.deepEqual([entry.sorte, entry.before, entry.role], ['role', 'user', 'editor']);
+  assert.deepEqual([entry.sorte, entry.before, entry.role], ['role', 'secretaire_medicale', 'editor']);
   assert.equal((await w.answer(ben, true)).data.waiting, false);
   assert.equal(w.now('desk').role, 'editor');
 

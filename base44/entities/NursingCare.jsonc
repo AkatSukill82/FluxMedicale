@@ -1,0 +1,343 @@
+{
+  "name": "NursingCare",
+  "type": "object",
+  "description": "Contact d'une infirmière avec un patient : ce qui a été fait, quand et par qui. Écrite par la fonction nursing seule.",
+  "properties": {
+    "patient_id": {
+      "type": "string",
+      "description": "ID du patient",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
+    },
+    "cabinet_id": {
+      "type": "string",
+      "description": "Cabinet qui partage la fiche, ou identifiant du médecin qui travaille seul. Vide : le patient refuse le partage.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
+    },
+    "fait_le": {
+      "type": "string",
+      "description": "Date et heure du contact",
+      "format": "date-time"
+    },
+    "lieu": {
+      "type": "string",
+      "enum": [
+        "cabinet",
+        "domicile",
+        "telephone"
+      ]
+    },
+    "actes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Clés de shared/nursing.ts"
+    },
+    "observations": {
+      "type": "string",
+      "description": "Ce qui a été fait et constaté"
+    },
+    "plaie": {
+      "type": "object",
+      "description": "Suivi d'une plaie",
+      "properties": {
+        "endroit": {
+          "type": "string"
+        },
+        "longueur_mm": {
+          "type": "number"
+        },
+        "largeur_mm": {
+          "type": "number"
+        },
+        "aspect": {
+          "type": "string"
+        },
+        "pansement": {
+          "type": "string"
+        }
+      }
+    },
+    "base": {
+      "type": "string",
+      "enum": [
+        "",
+        "demande",
+        "orale",
+        "procedure"
+      ],
+      "description": "Pourquoi cet acte pouvait être fait : demande écrite, demande orale à confirmer, procédure écrite du cabinet. Vide : aucune demande n'est nécessaire"
+    },
+    "demande_id": {
+      "type": "string",
+      "description": "NursingOrder suivie"
+    },
+    "medecin_id": {
+      "type": "string",
+      "description": "Médecin qui l'a demandé, ou qui doit le voir"
+    },
+    "medecin_nom": {
+      "type": "string",
+      "description": "Son nom ce jour-là"
+    },
+    "infirmier_id": {
+      "type": "string",
+      "description": "Personne qui a fait le soin"
+    },
+    "infirmier_nom": {
+      "type": "string",
+      "description": "Son nom ce jour-là"
+    },
+    "a_voir": {
+      "type": "boolean",
+      "description": "L'infirmière demande au médecin de le lire"
+    },
+    "vu_par": {
+      "type": "string",
+      "description": "Médecin qui l'a lu"
+    },
+    "vu_le": {
+      "type": "string",
+      "description": "Moment de cette lecture"
+    },
+    "corrige_le": {
+      "type": "string",
+      "description": "Dernière correction, le jour même, par son auteur"
+    },
+    "retire_le": {
+      "type": "string",
+      "description": "Retiré du dossier affiché ; conservé pour la durée légale"
+    },
+    "retire_motif": {
+      "type": "string",
+      "description": "Raison du retrait"
+    },
+    "creation_ref": {
+      "type": "string",
+      "description": "Référence unique posée à la création, pour ne pas créer deux fois après une coupure"
+    }
+  },
+  "required": [
+    "patient_id",
+    "fait_le",
+    "infirmier_id"
+  ],
+  "rls": {
+    "create": {
+      "$and": [
+        {
+          "user_condition": {
+            "data.acces_dossiers": "ouvert"
+          }
+        },
+        {
+          "$or": [
+            {
+              "$and": [
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "data.cabinet_membre": "oui"
+                  }
+                },
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                }
+              ]
+            },
+            {
+              "$and": [
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                }
+              ]
+            },
+            {
+              "$and": [
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                },
+                {
+                  "data.cabinet_id": ""
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "read": {
+      "$and": [
+        {
+          "user_condition": {
+            "data.acces_dossiers": "ouvert"
+          }
+        },
+        {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "created_by": "{{user.email}}"
+            },
+            {
+              "$and": [
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "data.cabinet_membre": "oui"
+                  }
+                },
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                }
+              ]
+            },
+            {
+              "$and": [
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                }
+              ]
+            },
+            {
+              "$and": [
+                {
+                  "user_condition": {
+                    "data.cabinet_membre": "oui"
+                  }
+                },
+                {
+                  "$or": [
+                    {
+                      "user_condition": {
+                        "role": "editor"
+                      }
+                    },
+                    {
+                      "user_condition": {
+                        "role": "admin"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                }
+              ]
+            },
+            {
+              "$and": [
+                {
+                  "user_condition": {
+                    "data.cabinet_membre": "oui"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "data.fonction": "infirmier"
+                  }
+                },
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                }
+              ]
+            },
+            {
+              "$and": [
+                {
+                  "user_condition": {
+                    "role": "editor"
+                  }
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "systeme"
+      }
+    },
+    "delete": {
+      "$and": [
+        {
+          "user_condition": {
+            "data.acces_dossiers": "ouvert"
+          }
+        },
+        {
+          "$or": [
+            {
+              "$and": [
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "data.cabinet_membre": "oui"
+                  }
+                },
+                {
+                  "data.cabinet_id": "{{user.data.cabinet_id}}"
+                }
+              ]
+            },
+            {
+              "$and": [
+                {
+                  "user_condition": {
+                    "role": "admin"
+                  }
+                },
+                {
+                  "data.cabinet_id": "{{user.id}}"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

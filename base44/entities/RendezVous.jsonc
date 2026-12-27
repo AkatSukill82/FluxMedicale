@@ -27,7 +27,8 @@
         "Urgence",
         "T\u00e9l\u00e9consultation",
         "Vaccination",
-        "Bilan"
+        "Bilan",
+        "Soin infirmier"
       ],
       "default": "Consultation"
     },

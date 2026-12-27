@@ -78,7 +78,7 @@ test('un compte « Secrétariat » ouvert par erreur apprend quoi demander, et l
 
   const page = await open('claire', 'Utilisateurs');
   await page.getByRole('button', { name: 'Inviter un utilisateur' }).click();
-  await page.getByRole('dialog').getByRole('combobox').getByText(/^Médecin/).waitFor();
+  await page.getByRole('dialog').getByRole('combobox', { name: /^Rôle/ }).getByText('Médecin').waitFor();
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Modifier le rôle de Nora Peeters' }).click();
   const dialog = page.getByRole('dialog');

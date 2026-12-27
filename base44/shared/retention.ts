@@ -38,12 +38,12 @@ export const ERASED = [...PATIENT_ENTITIES, ...OFFICE_ENTITIES.filter((name) => 
 export const linksOf = (entity: string): string[] => LINKS[entity] || ['patient_id'];
 
 /** Écrites sans que le patient soit soigné : elles ne repoussent pas la fin du délai. */
-const NOT_A_CONTACT = ['Notification', 'FamilyLink', 'PatientRightsRequest', 'PatientReminder', 'PaymentReminder', 'FollowUpTask', 'PatientMerge'];
+const NOT_A_CONTACT = ['Notification', 'FamilyLink', 'PatientRightsRequest', 'PatientReminder', 'PaymentReminder', 'FollowUpTask', 'PatientMerge', 'NursingOrder'];
 const CONTACTS = ERASED.filter((name) => !NOT_A_CONTACT.includes(name));
 /** Date du soin d'une fiche reprise d'un autre logiciel. Ailleurs, la date d'encodage dans FluxMed suffit. */
 const CARE_DATES: Record<string, string[]> = {
   Consultation: ['date_consultation'], LabResult: ['sample_date', 'result_date'], Vaccination: ['vaccination_date'], VitalSigns: ['measured_at'], PatientDocument: ['document_date'],
-  Prescription: ['date_prescription'], EPrescription: ['date_prescription'], RendezVous: ['date'], Invoice: ['invoice_date'],
+  NursingCare: ['fait_le'], Prescription: ['date_prescription'], EPrescription: ['date_prescription'], RendezVous: ['date'], Invoice: ['invoice_date'],
 };
 /** Un antécédent repris dit quand une maladie a commencé, pas quand le patient est venu. */
 const NO_CARE_DATE = ['MedicalHistory'];

@@ -24,6 +24,7 @@ import RecurringInvoiceManager from '../components/facturation/RecurringInvoiceM
 import RevenueOverview from '../components/facturation/RevenueOverview';
 import SendingCenter from '../components/facturation/SendingCenter';
 import TarifManager from '../components/facturation/TarifManager';
+import ToBill, { useToBill } from '../components/facturation/ToBill';
 import {
   formatCents, getBalance, getCollected, getPatientDue, getPatientName, isAwaitingTransmission, isBillable, isInsuranceError,
   isOverdue, sendingState, useBillingAccess,
@@ -88,6 +89,7 @@ export default function FacturationPage() {
     },
   });
   const isOffice = isSecretariat(access.user);
+  const toBill = useToBill(isOffice);
   const invoices = useMemo(() => data?.invoices || [], [data]);
   const patients = data?.patients || [];
 
@@ -203,7 +205,9 @@ export default function FacturationPage() {
             </div>
           </section>
 
-          <section className="space-y-2.5">
+          {isOffice && <ToBill query={toBill} />}
+
+          {(refused.length + waiting.length + late.length > 0 || !toBill.data?.length) && <section className="space-y-2.5">
             <h2 className="text-lg font-semibold">À faire</h2>
             <TaskList empty="Rien à faire, tout est en ordre.">
               {refused.length > 0 && (
@@ -231,7 +235,7 @@ export default function FacturationPage() {
                 />
               )}
             </TaskList>
-          </section>
+          </section>}
 
           <section className="space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-3">

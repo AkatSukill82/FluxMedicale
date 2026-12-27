@@ -1,4 +1,6 @@
 import { fold } from '../../measures/formula.js';
+import { actOf, WOUND_FIELDS } from '../../nursing/acts.js';
+import { tr } from '../../../i18n/translate.js';
 
 /** Ce qui se lit au milieu du dossier, dans l'ordre des filtres. */
 export const KINDS = [
@@ -6,6 +8,7 @@ export const KINDS = [
   { key: 'labo', label: 'Labo', filter: 'Labo' },
   { key: 'ordonnance', label: 'Ordonnance', filter: 'Ordonnances' },
   { key: 'document', label: 'Document', filter: 'Documents' },
+  { key: 'soin', label: 'Soin infirmier', filter: 'Soins' },
 ];
 export const kindOf = (key) => KINDS.find((kind) => kind.key === key);
 
@@ -46,10 +49,10 @@ const drugLine = (drug) => [drug.nom_produit || drug.product_name || drug.name, 
 /**
  * Tout ce qui a été fait pour un patient, du plus récent au plus ancien.
  *
- * @param {object} record  { consultations, reports, prescriptions, electronic (ordonnances électroniques simulées), documents (écrits dans l'app), files (reçus ou ajoutés) }
+ * @param {object} record  { consultations, reports, prescriptions, electronic (ordonnances électroniques simulées), documents (écrits dans l'app), files (reçus ou ajoutés), cares (soins infirmiers) }
  * @returns {{ id, kind, record, title, author, time, day, fields: [string, string][], text }[]}
  */
-export function buildEntries({ consultations = [], reports = [], prescriptions = [], electronic = [], documents = [], files = [] }) {
+export function buildEntries({ consultations = [], reports = [], prescriptions = [], electronic = [], documents = [], files = [], cares = [] }) {
   return [
     ...consultations.map((c) => entry('consultation', c, {
       date: c.date_consultation, title: c.motif, author: c.medecin_email,
@@ -66,6 +69,10 @@ export function buildEntries({ consultations = [], reports = [], prescriptions =
     ...documents.map((d) => entry('document', d, { date: d.created_date, title: d.title, author: d.created_by, fields: [['Contenu', textOf(d.content_html)]] })),
     ...files.map((f) => entry('document', f, {
       date: f.document_date || f.created_date, title: f.title || f.file_name, author: f.medecin_email || f.created_by, fields: [['Description', f.description], ['Mots-clés', f.tags?.join(', ')]],
+    })),
+    ...cares.filter((care) => !care.retire_le).map((care) => entry('soin', care, {
+      date: care.fait_le, title: (care.actes || []).map((act) => tr(actOf(act).label)).join(', '),
+      fields: [...WOUND_FIELDS.map(([key, label]) => [label, care.plaie?.[key]]), ['Observations', care.observations]],
     })),
   ].sort((a, b) => b.time - a.time);
 }

@@ -1,6 +1,7 @@
 import { isDoctor } from './auth.ts';
 import { notifyPerson } from './notify.ts';
 import { isMember, OFFICE_ENTITIES, TEAM_ENTITIES } from './practice.ts';
+import { givesMore, POSTS, postOf, readPost } from './staff.ts';
 
 /**
  * Personne n'entre dans un cabinet sans l'accord d'un de ses médecins, administrateur compris.
@@ -13,9 +14,6 @@ import { isMember, OFFICE_ENTITIES, TEAM_ENTITIES } from './practice.ts';
  */
 // deno-lint-ignore no-explicit-any
 type Row = Record<string, any>;
-
-const RIGHTS: Record<string, number> = { user: 0, editor: 1, admin: 2 };
-export const givesMore = (before: string, after: string): boolean => (RIGHTS[after] ?? 0) > (RIGHTS[before] ?? 0);
 
 /** Médecins d'un cabinet, qui peuvent accepter quelqu'un. */
 export const doctorsIn = async (db: Row, cabinetId: string): Promise<Row[]> =>
@@ -82,8 +80,8 @@ export async function missingAgreements(db: Row, cabinet: Row, caller: Row, adde
 }
 
 /** Un membre reçoit plus de droits : qui doit l'accepter ? `refused` : plus aucun médecin ne le peut. */
-export async function roleAgreement(db: Row, target: Row, role: string, caller: Row): Promise<'none' | 'cabinet' | 'refused'> {
-  if (!isMember(target) || !givesMore(target.role, role)) return 'none';
+export async function roleAgreement(db: Row, target: Row, post: string, caller: Row): Promise<'none' | 'cabinet' | 'refused'> {
+  if (!isMember(target) || !givesMore(postOf(target), post)) return 'none';
   const doctors = await doctorsIn(db, target.cabinet_id);
   if (doctors.some(({ id }) => id === caller.id)) return 'none';
   if (doctors.some(({ id }) => id !== target.id)) return 'cabinet';
@@ -94,16 +92,15 @@ export async function roleAgreement(db: Row, target: Row, role: string, caller: 
   return await hasRecords(db, target.cabinet_id) ? 'refused' : 'none';
 }
 
-const ROLES: Record<string, string> = { admin: 'administrateur', editor: 'médecin', user: 'secrétariat' };
 const LINK = 'ProfilMedecin?onglet=cabinet';
 const nameOf = (person: Row): string => person.full_name || person.email;
 
 /** Prévient les médecins du cabinet qu'une entrée attend leur accord. */
-export async function askDoctors(db: Row, cabinet: Row, person: Row, role: string): Promise<void> {
+export async function askDoctors(db: Row, cabinet: Row, person: Row, post: string): Promise<void> {
   for (const doctor of (await doctorsIn(db, cabinet.id)).filter(({ id }) => id !== person.id)) {
     await notifyPerson(db, doctor.email, {
       title: 'Une personne attend votre accord', link: LINK,
-      message: `${nameOf(person)} (${ROLES[role]}) aura accès au cabinet « ${cabinet.nom} » si un médecin accepte. Répondez dans Paramètres, onglet Cabinet.`,
+      message: `${nameOf(person)} (${POSTS[readPost(post)]?.name}) aura accès au cabinet « ${cabinet.nom} » si un médecin accepte. Répondez dans Paramètres, onglet Cabinet.`,
     });
   }
 }

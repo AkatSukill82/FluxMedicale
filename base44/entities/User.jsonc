@@ -286,6 +286,17 @@
         }
       }
     },
+    "fonction": {
+      "type": "string",
+      "description": "Métier d'un compte sans rôle médical : secretaire, secretaire_medicale ou infirmier. Vide : secrétaire médicale. Écrit par la fonction cabinet, comme le rôle",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
+    },
     "facture_pour": {
       "type": "array",
       "items": {

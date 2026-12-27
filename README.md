@@ -50,6 +50,10 @@ La fonction `agendaLinks` lit un agenda externe par son lien .ics, à l'ouvertur
 
 Le secrétariat ne lit ni n'écrit aucune facture directement : la fonction `secretariat` le fait au nom d'un médecin qui l'autorise, et vérifie chaque prix. Elle crée et corrige aussi la partie administrative des dossiers partagés. Voir `docs/certificat-secretariat.md`.
 
+## Métiers du cabinet
+
+Base44 ne connaît que trois niveaux (`admin`, `editor`, `user`). Le métier d'un compte `user` est dans `User.fonction`, que seul le serveur écrit : `infirmier`, `secretaire_medicale` ou `secretaire`. La liste est dans `base44/shared/staff.ts` et `src/lib/staff.js`. Les soins infirmiers passent par la fonction `nursing`. Voir `docs/metiers.md`.
+
 ## Messages avec les patients et vidéo
 
 La page publique `/messages-patient#<code>` (`src/messages`) appelle la fonction `patientChat`, ouverte sans connexion. Le médecin donne le lien dans le dossier, onglet « Plus » puis « Messages ». Seule l'empreinte du lien est gardée : perdu, il se remplace. L'administrateur l'allume dans Utilisateurs, « Services externes ». Aucun secret à ajouter.

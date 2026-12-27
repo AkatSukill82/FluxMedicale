@@ -2,6 +2,7 @@ import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { cn } from '@/lib/utils';
+import { hasAgenda } from '@/lib/staff';
 import { Loader2 } from 'lucide-react';
 import { format, startOfWeek, addDays } from 'date-fns';
 import { dateLocale, SHORT_DAY } from '@/i18n/dateLocale';
@@ -20,7 +21,7 @@ export default function DoctorAvailabilityView({ currentDate }) {
       ]);
 
       // Sans accès à la liste des utilisateurs, on part des propriétaires de créneaux.
-      const doctors = users.filter(u => ['admin', 'editor'].includes(u.role));
+      const doctors = users.filter(hasAgenda);
       slots.forEach(({ medecin_email: email }) => {
         if (email && !doctors.some(d => d.email === email)) doctors.push({ email, full_name: email });
       });

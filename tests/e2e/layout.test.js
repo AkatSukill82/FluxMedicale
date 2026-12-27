@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { startApp } from '../support/browser.js';
+import data from './data.js';
 
 /** Pages dont le contenu va d'un bord à l'autre de leur cadre, avec les patients inventés. */
 const PAGES = [
@@ -34,12 +35,14 @@ function readMargins() {
 }
 
 test('chaque page remplit un grand écran, au milieu, comme la recherche du haut', async (t) => {
-  const { open } = await startApp(t);
-  const queue = [...PAGES];
+  const nurse = { id: 'noor', email: 'noor.aziz@example.be', full_name: 'Noor Aziz', role: 'user', fonction: 'infirmier', cabinet_id: 'oak', cabinet_membre: 'oui' };
+  const { open } = await startApp(t, { changes: { User: [...data.User, nurse] } });
+  // « Soins » n'existe que pour l'équipe infirmière.
+  const queue = [...PAGES, 'Soins', 'Patients?patient=helene&tab=soins'];
   const offCentre = [];
   await Promise.all([1, 2, 3].map(async () => {
     for (let path = queue.shift(); path; path = queue.shift()) {
-      const page = await open('claire', path, { size: 'wide' });
+      const page = await open(/soins/i.test(path) ? 'noor' : 'claire', path, { size: 'wide' });
       await page.locator('main h1').first().waitFor({ state: 'attached' });
       await page.waitForLoadState('networkidle');
       // La page glisse à sa place en arrivant.

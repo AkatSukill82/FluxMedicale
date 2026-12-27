@@ -1,5 +1,19 @@
 [
   {
+    "number": "0.30",
+    "date": "2026-12-27",
+    "title": "Un accès pour chaque métier du cabinet",
+    "items": [
+      { "id": "0.30-1", "kind": "nouveau", "text": "Les infirmières ont leur accès : soins à faire, dossier partagé, mesures, vaccins et allergies" },
+      { "id": "0.30-2", "kind": "nouveau", "text": "Le médecin demande un soin dans le dossier, une seule fois ou à répéter. L'équipe infirmière est prévenue" },
+      { "id": "0.30-3", "kind": "nouveau", "text": "Chaque soin noté apparaît dans le dossier du patient, avec l'heure et le nom de l'infirmière" },
+      { "id": "0.30-4", "kind": "nouveau", "text": "Dans l'agenda, la secrétaire touche un rendez-vous et prépare la consultation. Chez le médecin, elle s'ouvre déjà remplie" },
+      { "id": "0.30-5", "kind": "nouveau", "text": "Dans Facturation, la secrétaire médicale voit les visites terminées qui n'ont pas encore d'attestation" },
+      { "id": "0.30-6", "kind": "nouveau", "text": "Secrétaire et secrétaire médicale sont deux métiers. La secrétaire médicale facture, la secrétaire non. À choisir dans Utilisateurs" },
+      { "id": "0.30-7", "kind": "mieux", "text": "Dans l'agenda, un rendez-vous montre le nom complet du médecin et si la consultation est préparée" }
+    ]
+  },
+  {
     "number": "0.29.1",
     "date": "2026-12-27",
     "title": "Code QR pour protéger votre compte",

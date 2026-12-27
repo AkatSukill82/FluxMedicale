@@ -1,10 +1,11 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Page from '@/components/Page';
 import PageHeader from '@/components/PageHeader';
 import { isWaitingForPractice } from '@/lib/practice';
+import { isDoctorAccount, isNurse, POSTS, postOf } from '@/lib/staff';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -45,9 +46,10 @@ import {
   Stethoscope,
   Trash2,
   UserCog,
-  Eye,
-  Pencil,
-  Crown
+  CalendarDays,
+  Crown,
+  HeartPulse,
+  ReceiptText,
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
@@ -62,6 +64,28 @@ import ExternalServicesPanel from '@/components/gdpr/ExternalServicesPanel';
 import { validateEmail } from '@/components/utils/validators';
 import DoctorNumber from '../components/profile/DoctorNumber';
 import StatStrip from '../components/StatStrip';
+
+const POST_ICONS = { admin: Crown, editor: Stethoscope, infirmier: HeartPulse, secretaire_medicale: ReceiptText, secretaire: CalendarDays };
+
+function PostBadge({ user }) {
+  const post = postOf(user);
+  const Icon = POST_ICONS[post];
+  return <Badge className={`${ROLE_COLORS[post].bg} ${ROLE_COLORS[post].text} gap-1`}><Icon className="h-3 w-3" /> {ROLE_LABELS[post]}</Badge>;
+}
+
+/** Les métiers du cabinet. Ce que chacun permet s'écrit sous le choix. */
+function PostChoice({ id, value, onChange }) {
+  return (
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger id={id}><SelectValue /></SelectTrigger>
+      <SelectContent>
+        {Object.entries(POST_ICONS).map(([post, Icon]) => (
+          <SelectItem key={post} value={post}><span className="flex items-center gap-2"><Icon className="h-4 w-4 text-muted-foreground" /> {ROLE_LABELS[post]}</span></SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
 
 export default function Utilisateurs() {
   // « À régler » mène droit aux services externes.
@@ -91,6 +115,13 @@ export default function Utilisateurs() {
     enabled: !!currentUser
   });
 
+  // Les personnes invitées et arrivées depuis reçoivent le métier choisi pour elles.
+  const isAdmin = currentUser?.role === 'admin';
+  useEffect(() => {
+    if (!isAdmin) return;
+    base44.functions.invoke('cabinet', { action: 'invite_post' }).then(() => queryClient.invalidateQueries({ queryKey: ['users'] })).catch(() => {});
+  }, [isAdmin, queryClient]);
+
   const updateRoleMutation = useMutation({
     mutationFn: async ({ userId, newRole }) => {
       return (await base44.functions.invoke('cabinet', { action: 'set_role', user_id: userId, role: newRole })).data;
@@ -109,7 +140,9 @@ export default function Utilisateurs() {
 
   const inviteMutation = useMutation({
     mutationFn: async ({ email, role }) => {
-      return await base44.users.inviteUser(email, role);
+      // Base44 ne connaît que trois niveaux : le métier choisi est retenu à part, et donné quand la personne arrive.
+      if (POSTS[role].fonction) await base44.functions.invoke('cabinet', { action: 'invite_post', email, role });
+      return await base44.users.inviteUser(email, POSTS[role].role);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['users'] });
@@ -159,7 +192,7 @@ export default function Utilisateurs() {
 
   const handleEditRole = (user) => {
     setSelectedUser(user);
-    setEditRole(user.role || 'user');
+    setEditRole(postOf(user));
     setShowEditDialog(true);
   };
 
@@ -191,17 +224,6 @@ export default function Utilisateurs() {
   };
 
 
-  const getRoleBadge = (role) => {
-    const colors = ROLE_COLORS[role] || ROLE_COLORS[ROLES.VIEWER];
-    const icons = { admin: Crown, editor: Pencil, user: Eye };
-    const Icon = icons[role] || Eye;
-    return (
-      <Badge className={`${colors.bg} ${colors.text} gap-1`}>
-        <Icon className="w-3 h-3" />
-        {ROLE_LABELS[role] || role}
-      </Badge>
-    );
-  };
 
   return (
     <Page className="space-y-6">
@@ -238,7 +260,8 @@ export default function Utilisateurs() {
         items={[
           { label: 'Administrateurs', value: users.filter(u => u.role === 'admin').length },
           { label: 'Médecins', value: users.filter(u => u.role === 'editor').length },
-          { label: 'Secrétariat', value: users.filter(u => u.role === 'user').length },
+          { label: 'Infirmiers', value: users.filter(isNurse).length },
+          { label: 'Secrétariat', value: users.filter((u) => !isDoctorAccount(u) && !isNurse(u)).length },
           { label: 'Total', value: users.length },
         ]}
       />
@@ -303,7 +326,7 @@ export default function Utilisateurs() {
                     {isWaitingForPractice(user) && (
                       <Badge variant="outline" className="border-orange-200 bg-orange-50 text-orange-950" title="Ajoutez cette personne dans l'onglet « Cabinets »">Sans cabinet : aucun accès</Badge>
                     )}
-                    {getRoleBadge(user.role)}
+                    <PostBadge user={user} />
                     {/* Le champ n'est pas encore tenu à jour par le serveur : son
                         absence ne prouve pas que la 2FA est désactivée. */}
                     {user.mfa_enabled && (
@@ -383,32 +406,8 @@ export default function Utilisateurs() {
               />
             </div>
             <div className="space-y-2">
-              <Label>Rôle *</Label>
-              <Select value={inviteForm.role} onValueChange={(v) => setInviteForm({...inviteForm, role: v})}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="editor">
-                    <div className="flex items-center gap-2">
-                      <Pencil className="w-4 h-4 text-blue-600" />
-                      Médecin : consultations, ordonnances, factures
-                    </div>
-                  </SelectItem>
-                  <SelectItem value="admin">
-                    <div className="flex items-center gap-2">
-                      <Crown className="w-4 h-4 text-red-600" />
-                      Administrateur : tous les accès
-                    </div>
-                  </SelectItem>
-                  <SelectItem value="user">
-                    <div className="flex items-center gap-2">
-                      <Eye className="w-4 h-4 text-green-600" />
-                      Secrétariat : accueil, agenda et messagerie
-                    </div>
-                  </SelectItem>
-                </SelectContent>
-              </Select>
+              <Label htmlFor="invite-role">Rôle *</Label>
+              <PostChoice id="invite-role" value={inviteForm.role} onChange={(role) => setInviteForm({ ...inviteForm, role })} />
             </div>
             <div className="p-3 bg-muted rounded-lg text-sm text-muted-foreground">
               {ROLE_DESCRIPTIONS[inviteForm.role]}
@@ -437,36 +436,12 @@ export default function Utilisateurs() {
           <div className="py-4 space-y-4">
             <div className="space-y-2">
               <Label>Rôle actuel</Label>
-              <div>{getRoleBadge(selectedUser?.role)}</div>
+              <div>{selectedUser && <PostBadge user={selectedUser} />}</div>
             </div>
 
             <div className="space-y-2">
-              <Label>Nouveau rôle</Label>
-              <Select value={editRole} onValueChange={setEditRole}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="admin">
-                    <div className="flex items-center gap-2">
-                      <Crown className="w-4 h-4 text-red-600" />
-                      Admin
-                    </div>
-                  </SelectItem>
-                  <SelectItem value="editor">
-                    <div className="flex items-center gap-2">
-                      <Pencil className="w-4 h-4 text-blue-600" />
-                      Médecin
-                    </div>
-                  </SelectItem>
-                  <SelectItem value="user">
-                    <div className="flex items-center gap-2">
-                      <Eye className="w-4 h-4 text-green-600" />
-                      Secrétariat
-                    </div>
-                  </SelectItem>
-                </SelectContent>
-              </Select>
+              <Label htmlFor="edit-role">Nouveau rôle</Label>
+              <PostChoice id="edit-role" value={editRole} onChange={setEditRole} />
             </div>
 
             {editRole && (
@@ -484,7 +459,7 @@ export default function Utilisateurs() {
             </Button>
             <Button 
               onClick={confirmRoleChange} 
-              disabled={updateRoleMutation.isPending || editRole === selectedUser?.role}
+              disabled={updateRoleMutation.isPending || editRole === (selectedUser && postOf(selectedUser))}
             >
               {updateRoleMutation.isPending ? 'Modification...' : 'Confirmer'}
             </Button>
@@ -500,7 +475,7 @@ export default function Utilisateurs() {
             <AlertDialogDescription>
               Un compte ne peut pas être désactivé depuis l'application. Pour retirer l'accès de{' '}
               {selectedUser?.full_name || selectedUser?.email}, supprimez l'utilisateur dans les paramètres
-              Base44 du projet. En attendant, vous pouvez réduire ses droits au rôle Secrétariat.
+              Base44 du projet. En attendant, vous pouvez réduire ses droits au rôle Secrétaire.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

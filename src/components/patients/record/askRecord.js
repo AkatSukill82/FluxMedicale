@@ -25,6 +25,7 @@ const KIND_WORDS = [
   ['consultation', /\b(consultations?|visites?|raadpleging(en)?|bezoek(en)?|visits?|appointments?)\b/],
   ['labo', /\b(labos?|laboratoire|prises? de sang|bilans?( sanguins?)?|analyses?|bloedafnames?|bloedonderzoek(en)?|bloed|blood tests?|labs?|blood)\b/],
   ['ordonnance', /\b(ordonnances?|prescriptions?|prescrit(e|es|s)?|voorschrift(en)?|voorgeschreven|prescribed)\b/],
+  ['soin', /\b(soins?|infirmi(er|ers|ere|eres)|pansements?|verzorging(en)?|verpleegkund\w*|nursing|dressings?)\b/],
   ['document', /\b(documents?|lettres?|courriers?|rapports?|certificats?|brie(f|ven)|documenten|verslag(en)?|attest(en)?|letters?|reports?|certificates?)\b/],
 ];
 const FACT_WORDS = [

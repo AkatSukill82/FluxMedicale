@@ -34,7 +34,9 @@ import {
   decrireConflits, dureeRdv, enAttente, genererCreneaux, getRdvPatientName, heureEnMinutes, minutesEnHeure, parseLocalDate, trouverConflits,
 } from '../components/agenda/agendaUtils';
 import { PERMISSIONS, usePermissions } from '../components/auth/RBACGuard';
-import { isSecretariat } from '../components/secretariat/secretariat';
+import { callSecretariat, isSecretariat } from '../components/secretariat/secretariat';
+import { isMember } from '@/lib/practice';
+import { hasAgenda, isNurse } from '@/lib/staff';
 import OfflineBanner from '../components/offline/OfflineBanner';
 import { getCachedPatients, getCachedRendezVous } from '../components/offline/OfflineService';
 import { useOnlineStatus } from '../components/OfflineIndicator';
@@ -65,6 +67,13 @@ const PANNEAUX = {
   rappels: { label: 'Rappels aux patients', largeur: 'max-w-4xl' },
   enligne: { label: 'Rendez-vous en ligne', largeur: 'max-w-xl' },
   agendas: { label: 'Relier un agenda externe', largeur: 'max-w-xl' },
+};
+
+const AUCUNE = {};
+/** Rendez-vous d'un patient connu, d'aujourd'hui aux trente prochains jours. */
+const rendezVousAVenir = (all = []) => {
+  const [debut, fin] = [new Date(), addDays(new Date(), 30)].map((date) => format(date, 'yyyy-MM-dd'));
+  return all.filter((rdv) => rdv.patient_id && rdv.date >= debut && rdv.date <= fin && !HORS_AGENDA.includes(rdv.statut)).map(({ id }) => id).slice(0, 500);
 };
 
 export default function Agenda() {
@@ -120,7 +129,8 @@ export default function Agenda() {
   const { hasPermission } = usePermissions(currentUser);
   const canConsult = hasPermission(PERMISSIONS.CREATE_CONSULTATIONS);
   const canBill = isSecretariat(currentUser) && hasPermission(PERMISSIONS.CREATE_INVOICES);
-  const estPraticien = ['admin', 'editor'].includes(currentUser?.role);
+  const canPrepare = isSecretariat(currentUser) && isMember(currentUser);
+  const estPraticien = hasAgenda(currentUser);
   const liens = useAgendaLinks({ enabled: isOnline });
   const origines = useMemo(() => Object.fromEntries(liens.map(({ id, nom }) => [id, nom])), [liens]);
 
@@ -135,7 +145,7 @@ export default function Agenda() {
           base44.entities.User.list().catch(() => []),
           base44.entities.CalendarSlot.list('-start_time').catch(() => []),
         ]);
-        return { rendezVous, patients, users: users.filter((u) => ['admin', 'editor'].includes(u.role)), slots };
+        return { rendezVous, patients, users: users.filter(hasAgenda), slots };
       }
       const [rendezVous, patients] = await Promise.all([getCachedRendezVous(), getCachedPatients()]);
       return { rendezVous, patients, users: [], slots: [] };
@@ -193,6 +203,14 @@ export default function Agenda() {
     if (await accepterConflits({ ...rdv, ...data }, 'Déplacer')) updateMutation.mutate({ id: rdv.id, data });
   };
 
+  // Ce que le secrétariat a déjà préparé pour les rendez-vous affichés : la marque se voit sur chacun.
+  const aPreparer = canPrepare && isOnline ? rendezVousAVenir(agendaData?.rendezVous) : [];
+  const { data: preparees } = useQuery({
+    queryKey: ['preparedVisits', 'agenda', aPreparer.join()], enabled: aPreparer.length > 0,
+    queryFn: async () => (await callSecretariat('prepared', { rendez_vous_ids: aPreparer })).prepared,
+    select: (all) => Object.fromEntries(all.map((visite) => [visite.rendez_vous_id, visite])),
+  });
+
   // Un rendez-vous n'est jamais supprimé : annulé, il libère la plage et reste consultable.
   const annuler = async (rdv) => {
     if (await ask({
@@ -202,6 +220,9 @@ export default function Agenda() {
       cancel: 'Le garder',
     })) {
       updateMutation.mutate({ id: rdv.id, data: { statut: 'Annulé' } });
+      // La consultation préparée pour cette heure n'attend plus personne.
+      const preparee = preparees?.[rdv.id]?.id;
+      if (preparee) callSecretariat('cancel_consultation', { consultation_id: preparee }).then(() => queryClient.invalidateQueries({ queryKey: ['preparedVisits'] })).catch(() => toast.warning('La consultation préparée est restée', { description: 'Retirez-la dans le dossier du patient, onglet Consultation.' }));
     }
   };
   const retablir = async (rdv) => {
@@ -232,7 +253,7 @@ export default function Agenda() {
 
   // La liste des utilisateurs n'est lisible que par un administrateur : on complète
   // avec les collègues du cabinet, les praticiens déjà présents dans les rendez-vous et l'utilisateur connecté.
-  const praticiens = agendaData?.users.length ? [...agendaData.users] : members.filter((m) => ['admin', 'editor'].includes(m.role));
+  const praticiens = agendaData?.users.length ? [...agendaData.users] : members.filter(hasAgenda);
   const ajouterPraticien = (email, nom) => {
     if (email && !praticiens.some((p) => p.email === email)) praticiens.push({ email, full_name: nom || email });
   };
@@ -366,7 +387,7 @@ export default function Agenda() {
         ) : (
           <AgendaGrid
             jours={jours} rendezVous={rendezVous} patients={agendaData.patients} slots={slots}
-            enDeplacement={enDeplacement} canConsult={canConsult} canBill={canBill} questionnaires={questionnaires}
+            enDeplacement={enDeplacement} canConsult={canConsult} canBill={canBill} canCare={isNurse(currentUser)} preparees={canPrepare ? preparees || AUCUNE : undefined} praticiens={praticiens} questionnaires={questionnaires}
             onPick={(date, time) => setFormulaire({ creneau: { date, time } })} onMove={deplacer}
             onSelectDay={(jour) => { setCurrentDate(jour); choisirVue('jour'); }}
             onEdit={(rdv) => setFormulaire({ rdv })} onCancel={annuler} onRestore={retablir} onArrival={noterArrivee} onStartMove={setEnDeplacement}

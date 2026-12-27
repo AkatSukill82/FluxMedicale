@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Armchair, CalendarX, Check, ClipboardList, CreditCard, Ellipsis, FolderOpen, Globe, Link2, Move, Pencil, RotateCcw, Stethoscope, UserCheck, Video } from 'lucide-react';
+import { format } from 'date-fns';
+import { Armchair, Bandage, CalendarX, Check, ClipboardList, CreditCard, Ellipsis, FileCheck, FolderOpen, Globe, Link2, Move, Pencil, RotateCcw, Stethoscope, UserCheck, Video } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -18,6 +19,7 @@ const COULEURS = {
   Vaccination: 'bg-amber-200 text-amber-950',
   Bilan: 'bg-orange-200 text-orange-950',
   'Téléconsultation': 'bg-sky-200 text-sky-950',
+  'Soin infirmier': 'bg-blue-200 text-blue-950',
   Urgence: 'bg-red-600 text-white',
 };
 
@@ -35,17 +37,25 @@ const couleur = (rdv) => {
  * @param {object} [questionnaire] questionnaire du jour de ce patient, sans ses réponses
  * @param {string} [origine]  nom de l'agenda externe d'où vient ce rendez-vous
  * @param {boolean} [canBill]  secrétariat qui facture pour un médecin
+ * @param {boolean} [canPrepare]  secrétariat : écrit la consultation avant la visite
+ * @param {object} [preparee]  consultation déjà préparée pour ce rendez-vous : { par, id si elle est à cette personne }
+ * @param {boolean} [canCare]  infirmière : note un soin
  */
-export default function AgendaEvent({ rdv, nom, patients, court, detaille, canConsult, canBill, onEdit, onCancel, onRestore, onArrival, onStartMove, questionnaire, onQuestionnaire, origine, onLinkPatient, onDragStart, onDragEnd }) {
+export default function AgendaEvent({ rdv, nom, patients, court, detaille, canConsult, canBill, canPrepare, preparee, canCare, praticien, onEdit, onCancel, onRestore, onArrival, onStartMove, questionnaire, onQuestionnaire, origine, onLinkPatient, onDragStart, onDragEnd }) {
   const [ouvert, setOuvert] = useState(false);
   const estAnnule = ['Annulé', 'Report'].includes(rdv.statut);
   const heures = rdv.heure_fin ? `${rdv.heure_debut} - ${rdv.heure_fin}` : rdv.heure_debut;
   const statut = rdv.statut === 'Report' ? 'Reporté' : rdv.statut || 'Planifié';
   const attend = enAttente(rdv);
+  const estSoin = rdv.type_consultation === 'Soin infirmier';
   // Il se change dans l'autre agenda : ici, ni nouvelle heure ni annulation.
   const estExterne = !!rdv.agenda_lien_id;
   const estEnLigne = rdv.source === 'en_ligne';
   const video = canConsult && !estAnnule && rdv.type_consultation === 'Téléconsultation' && videoLink(rdv.lien_video);
+  const estPasse = rdv.date < format(new Date(), 'yyyy-MM-dd');
+  const avant = ['Planifié', 'Confirmé'].includes(rdv.statut || 'Planifié') && !estPasse;
+  // Une fois préparée, seule la personne qui l'a écrite la corrige, tant que le médecin ne l'a pas ouverte.
+  const peutPreparer = canPrepare && !!rdv.patient_id && avant && !estSoin && (!preparee || !!preparee.id);
   const puis = (action) => () => { setOuvert(false); action(rdv); };
 
   return (
@@ -65,6 +75,7 @@ export default function AgendaEvent({ rdv, nom, patients, court, detaille, canCo
           {attend && <Armchair className={cn('h-3.5 w-3.5 shrink-0', !court && 'mt-0.5')} />}
           {estExterne && <Link2 className={cn('h-3.5 w-3.5 shrink-0', !court && 'mt-0.5')} />}
           {estEnLigne && <Globe className={cn('h-3.5 w-3.5 shrink-0', !court && 'mt-0.5')} />}
+          {preparee && <FileCheck className={cn('h-3.5 w-3.5 shrink-0', !court && 'mt-0.5')} />}
           <span className={cn('min-w-0', court ? 'truncate' : 'line-clamp-2 [overflow-wrap:anywhere]')}>
             {/* Colonnes étroites : la grille donne déjà l'heure, la place va au nom. */}
             <span className={cn('tabular', !detaille && 'max-lg:hidden')}>{rdv.heure_debut} </span>
@@ -91,7 +102,8 @@ export default function AgendaEvent({ rdv, nom, patients, court, detaille, canCo
           <p className="tabular text-muted-foreground">{heures}, {rdv.type_consultation.toLowerCase()}, {attend ? `arrivé à ${rdv.arrive_a}` : statut.toLowerCase()}</p>
           {rdv.motif && <p className="mt-1">{rdv.motif}</p>}
           {questionnaire && <p className="mt-1 font-medium">{describeStatus(questionnaire)}</p>}
-          {rdv.medecin_assigne && <p className="mt-1 text-muted-foreground">Avec {rdv.medecin_assigne.split('@')[0]}</p>}
+          {preparee && <p className="mt-1 font-medium text-green-800">{`Consultation préparée par ${preparee.par}`}</p>}
+          {rdv.medecin_assigne && <p className="mt-1 text-muted-foreground">Avec <span translate="no">{praticien || rdv.medecin_assigne.split('@')[0]}</span></p>}
           {estExterne && (
             <p className="mt-1 text-muted-foreground">
               {origine ? <>Vient de « <span translate="no">{origine}</span> ».</> : <>Vient d&apos;un autre agenda.</>} Changez l&apos;heure là-bas.
@@ -120,11 +132,21 @@ export default function AgendaEvent({ rdv, nom, patients, court, detaille, canCo
           )}
           {rdv.patient_id && canConsult && !estAnnule && (
             <Button asChild variant={peutArriver(rdv) && !attend ? 'outline' : 'default'}>
-              <Link to={createPageUrl(`Patients?patient=${rdv.patient_id}&action=consultation`)}><Stethoscope /> Commencer la consultation</Link>
+              <Link to={createPageUrl(`Patients?patient=${rdv.patient_id}&action=consultation&rdv=${rdv.id}`)}><Stethoscope /> Commencer la consultation</Link>
             </Button>
           )}
-          {rdv.patient_id && canBill && !estAnnule && (
+          {peutPreparer && (
+            <Button asChild variant={preparee || (peutArriver(rdv) && !attend) ? 'outline' : 'default'}>
+              <Link to={createPageUrl(`Patients?patient=${rdv.patient_id}&action=consultation&rdv=${rdv.id}`)}><Stethoscope /> {preparee ? 'Corriger la consultation' : 'Préparer la consultation'}</Link>
+            </Button>
+          )}
+          {rdv.patient_id && canCare && !estAnnule && (
             <Button asChild variant={peutArriver(rdv) && !attend ? 'outline' : 'default'}>
+              <Link to={createPageUrl(`Patients?patient=${rdv.patient_id}&tab=soins`)}><Bandage /> Noter un soin</Link>
+            </Button>
+          )}
+          {rdv.patient_id && canBill && !estAnnule && !estSoin && rdv.date <= format(new Date(), 'yyyy-MM-dd') && (
+            <Button asChild variant={(peutArriver(rdv) && !attend) || peutPreparer ? 'outline' : 'default'}>
               <Link to={createPageUrl(`Patients?patient=${rdv.patient_id}&action=attestation`)} state={{ billFor: rdv.medecin_assigne }}><CreditCard /> Attestation</Link>
             </Button>
           )}

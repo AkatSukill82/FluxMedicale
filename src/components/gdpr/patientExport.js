@@ -11,6 +11,7 @@ import { relationLabel } from '@/components/patients/family';
 import { LOCALE } from '@/i18n/language';
 import { kindLabel, readableAnswers } from '@/components/questionnaire/answers';
 import { STATUSES, TRAJECTORIES } from '@/data/careTrajectories';
+import { actOf, PLACES, rhythmOf, WOUND_FIELDS } from '@/components/nursing/acts';
 
 const medicines = (list, name, duration) => (list || [])
   .map((m) => [m[name], m.posologie, m[duration] && `pendant ${m[duration]}`].filter(Boolean).join(', '))
@@ -71,6 +72,14 @@ export const SECTIONS = [
   { entity: 'VitalSigns', label: 'Paramètres mesurés', date: 'measured_at', rows: (r) => [
     ['Tension', r.systolic_bp && r.diastolic_bp && `${r.systolic_bp}/${r.diastolic_bp} mmHg`], ['Pouls', r.heart_rate], ['Température (°C)', r.temperature], ['Saturation (%)', r.oxygen_saturation], ['Poids (kg)', r.weight], ['Taille (cm)', r.height], ['IMC', r.bmi && showNumber(r.bmi)], ['Respiration (/min)', r.respiratory_rate], ['Glycémie (mg/dL)', r.glycemia], ['Douleur', r.pain_score != null && `${r.pain_score} sur 10`],
     ...(r.own_values || []).map((own) => [own.unit ? `${own.name} (${own.unit})` : own.name, [own.text || showNumber(own.value), own.formula && `(${own.formula})`].filter(Boolean).join(' ')]), ['Notes', r.notes],
+  ] },
+  { entity: 'NursingCare', label: 'Soins infirmiers', date: 'fait_le', rows: (r) => [
+    ['Soins', (r.actes || []).map((act) => actOf(act).label).join(', ')], ['Fait par', r.infirmier_nom], ['Où', PLACES.find(([key]) => key === r.lieu)?.[1]],
+    ...WOUND_FIELDS.map(([key, label]) => [label, r.plaie?.[key]]), ['Observations', r.observations],
+    ['Médecin', r.medecin_nom], ['Selon', r.base === 'procedure' ? 'La procédure écrite du cabinet' : ''], ['Lu par', r.vu_par], ['Retiré', r.retire_motif],
+  ] },
+  { entity: 'NursingOrder', label: 'Soins demandés', date: 'created_date', rows: (r) => [
+    ['Soin', actOf(r.acte).label], ['Précisions', r.precisions], ['Combien de fois', rhythmOf(r.tous_les)], ["Jusqu'au", showDate(r.jusqu_au)], ['Médecin', r.medecin_nom], ['Arrêté par', r.arrete_par],
   ] },
   { entity: 'GrowthMeasurement', label: 'Croissance', date: 'date_mesure', rows: (r) => [
     ['Poids (kg)', r.poids_kg], ['Taille (cm)', r.taille_cm], ['Périmètre crânien (cm)', r.perimetre_cranien_cm], ['IMC', r.imc && showNumber(r.imc)], ['Tension', r.tension_systolique && r.tension_diastolique && `${r.tension_systolique}/${r.tension_diastolique} mmHg`], ['Pouls', r.frequence_cardiaque], ['Température (°C)', r.temperature], ['Notes', r.notes],

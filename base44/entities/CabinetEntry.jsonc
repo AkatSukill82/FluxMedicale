@@ -18,7 +18,7 @@
     },
     "role": {
       "type": "string",
-      "description": "Rôle montré à la personne qui répond. S'il change entre-temps, elle doit répondre à nouveau."
+      "description": "Métier montré à la personne qui répond (shared/staff.ts). S'il change entre-temps, elle doit répondre à nouveau."
     },
     "attend": {
       "type": "array",

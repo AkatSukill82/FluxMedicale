@@ -19,7 +19,9 @@ export const useCabinetEntries = () => useQuery({
 });
 
 const WILL_READ = {
-  user: "Lira l'identité et les coordonnées des patients, et l'agenda. Pas le dossier médical.",
+  secretaire: "Lira l'identité et les coordonnées des patients, et l'agenda. Pas le dossier médical.",
+  secretaire_medicale: "Lira l'identité et les coordonnées des patients, et l'agenda. Pas le dossier médical.",
+  infirmier: 'Lira les dossiers médicaux partagés du cabinet et y notera ses soins. Ne prescrit pas et ne facture pas.',
   editor: 'Lira tous les dossiers partagés du cabinet.',
   admin: "Lira tous les dossiers partagés du cabinet, ses factures et l'historique des accès.",
 };

@@ -4,6 +4,7 @@ import { base44 } from '@/api/base44Client';
 import { useOfflinePatients } from '../offline/useOfflineData';
 import { recordAudit } from '@/lib/auditLog';
 import { readAll } from '@/lib/readAll';
+import { isDoctorAccount } from '@/lib/staff';
 import { usePractice } from '../cabinet/usePractice';
 import { dueBaseVaccines, dueScreenings, dueTasks, dueVaccines, groupByPatient, horizon, isMine, OPEN_TASKS } from './recalls';
 
@@ -18,7 +19,8 @@ const groupById = (records) => {
 /** Patients à rappeler : les siens, ou ceux de tout le cabinet à la demande. */
 export function useRecalls({ enabled = true } = {}) {
   const { user, shared, members } = usePractice();
-  const hasColleagues = shared && members.filter((m) => m.role !== 'user').length > 1;
+  // L'infirmière suit les patients de tout le cabinet : « les miens » ne veut rien dire pour elle.
+  const hasColleagues = shared && isDoctorAccount(user) && members.filter(isDoctorAccount).length > 1;
   const [showsPractice, setShowsPractice] = useState(false);
   const patientsQuery = useOfflinePatients('-created_date', LIMIT, { enabled });
   const query = useQuery({

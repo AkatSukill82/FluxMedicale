@@ -1,15 +1,18 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { startApp } from '../support/browser.js';
+import data from './data.js';
 
 const PAGES = {
   claire: ['Dashboard', 'Patients', 'Patients?patient=helene', 'Patients?vue=rappels', 'Agenda', 'Facturation', 'Inbox', 'Statistiques', 'Utilisateurs', 'Securite', 'Audit'],
   tom: ['Dashboard', 'Patients?patient=marc', 'Patients?vue=rappels', 'Agenda', 'Facturation', 'Inbox', 'Statistiques', 'Securite'],
   sofia: ['Dashboard', 'Patients', 'Patients?patient=helene', 'Agenda', 'Inbox', 'Stock', 'Securite'],
+  noor: ['Dashboard', 'Soins', 'Patients', 'Patients?patient=helene', 'Patients?patient=helene&tab=soins', 'Patients?vue=rappels', 'Agenda', 'Lettres', 'Inbox', 'Stock', 'Securite'],
 };
+const NURSE = { id: 'noor', email: 'noor.aziz@example.be', full_name: 'Noor Aziz', role: 'user', fonction: 'infirmier', cabinet_id: 'oak', cabinet_membre: 'oui' };
 
 test('chaque page s’ouvre sans erreur pour chaque rôle', async (t) => {
-  const { open, problems, serverProblems } = await startApp(t);
+  const { open, problems, serverProblems } = await startApp(t, { changes: { User: [...data.User, NURSE] } });
   // Trois pages à la fois : le parcours reste court sans saturer l'ordinateur.
   const visits = Object.entries(PAGES).flatMap(([person, paths]) => paths.map((path) => [person, path]));
   await Promise.all([1, 2, 3].map(async () => {

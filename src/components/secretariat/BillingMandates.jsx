@@ -39,7 +39,7 @@ export default function BillingMandates({ user }) {
       <CardContent className="space-y-3">
         {!isMember(user) || (!isLoading && !isError && people.length === 0) ? (
           <p className="text-muted-foreground">
-            {isMember(user) ? "Aucun compte « Secrétariat » dans votre cabinet. L'administrateur l'invite dans Utilisateurs." : "Vous n'êtes dans aucun cabinet : il faut d'abord y travailler avec votre secrétariat."}
+            {isMember(user) ? "Aucun compte « Secrétaire médical(e) » dans votre cabinet. L'administrateur l'invite dans Utilisateurs." : "Vous n'êtes dans aucun cabinet : il faut d'abord y travailler avec votre secrétariat."}
           </p>
         ) : isError ? (
           <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-red-50 px-4 py-3 text-red-800">

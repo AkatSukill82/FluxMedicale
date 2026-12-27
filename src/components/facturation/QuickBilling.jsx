@@ -18,6 +18,7 @@ import { receiptHtml } from '../consultation/receiptHtml';
 import { useUsualBilling } from '../consultation/usualBilling';
 import { BilledAs, billedFields, useBilledAs } from '../internship/billedAs';
 import { LookIcon } from '../patients/record/look';
+import { formatDate } from '../prescriptions/drugSafety';
 import { callSecretariat, isSecretariat, lastDoctorId, rememberDoctor, useBillingDoctors } from '../secretariat/secretariat';
 import { generateStructuredComm } from './PayconiqQR';
 import {
@@ -80,15 +81,15 @@ async function saveOwn({ attempt, author, codes, conventioned, doctor, hasPaid, 
 }
 
 /** Attestation du secrétariat : le serveur vérifie le prix, puis l'enregistre au nom du médecin, s'il l'autorise toujours. */
-const saveForDoctor = ({ attempt, codes, conventioned, doctor, hasPaid, patient, payment, paymentReference, totals, traineeId, type }) => callSecretariat('bill', {
-  doctor_id: doctor.id, ...(traineeId && { trainee_id: traineeId }), patient_id: patient.id, ref: attempt.ref, type, payment_method: payment, insurance_contribution: totals.insurance, paid: hasPaid,
+const saveForDoctor = ({ attempt, codes, conventioned, doctor, hasPaid, patient, payment, paymentReference, totals, traineeId, type, visit }) => callSecretariat('bill', {
+  doctor_id: doctor.id, ...(visit ? { consultation_id: visit.id } : traineeId && { trainee_id: traineeId }), patient_id: patient.id, ref: attempt.ref, type, payment_method: payment, insurance_contribution: totals.insurance, paid: hasPaid,
   lines: codes.map((code) => ({ code: code.code, label: code.title_fr, price: lineAmount(code, conventioned) })),
   situation: codes.find((code) => code.situation)?.situation || {},
   ...(payment === 'PAYCONIQ' && { payconiq_reference: paymentReference }),
 });
 
 /** Prestations, prix et paiement. `doctor` : celui dont l'attestation porte le nom ; `author` : le médecin connecté ; `traineeId` : l'assistant qui a fait la visite. */
-function BillingForm({ patient, doctor, author, traineeId, isForDoctor, onSaved, onDirtyChange }) {
+function BillingForm({ patient, doctor, author, traineeId, visit, isForDoctor, onSaved, onDirtyChange }) {
   const queryClient = useQueryClient();
   const [codes, setCodes] = useState([]);
   const [conventioned, setConventioned] = useState(doctor.is_conventionne !== false);
@@ -123,11 +124,12 @@ function BillingForm({ patient, doctor, author, traineeId, isForDoctor, onSaved,
 
   const save = useMutation({
     mutationFn: async () => {
-      const entry = { attempt, author, traineeId, codes, conventioned, doctor, hasPaid, patient, payment, totals, type, paymentReference: generateStructuredComm(qrReference) };
+      const entry = { attempt, author, traineeId, visit, codes, conventioned, doctor, hasPaid, patient, payment, totals, type, paymentReference: generateStructuredComm(qrReference) };
       return isForDoctor ? saveForDoctor(entry) : { invoice: await saveOwn(entry), unverified: [] };
     },
     onSuccess: ({ invoice, unverified }) => {
       invalidateBilling(queryClient);
+      queryClient.invalidateQueries({ queryKey: ['toBill'] });
       toast.success(isForDoctor ? `Attestation enregistrée au nom de Dr ${doctor.full_name}` : 'Attestation enregistrée');
       if (unverified.length > 0) warnUnverified(unverified);
       if (isPrinting) {
@@ -178,25 +180,29 @@ function BillingForm({ patient, doctor, author, traineeId, isForDoctor, onSaved,
  * Attestation sans consultation, dans la page du patient : la même saisie que dans la consultation, et un seul bouton.
  *
  * @param {string} [doctorEmail]  secrétariat : médecin du rendez-vous, proposé d'office
+ * @param {object} [visit]  secrétariat : visite terminée à facturer (« À facturer »). Son jour et son médecin sont repris
  * @param {(isDirty: boolean) => void} [onDirtyChange]  des prestations choisies ne sont pas encore enregistrées
  */
-export default function QuickBilling({ patient, doctorEmail, onDirtyChange }) {
+export default function QuickBilling({ patient, doctorEmail, visit, onDirtyChange }) {
   const { user } = useBillingAccess();
   const isForDoctor = isSecretariat(user);
   const { doctors, isError } = useBillingDoctors(user);
   const [chosenId, setChosenId] = useState(null);
   const [isSaved, setIsSaved] = useState(false);
+  // La visite ne se facture qu'une fois : l'attestation suivante repart sans elle.
+  const [isVisitDone, setIsVisitDone] = useState(false);
+  const toBill = isForDoctor && !isVisitDone ? visit : null;
   const find = (id) => doctors.find((doctor) => doctor.id === id);
   // Plusieurs médecins et aucun indice : on demande, car l'attestation porte son nom.
   const billedAs = useBilledAs(user);
   // Le rendez-vous est chez un assistant : l'attestation se fait au nom de son maître de stage.
   const supervisorOf = (email) => email && doctors.find(({ trainees }) => trainees?.some((trainee) => trainee.email === email));
-  const doctor = !isForDoctor ? billedAs.doctor : find(chosenId) || doctors.find(({ email }) => email === doctorEmail) || supervisorOf(doctorEmail)
+  const doctor = !isForDoctor ? billedAs.doctor : toBill ? find(toBill.doctor_id) : find(chosenId) || doctors.find(({ email }) => email === doctorEmail) || supervisorOf(doctorEmail)
     || (doctors.length === 1 ? doctors[0] : !doctorEmail && find(lastDoctorId()));
 
   const trainees = (isForDoctor && doctor?.trainees) || [];
   const [chosenTrainee, setChosenTrainee] = useState(undefined);
-  const traineeId = trainees.find((trainee) => (chosenTrainee === undefined ? trainee.email === doctorEmail : trainee.id === chosenTrainee))?.id;
+  const traineeId = toBill ? toBill.trainee_id : trainees.find((trainee) => (chosenTrainee === undefined ? trainee.email === doctorEmail : trainee.id === chosenTrainee))?.id;
 
   return (
     <section aria-labelledby="attestation-titre" className="space-y-4 p-4 xl:p-5">
@@ -204,12 +210,12 @@ export default function QuickBilling({ patient, doctorEmail, onDirtyChange }) {
           <LookIcon look="facture" className="h-12 w-12 rounded-lg [&>svg.lucide]:h-6 [&>svg.lucide]:w-6" />
           <div>
             <h2 id="attestation-titre" className="text-xl font-semibold">Nouvelle attestation</h2>
-            {isForDoctor && doctors.length === 1 && doctor && <p className="text-sm text-muted-foreground">{`Au nom de Dr ${doctor.full_name}`}</p>}
+            {toBill ? <p className="text-sm text-muted-foreground">{`Visite du ${formatDate(toBill.date_consultation)} chez Dr ${toBill.medecin_nom}`}</p> : isForDoctor && doctors.length === 1 && doctor && <p className="text-sm text-muted-foreground">{`Au nom de Dr ${doctor.full_name}`}</p>}
           </div>
         </div>
 
         {isError && <p role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-red-800">Les médecins pour qui vous facturez n&apos;ont pas pu être lus. Rechargez la page, puis réessayez.</p>}
-        {isForDoctor && doctors.length > 1 && !isSaved && (
+        {isForDoctor && !toBill && doctors.length > 1 && !isSaved && (
           <div className="flex flex-wrap items-center gap-3">
             <Label htmlFor="medecin-attestation" className="text-base">Au nom de</Label>
             <Select value={doctor ? doctor.id : ''} onValueChange={(id) => { setChosenId(id); rememberDoctor(id); }}>
@@ -221,7 +227,7 @@ export default function QuickBilling({ patient, doctorEmail, onDirtyChange }) {
           </div>
         )}
         {!isForDoctor && !isSaved && <BilledAs user={user} billedAs={billedAs} />}
-        {trainees.length > 0 && !isSaved && (
+        {trainees.length > 0 && !toBill && !isSaved && (
           <div className="flex flex-wrap items-center gap-3">
             <Label htmlFor="visite-par" className="text-base">Visite faite par</Label>
             <Select value={traineeId || doctor.id} onValueChange={setChosenTrainee}>
@@ -240,7 +246,7 @@ export default function QuickBilling({ patient, doctorEmail, onDirtyChange }) {
             <p role="status" className="flex items-center gap-3 rounded-2xl bg-green-50 p-4 text-lg font-semibold text-green-900"><CheckCircle className="h-6 w-6 shrink-0" aria-hidden="true" /> Attestation enregistrée</p>
             <Button variant="outline" onClick={() => setIsSaved(false)}><Plus /> Une autre attestation</Button>
           </div>
-        ) : doctor && <BillingForm key={doctor.id} patient={patient} doctor={doctor} author={user} traineeId={traineeId} isForDoctor={isForDoctor} onSaved={() => setIsSaved(true)} onDirtyChange={onDirtyChange} />}
+        ) : doctor && <BillingForm key={doctor.id} patient={patient} doctor={doctor} author={user} traineeId={traineeId} visit={toBill} isForDoctor={isForDoctor} onSaved={() => { setIsSaved(true); setIsVisitDone(true); }} onDirtyChange={onDirtyChange} />}
     </section>
   );
 }

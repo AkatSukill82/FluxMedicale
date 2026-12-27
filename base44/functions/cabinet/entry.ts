@@ -1,9 +1,9 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { forbidden, isDoctor, serverError, sessionUser } from '../../shared/auth.ts';
-import { asId, readBody } from '../../shared/input.ts';
+import { asId, asText, readBody } from '../../shared/input.ts';
 import { forgetAgendaLinks } from '../../shared/agendaLinks.ts';
 import { answerers, canAnswerDeparture, currentDeparture } from '../../shared/departure.ts';
-import { askAgreement, askDoctors, canAnswer, doctorsIn, givesMore, missingAgreements, rememberDoctors, roleAgreement } from '../../shared/entries.ts';
+import { askAgreement, askDoctors, canAnswer, doctorsIn, missingAgreements, rememberDoctors, roleAgreement } from '../../shared/entries.ts';
 import { endInternships, setTrainee, supervisorOf, traineesOf } from '../../shared/internship.ts';
 import { notifyPerson } from '../../shared/notify.ts';
 import { endMandates } from '../../shared/officeBilling.ts';
@@ -11,13 +11,14 @@ import {
   ATTACH_ORDER, ATTACH_VERSION, canOpenPatient, familyHome, FOLLOWING_PATIENT, isMember, keeperOf, NAMED_FIELDS, PATIENT_RECORDS,
   practiceStamp, SEPARATED_SINCE, TEAM_ENTITIES,
 } from '../../shared/practice.ts';
+import { applyInvites, fieldsOf, givesMore, POSTS, postOf, readPost } from '../../shared/staff.ts';
 import { steady } from '../../shared/steady.ts';
 
 /**
  * Le cabinet : qui y travaille, et quels dossiers y sont partagés.
  *
  * Actions :
- *  - members        : collègues de l'appelant (nom, e-mail, rôle), et `pending` s'il reste d'anciennes
+ *  - members        : collègues de l'appelant (nom, e-mail, rôle, métier), et `pending` s'il reste d'anciennes
  *                     fiches à rattacher
  *  - letterheads    : en-tête et numéro de compte des médecins du cabinet, pour écrire en leur nom
  *  - trainees       : médecins du cabinet, et lesquels sont les assistants de l'appelant ; son maître de stage s'il en a un
@@ -27,8 +28,10 @@ import { steady } from '../../shared/steady.ts';
  *  - ask_departure, cancel_departure, answer_departure : demander à partir avec ses patients DMG, y renoncer, répondre
  *  - set_inami      : enregistre le numéro INAMI d'un médecin. Il encode le sien une première
  *                     fois ; ensuite seul l'administrateur le corrige, car il signe ses ordonnances
- *  - set_role       : administrateur, change le rôle d'une personne ; ses autorisations de facturer prennent fin.
- *                     Plus de droits pour un membre : un médecin de son cabinet doit l'accepter
+ *  - set_role       : administrateur, change le métier d'une personne (shared/staff.ts) ; ses autorisations de facturer
+ *                     prennent fin. Plus de droits pour un membre : un médecin de son cabinet doit l'accepter
+ *  - invite_post    : administrateur, retient le métier choisi en invitant quelqu'un ; sans adresse, donne les leurs aux
+ *                     comptes arrivés depuis
  *  - use_google     : administrateur, réserve le compte Google de l'app à son cabinet, ou le libère
  *  - delete_cabinet : administrateur, efface un cabinet vide
  *  - set_members    : administrateur, choisit les personnes du cabinet et confirme que les
@@ -147,19 +150,19 @@ async function leaveBehind(db: any, person: Person, colleagues: string[]): Promi
 
 const nameOf = (person: Person) => person.full_name || person.email;
 
-/** Écrit le nouveau rôle. Le champ est verrouillé : passer par une autre voie contournerait l'accord. */
+/** Écrit le nouveau métier. Les deux champs sont verrouillés : passer par une autre voie contournerait l'accord. */
 // deno-lint-ignore no-explicit-any
-async function changeRole(db: any, target: Person, role: string, by: Person): Promise<void> {
+async function changeRole(db: any, target: Person, post: string, by: Person): Promise<void> {
   const cabinet = isMember(target) ? await db.Cabinet.get(target.cabinet_id).catch(() => null) : null;
   // Avant : le dernier médecin d'un cabinet peut perdre ce rôle.
   if (cabinet) await rememberDoctors(db, cabinet);
-  await db.User.update(target.id, { role });
+  await db.User.update(target.id, fieldsOf(post));
   // Une autorisation donnée pour l'ancien rôle ne doit pas revenir avec lui.
   await endMandates(db, target, by.email);
   await endInternships(db, target, by.email);
   await db.AuditLog.create({
     cabinet_id: practiceStamp(by).cabinet_id, user_email: by.email, action: 'SERVER_ROLE_CHANGED', target_entity: 'User', target_id: target.id,
-    details: JSON.stringify({ avant: target.role, apres: role }), timestamp: new Date().toISOString(),
+    details: JSON.stringify({ avant: postOf(target), apres: post }), timestamp: new Date().toISOString(),
   });
 }
 
@@ -194,7 +197,7 @@ async function announce(db: any, cabinet: any, { staying, added, removed, by }: 
 
 const familyOf = (ids: string[]) => ({ $or: [{ patient_id: { $in: ids } }, { related_patient_id: { $in: ids } }] });
 
-type Person = { id: string; email: string; full_name?: string; role?: string; cabinet_id?: string; cabinet_membre?: string };
+type Person = { id: string; email: string; full_name?: string; role?: string; fonction?: string; cabinet_id?: string; cabinet_membre?: string };
 
 export default async function (req: Request): Promise<Response> {
   try {
@@ -218,7 +221,7 @@ export default async function (req: Request): Promise<Response> {
         ]);
         return Response.json({
           pending: !!cabinet && cabinet.rattachement !== ATTACH_VERSION,
-          members: colleagues.map(({ id, email, full_name, role }: Record<string, string>) => ({ id, email, full_name, role })),
+          members: colleagues.map(({ id, email, full_name, role, fonction }: Record<string, string>) => ({ id, email, full_name, role, ...(role === 'user' && { fonction: fonction || '' }) })),
         });
       }
 
@@ -364,25 +367,39 @@ export default async function (req: Request): Promise<Response> {
         if (user.role !== 'admin') return forbidden("Réservé à l'administrateur");
         const target = await db.User.get(asId(body.user_id)).catch(() => null);
         if (!target) return bad('Compte introuvable', 404);
-        if (!['admin', 'editor', 'user'].includes(body.role)) return bad('Rôle inconnu');
+        const post = readPost(body.role);
+        if (!post) return bad('Rôle inconnu');
         // Une nouvelle décision remplace celle qui attendait.
         for (const { id } of await db.CabinetEntry.filter({ user_id: target.id, sorte: 'role' }, 'created_date', 50)) await db.CabinetEntry.delete(id);
-        if (target.role === body.role) return Response.json({ role: target.role });
-        const agreement = await roleAgreement(db, target, body.role, user);
+        if (postOf(target) === post) return Response.json({ role: target.role, poste: post });
+        const agreement = await roleAgreement(db, target, post, user);
         if (agreement === 'refused') return bad("Son cabinet a des dossiers mais plus de médecin. Faites d'abord revenir un médecin qui y travaillait.", 409);
         if (agreement === 'cabinet') {
-          await askAgreement(db, await db.Cabinet.get(target.cabinet_id), target, { sorte: 'role', role: body.role, attend: ['cabinet'] }, user);
-          await journal('CABINET_ENTRY_ASKED', target.cabinet_id, { personne: target.email, role: body.role });
+          await askAgreement(db, await db.Cabinet.get(target.cabinet_id), target, { sorte: 'role', role: post, attend: ['cabinet'] }, user);
+          await journal('CABINET_ENTRY_ASKED', target.cabinet_id, { personne: target.email, role: post });
           return Response.json({ role: target.role, waiting: true });
         }
-        await changeRole(db, target, body.role, user);
+        await changeRole(db, target, post, user);
         const now = await db.User.get(target.id);
-        if (!isMember(target) && isMember(now) && await roleAgreement(db, { ...now, role: target.role }, body.role, user) !== 'none') {
+        if (!isMember(target) && isMember(now) && await roleAgreement(db, { ...now, role: target.role, fonction: target.fonction }, post, user) !== 'none') {
           // Elle vient d'entrer dans un cabinet, avec l'accord d'un médecin pour son ancien rôle.
-          await db.User.update(target.id, { role: target.role });
+          await db.User.update(target.id, { role: target.role, fonction: target.fonction || '' });
           return bad("Cette personne vient d'entrer dans un cabinet. Rechargez la page, puis recommencez.", 409);
         }
-        return Response.json({ role: body.role });
+        return Response.json({ role: POSTS[post].role, poste: post });
+      }
+
+      case 'invite_post': {
+        if (user.role !== 'admin') return forbidden("Réservé à l'administrateur");
+        const email = asText(body.email, 200).toLowerCase();
+        if (email) {
+          const post = readPost(body.role);
+          if (!email.includes('@') || POSTS[post]?.role !== 'user') return bad('Rôle inconnu');
+          for (const { id } of await db.StaffInvite.filter({ email }, 'created_date', 50)) await db.StaffInvite.delete(id);
+          await db.StaffInvite.create({ email, poste: post, demande_par: user.id });
+        }
+        await applyInvites(db);
+        return Response.json({ done: true });
       }
 
       case 'use_google': {
@@ -414,6 +431,7 @@ export default async function (req: Request): Promise<Response> {
         const cabinet = await db.Cabinet.get(asId(body.cabinet_id)).catch(() => null);
         if (!cabinet) return bad('Cabinet introuvable', 404);
         const wanted = new Set(Array.isArray(body.user_ids) ? body.user_ids.map(asId) : []);
+        await applyInvites(db);
         const users = await db.User.list('email', 1000);
         const chosen = users.filter((u: { id: string }) => wanted.has(u.id));
         if (chosen.length !== wanted.size) return bad('Une des personnes choisies est introuvable');
@@ -465,7 +483,7 @@ export default async function (req: Request): Promise<Response> {
         await db.Cabinet.update(cabinet.id, { medecins: staying.filter(isDoctor).map((u: { email: string }) => u.email) });
         await enter(db, cabinet, entering);
         await rememberDoctors(db, cabinet);
-        for (const u of waiting) await askAgreement(db, cabinet, u, { sorte: 'entree', role: u.role, attend: missing.get(u.id)! }, user);
+        for (const u of waiting) await askAgreement(db, cabinet, u, { sorte: 'entree', role: postOf(u), attend: missing.get(u.id)! }, user);
         await announce(db, cabinet, { staying, added: entering, removed, by: user });
 
         const emails = (people: { email: string }[]) => people.map(({ email }) => email);
@@ -484,7 +502,7 @@ export default async function (req: Request): Promise<Response> {
         const shown = entries.filter((e: any) => people.has(e.user_id) && places.has(e.cabinet_id)).map((e: any) => {
           const person = people.get(e.user_id) as Person;
           return {
-            id: e.id, user_id: e.user_id, name: nameOf(person), email: person.email, sorte: e.sorte, role: e.role, before: person.role,
+            id: e.id, user_id: e.user_id, name: nameOf(person), email: person.email, sorte: e.sorte, role: readPost(e.role), before: postOf(person),
             cabinet_id: e.cabinet_id, cabinet: (places.get(e.cabinet_id) as { nom: string }).nom, answer: canAnswer(user, e),
           };
         });
@@ -514,14 +532,15 @@ export default async function (req: Request): Promise<Response> {
           return Response.json({ accepted: false });
         }
         const isEntry = entry.sorte === 'entree';
+        const asked = readPost(entry.role);
         if (isEntry ? person.cabinet_id && person.cabinet_id !== cabinet.id : person.cabinet_id !== cabinet.id) {
           await db.CabinetEntry.delete(entry.id);
           return bad('Cette personne travaille maintenant dans un autre cabinet', 409);
         }
-        if (isEntry && person.role !== entry.role) {
+        if (isEntry && postOf(person) !== asked) {
           // Le rôle décide de ce que la personne lira : l'accord portait sur un autre.
-          const again = givesMore(entry.role, person.role) && !entry.attend.includes('cabinet') && (await doctorsIn(db, cabinet.id)).length > 0;
-          await db.CabinetEntry.update(entry.id, { role: person.role, ...(again && { attend: [...entry.attend, 'cabinet'] }) });
+          const again = givesMore(asked, postOf(person)) && !entry.attend.includes('cabinet') && (await doctorsIn(db, cabinet.id)).length > 0;
+          await db.CabinetEntry.update(entry.id, { role: postOf(person), ...(again && { attend: [...entry.attend, 'cabinet'] }) });
           return bad('Son rôle vient de changer. Vérifiez la demande, puis répondez à nouveau.', 409);
         }
         const isAgreed = entry.accord_cabinet === true || side === 'cabinet';
@@ -538,15 +557,15 @@ export default async function (req: Request): Promise<Response> {
           const staying = await db.User.filter({ cabinet_id: cabinet.id, cabinet_membre: 'oui' }, 'email', 200);
           await enter(db, cabinet, [person]);
           const now = await db.User.get(person.id);
-          if (givesMore(entry.role, now.role)) {
+          if (givesMore(asked, postOf(now))) {
             // Son rôle a grandi pendant la réponse : l'accord ne valait pas pour lui.
             await db.User.update(person.id, { cabinet_id: '', cabinet_membre: '' });
-            await db.CabinetEntry.update(entry.id, { role: now.role, attend: ['cabinet'], accord_cabinet: false });
+            await db.CabinetEntry.update(entry.id, { role: postOf(now), attend: ['cabinet'], accord_cabinet: false });
             return bad('Son rôle vient de changer. Vérifiez la demande, puis répondez à nouveau.', 409);
           }
           await announce(db, cabinet, { staying, added: [person], removed: [], by: user });
         } else {
-          await changeRole(db, person, entry.role, user);
+          await changeRole(db, person, asked, user);
           await rememberDoctors(db, cabinet);
         }
         await db.CabinetEntry.delete(entry.id);

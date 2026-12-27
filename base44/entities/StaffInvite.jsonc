@@ -1,0 +1,45 @@
+{
+  "name": "StaffInvite",
+  "type": "object",
+  "description": "Métier choisi au moment d'inviter une personne. Donné à son compte dès qu'il existe, puis effacé. Écrit et lu par le serveur seul.",
+  "properties": {
+    "email": {
+      "type": "string",
+      "description": "Adresse invitée, en minuscules"
+    },
+    "poste": {
+      "type": "string",
+      "description": "Métier choisi (shared/staff.ts)"
+    },
+    "demande_par": {
+      "type": "string",
+      "description": "Identifiant de l'administrateur"
+    }
+  },
+  "required": [
+    "email",
+    "poste"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "systeme"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "systeme"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "systeme"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "systeme"
+      }
+    }
+  }
+}
