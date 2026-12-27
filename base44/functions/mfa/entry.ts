@@ -149,9 +149,12 @@ async function verifyTotp(secretB32: string, code: string): Promise<number | nul
 /** La clé n'a pas été ajoutée dans Base44, ou elle est mal recopiée : rien ne sert de réessayer. */
 class MissingKey extends Error {}
 
+const savedKey = (): string => (secrets.get('MFA_ENCRYPTION_KEY') || '').trim();
+const isKey = (hex: string): boolean => /^[0-9a-f]{64}$/i.test(hex);
+
 function serverKey(): string {
-  const hex = (secrets.get('MFA_ENCRYPTION_KEY') || '').trim();
-  if (!/^[0-9a-f]{64}$/i.test(hex)) throw new MissingKey();
+  const hex = savedKey();
+  if (!isKey(hex)) throw new MissingKey();
   return hex;
 }
 
@@ -588,7 +591,12 @@ export default async function (req: Request): Promise<Response> {
       /** État du facteur, pour l'interface. Ne divulgue jamais le secret. */
       case 'status': {
         const device = await activeDeviceFor(base44, email);
+        const isReady = isKey(savedKey());
+        // Clé perdue alors que des codes sont activés : l'administrateur doit remettre la même, pas une nouvelle.
+        const isLost = !isReady && user.role === 'admin' && (await db.MFADevice.filter({ status: 'ACTIVE' }, 'enrolled_at', 1)).length > 0;
         return Response.json({
+          ready: isReady,
+          ...(isLost && { key_lost: true }),
           enrolled: Boolean(device),
           enrolled_at: device?.enrolled_at || null,
           last_used_at: device?.last_used_at || null,

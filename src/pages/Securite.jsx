@@ -1,408 +1,168 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { isValid } from 'date-fns';
+import { Ellipsis, KeyRound, Loader2, ShieldCheck, ShieldOff, Smartphone } from 'lucide-react';
+import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
 import Page from '@/components/Page';
 import PageHeader from '@/components/PageHeader';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Input } from '@/components/ui/input';
-import {
-  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle
-} from '@/components/ui/dialog';
-import {
-  Shield,
-  Smartphone,
-  Key,
-  Clock,
-  AlertTriangle,
-  CheckCircle,
-  Loader2,
-  Plus,
-  Trash2,
-  RefreshCw // New import
-} from 'lucide-react';
-import TOTPEnrollment from '../components/auth/TOTPEnrollment';
-import { toast } from 'sonner';
-import { plainError } from '@/lib/plainError';
-import { format, isValid } from 'date-fns';
-import { dateLocale } from '@/i18n/dateLocale';
+import KeySetup from '@/components/auth/KeySetup';
+import TOTPEnrollment from '@/components/auth/TOTPEnrollment';
 import EHealthCertificateManager from '@/components/ehealth/EHealthCertificateManager';
-import EIDDiagnostic from '../components/eid/EIDDiagnostic';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'; // New import
+import EIDDiagnostic from '@/components/eid/EIDDiagnostic';
+import { formatDate } from '@/components/prescriptions/drugSafety';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { Input } from '@/components/ui/input';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { atTime } from '@/i18n/dateLocale';
+import { plainError } from '@/lib/plainError';
 
-const formatDate = (value, pattern) => {
-  const date = value ? new Date(value) : null;
-  return date && isValid(date) ? format(date, pattern, { locale: dateLocale }) : null;
-};
-
-/** Appelle la fonction `mfa`. Un refus du serveur est levé comme une erreur. */
-async function callMfa(payload) {
-  const res = await base44.functions.invoke('mfa', payload);
-  const data = res?.data ?? res;
+const LOW = 2;
+const callMfa = async (payload) => {
+  const { data } = await base44.functions.invoke('mfa', payload);
   if (data?.error) throw new Error(data.error);
   return data;
+};
+const shown = (value, pattern) => (value && isValid(new Date(value)) ? formatDate(value, pattern) : '');
+
+/** Le téléphone relié, et ce qu'on peut en faire. */
+function LinkedPhone({ status, onReplace, onDisable }) {
+  const left = status.remaining_backup_codes ?? 0;
+  const facts = [
+    ['Relié le', shown(status.enrolled_at, 'd MMMM yyyy')],
+    ['Dernier code', shown(status.last_used_at, atTime('d MMMM yyyy'))],
+    ['Codes de secours restants', String(left)],
+  ].filter(([, value]) => value);
+  return (
+    <section aria-labelledby="actif-titre" className="space-y-5 rounded-3xl border bg-card p-5 sm:p-7">
+      <div className="flex items-center gap-4">
+        <span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-green-100 text-green-800"><ShieldCheck className="h-6 w-6" /></span>
+        <div className="min-w-0 flex-1">
+          <h2 id="actif-titre" className="text-xl font-semibold">Double authentification activée</h2>
+          <p className="text-muted-foreground">Le code de votre téléphone est demandé à chaque connexion, et au plus tard après 12 heures.</p>
+        </div>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild><Button variant="outline" size="icon" aria-label="Autres actions"><Ellipsis /></Button></DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={onReplace}><KeyRound /> Nouveaux codes de secours</DropdownMenuItem>
+            <DropdownMenuItem onSelect={onDisable} className="text-red-700"><ShieldOff /> Désactiver</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+      <dl className="grid gap-2 sm:grid-cols-3">
+        {facts.map(([label, value]) => (
+          <div key={label} className="rounded-2xl bg-secondary px-4 py-3"><dt className="text-sm text-muted-foreground">{label}</dt><dd className="tabular font-semibold">{value}</dd></div>
+        ))}
+      </dl>
+      {left <= LOW && <p className="rounded-2xl bg-orange-100 px-4 py-2.5 text-orange-900">Il vous reste peu de codes de secours. Demandez-en de nouveaux avec « ⋯ ».</p>}
+      <Button variant="outline" size="lg" className="w-full sm:w-auto" onClick={onReplace}><Smartphone /> Changer de téléphone</Button>
+    </section>
+  );
 }
 
+function DisableDialog({ onClose, onDone }) {
+  const [code, setCode] = useState('');
+  const [error, setError] = useState(null);
+  const [isBusy, setIsBusy] = useState(false);
+  const submit = async (event) => {
+    event.preventDefault();
+    if (isBusy) return;
+    setIsBusy(true);
+    setError(null);
+    try {
+      const { disabled } = await callMfa({ action: 'disable', code: code.trim().toUpperCase() });
+      if (disabled !== true) throw new Error("La désactivation n'a pas été confirmée par le serveur");
+      toast.success('Double authentification désactivée');
+      onDone();
+    } catch (failure) {
+      setError(plainError(failure));
+      setCode('');
+      setIsBusy(false);
+    }
+  };
+  return (
+    <Dialog open onOpenChange={(open) => !open && !isBusy && onClose()}>
+      <DialogContent>
+        <form onSubmit={submit} className="space-y-4">
+          <DialogHeader>
+            <DialogTitle>Désactiver la double authentification</DialogTitle>
+            <DialogDescription>
+              Votre compte ne sera plus protégé que par votre mot de passe. Confirmez avec le code de votre
+              application, ou avec un code de secours.
+            </DialogDescription>
+          </DialogHeader>
+          <Input value={code} onChange={(event) => setCode(event.target.value)} placeholder="000000" aria-label="Code d'authentification ou code de secours" autoComplete="one-time-code" className="text-center font-mono text-lg" autoFocus />
+          {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose} disabled={isBusy}>Annuler</Button>
+            <Button type="submit" variant="destructive" disabled={!code.trim() || isBusy}>{isBusy && <Loader2 className="animate-spin" />} Désactiver</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Le code QR s'affiche tout de suite ; une fois le téléphone relié, son état prend sa place. */
 export default function SecuritePage() {
-  const [user, setUser] = useState(null);
-  // null tant que l'état n'est pas connu : ne jamais annoncer « désactivée » par défaut.
-  const [mfaStatus, setMfaStatus] = useState(null);
-  const [statusError, setStatusError] = useState(null);
-  const [showEnrollment, setShowEnrollment] = useState(false);
-  const [showDisable, setShowDisable] = useState(false);
-  const [disableCode, setDisableCode] = useState('');
-  const [disableError, setDisableError] = useState(null);
+  const queryClient = useQueryClient();
+  const { data: user } = useQuery({ queryKey: ['currentUser'], queryFn: () => base44.auth.me() });
+  // Le secret et les empreintes restent sur le serveur : cet écran ne reçoit que l'état.
+  const { data: status, isError, isFetching, refetch } = useQuery({ queryKey: ['mfaStatus'], queryFn: () => callMfa({ action: 'status' }), refetchOnWindowFocus: false });
+  const [isReplacing, setIsReplacing] = useState(false);
+  // Affichés une seule fois : aucune relecture de l'état ne doit les faire disparaître.
+  const [showsCodes, setShowsCodes] = useState(false);
   const [isDisabling, setIsDisabling] = useState(false);
+  const refresh = () => {
+    setIsReplacing(false);
+    setShowsCodes(false);
+    setIsDisabling(false);
+    queryClient.invalidateQueries({ queryKey: ['currentUser'] });
+    return refetch();
+  };
 
-
-  useEffect(() => {
-    loadData();
-  }, []);
-
-  const loadData = async () => {
-    setStatusError(null);
-    try {
-      const [currentUser, status] = await Promise.all([
-        base44.auth.me(),
-        // Le facteur n'est lu qu'au travers du serveur : ni le secret chiffré ni
-        // les empreintes des codes de secours n'arrivent dans le navigateur.
-        callMfa({ action: 'status' })
-      ]);
-      setUser(currentUser);
-      setMfaStatus(status);
-    } catch (error) {
-      console.error('Erreur chargement:', error);
-      setMfaStatus(null);
-      setStatusError(plainError(error));
+  const content = () => {
+    if (isError) {
+      return (
+        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-3xl bg-red-50 px-5 py-4 text-red-800">
+          <p className="flex-1 basis-52">L&apos;état de la double authentification n&apos;a pas pu être lu.</p>
+          <Button variant="outline" disabled={isFetching} onClick={() => refetch()}>Réessayer</Button>
+        </div>
+      );
     }
-  };
-
-  const handleEnrollmentComplete = () => {
-    setShowEnrollment(false);
-    loadData();
-  };
-
-  const closeDisable = () => {
-    setShowDisable(false);
-    setDisableCode('');
-    setDisableError(null);
-  };
-
-  const handleDisableMFA = async (e) => {
-    e.preventDefault();
-    if (isDisabling) return;
-    setIsDisabling(true);
-    setDisableError(null);
-    try {
-      const result = await callMfa({ action: 'disable', code: disableCode.trim().toUpperCase() });
-      if (result?.disabled !== true) throw new Error('La désactivation n\'a pas été confirmée par le serveur');
-
-      toast.success('Authentification à deux facteurs désactivée');
-      closeDisable();
-      loadData();
-    } catch (error) {
-      setDisableError(plainError(error));
-      setDisableCode('');
-    } finally {
-      setIsDisabling(false);
-    }
-  };
-
-  const hasMFA = mfaStatus?.enrolled === true;
-  const remainingCodes = mfaStatus?.remaining_backup_codes ?? 0;
-  const enrolledAt = formatDate(mfaStatus?.enrolled_at, 'dd MMMM yyyy');
-  const lastUsedAt = formatDate(mfaStatus?.last_used_at, 'dd/MM/yyyy HH:mm');
-
-  if (showEnrollment) {
+    if (!status || !user) return <div className="flex justify-center p-10"><Loader2 className="animate-spin" aria-label="Chargement" /></div>;
+    if (status.ready === false) return <KeySetup isAdmin={user.role === 'admin'} isLost={status.key_lost === true} onCheck={async () => (await refetch()).data?.ready === true} />;
+    if (status.enrolled && !isReplacing && !showsCodes) return <LinkedPhone status={status} onReplace={() => setIsReplacing(true)} onDisable={() => setIsDisabling(true)} />;
     return (
-      <Page isNarrow>
-        <Button
-          variant="ghost"
-          onClick={() => setShowEnrollment(false)}
-          className="mb-6"
-        >
-          ← Retour aux paramètres
-        </Button>
-        <TOTPEnrollment user={user} requiresCurrentCode={hasMFA} onComplete={handleEnrollmentComplete} />
-      </Page>
+      <div className="space-y-4">
+        <TOTPEnrollment user={user} requiresCurrentCode={status.enrolled} onActivated={() => setShowsCodes(true)} onComplete={refresh} />
+        {isReplacing && !showsCodes && <div className="text-center"><Button variant="ghost" onClick={() => setIsReplacing(false)}>Annuler le changement</Button></div>}
+      </div>
     );
-  }
+  };
 
   return (
     <Page className="space-y-6">
-      <PageHeader title="Sécurité" description="La double authentification protège votre compte, même si quelqu'un connaît votre mot de passe." />
-
-      {statusError && (
-        <Alert className="border-red-200 bg-red-50">
-          <AlertTriangle className="w-4 h-4 text-red-600" />
-          <AlertDescription className="text-red-800 flex flex-wrap items-center justify-between gap-3">
-            <span>État de la double authentification indisponible. {statusError}</span>
-            <Button size="sm" variant="outline" onClick={loadData}>
-              <RefreshCw className="w-4 h-4 mr-2" />
-              Réessayer
-            </Button>
-          </AlertDescription>
-        </Alert>
-      )}
-
-      <Tabs defaultValue="general" className="w-full">
+      <PageHeader title="Sécurité" />
+      <Tabs defaultValue="telephone" className="w-full">
         <TabsList>
-          <TabsTrigger value="general">Général</TabsTrigger>
-          <TabsTrigger value="mfa">MFA</TabsTrigger>
-          <TabsTrigger value="sessions">Sessions</TabsTrigger>
+          <TabsTrigger value="telephone">Double authentification</TabsTrigger>
           <TabsTrigger value="eid">Carte eID</TabsTrigger>
           <TabsTrigger value="certificats">Certificats eHealth</TabsTrigger>
         </TabsList>
-
-        <TabsContent value="general" className="space-y-6">
-          {/* Statut de sécurité global */}
-          {mfaStatus && <Card className={hasMFA ? "border-green-200 bg-green-50" : "border-orange-200 bg-orange-50"}>
-            <CardContent className="p-5">
-              <div className="flex items-start gap-4">
-                {hasMFA ? (
-                  <>
-                    <div className="w-12 h-12 shrink-0 bg-green-100 rounded-full flex items-center justify-center">
-                      <CheckCircle className="w-6 h-6 text-green-600" />
-                    </div>
-                    <div className="flex-1 pt-3">
-                      <h3 className="font-semibold text-green-900 text-lg mb-1">
-                        Authentification à deux facteurs activée
-                      </h3>
-                      <p className="text-green-700 text-sm">
-                        À chaque connexion, FluxMed demande un code de votre application d'authentification.
-                      </p>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <div className="w-12 h-12 shrink-0 bg-orange-100 rounded-full flex items-center justify-center">
-                      <AlertTriangle className="w-6 h-6 text-orange-600" />
-                    </div>
-                    <div className="flex-1 pt-3">
-                      <h3 className="font-semibold text-orange-900 text-lg mb-1">
-                        Authentification à deux facteurs désactivée
-                      </h3>
-                      <p className="text-orange-700 text-sm mb-3">
-                        Pour sécuriser votre compte et les données de santé sensibles,
-                        nous recommandons fortement d'activer l'authentification à deux facteurs.
-                      </p>
-                      <Button
-                        onClick={() => setShowEnrollment(true)}
-                        className="bg-orange-600 hover:bg-orange-700"
-                      >
-                        <Shield className="w-4 h-4 mr-2" />
-                        Activer la 2FA maintenant
-                      </Button>
-                    </div>
-                  </>
-                )}
-              </div>
-            </CardContent>
-          </Card>}
-
-          {/* Informations de sécurité */}
-          <Card className="border-border bg-muted">
-            <CardContent className="p-5">
-              <h4 className="font-semibold text-foreground mb-4">Bonnes pratiques de sécurité</h4>
-              <ul className="space-y-2 text-sm text-foreground">
-                <li className="flex items-start gap-2">
-                  <CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-green-600" />
-                  <span>Utilisez une application d'authentification conforme (Google Authenticator, Microsoft Authenticator, FreeOTP, Yubico Authenticator)</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-green-600" />
-                  <span>Sauvegardez vos codes de secours dans un endroit sûr (hors ligne de préférence)</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-green-600" />
-                  <span>Ne partagez jamais vos codes TOTP ou vos codes de secours</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-green-600" />
-                  <span>Si vous changez de téléphone, remplacez votre appareil d'authentification avant de vous défaire de l'ancien</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-green-600" />
-                  <span>Assurez-vous que l'heure de votre appareil est synchronisée (NTP)</span>
-                </li>
-              </ul>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="mfa" className="space-y-6">
-          {mfaStatus && !hasMFA && (
-            <Card>
-              <CardContent className="p-5 flex flex-wrap items-center justify-between gap-4">
-                <p className="text-foreground">Aucun appareil d'authentification n'est configuré sur votre compte.</p>
-                <Button onClick={() => setShowEnrollment(true)}>
-                  <Shield className="w-4 h-4 mr-2" />
-                  Activer la 2FA
-                </Button>
-              </CardContent>
-            </Card>
-          )}
-
-          {/* Facteur actif : un seul à la fois, le serveur révoque le précédent */}
-          {hasMFA && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Smartphone className="w-5 h-5" />
-                  Mon appareil d'authentification
-                </CardTitle>
-                <CardDescription>
-                  Un seul appareil est actif à la fois. En configurer un nouveau remplace le précédent.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-4 p-4 border rounded-lg">
-                  <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 shrink-0 bg-purple-100 rounded-lg flex items-center justify-center">
-                      <Shield className="w-6 h-6 text-purple-600" />
-                    </div>
-                    <div>
-                      <h4 className="font-semibold text-foreground">Application d'authentification (TOTP)</h4>
-                      <div className="flex flex-wrap items-center gap-3 mt-1 text-sm text-muted-foreground">
-                        {enrolledAt && (
-                          <span className="flex items-center gap-1">
-                            <Clock className="w-3 h-3" />
-                            Ajoutée le {enrolledAt}
-                          </span>
-                        )}
-                        {lastUsedAt && (
-                          <span className="flex items-center gap-1">
-                            <CheckCircle className="w-3 h-3 text-green-600" />
-                            Dernière utilisation : {lastUsedAt}
-                          </span>
-                        )}
-                      </div>
-                      <div className="mt-2">
-                        <Badge className="bg-green-100 text-green-800">
-                          Code à 6 chiffres, renouvelé toutes les 30 secondes
-                        </Badge>
-                      </div>
-                    </div>
-                  </div>
-                  <Button variant="destructive" size="sm" onClick={() => setShowDisable(true)}>
-                    <Trash2 className="w-4 h-4 mr-2" />
-                    Désactiver
-                  </Button>
-                </div>
-
-                <Button
-                  variant="outline"
-                  onClick={() => setShowEnrollment(true)}
-                  className="w-full"
-                >
-                  <Plus className="w-4 h-4 mr-2" />
-                  Remplacer par un nouvel appareil
-                </Button>
-              </CardContent>
-            </Card>
-          )}
-
-          {/* Codes de secours */}
-          {hasMFA && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Key className="w-5 h-5" />
-                  Codes de secours
-                </CardTitle>
-                <CardDescription>
-                  Utilisez ces codes pour accéder à votre compte si vous perdez l'accès à votre application d'authentification
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <Alert className={remainingCodes <= 2 ? 'bg-orange-50 border-orange-200' : 'bg-blue-50 border-blue-200'}>
-                  <AlertDescription className={remainingCodes <= 2 ? 'text-orange-900' : 'text-blue-900'}>
-                    <strong>{remainingCodes} code(s) de secours restant(s).</strong> Chaque code ne sert qu'une seule fois.
-                  </AlertDescription>
-                </Alert>
-                <p className="text-sm text-muted-foreground">
-                  Les codes ne sont affichés qu'une fois, à leur création : ils ne peuvent plus être téléchargés
-                  ensuite. Pour en obtenir de nouveaux, reconfigurez votre application d'authentification.
-                </p>
-                <Button variant="outline" onClick={() => setShowEnrollment(true)}>
-                  <RefreshCw className="w-4 h-4 mr-2" />
-                  Obtenir de nouveaux codes
-                </Button>
-              </CardContent>
-            </Card>
-          )}
-        </TabsContent>
-
-        <TabsContent value="sessions">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Smartphone className="w-5 h-5" />
-                Durée de la vérification
-              </CardTitle>
-              <CardDescription>
-                Quand le second facteur vous est redemandé
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Alert className="bg-muted border-border">
-                <AlertDescription className="text-foreground">
-                  Lorsque la 2FA est active, le code est demandé dans chaque nouvel onglet, puis après 12 heures.
-                  Aucun appareil n'est mémorisé : fermer l'onglet suffit pour qu'un code soit de nouveau exigé.
-                </AlertDescription>
-              </Alert>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
+        <TabsContent value="telephone" className="pt-2">{content()}</TabsContent>
         <TabsContent value="eid">
           <Card>
-            <CardHeader>
-              <CardTitle>Lecture de la carte eID sur ce poste</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <EIDDiagnostic />
-            </CardContent>
+            <CardHeader><CardTitle>Lecture de la carte eID sur ce poste</CardTitle></CardHeader>
+            <CardContent><EIDDiagnostic /></CardContent>
           </Card>
         </TabsContent>
-        {/* Certificats eHealth du praticien : identifiants de
-            connexion aux services, pas des documents patient. */}
-        <TabsContent value="certificats">
-          <EHealthCertificateManager />
-        </TabsContent>
+        <TabsContent value="certificats"><EHealthCertificateManager /></TabsContent>
       </Tabs>
-
-      <Dialog open={showDisable} onOpenChange={(open) => !open && !isDisabling && closeDisable()}>
-        <DialogContent>
-          <form onSubmit={handleDisableMFA} className="space-y-4">
-            <DialogHeader>
-              <DialogTitle>Désactiver la double authentification</DialogTitle>
-              <DialogDescription>
-                Votre compte ne sera plus protégé que par votre mot de passe. Confirmez avec le code de votre
-                application, ou avec un code de secours.
-              </DialogDescription>
-            </DialogHeader>
-            <Input
-              value={disableCode}
-              onChange={(e) => setDisableCode(e.target.value)}
-              placeholder="000000"
-              aria-label="Code d'authentification ou code de secours"
-              autoComplete="one-time-code"
-              className="text-center font-mono text-lg"
-              autoFocus
-            />
-            {disableError && <p role="alert" className="text-sm text-red-700">{disableError}</p>}
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={closeDisable} disabled={isDisabling}>Annuler</Button>
-              <Button type="submit" variant="destructive" disabled={!disableCode.trim() || isDisabling}>
-                {isDisabling && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-                Désactiver
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+      {isDisabling && <DisableDialog onClose={() => setIsDisabling(false)} onDone={refresh} />}
     </Page>
   );
 }

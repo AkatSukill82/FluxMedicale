@@ -72,11 +72,7 @@ Le script de Cloudflare ne tourne que dans `public/captcha.html`, un cadre qui a
 
 ## Double authentification
 
-Elle ne marche pas tant que sa clé manque dans Base44. À faire une seule fois :
-
-1. `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` crée la clé, 64 caractères.
-2. Dans Base44, Dashboard puis Secrets : l'ajouter sous le nom `MFA_ENCRYPTION_KEY`.
-3. Publier l'app.
+Elle ne marche pas tant que sa clé manque dans Base44. À faire une seule fois : ouvrir la page Sécurité avec un compte administrateur. Elle crée la clé dans le navigateur, sans l'envoyer nulle part, et dit où la coller (Dashboard puis Secrets, nom `MFA_ENCRYPTION_KEY`). Après la publication, le code QR s'affiche sur cette même page.
 
 Garder une copie de la clé en lieu sûr, jamais dans le code. Si elle change ou se perd, les codes déjà activés ne marchent plus.
 

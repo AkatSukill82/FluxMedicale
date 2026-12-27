@@ -166,7 +166,7 @@ export const CONTENTS = [
   {
     id: 'confidentialite', title: 'Sécurité et vie privée',
     items: [
-      { id: 'mfa', text: 'Double authentification, si vous l\'activez, vérifiée par le serveur. Déconnexion après 15 minutes sans activité' },
+      { id: 'mfa', text: 'Double authentification avec votre téléphone : la page Sécurité montre un code QR à scanner, puis FluxMed demande un code à la connexion. Le serveur le vérifie. Déconnexion après 15 minutes sans activité' },
       { id: 'appareil', text: 'Avertissement quand votre compte est ouvert sur un nouvel appareil, ou quand quelqu\'un y essaie plusieurs codes faux' },
       { id: 'fichiers', text: 'Fichiers ajoutés : type, taille et contenu contrôlés. Un fichier abîmé ou déguisé est refusé, avec la raison' },
       { id: 'journal', text: 'Historique des accès à chaque dossier, avec les impressions et les exports' },

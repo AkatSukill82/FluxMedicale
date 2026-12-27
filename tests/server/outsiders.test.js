@@ -18,7 +18,7 @@ const by = (author, id, fields) => ({ id, created_by: author.email, created_by_i
 const refused = (promise) => assert.rejects(promise, { status: 403 });
 
 /** Tables de référence, sans personne ni cabinet dedans. */
-const PUBLIC_LISTS = ['Drug', 'MemoCode', 'MutuelleConvention', 'NomenCode', 'Nomenclature', 'NomenclatureAuto', 'ReleaseEdit', 'Tarif'];
+const PUBLIC_LISTS = ['Drug', 'NomenCode', 'Nomenclature', 'NomenclatureAuto', 'ReleaseEdit', 'Tarif'];
 
 test('un compte sans cabinet ne lit aucune fiche des autres, quelle que soit la table', () => {
   const { schemas } = setUp({ User: PEOPLE }).database;

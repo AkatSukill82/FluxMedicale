@@ -1,328 +1,205 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { CheckCircle, Copy, Download, Loader2, Smartphone } from 'lucide-react';
+import { toast } from 'sonner';
+import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Shield, Copy, CheckCircle, Download, QrCode, Loader2, AlertTriangle } from 'lucide-react';
-import { base44 } from '@/api/base44Client';
-import { toast } from 'sonner';
 import { readSeance, saveSeance } from '@/lib/access';
 import { plainError } from '@/lib/plainError';
 import { LOCALE } from '@/i18n/language';
 
+const EXPIRED = 410;
+const call = async (payload) => {
+  const { data } = await base44.functions.invoke('mfa', payload);
+  if (data?.error) throw new Error(data.error);
+  return data;
+};
+
+const Step = ({ number, title, children }) => (
+  <li className="grid grid-cols-[2rem_minmax(0,1fr)] gap-x-3">
+    <span aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-full bg-blush font-semibold text-blue-900">{number}</span>
+    <div className="space-y-1.5 pt-0.5"><p className="text-lg font-semibold leading-snug">{title}</p>{children}</div>
+  </li>
+);
+
+const CodeInput = ({ className, ...props }) => (
+  <Input placeholder="000000" autoComplete="one-time-code" className={`h-14 max-w-[15rem] text-center font-mono text-2xl tracking-[0.25em] ${className || ''}`} {...props} />
+);
+
 /**
- * Enrôlement TOTP (RFC 6238).
+ * Activation par code QR (TOTP, RFC 6238), sur un seul écran.
  *
- * Le secret est produit par le serveur (fonction `mfa`), chiffré au repos, et
- * ne transite qu'une seule fois — ici — pour l'affichage du QR code. Celui-ci
- * est rendu localement avec la bibliothèque `qrcode` : le secret n'est jamais
- * envoyé à un service externe de génération d'images.
+ * Le secret vient du serveur, qui le garde chiffré ; il ne transite qu'une fois, ici. Le code QR est dessiné dans le
+ * navigateur : le secret ne part vers aucun service d'images. Le serveur vérifie le premier code.
  *
- * La validation du premier code est faite côté serveur ; le composant ne
- * décide de rien.
- *
- * `requiresCurrentCode` : un facteur est déjà actif, le serveur exige un de ses
- * codes avant d'en délivrer un nouveau.
+ * @param {boolean} [requiresCurrentCode]  un téléphone est déjà relié : le serveur exige un de ses codes
+ * @param {() => void} onActivated  le téléphone est relié ; les codes de secours s'affichent, une seule fois
+ * @param {() => void} onComplete   la personne a gardé ses codes
  */
-export default function TOTPEnrollment({ user, onComplete, requiresCurrentCode = false }) {
-  const [secret, setSecret] = useState('');
-  const [qrDataUrl, setQrDataUrl] = useState('');
-  const [verificationCode, setVerificationCode] = useState('');
-  const [backupCodes, setBackupCodes] = useState([]);
-  const [currentCode, setCurrentCode] = useState('');
-  // 0: preuve du facteur actuel, 1: QR, 2: vérification, 3: codes de secours
-  const [step, setStep] = useState(requiresCurrentCode ? 0 : 1);
+export default function TOTPEnrollment({ user, onActivated, onComplete, requiresCurrentCode = false }) {
+  const [enrollment, setEnrollment] = useState(null); // { secret, url, image }
+  const [needsProof, setNeedsProof] = useState(requiresCurrentCode);
+  const [proof, setProof] = useState('');
+  const [code, setCode] = useState('');
+  const [backupCodes, setBackupCodes] = useState(null);
   const [isLoading, setIsLoading] = useState(!requiresCurrentCode);
   const [isVerifying, setIsVerifying] = useState(false);
   const [error, setError] = useState(null);
+  const latest = useRef(0); // chaque demande annule la précédente : seule la dernière compte
 
-  // Seule la dernière demande compte : chaque enrôlement annule le précédent.
-  const requestRef = useRef(0);
-
-  const startEnrollment = async (provenCode) => {
-    const request = ++requestRef.current;
-    const isStale = () => requestRef.current !== request;
+  const start = async (provenCode) => {
+    const request = ++latest.current;
+    const isStale = () => latest.current !== request;
     setIsLoading(true);
-    setError(null);
     try {
-      const res = await base44.functions.invoke('mfa', {
-        action: 'enroll_start',
-        device_name: 'Application d\'authentification',
-        ...(provenCode && { current_code: provenCode }),
-      });
-      const data = res?.data ?? res;
-      if (data?.error) throw new Error(data.error);
-      // Rendu local du QR code, sans appel réseau.
-      const qr = await QRCode.toDataURL(data.otpauth_url, {
-        width: 300, margin: 1, errorCorrectionLevel: 'M',
-      });
+      const data = await call({ action: 'enroll_start', ...(provenCode && { current_code: provenCode }) });
+      const image = await QRCode.toDataURL(data.otpauth_url, { width: 480, margin: 1, errorCorrectionLevel: 'M' });
       if (isStale()) return;
-
-      setSecret(data.secret);
-      setQrDataUrl(qr);
-      setStep(1);
-    } catch (err) {
+      setEnrollment({ secret: data.secret, url: data.otpauth_url, image });
+      setNeedsProof(false);
+    } catch (failure) {
       if (isStale()) return;
-      const message = plainError(err);
-      setCurrentCode('');
-      if (!provenCode && message === 'Code de vérification requis') {
-        // Un facteur a été activé entre-temps (autre onglet) : on demande son code.
-        setStep(0);
-      } else {
-        setError(message);
-      }
+      const message = plainError(failure);
+      setProof('');
+      // Un téléphone a été relié entre-temps, dans un autre onglet.
+      if (!provenCode && message === 'Code de vérification requis') setNeedsProof(true);
+      else setError(message);
     } finally {
       if (!isStale()) setIsLoading(false);
     }
   };
 
   useEffect(() => {
-    if (!requiresCurrentCode) startEnrollment();
-    return () => { requestRef.current++; };
+    if (!requiresCurrentCode) start();
+    return () => { latest.current += 1; };
     // Une seule fois, à l'ouverture.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleVerify = async () => {
+  const verify = async (event) => {
+    event.preventDefault();
+    if (code.length !== 6 || isVerifying) return;
     setIsVerifying(true);
     setError(null);
     try {
-      const res = await base44.functions.invoke('mfa', {
-        action: 'enroll_confirm',
-        code: verificationCode,
-        jeton: readSeance()?.jeton,
-      });
-      const data = res?.data ?? res;
-
-      if (data?.valid !== true) {
-        throw new Error(data?.error || 'Code invalide');
-      }
-
+      const data = await call({ action: 'enroll_confirm', code, jeton: readSeance()?.jeton });
+      if (data.valid !== true) throw new Error('Code invalide');
       // Les autres navigateurs devront donner le code ; celui-ci continue.
       saveSeance(data.seance, true);
       setBackupCodes(data.backup_codes || []);
-      setStep(3);
-    } catch (err) {
-      setError(plainError(err));
-      setVerificationCode('');
+      onActivated();
+    } catch (failure) {
+      setCode('');
+      const isExpired = (failure?.status ?? failure?.response?.status) === EXPIRED;
+      setError(isExpired && !requiresCurrentCode ? 'Ce code QR avait expiré. En voici un nouveau : scannez-le.' : plainError(failure));
+      if (isExpired) {
+        setEnrollment(null);
+        if (requiresCurrentCode) setNeedsProof(true);
+        else start();
+      }
     } finally {
       setIsVerifying(false);
     }
   };
 
-  const handleDownloadBackupCodes = () => {
-    const content = `FluxMed — Codes de secours\n`
-      + `Utilisateur: ${user?.email}\n`
-      + `Généré le: ${new Date().toLocaleString(LOCALE)}\n\n`
-      + `${backupCodes.join('\n')}\n\n`
-      + `Conservez ces codes en lieu sûr. Chaque code ne peut être utilisé qu'une seule fois.\n`
-      + `Ils ne seront plus jamais affichés.`;
-    const blob = new Blob([content], { type: 'text/plain' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `fluxmed-codes-secours-${Date.now()}.txt`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  const download = () => {
+    const content = `FluxMed : codes de secours\n${user?.email}\n${new Date().toLocaleString(LOCALE)}\n\n${backupCodes.join('\n')}\n`;
+    const url = URL.createObjectURL(new Blob([content], { type: 'text/plain' }));
+    Object.assign(document.createElement('a'), { href: url, download: 'fluxmed-codes-de-secours.txt' }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
   };
-
-  const handleCopySecret = async () => {
+  const copySecret = async () => {
     try {
-      await navigator.clipboard.writeText(secret);
-      toast.success('Secret copié');
+      await navigator.clipboard.writeText(enrollment.secret);
+      toast.success('Clé copiée');
     } catch {
-      toast.error('Copie impossible : sélectionnez le secret et copiez-le manuellement');
+      toast.error('Copie impossible : sélectionnez la clé, puis copiez-la');
     }
   };
 
+  const alert = error && <p role="alert" className="rounded-2xl bg-red-50 px-4 py-2.5 text-red-800">{error}</p>;
+
+  if (backupCodes) {
+    return (
+      <section aria-labelledby="secours-titre" className="space-y-5 rounded-3xl border bg-card p-5 sm:p-7">
+        <div className="flex items-center gap-4">
+          <span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-green-100 text-green-800"><CheckCircle className="h-6 w-6" /></span>
+          <div>
+            <h2 id="secours-titre" className="text-xl font-semibold">C&apos;est activé. Gardez ces codes de secours</h2>
+            <p className="text-muted-foreground">Ils vous connectent si vous perdez votre téléphone. Chacun sert une fois. Ils ne seront plus jamais affichés.</p>
+          </div>
+        </div>
+        <ul translate="no" className="grid grid-cols-2 gap-2 font-mono text-sm sm:text-base lg:grid-cols-5">
+          {backupCodes.map((value) => <li key={value} className="rounded-xl bg-secondary py-2.5 text-center">{value}</li>)}
+        </ul>
+        <div className="grid gap-3 sm:flex sm:justify-end">
+          <Button size="lg" variant="outline" onClick={download}><Download /> Télécharger les codes</Button>
+          <Button size="lg" onClick={onComplete}><CheckCircle /> J&apos;ai gardé mes codes</Button>
+        </div>
+      </section>
+    );
+  }
+
+  if (needsProof) {
+    return (
+      <form className="space-y-4 rounded-3xl border bg-card p-5 sm:p-7" onSubmit={(event) => { event.preventDefault(); setError(null); start(proof.trim().toUpperCase()); }}>
+        <h2 className="text-xl font-semibold">D&apos;abord, un code de votre téléphone actuel</h2>
+        <p className="text-muted-foreground">Téléphone perdu ? Entrez un code de secours. L&apos;ancien téléphone marche jusqu&apos;à la fin du changement.</p>
+        {alert}
+        <CodeInput value={proof} onChange={(event) => setProof(event.target.value)} aria-label="Code actuel ou code de secours" autoFocus className="max-w-sm tracking-widest" />
+        <Button type="submit" size="lg" className="w-full max-w-sm" disabled={!proof.trim() || isLoading}>{isLoading && <Loader2 className="animate-spin" />} Continuer</Button>
+      </form>
+    );
+  }
+
   return (
-    <Card className="max-w-2xl mx-auto">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Shield className="w-6 h-6 text-green-600" />
-          Configuration de l&apos;authentification à deux facteurs
-        </CardTitle>
-        <CardDescription>
-          Sécurisez votre compte avec un second facteur d&apos;authentification (TOTP)
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        {error && (
-          <Alert className="border-red-200 bg-red-50 mb-4">
-            <AlertTriangle className="w-4 h-4 text-red-600" />
-            <AlertDescription className="text-red-800">{error}</AlertDescription>
-          </Alert>
+    <section aria-labelledby="qr-titre" className="grid grid-cols-1 gap-x-4 gap-y-5 rounded-3xl border bg-card p-3 md:min-h-[min(36rem,calc(100dvh-15rem))] md:grid-cols-2 md:grid-rows-[1fr_auto_auto_1fr]">
+      <div className="px-3 pt-3 md:col-start-2 md:row-start-2 md:max-w-xl md:px-5 md:pt-0 xl:px-10">
+        <h2 id="qr-titre" className="text-2xl font-semibold">Reliez votre téléphone</h2>
+        <p className="mt-1 text-muted-foreground">À la connexion, FluxMed demandera un code de ce téléphone en plus de votre mot de passe.</p>
+      </div>
+      <div className="flex flex-col items-center justify-center gap-4 rounded-[1.25rem] bg-blush p-4 text-blue-900 md:col-start-1 md:row-span-4 md:row-start-1 md:p-6">
+        <div className="flex aspect-square w-full max-w-[17rem] items-center justify-center 2xl:max-w-[21rem] rounded-2xl bg-white p-3">
+          {isLoading ? <Loader2 className="h-10 w-10 animate-spin" aria-label="Chargement du code QR" />
+            : enrollment ? <img src={enrollment.image} alt="Code QR à scanner avec votre téléphone" className="h-full w-full" />
+              : <Button variant="outline" onClick={() => { setError(null); start(); }}>Réessayer</Button>}
+        </div>
+        {enrollment && (
+          <>
+            <Button variant="outline" size="lg" asChild className="md:hidden"><a href={enrollment.url}><Smartphone /> Ouvrir mon application de codes</a></Button>
+            <details className="w-full max-w-[17rem] text-center text-sm">
+              <summary className="cursor-pointer rounded-full py-2 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Je ne peux pas scanner</summary>
+              <p className="mt-1">Entrez cette clé dans l&apos;application :</p>
+              <div className="mt-2 flex items-center gap-1 rounded-xl bg-white py-1 pl-3 pr-1">
+                <code translate="no" className="min-w-0 flex-1 select-all break-all text-left">{enrollment.secret}</code>
+                <Button variant="ghost" size="icon" aria-label="Copier la clé" onClick={copySecret}><Copy /></Button>
+              </div>
+            </details>
+          </>
         )}
+      </div>
 
-        {step === 0 && (
-          <form
-            className="space-y-6"
-            onSubmit={(e) => { e.preventDefault(); startEnrollment(currentCode.trim().toUpperCase()); }}
-          >
-            <Alert className="bg-blue-50 border-blue-200">
-              <AlertDescription className="text-blue-900">
-                <strong>Confirmez votre identité :</strong> entrez un code de votre application actuelle,
-                ou un code de secours. L&apos;appareil actuel reste actif jusqu&apos;à la fin de l&apos;opération.
-              </AlertDescription>
-            </Alert>
-            <Input
-              value={currentCode}
-              onChange={(e) => setCurrentCode(e.target.value)}
-              placeholder="000000"
-              aria-label="Code actuel ou code de secours"
-              autoComplete="one-time-code"
-              className="text-center text-xl font-mono max-w-xs mx-auto"
-              autoFocus
+      <form onSubmit={verify} className="flex flex-col gap-6 px-3 pb-4 md:col-start-2 md:row-start-3 md:max-w-xl md:px-5 md:pb-0 xl:px-10">
+        <ol className="space-y-5">
+          <Step number="1" title="Installez une application de codes">
+            <p className="text-muted-foreground">Google Authenticator ou Microsoft Authenticator, par exemple. Elles sont gratuites.</p>
+          </Step>
+          <Step number="2" title="Scannez le code QR">
+            <p className="text-muted-foreground">Dans l&apos;application, touchez « + », puis visez le carré.</p>
+          </Step>
+          <Step number="3" title="Entrez les 6 chiffres affichés">
+            <CodeInput
+              inputMode="numeric" maxLength={6} value={code} disabled={!enrollment} aria-label="Code à 6 chiffres"
+              onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))}
             />
-            <Button
-              type="submit"
-              className="w-full bg-green-600 hover:bg-green-700"
-              disabled={!currentCode.trim() || isLoading}
-            >
-              {isLoading && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-              Continuer
-            </Button>
-          </form>
-        )}
-
-        {step === 1 && (
-          <div className="space-y-6">
-            <Alert className="bg-blue-50 border-blue-200">
-              <AlertDescription className="text-blue-900">
-                <strong>Étape 1:</strong> Scannez ce QR code avec votre application
-                d&apos;authentification (Google Authenticator, Microsoft Authenticator,
-                FreeOTP, Yubico Authenticator…)
-              </AlertDescription>
-            </Alert>
-
-            <div className="text-center">
-              <div className="inline-block p-6 bg-white rounded-xl shadow-lg">
-                {isLoading ? (
-                  <div className="w-64 h-64 flex items-center justify-center bg-slate-100">
-                    <Loader2 className="w-10 h-10 text-slate-400 animate-spin" />
-                  </div>
-                ) : qrDataUrl ? (
-                  <img src={qrDataUrl} alt="QR code TOTP" className="w-64 h-64" />
-                ) : (
-                  <div className="w-64 h-64 flex items-center justify-center bg-slate-100">
-                    <QrCode className="w-20 h-20 text-slate-400" />
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {secret && (
-              <div>
-                <p className="text-sm font-medium text-slate-700 mb-2">
-                  Ou entrez manuellement ce secret dans votre application:
-                </p>
-                <div className="flex gap-2">
-                  <Input value={secret} readOnly className="font-mono text-sm" />
-                  <Button variant="outline" onClick={handleCopySecret} aria-label="Copier le secret" title="Copier le secret">
-                    <Copy className="w-4 h-4" />
-                  </Button>
-                </div>
-                <p className="text-xs text-slate-500 mt-1">
-                  Base32 • Période 30 s • SHA-1 • 6 chiffres
-                </p>
-              </div>
-            )}
-
-            {!isLoading && !secret && !requiresCurrentCode && (
-              <Button variant="outline" onClick={() => startEnrollment()} className="w-full">
-                Réessayer
-              </Button>
-            )}
-
-            <Button
-              onClick={() => setStep(2)}
-              className="w-full bg-green-600 hover:bg-green-700"
-              disabled={!secret}
-            >
-              Continuer vers la vérification
-            </Button>
-          </div>
-        )}
-
-        {step === 2 && (
-          <div className="space-y-6">
-            <Alert className="bg-blue-50 border-blue-200">
-              <AlertDescription className="text-blue-900">
-                <strong>Étape 2:</strong> Entrez le code à 6 chiffres généré par votre
-                application. Il est vérifié par le serveur.
-              </AlertDescription>
-            </Alert>
-
-            <div className="text-center">
-              <Input
-                type="text"
-                inputMode="numeric"
-                pattern="[0-9]*"
-                maxLength={6}
-                value={verificationCode}
-                onChange={(e) => setVerificationCode(e.target.value.replace(/[^0-9]/g, ''))}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && verificationCode.length === 6 && !isVerifying) handleVerify();
-                }}
-                placeholder="000000"
-                aria-label="Code à 6 chiffres"
-                autoComplete="one-time-code"
-                className="text-center text-3xl font-mono tracking-widest max-w-xs mx-auto"
-                autoFocus
-              />
-            </div>
-
-            <Button
-              onClick={handleVerify}
-              className="w-full bg-green-600 hover:bg-green-700"
-              disabled={verificationCode.length !== 6 || isVerifying}
-            >
-              {isVerifying
-                ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Vérification…</>
-                : <><CheckCircle className="w-4 h-4 mr-2" />Vérifier et activer</>}
-            </Button>
-
-            <Button variant="outline" onClick={() => setStep(1)} className="w-full">
-              Retour
-            </Button>
-          </div>
-        )}
-
-        {step === 3 && (
-          <div className="space-y-6">
-            <Alert className="bg-orange-50 border-orange-200">
-              <AlertTriangle className="w-4 h-4 text-orange-600" />
-              <AlertDescription className="text-orange-900">
-                <strong>Conservez ces codes de secours.</strong> Ils permettent de vous
-                connecter si vous perdez votre téléphone. Chacun ne fonctionne qu&apos;une
-                fois, et ils ne seront plus jamais affichés.
-              </AlertDescription>
-            </Alert>
-
-            <div className="grid grid-cols-2 gap-2 p-4 bg-slate-50 rounded-lg font-mono text-sm">
-              {backupCodes.map((code) => (
-                <div key={code} className="p-2 bg-white rounded border text-center">
-                  {code}
-                </div>
-              ))}
-            </div>
-
-            <Button variant="outline" onClick={handleDownloadBackupCodes} className="w-full">
-              <Download className="w-4 h-4 mr-2" />
-              Télécharger les codes
-            </Button>
-
-            <Button
-              onClick={() => onComplete && onComplete()}
-              className="w-full bg-green-600 hover:bg-green-700"
-            >
-              <CheckCircle className="w-4 h-4 mr-2" />
-              Terminer
-            </Button>
-          </div>
-        )}
-      </CardContent>
-    </Card>
+          </Step>
+        </ol>
+        {alert}
+        <Button type="submit" size="lg" disabled={code.length !== 6 || isVerifying}>
+          {isVerifying ? <Loader2 className="animate-spin" /> : <CheckCircle />} Activer
+        </Button>
+      </form>
+    </section>
   );
 }

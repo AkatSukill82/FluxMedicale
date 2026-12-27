@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { backend } from '../support/functions.js';
-import { call, setUp, stopClock } from '../support/server.js';
+import { call, DOCTOR, SECRETARY, setUp, stopClock } from '../support/server.js';
 import { code } from '../support/totp.js';
 
 const MINUTE = 60_000;
@@ -95,8 +95,22 @@ test('sans la clé du serveur, l’écran dit quoi ajouter au lieu d’une panne
     assert.deepEqual([status, data.code], [503, 'cle_absente']);
     assert.match(data.error, /MFA_ENCRYPTION_KEY/);
     assert.equal((await mfa('open')).data.open, true, 'sans code activé, le dossier s’ouvre quand même');
+    assert.equal((await mfa('status')).data.ready, false);
   }
   assert.equal(tables.MFADevice?.length || 0, 0, 'aucune demande à moitié créée');
   backend.secrets = { ...secrets, MFA_ENCRYPTION_KEY: ` ${secrets.MFA_ENCRYPTION_KEY}\n` };
   assert.equal((await mfa('enroll_start')).status, 200, 'un espace recopié avec la clé ne gêne pas');
+});
+
+test('clé perdue alors que des codes sont activés : l’administrateur apprend qu’il faut remettre la même', async (t) => {
+  const { secrets } = backend;
+  t.after(() => { backend.secrets = secrets; });
+  const { signIn } = setUp({}, SECRETARY);
+  await enroll(Date.now());
+  assert.deepEqual([(await mfa('status')).data.ready, 'key_lost' in (await mfa('status')).data], [true, false]);
+  backend.secrets = { ...secrets, MFA_ENCRYPTION_KEY: '' };
+  const { data: theirs } = await mfa('status');
+  assert.deepEqual([theirs.ready, theirs.enrolled, theirs.key_lost], [false, true, undefined]);
+  signIn(DOCTOR);
+  assert.equal((await mfa('status')).data.key_lost, true);
 });
