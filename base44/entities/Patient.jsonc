@@ -748,6 +748,13 @@
           }
         }
       }
+    },
+    "dossiers_distincts": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Dossiers que le m\u00e9decin a compar\u00e9s \u00e0 celui-ci : ce sont d'autres personnes. L'app ne propose plus de les r\u00e9unir."
     }
   },
   "required": [

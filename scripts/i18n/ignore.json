@@ -530,6 +530,7 @@
  "rendezvous",
  "renewal",
  "renouvellement-{0}",
+ "repeat({0}, minmax(0, 1fr))",
  "report",
  "restrictions",
  "resume",

@@ -27,7 +27,7 @@ export const CONTENTS = [
       { id: 'resume', text: 'Le dossier sur une page : mesures, antécédents, traitement et notes à gauche ; consultations, labo, ordonnances et documents au milieu ; ce que vous touchez s\'ouvre à droite, sans fenêtre' },
       { id: 'dates', text: 'Dernière consultation et prochain rendez-vous en haut du dossier, et sous chaque fiche ce qui a été fait le même jour' },
       { id: 'visite-preparee', text: "Visite préparée : ce qui a changé depuis la dernière fois, le traitement à renouveler, les contrôles et les dépistages pas trouvés, et ce qui reste à payer. Vous cochez les médicaments, et l'ordonnance est prête à relire. Sans IA" },
-      { id: 'doublons', text: "Deux dossiers pour la même personne : signalés, comparés, puis réunis sans perdre une fiche" },
+      { id: 'doublons', text: "Dossiers en double : nom, prénom, numéro national et adresse comparés. Tout est pareil, l'app les fusionne ; sinon, elle vous demande" },
       { id: 'lecture', text: 'Consultation, ordonnance, labo et document mis en forme : le diagnostic en tête, chaque mesure avec celle d\'avant et sa courbe, une carte par médicament. Vos mots ne changent pas' },
       { id: 'notes', text: 'Notes sur le patient, enregistrées toutes seules, jamais lues par le secrétariat' },
       { id: 'chercher', text: 'Recherche d\'un mot ou d\'une date dans le dossier, et filtre par genre et par année' },

@@ -12,24 +12,25 @@ import { getPatientDisplayName } from '../agenda/agendaUtils';
 import PatientPicker from '../communication/PatientPicker';
 import { nissValidator } from '../eid/nissValidator';
 import { useOfflinePatients } from '../offline/useOfflineData';
+import { PointList } from './ComparedPoints';
+import { hasSamePerson } from './duplicates';
 import { mergePatients, previewMerge } from './mergePatients';
+import { useTellApart } from './useDuplicates';
 
 const frenchDate = (value) => value?.slice(0, 10).split('-').reverse().join('/') || '';
-/** Ce dossier à gauche, l'autre à droite. */
-const SIDES = ['keep', 'other'];
 const PAIR = 'grid grid-cols-2 gap-2 sm:gap-3';
 
-/** Range un dossier dans celui-ci, ou termine une réunion coupée. */
+/** Range d'autres dossiers dans celui-ci, ou termine une réunion coupée. */
 export function useMerge(patient, onDone) {
   const queryClient = useQueryClient();
   const [progress, setProgress] = useState(0);
   const merge = useMutation({
-    mutationFn: ({ otherId, choices }) => { setProgress(0); return mergePatients(patient.id, otherId, choices, setProgress); },
+    mutationFn: ({ otherIds, choices }) => { setProgress(0); return mergePatients(patient.id, otherIds, choices, setProgress); },
     onSuccess: () => {
-      toast.success('Les deux dossiers sont réunis');
+      toast.success('Les dossiers sont fusionnés');
       onDone?.();
     },
-    onError: (error) => toast.error("Les dossiers ne sont pas encore réunis. Rien n'est perdu : recommencez.", { description: plainError(error) }),
+    onError: (error) => toast.error("Les dossiers ne sont pas encore fusionnés. Rien n'est perdu : recommencez.", { description: plainError(error) }),
     // Tout le dossier a pu changer, même après une coupure.
     onSettled: () => queryClient.invalidateQueries(),
   });
@@ -50,19 +51,19 @@ function Person({ title, person }) {
 
 const Heading = ({ children }) => <h3 className="font-semibold">{children}</h3>;
 
-/** Une ligne à trancher : la valeur de gauche ou celle de droite. */
-function Choice({ line, value = 'keep', onChange }) {
+/** Une ligne à trancher : la valeur de ce dossier, ou celle d'un autre. */
+function Choice({ line, value, onChange }) {
   return (
     <fieldset>
       <legend className="mb-1.5 text-sm text-muted-foreground">{line.label}</legend>
       <div className={PAIR}>
-        {SIDES.map((side) => (
+        {line.options.map(({ side, text }) => (
           <label
             key={side}
             className={cn('flex min-h-11 min-w-0 cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring', value === side && 'border-primary bg-accent')}
           >
             <input type="radio" name={line.key} checked={value === side} onChange={() => onChange(side)} className="h-4 w-4 shrink-0 accent-primary" />
-            <span translate={line.isCode ? undefined : 'no'} className="min-w-0 [overflow-wrap:anywhere]">{line[side]}</span>
+            <span translate={line.isCode ? undefined : 'no'} className="min-w-0 [overflow-wrap:anywhere]">{text}</span>
           </label>
         ))}
       </div>
@@ -70,33 +71,36 @@ function Choice({ line, value = 'keep', onChange }) {
   );
 }
 
-function Comparison({ preview, choices, onChoose, isSuggested }) {
-  const { keep, other, warnings, differences, joined, filled, counts, same } = preview;
+/** Choisie d'avance : la valeur de ce dossier. Sauf entre deux numéros nationaux valides, à lire sur la carte. */
+const chosenSide = (line, choices) => choices[line.key] ?? (line.key === 'identifier' ? undefined : line.options[0].side);
+
+function Comparison({ patients, preview, choices, onChoose }) {
+  const { people: [keep, ...others], warnings, differences, joined, filled, counts, same } = preview;
   return (
     <div className="space-y-5">
       <div className={PAIR}>
         <Person title="Ce dossier" person={keep} />
-        <Person title="L'autre dossier" person={other} />
+        {others.map((person, index) => <Person key={person.id} title={others.length > 1 ? `Dossier ${index + 2}` : "L'autre dossier"} person={person} />)}
       </div>
+      <PointList patients={patients} />
       {warnings.map((warning) => <p key={warning} role="alert" className="rounded-2xl bg-orange-100 px-4 py-3 text-orange-900">{warning}</p>)}
-      {isSuggested && <p className="text-sm text-muted-foreground">Ce sont deux personnes ? Notez le numéro national dans les deux fiches : l&apos;avis disparaît.</p>}
 
       {differences.length > 0 && (
         <section className="space-y-3">
           <Heading>Que garder ?</Heading>
-          {differences.map((line) => <Choice key={line.key} line={line} value={choices[line.key]} onChange={(side) => onChoose(line.key, side)} />)}
+          {differences.map((line) => <Choice key={line.key} line={line} value={chosenSide(line, choices)} onChange={(side) => onChoose(line.key, side)} />)}
           <p className="text-sm text-muted-foreground">L&apos;autre valeur reste écrite dans les notes du dossier.</p>
         </section>
       )}
 
       {joined.length > 0 && (
         <section className="space-y-3">
-          <Heading>Gardé des deux dossiers</Heading>
-          {joined.map(({ key, label, ...line }) => (
+          <Heading>{others.length > 1 ? 'Gardé de tous les dossiers' : 'Gardé des deux dossiers'}</Heading>
+          {joined.map(({ key, label, options }) => (
             <div key={key}>
               <p className="mb-1.5 text-sm text-muted-foreground">{label}</p>
               <div className={PAIR}>
-                {SIDES.map((side) => <p key={side} translate="no" className="max-h-32 min-w-0 overflow-y-auto whitespace-pre-line rounded-xl bg-secondary px-3 py-2 [overflow-wrap:anywhere]">{line[side]}</p>)}
+                {options.map(({ side, text }) => <p key={side} translate="no" className="max-h-32 min-w-0 overflow-y-auto whitespace-pre-line rounded-xl bg-secondary px-3 py-2 [overflow-wrap:anywhere]">{text}</p>)}
               </div>
             </div>
           ))}
@@ -105,12 +109,12 @@ function Comparison({ preview, choices, onChoose, isSuggested }) {
 
       {filled.length > 0 && (
         <section className="space-y-2">
-          <Heading>Repris de l&apos;autre dossier</Heading>
+          <Heading>{others.length > 1 ? 'Repris des autres dossiers' : "Repris de l'autre dossier"}</Heading>
           <dl className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-4 gap-y-1.5">
-            {filled.map(({ key, label, other: value, isCode }) => (
+            {filled.map(({ key, label, options: [{ text }], isCode }) => (
               <React.Fragment key={key}>
                 <dt className="text-muted-foreground">{label}</dt>
-                <dd translate={isCode ? undefined : 'no'} className="[overflow-wrap:anywhere]">{value}</dd>
+                <dd translate={isCode ? undefined : 'no'} className="[overflow-wrap:anywhere]">{text}</dd>
               </React.Fragment>
             ))}
           </dl>
@@ -123,54 +127,59 @@ function Comparison({ preview, choices, onChoose, isSuggested }) {
           <ul className="flex flex-wrap gap-2">
             {counts.map(({ label, count }) => <li key={label} className="rounded-full bg-secondary px-3 py-1 text-sm"><span>{label}</span> <span className="tabular font-semibold">{count}</span></li>)}
           </ul>
-        ) : <p>Aucune : l&apos;autre dossier est vide.</p>}
-        {same > 0 && <p className="text-sm text-muted-foreground">Déjà pareilles dans les deux dossiers, gardées une seule fois : {same}</p>}
+        ) : <p>{others.length > 1 ? 'Aucune : les autres dossiers sont vides.' : "Aucune : l'autre dossier est vide."}</p>}
+        {same > 0 && <p className="text-sm text-muted-foreground">Déjà pareilles, gardées une seule fois : {same}</p>}
       </section>
-      <p className="text-sm text-muted-foreground">L&apos;autre dossier sera archivé : il quitte les listes. Ce geste ne se défait pas.</p>
+      <p className="text-sm text-muted-foreground">{others.length > 1 ? 'Les autres dossiers seront archivés : ils quittent les listes. Ce geste ne se défait pas.' : "L'autre dossier sera archivé : il quitte les listes. Ce geste ne se défait pas."}</p>
     </div>
   );
 }
 
 /**
- * Comparer deux dossiers du même patient, puis les réunir dans celui qui est ouvert.
+ * Comparer les dossiers du même patient, puis les réunir dans celui qui est ouvert.
  *
  * @param {object} patient  dossier gardé
- * @param {object} [other]  dossier proposé ; sans lui, le médecin le cherche
+ * @param {object[]} [others]  dossiers proposés ; sans eux, le médecin en cherche un
  */
-export default function MergeDialog({ patient, other = null, onClose }) {
-  const [chosen, setChosen] = useState(other);
+export default function MergeDialog({ patient, others = null, onClose }) {
+  const [chosen, setChosen] = useState(others || []);
   const [choices, setChoices] = useState({});
-  const { data: patients = [], isLoading } = useOfflinePatients('-created_date', 5000, { enabled: !other });
-  const others = useMemo(() => patients.filter((p) => p.id !== patient.id), [patients, patient.id]);
+  const { data: patients = [], isLoading } = useOfflinePatients('-created_date', 5000, { enabled: !others });
+  const choosable = useMemo(() => patients.filter((p) => p.id !== patient.id), [patients, patient.id]);
   const { data: preview, error, isFetching } = useQuery({
-    queryKey: ['merge-preview', patient.id, chosen?.id],
-    queryFn: () => previewMerge(patient.id, chosen.id),
-    enabled: !!chosen,
+    queryKey: ['merge-preview', patient.id, chosen.map(({ id }) => id)],
+    queryFn: () => previewMerge(patient.id, chosen.map(({ id }) => id)),
+    enabled: chosen.length > 0,
     retry: false, staleTime: Infinity, gcTime: 0,
   });
   const { merge, progress } = useMerge(patient, onClose);
-  const isReady = !!preview?.keep && !isFetching;
+  const tellApart = useTellApart(onClose);
+  const isReady = !!preview && !isFetching;
+  const isBusy = merge.isPending || tellApart.isPending;
+  const isUndecided = isReady && preview.differences.some((line) => chosenSide(line, choices) === undefined);
+  // Rien à noter si le médecin s'est trompé en choisissant l'autre dossier : l'app ne le proposait pas.
+  const isSuggested = !!others && others.every((other) => hasSamePerson(patient, other));
 
   return (
-    <Dialog open onOpenChange={(open) => { if (!open && !merge.isPending) onClose(); }}>
+    <Dialog open onOpenChange={(open) => { if (!open && !isBusy) onClose(); }}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Réunir deux dossiers</DialogTitle>
-          <DialogDescription>Toutes les fiches de l&apos;autre dossier viennent dans celui-ci.</DialogDescription>
+          <DialogTitle>{`Fusionner ${Math.max(chosen.length + 1, 2)} dossiers`}</DialogTitle>
+          <DialogDescription>{chosen.length > 1 ? 'Toutes les fiches des autres dossiers viennent dans celui-ci.' : "Toutes les fiches de l'autre dossier viennent dans celui-ci."}</DialogDescription>
         </DialogHeader>
-        {!other && (
+        {!others && (
           <div>
             <Label htmlFor="autre-dossier" className="mb-2 block">L&apos;autre dossier de ce patient</Label>
             <PatientPicker
-              id="autre-dossier" patients={others} isLoading={isLoading} value={chosen?.id} valueName={getPatientDisplayName(chosen)} isFixed={merge.isPending}
-              onSelect={(person) => { setChosen(person); setChoices({}); }}
+              id="autre-dossier" patients={choosable} isLoading={isLoading} value={chosen[0]?.id} valueName={getPatientDisplayName(chosen[0])} isFixed={merge.isPending}
+              onSelect={(person) => { setChosen(person ? [person] : []); setChoices({}); }}
             />
           </div>
         )}
-        {isFetching && <p role="status" className="flex items-center gap-2"><Loader2 className="h-5 w-5 animate-spin" /> Comparaison des deux dossiers…</p>}
+        {isFetching && <p role="status" className="flex items-center gap-2"><Loader2 className="h-5 w-5 animate-spin" /> Comparaison des dossiers…</p>}
         {error && !isFetching && <p role="alert" className="rounded-2xl bg-orange-100 px-4 py-3 text-orange-900">{plainError(error)}</p>}
         {isReady && !merge.isPending && (
-          <Comparison preview={preview} choices={choices} isSuggested={!!other} onChoose={(key, side) => setChoices((current) => ({ ...current, [key]: side }))} />
+          <Comparison patients={[patient, ...chosen]} preview={preview} choices={choices} onChoose={(key, side) => setChoices((current) => ({ ...current, [key]: side }))} />
         )}
         {merge.isPending && (
           <div role="status" className="space-y-2 py-4">
@@ -179,10 +188,12 @@ export default function MergeDialog({ patient, other = null, onClose }) {
           </div>
         )}
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={onClose} disabled={merge.isPending}>Annuler</Button>
+          {isSuggested && !merge.isPending
+            ? <Button type="button" variant="outline" onClick={() => tellApart.mutate([patient, ...others])} disabled={isBusy}>{others.length > 1 ? 'Ce sont des personnes différentes' : 'Ce sont deux personnes'}</Button>
+            : <Button type="button" variant="outline" onClick={onClose} disabled={isBusy}>Annuler</Button>}
           {isReady && (
-            <Button type="button" disabled={merge.isPending} onClick={() => merge.mutate({ otherId: chosen.id, choices })}>
-              {merge.isPending && <Loader2 className="animate-spin" />} Réunir les deux dossiers
+            <Button type="button" disabled={isBusy || isUndecided} onClick={() => merge.mutate({ otherIds: chosen.map(({ id }) => id), choices })}>
+              {merge.isPending && <Loader2 className="animate-spin" />} {`Fusionner ces ${chosen.length + 1} dossiers`}
             </Button>
           )}
         </DialogFooter>

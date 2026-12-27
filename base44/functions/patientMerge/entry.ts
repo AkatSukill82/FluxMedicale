@@ -3,7 +3,7 @@ import { clientIp, forbidden, isDoctor, serverError, sessionUser } from '../../s
 import { brusselsDate } from '../../shared/brussels.ts';
 import { asId, asText, readBody } from '../../shared/input.ts';
 import {
-  FACTS, JOINED_FIELDS, joinPatients, KIND_LABELS, kindOf, mergeRefusal, nameText, nissOf, PART_KEYS, sortLinks, twinsIn,
+  FACTS, isSurelySame, JOINED_FIELDS, joinPatients, KIND_LABELS, kindOf, mergeRefusal, nameText, nissOf, PART_KEYS, sortLinks, twinsIn,
 } from '../../shared/patientMerge.ts';
 import { canOpenPatient, familyHome, NOT_MERGED, practiceStamp } from '../../shared/practice.ts';
 import { batches, findAll, findAmong, updateAll } from '../../shared/records.ts';
@@ -17,7 +17,8 @@ import { steady } from '../../shared/steady.ts';
  *  - preview : ce qui diffère, ce qui est gardé des deux, et le nombre de fiches à déplacer. N'écrit rien
  *  - merge   : complète la fiche gardée, archive l'autre, puis déplace ses fiches. À rappeler tant que `done` est
  *              faux. Après une coupure, le même appel reprend : la fiche gardée porte `fusion_avec` jusqu'au bout,
- *              et déplacer une fiche déjà déplacée ne fait rien
+ *              et déplacer une fiche déjà déplacée ne fait rien. Avec `auto`, l'app le fait sans rien demander :
+ *              seulement si nom, prénom, numéro national et adresse sont pareils, ce que le serveur revérifie
  *
  * L'autre dossier n'est pas effacé : `fusionne_dans` le retire des listes et y mène vers le dossier gardé.
  */
@@ -28,6 +29,8 @@ const LIMIT = 5000;
 type Row = Record<string, any>;
 
 const bad = (error: string, status = 400) => Response.json({ error }, { status });
+/** Un brouillon touché depuis moins longtemps : quelqu'un écrit peut-être encore, l'app ne réunit rien d'elle-même. */
+const WRITING_MS = 12 * 3600_000;
 const CHANGED = "Un de ces dossiers vient de changer. Relisez, puis recommencez.";
 const FREE = { fusion_avec: { $in: [null, ''] }, partage_en_cours: { $ne: true }, ...NOT_MERGED };
 /** Allergies, antécédents, traitement… : encore tels qu'on vient de les lire, sinon ce qu'un collègue ajoute à l'instant serait perdu. */
@@ -112,15 +115,28 @@ export default async function (req: Request): Promise<Response> {
     const choices = new Set(PART_KEYS.filter((key) => Object.hasOwn(wanted, key) && wanted[key] === 'other'));
     const { changes, differences, joined, filled } = joinPatients(keep, other, choices, brusselsDate());
 
+    const familyLink = () => db.FamilyLink.filter({ patient_id: { $in: [keep.id, other.id] }, related_patient_id: { $in: [keep.id, other.id] } }, 'created_date', 1);
+    const isAutomatic = body.auto === true;
+    if (body.action === 'merge' && !isStarted) {
+      if (isAutomatic) {
+        const writing = { patient_id: { $in: [keep.id, other.id] }, statut: 'Brouillon', updated_date: { $gte: new Date(Date.now() - WRITING_MS).toISOString() } };
+        const [[link], [draft]] = await Promise.all([familyLink(), db.Consultation.filter(writing, 'created_date', 1)]);
+        if (!isSurelySame(keep, other) || link) return bad("Ces dossiers ne sont pas tout à fait pareils : comparez-les d'abord.", 409);
+        if (draft) return bad('Une consultation est en cours dans un de ces dossiers.', 409);
+      }
+      if (differences.some(({ key }) => key === 'identifier') && !['keep', 'other'].includes(wanted.identifier)) return bad("Choisissez d'abord le bon numéro national.", 409);
+    }
+
     if (body.action === 'preview') {
       const [{ counts, same }, [link]] = await Promise.all([
         countRecords(db, user, keep.id, other.id),
-        db.FamilyLink.filter({ patient_id: { $in: [keep.id, other.id] }, related_patient_id: { $in: [keep.id, other.id] } }, 'created_date', 1),
+        familyLink(),
       ]);
       const show = (patient: Row) => ({ id: patient.id, name: nameText(patient), birthDate: patient.birthDate || '', niss: nissOf(patient), created_date: patient.created_date });
       return Response.json({
         keep: show(keep), other: show(other), differences, joined, filled, counts, same,
         warnings: [
+          differences.some(({ key }) => key === 'identifier') && "Ces dossiers ont deux numéros nationaux valides. Regardez la carte d'identité, puis choisissez le bon.",
           differences.some(({ key }) => ['name', 'birthDate', 'gender'].includes(key)) && "L'identité n'est pas la même dans les deux dossiers. Vérifiez qu'il s'agit bien d'une seule personne.",
           link && 'Ces deux dossiers sont notés comme deux personnes de la même famille. Ce lien disparaîtra.',
         ].filter(Boolean),
@@ -136,7 +152,7 @@ export default async function (req: Request): Promise<Response> {
       const { updated } = await db.Patient.updateMany(
         { id: keep.id, ...FREE, ...(isStarted && { fusion_avec: other.id }), ...asRead(keep) }, { $set: { ...changes, fusion_avec: other.id, fusion_etape: 0 } });
       if (!updated) return bad(CHANGED, 409);
-      if (!isStarted) await journal('SERVER_PATIENT_MERGE_STARTED', { champs: Object.keys(changes), pris_dans_autre: [...choices] });
+      if (!isStarted) await journal('SERVER_PATIENT_MERGE_STARTED', { champs: Object.keys(changes), pris_dans_autre: [...choices], ...(isAutomatic && { automatique: true }) });
     }
     if (!isArchived) {
       const { updated } = await db.Patient.updateMany({ id: other.id, ...FREE, ...asRead(other) }, { $set: { fusionne_dans: keep.id, fusionne_le: new Date().toISOString(), fusionne_par: user.email } });

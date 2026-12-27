@@ -163,6 +163,60 @@ test('refus expliqués : partage différent, traitement limité, deux numéros, 
   assert.match(typo.file('a').notes_importantes, /Numéro national : 80050200106/);
 });
 
+const HOME = { address: [{ line: ['Rue Neuve 2'], postalCode: '1000', city: 'Bruxelles' }] };
+const TWINS = [{ ...KEEP, ...HOME }, { ...OTHER, ...HOME, ...niss(NISS) }];
+
+test('sans rien demander : seulement si nom, prénom, numéro et adresse sont pareils, vérifié par le serveur', async () => {
+  const w = world({ Patient: TWINS });
+  ok(await w.merge(anne, { auto: true }));
+  assert.equal(w.file('b').fusionne_dans, 'a');
+  assert.match(w.file('a').allergies, /Pénicilline/);
+  assert.match(w.file('a').notes_importantes, /0470 00 00 99/, 'l’autre GSM reste écrit');
+  assert.ok(w.database.tables.AuditLog.some(({ action, details }) => action === 'SERVER_PATIENT_MERGE_STARTED' && JSON.parse(details).automatique === true));
+
+  const cases = {
+    nom: { name: [{ use: 'official', family: 'Autre', given: ['Zoé'] }] }, prénom: { name: [{ use: 'official', family: 'Inventé', given: ['Max'] }] }, adresse: { address: [{ ...HOME.address[0], line: ['Rue Neuve 3'] }] },
+    'sans adresse': { address: [] }, 'sans numéro': { identifier: [] }, 'autre numéro': niss(OTHER_NISS), naissance: { birthDate: '1980-05-03' }, sexe: { gender: 'male' }, 'dit différent': { dossiers_distincts: ['a'] },
+  };
+  for (const [label, fields] of Object.entries(cases)) {
+    const asked = world({ Patient: [TWINS[0], { ...TWINS[1], ...fields }] });
+    const before = structuredClone(asked.database.tables);
+    const { status, data } = await asked.ask(anne, { action: 'merge', auto: true });
+    assert.equal(status, 409, label);
+    assert.match(data.error, /comparez-les d'abord/, label);
+    assert.deepEqual(asked.database.tables, before, label);
+  }
+  const family = world({ Patient: TWINS, FamilyLink: [by(anne, 'l', { patient_id: 'a', related_patient_id: 'b', relation: 'CONJOINT' })] });
+  assert.equal((await family.ask(anne, { action: 'merge', auto: true })).status, 409, 'notés comme deux personnes de la famille');
+  for (const [hours, status] of [[1, 409], [13, 200]]) {
+    const draft = by(anne, 'd', { patient_id: 'b', statut: 'Brouillon', updated_date: new Date(Date.now() - hours * 3600_000).toISOString() });
+    assert.equal((await world({ Patient: TWINS, Consultation: [draft] }).ask(anne, { action: 'merge', auto: true })).status, status, `brouillon touché il y a ${hours} h`);
+  }
+  for (const [who, status] of [[desk, 403], [eva, 404]]) assert.equal((await world({ Patient: TWINS }).ask(who, { action: 'merge', auto: true })).status, status);
+});
+
+test('tout pareil sauf un numéro valide : le médecin choisit lequel, jamais l’app', async () => {
+  const Patient = [TWINS[0], { ...TWINS[1], ...niss(OTHER_NISS) }];
+  const { differences, warnings } = ok(await world({ Patient }).preview());
+  assert.deepEqual(differences[0], { key: 'identifier', label: 'Numéro national', keep: '80.05.02-001.05', other: '85.07.30-033.28' });
+  assert.match(warnings[0], /carte d'identité/);
+  const undecided = world({ Patient });
+  assert.match((await undecided.ask(anne, { action: 'merge' })).data.error, /Choisissez d'abord le bon numéro/);
+  assert.equal(undecided.file('b').fusionne_dans, undefined);
+  for (const [choice, kept, dropped] of [['keep', NISS, OTHER_NISS], ['other', OTHER_NISS, NISS]]) {
+    const w = world({ Patient });
+    ok(await w.merge(anne, { choices: { identifier: choice } }));
+    assert.deepEqual(w.file('a').identifier.map(({ value }) => value), [kept]);
+    assert.match(w.file('a').notes_importantes, new RegExp(`Numéro national : ${dropped}`));
+  }
+});
+
+test('« ce sont deux personnes » reste vrai après une réunion avec un troisième dossier', async () => {
+  const w = world({ Patient: [{ ...TWINS[0], dossiers_distincts: ['x', 'b'] }, { ...TWINS[1], dossiers_distincts: ['y'] }] });
+  ok(await w.merge());
+  assert.deepEqual(w.file('a').dossiers_distincts, ['x', 'y']);
+});
+
 test('deux dossiers que le même médecin garde seul se réunissent, et restent privés', async () => {
   const alone = { cabinet_id: '', partage_medecin_id: 'anne' };
   const w = world({ Patient: [{ ...KEEP, ...alone }, { ...OTHER, ...alone }], Allergy: [by(anne, '1', { allergen: 'Latex', patient_id: 'b', cabinet_id: 'anne' })] });

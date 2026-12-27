@@ -44,6 +44,7 @@ import MedicalHistoryPanel from '../components/patients/MedicalHistoryPanel';
 import MedicationsTab from '../components/patients/tabs/MedicationsTab';
 import AllergyPill from '../components/patients/AllergyPill';
 import DuplicateNotice from '../components/patients/DuplicateNotice';
+import DuplicateReview, { DuplicateBanner } from '../components/patients/DuplicateReview';
 import { ageText } from '../components/patients/family';
 import MeasuresPanel from '../components/measures/MeasuresPanel';
 import CareGoalsPanel from '../components/clinical/CareGoalsPanel';
@@ -427,6 +428,14 @@ export default function Patients() {
     );
   }
 
+  if (!patientId && canEditMedical && urlParams.get('vue') === 'doublons') {
+    return (
+      <ToolPage title="Dossiers en double" backLabel="Retour aux patients" onBack={() => navigate(createPageUrl('Patients'))}>
+        <DuplicateReview />
+      </ToolPage>
+    );
+  }
+
   if (!patientId) {
     return (
       <Page className="space-y-5">
@@ -472,6 +481,7 @@ export default function Patients() {
         )}
 
         {showRecalls && canSeeMedical ? <RecallList recalls={recalls} /> : <>
+        {canEditMedical && <DuplicateBanner />}
         <div className="relative max-w-xl">
           <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-primary" />
           <Input
@@ -727,7 +737,7 @@ export default function Patients() {
                   {canPrepareVisit && <DropdownMenuItem onSelect={() => setShowQuestionnaire(true)}><ClipboardList /> Questionnaire avant la visite</DropdownMenuItem>}
                   {canEditMedical && <DropdownMenuItem onSelect={() => setShowReceive(true)}><FolderInput /> Ajouter un dossier reçu</DropdownMenuItem>}
                   {canExportRecord && <DropdownMenuItem onSelect={() => setShowExport(true)}><FolderOutput /> Exporter le dossier</DropdownMenuItem>}
-                  {canEditMedical && <DropdownMenuItem onSelect={() => setShowMerge(true)}><Combine /> Réunir avec un autre dossier</DropdownMenuItem>}
+                  {canEditMedical && <DropdownMenuItem onSelect={() => setShowMerge(true)}><Combine /> Fusionner avec un autre dossier</DropdownMenuItem>}
                 </DropdownMenuContent>
               </DropdownMenu>
             )}

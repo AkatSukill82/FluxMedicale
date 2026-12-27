@@ -1,5 +1,15 @@
 [
   {
+    "number": "0.28",
+    "date": "2026-12-27",
+    "title": "Dossiers en double",
+    "items": [
+      { "id": "0.28-1", "kind": "nouveau", "text": "L'app compare le nom, le prénom, le numéro national et l'adresse de tous vos patients. Quand tout est pareil, elle fusionne les dossiers en double elle-même" },
+      { "id": "0.28-2", "kind": "nouveau", "text": "Si un point diffère ou manque, l'app vous montre lequel et vous demande avant de fusionner. Trois dossiers ou plus se fusionnent en une fois" },
+      { "id": "0.28-3", "kind": "mieux", "text": "Un nouveau patient dont le numéro national existe déjà : l'app ouvre son dossier, ou propose de le mettre à jour" }
+    ]
+  },
+  {
     "number": "0.27",
     "date": "2026-12-27",
     "title": "Messages avec les patients, vidéo, écoute et trajets de soins",

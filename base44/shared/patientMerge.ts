@@ -1,4 +1,4 @@
-import { isValidNiss, normalizeNiss } from './niss.ts';
+import { isValidNiss, normalizeNiss, writtenNiss } from './niss.ts';
 import { adminChanges, contactsOf, officialName, SSIN_SYSTEM, streetOf } from './patientAdmin.ts';
 import { wordsOf } from './patientMatch.ts';
 import { keeperOf, OFFICE_ENTITIES } from './practice.ts';
@@ -30,6 +30,33 @@ const yesNo = (value: unknown): string => (typeof value === 'boolean' ? (value ?
 const contactKey = (value: unknown): string => (String(value ?? '').includes('@') ? low(value) : String(value ?? '').replace(/\D/g, '').replace(/^(0032|32)/, '0'));
 export const nissOf = (patient: Row): string => normalizeNiss((patient.identifier || []).find((id: Row) => /ssin/i.test(id?.system || ''))?.value);
 
+/** Sans majuscules, accents, espaces ni signes : « Van den Berg » et « VANDENBERG » sont le même nom. */
+const letters = (text: unknown): string => String(text ?? '').normalize('NFD').toLowerCase().replace(/[^\p{L}]/gu, '');
+const sameFilled = (one: string, other: string): boolean => !!one && one === other;
+/** Même rue et numéro, et même code postal : « Bruxelles » et « Brussel » sont la même commune. */
+function isSamePlace(one?: Row, other?: Row): boolean {
+  if (!sameFilled(plain(streetOf(one)), plain(streetOf(other)))) return false;
+  const [code, otherCode] = [plain(one?.postalCode), plain(other?.postalCode)];
+  return code && otherCode ? code === otherCode : sameFilled(plain(one?.city), plain(other?.city));
+}
+const isSameButNumber = (one: Row, other: Row): boolean => {
+  const [name, otherName] = [officialName(one), officialName(other)];
+  // Le premier prénom seulement : un dossier sur deux ne garde pas les suivants.
+  const first = (n?: Row) => letters((n?.given || []).join(' ').trim().split(/\s+/)[0]);
+  return sameFilled(letters(name?.family), letters(otherName?.family)) && sameFilled(first(name), first(otherName))
+    && isSamePlace(one.address?.[0], other.address?.[0]) && sameFilled(low(one.birthDate).slice(0, 10), low(other.birthDate).slice(0, 10));
+};
+const hasTwoNumbers = (one: Row, other: Row): boolean => nissOf(one) !== nissOf(other) && isValidNiss(nissOf(one)) && isValidNiss(nissOf(other));
+
+/**
+ * Les quatre points sont pareils : nom, prénom, numéro national valide et adresse. L'app réunit alors ces dossiers
+ * sans rien demander. Une naissance ou un sexe différents, ou un « ce sont deux personnes » du médecin, l'en empêchent.
+ * Même règle à l'écran, dans src/components/patients/duplicates.js ; un essai vérifie qu'elles concordent.
+ */
+export const isSurelySame = (one: Row, other: Row): boolean => isValidNiss(nissOf(one)) && nissOf(one) === nissOf(other) && isSameButNumber(one, other)
+  && (!GENDERS[one.gender] || !GENDERS[other.gender] || one.gender === other.gender)
+  && !one.dossiers_distincts?.includes(other.id) && !other.dossiers_distincts?.includes(one.id);
+
 /** Une ligne que le médecin peut trancher. `isCode` : valeur d'une liste, qui se traduit à l'écran. */
 type Part = {
   key: string; label: string; read: (patient: Row) => string; same?: (one: string, other: string) => boolean; isCode?: boolean;
@@ -60,7 +87,7 @@ const PARTS: Part[] = [
   { key: 'groupe_sanguin', label: 'Groupe sanguin', read: (p) => p.groupe_sanguin || '', fields: ['groupe_sanguin'] },
   { key: 'statut', label: 'Statut', read: (p) => p.statut || '', fields: ['statut'], isCode: true },
 ];
-export const PART_KEYS = PARTS.map(({ key }) => key);
+export const PART_KEYS = [...PARTS.map(({ key }) => key), 'identifier'];
 
 /** Le second texte suit le premier, sauf s'il y est déjà mot pour mot. */
 const joinTexts = (one = '', other = ''): string => {
@@ -144,7 +171,7 @@ const HIDDEN: Record<string, { label: string; blank?: string }> = {
 /** Champs réunis ici, pour l'essai qui les compare au schéma. */
 export const MERGED_FIELDS = [
   ...PARTS.flatMap(({ key, fields }) => fields || [{ mobile: 'telecom', phone: 'telecom', email: 'telecom' }[key] || key]), ...JOINED.map(({ key }) => key), ...Object.keys(HIDDEN),
-  'identifier', 'gdpr_consent', 'objections', 'therapeutic_link', 'last_contact_at', 'data_retention_until', 'import_ref',
+  'identifier', 'gdpr_consent', 'objections', 'therapeutic_link', 'last_contact_at', 'data_retention_until', 'import_ref', 'dossiers_distincts',
 ];
 
 type Line = { key: string; label: string; keep: string; other: string; isCode?: boolean };
@@ -204,10 +231,12 @@ export function joinPatients(keep: Row, other: Row, choices: Set<string>, today:
 
   const [mine, theirs] = [nissOf(keep), nissOf(other)];
   if (theirs && mine !== theirs) {
-    // Deux numéros valides et différents sont refusés avant : ici, un des deux manque ou est mal écrit.
-    const takesOther = !mine || (isValidNiss(theirs) && !isValidNiss(mine));
+    // Un des deux manque ou est mal écrit : le bon reste. Deux numéros valides : le médecin choisit.
+    const isOpen = hasTwoNumbers(keep, other);
+    if (isOpen) differences.unshift({ key: 'identifier', label: 'Numéro national', keep: writtenNiss(mine)[1], other: writtenNiss(theirs)[1] });
+    const takesOther = isOpen ? choices.has('identifier') : !mine || (isValidNiss(theirs) && !isValidNiss(mine));
     if (takesOther) into.identifier = [{ system: SSIN_SYSTEM, value: theirs }, ...(into.identifier || []).filter((id: Row) => !/ssin/i.test(id?.system || ''))];
-    if (takesOther) filled.push({ key: 'identifier', label: 'Numéro national', keep: '', other: theirs });
+    if (takesOther && !isOpen) filled.push({ key: 'identifier', label: 'Numéro national', keep: '', other: theirs });
     if (mine) dropped.push(`Numéro national : ${takesOther ? mine : theirs}`);
   }
 
@@ -226,6 +255,7 @@ export function joinPatients(keep: Row, other: Row, choices: Set<string>, today:
   into.last_contact_at = latestOf([...contactDays(keep), ...contactDays(other)]);
   into.data_retention_until = latestOf([keep.data_retention_until, other.data_retention_until]);
   into.import_ref = keep.import_ref || other.import_ref;
+  into.dossiers_distincts = [...new Set([...(keep.dossiers_distincts || []), ...(other.dossiers_distincts || [])])].filter((id) => id !== keep.id && id !== other.id);
 
   const changes = Object.fromEntries(Object.entries(into).filter(([field, value]) => (isEmpty(value) ? !isEmpty(keep[field]) : JSON.stringify(value) !== JSON.stringify(keep[field]))));
   return { changes, differences, joined, filled };
@@ -246,8 +276,8 @@ export function mergeRefusal(user: Row, keep: Row, other: Row, isArchived = fals
   if ((keep.cabinet_id === '') !== (other.cabinet_id === '')) return "Le patient refuse le partage dans un seul de ces dossiers. Notez d'abord le même choix dans les deux, sous « Identité ».";
   const [home, otherHome] = both.map((patient) => patient.cabinet_id || keeperOf(patient) || user.id);
   if (home !== otherHome) return "Un de ces dossiers n'est pas encore rattaché au cabinet. L'administrateur le fait dans Utilisateurs, onglet Cabinets.";
-  const [niss, otherNiss] = both.map(nissOf);
-  if (niss !== otherNiss && isValidNiss(niss) && isValidNiss(otherNiss)) return 'Ces dossiers ont deux numéros nationaux différents : ce sont deux personnes.';
+  // Un numéro provisoire (« bis »), puis le vrai : tout le reste est alors pareil, adresse et naissance comprises.
+  if (hasTwoNumbers(keep, other) && !isSameButNumber(keep, other)) return 'Ces dossiers ont deux numéros nationaux différents : ce sont deux personnes.';
   return '';
 }
 
