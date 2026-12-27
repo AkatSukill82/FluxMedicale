@@ -229,7 +229,7 @@ export default function PrescriptionsPage() {
       {renewal && <RenewalReview key={renewal.id} request={renewal} patient={patientsMap[renewal.patient_id]} onClose={() => setRenewal(null)} />}
       {agreement && (
         <ChapterIVRequestDetail
-          isOpen request={agreement} patientName={nameOf(agreement.patient_id)}
+          isOpen request={agreement} patientName={nameOf(agreement.patient_id)} birthDate={patientsMap[agreement.patient_id]?.birthDate}
           onClose={() => setAgreement(null)} onRefresh={refetchTasks}
         />
       )}

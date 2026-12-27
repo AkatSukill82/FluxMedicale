@@ -10,6 +10,7 @@ import { checkPrescriptionSafety, excludeSameDrugs, formatDate } from './drugSaf
 import { confirmPrescriptionSafety, usePatientSafetyData } from './usePatientSafetyData';
 import { getPatientFullName } from './prescriptionService';
 import { isMissingPrescription } from './useMedicationRequests';
+import PackNotice from '../medications/PackNotice';
 import RealTimeInteractionAlert from './RealTimeInteractionAlert';
 import {
   Dialog,
@@ -137,6 +138,7 @@ export default function RenewalReview({ request, patient, onClose }) {
                       med.stock_restant && `stock restant : ${med.stock_restant}`,
                     ].filter(Boolean).join(', ')}
                   </p>
+                  <PackNotice medication={med} />
                 </li>
               ))}
             </ul>

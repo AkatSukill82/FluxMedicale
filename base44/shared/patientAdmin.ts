@@ -68,8 +68,8 @@ export function readAdminFields(value: unknown, { isNew }: { isNew: boolean }): 
   return { fields };
 }
 
-const officialName = (patient: Row): Row | undefined => patient.name?.find((n: Row) => n.use === 'official') || patient.name?.[0];
-const streetOf = (address?: Row): string => (address?.line || []).filter(Boolean).join(', ');
+export const officialName = (patient: Row): Row | undefined => patient.name?.find((n: Row) => n.use === 'official') || patient.name?.[0];
+export const streetOf = (address?: Row): string => (address?.line || []).filter(Boolean).join(', ');
 const isMobileNumber = (value: unknown): boolean => /^(\+32|0032|0)4\d{8}$/.test(String(value || '').replace(/[^\d+]/g, ''));
 
 const nameValue = (patient: Row, { family, given }: Fields): Row[] => {
@@ -81,19 +81,25 @@ const nameValue = (patient: Row, { family, given }: Fields): Row[] => {
   return patient.name?.length ? patient.name.map((n: Row) => (n === current ? name : n)) : [name];
 };
 
-const contactValue = (patient: Row, fields: Fields): Row[] => {
+/** Le GSM, l'autre numéro et l'e-mail montrés dans la fiche, puis le reste. */
+export function contactsOf(patient: Row): { mobile?: Row; phone?: Row; email?: Row; others: Row[] } {
   const all: Row[] = (patient.telecom || []).filter(Boolean);
   const phones = all.filter((c) => c.system === 'phone' && c.use !== 'old');
   const mobile = phones.find((c) => c.use === 'mobile') || phones.find((c) => isMobileNumber(c.value));
   const phone = phones.find((c) => c !== mobile);
   const email = all.find((c) => c.system === 'email');
+  return { mobile, phone, email, others: all.filter((c) => c !== mobile && c !== phone && c !== email) };
+}
+
+const contactValue = (patient: Row, fields: Fields): Row[] => {
+  const { mobile, phone, email, others } = contactsOf(patient);
   const now = { mobile: mobile?.value, phone: phone?.value, email: email?.value, ...fields };
   // Le GSM en premier : c'est celui que montrent la liste et les rappels.
   return [
     now.mobile && { ...mobile, system: 'phone', use: 'mobile', value: now.mobile },
     now.phone && { use: 'home', ...phone, system: 'phone', value: now.phone },
     now.email && { use: 'home', ...email, system: 'email', value: now.email },
-    ...all.filter((c) => c !== mobile && c !== phone && c !== email),
+    ...others,
   ].filter(Boolean) as Row[];
 };
 

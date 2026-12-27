@@ -96,21 +96,4 @@ export function readDiagnosis(text) {
   return { text: lines.join('\n').trim(), codes };
 }
 
-const MOMENTS = ['matin', 'midi', 'soir', 'coucher'];
-const MOMENT = `(?:${MOMENTS.join('|')})`;
-const EACH = new RegExp(`^\\d+ ${MOMENT}(?:, \\d+ ${MOMENT})*(?:, (?:avant|pendant|après) repas)?$`);
-const SAME = new RegExp(`^(\\d+) (?:le |au )?(${MOMENT}(?:(?:, | et )(?:le |au )?${MOMENT})*)$`);
-
-/**
- * Quantité à chaque moment de la journée, seulement quand toute la posologie se lit sans aucun doute
- * (« 1 matin, 2 soir », « 1 matin et soir »). Sinon null : le texte suffit.
- *
- * @returns {Record<string, string> | null}
- */
-export function momentsOf(posology) {
-  const text = String(posology || '').trim().toLowerCase().replace(/^1x\/jour \((\d+ \w+)\)/, '$1');
-  const pairs = EACH.test(text) ? [...text.matchAll(new RegExp(`(\\d+) (${MOMENT})`, 'g'))].map(([, count, moment]) => [moment, count])
-    : SAME.test(text) ? (([, count, list]) => list.match(new RegExp(MOMENT, 'g')).map((moment) => [moment, count]))(SAME.exec(text)) : [];
-  const isClear = pairs.length > 0 && new Set(pairs.map(([moment]) => moment)).size === pairs.length;
-  return isClear ? Object.fromEntries(pairs) : null;
-}
+export { momentsOf } from '../../medications/posology.js';

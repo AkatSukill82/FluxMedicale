@@ -1,687 +1,304 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { differenceInDays } from 'date-fns';
+import { AlertTriangle, ExternalLink, FileText, Loader2, Paperclip, Printer, X } from 'lucide-react';
+import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
-import { isSimulated } from '@/lib/integrationStatus';
-import { acceptOf, fileRefusal, LETTERS } from '@/lib/fileCheck';
-import { uploadPrivateFile } from '@/lib/privateFiles';
+import IntegrationStatusBanner from '@/components/integrations/IntegrationStatusBanner';
+import { formatDate, normalizeText, toDate } from '@/components/prescriptions/drugSafety';
 import { getPatientFullName, getPatientNISS } from '@/components/prescriptions/prescriptionService';
-import { formatDate, normalizeText } from '@/components/prescriptions/drugSafety';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { ask } from '@/components/ask';
 import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
-import { plainError } from '@/lib/plainError';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
-import { Card, CardContent } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import {
-  Shield, Send, Loader2, Upload, Info, Pill, User,
-  Clock, CheckCircle, Building2, FileText, AlertTriangle, ArrowRight
-} from 'lucide-react';
-import { toast } from 'sonner';
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
+import { Textarea } from '@/components/ui/textarea';
+import { LANG } from '@/i18n/language';
+import { recordPatientAccess } from '@/lib/auditLog';
+import { acceptOf, fileRefusal, LETTERS } from '@/lib/fileCheck';
+import { plainError } from '@/lib/plainError';
+import { uploadPrivateFile } from '@/lib/privateFiles';
+import { cn } from '@/lib/utils';
+import SAMv2Search from '../medications/SAMv2Search';
 import { useSam } from '../medications/useSam';
-import ConditionsChecklist from './ConditionsChecklist';
-import IntegrationStatusBanner from '@/components/integrations/IntegrationStatusBanner';
-import { 
-  PARAGRAPH_CONDITIONS, 
-  MUTUAL_ORGANIZATIONS, 
-  AUTH_MODELS, 
-  findParagraphForMedication 
-} from './paragraphConditions';
+import { LookIcon } from '../patients/record/look';
+import { chapterIVPdf, openPrintTab } from './chapterIVPdf';
+import { agreementTerm, attested, doctorLists, hasRenewal, limitsNotMet, missingChecks, termMonths, termText, versesFor } from './conditions';
+import ParagraphText from './ParagraphText';
+import { useParagraph } from './useParagraph';
 
-const STEPS = ['info', 'conditions', 'documents', 'review'];
-const STEP_LABELS = {
-  info: 'Patient & Médicament',
-  conditions: 'Conditions de remboursement',
-  documents: 'Documents & Annexes',
-  review: 'Vérification & Envoi'
+const TYPES = [['N', 'Première demande'], ['P', 'Prolongation']];
+const FUNDS = [
+  ['100', 'Mutualités chrétiennes (MC)'], ['200', 'Mutualités neutres'], ['300', 'Solidaris'], ['400', 'Mutualités libérales'],
+  ['500', 'Mutualités libres (Partenamut, Helan)'], ['600', 'CAAMI'], ['900', 'HR Rail'],
+];
+const SEXES = { male: 'M', female: 'F' };
+const LIMIT_TEXTS = {
+  minAge: (text) => `Cette condition vise les patients d'au moins ${text}.`,
+  maxAge: (text) => `Cette condition vise les patients de ${text} au plus.`,
+  sex: (text) => (text === 'F' ? 'Cette condition vise les femmes.' : 'Cette condition vise les hommes.'),
 };
 
-export default function ChapterIVRequestForm({ 
-  isOpen, onClose, patient: initialPatient, patients = [], medication, onSuccess 
-}) {
+const Notice = ({ children }) => (
+  <p className="flex items-start gap-2.5 rounded-lg bg-orange-50 px-3 py-2.5 text-sm text-orange-900">
+    <AlertTriangle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" /><span className="min-w-0">{children}</span>
+  </p>
+);
+
+/** Une rangée de choix, un seul à la fois. */
+const Choice = ({ label, options, value, onChange }) => (
+  <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-2">
+    {options.map(([key, text]) => (
+      <button
+        key={key} type="button" role="radio" aria-checked={value === key} onClick={() => onChange(key)}
+        className={cn('min-h-11 rounded-lg border px-3.5 py-2 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', value === key ? 'border-primary bg-accent font-semibold' : 'bg-card hover:bg-secondary')}
+      >{text}</button>
+    ))}
+  </div>
+);
+
+function PatientPicker({ patients, onPick }) {
+  const [search, setSearch] = useState('');
+  const wanted = normalizeText(search);
+  const found = wanted.length < 2 ? [] : patients.filter((p) => normalizeText(`${getPatientFullName(p)} ${getPatientNISS(p)}`).includes(wanted)).slice(0, 8);
+  return (
+    <div className="space-y-2">
+      <Label htmlFor="ch4-patient">Patient</Label>
+      <Input id="ch4-patient" type="search" placeholder="Nom ou NISS" value={search} onChange={(e) => setSearch(e.target.value)} />
+      <ul className="space-y-1">
+        {found.map((p) => (
+          <li key={p.id}><Button variant="secondary" className="w-full justify-between" onClick={() => onPick(p)}><span translate="no">{getPatientFullName(p)}</span><span className="tabular text-muted-foreground">{formatDate(p.birthDate)}</span></Button></li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/**
+ * Demande de remboursement Chapitre IV, sur le texte officiel du paragraphe.
+ *
+ * @param {object} [patient]  sinon à choisir parmi `patients`
+ * @param {object} [medication]  sinon à chercher dans la liste officielle
+ * @param {object} [renewalOf]  accord à prolonger
+ * @param {(request: object) => void} [onSuccess]
+ */
+export default function ChapterIVRequestForm({ isOpen, onClose, patient: given, patients = [], medication: asked, renewalOf, onSuccess }) {
   const queryClient = useQueryClient();
-  const [currentStep, setCurrentStep] = useState(0);
-  // Selon l'écran d'origine, le patient et le médicament restent à choisir ici
-  const [pickedPatientId, setPickedPatientId] = useState('');
-  const [patientSearch, setPatientSearch] = useState('');
-  const patient = initialPatient || patients.find(p => p.id === pickedPatientId) || null;
-  const matchingPatients = patients.filter(p =>
-    p.id === pickedPatientId
-    || normalizeText(`${getPatientFullName(p)} ${getPatientNISS(p)}`).includes(normalizeText(patientSearch))
-  ).slice(0, 50);
-
-  const givenName = medication?.product_name || medication?.nom_produit || '';
-  const [typedName, setTypedName] = useState('');
-  const [typedCnk, setTypedCnk] = useState('');
-  const medicationName = givenName || typedName.trim();
-  const medicationCnk = String(medication?.cnk || typedCnk.trim());
-
   const { base } = useSam();
-  const officialParagraphs = base?.byCnk(medicationCnk)?.chapter_iv?.paragraphs || [];
+  const { data: doctor } = useQuery({ queryKey: ['currentUser'], queryFn: () => base44.auth.me() });
+  const [picked, setPicked] = useState(null);
+  const [found, setFound] = useState(null);
+  const [chosenCode, setChosenCode] = useState(renewalOf?.paragraph || '');
+  const [chosenType, setChosenType] = useState(renewalOf ? 'P' : 'N');
+  const [checked, setChecked] = useState(() => new Set());
+  const [notes, setNotes] = useState('');
+  const [files, setFiles] = useState([]);
+  const [fund, setFund] = useState(renewalOf?.oa_code || '');
 
-  // Déterminer automatiquement le paragraphe
-  const detectedParagraph = useMemo(() => findParagraphForMedication(medicationName), [medicationName]);
+  const patient = given || picked;
+  const niss = patient ? getPatientNISS(patient) : '';
+  const known = asked?.product_name || asked?.nom_produit ? asked : found;
+  const name = known?.product_name || known?.nom_produit || '';
+  const cnk = String(known?.cnk || '');
+  const pack = useMemo(() => base?.byCnk(cnk), [base, cnk]);
+  const official = useMemo(() => pack?.chapter_iv?.paragraphs || [], [pack]);
+  const isUnpaid = !!pack && !pack.reimbursement;
+  const code = official.some((one) => one.code === chosenCode) || !official.length ? chosenCode : official.length === 1 ? official[0].code : '';
+  const { paragraph, isLoading, isError, retry } = useParagraph(code);
 
-  const [formData, setFormData] = useState({
-    requestType: 'first', // first ou renewal
-    paragraph: detectedParagraph || '',
-    checkedConditions: {},
-    conditionValues: {},
-    justificationNotes: '',
-    attachments: [],
-    attachmentFiles: [],
-    mutualCode: '',
-  });
+  const canRenew = !!paragraph && hasRenewal(paragraph);
+  const type = canRenew ? chosenType : 'N';
+  const verses = useMemo(() => (paragraph ? versesFor(paragraph, type) : []), [paragraph, type]);
+  const missing = useMemo(() => missingChecks(verses, checked), [verses, checked]);
+  const hasBoxes = verses.some((verse) => verse.isBox);
+  const term = agreementTerm(verses, checked);
+  const birth = toDate(patient?.birthDate);
+  const limits = limitsNotMet(verses, checked, { years: birth ? differenceInDays(new Date(), birth) / 365.25 : null, sex: SEXES[patient?.gender] || null });
+  const lists = doctorLists(verses);
+  const isNotListed = !!paragraph && !!doctor?.numero_inami && lists.length > 0 && !lists.some((list) => paragraph.allows(list, doctor.numero_inami));
+  const forms = paragraph ? paragraph.forms.filter((form) => verses.some((verse) => verse.id === form.verse)) : [];
 
+  const choose = (set) => (value) => { set(value); setChecked(new Set()); };
+  const toggle = (id) => setChecked((prev) => { const next = new Set(prev); if (!next.delete(id)) next.add(id); return next; });
 
-  useEffect(() => {
-    if (detectedParagraph && !formData.paragraph) {
-      setFormData(prev => ({ ...prev, paragraph: detectedParagraph }));
-    }
-  }, [detectedParagraph]);
-
-  // Paragraphe sélectionné
-  const paragraphConfig = PARAGRAPH_CONDITIONS[formData.paragraph];
-  const currentPhase = formData.requestType === 'first' 
-    ? paragraphConfig?.firstRequest 
-    : paragraphConfig?.renewal;
-
-  const getNISS = getPatientNISS;
-  const getPatientName = getPatientFullName;
-
-  // Vérifier que toutes les conditions requises sont cochées
-  const requiredConditionsMet = useMemo(() => {
-    if (!currentPhase) return false;
-    const required = currentPhase.conditions.filter(c => c.required);
-    return required.every(c => formData.checkedConditions[c.id]);
-  }, [currentPhase, formData.checkedConditions]);
-
-  // Vérifier les règles de groupe
-  const groupRulesMet = useMemo(() => {
-    if (!currentPhase?.groupRules) return true;
-    return Object.entries(currentPhase.groupRules).every(([groupId, rule]) => {
-      const groupConditions = currentPhase.conditions.filter(c => c.group === groupId);
-      const checkedCount = groupConditions.filter(c => formData.checkedConditions[c.id]).length;
-      return checkedCount >= rule.min;
-    });
-  }, [currentPhase, formData.checkedConditions]);
-
-  // Vérifier les valeurs requises
-  const valuesMet = useMemo(() => {
-    if (!currentPhase) return true;
-    const needValues = currentPhase.conditions.filter(c => c.needsValue && formData.checkedConditions[c.id]);
-    return needValues.every(c => formData.conditionValues[c.id]);
-  }, [currentPhase, formData.checkedConditions, formData.conditionValues]);
-
-  const canProceed = (step) => {
-    if (step === 0) return !!getNISS(patient) && !!medicationName && !!paragraphConfig;
-    if (step === 1) return requiredConditionsMet && groupRulesMet && valuesMet;
-    if (step === 2) return true; // Documents are optional at this stage
-    return true;
-  };
-
-  // Soumission
-  const submitMutation = useMutation({
-    mutationFn: async () => {
-      const currentUser = await base44.auth.me();
-
-      // Upload files if any
-      let uploadedAttachments = [];
-      for (const file of formData.attachmentFiles) {
-        // `url` porte l'identifiant privé du fichier : le schéma n'a pas d'autre champ
-        uploadedAttachments.push({ name: file.name, url: await uploadPrivateFile(file), type: file.type });
-      }
-
-      // Créer la demande ChapterIVRequest
-      const checkedTexts = currentPhase.conditions
-        .filter(c => formData.checkedConditions[c.id])
-        .map(c => {
-          let text = c.text;
-          if (c.needsValue && formData.conditionValues[c.id]) {
-            text += ` — Valeur: ${formData.conditionValues[c.id]}`;
-          }
-          return text;
-        });
-
-      const justification = [
-        `Type: ${formData.requestType === 'first' ? 'Première demande' : 'Prolongation'}`,
-        `Paragraphe: § ${formData.paragraph} - ${paragraphConfig.title}`,
-        `Modèle d'autorisation: ${AUTH_MODELS[paragraphConfig.authModel]?.name}`,
-        '',
-        'Conditions attestées par le médecin:',
-        ...checkedTexts.map(t => `✓ ${t}`),
-        '',
-        formData.justificationNotes ? `Notes complémentaires: ${formData.justificationNotes}` : '',
-      ].filter(Boolean).join('\n');
-
-      return base44.entities.ChapterIVRequest.create({
-        patient_id: patient.id,
-        patient_niss: getNISS(patient),
-        request_type: 'medication',
-        medication_cnk: medicationCnk,
-        medication_name: medicationName,
-        paragraph: formData.paragraph,
-        diagnosis_code: '',
-        diagnosis_description: paragraphConfig.title,
-        justification,
-        prescriber_email: currentUser.email,
-        prescriber_nihii: currentUser.numero_inami || '',
-        duration_requested: formData.requestType === 'first' 
-          ? paragraphConfig.duration.first 
-          : paragraphConfig.duration.renewal,
-        status: 'DRAFT',
-        oa_code: formData.mutualCode,
-        oa_name: MUTUAL_ORGANIZATIONS.find(m => m.code === formData.mutualCode)?.name || '',
-        attachments: uploadedAttachments,
-      });
-    },
-    onSuccess: (data) => {
-      queryClient.invalidateQueries({
-        predicate: ({ queryKey }) => /chapter|chapitre/i.test(String(queryKey?.[0]))
-      });
-      toast.success('Demande Chapitre IV créée en brouillon', {
-        description: isSimulated('chapterIV')
-          ? "Elle n'est pas transmise : envoyez-la au médecin-conseil par la voie habituelle."
-          : 'Vous pouvez la soumettre à la mutualité via MyCareNet/CIVARS'
-      });
-      onClose();
-      if (onSuccess) onSuccess(data);
-    },
-    onError: (error) => {
-      toast.error("La demande n'a pas été créée", {
-        description: plainError(error)
-      });
-    }
-  });
-
-  const handleFileUpload = async (e) => {
-    const chosen = Array.from(e.target.files);
-    e.target.value = ''; // permet de resélectionner un fichier retiré
+  const addFiles = async (event) => {
+    const chosen = Array.from(event.target.files);
+    event.target.value = ''; // permet de reprendre un fichier retiré
     const refusals = await Promise.all(chosen.map((file) => fileRefusal(file, { types: LETTERS })));
     refusals.forEach((refusal, i) => refusal && toast.error(chosen[i].name, { description: refusal }));
-    const files = chosen.filter((_, i) => !refusals[i]);
-    setFormData(prev => ({
-      ...prev,
-      attachmentFiles: [...prev.attachmentFiles, ...files]
-    }));
+    setFiles((prev) => [...prev, ...chosen.filter((_, i) => !refusals[i])]);
   };
 
-  const removeFile = (index) => {
-    setFormData(prev => ({
-      ...prev,
-      attachmentFiles: prev.attachmentFiles.filter((_, i) => i !== index)
-    }));
+  const save = useMutation({
+    mutationFn: async () => {
+      const attachments = [];
+      for (const file of files) {
+        // `url` porte l'identifiant privé du fichier : le schéma n'a pas d'autre champ
+        attachments.push({ name: file.name, url: await uploadPrivateFile(file), type: file.type });
+      }
+      const texts = attested(verses, checked).map(({ heading, texts: lines }) => [heading, ...lines.map((line) => `✓ ${line.replace(/^\s*[-•]\s*/, '')}`)].filter(Boolean).join('\n'));
+      return base44.entities.ChapterIVRequest.create({
+        patient_id: patient.id,
+        patient_niss: niss,
+        request_type: 'medication',
+        medication_cnk: cnk,
+        medication_name: name,
+        paragraph: code,
+        diagnosis_code: '',
+        diagnosis_description: paragraph?.title || '',
+        justification: [canRenew && TYPES.find(([key]) => key === type)[1], ...texts, notes.trim()].filter(Boolean).join('\n\n'),
+        prescriber_email: doctor.email,
+        prescriber_nihii: doctor.numero_inami || '',
+        ...(term && { duration_requested: termMonths(term) }),
+        status: 'DRAFT',
+        oa_code: fund,
+        oa_name: FUNDS.find(([key]) => key === fund)?.[1] || '',
+        attachments,
+        ...(renewalOf && { renewal_of: renewalOf.id }),
+      });
+    },
+    onSuccess: (request) => {
+      queryClient.invalidateQueries({ predicate: ({ queryKey }) => /chapter|chapitre/i.test(String(queryKey?.[0])) });
+      onSuccess?.(request);
+    },
+  });
+
+  const finish = async (isPrinting) => {
+    const tab = isPrinting ? openPrintTab() : null;
+    try {
+      const request = await save.mutateAsync();
+      if (tab) {
+        const doc = await chapterIVPdf({ request, patientName: getPatientFullName(patient), birthDate: patient.birthDate, doctor });
+        if (!tab.show(doc, `chapitre4_${code}.pdf`)) toast.info('Fenêtre bloquée par le navigateur : le PDF a été téléchargé.');
+        recordPatientAccess({ patientId: patient.id, action: 'PRINT', resourceType: 'ChapterIVRequest', resourceId: request.id });
+      }
+      toast.success('Demande enregistrée', { description: "Elle n'est pas envoyée : remettez-la au médecin-conseil par la voie habituelle." });
+      onClose();
+    } catch (error) {
+      tab?.close();
+      toast.error("La demande n'est pas terminée", { description: plainError(error) });
+    }
   };
+
+  const close = async () => {
+    if (save.isPending) return;
+    const isDirty = checked.size > 0 || !!notes.trim() || files.length > 0;
+    if (isDirty && !await ask({ title: 'Fermer sans enregistrer la demande ?', confirm: 'Fermer', danger: true })) return;
+    onClose();
+  };
+  const canSave = !!patient && !!niss && !!name && !!code && !!doctor && !isLoading && !save.isPending;
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => { if (!open && !submitMutation.isPending) onClose(); }}>
-      <DialogContent className="max-w-3xl max-h-[92vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Shield className="h-5 w-5" />
-            Demande de remboursement Chapitre IV
-          </DialogTitle>
-          <p className="text-sm text-muted-foreground">
-            Préparation de la demande au médecin-conseil de la mutualité du patient
-          </p>
-        </DialogHeader>
-        <IntegrationStatusBanner service="chapterIV" />
-
-        {/* Stepper */}
-        <ol className="grid grid-cols-4 gap-2">
-          {STEPS.map((step, idx) => (
-            <li key={step} className="min-w-0">
-              <button
-                type="button"
-                onClick={() => idx <= currentStep && setCurrentStep(idx)}
-                disabled={idx > currentStep}
-                aria-current={idx === currentStep ? 'step' : undefined}
-                aria-label={`Étape ${idx + 1} : ${STEP_LABELS[step]}`}
-                className={cn(
-                  'flex h-full min-h-[2.75rem] w-full items-center justify-center rounded-2xl px-2 py-1.5 text-center text-xs font-medium leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                  idx === currentStep ? 'bg-primary text-primary-foreground'
-                    : idx < currentStep ? 'bg-blush text-foreground hover:bg-blush-deep'
-                      : 'bg-secondary text-muted-foreground'
-                )}
-              >
-                <span className="sm:hidden">{idx + 1}</span>
-                <span className="max-sm:hidden">{STEP_LABELS[step]}</span>
-              </button>
-            </li>
-          ))}
-        </ol>
-
-        {/* Étape 1: Patient & Médicament */}
-        {currentStep === 0 && (
-          <div className="space-y-4">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Card>
-                <CardContent className="p-3">
-                  <div className="flex items-center gap-2 mb-1.5">
-                    <User className="w-4 h-4 text-slate-500" />
-                    <span className="text-xs font-medium text-slate-500">Patient</span>
-                  </div>
-                  {!initialPatient && (
-                    <div className="space-y-2 mb-2">
-                      <Input
-                        aria-label="Rechercher un patient"
-                        placeholder="Rechercher un patient…"
-                        value={patientSearch}
-                        onChange={(e) => setPatientSearch(e.target.value)}
-                      />
-                      <Select value={pickedPatientId} onValueChange={setPickedPatientId}>
-                        <SelectTrigger aria-label="Patient">
-                          <SelectValue placeholder="Sélectionner le patient *" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {matchingPatients.map(p => (
-                            <SelectItem key={p.id} value={p.id}>
-                              {getPatientName(p)} {formatDate(p.birthDate)}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  )}
-                  {patient && (
-                    <>
-                      <p className="font-semibold text-sm">{getPatientName(patient)}</p>
-                      <p className="tabular text-xs text-muted-foreground">NISS : {getNISS(patient) || 'non renseigné'}</p>
-                      {!getNISS(patient) && (
-                        <p className="text-xs text-red-600 mt-1">Le NISS est obligatoire : complétez la fiche du patient.</p>
-                      )}
-                    </>
-                  )}
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="p-3">
-                  <div className="flex items-center gap-2 mb-1.5">
-                    <Pill className="w-4 h-4 text-slate-500" />
-                    <span className="text-xs font-medium text-slate-500">Médicament</span>
-                  </div>
-                  {givenName ? (
-                    <>
-                      <p className="font-semibold text-sm">{givenName}</p>
-                      {medication?.cnk && <Badge variant="outline" className="text-xs mt-1">CNK: {medication.cnk}</Badge>}
-                    </>
-                  ) : (
-                    <div className="space-y-2">
-                      <Input
-                        aria-label="Nom du médicament"
-                        placeholder="Nom du médicament *"
-                        value={typedName}
-                        onChange={(e) => setTypedName(e.target.value)}
-                      />
-                      <Input
-                        aria-label="Code CNK"
-                        placeholder="Code CNK"
-                        inputMode="numeric"
-                        value={typedCnk}
-                        onChange={(e) => setTypedCnk(e.target.value.replace(/\D/g, ''))}
-                      />
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            </div>
-
-            {/* Type de demande */}
-            <div className="space-y-2">
-              <Label>Type de demande *</Label>
-              <div className="grid grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={() => setFormData(prev => ({ ...prev, requestType: 'first', checkedConditions: {}, conditionValues: {} }))}
-                  className={`p-3 rounded-lg border text-left transition-all ${
-                    formData.requestType === 'first' ? 'border-blush bg-blush' : 'border-input hover:bg-accent'
-                  }`}
-                >
-                  <p className="font-medium text-sm">Première demande</p>
-                  <p className="text-xs text-slate-500">Nouvelle autorisation de remboursement</p>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setFormData(prev => ({ ...prev, requestType: 'renewal', checkedConditions: {}, conditionValues: {} }))}
-                  className={`p-3 rounded-lg border text-left transition-all ${
-                    formData.requestType === 'renewal' ? 'border-blush bg-blush' : 'border-input hover:bg-accent'
-                  }`}
-                >
-                  <p className="font-medium text-sm">Prolongation</p>
-                  <p className="text-xs text-slate-500">Renouvellement d'une autorisation existante</p>
-                </button>
-              </div>
-            </div>
-
-            {/* Paragraphe */}
-            <div className="space-y-2">
-              <Label>Paragraphe Chapitre IV *</Label>
-              <Alert className="border-orange-300 bg-orange-50">
-                <AlertTriangle className="w-4 h-4 text-orange-700" />
-                <AlertDescription className="text-orange-900">
-                  <p>Les numéros et les conditions proposés ici ne viennent pas de la liste officielle. Vérifiez-les auprès de l&apos;INAMI avant toute demande.</p>
-                  {officialParagraphs.length > 0 && (
-                    <>
-                      <p className="mt-1 font-medium">Paragraphes officiels de ce médicament :</p>
-                      <ul className="mt-1 max-h-32 list-disc space-y-1 overflow-y-auto pl-5">
-                        {officialParagraphs.map(({ code, title }) => <li key={code} translate="no">§ {code}{title && ` : ${title}`}</li>)}
-                      </ul>
-                    </>
-                  )}
-                </AlertDescription>
-              </Alert>
-              <Select
-                value={formData.paragraph}
-                onValueChange={(value) => setFormData(prev => ({ ...prev, paragraph: value, checkedConditions: {}, conditionValues: {} }))}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Sélectionner le paragraphe" />
-                </SelectTrigger>
-                <SelectContent>
-                  {Object.entries(PARAGRAPH_CONDITIONS).map(([code, config]) => (
-                    <SelectItem key={code} value={code}>
-                      <div className="flex items-center gap-2">
-                        <span className="tabular text-xs font-medium">§ {code}</span>
-                        <span className="text-sm">{config.title}</span>
-                      </div>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              
-              {paragraphConfig && (
-                <div className="flex flex-wrap gap-2 mt-1">
-                  <Badge variant="outline" className="text-xs">{paragraphConfig.category}</Badge>
-                  <Badge variant="secondary" className="text-xs">
-                    {AUTH_MODELS[paragraphConfig.authModel]?.name}
-                  </Badge>
-                  <Badge variant="outline" className="text-xs">
-                    Durée: {formData.requestType === 'first' ? paragraphConfig.duration.first : paragraphConfig.duration.renewal} mois
-                  </Badge>
-                  {paragraphConfig.renewalAutomatic && (
-                    <Badge className="bg-green-100 text-green-800 text-xs">Renouvellement auto possible</Badge>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* Mutualité */}
-            <div className="space-y-2">
-              <Label>Mutualité du patient (organisme assureur)</Label>
-              <Select
-                value={formData.mutualCode}
-                onValueChange={(value) => setFormData(prev => ({ ...prev, mutualCode: value }))}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Sélectionner la mutualité" />
-                </SelectTrigger>
-                <SelectContent>
-                  {MUTUAL_ORGANIZATIONS.map(m => (
-                    <SelectItem key={m.code} value={m.code}>
-                      {m.code} - {m.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+    <Sheet open={isOpen} onOpenChange={(open) => { if (!open) close(); }}>
+      <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-2xl lg:max-w-3xl">
+        <header className="flex shrink-0 items-center gap-3 border-b px-4 py-3.5 pr-16 sm:px-6">
+          <LookIcon look="chapitre" />
+          <div className="min-w-0">
+            <SheetTitle>{renewalOf ? 'Prolonger un accord Chapitre IV' : 'Demande Chapitre IV'}</SheetTitle>
+            <SheetDescription className="break-words" translate="no">{[patient && getPatientFullName(patient), name].filter(Boolean).join(', ')}</SheetDescription>
           </div>
-        )}
+        </header>
 
-        {/* Étape 2: Conditions de remboursement */}
-        {currentStep === 1 && paragraphConfig && currentPhase && (
-          <div className="space-y-4">
-            <Alert>
-              <Info className="w-4 h-4" />
-              <AlertDescription className="text-sm">
-                <strong>{currentPhase.label} — § {formData.paragraph}</strong><br />
-                Cochez les conditions de remboursement applicables à votre patient. 
-                Les conditions marquées d'un <span className="text-red-500">*</span> sont obligatoires.
-              </AlertDescription>
-            </Alert>
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-5 sm:px-6">
+          <IntegrationStatusBanner service="chapterIV" />
+          {!patient && <PatientPicker patients={patients} onPick={setPicked} />}
+          {patient && !niss && <Notice>Le NISS est obligatoire : complétez la fiche du patient.</Notice>}
+          {!name && <div className="space-y-2"><p className="text-sm font-medium">Médicament</p><SAMv2Search onSelect={setFound} /></div>}
 
-            <ConditionsChecklist
-              conditions={currentPhase.conditions}
-              checkedConditions={formData.checkedConditions}
-              onToggleCondition={(id, checked) => {
-                setFormData(prev => ({
-                  ...prev,
-                  checkedConditions: { ...prev.checkedConditions, [id]: checked }
-                }));
-              }}
-              conditionValues={formData.conditionValues}
-              onValueChange={(id, value) => {
-                setFormData(prev => ({
-                  ...prev,
-                  conditionValues: { ...prev.conditionValues, [id]: value }
-                }));
-              }}
-              documents={currentPhase.documents}
-              groupRules={currentPhase.groupRules}
-            />
-
-            {/* Notes complémentaires */}
-            <div className="space-y-2 pt-2">
-              <Label>Notes complémentaires (optionnel)</Label>
-              <Textarea
-                placeholder="Informations complémentaires pour le médecin-conseil (historique thérapeutique, particularités cliniques...)"
-                value={formData.justificationNotes}
-                onChange={(e) => setFormData(prev => ({ ...prev, justificationNotes: e.target.value }))}
-                rows={3}
-              />
+          {name && base && official.length === 0 && (
+            <div className="space-y-2">
+              <Notice>
+                {isUnpaid ? "D'après la liste officielle, cette boîte n'est pas remboursée en pharmacie. Une autre marque l'est peut-être."
+                  : 'La liste officielle ne donne pas de paragraphe du Chapitre IV pour ce médicament. Si vous le connaissez, écrivez son numéro.'}
+              </Notice>
+              <Label htmlFor="ch4-code">Numéro du paragraphe</Label>
+              <Input id="ch4-code" inputMode="numeric" className="max-w-48" value={chosenCode} onChange={(e) => choose(setChosenCode)(e.target.value.replace(/\D/g, '').slice(0, 9))} />
             </div>
-          </div>
-        )}
+          )}
+          {official.length > 1 && (
+            <div className="space-y-2">
+              <p className="text-sm font-medium">Pour quelle situation ?</p>
+              <Choice label="Pour quelle situation ?" options={official.map((one) => [one.code, <span key={one.code} translate="no">{one.title || one.code}<span className="tabular mt-0.5 block text-xs font-normal text-muted-foreground">§ {one.code}</span></span>])} value={code} onChange={choose(setChosenCode)} />
+            </div>
+          )}
 
-        {/* Étape 3: Documents & Annexes */}
-        {currentStep === 2 && (
-          <div className="space-y-4">
-            <Alert>
-              <FileText className="w-4 h-4" />
-              <AlertDescription className="text-sm">
-                Vous pouvez joindre des documents justificatifs (rapports, résultats de labo, imagerie).
-                Le médecin conserve les originaux dans le dossier du patient.
-              </AlertDescription>
-            </Alert>
+          {isLoading && <p role="status" className="flex items-center gap-2 text-sm"><Loader2 className="h-4 w-4 animate-spin" /> Lecture du texte officiel…</p>}
+          {isError && <div className="space-y-2"><Notice>Le texte officiel n&apos;a pas pu être lu.</Notice><Button variant="outline" size="sm" onClick={() => retry()}>Réessayer</Button></div>}
+          {code && !isLoading && !isError && !paragraph && code.length > 5 && <Notice>Ce paragraphe n&apos;est pas dans la liste officielle. Vérifiez son numéro.</Notice>}
 
-            {/* Rappel des documents requis */}
-            {currentPhase?.documents?.length > 0 && (
-              <div className="space-y-2">
-                <p className="text-sm font-medium">Documents requis pour ce paragraphe:</p>
-                {currentPhase.documents.map(doc => (
-                  <div key={doc.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 p-2 rounded bg-blue-50 border border-blue-100 text-sm">
-                    <FileText className="w-4 h-4 text-blue-500" />
-                    <span>{doc.text}</span>
-                    {doc.required && <Badge className="bg-blue-600 text-xs">Obligatoire</Badge>}
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {/* Upload */}
-            <div className="space-y-3">
-              <Label>Joindre des fichiers (PDF, images)</Label>
-              <div className="border-2 border-dashed border-slate-300 rounded-lg p-6 text-center hover:border-ring transition-colors">
-                <Upload className="w-8 h-8 mx-auto text-slate-400 mb-2" />
-                <p className="text-sm text-slate-600 mb-2">
-                  Glissez vos documents ici ou cliquez pour sélectionner
+          {paragraph && (
+            <>
+              <div>
+                <h3 translate="no" className="break-words font-semibold leading-snug first-letter:uppercase">{paragraph.title}</h3>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  <span className="tabular">§ {paragraph.code}</span>, <span>texte officiel du {formatDate(paragraph.date)}</span>{LANG === 'en' && <>. <span>Il existe seulement en français et en néerlandais.</span></>}
                 </p>
-                <Input
-                  type="file"
-                  multiple
-                  accept={acceptOf(LETTERS)}
-                  onChange={handleFileUpload}
-                  className="max-w-xs mx-auto"
-                />
               </div>
+              {canRenew && <Choice label="Type de demande" options={TYPES} value={type} onChange={choose(setChosenType)} />}
+              {isNotListed && <Notice>Votre numéro INAMI ne figure pas parmi les médecins prévus pour cette demande.</Notice>}
+              {!hasBoxes && <p className="text-sm text-muted-foreground">Ce texte n&apos;a pas de case à cocher. Lisez-le, puis précisez la situation du patient dans vos remarques.</p>}
 
-              {formData.attachmentFiles.length > 0 && (
+              <ParagraphText verses={verses} checked={checked} incomplete={new Set(missing.map(({ verse }) => verse.id))} onToggle={toggle} />
+
+              {limits.map(({ kind, text }) => <Notice key={kind + text}>{LIMIT_TEXTS[kind](text)}</Notice>)}
+              {forms.length > 0 && (
                 <div className="space-y-2">
-                  {formData.attachmentFiles.map((file, idx) => (
-                    <div key={idx} className="flex items-center justify-between gap-3 p-2 bg-slate-50 rounded border">
-                      <div className="flex items-center gap-2">
-                        <FileText className="w-4 h-4 text-slate-500" />
-                        <span className="text-sm">{file.name}</span>
-                        <span className="text-xs text-slate-400">({(file.size / 1024).toFixed(0)} KB)</span>
-                      </div>
-                      <Button variant="ghost" size="sm" onClick={() => removeFile(idx)} className="text-red-500">
-                        Supprimer
+                  <p className="text-sm font-medium">Formulaires de l&apos;INAMI à signer</p>
+                  <div className="flex flex-wrap gap-2">
+                    {forms.map((form) => (
+                      <Button key={form.id} variant="outline" size="sm" asChild>
+                        <a href={form.url} target="_blank" rel="noopener noreferrer"><FileText /><span translate="no">{[form.annex, form.name].filter(Boolean).join(', ') || form.id}</span><ExternalLink /></a>
                       </Button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* Étape 4: Vérification */}
-        {currentStep === 3 && paragraphConfig && currentPhase && (
-          <div className="space-y-4">
-            <Alert className="bg-green-50 border-green-200">
-              <CheckCircle className="w-4 h-4 text-green-600" />
-              <AlertDescription className="text-green-900 text-sm">
-                Vérifiez les informations ci-dessous avant de créer la demande. 
-                Elle sera sauvegardée en brouillon dans FluxMed, sans être transmise.
-              </AlertDescription>
-            </Alert>
-
-            {/* Résumé */}
-            <Card>
-              <CardContent className="p-4 space-y-3">
-                <div className="grid grid-cols-2 gap-3 text-sm">
-                  <div>
-                    <p className="text-slate-500 text-xs">Patient</p>
-                    <p className="font-medium">{getPatientName(patient)}</p>
-                    <p className="tabular text-xs text-muted-foreground">NISS : {getNISS(patient)}</p>
-                  </div>
-                  <div>
-                    <p className="text-slate-500 text-xs">Médicament</p>
-                    <p className="font-medium">{medicationName}</p>
-                    {medicationCnk && <p className="text-xs text-slate-500">CNK: {medicationCnk}</p>}
-                  </div>
-                  <div>
-                    <p className="text-slate-500 text-xs">Paragraphe</p>
-                    <p className="font-medium">§ {formData.paragraph}</p>
-                    <p className="text-xs text-slate-500">{paragraphConfig.title}</p>
-                  </div>
-                  <div>
-                    <p className="text-slate-500 text-xs">Demande</p>
-                    <p className="font-medium">{formData.requestType === 'first' ? 'Première demande' : 'Prolongation'}</p>
-                    <p className="text-xs text-slate-500">
-                      Durée: {formData.requestType === 'first' ? paragraphConfig.duration.first : paragraphConfig.duration.renewal} mois
-                    </p>
-                  </div>
-                </div>
-
-                <div className="border-t pt-3">
-                  <p className="text-xs text-slate-500 mb-2">Conditions attestées:</p>
-                  <div className="space-y-1">
-                    {currentPhase.conditions
-                      .filter(c => formData.checkedConditions[c.id])
-                      .map(c => (
-                        <div key={c.id} className="flex items-start gap-2 text-sm">
-                          <CheckCircle className="w-3.5 h-3.5 text-green-600 mt-0.5 flex-shrink-0" />
-                          <span>{c.text}
-                            {c.needsValue && formData.conditionValues[c.id] && (
-                              <span className="font-medium ml-1">({formData.conditionValues[c.id]})</span>
-                            )}
-                          </span>
-                        </div>
                     ))}
                   </div>
                 </div>
-
-                {formData.attachmentFiles.length > 0 && (
-                  <div className="border-t pt-3">
-                    <p className="text-xs text-slate-500 mb-1">Annexes: {formData.attachmentFiles.length} fichier(s)</p>
-                  </div>
-                )}
-                {formData.attachmentFiles.length === 0 && currentPhase.documents?.some(d => d.required) && (
-                  <p className="border-t pt-3 text-xs text-orange-700">
-                    Aucune annexe jointe, alors que ce paragraphe exige : {currentPhase.documents.filter(d => d.required).map(d => d.text).join(', ')}.
-                  </p>
-                )}
-
-                {formData.mutualCode && (
-                  <div className="border-t pt-3">
-                    <p className="text-xs text-slate-500">Mutualité destinataire :</p>
-                    <div className="flex items-center gap-2 mt-1">
-                      <Building2 className="w-4 h-4 text-slate-500" />
-                      <span className="text-sm font-medium">
-                        {MUTUAL_ORGANIZATIONS.find(m => m.code === formData.mutualCode)?.name}
-                      </span>
-                    </div>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-
-            {/* Attestation du médecin */}
-            <Alert className="bg-amber-50 border-amber-200">
-              <AlertTriangle className="w-4 h-4 text-amber-600" />
-              <AlertDescription className="text-amber-900 text-sm">
-                <strong>Attestation du médecin prescripteur:</strong><br />
-                En soumettant cette demande, j'atteste que les conditions de remboursement fixées 
-                au § {formData.paragraph} du Chapitre IV sont remplies pour ce patient et que je dispose 
-                des justificatifs nécessaires dans son dossier médical.
-              </AlertDescription>
-            </Alert>
-
-            {/* Info réglementaire */}
-            <Alert>
-              <Clock className="w-4 h-4" />
-              <AlertDescription className="text-sm">
-                <strong>Délai:</strong> Le médecin-conseil dispose de 10 jours ouvrables pour répondre. 
-                {isSimulated('chapterIV')
-                  ? " Il court à partir de votre envoi : cette demande n'est pas transmise par FluxMed."
-                  : " En l'absence de réponse, l'accord est considéré comme tacite."}
-              </AlertDescription>
-            </Alert>
-          </div>
-        )}
-
-        {/* Navigation */}
-        <div className="flex justify-between pt-4 border-t">
-          <Button 
-            type="button" 
-            variant="outline" 
-            onClick={() => currentStep === 0 ? onClose() : setCurrentStep(s => s - 1)}
-          >
-            {currentStep === 0 ? 'Annuler' : 'Précédent'}
-          </Button>
-          
-          {currentStep < STEPS.length - 1 ? (
-            <Button
-              onClick={() => setCurrentStep(s => s + 1)}
-              disabled={!canProceed(currentStep)}
-            >
-              Suivant
-              <ArrowRight className="w-4 h-4 ml-1" />
-            </Button>
-          ) : (
-            <Button
-              onClick={() => submitMutation.mutate()}
-              disabled={submitMutation.isPending}
-            >
-              {submitMutation.isPending ? (
-                <>
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Création...
-                </>
-              ) : (
-                <>
-                  <Send className="w-4 h-4 mr-2" />
-                  Créer la demande
-                </>
               )}
-            </Button>
+            </>
+          )}
+
+          {name && patient && (
+            <div className="space-y-4 border-t pt-5">
+              <div className="space-y-2">
+                <Label htmlFor="ch4-notes">Vos remarques</Label>
+                <Textarea id="ch4-notes" rows={3} maxLength={5000} value={notes} onChange={(e) => setNotes(e.target.value)} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="ch4-fund">Mutuelle</Label>
+                <Select value={fund} onValueChange={setFund}>
+                  <SelectTrigger id="ch4-fund" className="max-w-sm"><SelectValue placeholder="Choisir" /></SelectTrigger>
+                  <SelectContent>{FUNDS.map(([key, text]) => <SelectItem key={key} value={key}>{text}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Button variant="secondary" size="sm" asChild>
+                  <label className="cursor-pointer focus-within:ring-2 focus-within:ring-ring"><Paperclip /> Joindre un document<input type="file" multiple accept={acceptOf(LETTERS)} className="sr-only" onChange={addFiles} /></label>
+                </Button>
+                <ul className="space-y-1">
+                  {files.map((file, index) => (
+                    <li key={`${file.name}-${index}`} className="flex items-center gap-2 rounded-lg bg-secondary pl-3 text-sm">
+                      <span translate="no" className="min-w-0 flex-1 break-words">{file.name}</span>
+                      <Button variant="ghost" size="icon" aria-label={`Retirer ${file.name}`} onClick={() => setFiles((prev) => prev.filter((_, i) => i !== index))}><X /></Button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
           )}
         </div>
-      </DialogContent>
-    </Dialog>
+
+        <footer className="flex shrink-0 flex-wrap items-center justify-end gap-x-3 gap-y-2 border-t px-4 py-3 sm:px-6">
+          {paragraph && (
+            <p className={cn('min-w-0 flex-1 basis-52 text-sm', missing.length > 0 && 'text-orange-900')}>
+              {missing.length > 0
+                ? <><span>{missing.reduce((sum, one) => sum + one.needed - one.count, 0) > 1 ? 'Il manque des cases à cocher dans les phrases en orange.' : 'Il manque une case à cocher dans la phrase en orange.'}</span></>
+                : term && <span>{`Accord prévu : ${termText(term)} au plus.`}</span>}
+            </p>
+          )}
+          <Button variant="outline" disabled={!canSave} onClick={() => finish(false)}>Enregistrer</Button>
+          <Button disabled={!canSave} onClick={() => finish(true)}>{save.isPending ? <Loader2 className="animate-spin" /> : <Printer />} Enregistrer et imprimer</Button>
+        </footer>
+      </SheetContent>
+    </Sheet>
   );
 }

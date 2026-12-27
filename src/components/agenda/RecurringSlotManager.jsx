@@ -73,7 +73,7 @@ export default function RecurringSlotManager({ onSave, onClose, praticien }) {
   return (
     <div className="space-y-5">
         <p className="text-muted-foreground">
-          Les heures où les patients peuvent réserver, chaque semaine{praticien ? `, pour ${praticien}` : ''}.
+          Vos heures de consultation, chaque semaine{praticien ? `, pour ${praticien}` : ''}. Celles ouvertes aux patients se règlent dans « Rendez-vous en ligne ».
         </p>
         <div className="rounded-2xl bg-secondary p-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

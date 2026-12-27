@@ -79,7 +79,10 @@ export const isMember = (user: User): boolean => !!user?.cabinet_id && user.cabi
 export const keeperOf = (patient: { created_by_id?: string; partage_medecin_id?: string }): string =>
   patient.partage_medecin_id || patient.created_by_id || '';
 
-type Shared = { cabinet_id?: string | null; created_by_id?: string; created_by?: string; partage_medecin_id?: string };
+type Shared = { cabinet_id?: string | null; created_by_id?: string; created_by?: string; partage_medecin_id?: string; fusionne_dans?: string };
+
+/** Sans les dossiers archivés après leur réunion avec un autre (shared/patientMerge.ts). */
+export const NOT_MERGED = { fusionne_dans: { $in: [null, ''] } };
 
 /**
  * `cabinet_id` d'un lien entre deux patients : il suit le plus fermé des deux dossiers, pour ne pas
@@ -104,9 +107,9 @@ export const canOpenPatient = (user: User, patient: Shared): boolean =>
   patient.created_by_id === user?.id || patient.created_by === user?.email
   || (patient.cabinet_id ? canOpenRecord(user, patient) : patient.cabinet_id === '' && patient.partage_medecin_id === user?.id);
 
-/** Suit-elle encore ce dossier ? Qui a quitté le cabinet relit ce qu'il a écrit, mais n'y ajoute rien. */
+/** Suit-elle encore ce dossier ? Qui a quitté le cabinet relit ce qu'il a écrit, mais n'y ajoute rien. Rien ne s'ajoute à un dossier réuni avec un autre. */
 export const canWritePatient = (user: User, patient: Shared): boolean =>
-  canOpenPatient(user, patient) && (!patient.cabinet_id || canOpenRecord(user, patient));
+  canOpenPatient(user, patient) && !patient.fusionne_dans && (!patient.cabinet_id || canOpenRecord(user, patient));
 
 /** `cabinet_id` d'une nouvelle fiche. Le choix du patient l'emporte. */
 export const practiceStamp = (user: User, patient?: { cabinet_id?: string | null; created_by_id?: string; partage_medecin_id?: string } | null): { cabinet_id: string } => {

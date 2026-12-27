@@ -38,8 +38,10 @@ export default function PatientAccessHistory({ patientId }) {
   const { data, isFetching, isError } = useQuery({
     queryKey: ['patientAccessHistory', patientId],
     queryFn: async () => {
+      // Avant leur réunion, un double de ce dossier a pu être ouvert aussi.
+      const merged = await base44.entities.Patient.filter({ fusionne_dans: patientId }, 'created_date', 100, 0, ['id']);
       const [log, users] = await Promise.all([
-        fetchAll('DataAccessLog', { patient_id: patientId }, '-timestamp'),
+        fetchAll('DataAccessLog', { patient_id: { $in: [patientId, ...merged.map(({ id }) => id)] } }, '-timestamp'),
         // Sans les noms, l'adresse de connexion suffit à identifier la personne.
         base44.entities.User.list().catch(() => []),
       ]);

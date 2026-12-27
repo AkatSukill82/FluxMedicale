@@ -1,10 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { format } from 'date-fns';
 import { Ellipsis, FolderOpen, MessageCircleQuestion, Plus, TrendingUp, Upload } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { ask } from '@/components/ask';
+import { base44 } from '@/api/base44Client';
 import { useMinWidth } from '@/hooks/useMinWidth';
 import { cn } from '@/lib/utils';
 import { createPageUrl } from '@/utils';
@@ -20,6 +22,7 @@ import LabResultForm from '../../lab/LabResultForm';
 import { canDraw, MeasureDetails } from '../../measures/MeasuresPanel';
 import { entriesOf } from '../../measures/measureSeries';
 import { usePatientMeasures } from '../../measures/usePatientMeasures';
+import VisitPanel, { VisitCard } from '../../visit/VisitPanel';
 import { searchEntries } from './askRecord';
 import { DetailHeader, Sheet } from './Detail';
 import { LOOKS } from './look';
@@ -60,9 +63,10 @@ function Switcher({ choices, value, onChange }) {
  * @param {React.ReactNode} writing  la consultation en cours, gardée tant qu'elle n'est pas finie
  * @param {(tab: string) => void} onOpenTab
  * @param {(isDirty: boolean) => void} onUnsaved  une saisie serait perdue en changeant d'onglet
+ * @param {(chosen: object) => void} [onPrepare]  commence ou complète la consultation avec ce qui est coché dans la visite préparée
  */
 export default function PatientRecord({
-  patient, mode, isHidden, writing, safetyData, allergyInfo, currentUser, canEdit, onOpenTab, onRenew, onResume, onUnsaved, onAskAi,
+  patient, mode, isHidden, writing, safetyData, allergyInfo, currentUser, canEdit, onOpenTab, onRenew, onResume, onUnsaved, onAskAi, onPrepare,
 }) {
   const { t } = useI18n();
   const queryClient = useQueryClient();
@@ -72,7 +76,7 @@ export default function PatientRecord({
   const measures = usePatientMeasures(patient.id);
   const [filter, setFilter] = useState(EVERYTHING);
   // Ce qui est ouvert : { type: 'entry', id }, { type: 'measure' | 'evolution', key }, { type: 'form', report },
-  // { type: 'file' | 'templates' } ou { type: 'assistant' }.
+  // { type: 'file' | 'templates' }, { type: 'visit' } ou { type: 'assistant' }.
   const [selection, setSelection] = useState(null);
   const [panel, setPanel] = useState('side');
   const [isWriting, setIsWriting] = useState(true); // téléphone : la saisie, ou le dossier
@@ -103,8 +107,14 @@ export default function PatientRecord({
 
   const isKnown = selection && (selection.type !== 'entry' || entries.some((e) => e.id === selection.id))
     && (selection.type !== 'measure' || measures.rows.some((row) => row.key === selection.key));
-  // Sans choix, la fiche la plus récente est déjà ouverte là où il y a la place.
-  const current = isKnown ? selection : mode !== 'write' && isTablet && shown[0] ? { type: 'entry', id: shown[0].id } : null;
+  const { data: isExpected } = useQuery({
+    queryKey: ['rendezvous', 'patient', patient.id],
+    queryFn: () => base44.entities.RendezVous.filter({ patient_id: patient.id }, '-date', 50),
+    select: (all) => all.some((rdv) => rdv.date === format(new Date(), 'yyyy-MM-dd') && (!rdv.medecin_assigne || rdv.medecin_assigne === currentUser?.email) && !['Annulé', 'Report', 'Reporté', 'Terminé'].includes(rdv.statut)),
+  });
+  // Sans choix, il y a déjà quelque chose à droite : la visite préparée quand le patient vient aujourd'hui chez ce médecin, sinon la fiche la plus récente.
+  const first = mode === 'read' && filter === EVERYTHING && isExpected && onPrepare ? { type: 'visit' } : shown[0] && { type: 'entry', id: shown[0].id };
+  const current = isKnown ? selection : (mode !== 'write' && isTablet && first) || null;
   const isForm = current?.type === 'form';
   const opened = current?.type === 'entry' ? entries.find((e) => e.id === current.id) : undefined;
 
@@ -147,6 +157,7 @@ export default function PatientRecord({
         </div>
       );
     }
+    if (current.type === 'visit') return <VisitPanel patient={patient} onOpen={openEntry} onStart={onPrepare} isWriting={mode === 'write'} />;
     if (current.type === 'assistant') {
       return (
         <RecordAssistant
@@ -203,7 +214,9 @@ export default function PatientRecord({
   };
 
   const isAssistant = current?.type === 'assistant';
-  const assistantButton = (className) => !isAssistant && !isForm && (
+  const isVisit = current?.type === 'visit';
+  const visitCard = (className) => onPrepare && !ONLY[mode] && <VisitCard patient={patient} isOpen={isVisit} onOpen={() => choose({ type: 'visit' })} className={className} />;
+  const assistantButton = (className) => !isAssistant && !isForm && !isVisit && (
     <Button className={cn('z-20 shadow-xl', className)} onClick={() => choose({ type: 'assistant' })}><MessageCircleQuestion /> Assistant</Button>
   );
   const documentActions = mode === 'docs' && canEdit && (
@@ -241,6 +254,7 @@ export default function PatientRecord({
       )}
       <section aria-label="Résumé du patient" className={cn('min-w-0', isTablet && !isWide && 'col-start-1 row-start-2', !shows.side && 'hidden')}>
         <div className="md:h-full md:overflow-y-auto md:rounded-3xl md:[scrollbar-width:thin]">
+          {!isTablet && visitCard('mb-2.5')}
           <PatientSide
             patient={patient} safetyData={safetyData} currentUser={currentUser} canEdit={canEdit} measures={measures}
             openMeasure={current?.type === 'measure' ? current.key : undefined} onOpenMeasure={(key) => choose({ type: 'measure', key })} onOpenTab={onOpenTab} onRenew={onRenew}
@@ -250,12 +264,12 @@ export default function PatientRecord({
       <section aria-label="Tout le dossier" className={cn('relative flex min-w-0 flex-col', isTablet && !isWide && 'col-start-1 row-start-2', !shows.middle && 'hidden')}>
         {isReadingInMiddle && current
           ? <>{!isForm && !isAssistant && <div className="shrink-0 pb-1"><BackToList onBack={back} /></div>}<div className={cn(detailClass, 'rounded-3xl p-3', desk, isTablet && !isAssistant && 'pb-16')}>{renderDetail()}</div></>
-          : <RecordList record={record} filter={filter} onFilter={(next) => { setFilter(next); if (!['assistant', 'form', 'file'].includes(selection?.type)) setSelection(null); }} years={years} shown={shown} selectedId={current?.id} onSelect={openEntry} only={ONLY[mode]} actions={labActions || documentActions} />}
+          : <RecordList record={record} filter={filter} onFilter={(next) => { setFilter(next); if (!['assistant', 'form', 'file'].includes(selection?.type)) setSelection(null); }} years={years} shown={shown} selectedId={current?.id} onSelect={openEntry} only={ONLY[mode]} actions={labActions || documentActions || visitCard()} />}
         {mode === 'write' && isTablet && assistantButton('absolute bottom-2 right-2')}
       </section>
       {shows.right && (
         <section aria-label="Fiche ouverte" className={cn('relative flex min-w-0 flex-col overflow-hidden rounded-3xl transition-colors duration-200', desk, !isWide && !isForm && 'col-start-2 row-span-2 row-start-1')}>
-          <div className={cn(detailClass, 'p-4 xl:p-5', !isAssistant && !isForm && 'pb-20 xl:pb-20')}>{renderDetail()}</div>
+          <div className={cn(detailClass, 'p-4 xl:p-5', !isAssistant && !isForm && !isVisit && 'pb-20 xl:pb-20')}>{renderDetail()}</div>
           {assistantButton('absolute bottom-4 right-4')}
         </section>
       )}

@@ -683,6 +683,62 @@
           }
         }
       }
+    },
+    "fusionne_dans": {
+      "type": "string",
+      "description": "Dossier qui a repris toutes les fiches de celui-ci, un double du même patient. Vide : dossier normal. Rempli : dossier archivé, absent des listes.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
+    },
+    "fusionne_le": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Quand les deux dossiers ont été réunis",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
+    },
+    "fusionne_par": {
+      "type": "string",
+      "description": "Médecin qui les a réunis",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
+    },
+    "fusion_avec": {
+      "type": "string",
+      "description": "Dossier dont les fiches sont en train d'arriver ici. Vide quand tout est rangé.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
+    },
+    "fusion_etape": {
+      "type": "number",
+      "description": "Où reprendre ce rangement après une coupure",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
     }
   },
   "required": [

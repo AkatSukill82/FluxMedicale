@@ -1,5 +1,23 @@
 [
   {
+    "number": "0.26",
+    "date": "2026-12-27",
+    "title": "Visite préparée, rendez-vous en ligne et Chapitre IV officiel",
+    "items": [
+      { "id": "0.26-1", "kind": "nouveau", "text": "Visite préparée : pour chaque patient du jour, ce qui a changé, le traitement à renouveler, les contrôles et les dépistages pas trouvés. Vous cochez les médicaments, et l'ordonnance est prête à relire" },
+      { "id": "0.26-2", "kind": "nouveau", "text": "Rendez-vous en ligne, éteint par défaut : chaque médecin ouvre sa page et choisit ses heures. Le patient réserve et annule depuis son téléphone" },
+      { "id": "0.26-3", "kind": "nouveau", "text": "Deux dossiers pour la même personne se comparent et se réunissent, sans perdre une fiche" },
+      { "id": "0.26-4", "kind": "nouveau", "text": "Feuille de traitement à donner au patient, en français, néerlandais, allemand ou anglais" },
+      { "id": "0.26-5", "kind": "nouveau", "text": "Vaccins de base : le calendrier officiel à côté des dates encodées, dans le dossier et dans « À rappeler »" },
+      { "id": "0.26-6", "kind": "nouveau", "text": "Échelle de Katz pour le forfait INAMI, et classement GOLD de la BPCO" },
+      { "id": "0.26-7", "kind": "nouveau", "text": "Dose qui monte ou descend par paliers, imprimée ligne par ligne" },
+      { "id": "0.26-8", "kind": "mieux", "text": "Chapitre IV : le texte officiel de chaque paragraphe remplace l'ancien formulaire, et la demande s'imprime" },
+      { "id": "0.26-9", "kind": "mieux", "text": "Une boîte retirée de la vente est signalée au renouvellement, avec celles qui la remplacent" },
+      { "id": "0.26-10", "kind": "mieux", "text": "L'âge d'un enfant de moins de deux ans s'affiche en mois" },
+      { "id": "0.26-11", "kind": "corrige", "text": "En néerlandais et en anglais, le sexe « femme » s'affichait comme « épouse »" }
+    ]
+  },
+  {
     "number": "0.25",
     "date": "2026-12-27",
     "title": "Baromètres et envois à MyCareNet",

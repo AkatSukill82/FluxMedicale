@@ -1,4 +1,5 @@
 import { hasOpenAccess } from './access.ts';
+import { isMember } from './practice.ts';
 
 /** L'accès aux dossiers est fermé : le code, ou une simple reprise, est demandé à l'écran. */
 class ClosedAccess extends Error {}
@@ -48,6 +49,16 @@ export const isDoctor = (user: { role?: string } | null): boolean =>
 export const forbidden = (message = 'Action réservée aux médecins'): Response =>
   Response.json({ error: message }, { status: 403 });
 
+// deno-lint-ignore no-explicit-any
+type Row = Record<string, any>;
+
+/** Médecin choisi, s'il travaille dans le même cabinet. */
+export async function chosenDoctor(db: Row, user: Row, id: string): Promise<Row | null> {
+  const [person] = id === user.id ? [user]
+    : isMember(user) && id ? await db.User.filter({ id, cabinet_id: user.cabinet_id, cabinet_membre: 'oui' }, 'email', 1) : [];
+  return person && isDoctor(person) ? person : null;
+}
+
 /**
  * Adresse de l'appelant. `x-forwarded-for` peut être complété par le client :
  * l'en-tête posé par Cloudflare passe donc en premier.
@@ -56,6 +67,15 @@ export function clientIp(req: Request): string {
   return req.headers.get('cf-connecting-ip')
     || (req.headers.get('x-forwarded-for') || '').split(',')[0].trim()
     || 'unknown';
+}
+
+/** Origine publique de l'app, posée par Base44 ; à défaut, celle de la page qui demande, et qui seule lira la réponse. */
+export function appOrigin(req: Request): string | null {
+  try {
+    return new URL(req.headers.get('X-Base44-App-Url') || req.headers.get('Origin') || '').origin;
+  } catch {
+    return null;
+  }
 }
 
 /**

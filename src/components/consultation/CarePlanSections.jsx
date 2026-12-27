@@ -61,6 +61,7 @@ function LabOrdersSection({ data, onChange }) {
         ))}
       </div>
       <Textarea
+        aria-label="Examens demandés"
         value={data.lab_orders || ''}
         onChange={(e) => onChange({ ...data, lab_orders: e.target.value })}
         placeholder="Analyses de sang, imagerie, bilans demandés..."

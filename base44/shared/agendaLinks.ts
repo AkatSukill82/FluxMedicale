@@ -4,7 +4,7 @@ import { isDoctor } from './auth.ts';
 import { addDays, brusselsDate, brusselsInstant, brusselsMidnight, timeToMinutes } from './brussels.ts';
 import { notifyPerson } from './notify.ts';
 import { findPatients, isAbout } from './patientMatch.ts';
-import { inAgendaOf, practiceStamp } from './practice.ts';
+import { inAgendaOf, NOT_MERGED, practiceStamp } from './practice.ts';
 import { batches, findAll, findAmong, updateAll } from './records.ts';
 
 /**
@@ -47,9 +47,12 @@ export async function doctorOfLink(db: Row, link: Row): Promise<Row | null> {
 }
 
 /** Patients que tout le cabinet peut lire. Celui qui refuse le partage n'y est jamais. */
-const sharedPatients = (link: Row): Row => (link.cabinet_id === link.medecin_id
-  ? { $or: [{ cabinet_id: link.cabinet_id }, { cabinet_id: null, created_by_id: link.medecin_id }] }
-  : { cabinet_id: link.cabinet_id });
+const sharedPatients = (link: Row): Row => ({
+  ...NOT_MERGED,
+  ...(link.cabinet_id === link.medecin_id
+    ? { $or: [{ cabinet_id: link.cabinet_id }, { cabinet_id: null, created_by_id: link.medecin_id }] }
+    : { cabinet_id: link.cabinet_id }),
+});
 
 const startOf = (rdv: Row): number => brusselsInstant(rdv.date, timeToMinutes(rdv.heure_debut)).getTime();
 const isComing = (rdv: Row): boolean => COMING.includes(rdv.statut) && !rdv.arrive_a && startOf(rdv) > Date.now();

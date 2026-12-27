@@ -24,28 +24,6 @@ export default async function (req: Request): Promise<Response> {
     const { action } = body;
 
     switch (action) {
-      case 'check_eligibility': {
-        // Vérifier si un médicament nécessite Chapitre IV
-        const [cnk, product_name] = [asText(body.cnk, 20), asText(body.product_name, 300)];
-        
-        // Simulation - En production: appel API MyCareNet
-        const chapterIVRequired = checkChapterIVRequired(product_name || cnk);
-        
-        return Response.json({
-          cnk,
-          // null = inconnu. Ne jamais l'interpréter comme « non requis » : la liste
-          // interne ne couvre que quelques spécialités.
-          chapter_iv_required: chapterIVRequired.required,
-          verified: false,
-          simulated: true,
-          paragraph: chapterIVRequired.paragraph,
-          conditions: chapterIVRequired.conditions,
-          validity_period: chapterIVRequired.validity_period,
-          renewable: chapterIVRequired.renewable,
-          prescriber_restrictions: chapterIVRequired.prescriber_restrictions
-        });
-      }
-
       case 'check_existing_agreement': {
         // Vérifier si le patient a déjà un accord
         // En production: appel MyCareNet ConsultAgreement
@@ -164,36 +142,4 @@ export default async function (req: Request): Promise<Response> {
   } catch (error) {
     return serverError('myCareNetChapter4', error);
   }
-}
-
-// Vérifier si un médicament nécessite Chapitre IV
-function checkChapterIVRequired(name?: string): Record<string, any> {
-  // En production: appel API SAM ou base locale
-  // Simulation basée sur patterns courants
-  const chapterIVMedications: Record<string, Record<string, any>> = {
-    // Biologiques / Immunosuppresseurs
-    'humira': { required: true, paragraph: '5.8.1', conditions: ['Polyarthrite rhumatoïde', 'Psoriasis', 'Crohn'], validity_period: 12, renewable: true },
-    'enbrel': { required: true, paragraph: '5.8.1', conditions: ['Polyarthrite rhumatoïde', 'Psoriasis'], validity_period: 12, renewable: true },
-    'remicade': { required: true, paragraph: '5.8.1', conditions: ['Crohn', 'Colite ulcéreuse'], validity_period: 12, renewable: true },
-    // Anticoagulants oraux directs
-    'eliquis': { required: true, paragraph: '4.2.2', conditions: ['FA non valvulaire', 'TVP/EP'], validity_period: 12, renewable: true },
-    'xarelto': { required: true, paragraph: '4.2.2', conditions: ['FA non valvulaire', 'TVP/EP'], validity_period: 12, renewable: true },
-    'pradaxa': { required: true, paragraph: '4.2.2', conditions: ['FA non valvulaire'], validity_period: 12, renewable: true },
-    // Oncologie
-    'keytruda': { required: true, paragraph: '8.1', conditions: ['Mélanome', 'CBNPC', 'Carcinome urothélial'], validity_period: 6, renewable: true, prescriber_restrictions: ['oncologue'] },
-    'opdivo': { required: true, paragraph: '8.1', conditions: ['Mélanome', 'CBNPC'], validity_period: 6, renewable: true, prescriber_restrictions: ['oncologue'] },
-    // Diabète (GLP-1)
-    'ozempic': { required: true, paragraph: '3.2.1', conditions: ['DT2 avec IMC ≥ 30', 'DT2 avec MCV'], validity_period: 12, renewable: true },
-    'trulicity': { required: true, paragraph: '3.2.1', conditions: ['DT2 avec IMC ≥ 30'], validity_period: 12, renewable: true },
-  };
-
-  // Vérifier par nom (simplifié)
-  const nameLower = String(name || '').toLowerCase();
-  for (const [medName, info] of Object.entries(chapterIVMedications)) {
-    if (nameLower.includes(medName)) {
-      return info;
-    }
-  }
-
-  return { required: null };
 }

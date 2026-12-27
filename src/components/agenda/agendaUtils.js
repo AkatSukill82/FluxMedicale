@@ -96,12 +96,12 @@ const CIVILITES = ['m', 'mr', 'mme', 'mlle', 'monsieur', 'madame', 'mevr', 'dhr'
 const MAX_PROPOSITIONS = 3;
 
 /**
- * Patients que désigne peut-être le titre d'un rendez-vous venu d'un autre agenda. À confirmer par la
+ * Patients que désigne peut-être le titre d'un rendez-vous venu d'un autre agenda, ou le nom écrit en ligne. À confirmer par la
  * personne : deux patients peuvent porter le même nom. Jamais un patient d'ailleurs, ni un qui refuse le partage.
  */
 export function proposerPatients(rdv, patients = []) {
-  if (!rdv.agenda_lien_id || rdv.patient_id) return [];
-  const titre = motsDe(rdv.patient_nom);
+  if ((!rdv.agenda_lien_id && rdv.source !== 'en_ligne') || rdv.patient_id) return [];
+  const titre = motsDe([rdv.patient_prenom, rdv.patient_nom].filter(Boolean).join(' '));
   const partages = patients.filter((patient) => (patient.cabinet_id ?? rdv.cabinet_id) === rdv.cabinet_id);
   const nommes = partages.filter(({ name }) => name?.some(({ family, given }) => {
     const [nom, prenom] = [motsDe(family), motsDe(given?.[0])];

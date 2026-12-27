@@ -182,9 +182,11 @@ test('dans le dossier : préparer depuis « Autres actions », relire les répon
   });
   const page = await open('tom', 'Patients?patient=helene');
   await page.getByRole('button', { name: /^Sport/ }).click();
-  await page.getByText('Natation').waitFor();
-  await page.getByText('Ne sait pas').waitFor();
-  await page.getByText(/^Sans réponse : Fréquence/).waitFor();
+  // Les réponses se lisent aussi dans la visite préparée, à droite.
+  const summary = page.getByRole('region', { name: 'Résumé du patient' });
+  await summary.getByText('Natation').waitFor();
+  await summary.getByText('Ne sait pas').waitFor();
+  await summary.getByText(/^Sans réponse : Fréquence/).waitFor();
 
   await page.getByRole('button', { name: 'Autres actions' }).click();
   await page.getByRole('menuitem', { name: 'Questionnaire avant la visite' }).click();

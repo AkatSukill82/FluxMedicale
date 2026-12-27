@@ -36,8 +36,6 @@ test('ordonnance : simulée et dite comme telle, valable trois jours à l’heur
 
 test('Chapitre IV : demande gardée, numéro INAMI pris dans la session', async () => {
   const { tables } = setUp({ Patient: [patient] });
-  assert.equal((await call('myCareNetChapter4', { action: 'check_eligibility', cnk: '1', product_name: 'ELIQUIS 5mg' })).data.chapter_iv_required, true);
-  assert.equal((await call('myCareNetChapter4', { action: 'check_eligibility', cnk: '1234567' })).data.chapter_iv_required, null);
   const { status, data } = await call('myCareNetChapter4', { ...chapter4, prescriber_nihii: '999' });
   assert.deepEqual([status, data.status, data.mycarenet_reference], [200, 'PENDING', null]);
   assert.equal(tables.ChapterIVRequest[0].prescriber_nihii, '1');

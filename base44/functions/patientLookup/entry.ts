@@ -108,7 +108,7 @@ export default async function (req: Request): Promise<Response> {
       const direct = await base44.entities.Patient.filter({
         'identifier.value': normalized,
       });
-      const confirmed = (direct || []).filter((p) => matchesNiss(p, normalized));
+      const confirmed = (direct || []).filter((p) => !p.fusionne_dans && matchesNiss(p, normalized));
       if (confirmed.length > 0) {
         return Response.json({
           matches: confirmed.map(summarize),
@@ -135,7 +135,7 @@ export default async function (req: Request): Promise<Response> {
       if (!batch || batch.length === 0) break;
 
       scanned += batch.length;
-      matches.push(...batch.filter((p) => matchesNiss(p, normalized)));
+      matches.push(...batch.filter((p) => !p.fusionne_dans && matchesNiss(p, normalized)));
 
       if (batch.length < PAGE_SIZE) break;
       if (page === MAX_PAGES - 1) truncated = true;

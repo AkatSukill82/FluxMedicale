@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { bookingPage, CODE } from '../support/booking.js';
 import { allows } from '../support/rules.js';
 import { call, setUp, stopClock } from '../support/server.js';
 
@@ -66,8 +67,8 @@ test('les appels de garde se lisent chez le médecin, son remplaçant et ses con
 test('personne ne ferme l’agenda public d’un médecin d’un autre cabinet', async (t) => {
   stopClock(t, '2026-12-20T09:00:00Z');
   const block = { medecin_email: anne.email, type: 'Bloque', statut: 'Indisponible', start_time: '2026-12-28T06:00:00Z', end_time: '2026-12-28T20:00:00Z' };
-  const { database, tables } = setUp({ User: PEOPLE });
-  const freeOn = async () => (await call('publicBooking', { action: 'get_available_slots', data: { date: '2026-12-28', medecin_email: anne.email } })).data.slots.length;
+  const { database, tables } = setUp({ User: PEOPLE, BookingPage: [bookingPage(anne)] });
+  const freeOn = async () => (await call('publicBooking', { action: 'get_available_slots', data: { date: '2026-12-28', code: CODE } })).data.slots.length;
   const open = await freeOn();
   assert.ok(open > 0);
 

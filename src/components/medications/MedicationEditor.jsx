@@ -15,6 +15,7 @@ import InteractionChecker from './InteractionChecker';
 import { realCnk } from './inventedCnk';
 import { addDrug, addDrugs } from './medicationList';
 import PackNotice from './PackNotice';
+import { useSam } from './useSam';
 import SAMv2Search from './SAMv2Search';
 import TemplateSelector from './TemplateSelector';
 import UsualDrugs from './UsualDrugs';
@@ -47,6 +48,7 @@ function CurrentTreatment({ safetyData, canRenew, onRenew, className }) {
  */
 export default function MedicationEditor({ patient, medications, setMedications, safetyData, onChapterIV, diagnosis = '', currentClassName }) {
   const queryClient = useQueryClient();
+  const { base } = useSam();
   const [showTemplates, setShowTemplates] = useState(false);
   const [newTemplate, setNewTemplate] = useState(null);
 
@@ -73,6 +75,9 @@ export default function MedicationEditor({ patient, medications, setMedications,
     },
     onError: () => toast.error("Le modèle n'a pas pu être enregistré"),
   });
+
+  /** Médicament inconnu de la liste officielle : le bouton reste, au cas où. */
+  const mayNeedChapterIV = (med) => { const known = base?.byCnk(med.cnk); return !known || !!known.chapter_iv; };
 
   const applyTemplate = ({ data }) => {
     const known = new Set(medications.map((m) => m.product_name));
@@ -164,7 +169,7 @@ export default function MedicationEditor({ patient, medications, setMedications,
                   <div className="-mr-2 flex items-center">
                     {med.chapter_iv_request_id
                       ? <Badge className="mr-2 bg-green-100 text-green-800">Demande Chapitre IV créée</Badge>
-                      : <Button variant="ghost" size="sm" onClick={() => onChapterIV(med)}><Shield /> Chapitre IV</Button>}
+                      : mayNeedChapterIV(med) && <Button variant="ghost" size="sm" onClick={() => onChapterIV(med)}><Shield /> Chapitre IV</Button>}
                     <Button
                       variant="ghost" size="icon" aria-label={`Retirer ${med.product_name}`} className="text-red-600 hover:bg-red-50"
                       onClick={() => setMedications((prev) => prev.filter((_, i) => i !== index))}

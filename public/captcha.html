@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- Seule page de FluxMed qui charge un script venu d'ailleurs, et de Cloudflare seulement : voir captcha.js. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'" />
+    <meta name="robots" content="noindex" />
+    <title>FluxMed</title>
+    <style>body { margin: 0; }</style>
+  </head>
+  <body>
+    <div id="captcha"></div>
+    <script src="/captcha.js"></script>
+  </body>
+</html>

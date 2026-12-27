@@ -7,7 +7,7 @@ import { matchesNiss, writtenNiss } from '../../shared/niss.ts';
 import { type Billed, checkAmounts, FLAGS, isKnownCode, isPreferentialRight, knownSituation, officialRate, type PriceLine, type Situation, type Verdict } from '../../shared/officialRates.ts';
 import { READ_ON } from '../../shared/officialRatesData.ts';
 import { ADMIN_VIEW, adminChanges, hasWrongPostalCode, readAdminFields } from '../../shared/patientAdmin.ts';
-import { isMember, keeperOf, practiceStamp } from '../../shared/practice.ts';
+import { isMember, keeperOf, NOT_MERGED, practiceStamp } from '../../shared/practice.ts';
 
 /**
  * Le secrétariat facture au nom d'un médecin qui l'y autorise, prépare ses ordonnances sans en faire, et tient la
@@ -303,7 +303,7 @@ export default async function (req: Request): Promise<Response> {
     /** Dossier partagé du cabinet. Un patient qui refuse le partage ne se facture que par son médecin. */
     const readPatient = async (value: unknown): Promise<Row | null> => {
       const patient = await db.Patient.get(asId(value)).catch(() => null);
-      return patient && patient.cabinet_id === practice ? patient : null;
+      return patient && patient.cabinet_id === practice && !patient.fusionne_dans ? patient : null;
     };
 
     if (body.action === 'ask_renewal') {
@@ -351,7 +351,7 @@ export default async function (req: Request): Promise<Response> {
       // Tous les cabinets sont lus, pour prévenir le bon médecin. La réponse, elle, ne parle que des dossiers partagés ici.
       const niss = changes.identifier && fields!.niss ? changes.identifier[0].value : '';
       const same: Row[] = niss ? (await db.Patient.filter({ 'identifier.value': { $in: writtenNiss(niss) } }, 'created_date', 200))
-        .filter((other: Row) => other.id !== known?.id && matchesNiss(other, niss)) : [];
+        .filter((other: Row) => other.id !== known?.id && !other.fusionne_dans && matchesNiss(other, niss)) : [];
       const shared = same.find((other) => other.cabinet_id === practice);
       if (shared) return known ? bad('Ce numéro national se trouve déjà dans un autre dossier.', 409) : answer(shared, true);
 
@@ -367,7 +367,7 @@ export default async function (req: Request): Promise<Response> {
         const created = await db.Patient.create({ ...changes, statut: 'Actif', cabinet_id: practice, creation_ref: ref });
         const first = await keepFirst(db.Patient, created, { creation_ref: ref, cabinet_id: practice });
         if (first.id !== created.id) return answer(first);
-        const twin = niss ? await keepFirst(db.Patient, created, { cabinet_id: practice, 'identifier.value': { $in: writtenNiss(niss) } }) : created;
+        const twin = niss ? await keepFirst(db.Patient, created, { cabinet_id: practice, 'identifier.value': { $in: writtenNiss(niss) }, ...NOT_MERGED }) : created;
         if (twin.id !== created.id) return answer(twin, true);
         patient = created;
         await journal('SERVER_PATIENT_BY_SECRETARIAT', 'Patient', patient.id, { champs: Object.keys(changes) });

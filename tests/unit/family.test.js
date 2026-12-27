@@ -24,7 +24,7 @@ const seen = (patient, patients = all) => familyOf(patient, links, patients).map
 test('un seul lien se lit des deux côtés, avec le bon mot', () => {
   assert.deepEqual(seen(zoe), [['Luc Dubois', 'Père'], ['Anne Dubois', 'Mère'], ['Max Dubois', 'Frère ou sœur'], ['Rose Dubois', 'Grand-mère']]);
   assert.deepEqual(seen(anne), [['Luc Dubois', 'Mari'], ['Zoé Dubois', 'Fille']]);
-  assert.deepEqual(seen(luc), [['Anne Dubois', 'Femme'], ['Zoé Dubois', 'Fille']]);
+  assert.deepEqual(seen(luc), [['Anne Dubois', 'Épouse'], ['Zoé Dubois', 'Fille']]);
   assert.deepEqual(seen(max), [['Zoé Dubois', 'Sœur']]);
   const [, mother, , grandmother] = familyOf(zoe, links, all);
   assert.deepEqual([mother.phone, mother.patient.id, mother.relation], ['0470 00 00 10', 'anne', 'PARENT']);

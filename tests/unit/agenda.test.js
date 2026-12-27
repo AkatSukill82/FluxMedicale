@@ -38,6 +38,10 @@ test('patients proposés pour un rendez-vous venu d’un autre agenda', () => {
   for (const titre of ['Anne Delvaux', 'Marc', 'Rose Lambert', 'Luc Martin', 'Peeters', '']) assert.deepEqual(proposes(titre), [], titre);
   assert.deepEqual(proposes('Marc Delvaux', { patient_id: 'paul' }), [], 'déjà choisi');
   assert.deepEqual(proposes('Marc Delvaux', { agenda_lien_id: '' }), []);
+  // Pris en ligne : le prénom et le nom sont écrits à part.
+  const enLigne = { agenda_lien_id: '', source: 'en_ligne' };
+  assert.deepEqual(proposes('Delvaux', { ...enLigne, patient_prenom: 'Marc' }), ['marc']);
+  assert.deepEqual(proposes('Delvaux', { ...enLigne, patient_prenom: 'Anne' }), []);
 });
 
 test('où en est la lecture d’un agenda externe', () => {

@@ -88,12 +88,16 @@ export default async function (req: Request): Promise<Response> {
 
       case 'erase': {
         const patient = await db.Patient.get(asId(body.patient_id)).catch(() => null);
-        if (!patient || !holdsPatient(user, patient)) return bad('Dossier introuvable', 404);
+        if (!patient || patient.fusionne_dans || !holdsPatient(user, patient)) return bad('Dossier introuvable', 404);
+        if (patient.fusion_avec) return bad("Ce dossier est en train d'être réuni avec un autre. Terminez d'abord.", 409);
         if (body.confirm !== true) return bad("Confirmez l'effacement");
 
+        // Les doubles archivés du même patient comptent et s'effacent avec lui.
+        const merged: string[] = (await db.Patient.filter({ fusionne_dans: patient.id }, 'created_date', 200, 0, ['id'])).map(({ id }: Row) => id);
+        const ids = [patient.id, ...merged];
         let [erasure] = await db.PatientErasure.filter({ patient_id: patient.id }, 'created_date', 1);
         if (!erasure) {
-          const contact = await lastContactOf(db, patient);
+          const contact = await lastContactOf(db, patient, ids);
           if (contact > yearsBefore(today, MIN_YEARS)) {
             const [year, month, day] = yearsBefore(contact, -MIN_YEARS).split('-');
             return bad(`La loi demande de garder ce dossier jusqu'au ${day}/${month}/${year}, 30 ans après le dernier contact.`, 409);
@@ -102,7 +106,7 @@ export default async function (req: Request): Promise<Response> {
           await journal('PATIENT_ERASURE_STARTED', patient.id, { dernier_contact: contact.slice(0, 4) });
         }
 
-        else if (await hasNewContact(db, patient.id, erasure.created_date)) {
+        else if (await hasNewContact(db, ids, erasure.created_date)) {
           // Coupé au milieu, puis le patient est revenu : ce qui reste, et ce qui vient d'être encodé, est gardé.
           await db.PatientErasure.delete(erasure.id);
           await journal('PATIENT_ERASURE_STOPPED', patient.id, { fiches: erasure.fiches || 0 });
@@ -114,7 +118,7 @@ export default async function (req: Request): Promise<Response> {
         /** Efface ces fiches, et retient les fichiers qu'elles désignaient avant qu'on ne puisse plus les retrouver. */
         const remove = async (entity: string, rows: Row[]) => {
           const all = [...new Set(rows.flatMap((row) => filesIn(row)))];
-          const used = all.length ? await usedElsewhere(db, all, patient.id) : new Set();
+          const used = all.length ? await usedElsewhere(db, all, ids) : new Set();
           const files = all.filter((address) => !used.has(address));
           if (files.length) await db.FileToErase.bulkCreate(files.map((adresse) => ({ adresse, depuis: new Date().toISOString() })));
           await db[entity].deleteMany({ id: { $in: rows.map(({ id }) => id) } });
@@ -140,7 +144,7 @@ export default async function (req: Request): Promise<Response> {
 
         for (; etape < ERASED.length; etape += 1) {
           const entity = ERASED[etape];
-          const isEmpty = await empty(entity, { $or: linksOf(entity).map((field) => ({ [field]: patient.id })) });
+          const isEmpty = await empty(entity, { $or: linksOf(entity).map((field) => ({ [field]: { $in: ids } })) });
           if (!isEmpty || Date.now() > deadline) {
             await save();
             return Response.json({ done: false, step: etape, total: ERASED.length });
@@ -149,13 +153,17 @@ export default async function (req: Request): Promise<Response> {
         // Qui a ouvert le dossier : dix ans de plus, sans le texte.
         const limit = `${yearsBefore(today, KEEP_TRACES_YEARS)}T00:00:00.000Z`;
         for (const [entity, field, blank] of [['DataAccessLog', 'patient_id', 'justification'], ['AuditLog', 'target_id', 'details']]) {
-          await db[entity].deleteMany({ [field]: patient.id, timestamp: { $lt: limit } });
+          await db[entity].deleteMany({ [field]: { $in: ids }, timestamp: { $lt: limit } });
           for (;;) {
-            const { updated, has_more: more } = await db[entity].updateMany({ [field]: patient.id, [blank]: { $nin: [null, ''] } }, { $set: { [blank]: '' } });
+            const { updated, has_more: more } = await db[entity].updateMany({ [field]: { $in: ids }, [blank]: { $nin: [null, ''] } }, { $set: { [blank]: '' } });
             if (!more || !updated) break;
           }
         }
         // En dernier : tant que la fiche existe, un effacement coupé reste visible et se termine.
+        for (const id of merged) {
+          await journal('PATIENT_ERASED', id, { reuni_dans: patient.id });
+          await db.Patient.delete(id);
+        }
         await db.Patient.delete(patient.id);
         await finish({ ...erasure, fiches: fiches + 1, fichiers });
         return Response.json({ done: true, files: fichiers });

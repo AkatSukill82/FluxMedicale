@@ -6,6 +6,7 @@ import { useSyncExternalStore } from 'react';
 import { base44 } from '@/api/base44Client';
 import { uploadPrivateFile } from '@/lib/privateFiles';
 import { recordAudit, recordAuditBatch } from '@/lib/auditLog';
+import { fetchAll } from '../gdpr/fetchAll';
 import { ImportError, newReport, readPatients } from './parse/index.js';
 import { openSources } from './parse/source.js';
 import { indexPatients, summarize } from './matching.js';
@@ -76,7 +77,8 @@ export async function analyse(files) {
       return;
     }
     set({ progress: 1, found: entries.length });
-    const index = indexPatients(await loadPatients(signal));
+    const { records: archived } = await fetchAll('Patient', { fusionne_dans: { $nin: [null, ''] } });
+    const index = indexPatients(await loadPatients(signal), archived);
     set({ step: 'preview', sources, report, entries, index, size: files.reduce((sum, file) => sum + file.size, 0) });
   } catch (error) {
     if (signal.aborted) return;

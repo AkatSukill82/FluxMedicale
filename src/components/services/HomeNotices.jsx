@@ -9,13 +9,14 @@ import { useToFix } from './useToFix';
 
 const ALL = SERVICES.map(({ id }) => id);
 
-/** Sous les boutons de l'accueil, seulement s'il y a quelque chose à savoir. */
-export default function HomeNotices() {
+/** Sous les boutons de l'accueil : les patients du jour (`children`), puis ce qu'il y a à savoir. */
+export default function HomeNotices({ children }) {
   const { items } = useToFix();
   return (
     // Hauteur nulle : ce qui arrive après le chargement ne déplace pas les boutons sous le doigt.
     <div className="h-0">
       <div className="space-y-3 pb-4 pt-4">
+        {children}
         <StartNotice />
         {items.length > 0 && (
           <Link

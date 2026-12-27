@@ -4,6 +4,8 @@ import { jsPDF } from '@/lib/pdf';
 import { addMonths, addWeeks, format, isSaturday, isSunday, nextMonday } from 'date-fns';
 import { Link } from 'react-router-dom';
 import { CalendarPlus, CheckCircle, FileText, Loader2, Printer, Receipt, Wallet } from 'lucide-react';
+import TreatmentSheetButton from '../medications/TreatmentSheetButton';
+import { usePatientSafetyData } from '../prescriptions/usePatientSafetyData';
 import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
@@ -53,6 +55,7 @@ async function buildPapers({ patient, doctor, prescription, certificate }) {
  *   `receipt` rassemble ce que receiptHtml demande en plus de la facture
  */
 export default function ConsultationSaved({ patient, result, onClose }) {
+  const safetyData = usePatientSafetyData(patient);
   const [isPreparing, setIsPreparing] = useState(false);
   const [isPrinted, setIsPrinted] = useState(false);
   const { doctor, prescription, certificate, tasks, receipt } = result;
@@ -127,6 +130,7 @@ export default function ConsultationSaved({ patient, result, onClose }) {
             {isPreparing ? <Loader2 className="animate-spin" /> : <Printer />} Imprimer {papers}
           </Button>
         )}
+        {prescription && <TreatmentSheetButton patient={patient} safetyData={safetyData} size="lg" className="w-full" />}
         {invoice && !paid && share > 0 && (
           <Button variant="outline" size="lg" className="h-auto min-h-12 w-full whitespace-normal py-2"
             onClick={() => payment.mutate()} disabled={payment.isPending}>

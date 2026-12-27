@@ -468,8 +468,8 @@ export const entitiesFor = ({ population = [], indicator = [] }) => [
 
 // ─── Calcul ───
 
-/** Prépare des lignes pour les appliquer à beaucoup de patients. */
-function compile(lines) {
+/** Prépare des lignes pour les appliquer à un ou beaucoup de patients : (patient, index, at) => { ok, why, … } */
+export function compile(lines) {
   const ready = lines.map((line) => line.filter(isValidCriterion).map((c) => ({ c, kind: CRITERIA[c.type], prepared: CRITERIA[c.type].prepare?.(c) }))).filter((line) => line.length);
   return (patient, index, at) => {
     const why = [];

@@ -30,6 +30,16 @@ export const EXTERNAL_SERVICES = {
       retention: 'Date du rappel : avec le rendez-vous. Copie chez Base44 : à fixer avec lui',
     },
   },
+  online_booking_enabled: {
+    label: 'Rendez-vous en ligne',
+    description: "Le patient choisit lui-même une heure libre, sur une page ouverte à tous. Il laisse son nom, son téléphone et, s'il veut, un motif. Cloudflare reçoit son adresse IP et des informations sur son navigateur, pour écarter les robots. Chaque médecin ouvre sa propre page dans son agenda.",
+    limit: "À régler d'abord dans Base44 : quatre secrets, décrits dans le fichier README. Tant qu'il en manque un, la page dit au patient d'appeler.",
+    register: {
+      purpose: 'Permettre au patient de prendre et d\'annuler un rendez-vous en ligne',
+      data_categories: ['Nom, prénom et téléphone écrits par la personne', 'Date et heure du rendez-vous, motif si elle en donne un', 'Adresse IP : lue par Cloudflare, gardée sous forme d\'empreinte pour limiter les abus'],
+      retention: 'Rendez-vous : avec l\'agenda. Empreinte de l\'adresse IP : effacée à la première réservation faite plus d\'un jour après',
+    },
+  },
   google_calendar_enabled: {
     label: 'Envoi des rendez-vous vers Google Agenda',
     description: "Chaque rendez-vous pris, déplacé ou annulé dans l'agenda de votre cabinet y part tout seul. Seuls la date et l'heure sont envoyées, sous le titre « Rendez-vous ». Aucun nom, aucun motif.",

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { dueScreenings, dueTasks, dueVaccines, groupByPatient, horizon, isMine, nextScreening } from '../../src/components/recalls/recalls.js';
+import { dueBaseVaccines, dueScreenings, dueTasks, dueVaccines, groupByPatient, horizon, isMine, nextScreening } from '../../src/components/recalls/recalls.js';
 
 const today = new Date(2026, 11, 24);
 const person = (birthDate, gender = 'female', more) => ({ id: 'p', birthDate, gender, ...more });
@@ -76,6 +76,31 @@ test('ni vaccin ni dépistage proposé à qui s’y oppose ou est parti, mais un
   const fromAnalysis = (patient) => groupByPatient([{ kind: 'task', id: 't', patientId: 'p', due: '', task: { source: 'ANALYSE' } }], [{ id: 'p', ...patient }]).length;
   assert.equal(fromAnalysis({}), 1);
   assert.equal(fromAnalysis({ objections: [{ subject: 'Rappels de vaccins et de dépistages' }] }), 0);
+});
+
+test('vaccins de base : les manquants des enfants, regroupés par âge', () => {
+  const kid = (birthDate, more) => person(birthDate, 'male', { address: [{ postalCode: '5000' }], ...more });
+  const dose = (vaccine_name, vaccination_date, more) => ({ vaccine_name, vaccination_date, ...more });
+  const baby = ['2025-12-08', '2026-02-05'].flatMap((date) => [dose('Vaxelis', date), dose('Prevenar 13', date)]);
+  const due = (patient, records) => dueBaseVaccines(patient, records, today).map(({ title, age, due: until }) => [title, age, until]);
+  assert.deepEqual(due(kid('2025-10-10'), baby), [['Hexavalent, RRO', '12 mois', '2026-11-09'], ['Pneumocoques, Méningocoques ACWY', '15 mois', '2027-02-09']], 'manquants, puis ceux du mois prochain');
+  assert.deepEqual(due(kid('2025-10-10'), [...baby, dose('Vaxelis', '2026-10-12'), dose('Priorix', '2026-10-12'), dose('Prevenar 13', '2026-12-10'), dose('Nimenrix', '2026-12-10')]), [], 'à jour');
+  assert.deepEqual(due(kid('2025-10-10'), baby.map((v) => ({ ...v, next_dose_date: '2026-10-10' }))).map(([title]) => title), ['RRO', 'Méningocoques ACWY'], 'une date de rappel notée est déjà suivie ailleurs');
+  assert.deepEqual(due(kid('2016-01-10'), []), [], 'rien d’encodé : le passé se vérifie dans le dossier, sans appeler');
+  assert.deepEqual(due(kid('2019-01-10'), []).map(([title, age]) => [title, age]), [['RRO', '7-8 ans']], 'mais le vaccin de son âge est proposé');
+  assert.equal(dueBaseVaccines(kid('2025-10-10'), baby, today)[0].kind, 'base');
+});
+
+test('vaccins de base des adultes : tétanos et grippe, rien d’autre', () => {
+  const due = (birthDate, records = [], more) => dueBaseVaccines(person(birthDate, 'male', more), records, today).map((i) => [i.title, i.due, i.last]);
+  const [tetanus, flu] = ['Diphtérie, tétanos, coqueluche', 'Grippe'];
+  assert.deepEqual(due('2002-12-24'), [], '24 ans');
+  assert.deepEqual(due('1980-01-01'), [[tetanus, '', '']]);
+  assert.deepEqual(due('1980-01-01', [{ vaccine_name: 'Boostrix', vaccination_date: '2016-12-01' }]), [[tetanus, '2026-12-01', '2016-12-01']]);
+  assert.deepEqual(due('1980-01-01', [{ vaccine_name: 'Boostrix', vaccination_date: '2017-01-20' }]), [[tetanus, '2027-01-20', '2017-01-20']], 'un mois à l’avance');
+  assert.deepEqual(due('1980-01-01', [{ vaccine_name: 'Boostrix', vaccination_date: '2017-01-25' }]), []);
+  assert.deepEqual(due('1950-01-01').map(([title]) => title), [tetanus, flu]);
+  for (const more of [{ statut: 'Décédé' }, { statut: 'Inactif' }, { processing_restricted: true }]) assert.deepEqual(due('1950-01-01', [], more), []);
 });
 
 test('« mes patients » n’oublie personne', () => {

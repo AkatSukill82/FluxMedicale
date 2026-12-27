@@ -559,6 +559,7 @@ export default async function (req: Request): Promise<Response> {
         if (!isDoctor(user)) return forbidden();
         const patient = await db.Patient.get(asId(body.patient_id)).catch(() => null);
         if (!patient) return bad('Dossier introuvable', 404);
+        if (patient.fusion_avec || patient.fusionne_dans) return bad("Ce dossier est en train d'être réuni avec un autre. Terminez d'abord, puis notez ce choix.", 409);
         const isPrivate = patient.cabinet_id === '';
         const isCreator = patient.created_by_id === user.id || patient.created_by === user.email;
         const personById = (id: string): Promise<Person | null> => (id ? db.User.get(id).catch(() => null) : Promise.resolve(null));
@@ -604,9 +605,14 @@ export default async function (req: Request): Promise<Response> {
         const belongs = [null, keeperId, ...practices, ...mates.map((u) => u.id)].filter((id) => id !== recordsTo);
         const note = { partage_note_le: new Date().toISOString(), partage_note_par: user.email };
 
+        // Les doubles archivés de ce patient suivent son choix.
+        const merged = { fusionne_dans: patient.id };
+        const files = { $in: [patient.id, ...await allIds(db.Patient, merged)] };
         // La fiche du patient d'abord pour un retrait, en dernier pour un partage : un collègue
         // ne voit jamais un dossier incomplet. La marque reste si la suite échoue.
-        await db.Patient.update(patient.id, { ...note, partage_en_cours: true, ...(!wantsShared && { cabinet_id: '', partage_medecin_id: keeperId, partage_cabinet_id: origin }) });
+        const refusal = { cabinet_id: '', partage_medecin_id: keeperId, partage_cabinet_id: origin };
+        await db.Patient.update(patient.id, { ...note, partage_en_cours: true, ...(!wantsShared && refusal) });
+        if (!wantsShared) await updateAll(db.Patient, { ...merged, cabinet_id: { $ne: '' } }, refusal);
 
         // Le dossier rejoint un autre cabinet que celui d'avant : ce qu'un médecin d'ailleurs y a écrit
         // ne suit pas, le médecin qui garde le dossier reste seul à le lire.
@@ -615,9 +621,9 @@ export default async function (req: Request): Promise<Response> {
           : [];
         let kept = 0;
         for (const entity of FOLLOWING_PATIENT) {
-          if (elsewhere.length) kept += (await allIds(db[entity], { patient_id: patient.id, cabinet_id: keeperId, created_by_id: { $in: elsewhere } })).length;
+          if (elsewhere.length) kept += (await allIds(db[entity], { patient_id: files, cabinet_id: keeperId, created_by_id: { $in: elsewhere } })).length;
           await updateAll(db[entity], {
-            patient_id: patient.id, cabinet_id: { $in: belongs }, ...(elsewhere.length && { created_by_id: { $nin: elsewhere } }),
+            patient_id: files, cabinet_id: { $in: belongs }, ...(elsewhere.length && { created_by_id: { $nin: elsewhere } }),
           }, { cabinet_id: recordsTo });
         }
         // Une tâche confiée à un collègue ne serait plus visible de personne d'autre : elle revient au médecin du dossier.
@@ -628,6 +634,7 @@ export default async function (req: Request): Promise<Response> {
         }
         const choice = wantsShared ? { cabinet_id: target, partage_medecin_id: '', partage_cabinet_id: '' } : { cabinet_id: '', partage_medecin_id: keeperId };
         await moveFamilyLinks(db, familyOf([patient.id]), { ...patient, ...choice });
+        if (wantsShared) await updateAll(db.Patient, { ...merged, cabinet_id: { $ne: target } }, choice);
         await db.Patient.update(patient.id, { partage_en_cours: false, ...(wantsShared && choice) });
 
         await journal(wantsShared ? 'PATIENT_SHARED' : 'PATIENT_UNSHARED', target || patient.cabinet_id || '', { patient_id: patient.id });

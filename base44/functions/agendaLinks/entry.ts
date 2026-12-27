@@ -2,7 +2,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { AgendaError, type Failure, publicAddress } from '../../shared/agendaDownload.ts';
 import { DIALOG, hashFeedToken, openCalendar, readDueLinks, removeLink, storeCalendar } from '../../shared/agendaLinks.ts';
 import type { Calendar } from '../../shared/agendaReader.ts';
-import { forbidden, isDoctor, serverError, sessionUser } from '../../shared/auth.ts';
+import { appOrigin, chosenDoctor, forbidden, isDoctor, serverError, sessionUser } from '../../shared/auth.ts';
 import { asId, readBody } from '../../shared/input.ts';
 import { notifyPerson } from '../../shared/notify.ts';
 import { isMember, practiceStamp } from '../../shared/practice.ts';
@@ -51,25 +51,9 @@ function nameFor(calendar: Calendar, host: string): string {
   return name as string;
 }
 
-/** Médecin choisi, s'il travaille dans le même cabinet. */
-async function chosenDoctor(db: Row, user: Row, id: string): Promise<Row | null> {
-  const [person] = id === user.id ? [user]
-    : isMember(user) && id ? await db.User.filter({ id, cabinet_id: user.cabinet_id, cabinet_membre: 'oui' }, 'email', 1) : [];
-  return person && isDoctor(person) ? person : null;
-}
-
 /** 256 bits tirés au hasard : ne se devine pas. */
 const newToken = (): string => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))
   .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-
-/** Origine publique de l'app, posée par Base44 ; à défaut, celle de la page qui demande, et qui seule lira la réponse. */
-function appOrigin(req: Request): string | null {
-  try {
-    return new URL(req.headers.get('X-Base44-App-Url') || req.headers.get('Origin') || '').origin;
-  } catch {
-    return null;
-  }
-}
 
 export default async function (req: Request): Promise<Response> {
   try {

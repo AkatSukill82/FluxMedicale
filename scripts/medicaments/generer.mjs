@@ -2,7 +2,7 @@
  * Liste officielle des médicaments vendus en Belgique : SAM v2, la « source authentique des
  * médicaments » (AFMPS, INAMI, SPF Économie, CBIP).
  *
- *   npm run medicaments              écrit src/data/sam/medicaments.json s'il y a une version plus récente
+ *   npm run medicaments              écrit src/data/sam/ s'il y a une version plus récente
  *   npm run medicaments -- sam.zip   relit un fichier déjà téléchargé
  *
  * GitHub le lance chaque jour à 5h et à 10h (.github/workflows/liste-sam.yml). Le fichier de l'État
@@ -21,6 +21,8 @@ import { fileURLToPath } from 'node:url';
 const SITE = 'https://www.vas.ehealth.fgov.be/websamcivics/samcivics/download';
 const SCHEMA = 7;
 const OUT = fileURLToPath(new URL('../../src/data/sam/medicaments.json', import.meta.url));
+/** Conditions de remboursement du Chapitre IV, une langue par fichier : lues par src/components/chapterIV/conditions.js. */
+const CHAPTER_IV = { fr: 'chapitre4.fr.json', nl: 'chapitre4.nl.json' };
 
 const before = existsSync(OUT) ? JSON.parse(readFileSync(OUT, 'utf8')) : null;
 
@@ -91,7 +93,30 @@ const cents = (euros) => (Number.isFinite(euros) ? Math.round(euros * 100) : nul
 const moieties = await table('vmp/virtualTherapeuticMoiety', 'code', (r) => both(current(r.data)?.name));
 const substances = await table('reference/substance', 'code', (r) => both(r.name));
 const forms = await table('reference/virtualForm', 'code', (r) => both(r.name));
-const paragraphs = await table('chapteriv/paragraph', 'paragraphName', (r) => r.chapterName === 'IV' && both(current(r.data)?.keyString));
+const professions = await table('reference/professionalCode', 'professionalCv', (r) => both(r.qualification));
+const qualifications = await table('chapteriv/qualificationList', 'qualificationList', (r) => [...new Set(r.professionalAuthorisations
+  .map((one) => current(one.data)?.professionalCode).filter((code) => professions.has(code)))].sort());
+
+const FORM = /requestFormId=(\d+)$/;
+const term = (quantity, unit) => (quantity ? `${quantity}${unit}` : 0);
+/** Un paragraphe : ses phrases dans l'ordre, avec les cases que le médecin coche et ce que l'INAMI y attache. */
+const readParagraph = (r) => {
+  const now = r.chapterName === 'IV' && current(r.data);
+  const title = now && both(now.keyString);
+  if (!title) return null;
+  const verses = r.verses.map((verse) => [verse, current(verse.data)]).filter(([, text]) => text)
+    .sort(([a], [b]) => a.verseSequence - b.verseSequence)
+    .map(([{ verseSequence, addedDocuments }, v]) => ({
+      text: both(v.text) || ['', ''],
+      facts: [verseSequence, v.verseSequenceParent, v.checkBoxIndicator ? 1 : 0, v.minimumCheckNumber || 0, v.requestType || 0,
+        term(v.agreementTerm, v.agreementTermUnit), term(v.minimumAgeAuthorized, v.minimumAgeAuthorizedUnit), term(v.maximumAgeAuthorized, v.maximumAgeAuthorizedUnit),
+        v.sexRestricted || 0, qualifications.get(v.purchasingAdvisorQualificationList)?.length ? v.purchasingAdvisorQualificationList : 0],
+      forms: addedDocuments.map((one) => current(one.data)).filter((one) => FORM.test(one?.addressUrl || ''))
+        .map((one) => ({ id: Number(FORM.exec(one.addressUrl)[1]), name: both(one.appendixType) || ['', ''], annex: both(one.formType) || ['', ''] })),
+    }));
+  return { title, version: now.paragraphVersion, from: now.from, model: now.agreementType || 0, verses };
+};
+const paragraphs = await table('chapteriv/paragraph', 'paragraphName', readParagraph);
 const companies = await table('company/company', 'actorNumber', (r) => current(r.data)?.denomination);
 /** Groupes de médicaments équivalents ; `canSwitch` : le CBIP ne déconseille pas d'en changer. */
 const groups = await table('vmp/virtualMedicinalProductGroup', 'code', (r) => {
@@ -163,7 +188,7 @@ const { exportDate } = await eachRecord(zip, 'amp/actualMedicinalProduct', (amp)
       if (delivered.codeType !== 'CNK' || delivered.deliveryEnvironment !== 'P' || !current(delivered.famhpData)) continue;
       const official = current(delivered.nihdiData);
       const terms = [...(reimbursements.get(delivered.code)?.values() || [])].sort((a, b) => (a.join() < b.join() ? -1 : 1));
-      terms.forEach((term) => term[4].forEach((code) => keep('paragraphs', code, paragraphs.get(code))));
+      terms.forEach((term) => term[4].forEach((code) => keep('paragraphs', code, paragraphs.get(code)?.title)));
       packs.push([
         delivered.code,
         ...both(facts.prescriptionNameFamhp),
@@ -217,5 +242,32 @@ ${Object.entries(lists).map(([name, list]) => `"${name}":{\n${byCode(list).join(
 ${sold.map((product) => JSON.stringify(product)).join(',\n')}
 ]}
 `);
+
+/** Les faits sans valeur en fin de liste ne sont pas écrits. */
+const trimmed = (list) => list.slice(0, list.findLastIndex((one) => one !== 0) + 1);
+const usedLists = new Set();
+const written = Object.keys(lists.paragraphs).sort().map((code) => [code, paragraphs.get(code)]);
+written.forEach(([, { verses }]) => verses.forEach(({ facts }) => facts[9] && usedLists.add(facts[9])));
+Object.entries(CHAPTER_IV).forEach(([, file], lang) => {
+  const line = ([code, { title, version, from, model, verses }]) => `${JSON.stringify(code)}:${JSON.stringify([
+    title[lang], version, from, model,
+    verses.map(({ text, facts }) => [text[lang].trim(), ...trimmed(facts)]),
+    verses.flatMap(({ facts, forms: files }) => files.map(({ id, name, annex }) => [facts[0], id, name[lang], annex[lang]])),
+  ])}`;
+  const asLines = (entries) => entries.map(([code, value]) => `${JSON.stringify(code)}:${JSON.stringify(value)}`).join(',\n');
+  const doctors = [...usedLists].sort().map((code) => [code, qualifications.get(code)]);
+  const names = [...new Set(doctors.flatMap(([, codes]) => codes))].sort().map((code) => [code, professions.get(code)[lang].trim()]);
+  writeFileSync(path.join(path.dirname(OUT), file), `{"date":${JSON.stringify(exportDate.slice(0, 10))},"version":${source.version},
+"professions":{
+${asLines(names)}
+},
+"doctors":{
+${asLines(doctors)}
+},
+"paragraphs":{
+${written.map(line).join(',\n')}
+}}
+`);
+});
 if (!given) rmSync(path.dirname(zip), { recursive: true });
 console.log(`Liste du ${exportDate.slice(0, 10)}, version ${source.version} : ${sold.length} médicaments, ${packCount} boîtes.`);

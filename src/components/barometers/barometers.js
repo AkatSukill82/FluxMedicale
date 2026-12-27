@@ -1,5 +1,5 @@
 import { addDays, addMonths, differenceInYears, format, parseISO, subMonths } from 'date-fns';
-import { dayOf, posedOnly, runAnalysis } from '../analysis/criteria.js';
+import { compile, dayOf, posedOnly, runAnalysis } from '../analysis/criteria.js';
 import { codesIn, isDrug } from '../analysis/vocabulary.js';
 import { getDrugName, normalizeText } from '../prescriptions/drugSafety.js';
 
@@ -95,6 +95,27 @@ export function computeBarometer(barometer, records, options) {
     indicators: indicators.map((entry) => counted(entry, records, options)),
     uncoded: { ...uncoded, count: runAnalysis(uncoded.analysis, records.patients, records.index, options).population.length },
   };
+}
+
+/** Maladie codée → contrôles du baromètre officiel, pour un seul patient. */
+const FOLLOWED = BAROMETERS.filter(({ indicators }) => indicators).map(({ name, population, indicators }) => ({
+  name, hasIllness: compile([population[0]]), controls: indicators.map(([label, when, criterion]) => ({ label, when, type: criterion.type, isDone: compile([[criterion]]) })),
+}));
+
+/**
+ * Contrôles qu'on ne trouve pas dans le dossier d'un patient suivi pour un diabète ou une insuffisance rénale.
+ *
+ * @returns {{ label: string, when: string, type: string, illness: string }[]}  chaque contrôle une fois
+ */
+export function missingControls(patient, index, at) {
+  const seen = new Set();
+  return FOLLOWED.filter(({ hasIllness }) => hasIllness(patient, index, at).ok)
+    .flatMap(({ name, controls }) => controls.filter(({ label, isDone }) => {
+      if (seen.has(label)) return false;
+      seen.add(label);
+      const { ok, exempt } = isDone(patient, index, at);
+      return !ok && !exempt;
+    }).map(({ label, when, type }) => ({ label, when, type, illness: name })));
 }
 
 // ─── Antibiotiques ───

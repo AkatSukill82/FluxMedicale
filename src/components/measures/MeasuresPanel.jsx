@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronDown, FileDown, Plus } from 'lucide-react';
+import { ChevronDown, Ellipsis, FileDown, Plus } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -11,6 +12,7 @@ import { PERMISSIONS, usePermissions } from '../auth/RBACGuard';
 import { shortDate, Sparkline } from '../lab/LabCurve';
 import MeasureCurve from './MeasureCurve';
 import MeasureReportDialog from './MeasureReportDialog';
+import { GoldDialog, KatzDialog } from './ScaleDialogs';
 import { showNumber } from './measures';
 import { beforeAfter, entriesOf } from './measureSeries';
 import NewMeasureDialog from './NewMeasureDialog';
@@ -130,6 +132,15 @@ export default function MeasuresPanel({ patient }) {
         <div className="flex flex-wrap gap-2">
           {rows.length > 0 && <Button variant="outline" onClick={() => setDialog('report')}><FileDown /> Bilan en PDF</Button>}
           {canEdit && <Button onClick={() => setDialog('new')}><Plus /> Nouvelle mesure</Button>}
+          {canEdit && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild><Button size="icon" variant="ghost" aria-label="Échelles"><Ellipsis /></Button></DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => setDialog('katz')}>Katz : forfait INAMI</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setDialog('gold')}>BPCO (GOLD)</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
       </div>
       {isLoading ? <p className="py-10 text-center text-muted-foreground">Chargement des mesures…</p>
@@ -151,6 +162,8 @@ export default function MeasuresPanel({ patient }) {
           </ul>
         )}
       {dialog === 'new' && <NewMeasureDialog patient={patient} onClose={() => setDialog(null)} />}
+      {dialog === 'katz' && <KatzDialog patient={patient} onClose={() => setDialog(null)} />}
+      {dialog === 'gold' && <GoldDialog patient={patient} onClose={() => setDialog(null)} />}
       {dialog === 'report' && <MeasureReportDialog patient={patient} rows={rows} mark={mark} doctor={currentUser} onClose={() => setDialog(null)} />}
     </section>
   );

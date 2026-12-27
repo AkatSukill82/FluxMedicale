@@ -1,9 +1,11 @@
 import React, { useId, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, Plus, X } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { emptyStep, isStepReady, readSteps, scheduleText, stepsDuration, stepsText, withFood as addFood } from './posology';
 
 const MOMENTS = [
   { id: 'morning', label: 'Matin' },
@@ -23,16 +25,6 @@ const PRESETS = [
 const DURATIONS = [['5', 'jours'], ['7', 'jours'], ['10', 'jours'], ['1', 'mois'], ['3', 'mois']];
 
 const EMPTY_SCHEDULE = { morning: 0, noon: 0, evening: 0, night: 0 };
-
-const FOOD_LABELS = { before: 'avant repas', during: 'pendant repas', after: 'après repas' };
-
-const scheduleToText = (sched, withFood) => {
-  const moments = MOMENTS.filter((m) => sched[m.id] > 0).map((m) => `${sched[m.id]} ${m.label.toLowerCase()}`);
-  if (moments.length === 0) return '';
-  const total = Object.values(sched).reduce((sum, val) => sum + (val || 0), 0);
-  const text = moments.length === 1 && total === 1 ? `1x/jour (${moments[0]})` : moments.join(', ');
-  return FOOD_LABELS[withFood] ? `${text}, ${FOOD_LABELS[withFood]}` : text;
-};
 
 const parseInitialDuration = (value) => {
   const match = String(value ?? '').trim().match(/^(\d+)\s*(jours?|j|semaines?|mois)?$/i);
@@ -62,6 +54,7 @@ export default function DosageScheduler({ medication, onChange }) {
   const [quantity, setQuantity] = useState(String(medication?.quantity || 1));
   const [withFood, setWithFood] = useState('indifferent');
   const [isOpen, setIsOpen] = useState(() => !!ownInstructions(medication) || medication?.quantity > 1);
+  const [steps, setSteps] = useState(() => readSteps(medication?.frequency));
   const fieldId = useId();
 
   const emit = (changes) => {
@@ -78,7 +71,7 @@ export default function DosageScheduler({ medication, onChange }) {
   };
 
   const applySchedule = (newSchedule, food = withFood) => {
-    const text = scheduleToText(newSchedule, food);
+    const text = scheduleText(newSchedule, food);
     setSchedule(newSchedule);
     setPosology(text);
     emit({ posology: text });
@@ -90,6 +83,21 @@ export default function DosageScheduler({ medication, onChange }) {
     emit({ duration: value, durationUnit: unit });
   };
 
+  /** Dose par paliers : la posologie et la durée s'écrivent toutes seules. Un palier incomplet bloque l'ordonnance. */
+  const applySteps = (next) => {
+    setSteps(next);
+    const isReady = next.length > 1 && next.every(isStepReady);
+    const total = parseInitialDuration(isReady ? stepsDuration(next) : '');
+    const text = isReady ? stepsText(next) : '';
+    setPosology(text);
+    setSchedule(EMPTY_SCHEDULE);
+    setDuration(total.value);
+    setDurationUnit(total.unit);
+    emit({ posology: text, duration: total.value, durationUnit: total.unit });
+  };
+  const changeStep = (index, changes) => applySteps(steps.map((step, i) => (i === index ? { ...step, ...changes } : step)));
+  const leaveSteps = () => { applySteps([]); setSteps(null); };
+
   const handleFoodChange = (food) => {
     setWithFood(food);
     if (Object.values(schedule).some((count) => count > 0)) {
@@ -97,14 +105,44 @@ export default function DosageScheduler({ medication, onChange }) {
       return;
     }
     // Posologie saisie en texte : on remplace seulement la mention des repas
-    const base = posology.replace(/,?\s*(avant|pendant|après) repas$/, '');
-    const text = [base, FOOD_LABELS[food]].filter(Boolean).join(', ');
+    const text = addFood(posology, food);
     setPosology(text);
     emit({ posology: text });
   };
 
   return (
     <div className="space-y-3">
+      {steps ? (
+        <fieldset className="space-y-2">
+          <legend className="mb-2 text-sm font-medium">Dose par paliers, dans l&apos;ordre</legend>
+          {steps.map((step, index) => (
+            <div key={index} className="grid grid-cols-[1.5rem_minmax(0,1fr)_2.75rem] items-center gap-2 sm:grid-cols-[1.5rem_minmax(0,1fr)_5rem_8rem_2.75rem]">
+              <span aria-hidden="true" className="tabular text-center text-sm font-semibold text-muted-foreground">{index + 1}</span>
+              <Input aria-label={`Dose du palier ${index + 1}`} placeholder={index ? 'Ex : 8 mg le matin' : 'Ex : 16 mg le matin'} value={step.dose} aria-invalid={!step.dose.trim()} onChange={(e) => changeStep(index, { dose: e.target.value })} />
+              <Input
+                aria-label={`Durée du palier ${index + 1}`} type="number" min="1" placeholder="5" className="max-sm:col-start-2" value={step.count} aria-invalid={!(Number(step.count) > 0)}
+                onChange={(e) => changeStep(index, { count: e.target.value.replace(/\D/g, '').replace(/^0+/, '') })}
+              />
+              <Select value={step.unit} onValueChange={(unit) => changeStep(index, { unit })}>
+                <SelectTrigger aria-label={`Unité du palier ${index + 1}`} className="max-sm:col-start-2"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="jours">jours</SelectItem>
+                  <SelectItem value="semaines">semaines</SelectItem>
+                  <SelectItem value="mois">mois</SelectItem>
+                </SelectContent>
+              </Select>
+              {steps.length > 2
+                ? <Button type="button" variant="ghost" size="icon" aria-label={`Retirer le palier ${index + 1}`} className="max-sm:col-start-3 max-sm:row-start-1" onClick={() => applySteps(steps.filter((_, i) => i !== index))}><X /></Button>
+                : <span />}
+            </div>
+          ))}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => applySteps([...steps, emptyStep()])}><Plus /> Ajouter un palier</Button>
+            <Button type="button" variant="ghost" size="sm" onClick={leaveSteps}>Revenir à une dose fixe</Button>
+          </div>
+          {posology && <p className="rounded-lg bg-green-50 px-3 py-2 text-sm"><span className="text-muted-foreground">Imprimé sur l&apos;ordonnance</span><span translate="no" className="block break-words">{posology}</span></p>}
+        </fieldset>
+      ) : (
       <div className="grid gap-x-4 gap-y-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="space-y-2">
           <Label htmlFor={`${fieldId}-posology`}>Posologie imprimée sur l&apos;ordonnance *</Label>
@@ -125,6 +163,7 @@ export default function DosageScheduler({ medication, onChange }) {
                 {preset.label}
               </Button>
             ))}
+            <Button type="button" variant="outline" size="sm" onClick={() => applySteps([emptyStep(), emptyStep()])}>Dose par paliers</Button>
           </div>
         </div>
 
@@ -157,13 +196,15 @@ export default function DosageScheduler({ medication, onChange }) {
         </div>
       </div>
 
+      )}
+
       <Button type="button" variant="ghost" size="sm" className="-ml-2 text-muted-foreground" aria-expanded={isOpen} onClick={() => setIsOpen(!isOpen)}>
         <ChevronDown className={isOpen ? 'rotate-180' : undefined} /> Préciser : autre rythme, repas, consigne, boîtes
       </Button>
 
       {isOpen && (
         <div className="space-y-3">
-          <div className="grid grid-cols-4 gap-2 sm:max-w-md">
+          <div className={cn('grid grid-cols-4 gap-2 sm:max-w-md', steps && 'hidden')}>
             {MOMENTS.map((moment) => (
               <div key={moment.id} className="space-y-1">
                 <Label htmlFor={`${fieldId}-${moment.id}`} className="text-sm">{moment.label}</Label>
@@ -179,8 +220,8 @@ export default function DosageScheduler({ medication, onChange }) {
               </div>
             ))}
           </div>
-          <div className="grid gap-3 sm:grid-cols-[10rem_minmax(0,1fr)_7rem]">
-            <div className="space-y-1">
+          <div className={cn('grid gap-3', steps ? 'sm:grid-cols-[minmax(0,1fr)_7rem]' : 'sm:grid-cols-[10rem_minmax(0,1fr)_7rem]')}>
+            <div className={cn('space-y-1', steps && 'hidden')}>
               <Label className="text-sm">Repas</Label>
               <Select value={withFood} onValueChange={handleFoodChange}>
                 <SelectTrigger aria-label="Prise par rapport aux repas"><SelectValue /></SelectTrigger>

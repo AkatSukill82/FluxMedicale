@@ -3,28 +3,15 @@ import { useMutation, useQueries, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
 import { plainError } from '@/lib/plainError';
+import { readAll } from '@/lib/readAll';
 import { usePractice } from '../cabinet/usePractice';
 import { FIELDS, indexData, SOURCES } from './criteria';
-
-const PAGE = 1000;
-
-/** Lit toutes les fiches, page par page : un compte incomplet serait un compte faux. */
-async function readAll(entity) {
-  const byId = new Map();
-  for (let skip = 0; ; skip += PAGE) {
-    const page = await base44.entities[SOURCES[entity] || entity].list('created_date', PAGE, skip, FIELDS[entity]);
-    const before = byId.size;
-    page.forEach((record) => byId.set(record.id, record));
-    if (page.length < PAGE) return [...byId.values()];
-    if (byId.size === before) throw new Error('Lecture incomplète');
-  }
-}
 
 /** Les fiches utiles à ces analyses, et seulement elles. Gardées deux minutes, ou jusqu'au prochain enregistrement. */
 export function useAnalysisData(entities) {
   const names = [...new Set(entities)].sort();
   const results = useQueries({
-    queries: names.map((entity) => ({ queryKey: ['analysis', entity], queryFn: () => readAll(entity), staleTime: 2 * 60_000 })),
+    queries: names.map((entity) => ({ queryKey: ['analysis', entity], queryFn: () => readAll(SOURCES[entity] || entity, FIELDS[entity]), staleTime: 2 * 60_000 })),
   });
   const isReady = results.every((r) => r.data);
   const version = results.map((r) => r.dataUpdatedAt).join();

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { test } from 'node:test';
+import { CODE } from '../support/booking.js';
 import { call, DOCTOR, SECRETARY, setUp, stopClock } from '../support/server.js';
 
 const FUNCTIONS = fs.readdirSync(new URL('../../base44/functions/', import.meta.url));
@@ -33,7 +34,7 @@ test('les services facultatifs sont éteints tant que le cabinet ne les allume p
   const services = [
     ['googleCalendarSync', { action: 'status' }, 409],
     ['thinDataCollector', { action: 'collect_daily_data' }, 409],
-    ['publicBooking', { action: 'get_available_slots', data: { date: '2030-01-01', medecin_email: DOCTOR.email } }, 503],
+    ['publicBooking', { action: 'get_available_slots', data: { date: '2030-01-01', code: CODE } }, 503],
   ];
   for (const [name, body, expected] of services) {
     for (const CabinetConfig of [[], [{ id: 'cfg' }]]) {

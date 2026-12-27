@@ -1,7 +1,7 @@
 import { brusselsDate } from './brussels.ts';
 import { isDoctor } from './auth.ts';
 import { notifyPerson } from './notify.ts';
-import { isMember, keeperOf, OFFICE_ENTITIES, PATIENT_ENTITIES } from './practice.ts';
+import { isMember, keeperOf, NOT_MERGED, OFFICE_ENTITIES, PATIENT_ENTITIES } from './practice.ts';
 import { batches, findAll } from './records.ts';
 
 /**
@@ -95,20 +95,20 @@ export const holdsPatient = (user: Row, patient: Row): boolean => isDoctor(user)
 
 const FIELDS = ['patient_id', 'created_date', 'import_ref'];
 
-/** Dernier contact d'un seul patient, relu en entier juste avant d'effacer. */
-export async function lastContactOf(db: Row, patient: Row): Promise<string> {
+/** Dernier contact d'un seul patient, relu en entier juste avant d'effacer. `ids` : son dossier et ses doubles archivés. */
+export async function lastContactOf(db: Row, patient: Row, ids: string[] = [patient.id]): Promise<string> {
   const records: Found[] = [];
   for (const names of batches(CONTACTS, 8)) {
-    const found = await Promise.all(names.map((entity) => findAll(db[entity], { [linksOf(entity)[0]]: patient.id })));
+    const found = await Promise.all(names.map((entity) => findAll(db[entity], { [linksOf(entity)[0]]: { $in: ids } })));
     names.forEach((entity, i) => found[i].forEach((record) => records.push({ entity, record })));
   }
   return lastContact(patient, records);
 }
 
 /** Une fiche de soin ajoutée depuis cet instant : le patient est revenu. */
-export async function hasNewContact(db: Row, patientId: string, since: string): Promise<boolean> {
+export async function hasNewContact(db: Row, ids: string[], since: string): Promise<boolean> {
   for (const names of batches(CONTACTS, 8)) {
-    const found = await Promise.all(names.map((entity) => db[entity].filter({ [linksOf(entity)[0]]: patientId, created_date: { $gt: since } }, 'created_date', 1)));
+    const found = await Promise.all(names.map((entity) => db[entity].filter({ [linksOf(entity)[0]]: { $in: ids }, created_date: { $gt: since } }, 'created_date', 1)));
     if (found.some((rows) => rows.length)) return true;
   }
   return false;
@@ -117,8 +117,8 @@ export async function hasNewContact(db: Row, patientId: string, since: string): 
 /** Où l'app garde l'adresse d'un fichier. */
 const FILE_FIELDS: [string, string][] = [['PatientDocument', 'file_uri'], ['SecureDocument', 'file_uri'], ['Document', 'file_uri'], ['Document', 'file_ref_pdf'], ['LabResult', 'pdf_url']];
 /** Adresses que le dossier d'un autre patient utilise encore : elles ne sont pas à effacer. */
-export async function usedElsewhere(db: Row, files: string[], patientId: string): Promise<Set<string>> {
-  const found = await Promise.all(FILE_FIELDS.map(async ([entity, field]) => (await db[entity].filter({ [field]: { $in: files }, patient_id: { $ne: patientId } }, 'created_date', 500)).map((row: Row) => row[field])));
+export async function usedElsewhere(db: Row, files: string[], patientIds: string[]): Promise<Set<string>> {
+  const found = await Promise.all(FILE_FIELDS.map(async ([entity, field]) => (await db[entity].filter({ [field]: { $in: files }, patient_id: { $nin: patientIds } }, 'created_date', 500)).map((row: Row) => row[field])));
   return new Set(found.flat());
 }
 
@@ -132,7 +132,7 @@ export async function findOldRecords(db: Row, query: Row, { skip = 0, deadline =
   const today = brusselsDate();
   const oldest = yearsBefore(today, MIN_YEARS);
   const found: { patient: Row; contact: string }[] = [];
-  const maybeOld = { $and: [query, { $or: [{ import_ref: { $nin: [null, ''] } }, { created_date: { $lt: `${oldest}T23:59:59.999Z` } }] }] };
+  const maybeOld = { $and: [query, NOT_MERGED, { $or: [{ import_ref: { $nin: [null, ''] } }, { created_date: { $lt: `${oldest}T23:59:59.999Z` } }] }] };
   for (;;) {
     const page: Row[] = await db.Patient.filter(maybeOld, 'created_date', PAGE, skip, [
       'id', 'name', 'birthDate', 'created_date', 'created_by', 'created_by_id', 'import_ref', 'last_contact_at', 'cabinet_id', 'partage_medecin_id',

@@ -1,0 +1,83 @@
+{
+  "name": "BookingPage",
+  "type": "object",
+  "properties": {
+    "medecin_id": {
+      "type": "string",
+      "description": "Médecin chez qui les patients prennent rendez-vous en ligne"
+    },
+    "cabinet_id": {
+      "type": "string",
+      "description": "Cabinet du médecin quand il a ouvert sa page, ou son identifiant s'il travaille seul. S'il change de cabinet, la page se ferme."
+    },
+    "code": {
+      "type": "string",
+      "description": "Code public de l'adresse de la page, tiré au hasard. Il ne dit ni le nom ni l'e-mail du médecin."
+    },
+    "actif": {
+      "type": "boolean",
+      "default": false,
+      "description": "Page ouverte aux patients. Coupée, elle garde son code : une affiche imprimée sert encore après."
+    },
+    "horaires": {
+      "type": "array",
+      "description": "Plages ouvertes à la réservation, chaque semaine",
+      "items": {
+        "type": "object",
+        "properties": {
+          "jour": {
+            "type": "integer",
+            "description": "1 pour lundi, 7 pour dimanche"
+          },
+          "debut": {
+            "type": "string",
+            "description": "HH:MM"
+          },
+          "fin": {
+            "type": "string",
+            "description": "HH:MM"
+          }
+        }
+      }
+    },
+    "duree": {
+      "type": "number",
+      "description": "Durée d'un rendez-vous, en minutes"
+    },
+    "delai_minutes": {
+      "type": "number",
+      "description": "Temps minimum entre la réservation et le rendez-vous"
+    },
+    "accueil": {
+      "type": "string",
+      "description": "Phrase montrée au patient en haut de la page. Vide : aucune."
+    }
+  },
+  "required": [
+    "medecin_id",
+    "cabinet_id",
+    "code"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "systeme"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "systeme"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "systeme"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "systeme"
+      }
+    }
+  }
+}

@@ -1,13 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
-import Logo from '@/components/Logo';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { LANGUAGES, QUESTIONNAIRES } from '@/data/questionnaires';
+import { QUESTIONNAIRES } from '@/data/questionnaires';
 import { LANG } from '@/i18n/language';
 import { storedToken } from '@/lib/app-params';
 import { cn } from '@/lib/utils';
-import Questions, { Problem } from './Questions';
+import PatientPage, { Problem } from './PatientPage';
+import Questions from './Questions';
 import { callServer, newReference } from './send';
 import { TEXTS } from './texts';
 import { useIdle } from './useIdle';
@@ -178,23 +178,11 @@ export default function Questionnaire() {
   };
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-2xl flex-col px-5 pb-6 pt-4 [padding-bottom:max(1.5rem,env(safe-area-inset-bottom))] [padding-top:max(1rem,env(safe-area-inset-top))] sm:px-8">
-      <header className="mb-7 flex items-center justify-between gap-3 sm:mb-10">
-        <Logo className="h-11 w-11 shrink-0" />
-        <div role="group" aria-label={texts.language} className="flex rounded-full bg-secondary p-1">
-          {LANGUAGES.map(({ id, name }) => (
-            <button
-              key={id} type="button" lang={id} aria-pressed={language === id} onClick={() => setLanguage(id)}
-              className={cn('min-h-11 rounded-full px-3 font-medium text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-5 sm:text-lg', language === id && 'bg-card text-foreground shadow-md')}
-            >{name}</button>
-          ))}
-        </div>
-      </header>
+    <PatientPage language={language} onLanguage={setLanguage} texts={texts}>
       <main key={visit.number} className="flex-1">{screen()}</main>
-      <p className="mt-10 text-muted-foreground">{texts.demo}</p>
       {visit.step === 'questions' && !isSignedIn && isAlmostIdle && (
         <p role="alert" className="fixed inset-x-4 bottom-4 mx-auto max-w-xl rounded-2xl bg-primary px-6 py-5 text-center text-xl font-medium text-primary-foreground shadow-xl">{texts.still}</p>
       )}
-    </div>
+    </PatientPage>
   );
 }

@@ -4,12 +4,10 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { QUESTIONNAIRES } from '@/data/questionnaires';
 import { cn } from '@/lib/utils';
+import { Problem } from './PatientPage';
 import { callServer } from './send';
 
 const SHORT = 200;
-
-export const Problem = ({ children }) => (children
-  ? <p role="alert" className="rounded-2xl bg-red-50 px-5 py-4 text-lg font-medium text-red-800">{children}</p> : null);
 
 /** Une question par bloc, en gros caractères. Un choix se retire en le touchant à nouveau. */
 function Question({ question, language, texts, value, onChange, isMissing }) {

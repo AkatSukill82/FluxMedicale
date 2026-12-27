@@ -108,7 +108,7 @@ export function sharePracticeRecords(client) {
     const known = patients.get(id);
     if (known && Date.now() - known.at < PATIENT_TTL) return known.patient;
     // Illisible par cet utilisateur : la fiche reste à lui seul.
-    const patient = entities.Patient.filter({ id }, undefined, 1, 0, ['id', 'cabinet_id', 'created_by_id', 'partage_medecin_id'])
+    const patient = entities.Patient.filter({ id }, undefined, 1, 0, ['id', 'cabinet_id', 'created_by_id', 'partage_medecin_id', 'fusionne_dans'])
       .then(([found = { cabinet_id: '' }]) => found);
     patients.set(id, { patient, at: Date.now() });
     // Une lecture ratée ne doit pas rester en mémoire.
@@ -152,9 +152,11 @@ export function sharePracticeRecords(client) {
     if (AGENDA.has(name) && !isMember(user)) return { ...record, cabinet_id: '', ...(name === 'RendezVous' && !record.medecin_assigne && { medecin_assigne: user.email }) };
     if (name === 'Patient') return { ...record, ...(await patientStamp(user, record)) };
     const author = IN_DOCTORS_NAME.has(name) ? { medecin_id: user?.id } : {};
+    const found = FOLLOWS_PATIENT.has(name) && record?.patient_id ? await patientOf(record.patient_id) : null;
+    // Réuni avec un autre dossier pendant que cet écran restait ouvert : la fiche va dans le dossier gardé.
+    if (found?.fusionne_dans) return stamp(name, { ...record, patient_id: found.fusionne_dans });
     // Un médecin seul n'a pas de partage à vérifier.
-    const needsPatient = isMember(user) && FOLLOWS_PATIENT.has(name) && record?.patient_id;
-    const patient = needsPatient ? await patientOf(record.patient_id) : null;
+    const patient = isMember(user) ? found : null;
     if (patient && record.related_patient_id) return { ...record, cabinet_id: familyHome(patient, await patientOf(record.related_patient_id)) };
     return { ...record, ...author, ...practiceStamp(user, patient) };
   };

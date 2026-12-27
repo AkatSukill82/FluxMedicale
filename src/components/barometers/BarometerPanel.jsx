@@ -3,6 +3,7 @@ import { format, parseISO } from 'date-fns';
 import { Activity, ChevronDown, ChevronRight, Download, Droplets, FolderCheck, Loader2, Pill } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
+import { COLON } from '@/i18n/language';
 import { recordAudit } from '@/lib/auditLog';
 import { cn } from '@/lib/utils';
 import { createPageUrl } from '@/utils';
@@ -117,7 +118,7 @@ function Infection({ entry }) {
     <li className="flex flex-col gap-4 rounded-3xl border bg-card p-5">
       <div>
         <h3 className="text-lg font-semibold">{infection.name}</h3>
-        <p className="tabular text-sm text-muted-foreground">{infection.aim.text}, {count} {count > 1 ? 'patients' : 'patient'}{count > 0 && count < ENOUGH && ' : trop peu pour conclure'}</p>
+        <p className="tabular text-sm text-muted-foreground">{infection.aim.text}, {count} {count > 1 ? 'patients' : 'patient'}{count > 0 && count < ENOUGH && <>{COLON}<span>trop peu pour conclure</span></>}</p>
       </div>
       <Target label="Avec un antibiotique" count={treated} total={count} target={infection.target} />
       <Target label="Premier choix, parmi eux" count={first} total={treated} target={['min', FIRST_CHOICE_TARGET]} />

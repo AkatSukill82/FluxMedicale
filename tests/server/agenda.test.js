@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as brussels from '../../base44/shared/brussels.ts';
-import { call, refused, setUp, stopClock, stubNetwork } from '../support/server.js';
+import { bookingPage, CODE, newCancelCode } from '../support/booking.js';
+import { call, DOCTOR, refused, SECRETARY, setUp, stopClock, stubNetwork } from '../support/server.js';
 
 const DR = 'dr@test.be';
-const visitor = { medecin_assigne: DR, patient_nom: 'Du Pont', patient_prenom: 'É', patient_telephone: '+32470000000', patient_email: 'a@b.be', captcha_token: 't' };
-const book = (fields) => call('publicBooking', { action: 'book_appointment', data: { ...visitor, ...fields } });
-const freeTimes = async (date) => (await call('publicBooking', { action: 'get_available_slots', data: { date, medecin_email: DR } })).data.slots.map((s) => s.time);
+const visitor = { code: CODE, patient_nom: 'Du Pont', patient_prenom: 'É', patient_telephone: '+32470000000', patient_email: 'a@b.be', captcha_token: 't' };
+const book = (fields) => call('publicBooking', { action: 'book_appointment', data: { ...visitor, annulation: newCancelCode(), ...fields } });
+/** Page de ce médecin, ouverte tous les jours : voir booking.test.js pour ses réglages. */
+const BookingPage = [bookingPage(DOCTOR)];
+const freeTimes = async (date) => (await call('publicBooking', { action: 'get_available_slots', data: { date, code: CODE } })).data.slots.map((s) => s.time);
 /** Turnstile accepte, Google répond. */
 const openNetwork = (t) => stubNetwork(t, ({ url }) => (url.includes('turnstile') ? { success: true } : { id: 'g' }));
 
@@ -21,7 +24,7 @@ test('heure belge, été, hiver et jour du changement', () => {
 
 test('réservation en ligne : ni dans le passé, ni deux fois, ni identité chez Google', async (t) => {
   stopClock(t, '2026-07-01T07:10:00Z');
-  setUp();
+  setUp({ BookingPage });
   const calls = openNetwork(t);
   assert.equal((await freeTimes('2026-07-01'))[0], '09:30', 'il est 9 h 10 à Bruxelles');
   assert.equal((await book({ date: '2026-07-01', heure_debut: '09:00' })).status, 400);
@@ -33,16 +36,17 @@ test('réservation en ligne : ni dans le passé, ni deux fois, ni identité chez
   assert.deepEqual(body.start, { dateTime: '2026-07-02T09:00:00', timeZone: 'Europe/Brussels' });
 });
 
-test('réservation en ligne : seulement chez un médecin du cabinet, dans son cabinet', async (t) => {
+test('réservation en ligne : seulement chez un médecin qui a ouvert sa page, dans son cabinet', async (t) => {
   stopClock(t, '2026-10-20T07:10:00Z');
   openNetwork(t);
-  for (const [email, expected] of [['inconnu@test.be', 409], ['sec@test.be', 409], [DR, 200]]) {
-    const { tables } = setUp();
-    assert.equal((await book({ medecin_assigne: email, date: '2026-10-26', heure_debut: '14:00' })).status, expected, email);
-    assert.equal(tables.RendezVous.length, expected === 200 ? 1 : 0, email);
+  for (const [name, pages, expected] of [['inconnu', [], 404], ['secrétaire', [bookingPage(SECRETARY)], 404], ['médecin', BookingPage, 200]]) {
+    const { tables } = setUp({ BookingPage: pages });
+    // Une adresse e-mail ne désigne plus personne : seul le code de la page compte.
+    assert.equal((await book({ medecin_assigne: DR, date: '2026-10-26', heure_debut: '14:00' })).status, expected, name);
+    assert.equal(tables.RendezVous.length, expected === 200 ? 1 : 0, name);
   }
   const member = { id: 'u1', email: DR, role: 'admin', cabinet_id: 'oak', cabinet_membre: 'oui' };
-  const { tables } = setUp({ User: [member] });
+  const { tables } = setUp({ User: [member], BookingPage: [bookingPage(member)] });
   await book({ date: '2026-10-26', heure_debut: '14:00' });
   assert.equal(tables.RendezVous[0].cabinet_id, 'oak', 'visible par le secrétariat du cabinet');
 });
@@ -51,7 +55,7 @@ test('réservation en ligne : congés et pauses respectés', async (t) => {
   stopClock(t, '2026-10-20T07:10:00Z');
   openNetwork(t);
   const blocked = (id, start, end, email = DR) => ({ id, medecin_email: email, type: 'Bloque', statut: 'Indisponible', start_time: `${start}.000Z`, end_time: `${end}.000Z` });
-  setUp({ CalendarSlot: [
+  setUp({ BookingPage, CalendarSlot: [
     blocked('pause', '2026-10-26T11:00:00', '2026-10-26T12:00:00'),
     blocked('collègue', '2026-10-26T07:00:00', '2026-10-26T17:00:00', 'autre@test.be'),
     blocked('congé', '2026-10-27T23:00:00', '2026-10-30T22:59:00'),
@@ -152,7 +156,8 @@ test('Google Agenda : la réservation en ligne chez un médecin d’un autre cab
   stopClock(t, '2026-10-20T07:10:00Z');
   const calls = openNetwork(t);
   for (const [home, isSent] of [['oak', true], ['elm', false]]) {
-    const { tables } = setUp({ User: [person('boss', 'admin', 'elm'), { ...person('tom', 'editor', 'oak'), email: DR }], ...config({ google_calendar_cabinet_id: home }) });
+    const tom = { ...person('tom', 'editor', 'oak'), email: DR };
+    const { tables } = setUp({ User: [person('boss', 'admin', 'elm'), tom], BookingPage: [bookingPage(tom)], ...config({ google_calendar_cabinet_id: home }) });
     calls.length = 0;
     assert.equal((await book({ date: '2026-10-26', heure_debut: '14:00' })).status, 200);
     assert.equal(calls.some(({ url }) => url.includes('googleapis')), isSent);

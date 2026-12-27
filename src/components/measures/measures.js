@@ -33,7 +33,7 @@ export const BASE_MEASURES = [
 /**
  * Groupes prêts à l'emploi : des valeurs à encoder ou à choisir, sans aucun calcul. Une formule médicale
  * livrée par FluxMed pourrait en faire un dispositif médical (règlement UE 2017/745, règle 11) :
- * c'est le médecin qui écrit les siennes.
+ * c'est le médecin qui écrit les siennes. Katz (scales.js) sert à demander un forfait, pas à soigner.
  */
 export const READY_GROUPS = [
   ['Sport', [['Pli biceps', 'mm'], ['Pli triceps', 'mm'], ['Pli sous-scapulaire', 'mm'], ['Pli supra-iliaque', 'mm'], ['Masse grasse', '%'], ['Fréquence maximale mesurée', '/min'], ['VO2max', 'ml/min/kg']]],

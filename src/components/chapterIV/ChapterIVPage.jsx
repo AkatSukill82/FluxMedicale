@@ -52,6 +52,7 @@ export default function ChapitreIV() {
   const [searchTerm, setSearchTerm] = useState('');
   const [showNewRequest, setShowNewRequest] = useState(false);
   const [selectedRequest, setSelectedRequest] = useState(null);
+  const [renewed, setRenewed] = useState(null);
 
   const { data: requests = [], isLoading, isError, refetch } = useQuery(chapterIVQuery);
 
@@ -61,6 +62,7 @@ export default function ChapitreIV() {
     queryFn: () => base44.entities.Patient.list('-created_date', 1000)
   });
 
+  const patientOf = (request) => patients.find((p) => p.id === request.patient_id);
   const getPatientName = (patientId) => {
     const patient = patients.find(p => p.id === patientId);
     return patient ? getPatientFullName(patient) : 'Patient inconnu';
@@ -221,22 +223,26 @@ export default function ChapitreIV() {
       </Alert>
 
       {/* Modal nouvelle demande */}
-      {showNewRequest && (
+      {(showNewRequest || renewed) && (
         <ChapterIVRequestForm
-          isOpen={showNewRequest}
-          onClose={() => setShowNewRequest(false)}
+          isOpen
+          onClose={() => { setShowNewRequest(false); setRenewed(null); }}
+          patient={renewed && patientOf(renewed)}
           patients={patients}
+          medication={renewed && { product_name: renewed.medication_name, cnk: renewed.medication_cnk }}
+          renewalOf={renewed}
         />
       )}
 
-      {/* Modal détail demande */}
       {selectedRequest && (
         <ChapterIVRequestDetail
-          isOpen={!!selectedRequest}
+          isOpen
           onClose={() => setSelectedRequest(null)}
           request={selectedRequest}
           patientName={getPatientName(selectedRequest.patient_id)}
-          onRefresh={refetch}
+          birthDate={patientOf(selectedRequest)?.birthDate}
+          onRenew={canPrescribe && patientOf(selectedRequest) && !requests.some((r) => r.renewal_of === selectedRequest.id && !['REJECTED', 'CANCELLED'].includes(r.status))
+            ? () => { setRenewed(selectedRequest); setSelectedRequest(null); } : undefined}
         />
       )}
     </div>

@@ -68,8 +68,7 @@ export const INTEGRATIONS = {
   chapterIV: {
     label: 'MyCareNet — Chapitre IV',
     status: STATUS.SIMULATED,
-    impact: "La demande d'autorisation n'atteint pas le médecin-conseil ; "
-      + 'la référence affichée est générée localement.',
+    impact: "La demande n'atteint pas le médecin-conseil : imprimez-la et remettez-la-lui.",
     remaining: 'MyCareNet AskAgreement / ConsultAgreement.',
   },
   consultRN: {

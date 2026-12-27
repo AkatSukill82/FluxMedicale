@@ -14,12 +14,14 @@ import {
   Plus
 } from 'lucide-react';
 import { useVaccinations } from './useVaccinations';
+import VaccineTimeline from './VaccineTimeline';
 
 /** @param {() => void} [onAdd]  ouvre la saisie d'un vaccin ; sans droit d'encoder, le bouton n'apparaît pas */
 export default function VaccinationsPanel({ patient, showVaccinetSync = false, onAdd }) {
-  const { data: vaccinations = [], isLoading, isPending, refetch } = useVaccinations(patient?.id);
-  // Une lecture en pause (sans connexion) n'est pas une liste vide.
-  const isUnread = isPending && !isLoading;
+  const { data, isLoading, refetch } = useVaccinations(patient?.id);
+  const vaccinations = data || [];
+  // Une lecture en pause (sans connexion) ou en échec n'est pas une liste vide.
+  const isUnread = !data && !isLoading;
 
   return (
     <div className="space-y-6">
@@ -33,12 +35,6 @@ export default function VaccinationsPanel({ patient, showVaccinetSync = false, o
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              onClick={() => window.open('https://vaccination-info.be/calendrier', '_blank', 'noopener,noreferrer')}
-            >
-              <ExternalLink /> Calendrier vaccinal
-            </Button>
             {onAdd && <Button onClick={onAdd}><Plus /> Encoder un vaccin</Button>}
           </div>
         </div>
@@ -81,6 +77,8 @@ export default function VaccinationsPanel({ patient, showVaccinetSync = false, o
           </CardContent>
         </Card>
       )}
+
+      {data && !showVaccinetSync && <VaccineTimeline key={patient.id} patient={patient} vaccinations={vaccinations} canEncode={!!onAdd} />}
 
       {/* Liste des vaccinations */}
       {isUnread && (

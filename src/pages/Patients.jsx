@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { ask } from '@/components/ask';
 import {
-  ArrowLeft, CalendarPlus, ChevronDown, ClipboardList, CreditCard, Ellipsis, FileText, FlaskConical, FolderOpen, IdCard, Pencil, Pill, Plus, Search, Stethoscope, Syringe, UserPlus, FileInput, FolderInput, FolderOutput } from 'lucide-react';
+  ArrowLeft, CalendarPlus, ChevronDown, ClipboardList, Combine, CreditCard, Ellipsis, FileText, FlaskConical, FolderOpen, IdCard, Pencil, Pill, Plus, Search, Stethoscope, Syringe, UserPlus, FileInput, FolderInput, FolderOutput } from 'lucide-react';
 import { differenceInYears } from 'date-fns';
 import { useI18n } from '../components/i18n/i18nContext';
 import { createPageUrl } from '@/utils';
@@ -43,6 +43,8 @@ import MedicalHistory from '../components/patients/MedicalHistory';
 import MedicalHistoryPanel from '../components/patients/MedicalHistoryPanel';
 import MedicationsTab from '../components/patients/tabs/MedicationsTab';
 import AllergyPill from '../components/patients/AllergyPill';
+import DuplicateNotice from '../components/patients/DuplicateNotice';
+import { ageText } from '../components/patients/family';
 import MeasuresPanel from '../components/measures/MeasuresPanel';
 import CareGoalsPanel from '../components/clinical/CareGoalsPanel';
 import PediatricGrowthCharts from '../components/clinical/PediatricGrowthCharts';
@@ -181,6 +183,7 @@ export default function Patients() {
   const [showQuestionnaire, setShowQuestionnaire] = useState(false);
   const [showReceive, setShowReceive] = useState(false);
   const [showExport, setShowExport] = useState(false);
+  const [showMerge, setShowMerge] = useState(false);
   const [addAllergy, setAddAllergy] = useState(false);
   const [editIdentity, setEditIdentity] = useState(false);
   const endEditRequest = useCallback(() => setEditIdentity(false), []);
@@ -213,6 +216,7 @@ export default function Patients() {
     setShowDocumentGenerator(false);
     setShowSumehrEditor(false);
     setShowQuestionnaire(false);
+    setShowMerge(false);
     setAddAllergy(false);
     setEditIdentity(false);
     forgetUnsaved();
@@ -234,6 +238,10 @@ export default function Patients() {
   const canSeeInvoices = permissions.hasPermission(PERMISSIONS.VIEW_INVOICES);
 
   const { data: patient, isLoading } = useOfflinePatient(patientId);
+
+  // Réuni avec un autre dossier : un ancien lien mène à celui qui est gardé.
+  const mergedInto = patient?.fusionne_dans;
+  useEffect(() => { if (mergedInto) navigate(createPageUrl(`Patients?patient=${mergedInto}`), { replace: true }); }, [mergedInto, navigate]);
 
   // Une trace par ouverture du dossier, quel que soit le nombre d'onglets consultés.
   const openedId = patient?.id;
@@ -313,6 +321,14 @@ export default function Patients() {
     } else if (!isVisitBusy) setConsultation({ patientId: patient.id, resume });
     setActiveTab('visite');
   };
+  /** Visite préparée : ouvre la consultation, ou complète celle qui est ouverte, avec ce qui est coché. */
+  const [prepared, setPrepared] = useState(null);
+  const prepareVisit = async (chosen) => { if (await openTab('visite')) setPrepared(chosen); };
+  useEffect(() => {
+    if (!prepared || !visit.current) return;
+    visit.current.prepare(prepared);
+    setPrepared(null);
+  }, [prepared, consultation]);
   /** Le traitement de fond va dans la consultation si elle est ouverte, sinon dans une nouvelle ordonnance. */
   const renew = async (medications) => {
     if (consultation && (isVisitBusy || activeTab === 'visite')) {
@@ -499,7 +515,6 @@ export default function Patients() {
                 <TableBody>
                   {visiblePatients.map((p) => {
                     const name = getName(p);
-                    const age = getAge(p);
                     const niss = getNISS(p);
                     return (
                       <TableRow key={p.id} onClick={() => openPatient(p)} className="cursor-pointer hover:bg-accent">
@@ -516,7 +531,7 @@ export default function Patients() {
                         </TableCell>
                         <TableCell className="whitespace-nowrap">
                           {p.birthDate ? p.birthDate.slice(0, 10).split('-').reverse().join('/') : 'Inconnue'}
-                          {age !== null && <span className="text-muted-foreground"> ({age} ans)</span>}
+                          {p.birthDate && <span className="text-muted-foreground"> ({ageText(p.birthDate)})</span>}
                         </TableCell>
                         <TableCell className="hidden sm:table-cell">{GENDER_LABELS[p.gender]}</TableCell>
                         <TableCell className="hidden whitespace-nowrap text-muted-foreground md:table-cell">{niss && nissValidator.format(niss, true)}</TableCell>
@@ -553,7 +568,7 @@ export default function Patients() {
     );
   }
 
-  if (isLoading) {
+  if (isLoading || mergedInto) {
     return (
       <div key="chargement" className="flex items-center justify-center h-64">
         <p className="text-muted-foreground">{t('patient.loading')}</p>
@@ -651,7 +666,7 @@ export default function Patients() {
 
   const niss = getNISS(patient);
   const identity = [
-    age !== null && `${age} ans`,
+    ageText(patient.birthDate),
     { male: 'homme', female: 'femme' }[patient.gender],
     patient.birthDate && `né${patient.gender === 'female' ? 'e' : patient.gender === 'male' ? '' : '(e)'} le ${patient.birthDate.slice(0, 10).split('-').reverse().join('/')}`,
   ].filter(Boolean).join(', ');
@@ -709,6 +724,7 @@ export default function Patients() {
                   {canPrepareVisit && <DropdownMenuItem onSelect={() => setShowQuestionnaire(true)}><ClipboardList /> Questionnaire avant la visite</DropdownMenuItem>}
                   {canEditMedical && <DropdownMenuItem onSelect={() => setShowReceive(true)}><FolderInput /> Ajouter un dossier reçu</DropdownMenuItem>}
                   {canExportRecord && <DropdownMenuItem onSelect={() => setShowExport(true)}><FolderOutput /> Exporter le dossier</DropdownMenuItem>}
+                  {canEditMedical && <DropdownMenuItem onSelect={() => setShowMerge(true)}><Combine /> Réunir avec un autre dossier</DropdownMenuItem>}
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
@@ -720,6 +736,8 @@ export default function Patients() {
             Traitement limité à la demande du patient : ce dossier sert aux soins uniquement. Aucun e-mail, aucune IA, aucune statistique.
           </p>
         )}
+
+        {canEditMedical && <DuplicateNotice key={patient.id} patient={patient} isChoosing={showMerge} onClose={() => setShowMerge(false)} />}
 
         {mainTabs.length + moreTabs.length > 1 && <nav aria-label="Dossier du patient" className="flex flex-wrap gap-1.5 max-sm:gap-1">
           {mainTabs.map(({ key, label, icon: Icon, className }) => (
@@ -750,6 +768,7 @@ export default function Patients() {
         <React.Fragment key={patient.id}>
           {canSeeMedical && (
             <PatientRecord
+              onPrepare={canConsult ? prepareVisit : undefined}
               patient={patient} mode={recordMode || 'read'} isHidden={!recordMode} safetyData={safetyData} allergyInfo={allergyInfo} currentUser={currentUser} canEdit={canEditMedical}
               onOpenTab={openTab} onUnsaved={noteUnsaved} onRenew={canPrescribe ? renew : undefined} onResume={canConsult ? resumeConsultation : undefined}
               onAskAi={features.ai_text_enabled ? () => openPanel('assistant') : undefined}

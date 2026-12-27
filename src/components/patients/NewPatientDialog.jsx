@@ -11,8 +11,9 @@ import { plainError } from '@/lib/plainError';
 import { createPageUrl } from '@/utils';
 import { nissValidator } from '../eid/nissValidator';
 import { createPatient } from '../secretariat/secretariat';
+import { findDuplicates } from './mergePatients';
 import { ChoiceField, TextField } from './PatientField';
-import { checkPatientForm, EMPTY_FORM, patientChanges } from './patientFields';
+import { addressText, checkPatientForm, EMPTY_FORM, formFromPatient, patientChanges } from './patientFields';
 
 const GENDERS = [['female', 'Femme'], ['male', 'Homme'], ['other', 'Autre']];
 
@@ -21,6 +22,8 @@ function NewPatientForm({ initial, onCreated, onClose }) {
   const navigate = useNavigate();
   const [form, setForm] = useState({ ...EMPTY_FORM, gender: '', ...initial });
   const [errors, setErrors] = useState({});
+  // Dossier qui porte déjà ce nom et cette naissance : montré une fois, sans empêcher d'en créer un autre.
+  const [twin, setTwin] = useState(null);
   // Un nouvel essai après une coupure ne crée pas un second dossier.
   const [ref] = useState(() => crypto.randomUUID());
 
@@ -40,10 +43,14 @@ function NewPatientForm({ initial, onCreated, onClose }) {
         if (existing) return { existing };
         if (truncated) throw new Error('La recherche d\'un dossier existant n\'est pas complète. Cherchez par le nom, ou créez le dossier sans numéro national.');
       }
+      // Cette vérification aide : si elle échoue, le dossier se crée quand même.
+      const [found] = twin ? [] : await findDuplicates(patientChanges({}, form)).catch(() => []);
+      if (found) return { twin: found.patient };
       const { patient, existing } = await createPatient({ ...patientChanges({}, form), statut: 'Actif' }, ref);
       return existing ? { existing: patient } : { patient };
     },
-    onSuccess: ({ patient, existing }) => {
+    onSuccess: ({ patient, existing, twin: found }) => {
+      if (found) { setTwin(found); return; }
       if (existing) {
         toast.error('Un dossier existe déjà avec ce numéro national', { action: { label: onCreated ? 'Le choisir' : 'L\'ouvrir', onClick: () => open(existing) } });
         return;
@@ -70,7 +77,7 @@ function NewPatientForm({ initial, onCreated, onClose }) {
 
   const field = (name) => ({
     id: `nouveau-${name}`, value: form[name], error: errors[name],
-    onChange: (value) => { setForm((f) => ({ ...f, [name]: value })); setErrors((e) => ({ ...e, [name]: undefined })); },
+    onChange: (value) => { setForm((f) => ({ ...f, [name]: value })); setErrors((e) => ({ ...e, [name]: undefined })); if (['family', 'given', 'birthDate', 'niss'].includes(name)) setTwin(null); },
   });
 
   return (
@@ -89,9 +96,18 @@ function NewPatientForm({ initial, onCreated, onClose }) {
         </div>
         <TextField label="Numéro national (facultatif)" inputMode="numeric" maxLength={15} {...field('niss')} />
       </div>
+      {twin && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-orange-100 px-4 py-3 text-orange-900">
+          <div className="min-w-0 flex-1 basis-60">
+            <p className="font-medium">Un dossier porte déjà ce nom et cette date de naissance.</p>
+            <p translate="no">{addressText(formFromPatient(twin))}</p>
+          </div>
+          <Button type="button" variant="outline" size="sm" onClick={() => open(twin)}>{onCreated ? 'Le choisir' : "L'ouvrir"}</Button>
+        </div>
+      )}
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onClose} disabled={create.isPending}>Annuler</Button>
-        <Button type="submit" disabled={create.isPending}>{create.isPending && <Loader2 className="animate-spin" />} Créer le dossier</Button>
+        <Button type="submit" disabled={create.isPending}>{create.isPending && <Loader2 className="animate-spin" />} {twin ? 'Créer quand même' : 'Créer le dossier'}</Button>
       </DialogFooter>
     </form>
   );

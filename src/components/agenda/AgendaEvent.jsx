@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Armchair, CalendarX, Check, ClipboardList, CreditCard, Ellipsis, FolderOpen, Link2, Move, Pencil, RotateCcw, Stethoscope, UserCheck } from 'lucide-react';
+import { Armchair, CalendarX, Check, ClipboardList, CreditCard, Ellipsis, FolderOpen, Globe, Link2, Move, Pencil, RotateCcw, Stethoscope, UserCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -43,6 +43,7 @@ export default function AgendaEvent({ rdv, nom, patients, court, detaille, canCo
   const attend = enAttente(rdv);
   // Il se change dans l'autre agenda : ici, ni nouvelle heure ni annulation.
   const estExterne = !!rdv.agenda_lien_id;
+  const estEnLigne = rdv.source === 'en_ligne';
   const puis = (action) => () => { setOuvert(false); action(rdv); };
 
   return (
@@ -51,7 +52,7 @@ export default function AgendaEvent({ rdv, nom, patients, court, detaille, canCo
         <button
           type="button" draggable={!estAnnule && !estExterne}
           onDragStart={(event) => { setOuvert(false); onDragStart(event, rdv); }} onDragEnd={onDragEnd}
-          aria-label={`${rdv.heure_debut}, ${nom}, ${tr(rdv.type_consultation)}, ${attend ? `arrivé à ${rdv.arrive_a}` : tr(statut)}${estExterne ? `, ${tr('autre agenda')}` : ''}`}
+          aria-label={`${rdv.heure_debut}, ${nom}, ${tr(rdv.type_consultation)}, ${attend ? `arrivé à ${rdv.arrive_a}` : tr(statut)}${estExterne ? `, ${tr('autre agenda')}` : ''}${estEnLigne ? `, ${tr('pris en ligne')}` : ''}`}
           className={cn(
             'flex h-full min-h-0 w-full items-start gap-1 overflow-hidden rounded-md px-2 text-left text-xs leading-[1.15rem] transition-shadow hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
             court ? 'items-center py-0' : 'py-1',
@@ -61,6 +62,7 @@ export default function AgendaEvent({ rdv, nom, patients, court, detaille, canCo
           {rdv.statut === 'Terminé' && <Check className={cn('h-3.5 w-3.5 shrink-0', !court && 'mt-0.5')} />}
           {attend && <Armchair className={cn('h-3.5 w-3.5 shrink-0', !court && 'mt-0.5')} />}
           {estExterne && <Link2 className={cn('h-3.5 w-3.5 shrink-0', !court && 'mt-0.5')} />}
+          {estEnLigne && <Globe className={cn('h-3.5 w-3.5 shrink-0', !court && 'mt-0.5')} />}
           <span className={cn('min-w-0', court ? 'truncate' : 'line-clamp-2 [overflow-wrap:anywhere]')}>
             {/* Colonnes étroites : la grille donne déjà l'heure, la place va au nom. */}
             <span className={cn('tabular', !detaille && 'max-lg:hidden')}>{rdv.heure_debut} </span>
@@ -93,6 +95,7 @@ export default function AgendaEvent({ rdv, nom, patients, court, detaille, canCo
               {origine ? <>Vient de « <span translate="no">{origine}</span> ».</> : <>Vient d&apos;un autre agenda.</>} Changez l&apos;heure là-bas.
             </p>
           )}
+          {estEnLigne && <p className="mt-1 text-muted-foreground">Pris en ligne par le patient.</p>}
           {!rdv.patient_id && !estExterne && (
             <p className="mt-1 text-muted-foreground">
               {rdv.patient_telephone && `Tél. ${rdv.patient_telephone}. `}Réservation sans dossier : choisissez le patient avec « Modifier ».

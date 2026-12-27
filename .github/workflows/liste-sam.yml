@@ -29,10 +29,10 @@ jobs:
       - name: Chercher une version plus récente
         run: node scripts/medicaments/generer.mjs
       - name: Essayer la liste
-        run: node --test tests/unit/sam.test.js
+        run: node --test tests/unit/sam.test.js tests/unit/chapterIV.test.js
       - name: Envoyer sur main
         run: |
-          git add src/data/sam/medicaments.json
+          git add src/data/sam
           if git diff --cached --quiet; then echo "Rien de nouveau."; exit 0; fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'

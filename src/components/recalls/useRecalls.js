@@ -3,10 +3,17 @@ import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { useOfflinePatients } from '../offline/useOfflineData';
 import { recordAudit } from '@/lib/auditLog';
+import { readAll } from '@/lib/readAll';
 import { usePractice } from '../cabinet/usePractice';
-import { dueScreenings, dueTasks, dueVaccines, groupByPatient, horizon, isMine, OPEN_TASKS } from './recalls';
+import { dueBaseVaccines, dueScreenings, dueTasks, dueVaccines, groupByPatient, horizon, isMine, OPEN_TASKS } from './recalls';
 
 const LIMIT = 5000;
+const VACCINE_FIELDS = ['id', 'patient_id', 'vaccine_name', 'vaccine_type', 'vaccination_date', 'next_dose_date', 'deleted_at'];
+const groupById = (records) => {
+  const groups = new Map();
+  records.forEach((r) => { if (groups.has(r.patient_id)) groups.get(r.patient_id).push(r); else groups.set(r.patient_id, [r]); });
+  return groups;
+};
 
 /** Patients à rappeler : les siens, ou ceux de tout le cabinet à la demande. */
 export function useRecalls({ enabled = true } = {}) {
@@ -30,12 +37,21 @@ export function useRecalls({ enabled = true } = {}) {
     },
   });
 
+  /** Tous les vaccins du cabinet : lus seulement quand on ouvre cette liste. */
+  const [wantsBase, setWantsBase] = useState(false);
+  const baseQuery = useQuery({ queryKey: ['recalls', 'base'], enabled: enabled && wantsBase, queryFn: () => readAll('Vaccination', VACCINE_FIELDS) });
+  const base = useMemo(() => {
+    if (!baseQuery.data || !patientsQuery.data) return [];
+    const records = groupById(baseQuery.data);
+    const patients = patientsQuery.data;
+    return groupByPatient(patients.flatMap((p) => dueBaseVaccines(p, records.get(p.id)).map((item) => ({ ...item, patientId: p.id }))), patients);
+  }, [baseQuery.data, patientsQuery.data]);
+
   const lists = useMemo(() => {
     if (!query.data || !patientsQuery.data) return { followUps: [], screenings: [] };
     const { tasks, vaccinations, screenings } = query.data;
     const patients = patientsQuery.data;
-    const records = Map.groupBy ? Map.groupBy(screenings, (s) => s.patient_id)
-      : screenings.reduce((map, s) => map.set(s.patient_id, [...(map.get(s.patient_id) || []), s]), new Map());
+    const records = groupById(screenings);
     return {
       followUps: groupByPatient([...dueTasks(tasks), ...dueVaccines(vaccinations)], patients),
       screenings: groupByPatient(patients.flatMap((p) => dueScreenings(p, records.get(p.id)).map((item) => ({ ...item, patientId: p.id }))), patients),
@@ -43,10 +59,10 @@ export function useRecalls({ enabled = true } = {}) {
   }, [query.data, patientsQuery.data]);
 
   const visible = useMemo(() => {
-    if (!hasColleagues || showsPractice) return lists;
+    if (!hasColleagues || showsPractice) return { ...lists, base };
     const mine = (groups) => groups.filter((group) => isMine(group, user, members));
-    return { followUps: mine(lists.followUps), screenings: mine(lists.screenings) };
-  }, [lists, hasColleagues, showsPractice, user, members]);
+    return { followUps: mine(lists.followUps), screenings: mine(lists.screenings), base: mine(base) };
+  }, [lists, base, hasColleagues, showsPractice, user, members]);
 
   /** Voir les patients des collègues laisse une trace. */
   const showPractice = (next) => {
@@ -58,6 +74,10 @@ export function useRecalls({ enabled = true } = {}) {
     ...visible,
     hasColleagues, showsPractice, showPractice,
     patients: patientsQuery.data || [],
+    readBase: () => setWantsBase(true),
+    isBaseRead: !!baseQuery.data,
+    isBaseError: !baseQuery.data && baseQuery.isError,
+    refetchBase: baseQuery.refetch,
     isLoading: query.isLoading || patientsQuery.isLoading,
     isError: query.isError || patientsQuery.isError,
     refetch: () => Promise.all([query.refetch(), patientsQuery.refetch()]),

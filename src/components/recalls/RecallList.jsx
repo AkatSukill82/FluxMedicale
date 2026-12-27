@@ -18,13 +18,14 @@ const PAGE = 50;
 const today = () => format(new Date(), 'yyyy-MM-dd');
 const frenchDate = (date) => date.split('-').reverse().join('/');
 
-/** Échéance en clair ; un dépistage jamais noté n'est pas un retard. */
+/** Échéance en clair. Un dépistage ou un vaccin de base, que l'app compare au calendrier, n'est jamais dit en retard. */
 function Due({ item }) {
-  if (!item.due) return <span className="text-sm text-muted-foreground">{item.kind === 'screening' ? 'Jamais noté' : 'Sans date'}</span>;
-  const isLate = item.due < today();
+  if (!item.due) return <span className="text-sm text-muted-foreground">{item.isSeasonal ? 'Cette saison' : ['screening', 'base'].includes(item.kind) ? 'Jamais noté' : 'Sans date'}</span>;
+  const isPast = item.due < today();
+  const isLate = isPast && item.kind !== 'base';
   return (
     <span className={cn('tabular text-sm', isLate ? 'font-medium text-red-700' : 'text-muted-foreground')}>
-      {isLate ? 'En retard, prévu le' : 'Pour le'} {frenchDate(item.due)}
+      {isLate ? 'En retard, prévu le' : isPast ? 'Prévu le' : 'Pour le'} {frenchDate(item.due)}
     </span>
   );
 }
@@ -54,6 +55,7 @@ function RecallItem({ item, patient, onScreening }) {
     <li className="flex items-center gap-3">
       <span className="min-w-0 flex-1">
         <span className="block break-words">{item.title}</span>
+        {item.age && <span className="text-sm text-muted-foreground">{item.age} · </span>}
         <Due item={item} />
       </span>
       {item.kind === 'task' && (
@@ -69,7 +71,7 @@ function RecallItem({ item, patient, onScreening }) {
           </DropdownMenu>
         </>
       )}
-      {item.kind === 'vaccine' && (
+      {['vaccine', 'base'].includes(item.kind) && (
         <Button asChild size="sm" variant="outline"><Link to={createPageUrl(`Patients?patient=${patient.id}&tab=vaccinations`)}>Vaccins</Link></Button>
       )}
       {item.kind === 'screening' && <Button size="sm" variant="outline" onClick={() => onScreening({ patient, program: item.program })} aria-label={`Noter : ${item.title}`}>Noter</Button>}
@@ -79,12 +81,12 @@ function RecallItem({ item, patient, onScreening }) {
 
 /** Tous les patients à rappeler, une ligne chacun avec ce qu'il y a à faire. */
 export default function RecallList({ recalls }) {
-  const { followUps, screenings, patients, hasColleagues, showsPractice, showPractice, isLoading, isError, refetch } = recalls;
+  const { followUps, screenings, base, readBase, isBaseRead, isBaseError, refetchBase, patients, hasColleagues, showsPractice, showPractice, isLoading, isError, refetch } = recalls;
   const [view, setView] = useState('followUps');
   const [limit, setLimit] = useState(PAGE);
   const [screening, setScreening] = useState(null);
   const [isAdding, setIsAdding] = useState(false);
-  const groups = view === 'followUps' ? followUps : screenings;
+  const groups = { followUps, screenings, base }[view];
 
   if (isLoading) return <p className="py-16 text-center text-muted-foreground">Chargement des rappels…</p>;
   if (isError) {
@@ -99,8 +101,8 @@ export default function RecallList({ recalls }) {
   return (
     <div className="space-y-4 duration-200 animate-in fade-in">
       <div className="flex flex-wrap items-center gap-2">
-        {[['followUps', 'Suivi et vaccins', followUps.length], ['screenings', 'Dépistages', screenings.length]].map(([key, label, count]) => (
-          <Button key={key} variant={view === key ? 'default' : 'secondary'} aria-pressed={view === key} onClick={() => { setView(key); setLimit(PAGE); }}>
+        {[['followUps', 'Suivi et vaccins', followUps.length], ['base', 'Vaccins de base', isBaseRead ? base.length : ''], ['screenings', 'Dépistages', screenings.length]].map(([key, label, count]) => (
+          <Button key={key} variant={view === key ? 'default' : 'secondary'} aria-pressed={view === key} onClick={() => { setView(key); setLimit(PAGE); if (key === 'base') readBase(); }}>
             {label} <span className="tabular opacity-70">{count}</span>
           </Button>
         ))}
@@ -116,11 +118,20 @@ export default function RecallList({ recalls }) {
       <p className="text-sm text-muted-foreground">
         {view === 'followUps'
           ? `En retard ou à faire dans le mois${hasColleagues ? (showsPractice ? ', pour tout le cabinet' : ', pour vos patients') : ''}.`
-          : 'Patients dans l\'âge des programmes belges : sein de 50 à 69 ans, côlon de 50 à 74 ans, col de l\'utérus de 25 à 64 ans. Pour un risque accru, suivez le calendrier du spécialiste.'}
+          : view === 'base'
+            ? "D'après l'âge et les vaccins encodés ici. Enfants : calendrier de leur communauté. Adultes : tétanos, diphtérie et coqueluche tous les 10 ans dès 25 ans, grippe dès 65 ans. Un vaccin fait ailleurs se trouve dans e-vax ou Vaccinnet+. Vous décidez."
+            : 'Patients dans l\'âge des programmes belges : sein de 50 à 69 ans, côlon de 50 à 74 ans, col de l\'utérus de 25 à 64 ans. Pour un risque accru, suivez le calendrier du spécialiste.'}
       </p>
 
-      {groups.length === 0 ? (
-        <p className="rounded-3xl bg-secondary px-5 py-10 text-center text-muted-foreground">{view === 'followUps' ? 'Personne à rappeler ce mois-ci.' : 'Aucun dépistage à proposer.'}</p>
+      {view === 'base' && !isBaseRead ? (
+        isBaseError ? (
+          <div role="alert" className="flex flex-col items-center gap-3 py-16 text-center">
+            <p>Les vaccinations n&apos;ont pas pu être chargées.</p>
+            <Button variant="outline" onClick={() => refetchBase()}>Réessayer</Button>
+          </div>
+        ) : <p className="py-16 text-center text-muted-foreground">Chargement des vaccins…</p>
+      ) : groups.length === 0 ? (
+        <p className="rounded-3xl bg-secondary px-5 py-10 text-center text-muted-foreground">{{ followUps: 'Personne à rappeler ce mois-ci.', base: 'Aucun vaccin de base à proposer.', screenings: 'Aucun dépistage à proposer.' }[view]}</p>
       ) : (
         <ul className="divide-y rounded-3xl border bg-card">
           {groups.slice(0, limit).map(({ patient, items }) => {

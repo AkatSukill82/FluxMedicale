@@ -1,8 +1,10 @@
 import { addMonths, addYears, differenceInYears, format, parseISO } from 'date-fns';
+import { joinPhrases } from '../../i18n/translate.js';
 import { usageRefusal } from '../../lib/patientChoices.js';
+import { vaccineTimeline } from '../vaccinations/schedule.js';
 
 /**
- * Qui rappeler, et pourquoi : tâches de suivi, vaccins à compléter, dépistages.
+ * Qui rappeler, et pourquoi : tâches de suivi, vaccins à compléter, vaccins de base, dépistages.
  * Fonctions pures ; les dates sont des textes « yyyy-MM-dd ».
  */
 
@@ -64,6 +66,27 @@ export function dueVaccines(vaccinations, today = new Date()) {
     .filter((v) => v.next_dose_date && v.next_dose_date <= horizon(today))
     .filter((v) => !valid.some((other) => other.patient_id === v.patient_id && other.vaccination_date > v.vaccination_date && sameVaccine(other, v)))
     .map((v) => ({ kind: 'vaccine', id: v.id, patientId: v.patient_id, title: `Vaccin : ${v.vaccine_name}`, due: v.next_dose_date }));
+}
+
+/** Les autres vaccins des adultes (COVID-19, pneumocoques, zona, VRS) se lisent dans le dossier. */
+const ADULT_RECALLS = ['DTPA', 'GRIPPE'];
+
+/**
+ * Vaccins de base à proposer, d'après l'âge : une ligne par âge officiel chez l'enfant, une par vaccin
+ * chez l'adulte. Ce qui est « à vérifier » reste dans le dossier. Une date de rappel notée passe par `dueVaccines`.
+ */
+export function dueBaseVaccines(patient, vaccinations = [], today = new Date()) {
+  const timeline = canSuggest(patient) && vaccineTimeline(patient, vaccinations, { today });
+  if (!timeline) return [];
+  const { isChild, steps } = timeline;
+  const due = steps.filter((s) => !s.hasOwnDate && !s.isExtra && (isChild || ADULT_RECALLS.includes(s.vaccine))
+    && (['manque', 'proposer'].includes(s.status) || (s.status === 'avenir' && s.from <= horizon(today))));
+  const item = (id, list, more) => ({ kind: 'base', id: `${patient.id}-${id}`, title: joinPhrases(list.map((s) => s.name), ', '), age: list[0].age, ...more });
+  if (!isChild) return due.map((s) => item(s.vaccine, [s], { due: s.doneAt ? s.from : '', last: s.doneAt || '', isSeasonal: s.vaccine === 'GRIPPE' }));
+  return [...new Set(due.map((s) => s.age))].map((age) => {
+    const list = due.filter((s) => s.age === age);
+    return item(age, list, { due: list.map((s) => s.until).sort()[0], last: '' });
+  });
 }
 
 /** Tâches ouvertes à faire dans le mois, ou sans date. */

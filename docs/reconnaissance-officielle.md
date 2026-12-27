@@ -52,6 +52,7 @@ L'analyse des patients et les mesures personnelles vont dans le sens des critèr
 - [eHealth, certificats](https://www.ehealth.fgov.be/ehealthplatform/fr/service-certificats-ehealth)
 - [Base44, conditions](https://base44.com/terms-of-service) et [confidentialité](https://docs.base44.com/documentation/account-and-billing/privacy-and-security)
 - [Commission européenne, logiciels et dispositifs médicaux (MDCG 2019-11)](https://health.ec.europa.eu/document/download/b45335c5-1679-4c71-a91c-fc7a4d37f12b_en?filename=mdcg_2019_11_en.pdf)
+- [Commission européenne, manuel des cas limites, version 5, avril 2026](https://health.ec.europa.eu/document/download/71a87df8-5ca1-4555-b453-b65bdf8de909_en?filename=md_borderline_manual_en.pdf) : un score médical calculé est un dispositif (1.1.9.2). FluxMed ne calcule donc pas GOLD. À faire trancher par un spécialiste : l'IMC, le calendrier vaccinal, les contrôles de la visite préparée
 - [Loi du 22 avril 2019, qualité de la pratique](https://www.ejustice.just.fgov.be/eli/loi/2019/04/22/2019041141/justel)
 - [INAMI, prime de pratique intégrée](https://www.inami.fgov.be/fr/professionnels/professionnels-de-la-sante/medecins/interventions-financieres/prime-de-pratique-integree/description-des-conditions-de-la-prime-de-pratique-integree-en-medecine-generale)
 - [INAMI, facturation électronique](https://www.inami.fgov.be/fr/professionnels/professionnels-de-la-sante/medecins/exercice-du-metier/facturation-electronique-obligatoire-pour-les-medecins)

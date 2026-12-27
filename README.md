@@ -50,6 +50,20 @@ La fonction `agendaLinks` lit un agenda externe par son lien .ics, à l'ouvertur
 
 Le secrétariat ne lit ni n'écrit aucune facture directement : la fonction `secretariat` le fait au nom d'un médecin qui l'autorise, et vérifie chaque prix. Elle crée et corrige aussi la partie administrative des dossiers partagés. Voir `docs/certificat-secretariat.md`.
 
+## Rendez-vous en ligne
+
+La page publique `/rendez-vous/<code>` (`src/rendezvous`) appelle la fonction `publicBooking`, ouverte sans connexion. Le médecin l'ouvre et la règle dans Agenda, menu des réglages, « Rendez-vous en ligne » : la fonction `bookingSettings` écrit `BookingPage`, et `base44/shared/booking.ts` calcule les heures libres pour l'écran comme pour la réservation. Tant qu'un des points suivants manque, la page dit au patient d'appeler. À faire une seule fois :
+
+1. Dans Cloudflare, Turnstile : créer un widget pour le nom de domaine de l'app. Il donne une clé publique et une clé secrète.
+2. Dans Base44, Dashboard puis Secrets, ajouter :
+   - `TURNSTILE_SITE_KEY` : la clé publique ;
+   - `TURNSTILE_SECRET_KEY` : la clé secrète ;
+   - `BOOKING_IP_SALT` : un texte au hasard, créé par `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` ;
+   - `PUBLIC_BOOKING_ALLOWED_ORIGINS` : l'adresse de l'app, sans barre à la fin, par exemple `https://app.exemple.be`. Plusieurs adresses se séparent par une virgule.
+3. Publier l'app, puis allumer « Rendez-vous en ligne » dans Utilisateurs, onglet « Services externes ».
+
+Le script de Cloudflare ne tourne que dans `public/captcha.html`, un cadre qui a sa propre règle de sécurité : celle des dossiers n'accepte toujours aucun script venu d'ailleurs. Ce cadre a la même adresse que l'app : il limite où ce script tourne, sans l'isoler tout à fait. Aucun e-mail ne part au patient, qui n'a pas de fiche ni d'accord noté : la page propose un fichier de calendrier et un lien d'annulation.
+
 ## Double authentification
 
 Elle ne marche pas tant que sa clé manque dans Base44. À faire une seule fois :
@@ -95,6 +109,8 @@ La page « État des services » lit l'état publié par eHealth sur status.ehea
 - `scripts/medicaments/` : liste officielle des médicaments (SAM). GitHub la met à jour sur `main` chaque jour à 5h et à 10h (`.github/workflows/liste-sam.yml`) ; la fonction `samList` la donne à l'app sans publication
 - `scripts/interactions/` : interactions entre médicaments (thésaurus de l'ANSM)
 - `scripts/insurer-errors/` : codes de refus des mutuelles (liste de l'INAMI)
+- `src/components/vaccinations/schedule.js` : calendriers de vaccination, à relire chaque septembre et avant mars 2027 pour la Flandre (dates `review`, montrées à l'écran quand elles sont dépassées)
+- `src/components/measures/scales.js` : échelle de Katz (INAMI) et BPCO (rapport GOLD, chaque novembre)
 
 ## Reconnaissance officielle
 

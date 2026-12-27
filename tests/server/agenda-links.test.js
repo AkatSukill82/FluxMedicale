@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { bookingPage, CODE } from '../support/booking.js';
 import { loadFunction } from '../support/functions.js';
 import { call, refused, setUp, stopClock } from '../support/server.js';
 
@@ -145,7 +146,8 @@ test('la secrétaire relie l’agenda de Tom : de vraies fiches, au cabinet, san
   assert.doesNotMatch(JSON.stringify(rdv), /Douleur|Salle/);
   for (const reader of [tom, desk, boss]) assert.equal((await database.entity('RendezVous', reader).list()).length, 1, reader.id);
   assert.equal((await database.entity('RendezVous', eva).list()).length, 0);
-  const { slots: free } = (await call('publicBooking', { action: 'get_available_slots', data: { date: '2027-03-24', medecin_email: tom.email } })).data;
+  tables.BookingPage.push(bookingPage(tom));
+  const { slots: free } = (await call('publicBooking', { action: 'get_available_slots', data: { date: '2027-03-24', code: CODE } })).data;
   assert.deepEqual(['08:30', '09:00', '09:30', '10:00'].map((time) => free.some((slot) => slot.time === time)), [true, false, false, true], 'la réservation en ligne en tient compte');
   await refused(database.entity('RendezVous', desk).update(rdv.id, { agenda_lien_id: '' }));
   await refused(database.entity('RendezVous', tom).update(rdv.id, { agenda_uid: 'x' }));

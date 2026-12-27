@@ -3,6 +3,7 @@ import { keepNames } from '@/i18n/names';
 import { ensureAccess, retryWhenReopened } from '@/lib/access';
 import { appParams } from '@/lib/app-params';
 import { connectJournal, noteFailedRequest } from '@/lib/errorJournal';
+import { hideMergedPatients } from '@/lib/mergedPatients';
 import { statusOf } from '@/lib/plainError';
 import { sharePracticeRecords } from '@/lib/practice';
 
@@ -36,4 +37,4 @@ client.functions.invoke = (name, data) => invoke(name, data).catch((error) => {
   throw error;
 });
 
-export const base44 = keepNames(sharePracticeRecords(retryWhenReopened(client)));
+export const base44 = keepNames(hideMergedPatients(sharePracticeRecords(retryWhenReopened(client))));

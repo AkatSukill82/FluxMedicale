@@ -4,6 +4,7 @@ import { isSimulated } from '@/lib/integrationStatus';
 import { createPaper, INK, LINE, loadImage, plain, say, SOFT, toneOf, TONES, WIDTH, X } from '@/lib/paper';
 import { fileUrlOf } from '@/lib/privateFiles';
 import { realCnk } from '../medications/inventedCnk';
+import { stepLines } from '../medications/posology';
 import { formatDate, formatDuration } from './drugSafety';
 import { getPatientFullName, getPatientNISS } from './prescriptionService';
 
@@ -15,7 +16,8 @@ function drawDrug(paper, med, number) {
   const { doc, tone, split, font, box } = paper;
   const [left, wide] = [X + 17, WIDTH - 24];
   const name = split(plain(med.nom_produit) || say('Médicament sans nom'), wide, 12.5, 'bold');
-  const posology = med.posologie ? split(plain(med.posologie), wide, 11.5) : [];
+  // Une dose par paliers : une ligne par palier.
+  const posology = med.posologie ? (stepLines(med.posologie) || [med.posologie]).flatMap((text) => split(plain(text), wide, 11.5)) : [];
   const advice = med.instructions ? split(plain(med.instructions), wide, 10) : [];
   const facts = [
     med.duree_traitement && [say('Durée'), say(formatDuration(med.duree_traitement))],

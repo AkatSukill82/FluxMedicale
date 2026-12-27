@@ -6,7 +6,7 @@ import { ApiError } from './database.js';
  * Leurs deux imports propres à Base44 sont remplacés par ce module.
  */
 
-const SECRETS = { MFA_ENCRYPTION_KEY: 'ab'.repeat(32), TURNSTILE_SECRET_KEY: 'essai', BOOKING_IP_SALT: 'essai', FEEDBACK_AGENT_KEY: 'cle-de-l-agent-pour-les-essais-1234567890' };
+const SECRETS = { MFA_ENCRYPTION_KEY: 'ab'.repeat(32), TURNSTILE_SECRET_KEY: 'essai', TURNSTILE_SITE_KEY: 'cle-publique', BOOKING_IP_SALT: 'essai', PUBLIC_BOOKING_ALLOWED_ORIGINS: 'https://essai.test', FEEDBACK_AGENT_KEY: 'cle-de-l-agent-pour-les-essais-1234567890' };
 /** `secrets` : ceux de Base44. `sendEmail` : ce que Base44 répond à un envoi fait par une fonction serveur. `files` : fichiers privés, par identifiant. */
 export const backend = { secrets: SECRETS, database: null, userOf: () => null, sendEmail: async () => ({ success: true }), files: new Map() };
 

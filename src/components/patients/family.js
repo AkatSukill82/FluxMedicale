@@ -12,7 +12,7 @@ import { getPatientDisplayName } from '../agenda/agendaUtils.js';
 /** Pour chaque lien : ce qu'il devient vu de l'autre côté, et ses mots (femme, homme, sexe inconnu). */
 const RELATIONS = {
   PARENT: { inverse: 'ENFANT', labels: ['Mère', 'Père', 'Parent'], his: ['Sa mère', 'Son père', 'Son parent'] },
-  EPOUX: { inverse: 'EPOUX', labels: ['Femme', 'Mari', 'Époux ou épouse'], his: ['Sa femme', 'Son mari', 'Son époux ou épouse'] },
+  EPOUX: { inverse: 'EPOUX', labels: ['Épouse', 'Mari', 'Époux ou épouse'], his: ['Sa femme', 'Son mari', 'Son époux ou épouse'] },
   PARTENAIRE: { inverse: 'PARTENAIRE', labels: ['Partenaire', 'Partenaire', 'Partenaire'], his: ['Sa partenaire', 'Son partenaire', 'Son ou sa partenaire'] },
   ENFANT: { inverse: 'PARENT', labels: ['Fille', 'Fils', 'Enfant'], his: ['Sa fille', 'Son fils', 'Son enfant'] },
   FRATRIE: { inverse: 'FRATRIE', labels: ['Sœur', 'Frère', 'Frère ou sœur'], his: ['Sa sœur', 'Son frère', 'Son frère ou sa sœur'] },

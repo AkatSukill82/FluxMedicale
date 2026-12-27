@@ -1,13 +1,11 @@
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { plainError } from '@/lib/plainError';
-import { AlertTriangle, CheckCircle, Clock, FileText, Loader2, Plus, RefreshCw, RotateCcw, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle, Clock, FileText, Plus, RefreshCw, RotateCcw, XCircle } from 'lucide-react';
 import { format, differenceInDays } from 'date-fns';
-import { toast } from 'sonner';
 import ChapterIVRequestForm from '../../chapterIV/ChapterIVRequestForm';
 import ChapterIVRequestDetail from '../../chapterIV/ChapterIVRequestDetail';
 import { useI18n } from '../../i18n/i18nContext';
@@ -41,10 +39,9 @@ export default function ChapitreIVTab({ patient }) {
     EXPIRED: { label: t('chapter4.status.expired'), ...STATUS_COLORS.EXPIRED },
     CANCELLED: { label: t('chapter4.status.cancelled'), ...STATUS_COLORS.CANCELLED }
   };
-  const queryClient = useQueryClient();
   const [showRequestForm, setShowRequestForm] = useState(false);
   const [selectedRequest, setSelectedRequest] = useState(null);
-  const [renewingRequestId, setRenewingRequestId] = useState(null);
+  const [renewed, setRenewed] = useState(null);
 
   const { data: currentUser } = useQuery({
     queryKey: ['currentUser'],
@@ -52,7 +49,7 @@ export default function ChapitreIVTab({ patient }) {
   });
   const canEdit = usePermissions(currentUser).hasPermission(PERMISSIONS.CREATE_PRESCRIPTIONS);
 
-  const { data: allRequests = [], isLoading, isError, refetch } = useQuery({
+  const { data: allRequests = [], isLoading, isError } = useQuery({
     queryKey: ['chapter4-patient', patient?.id],
     queryFn: () => base44.entities.ChapterIVRequest.filter({ patient_id: patient.id }, '-created_date'),
     enabled: !!patient?.id
@@ -63,34 +60,10 @@ export default function ChapitreIVTab({ patient }) {
     return n ? `${(n.given || []).join(' ')} ${n.family || ''}`.trim() : 'Patient';
   })();
 
-  // Renouvellement
-  const renewMutation = useMutation({
-    mutationFn: async (request) => {
-      const currentUser = await base44.auth.me();
-      return base44.entities.ChapterIVRequest.create({
-        patient_id: request.patient_id,
-        patient_niss: request.patient_niss,
-        request_type: request.request_type || 'medication',
-        medication_cnk: request.medication_cnk,
-        medication_name: request.medication_name,
-        paragraph: request.paragraph,
-        diagnosis_code: request.diagnosis_code,
-        diagnosis_description: request.diagnosis_description,
-        justification: `Renouvellement de l'accord précédent (Réf: ${request.mycarenet_reference || request.id}).\n\nJustification initiale:\n${request.justification || ''}`,
-        prescriber_email: currentUser.email,
-        prescriber_nihii: request.prescriber_nihii,
-        duration_requested: request.duration_requested || 12,
-        status: 'DRAFT',
-        renewal_of: request.id
-      });
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['chapter4-patient'] });
-      toast.success(t('chapter4.renewalCreated'));
-    },
-    onError: (error) => toast.error("La demande n'a pas été renouvelée", { description: plainError(error) }),
-    onSettled: () => setRenewingRequestId(null)
-  });
+  const canRenew = (request) => canEdit && request.status === 'APPROVED' && !!request.approval_end_date
+    && differenceInDays(new Date(request.approval_end_date), new Date()) <= 60
+    // Un renouvellement déjà en cours ne doit pas être créé une seconde fois
+    && !allRequests.some((r) => r.renewal_of === request.id && !['REJECTED', 'CANCELLED'].includes(r.status));
 
   if (isLoading) {
     return (
@@ -118,9 +91,6 @@ export default function ChapitreIVTab({ patient }) {
             const StatusIcon = status.icon;
             const daysRemaining = request.approval_end_date ? differenceInDays(new Date(request.approval_end_date), new Date()) : null;
             const isExpiringSoon = daysRemaining !== null && daysRemaining <= 30 && daysRemaining > 0;
-            // Un renouvellement déjà en cours ne doit pas être créé une seconde fois
-            const hasRenewal = allRequests.some((r) => r.renewal_of === request.id && !['REJECTED', 'CANCELLED'].includes(r.status));
-            const canRenew = canEdit && !hasRenewal && request.status === 'APPROVED' && daysRemaining !== null && daysRemaining <= 60;
             const facts = [
               request.paragraph && [t('chapter4.paragraph'), `§ ${request.paragraph}`],
               request.diagnosis_code && [t('chapter4.diagnostic'), request.diagnosis_code],
@@ -144,9 +114,9 @@ export default function ChapitreIVTab({ patient }) {
                   )}
                   {request.status === 'REJECTED' && request.rejection_reason && <span translate="no" className="mt-1.5 block break-words text-sm text-red-700">{request.rejection_reason}</span>}
                 </button>
-                {canRenew && (
-                  <Button variant="outline" size="sm" disabled={renewMutation.isPending} onClick={() => { setRenewingRequestId(request.id); renewMutation.mutate(request); }}>
-                    {renewMutation.isPending && renewingRequestId === request.id ? <Loader2 className="animate-spin" /> : <RotateCcw />} {t('chapter4.renew')}
+                {canRenew(request) && (
+                  <Button variant="outline" size="sm" onClick={() => setRenewed(request)}>
+                    <RotateCcw /> {t('chapter4.renew')}
                   </Button>
                 )}
               </li>
@@ -155,25 +125,24 @@ export default function ChapitreIVTab({ patient }) {
         </ul>
       )}
 
-      {/* Modal nouvelle demande */}
-      {showRequestForm && (
+      {(showRequestForm || renewed) && (
         <ChapterIVRequestForm
-          isOpen={showRequestForm}
-          onClose={() => setShowRequestForm(false)}
+          isOpen
+          onClose={() => { setShowRequestForm(false); setRenewed(null); }}
           patient={patient}
-          medication={{ product_name: '', cnk: '', chapter_iv: { paragraph: '' } }}
-          onSuccess={() => refetch()}
+          medication={renewed && { product_name: renewed.medication_name, cnk: renewed.medication_cnk }}
+          renewalOf={renewed}
         />
       )}
 
-      {/* Modal détail */}
       {selectedRequest && (
         <ChapterIVRequestDetail
-          isOpen={!!selectedRequest}
+          isOpen
           onClose={() => setSelectedRequest(null)}
           request={selectedRequest}
           patientName={patientName}
-          onRefresh={() => refetch()}
+          birthDate={patient.birthDate}
+          onRenew={canRenew(selectedRequest) ? () => { setRenewed(selectedRequest); setSelectedRequest(null); } : undefined}
         />
       )}
     </section>

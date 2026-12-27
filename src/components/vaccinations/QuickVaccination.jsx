@@ -155,7 +155,7 @@ export default function QuickVaccination({ patient, isOpen, onClose }) {
           : "La vaccination n'a pas été enregistrée", { description: plainError(error), duration: 10000 });
     },
     onSettled: () => {
-      ['vaccinations', 'vaccinations_overview', 'documents', 'invoices'].forEach(key =>
+      ['vaccinations', 'vaccinations_overview', 'recalls', 'documents', 'invoices'].forEach(key =>
         queryClient.invalidateQueries({ queryKey: [key] }));
     }
   });

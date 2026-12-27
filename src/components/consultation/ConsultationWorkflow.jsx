@@ -129,7 +129,7 @@ const visitDayOf = ({ at }) => format(at ? new Date(at) : new Date(), 'yyyy-MM-d
  *
  * @param {object} [resume]  consultation du dossier à reprendre (brouillon, ou du jour)
  * @param {(isBusy: boolean) => void} onBusyChange  quelque chose est écrit et pas encore terminé
- * @param {{ current: object }} controls  reçoit `renew(médicaments)` et `consultationId()`
+ * @param {{ current: object }} controls  reçoit `renew(médicaments)`, `prepare({ medications })` et `consultationId()`
  */
 export default function ConsultationWorkflow(props) {
   return <ConsultationPane key={`${props.patient?.id}-${props.resume?.id}`} {...props} />;
@@ -885,10 +885,20 @@ function ConsultationPane({ patient, onClose, resume, onBusyChange, controls }) 
   useEffect(() => {
     controls.current = {
       renew: (drugs) => { setSelectedMedications((prev) => addDrugs(prev, drugs)); showSection('medications'); },
+      /** Ce que le médecin a coché dans la visite préparée. */
+      prepare: setToPrepare,
       consultationId: () => saved.current.consultationId,
     };
     return () => { controls.current = null; };
   });
+  // Un brouillon attend d'être repris ou effacé : ce qui est coché s'y ajoute après, sans être remplacé.
+  const [toPrepare, setToPrepare] = useState(null);
+  useEffect(() => {
+    if (!toPrepare || hasDraft) return;
+    const { medications } = toPrepare;
+    setToPrepare(null);
+    if (medications.length) { setSelectedMedications((prev) => addDrugs(prev, medications)); showSection('medications'); }
+  }, [toPrepare, hasDraft]);
 
   const canWrite = !finished && !hasDraft;
   const showAllVitals = openSections.includes('vitals') || hasOtherVitals(vitalSigns);

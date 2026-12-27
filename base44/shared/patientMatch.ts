@@ -11,7 +11,7 @@ import { findAmong } from './records.ts';
 type Row = Record<string, any>;
 
 /** Mots sans majuscules, accents ni signes : « Léa d'Hondt » donne « lea », « d », « hondt ». */
-const wordsOf = (text: unknown): string[] =>
+export const wordsOf = (text: unknown): string[] =>
   String(text ?? '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 
 const says = (title: string, name: unknown): boolean => {

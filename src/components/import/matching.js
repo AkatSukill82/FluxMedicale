@@ -12,7 +12,8 @@ const nameKey = (family, given, birthDate) => (family && birthDate ? `${plain(fa
 
 const add = (map, key, value) => { if (key) map.set(key, [...(map.get(key) || []), value]); };
 
-export function indexPatients(patients) {
+/** @param archived  dossiers réunis avec un autre : leur ancienne clé mène au dossier gardé, pour ne pas les recréer */
+export function indexPatients(patients, archived = []) {
   const index = { niss: new Map(), ref: new Map(), name: new Map() };
   patients.forEach((patient) => {
     const name = officialName(patient);
@@ -20,6 +21,7 @@ export function indexPatients(patients) {
     add(index.ref, patient.import_ref?.replace(UNFINISHED, ''), patient);
     add(index.name, nameKey(name?.family, name?.given?.join(' '), patient.birthDate), patient);
   });
+  archived.forEach((patient) => add(index.ref, patient.import_ref?.replace(UNFINISHED, ''), { ...patient, id: patient.fusionne_dans }));
   return index;
 }
 

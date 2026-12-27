@@ -22,6 +22,7 @@ import AppointmentForm from '../components/agenda/AppointmentForm';
 import AppointmentNotifications from '../components/agenda/AppointmentNotifications';
 import DoctorAvailabilityView from '../components/agenda/DoctorAvailabilityView';
 import { tellGoogle } from '../components/agenda/googleAgenda';
+import OnlineBookingDialog from '../components/agenda/OnlineBookingDialog';
 import RecurringSlotManager from '../components/agenda/RecurringSlotManager';
 import UnavailabilityManager from '../components/agenda/UnavailabilityManager';
 import { useAgendaLinks } from '../components/agenda/useAgendaLinks';
@@ -62,6 +63,7 @@ const PANNEAUX = {
   creneaux: { label: 'Heures de consultation', largeur: 'max-w-2xl' },
   libres: { label: 'Plages encore libres', largeur: 'max-w-3xl' },
   rappels: { label: 'Rappels aux patients', largeur: 'max-w-4xl' },
+  enligne: { label: 'Rendez-vous en ligne', largeur: 'max-w-xl' },
   agendas: { label: 'Relier un agenda externe', largeur: 'max-w-xl' },
 };
 
@@ -73,7 +75,7 @@ export default function Agenda() {
   const dateDemandee = searchParams.get('date');
   // Lien d'un dossier : prendre rendez-vous pour ce patient à cette date.
   const patientDemande = searchParams.get('patient');
-  // Lien de « À régler » ou d'une notification : ouvrir les rappels ou les agendas externes.
+  // Lien de « À régler » ou d'une notification : ouvrir les rappels, les rendez-vous en ligne ou les agendas externes.
   const panneauDemande = searchParams.get('vue');
   const [currentDate, setCurrentDate] = useState(() => parseLocalDate(dateDemandee) || new Date());
   const [vueChoisie, setVueChoisie] = useState(() => localStorage.getItem(CLE_VUE) || 'semaine');
@@ -401,6 +403,7 @@ export default function Agenda() {
             )}
             {panneau === 'libres' && <DoctorAvailabilityView currentDate={currentDate} />}
             {panneau === 'rappels' && <PatientRemindersSystem />}
+            {panneau === 'enligne' && <OnlineBookingDialog doctorEmail={filterPraticien !== 'all' ? filterPraticien : ''} />}
             {panneau === 'agendas' && <AgendaLinksDialog doctorEmail={filterPraticien !== 'all' ? filterPraticien : ''} />}
           </DialogContent>
         </Dialog>

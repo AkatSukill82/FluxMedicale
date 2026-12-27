@@ -39,6 +39,13 @@ export default function Confidentialite() {
             reçoit votre adresse IP, la date et la page demandée, pour faire fonctionner le site et le protéger
             (intérêt légitime, article 6, § 1, f du RGPD). Durée de conservation : à confirmer avec l&apos;hébergeur.
           </p>
+          <p className="mt-4">
+            La page de rendez-vous d&apos;un médecin est aussi à part. Votre nom, votre téléphone et le motif, si vous en
+            écrivez un, vont dans l&apos;agenda de son cabinet, qui en est responsable : c&apos;est à lui que vous demandez de
+            les voir ou de les effacer. Base44 les héberge. Cloudflare vérifie que vous n&apos;êtes pas un robot : il reçoit
+            votre adresse IP et des informations sur votre navigateur. FluxMed garde une empreinte de cette adresse, pour
+            limiter les abus, et l&apos;efface à la première réservation faite plus d&apos;un jour après.
+          </p>
           {EDITEUR.email && (
             <p className="mt-4">
               Si vous nous écrivez, nous gardons votre message le temps de vous répondre. N&apos;y mettez aucun nom de

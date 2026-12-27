@@ -1,4 +1,5 @@
 import React from 'react';
+import TreatmentSheetButton from '../../medications/TreatmentSheetButton';
 import PrescriptionRenewalPanel from '../../prescriptions/PrescriptionRenewalPanel';
 import MedicationManager from '../MedicationManager';
 import { Section } from '../record/FactSections';
@@ -9,12 +10,13 @@ import { treatmentLines } from '../treatment';
 import ChapitreIVTab from './ChapitreIVTab';
 
 /** Le traitement en cours, une case par médicament, et sa journée quand la posologie est tout à fait claire. */
-function Treatment({ safetyData }) {
+function Treatment({ patient, safetyData }) {
   const lines = treatmentLines(safetyData.ongoingMeds);
   return (
     <Section
       title="Traitement en cours" look="ordonnance" isLoading={safetyData.isLoading} isError={safetyData.dataUnavailable && !safetyData.isLoading}
       isEmpty={lines.length === 0} empty="Aucun traitement encodé."
+      footer={lines.length > 0 && <TreatmentSheetButton patient={patient} safetyData={safetyData} className="mt-2.5" />}
     >
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,14rem),1fr))] gap-2">
         {lines.map(({ title, dosage, posology, text }) => {
@@ -42,7 +44,7 @@ function Treatment({ safetyData }) {
 export default function MedicationsTab({ patient, safetyData, canSeeMedical, canPrescribe, writing, onDirtyChange }) {
   return (
     <Panes look="ordonnance" label="Médicaments du patient" side={writing}>
-      {canSeeMedical && <Treatment safetyData={safetyData} />}
+      {canSeeMedical && <Treatment patient={patient} safetyData={safetyData} />}
       {canSeeMedical && <MedicationManager patient={patient} onDirtyChange={onDirtyChange} />}
       <PrescriptionRenewalPanel patient={patient} canRenew={canPrescribe} />
       <ChapitreIVTab patient={patient} />
