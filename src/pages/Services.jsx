@@ -63,6 +63,8 @@ const OfficialLink = ({ href, children }) => (
   </a>
 );
 
+const isUnlinked = ({ integration }) => !!integration && isSimulated(integration);
+
 /** Un service : son état, et au toucher quoi faire en cas de panne. Ouvert d'office s'il y en a une. */
 function Service({ service, state, incidents }) {
   const hasTrouble = isTroubled(state);
@@ -73,8 +75,9 @@ function Service({ service, state, incidents }) {
           <span className="min-w-0 flex-1">
             <span className="block font-medium">{service.name}</span>
             <span className="block text-sm text-muted-foreground">{service.use}</span>
+            {isUnlinked(service) && <span className="flex items-center gap-1.5 text-sm font-medium text-orange-800"><Unplug className="h-4 w-4 shrink-0" aria-hidden="true" /> Pas encore relié à FluxMed</span>}
           </span>
-          <StateBadge state={state} />
+          {state === 'ok' && isUnlinked(service) ? <StateBadge state="neutre">Pas de panne</StateBadge> : <StateBadge state={state} />}
           <ChevronDown className="h-5 w-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true" />
         </summary>
         <div className="space-y-2 px-4 pb-3">
@@ -136,11 +139,11 @@ export default function Services() {
   // Une réponse d'avant la panne ne dit plus rien de maintenant.
   const states = isOnline && !isError ? data?.services : undefined;
   const incidents = states ? data.incidents : [];
-  const summary = summaryOf({ states, incidents, isOnline, isLoading });
-  const { icon: Icon, banner } = LOOKS[summary.state];
   const repaired = incidents.filter(({ isOver, ...incident }) => isOver && topic(incident));
   const works = states ? data.works.filter(topic) : [];
-  const notConnected = SERVICES.filter(({ integration }) => integration && isSimulated(integration)).map(({ name }) => tr(name));
+  const notConnected = SERVICES.filter(isUnlinked).map(({ name }) => tr(name));
+  const summary = summaryOf({ states, incidents, isOnline, isLoading, isPartlyConnected: notConnected.length > 0 });
+  const { icon: Icon, banner } = LOOKS[summary.state];
 
   return (
     <Page className="space-y-7 pb-10">

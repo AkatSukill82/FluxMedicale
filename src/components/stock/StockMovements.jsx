@@ -13,16 +13,19 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { Search, ArrowUpCircle, ArrowDownCircle, RefreshCw, AlertTriangle } from 'lucide-react';
+import { Search, ArrowUpCircle, ArrowDownCircle, ArrowUpDown, RefreshCw, AlertTriangle } from 'lucide-react';
+import EmptyState from '../EmptyState';
+import { LoadingRows } from '../Loading';
+import { cn } from '@/lib/utils';
 import { formatDateSafe } from '@/components/facturation/invoiceUtils';
 
 const MOVEMENT_CONFIG = {
-  entree: { label: 'Entrée', icon: ArrowUpCircle, color: 'text-green-600 bg-green-50' },
-  sortie: { label: 'Sortie', icon: ArrowDownCircle, color: 'text-red-600 bg-red-50' },
-  prescription: { label: 'Prescription', icon: ArrowDownCircle, color: 'text-blue-600 bg-blue-50' },
-  perte: { label: 'Perte', icon: AlertTriangle, color: 'text-orange-600 bg-orange-50' },
-  ajustement: { label: 'Ajustement', icon: RefreshCw, color: 'text-purple-600 bg-purple-50' },
-  perime: { label: 'Périmé', icon: AlertTriangle, color: 'text-red-600 bg-red-50' }
+  entree: { label: 'Entrée', icon: ArrowUpCircle, color: 'text-green-700 bg-green-100' },
+  sortie: { label: 'Sortie', icon: ArrowDownCircle, color: 'text-purple-700 bg-purple-100' },
+  prescription: { label: 'Prescription', icon: ArrowDownCircle, color: 'text-blue-700 bg-blue-100' },
+  perte: { label: 'Perte', icon: AlertTriangle, color: 'text-orange-700 bg-orange-100' },
+  ajustement: { label: 'Ajustement', icon: RefreshCw, color: 'text-sky-700 bg-sky-100' },
+  perime: { label: 'Périmé', icon: AlertTriangle, color: 'text-red-700 bg-red-100' }
 };
 
 export default function StockMovements() {
@@ -43,19 +46,13 @@ export default function StockMovements() {
   return (
     <div className="space-y-4">
       {/* Filtres */}
-      <div className="flex gap-3">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400 w-4 h-4" />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Rechercher un produit..."
-            className="pl-10"
-          />
+      <div className="flex flex-wrap gap-2">
+        <div className="relative w-full sm:min-w-60 sm:flex-1">
+          <Search aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Rechercher un produit..." aria-label="Chercher un mouvement" className="rounded-full border-0 bg-secondary pl-10" />
         </div>
-        
         <Select value={typeFilter} onValueChange={setTypeFilter}>
-          <SelectTrigger className="w-[180px]">
+          <SelectTrigger aria-label="Type de mouvement" className="w-full sm:w-48">
             <SelectValue placeholder="Type" />
           </SelectTrigger>
           <SelectContent>
@@ -70,8 +67,14 @@ export default function StockMovements() {
         </Select>
       </div>
 
-      {/* Tableau */}
-      <Card>
+      {isLoading ? <LoadingRows label="Chargement des mouvements" className="rounded-3xl border p-3" /> : isError ? (
+        <p role="alert" className="py-10 text-center">Impossible de charger les mouvements</p>
+      ) : filteredMovements.length === 0 ? (
+        <EmptyState
+          icon={ArrowUpDown} tone="aqua" className="rounded-3xl bg-secondary/60" title={movements.length === 0 ? 'Aucun mouvement pour l\'instant' : 'Aucun mouvement ne correspond'}
+          text={movements.length === 0 ? 'Chaque entrée et chaque sortie du stock se note ici toute seule.' : undefined}
+        />
+      ) : <Card className="overflow-hidden rounded-3xl border bg-card">
         <Table>
           <TableHeader>
             <TableRow>
@@ -85,20 +88,7 @@ export default function StockMovements() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {isLoading ? (
-              <TableRow>
-                <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
-                  Chargement...
-                </TableCell>
-              </TableRow>
-            ) : filteredMovements.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
-                  {isError ? 'Impossible de charger les mouvements' : 'Aucun mouvement trouvé'}
-                </TableCell>
-              </TableRow>
-            ) : (
-              filteredMovements.map(movement => {
+            {filteredMovements.map(movement => {
                 const config = MOVEMENT_CONFIG[movement.movement_type] || MOVEMENT_CONFIG.sortie;
                 const Icon = config.icon;
                 // Un ajustement peut augmenter ou diminuer le stock.
@@ -119,7 +109,7 @@ export default function StockMovements() {
                       </Badge>
                     </TableCell>
                     <TableCell className="text-center">
-                      <span className={isPositive ? 'text-green-600' : 'text-red-600'}>
+                      <span className={cn('tabular font-semibold', isPositive && 'text-green-700')}>
                         {isPositive ? '+' : '-'}{Math.abs(movement.quantity || 0)}
                       </span>
                     </TableCell>
@@ -134,11 +124,10 @@ export default function StockMovements() {
                     </TableCell>
                   </TableRow>
                 );
-              })
-            )}
+              })}
           </TableBody>
         </Table>
-      </Card>
+      </Card>}
     </div>
   );
 }

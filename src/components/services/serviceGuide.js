@@ -123,11 +123,11 @@ export function troubleSentence(services, states, incidents = []) {
 /**
  * La phrase du haut de la page : d'abord rassurer, ensuite expliquer.
  *
- * @param {{ states?: Record<string, string>, incidents?: object[], isOnline: boolean, isLoading: boolean }} options
- * @returns {{ state: 'ok' | 'gene' | 'inconnu' | 'attente', title: string, text: string }}  jamais rouge :
+ * @param {{ states?: Record<string, string>, incidents?: object[], isOnline: boolean, isLoading: boolean, isPartlyConnected?: boolean }} options
+ * @returns {{ state: 'ok' | 'neutre' | 'gene' | 'inconnu' | 'attente', title: string, text: string }}  jamais rouge :
  *   la panne d'un service en ligne n'empêche pas de soigner
  */
-export function summaryOf({ states, incidents, isOnline, isLoading }) {
+export function summaryOf({ states, incidents, isOnline, isLoading, isPartlyConnected = false }) {
   if (!isOnline) {
     return { state: 'gene', title: 'Cet appareil n\'a plus internet', text: 'Les services de santé n\'y sont pour rien. Vérifiez le Wi-Fi ou la box : la page se met à jour toute seule au retour de la connexion.' };
   }
@@ -145,7 +145,9 @@ export function summaryOf({ states, incidents, isOnline, isLoading }) {
   }
   const unknown = SERVICES.filter(({ id }) => (states[id] ?? 'inconnu') === 'inconnu');
   if (unknown.length) {
-    return { state: 'ok', title: 'Aucune panne connue', text: `L'état de ${listed(unknown.map(({ name }) => name))} n'est pas lisible pour le moment. Les autres services fonctionnent.` };
+    return { state: isPartlyConnected ? 'neutre' : 'ok', title: 'Aucune panne connue', text: `L'état de ${listed(unknown.map(({ name }) => name))} n'est pas lisible pour le moment. Les autres services fonctionnent.` };
   }
+  // Un grand « Tout fonctionne » laisserait croire que les envois de FluxMed partent.
+  if (isPartlyConnected) return { state: 'neutre', title: 'Pas de panne en Belgique', text: 'Les services de santé répondent. FluxMed doit encore y être relié.' };
   return { state: 'ok', title: 'Tout fonctionne', text: 'Les services de santé en ligne répondent normalement.' };
 }

@@ -10,6 +10,7 @@ export default {
   'nav.version': 'Version',
   'nav.whatsNew': 'nouveautés',
   'nav.unread': 'nouveautés non lues',
+  'common.undo': 'Annuler',
   'common.admin': 'Administrateur',
   'dashboard.noResults': 'Aucun patient trouvé.',
   'nav.dashboard': 'Tableau de bord',

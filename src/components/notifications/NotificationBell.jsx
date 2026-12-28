@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
+import EmptyState from '@/components/EmptyState';
+import { doneWithUndo } from '@/lib/undo';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { 
   Bell, Check, Users, X, Calendar, Pill, FlaskConical, 
@@ -147,9 +149,15 @@ export default function NotificationBell() {
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['notifications'] })
   });
 
+  const tellDone = (message, id, before) => {
+    const refresh = () => queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    refresh();
+    doneWithUndo(message, async () => { await base44.entities.Notification.update(id, before); refresh(); });
+  };
+
   const archiveMutation = useMutation({
     mutationFn: (notificationId) => base44.entities.Notification.update(notificationId, { archived: true }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+    onSuccess: (_, id) => tellDone('Notification archivée', id, { archived: false }),
     onError: signalerErreur
   });
 
@@ -158,7 +166,7 @@ export default function NotificationBell() {
       action_completed: true, 
       action_required: false 
     }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+    onSuccess: (_, id) => tellDone('Notification faite', id, { action_completed: false, action_required: true }),
     onError: signalerErreur
   });
 
@@ -241,10 +249,7 @@ export default function NotificationBell() {
           <TabsContent value={activeTab} className="mt-0">
             <ScrollArea className="h-80">
               {filteredNotifications.length === 0 ? (
-                <div className="p-6 text-center text-gray-500">
-                  <Bell className="w-8 h-8 mx-auto mb-2 text-gray-300" />
-                  <p className="text-sm">Aucune notification</p>
-                </div>
+                <EmptyState isCompact icon={Bell} title="Aucune notification" text="Labos, rappels et messages s'annoncent ici." className="h-72" />
               ) : (
                 filteredNotifications.map((notification) => {
                   const config = NOTIFICATION_CONFIG[notification.type] || NOTIFICATION_CONFIG.general;

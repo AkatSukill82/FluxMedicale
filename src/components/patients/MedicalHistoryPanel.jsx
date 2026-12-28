@@ -31,6 +31,8 @@ import { recordPatientAccess } from '@/lib/auditLog';
 import { plainError } from '@/lib/plainError';
 import ArchiveDialog from './ArchiveDialog';
 import { FAMILY_MEMBERS } from './historyTypes';
+import { LoadingRows } from '@/components/Loading';
+import EmptyState from '@/components/EmptyState';
 
 const formatDate = (value) => {
   const date = value ? new Date(value) : null;
@@ -197,18 +199,11 @@ export default function MedicalHistoryPanel({ patientId, recordHolder, addAllerg
 
         <TabsContent value={activeTab}>
           {isLoading ? (
-            <div className="flex justify-center py-8">
-              <Loader2 className="w-6 h-6 animate-spin" />
-            </div>
+            <LoadingRows rows={4} label="Chargement des antécédents" />
           ) : isPending ? (
             <p role="alert" className="py-8 text-center text-red-600">Les antécédents n'ont pas pu être lus. Vérifiez la connexion.</p>
           ) : filteredRecords.length === 0 ? (
-            <Card className="border-dashed">
-              <CardContent className="py-8 text-center">
-                <Activity className="w-10 h-10 text-slate-300 mx-auto mb-2" />
-                <p className="text-muted-foreground">Aucun antécédent enregistré</p>
-              </CardContent>
-            </Card>
+            <EmptyState isCompact icon={Activity} title="Aucun antécédent enregistré" />
           ) : (
             <div className="grid gap-3">
               {filteredRecords.map(record => {

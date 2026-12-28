@@ -18,6 +18,7 @@ import { confirmPrescriptionSafety, invalidatePrescriptionQueries, usePatientSaf
 import { checkPrescriptionSafety, excludeSameDrugs, formatDate, toDate } from './drugSafety';
 import { NOT_SENT_MESSAGE, savePrescription } from './prescriptionService';
 import { RENEWAL_MONTHS, renewalRefusal } from './renewals';
+import { LoadingRows } from '@/components/Loading';
 
 const daysUntilRenewal = (prescription) => {
   const date = toDate(prescription.next_renewal_date);
@@ -215,7 +216,7 @@ export default function PrescriptionRenewalPanel({ patient, canRenew }) {
   const others = prescriptions.filter((p) => !needsRenewal.includes(p));
   const visible = showAll ? others : others.slice(0, RECENT);
 
-  if (isLoading) return <div className="flex justify-center p-6"><Loader2 className="animate-spin" aria-label="Chargement" /></div>;
+  if (isLoading) return <LoadingRows rows={4} label="Chargement" />;
 
   // En erreur, ou en pause sans connexion : dans les deux cas, rien n'a été lu.
   if (isPending) {

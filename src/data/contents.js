@@ -98,7 +98,7 @@ export const CONTENTS = [
       { id: 'rappel-email', text: 'Rappel par e-mail la veille, éteint par défaut, si le patient a donné son accord' },
       { id: 'externe', text: 'Agenda externe (Google, Outlook, Apple ou autre) visible dans FluxMed, et heures de FluxMed visibles là-bas, sans nom ni motif' },
       { id: 'google', text: 'Google Agenda prévenu tout de suite, éteint par défaut : date et heure seulement' },
-      { id: 'garde', text: 'Gardes et appels' },
+      { id: 'garde', text: 'Gardes et appels : le planning du mois, chaque appel noté avec son urgence, et les chiffres' },
     ],
   },
   {
@@ -153,7 +153,7 @@ export const CONTENTS = [
       { id: 'metiers', text: 'Cinq métiers : administrateur, médecin, infirmier, secrétaire médical et secrétaire. Chacun voit seulement ce qu\'il lui faut' },
       { id: 'partage', text: 'Dossiers partagés entre médecins, accès limité pour le secrétariat' },
       { id: 'accueil', text: 'Le secrétariat crée les patients et corrige leur identité, leurs coordonnées et leur mutuelle, sans rien voir de médical' },
-      { id: 'messages', text: 'Messagerie interne avec pièces jointes' },
+      { id: 'messages', text: 'Messagerie interne avec pièces jointes, et courriers reçus triés avec un seul bouton « Filtres »' },
       { id: 'patient', text: "Messages avec le patient : il lit et répond sur son téléphone, avec un lien secret et sa date de naissance. L'accueil ne les lit pas" },
       { id: 'ehealthbox', text: 'eHealthBox', service: 'ehealthBox' },
       { id: 'stock', text: 'Stock, péremptions et commandes' },
@@ -169,7 +169,8 @@ export const CONTENTS = [
     id: 'aide', title: 'Aide',
     items: [
       { id: 'feedback', text: 'Bouton « Feedback » : signaler un problème ou proposer une idée, et suivre la réponse' },
-      { id: 'services', text: 'État des services : eHealth, MyCareNet, Recip-e… fonctionnent-ils, et quoi faire en cas de panne' },
+      { id: 'services', text: 'État des services : eHealth, MyCareNet, Recip-e… sont-ils en panne, sont-ils reliés à FluxMed, et quoi faire' },
+      { id: 'annuler', text: '« Annuler » pendant quelques secondes après une tâche faite, un message archivé, un traitement arrêté ou un rendez-vous déplacé' },
       { id: 'aregler', text: '« À régler » : ce qui a échoué ou n\'est pas terminé, avec un bouton pour chaque chose' },
       { id: 'pannes', text: 'Pannes de l\'app signalées toutes seules à l\'administrateur, sans donnée de patient' },
       { id: 'versions', text: 'Nouveautés de chaque version' },

@@ -5,11 +5,13 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Send, AlertTriangle, MessageCircle, Loader2 } from 'lucide-react';
+import { Send, AlertTriangle, MessageCircle } from 'lucide-react';
 import ChatMessageBubble from '@/components/chat/ChatMessageBubble';
 import ChatChannelList from '@/components/chat/ChatChannelList';
 import { handleError } from '@/components/utils/ErrorHandler';
 import { isMember } from '@/lib/practice';
+import { LoadingRows } from '@/components/Loading';
+import EmptyState from '@/components/EmptyState';
 
 export default function ChatInterne() {
   const [user, setUser] = useState(null);
@@ -118,17 +120,11 @@ export default function ChatInterne() {
 
           <CardContent className="flex-1 overflow-y-auto p-4">
             {isLoading ? (
-              <div className="flex items-center justify-center h-32">
-                <Loader2 className="w-6 h-6 animate-spin text-primary" />
-              </div>
+              <LoadingRows label="Chargement des messages" />
             ) : isError ? (
               <p role="alert" className="text-center py-12 text-red-600">Les messages n'ont pas pu être chargés.</p>
             ) : sortedMessages.length === 0 ? (
-              <div className="text-center py-12 text-muted-foreground">
-                <MessageCircle className="w-12 h-12 mx-auto mb-3 opacity-30" />
-                <p>Aucun message dans ce canal</p>
-                <p className="text-sm">Soyez le premier à écrire !</p>
-              </div>
+              <EmptyState icon={MessageCircle} title="Aucun message dans ce canal" text="Écrivez le premier ci-dessous." />
             ) : (
               <>
                 {sortedMessages.map(msg => (

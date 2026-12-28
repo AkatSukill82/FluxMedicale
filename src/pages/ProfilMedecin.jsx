@@ -39,6 +39,7 @@ import { recordAudit } from '@/lib/auditLog';
 import { getIntegration, STATUS } from '@/lib/integrationStatus';
 import { createPageUrl } from '@/utils';
 import { Link, useSearchParams } from 'react-router-dom';
+import { LoadingPage } from '@/components/Loading';
 
 const FIELD_LABELS = {
   numero_inami: 'numéro INAMI',
@@ -364,9 +365,7 @@ export default function ProfilMedecinPage() {
 
   if (isLoading || !formData) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <Loader2 className="h-6 w-6 animate-spin" />
-      </div>
+      <LoadingPage label="Chargement des paramètres" />
     );
   }
 

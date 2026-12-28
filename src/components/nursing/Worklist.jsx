@@ -1,11 +1,13 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Check, ChevronRight, Loader2 } from 'lucide-react';
+import { Bandage, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { createPageUrl } from '@/utils';
 import { getPatientDisplayName } from '../agenda/agendaUtils';
 import { OrderText } from './CareText';
 import { useWorklist } from './useNursing';
+import { LoadingRows } from '@/components/Loading';
+import EmptyState from '@/components/EmptyState';
 
 /** Une demande de la liste : la toucher ouvre le patient, prêt à noter le soin. */
 export const OrderLink = ({ order, patient }) => (
@@ -23,7 +25,7 @@ export const OrderLink = ({ order, patient }) => (
 /** Tous les soins demandés dans le cabinet : en retard, aujourd'hui, puis la semaine. */
 export default function Worklist() {
   const { data, isPending, isError, refetch } = useWorklist();
-  if (isPending) return <div className="flex justify-center p-10"><Loader2 className="animate-spin" aria-label="Chargement des soins" /></div>;
+  if (isPending) return <LoadingRows label="Chargement des soins" className="rounded-3xl border p-3" />;
   if (isError) {
     return (
       <div role="alert" className="flex flex-wrap items-center gap-3 rounded-2xl bg-orange-50 px-4 py-3 text-orange-900">
@@ -33,7 +35,7 @@ export default function Worklist() {
     );
   }
   const groups = [['En retard', data.late], ["Aujourd'hui", data.today], ['Les 7 prochains jours', data.next]].filter(([, orders]) => orders.length > 0);
-  if (groups.length === 0) return <p className="flex items-center gap-2 rounded-2xl bg-green-50 px-4 py-3 text-green-900"><Check className="h-5 w-5 shrink-0" /> Aucun soin à faire cette semaine.</p>;
+  if (groups.length === 0) return <EmptyState icon={Bandage} tone="menthe" title="Aucun soin à faire cette semaine." text="Un soin demandé par un médecin dans un dossier arrive ici." className="rounded-3xl bg-secondary/60" />;
   return (
     <div className="grid items-start gap-4 xl:grid-cols-[repeat(auto-fit,minmax(24rem,1fr))]">
       {groups.map(([title, orders]) => (

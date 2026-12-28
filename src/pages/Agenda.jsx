@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { addDays, addWeeks, format, isSameDay, isSameMonth, isSameYear, isToday, isWeekend, startOfWeek } from 'date-fns';
 import { dateLocale } from '@/i18n/dateLocale';
-import { ChevronLeft, ChevronRight, Ellipsis, Loader2, Plus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Ellipsis, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
@@ -42,6 +42,8 @@ import { getCachedPatients, getCachedRendezVous } from '../components/offline/Of
 import { useOnlineStatus } from '../components/OfflineIndicator';
 import TeleconsultationScheduler from '../components/teleconsultation/TeleconsultationScheduler';
 import { handleError, handleSuccess } from '../components/utils/ErrorHandler';
+import { LoadingAgenda } from '../components/Loading';
+import { doneWithUndo } from '@/lib/undo';
 
 const TAILLE_LOT = 100;
 const CLE_VUE = 'agenda_vue';
@@ -158,9 +160,15 @@ export default function Agenda() {
   };
   // Google reçoit la nouvelle heure sans qu'on le demande ; sa réponse change la fiche.
   const prevenirGoogle = async (id) => { if (await tellGoogle(id)) rafraichir(); };
+  const apresChangement = (id, data) => { rafraichir(); if (VU_PAR_GOOGLE.some((champ) => champ in data)) prevenirGoogle(id); };
+  // `avant` : les valeurs d'origine, quand le changement peut s'annuler d'un geste.
   const updateMutation = useMutation({
     mutationFn: ({ id, data }) => base44.entities.RendezVous.update(id, data),
-    onSuccess: (_, { id, data }) => { rafraichir(); if (VU_PAR_GOOGLE.some((champ) => champ in data)) prevenirGoogle(id); handleSuccess('Rendez-vous mis à jour'); },
+    onSuccess: (_, { id, data, avant, message = 'Rendez-vous mis à jour', retour }) => {
+      apresChangement(id, data);
+      if (avant) doneWithUndo(message, async () => { await base44.entities.RendezVous.update(id, avant); apresChangement(id, avant); }, retour);
+      else handleSuccess(message);
+    },
     onError: (error) => handleError(error, "Le rendez-vous n'a pas été modifié"),
   });
   const createMutation = useMutation({
@@ -200,7 +208,9 @@ export default function Agenda() {
       return;
     }
     const data = { date, heure_debut: heure, heure_fin: minutesEnHeure(debut + duree) };
-    if (await accepterConflits({ ...rdv, ...data }, 'Déplacer')) updateMutation.mutate({ id: rdv.id, data });
+    if (await accepterConflits({ ...rdv, ...data }, 'Déplacer')) {
+      updateMutation.mutate({ id: rdv.id, data, avant: { date: rdv.date, heure_debut: rdv.heure_debut, heure_fin: rdv.heure_fin || '' }, message: 'Rendez-vous déplacé' });
+    }
   };
 
   // Ce que le secrétariat a déjà préparé pour les rendez-vous affichés : la marque se voit sur chacun.
@@ -219,9 +229,9 @@ export default function Agenda() {
       confirm: 'Annuler le rendez-vous',
       cancel: 'Le garder',
     })) {
-      updateMutation.mutate({ id: rdv.id, data: { statut: 'Annulé' } });
-      // La consultation préparée pour cette heure n'attend plus personne.
+      // La consultation préparée pour cette heure n'attend plus personne. Elle est retirée avec lui : ce geste-là ne s'annule pas.
       const preparee = preparees?.[rdv.id]?.id;
+      updateMutation.mutate({ id: rdv.id, data: { statut: 'Annulé' }, avant: preparee ? undefined : { statut: rdv.statut || 'Planifié' }, message: 'Rendez-vous annulé', retour: 'Le remettre' });
       if (preparee) callSecretariat('cancel_consultation', { consultation_id: preparee }).then(() => queryClient.invalidateQueries({ queryKey: ['preparedVisits'] })).catch(() => toast.warning('La consultation préparée est restée', { description: 'Retirez-la dans le dossier du patient, onglet Consultation.' }));
     }
   };
@@ -231,8 +241,10 @@ export default function Agenda() {
     }
   };
 
-  const noterArrivee = (rdv) =>
-    updateMutation.mutate({ id: rdv.id, data: { arrive_a: enAttente(rdv) ? '' : format(new Date(), 'HH:mm') } });
+  const noterArrivee = (rdv) => updateMutation.mutate({
+    id: rdv.id, data: { arrive_a: enAttente(rdv) ? '' : format(new Date(), 'HH:mm') },
+    avant: { arrive_a: rdv.arrive_a || '' }, message: enAttente(rdv) ? 'Arrivée effacée' : 'Arrivée notée',
+  });
 
   // Praticien dont on gère les heures : celui du filtre, sinon l'utilisateur connecté.
   const praticienCreneaux = filterPraticien !== 'all' ? filterPraticien : currentUser?.email;
@@ -328,7 +340,7 @@ export default function Agenda() {
         )}
         </div>}
         <Button onClick={() => setFormulaire({ creneau: { date: vue === 'jour' ? cleJour : null, time: null } })} aria-label="Nouveau rendez-vous">
-          <Plus /> <span className="lg:hidden">RDV</span><span className="max-lg:hidden">Rendez-vous</span>
+          <Plus /> <span className="xl:hidden">RDV</span><span className="max-xl:hidden">Rendez-vous</span>
         </Button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -378,7 +390,7 @@ export default function Agenda() {
 
       <div className="min-h-0 flex-1">
         {isLoading ? (
-          <div className="flex h-full items-center justify-center"><Loader2 className="h-10 w-10 animate-spin text-primary" /></div>
+          <LoadingAgenda days={jours.length} label="Chargement de l'agenda" />
         ) : isError ? (
           <div role="alert" className="flex h-full flex-col items-center justify-center gap-3 text-muted-foreground">
             <p>L&apos;agenda n&apos;a pas pu être chargé.</p>

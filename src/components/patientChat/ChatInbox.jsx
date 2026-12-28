@@ -1,6 +1,6 @@
 import React from 'react';
 import { format } from 'date-fns';
-import { ChevronRight, Loader2 } from 'lucide-react';
+import { ChevronRight, MessagesSquare } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -8,13 +8,15 @@ import { atTime, dateLocale } from '@/i18n/dateLocale';
 import { createPageUrl } from '@/utils';
 import { getPatientDisplayName } from '../agenda/agendaUtils';
 import { usePatientChats } from './usePatientChat';
+import { LoadingRows } from '@/components/Loading';
+import EmptyState from '@/components/EmptyState';
 
 /** Messagerie : les patients qui ont écrit, ceux qui attendent une lecture en premier. */
 export default function ChatInbox({ patients }) {
   const { data: chats = [], isLoading, isError, refetch } = usePatientChats(true);
-  if (isLoading) return <div className="flex justify-center p-10"><Loader2 className="animate-spin" aria-label="Chargement des messages" /></div>;
+  if (isLoading) return <LoadingRows hasTile={false} label="Chargement des messages" className="rounded-3xl border p-3" />;
   if (isError) return <p role="alert" className="flex flex-wrap items-center gap-3 rounded-2xl bg-orange-50 p-4 text-orange-950">Les messages n&apos;ont pas pu être chargés. <Button size="sm" variant="outline" onClick={() => refetch()}>Réessayer</Button></p>;
-  if (!chats.length) return <p className="rounded-3xl bg-secondary px-5 py-10 text-center text-muted-foreground">Aucun message avec un patient. Ouvrez un dossier, puis « Plus » et « Messages ».</p>;
+  if (!chats.length) return <EmptyState icon={MessagesSquare} tone="aqua" title="Aucun message avec un patient" text="Pour écrire à un patient, ouvrez son dossier, puis « Plus » et « Messages »." className="rounded-3xl bg-secondary/60 md:min-h-[50vh]"><Button asChild variant="outline"><Link to={createPageUrl('Patients')}>Voir les patients</Link></Button></EmptyState>;
   return (
     <ul className="divide-y rounded-3xl border bg-card">
       {[...chats].sort((a, b) => Number(!!b.unread) - Number(!!a.unread)).map((chat) => (

@@ -24,7 +24,9 @@ for (const size of ['computer', 'phone']) {
     const page = await open('tom', 'Patients?patient=lea', { size });
     const lea = () => server.tables.Patient.find((p) => p.id === 'lea');
 
-    await page.getByRole('button', { name: 'Modifier la fiche' }).click();
+    // Sur téléphone, ce geste est rangé sous « ⋯ ».
+    if (size === 'phone') await page.getByRole('button', { name: 'Autres actions' }).click();
+    await page.getByRole(size === 'phone' ? 'menuitem' : 'button', { name: 'Modifier la fiche' }).click();
     await page.getByLabel('GSM').fill('0470');
     await page.getByLabel('E-mail').fill('lea@example.be');
     await page.getByLabel('Rue et numéro').fill('Rue Neuve 2');

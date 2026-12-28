@@ -1,173 +1,102 @@
 import React from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { 
-  User, 
-  Calendar, 
-  Paperclip, 
-  ExternalLink,
-  FileText,
-  Image as ImageIcon,
-  UserCheck,
-  Archive,
-  FolderInput
-} from 'lucide-react';
 import { format, isValid } from 'date-fns';
+import { Archive, ExternalLink, FileText, FolderInput, Image as ImageIcon, Paperclip, UserCheck } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { atTime, dateLocale } from '@/i18n/dateLocale';
-import { sanitizeMessage } from '@/lib/sanitizeHtml';
-import { getPatientDisplayName } from '../agenda/agendaUtils';
-import { estMessageSortant } from '../ehealth/ehealthBoxUtils';
-import { fileOf, openPatientFile } from '../documents/fileAddress';
 import { hasFile } from '@/lib/privateFiles';
-
-const TYPES = {
-  LAB_RESULT: 'Résultat labo',
-  RADIOLOGY: 'Imagerie',
-  DISCHARGE_REPORT: 'Rapport de sortie',
-  REFERRAL: 'Courrier',
-  OTHER: 'Autre'
-};
-const PRIORITES = { URGENT: 'Urgent', HIGH: 'Important', NORMAL: 'Normal', LOW: 'Faible' };
+import { sanitizeMessage } from '@/lib/sanitizeHtml';
+import { cn } from '@/lib/utils';
+import { getPatientDisplayName } from '../agenda/agendaUtils';
+import { fileOf, openPatientFile } from '../documents/fileAddress';
+import { estMessageSortant } from '../ehealth/ehealthBoxUtils';
+import { lookOfMessage, PRIORITIES, PRIORITY_TONES } from './messageLook';
 
 const formatReception = (valeur) => {
   const date = new Date(valeur || NaN);
-  return isValid(date) ? format(date, atTime('dd MMMM yyyy'), { locale: dateLocale }) : 'Date inconnue';
+  return isValid(date) ? format(date, atTime('d MMMM yyyy'), { locale: dateLocale }) : 'Date inconnue';
 };
 
+/** Un message ouvert : de qui, pour quel patient, puis le texte et les fichiers, comme des feuilles sur un bureau de couleur. */
 export default function MessageViewer({ message, patients, onAssignToPatient, onArchive, onReceive }) {
   const sortant = estMessageSortant(message);
+  const look = lookOfMessage(message);
   // Un message en texte brut garde ses retours à la ligne ; un message HTML gère les siens.
   const texteBrut = !/<[a-z][^>]*>/i.test(message.content || '');
-
-  const assignedPatient = message.assigned_to_patient_id 
-    ? patients.find(p => p.id === message.assigned_to_patient_id)
-    : null;
-
-  const getAttachmentIcon = (contentType) => {
-    if (contentType?.includes('image')) return <ImageIcon className="w-4 h-4" />;
-    if (contentType?.includes('pdf')) return <FileText className="w-4 h-4" />;
-    return <FileText className="w-4 h-4" />;
-  };
+  const attachments = message.attachments || [];
+  const assignedPatient = message.assigned_to_patient_id && patients.find((p) => p.id === message.assigned_to_patient_id);
 
   return (
-    <div className="space-y-4">
-      {/* En-tête du message */}
-      <Card>
-        <CardHeader>
-          <div className="flex flex-wrap justify-between items-start gap-3">
-            <div>
-              <CardTitle translate="no" className="text-xl mb-2">{message.subject}</CardTitle>
-              <div className="flex items-center gap-4 text-sm text-slate-600">
-                <div className="flex items-center gap-2">
-                  <User className="w-4 h-4" />
-                  <span translate="no">{message.sender_name || message.sender}</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Calendar className="w-4 h-4" />
-                  <span>{formatReception(message.received_date)}</span>
-                </div>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <Badge className={message.priority === 'URGENT' ? 'bg-red-100 text-red-800' : 'bg-slate-100 text-slate-800'}>
-                {PRIORITES[message.priority] || PRIORITES.NORMAL}
-              </Badge>
-              <Badge variant="outline">
-                {TYPES[message.message_type] || TYPES.OTHER}
-              </Badge>
-              {onArchive && !sortant && message.status !== 'ARCHIVED' && (
-                <Button size="sm" variant="ghost" onClick={onArchive} aria-label="Archiver le message" title="Archiver">
-                  <Archive className="w-4 h-4" />
-                </Button>
-              )}
-            </div>
+    <article className={cn('min-w-0 rounded-3xl p-3 md:min-h-full md:p-4', look.desk)}>
+      <header className="mb-4 flex items-start gap-3">
+        <span aria-hidden="true" className={cn('grid h-12 w-12 shrink-0 place-items-center rounded-lg', look.tile)}><look.icon className="h-6 w-6" /></span>
+        <div className="min-w-0 flex-1">
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+            <span className={cn('font-semibold', look.ink)}>{look.label}</span>
+            {PRIORITY_TONES[message.priority] && <Badge className={PRIORITY_TONES[message.priority]}>{PRIORITIES[message.priority]}</Badge>}
+          </p>
+          <h2 translate="no" className="break-words text-xl font-semibold leading-snug">{message.subject}</h2>
+          <p className="tabular break-words text-sm text-muted-foreground"><span translate="no">{message.sender_name || message.sender}</span>, <span>{formatReception(message.received_date)}</span></p>
+        </div>
+        {onArchive && !sortant && message.status !== 'ARCHIVED' && (
+          <Button size="icon" variant="ghost" className="shrink-0 hover:bg-card/70" onClick={onArchive} aria-label="Archiver le message" title="Archiver"><Archive /></Button>
+        )}
+      </header>
+
+      <div className="space-y-3">
+        {sortant && (
+          <p className="rounded-xl bg-orange-100 px-4 py-3 text-orange-900">
+            Message sortant enregistré localement : l&apos;envoi eHealthBox est simulé, le destinataire ne l&apos;a pas reçu.
+          </p>
+        )}
+
+        {message.assigned_to_patient_id ? (
+          <div className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-card px-4 py-2">
+            <UserCheck aria-hidden="true" className="h-5 w-5 shrink-0 text-green-700" />
+            <span className="min-w-0 flex-1">{sortant ? 'Patient concerné' : 'Assigné à'} : <strong>{getPatientDisplayName(assignedPatient) || 'dossier introuvable'}</strong></span>
+            {onAssignToPatient && !sortant && <Button size="sm" variant="ghost" onClick={onAssignToPatient}>Réassigner</Button>}
           </div>
-        </CardHeader>
-        <CardContent>
-          {sortant && (
-            <p className="mb-4 p-3 bg-orange-50 border border-orange-200 rounded-lg text-sm text-orange-900">
-              Message sortant enregistré localement : l'envoi eHealthBox est simulé, le destinataire ne l'a pas reçu.
-            </p>
-          )}
+        ) : onAssignToPatient && !sortant && (
+          <Button onClick={onAssignToPatient}><UserCheck /> Assigner à un patient</Button>
+        )}
 
-          {/* Patient assigné */}
-          {message.assigned_to_patient_id ? (
-            <div className="flex items-center gap-2 mb-4 p-3 bg-green-50 border border-green-200 rounded-lg">
-              <UserCheck className="w-5 h-5 text-green-600" />
-              <span className="text-green-900">
-                {sortant ? 'Patient concerné' : 'Assigné à'} : <strong>{getPatientDisplayName(assignedPatient) || 'dossier introuvable'}</strong>
-              </span>
-              {onAssignToPatient && !sortant && (
-                <Button size="sm" variant="ghost" className="ml-auto" onClick={onAssignToPatient}>
-                  Réassigner
-                </Button>
-              )}
+        <div className="rounded-xl bg-card p-4 xl:p-5">
+          {message.content ? (
+            <div
+              className={cn('prose max-w-[75ch] break-words text-foreground', texteBrut && 'whitespace-pre-wrap')}
+              dangerouslySetInnerHTML={{ __html: sanitizeMessage(message.content) }}
+            />
+          ) : <p className="text-muted-foreground">Message sans contenu</p>}
+        </div>
+
+        {attachments.length > 0 && (
+          <section className="rounded-xl bg-card p-4 xl:p-5">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+              <h3 className="flex items-center gap-2 font-semibold"><Paperclip aria-hidden="true" className="h-4 w-4" /> Pièces jointes ({attachments.length})</h3>
+              {onReceive && <Button onClick={onReceive}><FolderInput /> Ajouter au dossier</Button>}
             </div>
-          ) : onAssignToPatient && !sortant && (
-            <div className="mb-4">
-              <Button onClick={onAssignToPatient} className="bg-blue-600 hover:bg-blue-700">
-                <UserCheck className="w-4 h-4 mr-2" />
-                Assigner à un patient
-              </Button>
-            </div>
-          )}
-
-          {/* Contenu du message */}
-          <div className="prose prose-sm max-w-none bg-slate-50 p-4 rounded-lg">
-            {message.content
-              ? <div
-                  className={texteBrut ? 'whitespace-pre-wrap' : undefined}
-                  dangerouslySetInnerHTML={{ __html: sanitizeMessage(message.content) }}
-                />
-              : <p className="text-slate-500 italic">Message sans contenu</p>}
-          </div>
-
-          {/* Pièces jointes */}
-          {message.attachments && message.attachments.length > 0 && (
-            <div className="mt-6">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-                <h4 className="font-semibold text-slate-900 flex items-center gap-2">
-                  <Paperclip className="w-4 h-4" />
-                  Pièces jointes ({message.attachments.length})
-                </h4>
-                {onReceive && <Button onClick={onReceive}><FolderInput /> Ajouter au dossier</Button>}
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {message.attachments.map((attachment, index) => (
-                  <div key={index} className="flex items-center justify-between gap-3 p-3 border border-slate-200 rounded-lg">
-                    <div className="flex items-center gap-3">
-                      {getAttachmentIcon(attachment.content_type)}
-                      <div>
-                        <p className="font-medium text-slate-900">{attachment.filename}</p>
-                        <p className="text-xs text-slate-500">{attachment.content_type}</p>
-                        {attachment.is_dicom && (
-                          <Badge className="bg-purple-100 text-purple-800 mt-1" size="sm">
-                            DICOM
-                          </Badge>
-                        )}
-                      </div>
-                    </div>
+            <ul className="divide-y">
+              {attachments.map((attachment, index) => {
+                const file = fileOf(attachment.file_url);
+                const Icon = attachment.content_type?.includes('image') ? ImageIcon : FileText;
+                return (
+                  <li key={index} className="flex items-center gap-3 py-2">
+                    <Icon aria-hidden="true" className={cn('h-5 w-5 shrink-0', look.ink)} />
+                    <span className="min-w-0 flex-1">
+                      <span translate="no" className="block break-words font-medium">{attachment.filename}</span>
+                      {attachment.is_dicom && <Badge className="bg-purple-100 text-purple-800">DICOM</Badge>}
+                    </span>
                     <Button
-                      variant="outline"
-                      aria-label={`Ouvrir ${attachment.filename}`}
-                      disabled={!hasFile(fileOf(attachment.file_url))}
-                      title={hasFile(fileOf(attachment.file_url)) ? undefined : 'Fichier indisponible'}
-                      onClick={() => openPatientFile(fileOf(attachment.file_url), {
-                        patientId: message.assigned_to_patient_id,
-                        resourceType: 'EHealthBoxMessage',
-                        resourceId: message.id,
-                      })}
-                    >
-                      <ExternalLink /> Ouvrir
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-    </div>
+                      variant="outline" aria-label={`Ouvrir ${attachment.filename}`} disabled={!hasFile(file)} title={hasFile(file) ? undefined : 'Fichier indisponible'}
+                      onClick={() => openPatientFile(file, { patientId: message.assigned_to_patient_id, resourceType: 'EHealthBoxMessage', resourceId: message.id })}
+                    ><ExternalLink /> Ouvrir</Button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
+      </div>
+    </article>
   );
 }

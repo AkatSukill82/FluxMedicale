@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronDown, Ellipsis, FileDown, Plus } from 'lucide-react';
+import { Activity, ChevronDown, Ellipsis, FileDown, Plus } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -17,6 +17,8 @@ import { showNumber } from './measures';
 import { beforeAfter, entriesOf } from './measureSeries';
 import NewMeasureDialog from './NewMeasureDialog';
 import { usePatientMeasures } from './usePatientMeasures';
+import { LoadingRows } from '@/components/Loading';
+import EmptyState from '@/components/EmptyState';
 
 const time = (date) => new Date(date).getTime();
 export const canDraw = (row) => row.lines.some((line) => line.points.length > 1);
@@ -143,14 +145,14 @@ export default function MeasuresPanel({ patient }) {
           )}
         </div>
       </div>
-      {isLoading ? <p className="py-10 text-center text-muted-foreground">Chargement des mesures…</p>
+      {isLoading ? <LoadingRows label="Chargement des mesures" className="rounded-3xl border p-3" />
         : isError ? (
           <div role="alert" className="flex flex-col items-center gap-3 py-10 text-center">
             <p>Les mesures n&apos;ont pas pu être chargées.</p>
             <Button variant="outline" onClick={() => refetch()}>Réessayer</Button>
           </div>
         ) : rows.length === 0 ? (
-          <p className="rounded-3xl bg-secondary px-5 py-10 text-center text-muted-foreground">Aucune mesure pour ce patient. La tension, le poids et vos propres mesures s&apos;encodent dans la consultation, ou ici.</p>
+          <EmptyState icon={Activity} tone="aqua" title="Aucune mesure pour ce patient" text="La tension, le poids et vos propres mesures s'encodent dans la consultation, ou ici." className="rounded-3xl bg-secondary/60" />
         ) : (
           <ul className="divide-y overflow-hidden rounded-3xl border bg-card">
             {rows.map((row) => (

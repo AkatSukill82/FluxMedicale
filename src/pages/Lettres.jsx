@@ -24,6 +24,8 @@ import { recordPatientAccess } from '@/lib/auditLog';
 import { plainError } from '@/lib/plainError';
 import { isMember } from '@/lib/practice';
 import { createPageUrl } from '@/utils';
+import { LoadingRows } from '@/components/Loading';
+import EmptyState from '@/components/EmptyState';
 
 const LetterView = React.lazy(() => import('@/components/letters/LetterView'));
 const EMPTY = [];
@@ -126,9 +128,9 @@ function LettersHome({ user, rights, open }) {
 
       <section aria-labelledby="lettres-miennes" className="space-y-3">
         <h2 id="lettres-miennes" className="text-lg font-semibold">Mes lettres</h2>
-        {isLoading ? <Loader2 aria-label="Chargement" className="h-5 w-5 animate-spin text-muted-foreground" />
+        {isLoading ? <LoadingRows rows={3} label="Chargement des lettres" className="rounded-2xl border p-2" />
           : isError ? <p role="alert" className="flex flex-wrap items-center gap-3">Vos lettres n&apos;ont pas pu être lues. <Button type="button" size="sm" variant="outline" onClick={() => refetch()}>Réessayer</Button></p>
-            : mine.length === 0 ? <p className="text-muted-foreground">Vos lettres s&apos;enregistrent ici, toutes seules, dès que vous écrivez.</p>
+            : mine.length === 0 ? <EmptyState icon={FileText} tone="creme" title="Pas encore de lettre" text="Vos lettres s'enregistrent ici, toutes seules, dès que vous écrivez." className="rounded-3xl bg-secondary/60" />
               : <ul className="divide-y rounded-2xl border bg-card">{mine.map((letter) => row(letter, true))}</ul>}
       </section>
       {shared.length > 0 && (

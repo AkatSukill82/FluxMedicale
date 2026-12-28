@@ -36,8 +36,8 @@ async function start(t, changes = {}) {
 }
 
 /** Le premier jour libre, puis la première heure. */
-async function pickFirst(page) {
-  await page.getByRole('list').getByRole('button', { disabled: false }).first().click();
+async function pickFirst(page, day = 0) {
+  await page.getByRole('list').getByRole('button', { disabled: false }).nth(day).click();
   const time = page.getByRole('button', { name: /^\d\d:\d\d$/ }).first();
   const chosen = await time.textContent();
   await time.click();
@@ -94,11 +94,12 @@ test('heure prise entre-temps : le patient en choisit une autre sans réécrire 
   const { visit, server, problems } = await start(t, OPEN);
   const page = await visit(`rendez-vous/${CODE}`, { size: 'phone', language: 'nl' });
   await page.getByRole('heading', { name: 'Een afspraak maken' }).waitFor();
-  const time = await pickFirst(page);
+  // Le premier jour n'a parfois plus qu'une heure libre : le suivant en a toujours une autre à proposer.
+  const time = await pickFirst(page, 1);
   await page.getByLabel('Voornaam').fill('Lou');
   await page.getByLabel('Naam', { exact: true }).fill('Peeters');
   await page.getByLabel('Telefoon').fill('0470 00 00 88');
-  const [{ date }] = await page.evaluate(async ([code, address]) => (await (await fetch(address, {
+  const [, { date }] = await page.evaluate(async ([code, address]) => (await (await fetch(address, {
     method: 'POST', body: JSON.stringify({ action: 'page', data: { code } }),
   })).json()).jours.filter(({ complet }) => !complet), [CODE, `${server.url}/api/apps/test/functions/publicBooking`]);
   server.tables.RendezVous.push({ id: 'pris', date, heure_debut: time, duree_estimee: 30, type_consultation: 'Consultation', statut: 'Planifié', medecin_assigne: people.tom.email, cabinet_id: 'oak' });

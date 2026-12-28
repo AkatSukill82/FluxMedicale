@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { CalendarPlus, Check, ClipboardList } from 'lucide-react';
 import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
+import { doneWithUndo } from '@/lib/undo';
 import { Button } from '@/components/ui/button';
 import { createPageUrl } from '@/utils';
 import { formatDate } from '../prescriptions/drugSafety';
@@ -34,16 +35,19 @@ export default function PatientTasks({ patient, currentUser }) {
   // Tant que les dépistages ne sont pas lus, on ne propose rien : il a peut-être été fait.
   const toScreen = screenings ? dueScreenings(patient, screenings) : [];
 
+  const refresh = () => ['follow-up-tasks', 'recalls'].forEach((key) => queryClient.invalidateQueries({ queryKey: [key] }));
   const complete = useMutation({
     mutationFn: (task) => base44.entities.FollowUpTask.update(task.id, {
       status: 'COMPLETED',
       completed_at: new Date().toISOString(),
       completed_by: currentUser?.email,
     }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['follow-up-tasks'] });
-      queryClient.invalidateQueries({ queryKey: ['recalls'] });
-      toast.success('Tâche terminée');
+    onSuccess: (_, task) => {
+      refresh();
+      doneWithUndo('Tâche terminée', async () => {
+        await base44.entities.FollowUpTask.update(task.id, { status: task.status, completed_at: null, completed_by: null });
+        refresh();
+      });
     },
     onError: () => toast.error("La tâche n'a pas pu être mise à jour"),
   });

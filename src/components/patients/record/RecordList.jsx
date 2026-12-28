@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, Loader2, Search, WifiOff } from 'lucide-react';
+import { ChevronLeft, Search, WifiOff } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { cn } from '@/lib/utils';
 import { FILE_TYPES, WRITTEN_TYPES } from '../../documents/documentTypes';
 import { useI18n } from '../../i18n/i18nContext';
+import { LoadingRows } from '../../Loading';
 import { flagLabel, isAbnormal } from '../../lab/labData';
 import { formatDate } from '../../prescriptions/drugSafety';
 import { kindOf, KINDS } from './entries';
@@ -134,7 +135,7 @@ export default function RecordList({ record, filter, onFilter, years, shown, sel
           {record.isOnline && <Button size="sm" variant="outline" onClick={record.retry}>Réessayer</Button>}
         </div>
       )}
-      {record.isLoading ? <div className="flex justify-center p-8"><Loader2 className="animate-spin" aria-label="Chargement du dossier" /></div>
+      {record.isLoading ? <LoadingRows label="Chargement du dossier" />
         : shown.length === 0 ? (
           <div className="space-y-3 px-3 py-4 text-muted-foreground">
             <p>{isFiltered ? 'Rien ne correspond dans ce dossier.' : only === 'labo' ? 'Aucun résultat pour ce patient.' : only === 'document' ? 'Aucun document pour ce patient.' : 'Rien encore dans ce dossier.'}</p>

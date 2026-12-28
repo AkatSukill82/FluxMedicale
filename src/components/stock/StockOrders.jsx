@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -32,9 +32,11 @@ import {
   applyMovement, getMinQuantity, getQuantity, getSuggestedOrder, invalidateStock, todayStr
 } from './stockUtils';
 import { formatEuros } from '@/lib/money';
+import EmptyState from '../EmptyState';
+import { LoadingRows } from '../Loading';
 
 const STATUS_CONFIG = {
-  brouillon: { label: 'Brouillon', color: 'bg-slate-100 text-slate-800' },
+  brouillon: { label: 'Brouillon', color: 'bg-secondary text-foreground' },
   envoyee: { label: 'Envoyée', color: 'bg-blue-100 text-blue-800' },
   confirmee: { label: 'Confirmée', color: 'bg-purple-100 text-purple-800' },
   livree: { label: 'Livrée', color: 'bg-green-100 text-green-800' },
@@ -57,7 +59,7 @@ export default function StockOrders({ stocks = [], productToOrder = null, onProd
   const [showCreateOrder, setShowCreateOrder] = useState(false);
   const [selectedProducts, setSelectedProducts] = useState([]);
 
-  const { data: orders = [], isLoading } = useQuery({
+  const { data: orders = [], isLoading, isError } = useQuery({
     queryKey: ['stockOrders'],
     queryFn: () => base44.entities.StockOrder.list('-created_date', 100)
   });
@@ -154,57 +156,30 @@ export default function StockOrders({ stocks = [], productToOrder = null, onProd
   // Produits en stock bas pour suggestion
   const lowStockProducts = stocks.filter(s => getQuantity(s) <= getMinQuantity(s));
 
+  const order = <Button variant={lowStockProducts.length > 0 ? 'outline' : 'default'} onClick={() => setShowCreateOrder(true)}><Plus /> Nouvelle commande</Button>;
+
   return (
     <div className="space-y-4">
-      {/* Header */}
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <p className="text-sm text-muted-foreground">
-            {lowStockProducts.length} produit(s) à commander
-          </p>
-        </div>
-        <Button onClick={() => setShowCreateOrder(true)}>
-          <Plus className="w-4 h-4 mr-2" />
-          Nouvelle commande
-        </Button>
-      </div>
-
-      {/* Suggestions de commande */}
       {lowStockProducts.length > 0 && (
-        <Card className="border-orange-200 bg-orange-50">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm flex items-center gap-2 text-orange-800">
-              <ShoppingCart className="w-4 h-4" />
-              Produits à commander
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex flex-wrap gap-2">
-              {lowStockProducts.slice(0, 5).map(p => (
-                <Badge key={p.id} variant="outline" className="bg-white">
-                  {p.product_name} ({getQuantity(p)}/{getMinQuantity(p)})
-                </Badge>
-              ))}
-              {lowStockProducts.length > 5 && (
-                <Badge variant="secondary">+{lowStockProducts.length - 5} autres</Badge>
-              )}
+        <section className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-3xl bg-orange-50 p-4 text-orange-900">
+          <div className="min-w-0 flex-1 basis-72 space-y-1.5">
+            <h2 className="flex items-center gap-2 text-lg font-semibold"><ShoppingCart aria-hidden="true" className="h-5 w-5 shrink-0" /> Produits à commander</h2>
+            <div className="flex flex-wrap gap-1.5">
+              {lowStockProducts.slice(0, 5).map((p) => <Badge key={p.id} variant="outline" className="border-orange-200 bg-card text-foreground"><span translate="no">{p.product_name}</span> <span className="tabular ml-1.5 text-muted-foreground">{getQuantity(p)}/{getMinQuantity(p)}</span></Badge>)}
+              {lowStockProducts.length > 5 && <Badge variant="outline" className="border-orange-200 bg-card text-foreground">+{lowStockProducts.length - 5} autres</Badge>}
             </div>
-            <Button 
-              size="sm" 
-              className="mt-3"
-              onClick={() => {
-                setSelectedProducts(lowStockProducts.map(toOrderItem));
-                setShowCreateOrder(true);
-              }}
-            >
-              Créer commande pour tous
-            </Button>
-          </CardContent>
-        </Card>
+          </div>
+          <Button onClick={() => { setSelectedProducts(lowStockProducts.map(toOrderItem)); setShowCreateOrder(true); }}>Créer commande pour tous</Button>
+        </section>
       )}
 
-      {/* Liste des commandes */}
-      <Card>
+      {isLoading ? <LoadingRows label="Chargement des commandes" className="rounded-3xl border p-3" /> : isError ? (
+        <p role="alert" className="py-10 text-center">Les commandes n&apos;ont pas pu être chargées.</p>
+      ) : orders.length === 0 ? (
+        <EmptyState icon={ShoppingCart} tone="peche" title="Aucune commande pour l'instant" text="Vous préparez la commande ici. À la livraison, le stock se met à jour." className="rounded-3xl bg-secondary/60">{order}</EmptyState>
+      ) : <>
+      <div className="flex justify-end">{order}</div>
+      <Card className="overflow-hidden rounded-3xl border bg-card">
         <Table>
           <TableHeader>
             <TableRow>
@@ -218,20 +193,13 @@ export default function StockOrders({ stocks = [], productToOrder = null, onProd
             </TableRow>
           </TableHeader>
           <TableBody>
-            {orders.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
-                  {isLoading ? 'Chargement...' : 'Aucune commande'}
-                </TableCell>
-              </TableRow>
-            ) : (
-              orders.map(order => (
+            {orders.map((order) => (
                 <TableRow key={order.id}>
                   <TableCell className="font-mono">{order.order_number || order.id.slice(0, 8)}</TableCell>
                   <TableCell>{order.supplier}</TableCell>
                   <TableCell>{formatDateSafe(order.order_date)}</TableCell>
                   <TableCell>{order.items?.length || 0} article(s)</TableCell>
-                  <TableCell>{order.total_amount?.toFixed(2) || '0.00'}€</TableCell>
+                  <TableCell className="tabular">{formatEuros(order.total_amount || 0)}</TableCell>
                   <TableCell>
                     <Badge className={STATUS_CONFIG[order.status]?.color}>
                       {STATUS_CONFIG[order.status]?.label || order.status}
@@ -287,11 +255,11 @@ export default function StockOrders({ stocks = [], productToOrder = null, onProd
                     </div>
                   </TableCell>
                 </TableRow>
-              ))
-            )}
+              ))}
           </TableBody>
         </Table>
       </Card>
+      </>}
 
       {/* Modal création commande */}
       {showCreateOrder && (

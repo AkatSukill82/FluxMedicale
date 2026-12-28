@@ -1,6 +1,9 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
+import EmptyState from '@/components/EmptyState';
+import { LoadingRows } from '@/components/Loading';
+import { doneWithUndo } from '@/lib/undo';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -240,7 +243,10 @@ export default function InternalMessaging({ patientContext = null }) {
       await base44.entities.MessageThread.update(id, { is_archived: true });
       queryClient.invalidateQueries({ queryKey: ['messageThreads'] });
       ouvrirThread(null);
-      toast.success('Conversation archivée');
+      doneWithUndo('Conversation archivée', async () => {
+        await base44.entities.MessageThread.update(id, { is_archived: false });
+        queryClient.invalidateQueries({ queryKey: ['messageThreads'] });
+      });
     } catch (error) {
       handleError(error, "La conversation n'a pas été archivée");
     }
@@ -282,7 +288,7 @@ export default function InternalMessaging({ patientContext = null }) {
   };
 
   return (
-    <div className="flex h-[calc(100vh-12rem)] bg-white rounded-lg border overflow-hidden">
+    <div className="flex h-[calc(100dvh-21rem)] min-h-96 md:h-[calc(100dvh-15rem)] bg-card rounded-3xl border overflow-hidden">
       {/* Liste des conversations */}
       <div className={`${selectedThread ? 'hidden md:flex' : 'flex'} w-full md:w-80 border-r flex-col`}>
         <div className="p-4 border-b">
@@ -306,16 +312,11 @@ export default function InternalMessaging({ patientContext = null }) {
 
         <ScrollArea className="flex-1">
           {threadsLoading ? (
-            <div className="flex items-center justify-center h-32">
-              <Loader2 className="w-6 h-6 animate-spin text-slate-400" />
-            </div>
+            <LoadingRows label="Chargement des conversations" className="p-2" />
           ) : threadsError ? (
             <p role="alert" className="p-4 text-center text-red-600">Les conversations n'ont pas pu être chargées.</p>
           ) : filteredThreads.length === 0 ? (
-            <div className="p-4 text-center text-slate-500">
-              <MessageSquare className="w-12 h-12 mx-auto mb-2 text-slate-300" />
-              <p>Aucune conversation</p>
-            </div>
+            <EmptyState isCompact icon={MessageSquare} title={searchQuery ? 'Aucune conversation trouvée' : 'Aucune conversation'} text={searchQuery ? undefined : 'Écrivez à un collègue du cabinet avec « + ».'} />
           ) : (
             filteredThreads.map(thread => {
               const unread = getUnreadCount(thread);
@@ -327,7 +328,7 @@ export default function InternalMessaging({ patientContext = null }) {
                   key={thread.id}
                   onClick={() => ouvrirThread(thread)}
                   className={`w-full text-left p-3 border-b cursor-pointer hover:bg-slate-50 transition-colors ${
-                    isSelected ? 'bg-blue-50 border-l-4 border-l-blue-500' : ''
+                    isSelected ? 'bg-accent hover:bg-accent' : ''
                   }`}
                 >
                   <div className="flex items-start gap-3">
@@ -567,16 +568,9 @@ export default function InternalMessaging({ patientContext = null }) {
             </div>
           </>
         ) : (
-          <div className="flex-1 flex items-center justify-center text-slate-500">
-            <div className="text-center">
-              <MessageSquare className="w-16 h-16 mx-auto mb-4 text-slate-300" />
-              <h3 className="font-medium text-lg mb-2">Sélectionnez une conversation</h3>
-              <p className="text-sm">ou créez-en une nouvelle</p>
-              <Button className="mt-4" onClick={() => setShowNewThread(true)}>
-                <Plus className="w-4 h-4 mr-2" /> Nouvelle conversation
-              </Button>
-            </div>
-          </div>
+          <EmptyState icon={MessageSquare} title="Choisissez une conversation" text="Ou écrivez à un collègue du cabinet." className="flex-1">
+            <Button onClick={() => setShowNewThread(true)}><Plus /> Nouvelle conversation</Button>
+          </EmptyState>
         )}
       </div>
 

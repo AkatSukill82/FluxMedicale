@@ -1,5 +1,21 @@
 [
   {
+    "number": "0.31",
+    "date": "2026-12-28",
+    "title": "Plus confortable sur téléphone et tablette",
+    "items": [
+      { "id": "0.31-1", "kind": "nouveau", "text": "Après « Fait », un bouton « Annuler » reste quelques secondes : tâche, rappel, message archivé, traitement arrêté, rendez-vous déplacé ou annulé" },
+      { "id": "0.31-2", "kind": "nouveau", "text": "Dans Messagerie, chaque type de courrier a sa couleur. La recherche est en haut et les filtres tiennent dans un seul bouton" },
+      { "id": "0.31-3", "kind": "mieux", "text": "Sur téléphone, la liste montre un patient par ligne, avec ses allergies" },
+      { "id": "0.31-4", "kind": "mieux", "text": "Sur téléphone, le haut du dossier prend moins de place et l'assistant ne cache plus le texte. « Modifier la fiche » est sous « ⋯ »" },
+      { "id": "0.31-5", "kind": "mieux", "text": "Sur tablette et téléphone, les rendez-vous de l'agenda sont plus hauts, donc plus faciles à toucher" },
+      { "id": "0.31-6", "kind": "mieux", "text": "La semaine glisse du côté où vous allez. Sur téléphone, une fiche arrive de la droite et la liste revient au même endroit" },
+      { "id": "0.31-7", "kind": "mieux", "text": "Garde et Stock ont une nouvelle présentation. Une page vide dit quoi faire et montre le bouton pour commencer" },
+      { "id": "0.31-8", "kind": "mieux", "text": "Pendant le chargement, la forme de la page apparaît à la place du rond qui tourne" },
+      { "id": "0.31-9", "kind": "corrige", "text": "État des services ne dit plus « Tout fonctionne » pour les services qui ne sont pas encore reliés à FluxMed" }
+    ]
+  },
+  {
     "number": "0.30",
     "date": "2026-12-27",
     "title": "Un accès pour chaque métier du cabinet",

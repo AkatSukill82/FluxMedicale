@@ -5,6 +5,7 @@ import { base44 } from '@/api/base44Client';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { plainError } from '@/lib/plainError';
+import { doneWithUndo } from '@/lib/undo';
 import ChapterIVRequestDetail from '../chapterIV/ChapterIVRequestDetail';
 import OfficeRequestReview from '../secretariat/OfficeRequestReview';
 import { Task, TaskList } from '../TaskList';
@@ -20,11 +21,12 @@ export default function PatientMedicationTasks({ patient, canPrescribe }) {
   const { tasks, isError, refetch } = useMedicationTasks({ patientId: patient.id });
   const [opened, setOpened] = useState(null);
   const close = () => setOpened(null);
+  const refresh = () => ['allPrescriptionReminders', 'prescriptionReminders'].forEach((key) => queryClient.invalidateQueries({ queryKey: [key] }));
   const complete = useMutation({
     mutationFn: (id) => base44.entities.PrescriptionReminder.update(id, { status: 'completed' }),
-    onSuccess: () => {
-      ['allPrescriptionReminders', 'prescriptionReminders'].forEach((key) => queryClient.invalidateQueries({ queryKey: [key] }));
-      toast.success('Rappel fait');
+    onSuccess: (_, id) => {
+      refresh();
+      doneWithUndo('Rappel fait', async () => { await base44.entities.PrescriptionReminder.update(id, { status: 'active' }); refresh(); });
     },
     onError: (error) => toast.error("Le rappel n'a pas été mis à jour", { description: plainError(error) }),
   });

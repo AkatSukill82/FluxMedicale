@@ -2,15 +2,18 @@ import React, { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { addMonths, format, parseISO } from 'date-fns';
 import { Link } from 'react-router-dom';
-import { CalendarPlus, Check, Ellipsis, Phone, Plus } from 'lucide-react';
+import { BellRing, CalendarPlus, Check, Ellipsis, Phone, Plus, ShieldCheck, Syringe } from 'lucide-react';
 import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 import { plainError } from '@/lib/plainError';
+import { doneWithUndo } from '@/lib/undo';
 import { createPageUrl } from '@/utils';
 import { getPatientDisplayName } from '../agenda/agendaUtils';
+import EmptyState from '../EmptyState';
+import { LoadingRows } from '../Loading';
 import NewRecallDialog from './NewRecallDialog';
 import ScreeningDialog from './ScreeningDialog';
 
@@ -32,12 +35,14 @@ function Due({ item }) {
 
 function RecallItem({ item, patient, onScreening }) {
   const queryClient = useQueryClient();
+  const refresh = () => ['recalls', 'follow-up-tasks'].forEach((key) => queryClient.invalidateQueries({ queryKey: [key] }));
   const update = useMutation({
     mutationFn: ({ data }) => base44.entities.FollowUpTask.update(item.id, data),
-    onSuccess: (_, { message }) => {
-      queryClient.invalidateQueries({ queryKey: ['recalls'] });
-      queryClient.invalidateQueries({ queryKey: ['follow-up-tasks'] });
-      toast.success(message);
+    onSuccess: (_, { data, message }) => {
+      refresh();
+      const { task } = item;
+      const before = Object.fromEntries(Object.keys(data).map((key) => [key, task[key] ?? null]));
+      doneWithUndo(message, async () => { await base44.entities.FollowUpTask.update(task.id, before); refresh(); });
     },
     onError: (error) => toast.error("Le rappel n'a pas changé", { description: plainError(error) }),
   });
@@ -88,7 +93,7 @@ export default function RecallList({ recalls }) {
   const [isAdding, setIsAdding] = useState(false);
   const groups = { followUps, screenings, base }[view];
 
-  if (isLoading) return <p className="py-16 text-center text-muted-foreground">Chargement des rappels…</p>;
+  if (isLoading) return <LoadingRows hasTile={false} label="Chargement des rappels" className="rounded-3xl border p-3" />;
   if (isError) {
     return (
       <div role="alert" className="flex flex-col items-center gap-3 py-16 text-center">
@@ -129,9 +134,12 @@ export default function RecallList({ recalls }) {
             <p>Les vaccinations n&apos;ont pas pu être chargées.</p>
             <Button variant="outline" onClick={() => refetchBase()}>Réessayer</Button>
           </div>
-        ) : <p className="py-16 text-center text-muted-foreground">Chargement des vaccins…</p>
+        ) : <LoadingRows hasTile={false} label="Chargement des vaccins" className="rounded-3xl border p-3" />
       ) : groups.length === 0 ? (
-        <p className="rounded-3xl bg-secondary px-5 py-10 text-center text-muted-foreground">{{ followUps: 'Personne à rappeler ce mois-ci.', base: 'Aucun vaccin de base à proposer.', screenings: 'Aucun dépistage à proposer.' }[view]}</p>
+        <EmptyState
+          icon={{ followUps: BellRing, base: Syringe, screenings: ShieldCheck }[view]} tone="menthe"
+          title={{ followUps: 'Personne à rappeler ce mois-ci.', base: 'Aucun vaccin de base à proposer.', screenings: 'Aucun dépistage à proposer.' }[view]}
+        />
       ) : (
         <ul className="divide-y rounded-3xl border bg-card">
           {groups.slice(0, limit).map(({ patient, items }) => {

@@ -18,6 +18,7 @@ import HealthPanel from '@/components/health/HealthPanel';
 import { downloadCsv } from '@/components/utils/csv';
 import { recordAudit } from '@/lib/auditLog';
 import StatStrip from '../components/StatStrip';
+import { LoadingPage } from '@/components/Loading';
 
 /** Au-delà, l'affichage du tableau fige le navigateur ; l'export reste complet. */
 const MAX_ROWS = 500;
@@ -112,7 +113,7 @@ export default function AuditPage() {
 
   // Évite d'afficher « Authentification requise » le temps de lire la session.
   if (!userLoaded) {
-    return <p className="p-8 text-center text-muted-foreground">Chargement...</p>;
+    return <LoadingPage label="Chargement du journal" />;
   }
 
   return (

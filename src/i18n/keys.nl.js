@@ -10,6 +10,7 @@ export default {
   'nav.version': 'Versie',
   'nav.whatsNew': 'nieuw',
   'nav.unread': 'ongelezen nieuws',
+  'common.undo': 'Ongedaan maken',
   'common.admin': 'Beheerder',
   'dashboard.noResults': 'Geen patiënten gevonden.',
   'nav.dashboard': 'Dashboard',

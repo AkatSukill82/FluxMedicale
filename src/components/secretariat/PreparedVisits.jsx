@@ -21,6 +21,7 @@ import { LookIcon } from '../patients/record/look';
 import Panes from '../patients/record/Panes';
 import { formatDate } from '../prescriptions/drugSafety';
 import { callSecretariat, lastDoctorId, rememberDoctor } from './secretariat';
+import { LoadingRows } from '@/components/Loading';
 
 /** Une secrétaire note ce que le patient dit. Une secrétaire médicale peut aussi encoder ce que le médecin lui dicte. */
 const DESK_FIELDS = [['anamnese', 'Ce que dit le patient', 'Depuis quand, ce qui le gêne, ce qu\'il a déjà pris', 4]];
@@ -165,7 +166,7 @@ export default function PreparedVisits({ patient, currentUser, appointmentId, on
           <p role="status" className="flex items-center gap-3 rounded-2xl bg-green-50 p-4 text-lg font-semibold text-green-900"><CheckCircle className="h-6 w-6 shrink-0" aria-hidden="true" /> {`Transmise à Dr ${sentTo.full_name || sentTo.email}`}</p>
           <Button variant="outline" onClick={() => setSentTo(null)}><Plus /> Une autre consultation</Button>
         </div>
-      ) : doctors.length === 0 || isPending || (appointmentId && (bookingQuery.isPending || isLoading)) ? <div className="flex justify-center p-6"><Loader2 className="animate-spin" aria-label="Chargement" /></div> : (
+      ) : doctors.length === 0 || isPending || (appointmentId && (bookingQuery.isPending || isLoading)) ? <LoadingRows rows={4} label="Chargement" /> : (
         <VisitForm
           key={editing?.id || (isBookingDone ? 'nouvelle' : booking?.id) || 'nouvelle'} patient={patient} visit={editing} booking={isBookingDone ? undefined : booking} fields={mayBill(currentUser) ? FIELDS : DESK_FIELDS} doctors={doctors} appointments={appointments} onDirtyChange={noteDirty} onSaved={(doctor) => { setEditing(null); setSentTo(doctor); setIsBookingDone(true); }}
         />
@@ -176,7 +177,7 @@ export default function PreparedVisits({ patient, currentUser, appointmentId, on
   return (
     <Panes look="consultation" label="Consultations que vous avez préparées" side={side}>
       <h2 className="px-1 font-semibold">Préparées par vous</h2>
-      {isLoading ? <div className="flex justify-center p-6"><Loader2 className="animate-spin" aria-label="Chargement" /></div> : isError ? (
+      {isLoading ? <LoadingRows rows={4} label="Chargement" /> : isError ? (
         <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl bg-card px-4 py-3 text-orange-900">
           <p className="flex-1">Vos consultations n&apos;ont pas pu être lues.</p>
           <Button variant="outline" size="sm" onClick={() => refetch()}>Réessayer</Button>

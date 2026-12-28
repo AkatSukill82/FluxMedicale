@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { addMonths, format, startOfMonth, subDays } from 'date-fns';
 import { dateLocale } from '@/i18n/dateLocale';
-import { ChevronLeft, ChevronRight, Download, Ellipsis, Loader2, Search } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, Ellipsis, ReceiptText, Search } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import {
@@ -35,6 +35,8 @@ import MyCareNetManager from '@/components/mycarenet/MyCareNetManager';
 import TiersPayantDashboard from '@/components/tierspayant/TiersPayantDashboard';
 import { callSecretariat, isSecretariat } from '@/components/secretariat/secretariat';
 import { isSimulated } from '@/lib/integrationStatus';
+import { LoadingRows } from '@/components/Loading';
+import EmptyState from '@/components/EmptyState';
 
 const LIMIT = 1000;
 const RECENT = 25;
@@ -163,7 +165,7 @@ export default function FacturationPage() {
           <Button size="sm" variant="outline" onClick={() => refetch()}>Réessayer</Button>
         </div>
       ) : isLoading ? (
-        <div className="flex justify-center p-10"><Loader2 className="animate-spin" /></div>
+        <LoadingRows label="Chargement des factures" className="rounded-3xl border p-3" />
       ) : (
         <>
           <section aria-label="Résumé" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -251,7 +253,7 @@ export default function FacturationPage() {
               </div>
             </div>
             {visible.length === 0
-              ? <p className="text-muted-foreground">{words ? 'Aucune attestation à ce nom.' : onlyUnpaid ? 'Tous les patients ont payé.' : 'Aucune attestation ce mois-ci.'}</p>
+              ? <EmptyState icon={ReceiptText} tone={onlyUnpaid && !words ? 'menthe' : 'encre'} title={words ? 'Aucune attestation à ce nom.' : onlyUnpaid ? 'Tous les patients ont payé.' : 'Aucune attestation ce mois-ci.'} className="rounded-3xl bg-secondary/60" />
               : <InvoiceList withPatient invoices={showAll ? visible : visible.slice(0, RECENT)} getPatient={(id) => patients.find((p) => p.id === id)} />}
             {!showAll && visible.length > RECENT && <Button variant="outline" onClick={() => setShowAll(true)}>Voir les {visible.length} attestations</Button>}
           </section>

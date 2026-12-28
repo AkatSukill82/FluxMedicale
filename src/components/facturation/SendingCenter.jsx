@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Loader2, Search, Send } from 'lucide-react';
+import { Search, Send } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
@@ -22,6 +22,7 @@ import ErrorInvoicesPanel from './ErrorInvoicesPanel';
 import InvoiceDetailsModal from './InvoiceDetailsModal';
 import { canBeSent, formatCents, formatDateSafe, invalidateBilling, invoiceTypeLabel, sendingState, useBillingAccess, warnUnverified } from './invoiceUtils';
 import SendDialog from './SendDialog';
+import { LoadingRows } from '@/components/Loading';
 
 /** Nombre d'attestations que le serveur accepte à la fois. */
 const MAX_SENT = 200;
@@ -124,7 +125,7 @@ export default function SendingCenter({ invoices, patients, isLoading }) {
     setIsSending(false);
   };
 
-  if (isLoading) return <div className="flex justify-center p-10"><Loader2 className="animate-spin" aria-label="Chargement" /></div>;
+  if (isLoading) return <LoadingRows rows={4} label="Chargement" />;
 
   const numberOf = (id) => batches.find((batch) => batch.id === id)?.batch_number;
   const facts = (invoice) => [formatDateSafe(invoice.invoice_date), invoice.oa_name || 'mutuelle inconnue', doctorNames.length > 1 && invoice.doctorName && `Dr ${invoice.doctorName}`, invoiceTypeLabel(invoice.type), invoice.encode_par && `créée par ${invoice.encode_par}`];

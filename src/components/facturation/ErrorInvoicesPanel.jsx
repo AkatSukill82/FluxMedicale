@@ -11,6 +11,7 @@ import { useI18n } from '../i18n/i18nContext';
 import InvoiceDetailsModal from './InvoiceDetailsModal';
 import RefusalExplanation, { RefusalSource, useInsurerErrors } from './insurerErrors/RefusalExplanation';
 import { formatCents, formatDateSafe, invalidateBilling, isInsuranceError, useBillingAccess } from './invoiceUtils';
+import { LoadingRows } from '@/components/Loading';
 
 /** Attestations refusées : la raison et la correction, sans rien devoir ouvrir. */
 export default function ErrorInvoicesPanel({ invoices, patients, isLoading }) {
@@ -41,7 +42,7 @@ export default function ErrorInvoicesPanel({ invoices, patients, isLoading }) {
     onError: (error) => toast.error('La facture n\'a pas pu être remise en attente', { description: plainError(error) })
   });
 
-  if (isLoading) return <div className="flex justify-center p-10"><Loader2 className="animate-spin" /></div>;
+  if (isLoading) return <LoadingRows rows={4} label="Chargement" />;
   if (errorInvoices.length === 0) return <TaskList empty={`${t('billing.noErrorInvoices')}.`} />;
 
   return (

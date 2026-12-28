@@ -10,6 +10,7 @@ export default {
   'nav.version': 'Version',
   'nav.whatsNew': 'what\'s new',
   'nav.unread': 'unread news',
+  'common.undo': 'Undo',
   'common.admin': 'Administrator',
   'dashboard.noResults': 'No patients found.',
   'nav.dashboard': 'Dashboard',

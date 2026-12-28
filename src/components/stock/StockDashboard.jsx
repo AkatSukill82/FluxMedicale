@@ -2,16 +2,8 @@ import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import {
-  Package,
-  AlertTriangle,
-  Plus,
-  ShoppingCart,
-  FileText
-} from 'lucide-react';
+import { Package, Plus } from 'lucide-react';
 
 import StockList from './StockList';
 import StockForm from './StockForm';
@@ -19,6 +11,9 @@ import StockAlerts from './StockAlerts';
 import StockOrders from './StockOrders';
 import StockMovements from './StockMovements';
 import { getQuantity, isExpired, isExpiringSoon, isLowStock, isOutOfStock } from './stockUtils';
+import EmptyState from '../EmptyState';
+import { LoadingRows } from '../Loading';
+import PageHeader from '../PageHeader';
 import StatStrip from '../StatStrip';
 
 export default function StockDashboard() {
@@ -59,82 +54,46 @@ export default function StockDashboard() {
     };
   }, [stocks]);
 
-  const alertSummary = [
-    stats.outOfStock.length > 0 && `${stats.outOfStock.length} rupture(s)`,
-    stats.lowStock.length > 0 && `${stats.lowStock.length} stock(s) bas`,
-    stats.expired.length > 0 && `${stats.expired.length} produit(s) expiré(s)`,
-    stats.expiringSoon.length > 0 && `${stats.expiringSoon.length} expiration(s) proche(s)`
-  ].filter(Boolean).join(', ');
+  const critical = [stats.outOfStock.length > 0 && `${stats.outOfStock.length} rupture(s)`, stats.lowStock.length > 0 && `${stats.lowStock.length} stock(s) bas`].filter(Boolean).join(', ');
+  const outdated = stats.expired.length > 0 ? `${stats.expired.length} produit(s) expiré(s)` : undefined;
 
   if (isError) {
     return (
-      <div className="py-12 text-center space-y-3">
-        <p className="text-red-600">Impossible de charger le stock.</p>
+      <div role="alert" className="flex flex-col items-center gap-3 py-16 text-center">
+        <p>Impossible de charger le stock.</p>
         <Button variant="outline" onClick={() => refetch()}>Réessayer</Button>
       </div>
     );
   }
 
+  const add = <Button onClick={() => setShowAddForm(true)}><Plus /> Ajouter un produit</Button>;
+
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">Gestion des stocks</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Médicaments et fournitures médicales</p>
-        </div>
-        <Button onClick={() => setShowAddForm(true)}>
-          <Plus className="w-4 h-4 mr-2" />
-          Ajouter un produit
-        </Button>
-      </div>
+    <div className="space-y-4">
+      <PageHeader title="Gestion des stocks">{stocks.length > 0 && add}</PageHeader>
 
-      {/* Alertes urgentes */}
-      {stats.alertCount > 0 && (
-        <Alert className="bg-orange-50 border-orange-200">
-          <AlertTriangle className="w-4 h-4 text-orange-600" />
-          <AlertDescription className="text-orange-800">
-            <strong>{stats.alertCount} alerte(s) :</strong> {alertSummary}
-          </AlertDescription>
-        </Alert>
-      )}
-
-      {/* Stats cards */}
+      {isLoading ? <LoadingRows label="Chargement du stock" className="rounded-3xl border p-3" /> : stocks.length === 0 ? (
+        <EmptyState icon={Package} tone="menthe" title="Votre armoire est encore vide" text="Ajoutez vos vaccins, médicaments et fournitures. L'app vous prévient quand il en reste peu ou qu'une date approche." className="rounded-3xl bg-secondary/60 md:min-h-[60vh]">{add}</EmptyState>
+      ) : <>
       <StatStrip
         items={[
           { label: 'Produits référencés', value: stats.total },
-          { label: 'Stocks critiques', value: stats.lowStock.length + stats.outOfStock.length, tone: stats.lowStock.length + stats.outOfStock.length > 0 ? 'danger' : undefined },
-          { label: 'Expirés ou bientôt expirés', value: stats.expiringSoon.length + stats.expired.length, tone: stats.expiringSoon.length + stats.expired.length > 0 ? 'warning' : undefined },
+          { label: 'Stocks critiques', value: stats.lowStock.length + stats.outOfStock.length, hint: critical || undefined, tone: critical ? 'danger' : undefined },
+          { label: 'Expirés ou bientôt expirés', value: stats.expiringSoon.length + stats.expired.length, hint: outdated, tone: stats.expiringSoon.length + stats.expired.length > 0 ? 'warning' : undefined },
           { label: 'Valeur du stock', value: `${stats.totalValue.toFixed(0)} €` },
         ]}
       />
 
-      {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList>
-          <TabsTrigger value="overview" className="gap-2">
-            <Package className="w-4 h-4" />
-            Inventaire
-          </TabsTrigger>
-          <TabsTrigger value="alerts" className="gap-2">
-            <AlertTriangle className="w-4 h-4" />
-            Alertes
-            {stats.alertCount > 0 && (
-              <Badge variant="destructive" className="ml-1 text-xs">{stats.alertCount}</Badge>
-            )}
-          </TabsTrigger>
-          <TabsTrigger value="orders" className="gap-2">
-            <ShoppingCart className="w-4 h-4" />
-            Commandes
-          </TabsTrigger>
-          <TabsTrigger value="movements" className="gap-2">
-            <FileText className="w-4 h-4" />
-            Mouvements
-          </TabsTrigger>
+          <TabsTrigger value="overview">Inventaire</TabsTrigger>
+          <TabsTrigger value="alerts">Alertes{stats.alertCount > 0 && <span className="tabular ml-1.5">{stats.alertCount}</span>}</TabsTrigger>
+          <TabsTrigger value="orders">Commandes</TabsTrigger>
+          <TabsTrigger value="movements">Mouvements</TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview">
-          <StockList stocks={stocks} isLoading={isLoading} />
+          <StockList stocks={stocks} />
         </TabsContent>
 
         <TabsContent value="alerts">
@@ -159,6 +118,7 @@ export default function StockDashboard() {
           <StockMovements />
         </TabsContent>
       </Tabs>
+      </>}
 
       {/* Modal ajout produit */}
       {showAddForm && (

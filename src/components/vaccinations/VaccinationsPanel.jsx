@@ -10,11 +10,11 @@ import {
   MapPin,
   User,
   ExternalLink,
-  Loader2,
   Plus
 } from 'lucide-react';
 import { useVaccinations } from './useVaccinations';
 import VaccineTimeline from './VaccineTimeline';
+import { LoadingRows } from '@/components/Loading';
 
 /** @param {() => void} [onAdd]  ouvre la saisie d'un vaccin ; sans droit d'encoder, le bouton n'apparaît pas */
 export default function VaccinationsPanel({ patient, showVaccinetSync = false, onAdd }) {
@@ -70,12 +70,7 @@ export default function VaccinationsPanel({ patient, showVaccinetSync = false, o
 
       {/* Chargement */}
       {isLoading && (
-        <Card>
-          <CardContent className="p-12 text-center">
-            <Loader2 className="w-8 h-8 mx-auto text-blue-600 animate-spin mb-3" />
-            <p className="text-slate-600">Chargement des vaccinations...</p>
-          </CardContent>
-        </Card>
+        <LoadingRows label="Chargement des vaccinations" className="rounded-3xl border p-3" />
       )}
 
       {data && !showVaccinetSync && <VaccineTimeline key={patient.id} patient={patient} vaccinations={vaccinations} canEncode={!!onAdd} />}

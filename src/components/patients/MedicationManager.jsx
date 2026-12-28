@@ -30,6 +30,7 @@ import {
 import { AlertTriangle, Check, ChevronsUpDown, Ellipsis, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { plainError } from '@/lib/plainError';
+import { doneWithUndo } from '@/lib/undo';
 import { format, isValid } from 'date-fns';
 import { dateLocale } from '@/i18n/dateLocale';
 import { cn } from '@/lib/utils';
@@ -157,12 +158,12 @@ export default function MedicationManager({ patient, onDirtyChange }) {
   useEffect(() => () => noteDirty.current?.(false), []);
 
   // Parse les médicaments du patient (format JSON ou texte)
-  const parseMedications = () => {
-    if (!patient.medicaments_actuels) return [];
+  const parseMedications = (text = patient.medicaments_actuels) => {
+    if (!text) return [];
     
     try {
       // Essayer de parser comme JSON
-      const parsed = JSON.parse(patient.medicaments_actuels);
+      const parsed = JSON.parse(text);
       if (Array.isArray(parsed)) {
         return parsed.filter(Boolean).map((m, idx) =>
           typeof m === 'string' ? { id: `legacy-${idx}`, name: m } : { ...m, id: m.id || `legacy-${idx}`, name: m.name || '' }
@@ -171,7 +172,7 @@ export default function MedicationManager({ patient, onDirtyChange }) {
       throw new Error('format texte');
     } catch {
       // Texte libre : « Bisoprolol 2,5 mg, 1 le matin » est un seul médicament, malgré ses virgules.
-      return toDrugList(patient.medicaments_actuels).map((drug, idx) => ({
+      return toDrugList(text).map((drug, idx) => ({
         id: `legacy-${idx}`,
         name: getDrugName(drug),
         dosage: '',
@@ -190,17 +191,23 @@ export default function MedicationManager({ patient, onDirtyChange }) {
   const activeMedications = medications.filter(m => !m.archived);
   const archivedMedications = medications.filter(m => m.archived);
 
+  const saveList = (list) => base44.entities.Patient.update(patient.id, { medicaments_actuels: JSON.stringify(list) });
+  // Attendre le dossier à jour : la prochaine modification repart de cette liste
+  const refresh = async () => {
+    await queryClient.invalidateQueries({ queryKey: ['patient', patient.id] });
+    queryClient.invalidateQueries({ queryKey: ['patient-safety', patient.id] });
+  };
   const updatePatientMutation = useMutation({
-    mutationFn: (newMedications) => {
-      return base44.entities.Patient.update(patient.id, {
-        medicaments_actuels: JSON.stringify(newMedications)
+    mutationFn: ({ list }) => saveList(list),
+    onSuccess: async (_, { before }) => {
+      await refresh();
+      if (!before) { toast.success('Médicaments mis à jour'); return; }
+      doneWithUndo('Traitement arrêté', async () => {
+        // La liste a pu changer entre-temps : seul ce traitement revient comme avant.
+        const [fresh] = await base44.entities.Patient.filter({ id: patient.id });
+        await saveList(parseMedications(fresh.medicaments_actuels).map((m) => (m.id === before.id ? before : m)));
+        await refresh();
       });
-    },
-    onSuccess: async () => {
-      // Attendre le dossier à jour : la prochaine modification repart de cette liste
-      await queryClient.invalidateQueries({ queryKey: ['patient', patient.id] });
-      queryClient.invalidateQueries({ queryKey: ['patient-safety', patient.id] });
-      toast.success('Médicaments mis à jour');
     },
     onError: (error) => {
       toast.error("Les médicaments n'ont pas été enregistrés", { description: plainError(error) });
@@ -251,21 +258,21 @@ export default function MedicationManager({ patient, onDirtyChange }) {
     }
 
     // Ne fermer qu'en cas de succès, pour ne pas perdre la saisie
-    updatePatientMutation.mutate(newMedications, { onSuccess: resetForm });
+    updatePatientMutation.mutate({ list: newMedications }, { onSuccess: resetForm });
   };
 
   const handleArchive = (medication) => {
     const newMedications = medications.map(m => 
       m.id === medication.id ? { ...m, archived: true, endDate: format(new Date(), 'yyyy-MM-dd') } : m
     );
-    updatePatientMutation.mutate(newMedications);
+    updatePatientMutation.mutate({ list: newMedications, before: medication });
   };
 
   const handleRestore = (medication) => {
     const newMedications = medications.map(m => 
       m.id === medication.id ? { ...m, archived: false, endDate: '' } : m
     );
-    updatePatientMutation.mutate(newMedications);
+    updatePatientMutation.mutate({ list: newMedications });
   };
 
   const handleEdit = (medication) => {

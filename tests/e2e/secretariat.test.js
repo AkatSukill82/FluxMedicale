@@ -116,7 +116,8 @@ test('depuis l’agenda, l’attestation prend le médecin du rendez-vous', asyn
 test('une demande d’ordonnance passe du secrétariat au médecin, et la réponse revient', async (t) => {
   const { open, server, problems, serverProblems } = await startApp(t);
   const desk = await open('sofia', 'Patients?patient=marc', { size: 'phone' });
-  await desk.getByRole('button', { name: "Demande d'ordonnance" }).click();
+  await desk.getByRole('button', { name: 'Autres actions' }).click();
+  await desk.getByRole('menuitem', { name: "Demande d'ordonnance" }).click();
   const form = desk.getByRole('dialog', { name: "Demande d'ordonnance" });
   await form.getByLabel('Ce que le patient demande').fill('Son médicament pour la tension');
   await form.getByRole('combobox', { name: 'Pour' }).click();

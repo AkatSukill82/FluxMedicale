@@ -19,6 +19,7 @@ import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { atTime } from '@/i18n/dateLocale';
 import { plainError } from '@/lib/plainError';
+import { LoadingRows } from '@/components/Loading';
 
 const LOW = 2;
 const callMfa = async (payload) => {
@@ -133,7 +134,7 @@ export default function SecuritePage() {
         </div>
       );
     }
-    if (!status || !user) return <div className="flex justify-center p-10"><Loader2 className="animate-spin" aria-label="Chargement" /></div>;
+    if (!status || !user) return <LoadingRows rows={4} label="Chargement" />;
     if (status.ready === false) return <KeySetup isAdmin={user.role === 'admin'} isLost={status.key_lost === true} onCheck={async () => (await refetch()).data?.ready === true} />;
     if (status.enrolled && !isReplacing && !showsCodes) return <LinkedPhone status={status} onReplace={() => setIsReplacing(true)} onDisable={() => setIsDisabling(true)} />;
     return (

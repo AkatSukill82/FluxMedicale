@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Check, CheckCircle, Ellipsis, Loader2, Plus, X } from 'lucide-react';
+import { Check, CheckCircle, Ellipsis, Plus, X } from 'lucide-react';
 import { ask } from '@/components/ask';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -12,6 +12,7 @@ import CareForm from './CareForm';
 import { OrderText } from './CareText';
 import OrderForm from './OrderForm';
 import { useCares, useNursingAction, useOrders } from './useNursing';
+import { LoadingRows } from '@/components/Loading';
 
 const STEP = 20;
 
@@ -94,7 +95,7 @@ export default function CaresTab({ patient, user, isShared, onDirtyChange }) {
             <p role="status" className="flex items-center gap-3 rounded-2xl bg-green-50 p-4 text-lg font-semibold text-green-900"><CheckCircle className="h-6 w-6 shrink-0" aria-hidden="true" /> {isCaring ? "C'est dans le dossier." : "L'équipe infirmière est prévenue."}</p>
             <Button variant="outline" onClick={again}><Plus /> Un autre soin</Button>
           </div>
-        ) : isCaring ? (orders.isLoading ? <div className="flex justify-center p-6"><Loader2 className="animate-spin" aria-label="Chargement" /></div>
+        ) : isCaring ? (orders.isLoading ? <LoadingRows rows={4} label="Chargement" />
           : <CareForm key={editing?.id || round} patient={patient} user={user} orders={active} care={editing} onDirtyChange={onDirtyChange} onDone={editing ? again : finish} />)
           : <OrderForm key={round} patient={patient} onDirtyChange={onDirtyChange} onDone={finish} />}
     </section>
@@ -102,7 +103,7 @@ export default function CaresTab({ patient, user, isShared, onDirtyChange }) {
 
   return (
     <Panes look="soin" label="Soins infirmiers du patient" side={side} first={<ToConfirm orders={(orders.data || []).filter((order) => awaitsConfirmation(order, user?.id))} />}>
-      {isLoading ? <div className="flex justify-center p-6"><Loader2 className="animate-spin" aria-label="Chargement des soins" /></div> : isError ? (
+      {isLoading ? <LoadingRows rows={4} label="Chargement des soins" /> : isError ? (
         <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl bg-card px-4 py-3 text-orange-900">
           <p className="flex-1">{"Les soins n'ont pas pu être lus."}</p>
           <Button variant="outline" size="sm" onClick={() => { orders.refetch(); cares.refetch(); }}>Réessayer</Button>

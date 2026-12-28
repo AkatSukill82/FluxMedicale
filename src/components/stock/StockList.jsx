@@ -20,12 +20,13 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Search, MoreVertical, Edit, Trash2, Plus, Minus, Package, Pill } from 'lucide-react';
+import { Search, MoreVertical, Edit, Trash2, Plus, Minus, Package, PackageSearch, Pill } from 'lucide-react';
 import { toast } from 'sonner';
 import { ask } from '@/components/ask';
 import { plainError } from '@/lib/plainError';
 import { formatDateSafe } from '@/components/facturation/invoiceUtils';
 import { getMinQuantity, getQuantity, getStockStatus, invalidateStock, isExpired, isExpiringSoon } from './stockUtils';
+import EmptyState from '../EmptyState';
 import StockForm from './StockForm';
 import StockAdjustment from './StockAdjustment';
 
@@ -44,7 +45,7 @@ const TYPE_CONFIG = {
   equipement: { label: 'Équipement', icon: Package }
 };
 
-export default function StockList({ stocks = [], isLoading }) {
+export default function StockList({ stocks = [] }) {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('all');
@@ -77,26 +78,16 @@ export default function StockList({ stocks = [], isLoading }) {
     }
   };
 
-  if (isLoading) {
-    return <div className="text-center py-8 text-muted-foreground">Chargement...</div>;
-  }
-
   return (
     <div className="space-y-4">
       {/* Filtres */}
-      <div className="flex flex-wrap gap-3">
-        <div className="relative flex-1 min-w-[200px]">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400 w-4 h-4" />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Rechercher par nom, CNK ou référence..."
-            className="pl-10"
-          />
+      <div className="flex flex-wrap gap-2">
+        <div className="relative w-full sm:min-w-60 sm:flex-1">
+          <Search aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Nom, CNK ou référence" aria-label="Chercher un produit" className="rounded-full border-0 bg-secondary pl-10" />
         </div>
-        
         <Select value={typeFilter} onValueChange={setTypeFilter}>
-          <SelectTrigger className="w-[150px]">
+          <SelectTrigger aria-label="Type de produit" className="min-w-0 flex-1 sm:w-44 sm:flex-none">
             <SelectValue placeholder="Type" />
           </SelectTrigger>
           <SelectContent>
@@ -109,7 +100,7 @@ export default function StockList({ stocks = [], isLoading }) {
         </Select>
 
         <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="w-[150px]">
+          <SelectTrigger aria-label="Statut" className="min-w-0 flex-1 sm:w-44 sm:flex-none">
             <SelectValue placeholder="Statut" />
           </SelectTrigger>
           <SelectContent>
@@ -123,8 +114,11 @@ export default function StockList({ stocks = [], isLoading }) {
         </Select>
       </div>
 
-      {/* Tableau */}
-      <Card>
+      {filteredStocks.length === 0 ? (
+        <EmptyState icon={PackageSearch} tone="menthe" title="Aucun produit ne correspond" className="rounded-3xl bg-secondary/60">
+          <Button variant="outline" onClick={() => { setSearch(''); setTypeFilter('all'); setStatusFilter('all'); }}>Tout montrer</Button>
+        </EmptyState>
+      ) : <Card className="overflow-hidden rounded-3xl border bg-card">
         <Table>
           <TableHeader>
             <TableRow>
@@ -138,14 +132,7 @@ export default function StockList({ stocks = [], isLoading }) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {filteredStocks.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
-                  Aucun produit trouvé
-                </TableCell>
-              </TableRow>
-            ) : (
-              filteredStocks.map(stock => {
+            {filteredStocks.map(stock => {
                 const status = getStockStatus(stock);
                 const statusConfig = STATUS_CONFIG[status];
                 const TypeIcon = TYPE_CONFIG[stock.product_type]?.icon || Package;
@@ -156,8 +143,7 @@ export default function StockList({ stocks = [], isLoading }) {
                       <div>
                         <p className="font-medium">{stock.product_name}</p>
                         <p className="text-xs text-muted-foreground">
-                          {stock.cnk && `CNK: ${stock.cnk}`}
-                          {stock.reference && ` • Réf: ${stock.reference}`}
+                          {[stock.cnk && `CNK ${stock.cnk}`, stock.reference && `Réf. ${stock.reference}`].filter(Boolean).join(', ')}
                         </p>
                       </div>
                     </TableCell>
@@ -235,11 +221,10 @@ export default function StockList({ stocks = [], isLoading }) {
                     </TableCell>
                   </TableRow>
                 );
-              })
-            )}
+              })}
           </TableBody>
         </Table>
-      </Card>
+      </Card>}
 
       {/* Modal édition */}
       {editingStock && (

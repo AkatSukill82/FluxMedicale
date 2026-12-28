@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, ArrowRight, FileDown, Loader2 } from 'lucide-react';
+import { AlertTriangle, ArrowRight, FileDown, FlaskConical, Loader2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { getPatientDisplayName } from '@/components/agenda/agendaUtils';
@@ -23,6 +23,8 @@ import { useLabResults } from '../lab/useLabResults';
 import { BackToList } from '../patients/record/RecordList';
 import { needsReview, NO_RECORD, UNKNOWN_LAB } from './labFiling';
 import { useUnreadLabs } from './useLabFiling';
+import { LoadingRows } from '@/components/Loading';
+import EmptyState from '@/components/EmptyState';
 
 const personText = ({ identity }) => [[...identity.given, identity.family].filter(Boolean).join(' '), frenchDay(identity.birthDate)].filter(Boolean).join(', ');
 const abnormalCount = (reports) => reports.reduce((sum, { results }) => sum + (results || []).filter(isAbnormal).length, 0);
@@ -209,7 +211,7 @@ export default function LabInbox({ filing, currentUser, onReview, onOpenMessage 
           <section>
             <h2 className="px-3 pb-1 font-semibold">À lire <span className="tabular font-normal text-muted-foreground">{unread.length || ''}</span></h2>
             {isError ? <p role="alert" className="flex flex-wrap items-center gap-2 px-3 py-2 text-orange-900">Les résultats n&apos;ont pas pu être chargés. <Button size="sm" variant="outline" onClick={() => refetch()}>Réessayer</Button></p>
-              : isLoading ? <p className="px-3 py-2 text-muted-foreground">Chargement…</p>
+              : isLoading ? <LoadingRows rows={4} hasTile={false} label="Chargement des résultats" />
                 : unread.length === 0 ? <p className="px-3 py-2 text-muted-foreground">Aucun résultat à lire.</p> : (
                   <ul className="space-y-0.5">
                     {unread.map((entry) => (
@@ -227,7 +229,7 @@ export default function LabInbox({ filing, currentUser, onReview, onOpenMessage 
           {shownId && <div className="md:hidden"><BackToList onBack={() => setSelectedId(null)} /></div>}
           {row ? <Waiting key={row.id} row={row} records={records} onFile={file} onReview={onReview} onOpenMessage={onOpenMessage} onDrop={drop} />
             : report ? <Unread key={report.id} report={report} name={nameOf(report.patient_id)} currentUser={currentUser} />
-              : <p className="py-10 text-center text-muted-foreground">Touchez un résultat pour le lire ici.</p>}
+              : <EmptyState icon={FlaskConical} tone="aqua" title={order.length ? 'Choisissez un résultat' : 'Tout est lu'} text={order.length ? "Il s'ouvre ici, avec les valeurs hors normes en évidence." : 'Un nouveau résultat apparaîtra ici.'} className="md:h-full" />}
         </div>
       </div>
     </div>

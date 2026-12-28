@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronLeft, CircleCheck, Loader2, X } from 'lucide-react';
+import { ChevronLeft, CircleCheck, X } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -15,6 +15,7 @@ import { callSecretariat, isSecretariat } from '../../secretariat/secretariat';
 import { DetailHeader } from '../record/Detail';
 import { LookIcon } from '../record/look';
 import Panes from '../record/Panes';
+import { LoadingRows } from '@/components/Loading';
 
 const RECENT = 12;
 
@@ -112,7 +113,7 @@ export default function FacturationTab({ patient, writing }) {
 
   return (
     <Panes look="facture" label="Attestations du patient" side={side} isReading={Boolean(opened)}>
-      {isLoading ? <div className="flex justify-center p-6"><Loader2 className="animate-spin" aria-label="Chargement" /></div> : isError ? (
+      {isLoading ? <LoadingRows rows={4} label="Chargement" /> : isError ? (
         <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl bg-card px-4 py-3 text-orange-900">
           <p className="flex-1">Les attestations n&apos;ont pas pu être lues.</p>
           <Button variant="outline" size="sm" onClick={() => refetch()}>Réessayer</Button>

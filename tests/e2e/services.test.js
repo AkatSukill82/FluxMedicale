@@ -44,12 +44,12 @@ test('des rappels arrêtés se relancent d’un bouton, par l’administrateur s
 test('sans internet, la page le dit au lieu d’accuser les services', async (t) => {
   const { open } = await startApp(t);
   const page = await open('tom', 'Services');
-  await page.getByText('Tout fonctionne', { exact: true }).waitFor();
+  await page.getByText('Pas de panne en Belgique', { exact: true }).waitFor();
   await page.context().setOffline(true);
   await page.getByText('Cet appareil n\'a plus internet').waitFor();
   assert.equal(await page.getByText('Fonctionne', { exact: true }).count(), 0);
   await page.context().setOffline(false);
-  await page.getByText('Tout fonctionne', { exact: true }).waitFor();
+  await page.getByText('Pas de panne en Belgique', { exact: true }).waitFor();
 });
 
 test('une panne de l’app arrive chez l’administrateur sans que le médecin écrive', async (t) => {

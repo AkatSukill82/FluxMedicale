@@ -17,6 +17,7 @@ import { messagesAddress } from '@/messages/path';
 import { newReference } from '@/questionnaire/send';
 import ChatLink from './ChatLink';
 import { chatRefusal, useChatAction, usePatientChat } from './usePatientChat';
+import { LoadingRows } from '@/components/Loading';
 
 const MAX = 2000;
 const isMinor = ({ birthDate }) => !!birthDate && addYears(new Date(birthDate), 18) > new Date();
@@ -103,7 +104,7 @@ export default function PatientChatPanel({ patient, currentUser, canWrite, onDir
   }, [isUnread, patient.id, markRead]);
   useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }); }, [messages.length]);
 
-  if (isLoading) return <div className="flex justify-center p-10"><Loader2 className="animate-spin" aria-label="Chargement des messages" /></div>;
+  if (isLoading) return <LoadingRows rows={4} label="Chargement des messages" />;
   if (isError) return <p role="alert" className="flex flex-wrap items-center gap-3 rounded-xl bg-orange-50 p-4 text-orange-950">Les messages n&apos;ont pas pu être chargés. <Button size="sm" variant="outline" onClick={() => refetch()}>Réessayer</Button></p>;
 
   const giveLink = () => start.mutate({ action: 'start', agreed: true });

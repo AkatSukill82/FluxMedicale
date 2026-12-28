@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { format, isToday } from 'date-fns';
 import { dateLocale, fullHour, SHORT_DAY } from '@/i18n/dateLocale';
+import { glide } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 import AgendaEvent from './AgendaEvent';
 import { dureeRdv, getRdvPatientName, heureEnMinutes, intervalleCreneau, minutesEnHeure, placerRdv } from './agendaUtils';
@@ -70,6 +71,16 @@ export default function AgendaGrid({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cle]);
 
+  // Les jours suivants arrivent de la droite, les précédents de la gauche. Les heures ne bougent pas.
+  const colonnesRef = useRef(null);
+  const affiche = useRef(cle);
+  useLayoutEffect(() => {
+    const [avant, apres] = [affiche.current, cle].map((jours) => jours.split(','));
+    affiche.current = cle;
+    if (avant[0] === apres[0] || avant.length !== apres.length) return;
+    colonnesRef.current?.querySelectorAll('[data-glisse]').forEach((colonne) => glide(colonne, { x: apres[0] > avant[0] ? 56 : -56, fade: true, duration: 240 }));
+  }, [cle]);
+
   const minutesSous = (event, decalage = 0) => {
     const { top, height } = event.currentTarget.getBoundingClientRect();
     const minutes = debutGrille + ((event.clientY - top) / height) * etendue - decalage;
@@ -89,14 +100,15 @@ export default function AgendaGrid({
   const colonnes = `3.25rem repeat(${jours.length}, minmax(0, 1fr))`;
 
   return (
-    <div ref={defilement} className="h-full overflow-auto [--heure:4.25rem] [@media(pointer:coarse)]:[--heure:6rem]">
-      <div className="flex min-h-full flex-col">
+    <div ref={defilement} className="h-full overflow-auto [--heure:4.25rem] [@media(pointer:coarse)]:[--heure:8.5rem]">
+      {/* Au doigt, un rendez-vous d'un quart d'heure doit pouvoir se toucher : les heures sont plus hautes. */}
+      <div ref={colonnesRef} className="flex min-h-full flex-col overflow-x-clip">
         {jours.length > 1 && (
           <div className="sticky top-0 z-20 grid bg-card pb-2" style={{ gridTemplateColumns: colonnes }}>
             <span />
             {jours.map((jour) => (
               <button
-                key={jour.toISOString()} type="button" onClick={() => onSelectDay(jour)}
+                key={jour.toISOString()} type="button" data-glisse="" onClick={() => onSelectDay(jour)}
                 aria-label={`Voir le ${format(jour, 'EEEE d MMMM', { locale: dateLocale })}`}
                 className="mx-auto flex items-center gap-1.5 rounded-full px-2 text-muted-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
@@ -130,7 +142,7 @@ export default function AgendaGrid({
 
             return (
               <div
-                key={date} data-jour={date}
+                key={date} data-jour={date} data-glisse=""
                 className={cn('relative cursor-pointer border-l border-border', enDeplacement && 'bg-blush-soft')}
                 onClick={(event) => {
                   effacer();
