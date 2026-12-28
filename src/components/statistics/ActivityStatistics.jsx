@@ -43,7 +43,7 @@ import { toast } from 'sonner';
 import StatStrip from '../StatStrip';
 import { usePractice } from '../cabinet/usePractice';
 
-const COLORS = ['#5A3FA0', '#25804D', '#C78F0A', '#CF3347', '#8A3A7B', '#C46FB3', '#967BDA', '#74CC93'];
+const COLORS = ['var(--graphe-violet)', 'var(--graphe-vert)', 'var(--graphe-or)', 'var(--graphe-rouge)', 'var(--graphe-prune)', 'var(--graphe-rose)', 'var(--graphe-lavande)', 'var(--graphe-pousse)'];
 
 const LIBELLES_STATUT = { Completee: 'Complétée', Verrouillee: 'Verrouillée' };
 
@@ -419,9 +419,9 @@ export default function ActivityStatistics() {
                     <Line 
                       type="monotone" 
                       dataKey="consultations" 
-                      stroke="#5A3FA0" 
+                      stroke="var(--graphe-violet)" 
                       strokeWidth={2}
-                      dot={{ fill: '#5A3FA0' }}
+                      dot={{ fill: 'var(--graphe-violet)' }}
                     />
                   </LineChart>
                 </ResponsiveContainer>
@@ -446,7 +446,7 @@ export default function ActivityStatistics() {
                       labelLine={false}
                       label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}
                       outerRadius={100}
-                      fill="#5A3FA0"
+                      fill="var(--graphe-violet)"
                       dataKey="value"
                     >
                       {statusChartData.map((entry, index) => (
@@ -474,7 +474,7 @@ export default function ActivityStatistics() {
                     <XAxis type="number" fontSize={12} />
                     <YAxis type="category" dataKey="name" fontSize={12} width={120} />
                     <Tooltip />
-                    <Bar dataKey="consultations" fill="#5A3FA0" radius={[0, 4, 4, 0]} />
+                    <Bar dataKey="consultations" fill="var(--graphe-violet)" radius={[0, 4, 4, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </CardContent>
@@ -499,7 +499,7 @@ export default function ActivityStatistics() {
                     <XAxis type="number" fontSize={12} />
                     <YAxis type="category" dataKey="name" fontSize={11} width={200} />
                     <Tooltip />
-                    <Bar dataKey="value" fill="#25804D" radius={[0, 4, 4, 0]}>
+                    <Bar dataKey="value" fill="var(--graphe-vert)" radius={[0, 4, 4, 0]}>
                       {topDiagnostics.map((entry, index) => (
                         <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                       ))}
@@ -561,7 +561,7 @@ export default function ActivityStatistics() {
                       <XAxis dataKey="name" fontSize={10} angle={-45} textAnchor="end" height={100} />
                       <YAxis fontSize={12} />
                       <Tooltip />
-                      <Bar dataKey="prescriptions" fill="#8A3A7B" radius={[4, 4, 0, 0]}>
+                      <Bar dataKey="prescriptions" fill="var(--graphe-prune)" radius={[4, 4, 0, 0]}>
                         {topMedications.map((entry, index) => (
                           <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                         ))}
@@ -594,7 +594,7 @@ export default function ActivityStatistics() {
                       labelLine={false}
                       label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}
                       outerRadius={100}
-                      fill="#5A3FA0"
+                      fill="var(--graphe-violet)"
                       dataKey="value"
                     >
                       {prescriptionStatusData.map((entry, index) => (

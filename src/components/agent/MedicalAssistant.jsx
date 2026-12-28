@@ -173,7 +173,7 @@ export default function MedicalAssistant({ isOpen, onClose }) {
             size="icon"
             onClick={() => setIsMinimized(!isMinimized)}
             aria-label={isMinimized ? "Agrandir l'assistant" : "Réduire l'assistant"}
-            className="text-white hover:bg-white/20 hover:text-white"
+            className="text-white hover:bg-papier/20 hover:text-white"
           >
             {isMinimized ? <Maximize2 /> : <Minimize2 />}
           </Button>
@@ -182,7 +182,7 @@ export default function MedicalAssistant({ isOpen, onClose }) {
             size="icon"
             onClick={() => onClose()}
             aria-label="Fermer l'assistant"
-            className="text-white hover:bg-white/20 hover:text-white"
+            className="text-white hover:bg-papier/20 hover:text-white"
           >
             <X />
           </Button>

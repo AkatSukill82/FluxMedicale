@@ -20,7 +20,7 @@ import { format, startOfMonth, subMonths } from 'date-fns';
 import { dateLocale } from '@/i18n/dateLocale';
 import { STATUT_LABELS, formatEuros, getExpected, getReceived, getRemaining, isAwaitingPayment } from './tiersPayantUtils';
 
-const COLORS = ['#5A3FA0', '#25804D', '#C78F0A', '#CF3347', '#8A3A7B', '#C46FB3'];
+const COLORS = ['var(--graphe-violet)', 'var(--graphe-vert)', 'var(--graphe-or)', 'var(--graphe-rouge)', 'var(--graphe-prune)', 'var(--graphe-rose)'];
 
 /** Un paiement partiel est aussi un montant reçu. */
 const hasReceipt = (f) => ['payee', 'partielle'].includes(f.statut);
@@ -134,7 +134,7 @@ export default function TiersPayantStats({ factures }) {
                     cy="50%"
                     innerRadius={60}
                     outerRadius={80}
-                    fill="#5A3FA0"
+                    fill="var(--graphe-violet)"
                     paddingAngle={5}
                     dataKey="value"
                     label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
@@ -166,8 +166,8 @@ export default function TiersPayantStats({ factures }) {
                   <XAxis type="number" tickFormatter={(v) => `${v}€`} />
                   <YAxis type="category" dataKey="name" width={100} fontSize={11} />
                   <Tooltip formatter={(v) => `${formatEuros(v)}`} />
-                  <Bar dataKey="total" fill="#5A3FA0" name="Total facturé" />
-                  <Bar dataKey="paye" fill="#25804D" name="Payé" />
+                  <Bar dataKey="total" fill="var(--graphe-violet)" name="Total facturé" />
+                  <Bar dataKey="paye" fill="var(--graphe-vert)" name="Payé" />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -195,14 +195,14 @@ export default function TiersPayantStats({ factures }) {
                 <Line 
                   type="monotone" 
                   dataKey="envoye" 
-                  stroke="#5A3FA0" 
+                  stroke="var(--graphe-violet)" 
                   strokeWidth={2}
                   name="Facturé" 
                 />
                 <Line 
                   type="monotone" 
                   dataKey="recu" 
-                  stroke="#25804D" 
+                  stroke="var(--graphe-vert)" 
                   strokeWidth={2}
                   name="Reçu" 
                 />

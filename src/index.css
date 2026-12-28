@@ -4,7 +4,7 @@
 @tailwind components;
 @tailwind utilities;
 @layer base {
-  :root {
+  :root, .papier {
     --background: 0 0% 100%;
     --foreground: 253 25% 15%;
     --card: 0 0% 100%;
@@ -29,6 +29,26 @@
     --chart-3: 187 48% 44%;
     --chart-4: 266 50% 66%;
     --chart-5: 39 82% 58%;
+    /* Lignes des courbes et lettres de couleur : la même teinte que le bouton, plus claire en mode sombre. */
+    --trait: var(--primary);
+    --trait-alerte: var(--destructive);
+    --blanc: 0 0% 100%;
+    --menu: 253 29% 17%;
+    --blush: 255 194 201;
+    --blush-soft: 255 236 238;
+    --blush-deep: 245 155 166;
+    --graphe-violet: #5A3FA0;
+    --graphe-vert: #25804D;
+    --graphe-or: #C78F0A;
+    --graphe-rouge: #CF3347;
+    --graphe-prune: #8A3A7B;
+    --graphe-rose: #C46FB3;
+    --graphe-lavande: #967BDA;
+    --graphe-pousse: #74CC93;
+    --graphe-gris: #857A9E;
+    --graphe-foret: #1C6C40;
+    --graphe-bronze: #8A5F06;
+    --graphe-pre: #41AB69;
     --radius: 1rem;
 
     /* Fond des cartes et des petites touches : gris de brume. */
@@ -44,6 +64,66 @@
     --font-body: 'Figtree Variable', system-ui, sans-serif;
     --font-heading: var(--font-body);
   }
+
+  /* Mode sombre, pour les gardes de nuit. Plus une surface est haute, plus elle est claire. Sur papier, tout reste clair. */
+  @media not print {
+    .dark {
+      color-scheme: dark;
+      --background: 250 24% 9%;
+      --foreground: 255 22% 91%;
+      --card: 249 19% 20%;
+      --card-foreground: 255 22% 91%;
+      --popover: 249 19% 20%;
+      --popover-foreground: 255 22% 91%;
+      --primary: 260 37% 55%;
+      --primary-foreground: 0 0% 100%;
+      --secondary: 250 20% 14.5%;
+      --secondary-foreground: 255 22% 91%;
+      --muted: 250 20% 14%;
+      --muted-foreground: 255 12% 71%;
+      --accent: 336 20% 20%;
+      --accent-foreground: 255 22% 91%;
+      --destructive: 350 62% 45%;
+      --destructive-foreground: 0 0% 100%;
+      --border: 251 16% 28%;
+      --input: 252 14% 41%;
+      --ring: 266 55% 72%;
+      --chart-1: 258 48% 74%;
+      --chart-2: 352 70% 74%;
+      --chart-3: 187 45% 58%;
+      --chart-4: 266 55% 74%;
+      --chart-5: 39 78% 64%;
+      --trait: 258 52% 81%;
+      --trait-alerte: 354 84% 79%;
+      --blanc: 249 19% 20%;
+      --menu: 250 26% 14%;
+      --blush: 96 52 70;
+      --blush-soft: 56 37 51;
+      --blush-deep: 232 142 156;
+      --graphe-violet: #A994E6;
+      --graphe-vert: #5CC08A;
+      --graphe-or: #E2B44C;
+      --graphe-rouge: #F07F8C;
+      --graphe-prune: #CD8AC0;
+      --graphe-rose: #E6A8DA;
+      --graphe-lavande: #C3B1F2;
+      --graphe-pousse: #8FDBAA;
+      --graphe-gris: #A79DBD;
+      --graphe-foret: #3F9E6B;
+      --graphe-bronze: #C99A3B;
+      --graphe-pre: #55BC7D;
+      --sidebar-background: 250 20% 14%;
+      --sidebar-foreground: 255 16% 80%;
+      --sidebar-primary: 260 37% 55%;
+      --sidebar-primary-foreground: 0 0% 100%;
+      --sidebar-accent: 250 18% 21%;
+      --sidebar-accent-foreground: 255 22% 91%;
+      --sidebar-border: 251 17% 25%;
+      --sidebar-ring: 352 60% 70%;
+    }
+    .dark .papier { color-scheme: light; }
+  }
+  .papier { color: hsl(var(--foreground)); }
 }
 
 @layer base {
@@ -127,7 +207,7 @@ input.pl-8, input.pl-9, input.pl-10 { padding-left: 2.75rem; }
 
 /* Onglets d'un onglet : plus clairs, pour distinguer les deux niveaux. */
 [role='tabpanel'] [role='tablist'] > [role='tab'][data-state='active']:not(.tuile) {
-  background: #FFC2C9;
+  background: rgb(var(--blush));
   color: hsl(var(--foreground));
 }
 
@@ -146,7 +226,7 @@ input.pl-8, input.pl-9, input.pl-10 { padding-left: 2.75rem; }
 :where(.carte) .bg-blue-50,
 :where(.carte) .bg-indigo-50,
 :where(.carte) .bg-accent,
-:where(.carte) .hover\:bg-slate-50:hover { background-color: #fff; }
+:where(.carte) .hover\:bg-slate-50:hover { background-color: hsl(var(--card)); }
 
 /* Cases à cocher natives : même taille et même couleur que les autres. */
 input[type='checkbox'], input[type='radio'] {
@@ -169,7 +249,7 @@ input[type='checkbox'], input[type='radio'] {
   border-radius: 1rem;
 }
 :where(.fiches > tbody > tr, .fiches > tfoot > tr) { background-color: hsl(var(--sidebar-background)); }
-:where(.carte .fiches > tbody > tr, .carte .fiches > tfoot > tr) { background-color: #fff; }
+:where(.carte .fiches > tbody > tr, .carte .fiches > tfoot > tr) { background-color: hsl(var(--card)); }
 .fiches > :is(tbody, tfoot) > tr > td {
   display: block;
   width: auto;
@@ -211,4 +291,38 @@ input[type='checkbox'], input[type='radio'] {
     radial-gradient(60% 70% at 100% 85%, #C9A9D8 0%, transparent 70%),
     radial-gradient(45% 55% at 0% 100%, #EFE6DC 0%, transparent 70%),
     linear-gradient(160deg, #C3CEDF 0%, #CBCFE2 45%, #D6C8E2 100%);
+}
+/* La croix d'une notification reste ronde sur un écran tactile ; sa zone à toucher déborde du dessin. */
+.toaster [data-sonner-toast][data-styled='true'] [data-close-button] { width: 1.75rem; height: 1.75rem; min-width: 0; min-height: 0; }
+.toaster [data-sonner-toast][data-styled='true'] [data-close-button]::after { content: ''; position: absolute; inset: -0.5rem; }
+/* « Annuler » dans une notification : assez grand pour le doigt. */
+.toaster [data-sonner-toast][data-styled='true'] [data-button] {
+  height: 2.5rem;
+  padding: 0 1rem;
+  border-radius: 9999px;
+  font-size: 0.875rem;
+  color: hsl(var(--primary-foreground));
+  background: hsl(var(--primary));
+}
+
+@media not print {
+  /* Notifications : les teintes de l'app, au lieu du vert et du rouge vifs de la bibliothèque. */
+  .dark [data-sonner-toaster][data-sonner-theme] {
+    --normal-bg: hsl(var(--popover)); --normal-border: hsl(var(--border)); --normal-text: hsl(var(--foreground));
+    --success-bg: rgb(var(--menthe-200)); --success-border: rgb(var(--menthe-300)); --success-text: rgb(var(--l-menthe-900));
+    --info-bg: rgb(var(--encre-200)); --info-border: rgb(var(--encre-300)); --info-text: rgb(var(--l-encre-900));
+    --warning-bg: rgb(var(--creme-200)); --warning-border: rgb(var(--creme-300)); --warning-text: rgb(var(--l-creme-900));
+    --error-bg: rgb(var(--corail-200)); --error-border: rgb(var(--corail-300)); --error-text: rgb(var(--l-corail-900));
+  }
+  /* Graphiques : le gris et le blanc que la bibliothèque écrit elle-même. */
+  .dark .recharts-cartesian-axis-tick-value, .dark .recharts-label, .dark .recharts-pie-label-text { fill: hsl(var(--muted-foreground)); }
+  .dark .recharts-cartesian-grid line { stroke: hsl(var(--border)); }
+  .dark .recharts-default-tooltip { background-color: hsl(var(--popover)) !important; border-color: hsl(var(--border)) !important; }
+  .dark .recharts-tooltip-cursor { fill: hsl(var(--border) / 0.5); }
+  .dark .fond-app {
+    background:
+      radial-gradient(60% 70% at 100% 85%, #33203F 0%, transparent 70%),
+      radial-gradient(45% 55% at 0% 100%, #241C22 0%, transparent 70%),
+      linear-gradient(160deg, #171C29 0%, #1B1A2B 45%, #241A30 100%);
+  }
 }

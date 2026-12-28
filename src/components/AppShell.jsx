@@ -29,6 +29,7 @@ import Logo from './Logo';
 import CardWatcher from './eid/CardWatcher';
 import NotificationBell from './notifications/NotificationBell';
 import PatientSearch from './patients/PatientSearch';
+import DisplayModeControl from './settings/DisplayModeControl';
 import TextSizeControl from './settings/TextSizeControl';
 import { useSyncManager } from './offline/useSyncManager';
 
@@ -164,7 +165,7 @@ function SideRail({ user, items, more, account }) {
   return (
     <div className="flex h-full w-[7.25rem] flex-col items-center gap-2.5 py-3 pl-3">
       <Logo className="h-12 w-12 shrink-0 [@media(max-height:560px)]:hidden" />
-      <div className="flex min-h-0 w-full flex-1 flex-col rounded-[2rem] bg-primary p-2">
+      <div className="flex min-h-0 w-full flex-1 flex-col rounded-[2rem] bg-menu p-2">
         <nav aria-label="FluxMed" className="min-h-0 flex-1">
           <ul className="flex h-full flex-col gap-0.5">
             {items.map(({ label, path, icon: Icon }) => {
@@ -247,6 +248,10 @@ function AccountPanel({ user, onHomeVisit, onLogout }) {
         <TextSizeControl />
       </div>
       <div>
+        <p className="mb-1.5 text-sm text-muted-foreground">{t('nav.display')}</p>
+        <DisplayModeControl />
+      </div>
+      <div>
         <p className="mb-1.5 text-sm text-muted-foreground">{t('nav.language')}</p>
         <div role="group" aria-label={t('nav.language')} className="flex gap-1 rounded-full bg-secondary p-1">
           {LANGUAGES.map(([code, name]) => (
@@ -293,7 +298,7 @@ function PhoneBar({ items, more, account }) {
   return (
     <>
       <nav aria-label="FluxMed" className="no-print shrink-0 px-2 pt-1 [padding-bottom:max(0.5rem,env(safe-area-inset-bottom))] md:hidden">
-        <div className="grid grid-cols-[1fr_1fr_1fr_1.35fr_1fr] gap-0.5 rounded-full bg-primary p-1">
+        <div className="grid grid-cols-[1fr_1fr_1fr_1.35fr_1fr] gap-0.5 rounded-full bg-menu p-1">
           {items.map(({ label, path, icon: Icon }) => (
             <Link key={path} to={createPageUrl(path)} aria-current={isActive(path) ? 'page' : undefined} className={cell(isActive(path))}>
               {isActive(path) && <ActivePill memory={pill} className="rounded-full" />}

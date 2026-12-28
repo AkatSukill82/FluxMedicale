@@ -486,7 +486,7 @@ export default function DocumentEditor({
             <TabsContent value="preview" className="p-6 m-0">
               <div className="max-w-4xl mx-auto">
                 <div 
-                  className="bg-white border-2 border-slate-200 rounded-lg p-8 shadow-sm"
+                  className="papier bg-papier border-2 border-slate-200 rounded-lg p-8 shadow-sm"
                   dangerouslySetInnerHTML={{ __html: sanitizeRichText(previewHtml) }}
                 />
               </div>

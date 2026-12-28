@@ -43,8 +43,8 @@ export default function DuplicateResolutionDialog({
       <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
         <DialogHeader>
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 shrink-0 bg-orange-100 dark:bg-orange-900/30 rounded-full flex items-center justify-center">
-              <AlertTriangle className="w-6 h-6 text-orange-600 dark:text-orange-400" />
+            <div className="w-12 h-12 shrink-0 bg-orange-100 rounded-full flex items-center justify-center">
+              <AlertTriangle className="w-6 h-6 text-orange-600" />
             </div>
             <div>
               <DialogTitle className="text-xl">{t('eid.duplicates.title')}</DialogTitle>
@@ -55,19 +55,19 @@ export default function DuplicateResolutionDialog({
           </div>
         </DialogHeader>
 
-        <Alert className="bg-orange-50 border-orange-200 dark:bg-orange-900/20 dark:border-orange-800">
-          <AlertTriangle className="w-4 h-4 text-orange-600 dark:text-orange-400" />
+        <Alert className="bg-orange-50 border-orange-200">
+          <AlertTriangle className="w-4 h-4 text-orange-600" />
           <AlertDescription 
-            className="text-orange-900 dark:text-orange-200"
+            className="text-orange-900"
             dangerouslySetInnerHTML={{
               __html: sanitizeInline(t('eid.duplicates.alert', { count: patients.length, niss: nissValidator.format(niss) }))
             }}
           />
         </Alert>
 
-        <Card className="bg-blue-50 border-blue-200 dark:bg-blue-900/20 dark:border-blue-800">
+        <Card className="bg-blue-50 border-blue-200">
           <CardContent className="p-4">
-            <h4 className="font-semibold text-blue-900 dark:text-blue-200 mb-2 flex items-center gap-2">
+            <h4 className="font-semibold text-blue-900 mb-2 flex items-center gap-2">
               <UserCheck className="w-4 h-4" />
               {t('eid.duplicates.cardData')}
             </h4>
@@ -101,7 +101,7 @@ export default function DuplicateResolutionDialog({
 
         <div>
           <h4 className="font-semibold text-foreground mb-3 flex items-center gap-2">
-            <Users className="w-5 h-5 text-orange-600 dark:text-orange-400" />
+            <Users className="w-5 h-5 text-orange-600" />
             {t('eid.duplicates.foundPatients', { count: patients?.length || 0 })}
           </h4>
           
@@ -202,7 +202,7 @@ export default function DuplicateResolutionDialog({
               onClick={() => onMerge?.(patients)}
               disabled={!onMerge}
               title={onMerge ? undefined : 'Bientôt disponible'}
-              className="border-orange-600 text-orange-600 hover:bg-orange-50 dark:border-orange-400 dark:text-orange-400 dark:hover:bg-orange-900/30"
+              className="border-orange-600 text-orange-600 hover:bg-orange-50"
             >
               <Merge className="w-4 h-4 mr-2" />
               {t('actions.merge')}

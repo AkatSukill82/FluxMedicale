@@ -12513,7 +12513,20 @@
   "La semaine glisse du côté où vous allez. Sur téléphone, une fiche arrive de la droite et la liste revient au même endroit": "De week schuift in de richting waarin u gaat. Op de telefoon komt een fiche van rechts en keert de lijst terug naar dezelfde plaats",
   "Garde et Stock ont une nouvelle présentation. Une page vide dit quoi faire et montre le bouton pour commencer": "Wachtdienst en Voorraad hebben een nieuwe vormgeving. Een lege pagina zegt wat u kunt doen en toont de knop om te beginnen",
   "Pendant le chargement, la forme de la page apparaît à la place du rond qui tourne": "Tijdens het laden verschijnt de vorm van de pagina in plaats van het draaiende cirkeltje",
-  "État des services ne dit plus « Tout fonctionne » pour les services qui ne sont pas encore reliés à FluxMed": "Status van de diensten zegt niet langer “Alles werkt” voor diensten die nog niet met FluxMed verbonden zijn"
+  "État des services ne dit plus « Tout fonctionne » pour les services qui ne sont pas encore reliés à FluxMed": "Status van de diensten zegt niet langer “Alles werkt” voor diensten die nog niet met FluxMed verbonden zijn",
+  "Clair ou sombre": "Licht of donker",
+  "Le mode sombre repose les yeux la nuit. « Auto » suit le réglage de l'appareil. Les documents imprimés restent sur fond blanc.": "De donkere modus is rustiger voor de ogen 's nachts. ‘Toestel’ volgt de instelling van het toestel. Afgedrukte documenten houden een witte achtergrond.",
+  "Clair": "Licht",
+  "Sombre": "Donker",
+  "Auto": "Toestel",
+  "Comme l'appareil": "Zoals het toestel",
+  "Mode clair ou sombre, ou comme l'appareil. Les lettres et les impressions restent sur fond blanc": "Lichte of donkere modus, of zoals het toestel. Brieven en afdrukken houden een witte achtergrond",
+  "Mode sombre pour les gardes de nuit": "Donkere modus voor de nachtwachten",
+  "L'app a un mode sombre, plus doux pour les yeux la nuit. Touchez vos initiales, puis « Sombre ». Sur téléphone, il est sous « Plus »": "De app heeft een donkere modus, zachter voor de ogen 's nachts. Tik op uw initialen en dan op ‘Donker’. Op de telefoon staat hij onder ‘Meer’",
+  "« Auto » suit le réglage de votre appareil. Le choix vaut pour cet appareil seulement": "‘Toestel’ volgt de instelling van uw toestel. De keuze geldt alleen voor dit toestel",
+  "En mode sombre, les lettres, les documents écrits dans l'app et les impressions gardent leur fond blanc": "In donkere modus houden brieven, documenten die in de app zijn geschreven en afdrukken hun witte achtergrond",
+  "Sur téléphone, les deux langues de l'écran de connexion ne sont plus collées": "Op de telefoon staan de twee talen op het aanmeldscherm niet meer tegen elkaar",
+  "Le bouton « Annuler » d'une notification est plus grand, donc plus facile à toucher": "De knop ‘Ongedaan maken’ in een melding is groter en dus makkelijker aan te tikken"
  },
  "motifs": {
   "Arrivée : {0}.": "Nieuw: {0}.",

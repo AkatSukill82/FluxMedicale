@@ -133,7 +133,7 @@ export default function DocumentView({ document, patient, title, visits, current
       {document.description && <Sheet><NoteText text={document.description} /></Sheet>}
       {document.content_html && document.type !== 'LETTER' && <WrittenPage document={document} />}
       {document.content_html && document.type === 'LETTER' && (
-        <div translate="no" className={PAPER} dangerouslySetInnerHTML={{ __html: sanitizeRichText(document.content_html) }} />
+        <div translate="no" className={cn('papier', PAPER)} dangerouslySetInnerHTML={{ __html: sanitizeRichText(document.content_html) }} />
       )}
       {isAdded && hasFile(document) && <Preview file={document} title={title} />}
       <div className="flex flex-wrap items-center gap-2 empty:hidden">

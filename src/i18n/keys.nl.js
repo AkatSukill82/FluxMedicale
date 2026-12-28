@@ -4,6 +4,7 @@ export default {
   'nav.prescriptions': 'Voorschriften',
   'nav.settings': 'Instellingen',
   'nav.textSize': 'Lettergrootte',
+  'nav.display': 'Licht of donker',
   'nav.language': 'Taal',
   'nav.logout': 'Afmelden',
   'nav.feedback': 'Feedback',

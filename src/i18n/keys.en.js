@@ -4,6 +4,7 @@ export default {
   'nav.prescriptions': 'Prescriptions',
   'nav.settings': 'Settings',
   'nav.textSize': 'Text size',
+  'nav.display': 'Light or dark',
   'nav.language': 'Language',
   'nav.logout': 'Log out',
   'nav.feedback': 'Feedback',

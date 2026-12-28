@@ -806,7 +806,7 @@ export default function Patients() {
             {(canEditMedical || (isNursing && isShared)) && allergyInfo.status !== 'loading' && (
               <Button
                 size="sm" variant={allergyInfo.status === 'known' ? 'ghost' : 'outline'}
-                className={cn(allergyInfo.status === 'known' && '-my-1 -mr-2 text-white hover:bg-white/15 hover:text-white')}
+                className={cn(allergyInfo.status === 'known' && '-my-1 -mr-2 text-white hover:bg-papier/15 hover:text-white')}
                 onClick={async () => { if (await openTab('antecedents')) setAddAllergy(true); }}
               >
                 <Plus /> <span className={cn(allergyInfo.status === 'known' && 'max-sm:sr-only')}>Allergie</span>

@@ -160,7 +160,7 @@ export default function TOTPEnrollment({ user, onActivated, onComplete, requires
         <p className="mt-1 text-muted-foreground">À la connexion, FluxMed demandera un code de ce téléphone en plus de votre mot de passe.</p>
       </div>
       <div className="flex flex-col items-center justify-center gap-4 rounded-[1.25rem] bg-blush p-4 text-blue-900 md:col-start-1 md:row-span-4 md:row-start-1 md:p-6">
-        <div className="flex aspect-square w-full max-w-[17rem] items-center justify-center 2xl:max-w-[21rem] rounded-2xl bg-white p-3">
+        <div className="flex aspect-square w-full max-w-[17rem] items-center justify-center 2xl:max-w-[21rem] rounded-2xl bg-papier p-3">
           {isLoading ? <Loader2 className="h-10 w-10 animate-spin" aria-label="Chargement du code QR" />
             : enrollment ? <img src={enrollment.image} alt="Code QR à scanner avec votre téléphone" className="h-full w-full" />
               : <Button variant="outline" onClick={() => { setError(null); start(); }}>Réessayer</Button>}

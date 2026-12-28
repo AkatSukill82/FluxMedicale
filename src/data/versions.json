@@ -1,5 +1,17 @@
 [
   {
+    "number": "0.32",
+    "date": "2026-12-28",
+    "title": "Mode sombre pour les gardes de nuit",
+    "items": [
+      { "id": "0.32-1", "kind": "nouveau", "text": "L'app a un mode sombre, plus doux pour les yeux la nuit. Touchez vos initiales, puis « Sombre ». Sur téléphone, il est sous « Plus »" },
+      { "id": "0.32-2", "kind": "nouveau", "text": "« Auto » suit le réglage de votre appareil. Le choix vaut pour cet appareil seulement" },
+      { "id": "0.32-3", "kind": "nouveau", "text": "En mode sombre, les lettres, les documents écrits dans l'app et les impressions gardent leur fond blanc" },
+      { "id": "0.32-4", "kind": "mieux", "text": "Le bouton « Annuler » d'une notification est plus grand, donc plus facile à toucher" },
+      { "id": "0.32-5", "kind": "corrige", "text": "Sur téléphone, les deux langues de l'écran de connexion ne sont plus collées" }
+    ]
+  },
+  {
     "number": "0.31",
     "date": "2026-12-28",
     "title": "Plus confortable sur téléphone et tablette",

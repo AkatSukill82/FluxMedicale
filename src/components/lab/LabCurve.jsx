@@ -3,8 +3,8 @@ import { format } from 'date-fns';
 import { CartesianGrid, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { describeRange, flagLabel, formatNumber, isAbnormal, scaleFor } from './labData';
 
-const INK = 'hsl(var(--primary))';
-const ALERT = 'hsl(var(--destructive))';
+const INK = 'hsl(var(--trait))';
+const ALERT = 'hsl(var(--trait-alerte))';
 const time = (date) => new Date(date).getTime();
 export const shortDate = (date) => format(new Date(date), 'dd/MM/yyyy');
 

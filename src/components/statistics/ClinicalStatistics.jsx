@@ -7,7 +7,7 @@ import {
 import { Activity, Users, Pill } from 'lucide-react';
 import { differenceInYears, parseISO } from 'date-fns';
 
-const COLORS = ['#5A3FA0', '#25804D', '#C78F0A', '#CF3347', '#8A3A7B', '#C46FB3', '#967BDA', '#74CC93', '#8A5F06', '#41AB69'];
+const COLORS = ['var(--graphe-violet)', 'var(--graphe-vert)', 'var(--graphe-or)', 'var(--graphe-rouge)', 'var(--graphe-prune)', 'var(--graphe-rose)', 'var(--graphe-lavande)', 'var(--graphe-pousse)', 'var(--graphe-bronze)', 'var(--graphe-pre)'];
 
 const AGE_BRACKETS = [
   { label: '0-5', min: 0, max: 5 },
@@ -140,7 +140,7 @@ export default function ClinicalStatistics({ consultations = [], prescriptions =
               <BarChart data={motifData} layout="vertical" margin={{ left: 10, right: 20 }}>
                 <CartesianGrid strokeDasharray="3 3" />
                 <XAxis type="number" fontSize={12} />
-                <YAxis type="category" dataKey="name" fontSize={11} width={220} tick={{ fill: '#475569' }} />
+                <YAxis type="category" dataKey="name" fontSize={11} width={220} tick={{ fill: 'hsl(var(--muted-foreground))' }} />
                 <Tooltip formatter={(v) => [`${v} consultations`, 'Nombre']} />
                 <Bar dataKey="value" radius={[0, 4, 4, 0]}>
                   {motifData.map((_, i) => (

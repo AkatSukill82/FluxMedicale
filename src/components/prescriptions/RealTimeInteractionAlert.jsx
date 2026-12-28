@@ -108,7 +108,7 @@ export default function RealTimeInteractionAlert({ prescribedDrugs = [], patient
           type="button"
           aria-expanded={expanded}
           onClick={() => setExpanded(!expanded)}
-          className="w-full flex items-center justify-between p-3 hover:bg-black/5 transition-colors"
+          className="w-full flex items-center justify-between p-3 hover:bg-foreground/5 transition-colors"
         >
           <span className="flex min-w-0 items-start gap-2 text-left">
             <HeartPulse className={`mt-0.5 h-5 w-5 shrink-0 ${titleClass}`} />

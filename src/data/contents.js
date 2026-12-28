@@ -10,6 +10,7 @@ export const CONTENTS = [
     id: 'medecins', title: 'Pour chaque médecin',
     items: [
       { id: 'langue', text: 'App, lettres, notes et modèles en français, en néerlandais ou en anglais. Les libellés officiels de l\'INAMI restent en français ou en néerlandais' },
+      { id: 'sombre', text: 'Mode clair ou sombre, ou comme l\'appareil. Les lettres et les impressions restent sur fond blanc' },
       { id: 'debut', text: 'Première utilisation guidée : le numéro INAMI donne la spécialité, les tarifs et les lettres suivent' },
       { id: 'specialites', text: 'Généralistes et 41 spécialités, avec le code de consultation de chacune, accrédité ou non' },
       { id: 'rapport', text: 'Rapport au médecin traitant, déjà rempli avec la consultation' },

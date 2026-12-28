@@ -121,7 +121,7 @@ export default function CustomAnalysisCard({ analysis, patients, vaccinations, a
             </p>
           </div>
           <div className="text-right">
-            <span className="text-2xl font-bold" style={{ color: pct > 70 ? '#25804D' : pct > 40 ? '#C78F0A' : '#CF3347' }}>
+            <span className="text-2xl font-bold" style={{ color: pct > 70 ? 'var(--graphe-vert)' : pct > 40 ? 'var(--graphe-or)' : 'var(--graphe-rouge)' }}>
               {pct}%
             </span>
           </div>

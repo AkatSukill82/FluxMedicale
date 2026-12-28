@@ -4,7 +4,7 @@ import { shortDate } from '../lab/LabCurve';
 import { scaleFor } from '../lab/labData';
 import { showNumber } from './measures';
 
-const COLORS = ['hsl(var(--primary))', 'hsl(var(--chart-3))'];
+const COLORS = ['hsl(var(--trait))', 'hsl(var(--chart-3))'];
 const time = (date) => new Date(date).getTime();
 
 function Detail({ active, payload, lines, unit }) {

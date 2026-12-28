@@ -16,7 +16,7 @@ export default function ChatLink({ code, onDone }) {
 
   return (
     <section aria-label="Lien du patient" className="flex flex-wrap items-center gap-5 rounded-xl bg-blush-soft p-5">
-      {image && <img src={image} alt="QR code du patient" className="h-44 w-44 shrink-0 rounded-lg bg-white" />}
+      {image && <img src={image} alt="QR code du patient" className="h-44 w-44 shrink-0 rounded-lg bg-papier" />}
       <div className="min-w-0 flex-1 basis-64 space-y-3">
         <h3 className="text-lg font-semibold">Le patient scanne ce code avec son téléphone</h3>
         <p>Il entre ensuite sa date de naissance. Ce code ne s&apos;affiche qu&apos;une fois, et il est à lui seul.</p>

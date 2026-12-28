@@ -33,7 +33,7 @@ function WallClock({ now, className }) {
   const hours = (now.getHours() % 12) + minutes / 60;
   return (
     <svg viewBox="0 0 200 200" className={className} aria-hidden="true">
-      <circle cx="100" cy="100" r="100" className="fill-white" />
+      <circle cx="100" cy="100" r="100" className="fill-card" />
       <g className="stroke-primary" strokeLinecap="round">
         {HOURS.map((hour) => (
           <line
@@ -93,7 +93,7 @@ export default function EntryFrame({ title, intro, children }) {
             </div>
             <div className="mx-auto mt-auto w-full max-w-[26rem] pt-8 text-muted-foreground md:hidden">
               <p>{DEMO_NOTICE}</p>
-              <OtherLanguage className="-mx-3 mt-1" />
+              <div className="-mx-3 mt-1"><OtherLanguage /></div>
             </div>
           </main>
 

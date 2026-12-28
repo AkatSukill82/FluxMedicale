@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client'
 import { startLanguage } from '@/i18n/start'
 import { isEntryPage } from '@/connexion/paths'
 import { appParams, frameContext, storedToken } from '@/lib/app-params'
+import { isDarkMode, readDisplay, showDark } from '@/lib/displayMode'
 import { dropPlatformCookies } from '@/lib/platformCookies'
 import { isMessagesPage } from '@/messages/path'
 import { isQuestionnairePage } from '@/questionnaire/path'
@@ -26,6 +27,9 @@ const onSite = window.location.pathname === '/'
 const onQuestionnaire = isQuestionnairePage(window.location.pathname);
 const onBooking = isBookingPage(window.location.pathname);
 const onMessages = isMessagesPage(window.location.pathname);
+
+// Seule l'app a un mode sombre. Le site et les pages du patient restent clairs.
+showDark(!onSite && !onQuestionnaire && !onBooking && !onMessages && isDarkMode(readDisplay().mode));
 
 const loadRoot = async () => {
   // Le patient y choisit sa langue : celle du cabinet ne traduit rien ici.

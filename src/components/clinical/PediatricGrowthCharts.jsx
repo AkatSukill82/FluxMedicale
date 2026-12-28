@@ -128,9 +128,9 @@ export default function PediatricGrowthCharts({ patient }) {
                       type="monotone"
                       dataKey="patient"
                       connectNulls
-                      stroke="hsl(var(--primary))"
+                      stroke="hsl(var(--trait))"
                       strokeWidth={3}
-                      dot={{ r: 5, fill: 'hsl(var(--primary))' }}
+                      dot={{ r: 5, fill: 'hsl(var(--trait))' }}
                     />
                   </ComposedChart>
                 </ResponsiveContainer>

@@ -7,7 +7,7 @@ import {
 } from 'recharts';
 import { Shield } from 'lucide-react';
 
-const COLORS = ['#5A3FA0', '#25804D', '#C78F0A', '#CF3347', '#8A3A7B', '#C46FB3', '#967BDA', '#74CC93'];
+const COLORS = ['var(--graphe-violet)', 'var(--graphe-vert)', 'var(--graphe-or)', 'var(--graphe-rouge)', 'var(--graphe-prune)', 'var(--graphe-rose)', 'var(--graphe-lavande)', 'var(--graphe-pousse)'];
 
 const REGIME_LABELS = {
   'MUTUELLE_BE': 'Mutuelle belge',
@@ -29,12 +29,12 @@ const STATUS_LABELS = {
 };
 
 const STATUS_COLORS = {
-  'EN_ORDRE': '#25804D',
-  'PAS_EN_ORDRE': '#CF3347',
-  'ACTIF': '#25804D',
-  'SUSPENDU': '#C78F0A',
-  'EXPIRE': '#CF3347',
-  'NON_VERIFIE': '#857A9E'
+  'EN_ORDRE': 'var(--graphe-vert)',
+  'PAS_EN_ORDRE': 'var(--graphe-rouge)',
+  'ACTIF': 'var(--graphe-vert)',
+  'SUSPENDU': 'var(--graphe-or)',
+  'EXPIRE': 'var(--graphe-rouge)',
+  'NON_VERIFIE': 'var(--graphe-gris)'
 };
 
 export default function InsuranceSection({ patients }) {
@@ -56,7 +56,7 @@ export default function InsuranceSection({ patients }) {
       counts[status] = (counts[status] || 0) + 1;
     });
     return Object.entries(counts)
-      .map(([key, value]) => ({ name: STATUS_LABELS[key] || key, value, fill: STATUS_COLORS[key] || '#857A9E' }))
+      .map(([key, value]) => ({ name: STATUS_LABELS[key] || key, value, fill: STATUS_COLORS[key] || 'var(--graphe-gris)' }))
       .sort((a, b) => b.value - a.value);
   }, [patients]);
 

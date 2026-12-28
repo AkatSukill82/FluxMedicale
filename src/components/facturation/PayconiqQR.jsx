@@ -185,7 +185,7 @@ export default function PayconiqQR({
         {iban && !showIbanInput && (
           <>
             <div className="flex justify-center">
-              <div className="bg-white p-4 rounded-xl shadow-sm border">
+              <div className="bg-papier p-4 rounded-xl shadow-sm border">
                 <QRCodeSVG data={epcData} size={220} />
               </div>
             </div>

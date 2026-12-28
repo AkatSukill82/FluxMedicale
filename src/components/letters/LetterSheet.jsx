@@ -40,7 +40,7 @@ export default function LetterSheet({ editor, settings, doctor, pages, zoom, isP
     return (
       <div className="px-3 py-4">
         {style}
-        <div className="feuille-texte souple rounded-2xl bg-white p-4 shadow-sm">
+        <div className="papier feuille-texte souple rounded-2xl bg-papier p-4 shadow-sm">
           <EditorContent editor={editor} className="lettre" />
         </div>
       </div>
@@ -50,9 +50,9 @@ export default function LetterSheet({ editor, settings, doctor, pages, zoom, isP
   return (
     <div className="mx-auto" style={{ width: (box.width + 2 * AROUND) * zoom, padding: AROUND * zoom }}>
       {style}
-      <div className="feuille-texte relative" style={{ zoom, width: box.width, height: total, '--haut-page': `${box.innerHeight - 1}px` }}>
+      <div className="papier feuille-texte relative" style={{ zoom, width: box.width, height: total, '--haut-page': `${box.innerHeight - 1}px` }}>
         {Array.from({ length: pages.count }, (_, i) => (
-          <div key={i} aria-hidden="true" className="absolute left-0 bg-white shadow-[0_1px_6px_rgba(40,30,70,0.16)]" style={{ top: i * (box.height + SHEET_GAP), width: box.width, height: box.height }}>
+          <div key={i} aria-hidden="true" className="absolute left-0 bg-papier shadow-[0_1px_6px_rgba(40,30,70,0.16)]" style={{ top: i * (box.height + SHEET_GAP), width: box.width, height: box.height }}>
             <div className="pied" style={{ left: box.side, right: box.side, bottom: Math.round(box.bottom * 0.4) }} dangerouslySetInnerHTML={{ __html: footer(settings, i + 1, pages.count) }} />
           </div>
         ))}

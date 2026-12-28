@@ -15,10 +15,10 @@ import {
 import { formatEuros } from '@/lib/money';
 
 const STATUS_FLOW = [
-  { key: 'PENDING', label: 'En file', color: '#857A9E', icon: Clock },
-  { key: 'SENT', label: 'Envoyé', color: '#5A3FA0', icon: Send },
-  { key: 'ACCEPTED', label: 'Accepté', color: '#25804D', icon: CheckCircle },
-  { key: 'PAID', label: 'Payé', color: '#1C6C40', icon: CheckCircle },
+  { key: 'PENDING', label: 'En file', color: 'var(--graphe-gris)', icon: Clock },
+  { key: 'SENT', label: 'Envoyé', color: 'var(--graphe-violet)', icon: Send },
+  { key: 'ACCEPTED', label: 'Accepté', color: 'var(--graphe-vert)', icon: CheckCircle },
+  { key: 'PAID', label: 'Payé', color: 'var(--graphe-foret)', icon: CheckCircle },
 ];
 
 const STATUS_LABELS = {
@@ -122,7 +122,7 @@ export default function MyCareNetPaymentTracker() {
               return (
                 <React.Fragment key={step.key}>
                   {i > 0 && <ArrowRight className="hidden w-5 h-5 text-slate-300 shrink-0 lg:block" />}
-                  <div className="flex-1 rounded-xl p-3 text-center" style={{ backgroundColor: `${step.color}15`, borderColor: `${step.color}40`, borderWidth: '1px' }}>
+                  <div className="flex-1 rounded-xl p-3 text-center" style={{ backgroundColor: `color-mix(in srgb, ${step.color} 8%, transparent)`, borderColor: `color-mix(in srgb, ${step.color} 25%, transparent)`, borderWidth: '1px' }}>
                     <Icon className="w-5 h-5 mx-auto mb-1" style={{ color: step.color }} />
                     <p className="text-xs font-medium text-slate-600">{step.label}</p>
                     <p className="text-xl font-bold" style={{ color: step.color }}>{count}</p>
@@ -172,10 +172,10 @@ export default function MyCareNetPaymentTracker() {
                   <XAxis type="number" tickFormatter={v => `${v}€`} />
                   <YAxis type="category" dataKey="name" width={100} fontSize={11} />
                   <Tooltip formatter={v => `${formatEuros(v)}`} />
-                  <Bar dataKey="paid" stackId="a" fill="#1C6C40" name="Payé" />
-                  <Bar dataKey="accepted" stackId="a" fill="#25804D" name="Accepté" />
-                  <Bar dataKey="sent" stackId="a" fill="#5A3FA0" name="En file ou envoyé" />
-                  <Bar dataKey="error" stackId="a" fill="#CF3347" name="Erreur" />
+                  <Bar dataKey="paid" stackId="a" fill="var(--graphe-foret)" name="Payé" />
+                  <Bar dataKey="accepted" stackId="a" fill="var(--graphe-vert)" name="Accepté" />
+                  <Bar dataKey="sent" stackId="a" fill="var(--graphe-violet)" name="En file ou envoyé" />
+                  <Bar dataKey="error" stackId="a" fill="var(--graphe-rouge)" name="Erreur" />
                 </BarChart>
               </ResponsiveContainer>
             </div>

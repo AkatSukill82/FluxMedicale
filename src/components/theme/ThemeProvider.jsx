@@ -1,10 +1,9 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import { deviceIsDark, DISPLAY_KEY, DISPLAY_MODES, isDarkMode, readDisplay, showDark } from '@/lib/displayMode';
 
 const ThemeContext = createContext();
 
-const ACCESSIBILITY_KEY = 'app-accessibility';
-
-const DEFAULT_ACCESSIBILITY = { textScale: 100, reducedMotion: false, highContrast: false };
+const NORMAL_SCALE = 100;
 
 /** Tailles proposées, en pour cent de la taille normale. Tout suit : lettres, icônes, boutons et marges. */
 export const TEXT_SCALES = [80, 90, 100, 110, 120, 135, 150];
@@ -16,28 +15,23 @@ const TOUCH_QUERY = '(pointer: coarse)';
 
 export function ThemeProvider({ children }) {
   const [accessibility, setAccessibilityState] = useState(() => {
-    // Une valeur illisible bloquait toute l'application au démarrage.
-    try {
-      const { textScale, reducedMotion, highContrast } = JSON.parse(localStorage.getItem(ACCESSIBILITY_KEY) || '{}');
-      return {
-        textScale: TEXT_SCALES.includes(textScale) ? textScale : DEFAULT_ACCESSIBILITY.textScale,
-        reducedMotion: !!reducedMotion,
-        highContrast: !!highContrast,
-      };
-    } catch {
-      return DEFAULT_ACCESSIBILITY;
-    }
+    const { textScale, reducedMotion, highContrast, mode } = readDisplay();
+    return {
+      textScale: TEXT_SCALES.includes(textScale) ? textScale : NORMAL_SCALE,
+      reducedMotion: !!reducedMotion,
+      highContrast: !!highContrast,
+      mode: DISPLAY_MODES.includes(mode) ? mode : 'clair',
+    };
   });
+  const [isDark, setIsDark] = useState(() => isDarkMode(accessibility.mode));
 
   const setAccessibility = (newSettings) => {
     setAccessibilityState(newSettings);
-    localStorage.setItem(ACCESSIBILITY_KEY, JSON.stringify(newSettings));
+    localStorage.setItem(DISPLAY_KEY, JSON.stringify(newSettings));
   };
 
   useEffect(() => {
     const root = window.document.documentElement;
-    root.classList.remove('dark');
-
     // Reduced motion
     if (accessibility.reducedMotion) {
       root.classList.add('reduce-motion');
@@ -51,9 +45,20 @@ export function ThemeProvider({ children }) {
     } else {
       root.classList.remove('high-contrast');
     }
-    
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#211D30');
   }, [accessibility]);
+
+  // « Auto » suit l'appareil, même quand il change pendant la garde.
+  useEffect(() => {
+    const device = deviceIsDark();
+    const apply = () => {
+      const next = isDarkMode(accessibility.mode);
+      setIsDark(next);
+      showDark(next);
+    };
+    apply();
+    device.addEventListener('change', apply);
+    return () => device.removeEventListener('change', apply);
+  }, [accessibility.mode]);
 
   // Une tablette à laquelle on branche une souris change de taille de base.
   useEffect(() => {
@@ -72,13 +77,7 @@ export function ThemeProvider({ children }) {
     };
   }, [accessibility.textScale]);
 
-  const value = {
-    theme: 'light',
-    setTheme: () => {},
-    accessibility,
-    setAccessibility,
-    isDark: false
-  };
+  const value = { accessibility, setAccessibility, isDark };
 
   return (
     <ThemeContext.Provider value={value}>
@@ -88,6 +87,16 @@ export function ThemeProvider({ children }) {
           --card-foreground: 0 0% 0%;
           --popover-foreground: 0 0% 0%;
           --border: 0 0% 0%;
+        }
+
+        @media not print {
+          .dark.high-contrast {
+            --foreground: 0 0% 100%;
+            --card-foreground: 0 0% 100%;
+            --popover-foreground: 0 0% 100%;
+            --muted-foreground: 0 0% 90%;
+            --border: 0 0% 72%;
+          }
         }
 
         .reduce-motion * {

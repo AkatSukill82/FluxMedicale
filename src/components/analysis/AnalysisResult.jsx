@@ -100,7 +100,7 @@ function Trend({ analysis, result, index, at }) {
             <XAxis dataKey="day" tickFormatter={month} interval="preserveStartEnd" minTickGap={24} tick={{ fontSize: 13, fill: 'hsl(var(--muted-foreground))' }} tickLine={false} axisLine={false} tickMargin={8} />
             <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} width={52} tickFormatter={(v) => `${v} %`} tick={{ fontSize: 13, fill: 'hsl(var(--muted-foreground))' }} tickLine={false} axisLine={false} />
             <Tooltip content={<MonthDetail />} cursor={{ stroke: 'hsl(var(--input))' }} />
-            <Line dataKey="share" stroke="hsl(var(--primary))" strokeWidth={2} isAnimationActive={false} dot={{ r: 4, fill: 'hsl(var(--primary))', stroke: 'hsl(var(--card))', strokeWidth: 2 }} activeDot={{ r: 6 }} />
+            <Line dataKey="share" stroke="hsl(var(--trait))" strokeWidth={2} isAnimationActive={false} dot={{ r: 4, fill: 'hsl(var(--trait))', stroke: 'hsl(var(--card))', strokeWidth: 2 }} activeDot={{ r: 6 }} />
           </LineChart>
         </ResponsiveContainer>
       </div>

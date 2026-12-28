@@ -4,6 +4,7 @@ export default {
   'nav.prescriptions': 'Ordonnances',
   'nav.settings': 'Paramètres',
   'nav.textSize': 'Taille des lettres',
+  'nav.display': 'Clair ou sombre',
   'nav.language': 'Langue',
   'nav.logout': 'Se déconnecter',
   'nav.feedback': 'Feedback',

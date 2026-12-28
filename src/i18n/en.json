@@ -12513,7 +12513,20 @@
   "La semaine glisse du côté où vous allez. Sur téléphone, une fiche arrive de la droite et la liste revient au même endroit": "The week slides in the direction you are going. On a phone, an entry comes in from the right and the list returns to the same place",
   "Garde et Stock ont une nouvelle présentation. Une page vide dit quoi faire et montre le bouton pour commencer": "On-call and Stock have a new layout. An empty page says what to do and shows the button to get started",
   "Pendant le chargement, la forme de la page apparaît à la place du rond qui tourne": "While loading, the shape of the page appears instead of the spinning circle",
-  "État des services ne dit plus « Tout fonctionne » pour les services qui ne sont pas encore reliés à FluxMed": "Service status no longer says “Everything is working” for services not yet connected to FluxMed"
+  "État des services ne dit plus « Tout fonctionne » pour les services qui ne sont pas encore reliés à FluxMed": "Service status no longer says “Everything is working” for services not yet connected to FluxMed",
+  "Clair ou sombre": "Light or dark",
+  "Le mode sombre repose les yeux la nuit. « Auto » suit le réglage de l'appareil. Les documents imprimés restent sur fond blanc.": "Dark mode is easier on the eyes at night. “Device” follows the device setting. Printed documents keep a white background.",
+  "Clair": "Light",
+  "Sombre": "Dark",
+  "Auto": "Device",
+  "Comme l'appareil": "Same as the device",
+  "Mode clair ou sombre, ou comme l'appareil. Les lettres et les impressions restent sur fond blanc": "Light or dark mode, or same as the device. Letters and printouts keep a white background",
+  "Mode sombre pour les gardes de nuit": "Dark mode for night duties",
+  "L'app a un mode sombre, plus doux pour les yeux la nuit. Touchez vos initiales, puis « Sombre ». Sur téléphone, il est sous « Plus »": "The app has a dark mode, easier on the eyes at night. Tap your initials, then “Dark”. On a phone, it is under “More”",
+  "« Auto » suit le réglage de votre appareil. Le choix vaut pour cet appareil seulement": "“Device” follows your device setting. The choice applies to this device only",
+  "En mode sombre, les lettres, les documents écrits dans l'app et les impressions gardent leur fond blanc": "In dark mode, letters, documents written in the app and printouts keep their white background",
+  "Sur téléphone, les deux langues de l'écran de connexion ne sont plus collées": "On a phone, the two languages on the sign-in screen no longer touch",
+  "Le bouton « Annuler » d'une notification est plus grand, donc plus facile à toucher": "The “Undo” button in a notification is bigger, so it is easier to tap"
  },
  "motifs": {
   "Arrivée : {0}.": "Arrival: {0}.",

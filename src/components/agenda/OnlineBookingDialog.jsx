@@ -74,7 +74,7 @@ function Address({ page }) {
   };
   return (
     <div className="flex flex-col gap-4 sm:flex-row">
-      <div className="h-32 w-32 shrink-0 self-center rounded-xl border bg-white p-1.5">{image && <img src={image} alt="QR code de la page" className="h-full w-full" />}</div>
+      <div className="h-32 w-32 shrink-0 self-center rounded-xl border bg-papier p-1.5">{image && <img src={image} alt="QR code de la page" className="h-full w-full" />}</div>
       <div className="min-w-0 flex-1 space-y-2 sm:self-center">
         <Input readOnly aria-label="Lien de la page" value={page.adresse} onFocus={(event) => event.target.select()} />
         <div className="grid grid-cols-2 gap-2">
