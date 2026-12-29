@@ -1,5 +1,6 @@
 import QRCode from 'qrcode';
 import { atTime } from '@/i18n/dateLocale';
+import { longDate } from '@/lib/longDate';
 import { isSimulated } from '@/lib/integrationStatus';
 import { createPaper, INK, letterhead, LINE, plain, say, SIGNATURE_ROOM, SOFT, toneOf, TONES, WIDTH, X } from '@/lib/paper';
 import { headName } from '@/lib/names';
@@ -77,7 +78,7 @@ export async function buildPrescriptionPdf({ prescription, patient, template, do
   const paper = createPaper({
     tone: (isChosen && toneOf(template.primary_color)) || TONES.ordonnance,
     title: say('Prescription médicale'),
-    date: say(formatDate(prescription.date_prescription, 'dd MMMM yyyy', 'Date non renseignée')),
+    date: longDate(prescription.date_prescription) || say('Date non renseignée'),
     from: {
       ...head,
       name: headName(template, doctor) || say('Médecin'),

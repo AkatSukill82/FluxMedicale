@@ -45,6 +45,7 @@ const styleOf = ({ pale, band, edge, ink }) => `
   .amount { text-align: right; white-space: nowrap; }
   .totals { margin-left: auto; width: 95mm; break-inside: avoid; }
   .totals p { display: flex; justify-content: space-between; gap: 6mm; margin: 0; padding: 1mm 4mm; }
+  .totals p > :last-child { white-space: nowrap; }
   .totals .due { background: ${rgb(band)}; border-radius: 3mm; padding: 2.5mm 4mm; margin-top: 1mm; font-size: 12pt; font-weight: bold; }
   .sign { width: 78mm; height: 36mm; margin: 8mm 0 0 auto; padding: 3mm 4mm; border: 1px solid ${rgb(LINE)}; border-radius: 3mm; display: flex; flex-direction: column; font-size: 8.5pt; color: ${rgb(SOFT)}; }
   .sign span { flex: 1; min-height: 0; padding: 1mm 0; }

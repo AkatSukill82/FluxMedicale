@@ -97,9 +97,9 @@ export async function gatherRecord(patientId, { withFiles = false, withConfident
   const notes = [
     ...Object.entries(AS_TEXT).flatMap(([entity, title]) => {
       const section = SECTIONS.find((one) => one.entity === entity);
-      return all[entity].filter((r) => !['draft', 'brouillon'].includes(r.status || r.statut)).map((r) => ({
+      return all[entity].filter((r) => !/^(draft|brouillon)$/i.test(r.status || r.statut || '')).map((r) => ({
         id: r.id, isSecret: r.isSecret, by: r.medecin_email, date: r[section.date] || r.created_date, title: r.title || tr(title), ...(entity === 'MedicalReport' && { type: 'result' }),
-        text: section.rows(r).filter(([, value]) => value).map(([label, value]) => [tr(label), value].join(' : ')).join('\n'),
+        text: section.rows(r).filter(([, value]) => value && value !== r.title).map(([label, value]) => [tr(label), value].join(' : ')).join('\n'),
       }));
     }),
     ...records.Document.filter((r) => r.status !== 'DRAFT').map((r) => ({ id: r.id, by: r.created_by, date: r.created_date, title: r.title, text: toText(r.content_html) })),

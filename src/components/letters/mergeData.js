@@ -1,6 +1,9 @@
 import { format } from 'date-fns';
+import { COLON } from '@/i18n/language';
 import { tr } from '@/i18n/translate';
 import { fetchAll } from '../gdpr/fetchAll';
+import { vitalLines } from '../measures/vitalLines';
+import { FAMILY_MEMBERS } from '../patients/historyTypes';
 import { getInvoiceLabel, getPatientDue } from '../facturation/invoiceUtils';
 import { describeAllergies, getDrugName, mergeAllergies, normalizeText, ongoingMedicines, toDrugList } from '../prescriptions/drugSafety';
 
@@ -12,7 +15,8 @@ const CANCELLED = ['Annulé', 'Report'];
 async function readFor(entity, ids, extra = {}) {
   const found = [];
   for (let i = 0; i < ids.length; i += GROUP) {
-    const { records, complete } = await fetchAll(entity, { ...extra, patient_id: { $in: ids.slice(i, i + GROUP) } });
+    const group = ids.slice(i, i + GROUP);
+    const { records, complete } = await fetchAll(entity, { ...(typeof extra === 'function' ? extra(group) : extra), patient_id: { $in: group } });
     if (!complete) throw new Error("Les données des patients n'ont pas pu être lues en entier.");
     found.push(...records);
   }
@@ -42,12 +46,22 @@ const treatmentsOf = (patient, prescriptions) => {
   });
   return [...found.values()];
 };
-const problemsOf = (patient, histories) => {
+/** Ce qui se soigne encore d'abord, puis le passé, les opérations et la famille. */
+const rank = ({ type, is_active }) => ({ maladie_chronique: is_active === false ? 1 : 0, chirurgie: 2, antecedent_familial: 3 }[type] ?? 1);
+const problemLine = (h) => {
+  const isFamily = h.type === 'antecedent_familial';
+  const isOver = h.type === 'maladie_chronique' && h.is_active === false && !h.date_end;
+  const years = [...new Set([h.date_onset, h.date_end].filter(Boolean).map((date) => date.slice(0, 4)))].join(' - ');
+  const details = [isFamily && h.family_member && h.family_member !== 'autre' && tr(FAMILY_MEMBERS[h.family_member] || '').toLowerCase(), years, isOver && tr('terminé')].filter(Boolean).join(', ');
+  return [isFamily ? `${tr('Famille')}${COLON}${h.title}` : h.title, details && `(${details})`].filter(Boolean).join(' ');
+};
+/** Tous les antécédents, guéris et opérés compris : un confrère doit les connaître. */
+export const problemsOf = (patient, histories) => {
   const written = (patient.antecedents_medicaux || '').split(/[\n;]/).map((line) => line.trim()).filter(Boolean);
-  const listed = histories.filter((h) => h.type !== 'allergie' && h.title && h.is_active !== false)
-    .map((h) => [h.type === 'antecedent_familial' ? `Famille : ${h.title}` : h.title, h.date_onset && `(${h.date_onset.slice(0, 4)})`].filter(Boolean).join(' '));
-  const known = new Set(listed.map((line) => normalizeText(line.replace(/\(\d{4}\)$/, ''))));
-  return [...listed, ...written.filter((line) => !known.has(normalizeText(line)))];
+  const listed = histories.filter((h) => h.type !== 'allergie' && h.title && !h.deleted_at)
+    .sort((a, b) => rank(a) - rank(b) || String(b.date_onset || '').localeCompare(String(a.date_onset || '')));
+  const known = new Set(listed.map(({ title }) => normalizeText(title)));
+  return [...new Set(listed.map(problemLine)), ...written.filter((line) => !known.has(normalizeText(line.replace(/\s*\(\d{4}\)$/, ''))))];
 };
 
 const READERS = {
@@ -83,11 +97,11 @@ const READERS = {
   },
   async consultation(ids) {
     const of = groupBy(await readFor('Consultation', ids));
-    return (patient) => {
-      const [consultation] = of(patient.id).filter((c) => c.statut !== 'Brouillon')
-        .sort((a, b) => String(b.date_consultation).localeCompare(String(a.date_consultation)));
-      return { consultation };
-    };
+    const last = new Map(ids.map((id) => [id, of(id).filter((c) => c.statut !== 'Brouillon')
+      .sort((a, b) => String(b.date_consultation).localeCompare(String(a.date_consultation)))[0]]));
+    const seen = ids.filter((id) => last.get(id));
+    const vitals = groupBy(await readFor('VitalSigns', seen, (group) => ({ consultation_id: { $in: group.map((id) => last.get(id).id) } })));
+    return (patient) => ({ consultation: last.get(patient.id), measures: vitals(patient.id).flatMap(vitalLines).map(([label, value]) => `${tr(label)}${COLON}${value}`).join('\n') });
   },
 };
 

@@ -10,6 +10,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { recordAudit, recordPatientsExport } from '@/lib/auditLog';
+import { paperName } from '@/lib/names';
 import { plainError } from '@/lib/plainError';
 import { cn } from '@/lib/utils';
 import { createPageUrl } from '@/utils';
@@ -149,7 +150,7 @@ export function Workbench({ initial, onBack, backLabel = 'Toutes les analyses' }
   const exportPdf = async () => {
     try {
       const splits = Object.entries(SPLITS).filter(([key]) => key !== 'city').map(([key, { label }]) => ({ label, groups: split(result, key, at) }));
-      (await analysisPdf({ analysis, result, splits, author: user.full_name || 'FluxMed', scopeText, at })).save('analyse-patients.pdf');
+      (await analysisPdf({ analysis, result, splits, author: paperName(user) || 'FluxMed', scopeText, at })).save('analyse-patients.pdf');
       recordAudit({ action: 'ANALYSIS_EXPORT_PDF', target_entity: 'Patient', details: `Résumé sans nom : ${question}`.slice(0, 500) });
     } catch (error) {
       toast.error("Le PDF n'a pas pu être créé", { description: plainError(error) });

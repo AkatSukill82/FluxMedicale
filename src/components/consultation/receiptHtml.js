@@ -11,7 +11,7 @@ const PAYMENTS = { CARD: 'Bancontact', CASH: 'Espèces', BANK: 'Virement', PAYCO
 /** Papier remis au patient : un reçu si le paiement est noté, sinon le montant à payer. Toute valeur saisie est échappée. */
 export function receiptHtml({ invoice, codes, conventioned, doctor, patientName, niss }) {
   const paid = isPatientPaid(invoice);
-  const title = paid ? 'Reçu' : 'Montant à payer';
+  const title = paid ? 'Reçu de paiement' : 'Montant à payer';
   const totals = invoiceTotals(codes, { conventioned, type: invoice.type });
   const isBim = codes.some((code) => code.situation?.preferential && code.rate_reason);
   const rateLabel = isBim ? ' au tarif BIM' : '';

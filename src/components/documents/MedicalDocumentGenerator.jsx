@@ -28,6 +28,8 @@ import { matchesSearch } from '@/lib/searchText';
 import { format } from 'date-fns';
 import SickLeaveDates from '../consultation/SickLeaveDates';
 import { writeCertificate } from '../consultation/certificatePdf';
+import { readMergeData } from '../letters/mergeData';
+import { useQuery } from '@tanstack/react-query';
 
 // Templates prédéfinis complets
 const DOCUMENT_TEMPLATES = {
@@ -83,12 +85,14 @@ const DOCUMENT_TEMPLATES = {
       id: 'lettre_specialiste',
       name: 'Lettre pour spécialiste',
       category: 'LETTRE',
+      closing: 'Je vous remercie de votre avis et vous prie d’agréer mes salutations confraternelles.',
       fields: [
         { name: 'specialiste', label: 'Spécialité', type: 'select', options: ['Cardiologue', 'Pneumologue', 'Gastro-entérologue', 'Neurologue', 'Dermatologue', 'ORL', 'Ophtalmologue', 'Rhumatologue', 'Endocrinologue', 'Urologue', 'Gynécologue', 'Orthopédiste', 'Psychiatre', 'Autre'], required: true },
-        { name: 'nom_specialiste', label: 'Nom du spécialiste (optionnel)', type: 'text', required: false },
+        { name: 'nom_specialiste', label: 'Nom du spécialiste', type: 'text', required: false },
         { name: 'motif', label: 'Motif de la demande', type: 'textarea', required: true },
         { name: 'antecedents', label: 'Antécédents pertinents', type: 'textarea', required: true },
         { name: 'traitement', label: 'Traitement actuel', type: 'textarea', required: false },
+        { name: 'allergies', label: 'Allergies connues', type: 'text', required: false },
         { name: 'examens', label: 'Examens déjà réalisés', type: 'textarea', required: false },
         { name: 'urgence', label: 'Degré d\'urgence', type: 'select', options: ['Non urgent', 'Semi-urgent (< 2 semaines)', 'Urgent (< 48h)'], required: true }
       ]
@@ -97,6 +101,8 @@ const DOCUMENT_TEMPLATES = {
       id: 'lettre_hospitalisation',
       name: 'Lettre d\'hospitalisation',
       category: 'LETTRE',
+      closing: 'Je vous remercie de le prendre en charge et vous prie d’agréer mes salutations confraternelles.',
+      closingFor: { female: 'Je vous remercie de la prendre en charge et vous prie d’agréer mes salutations confraternelles.' },
       fields: [
         { name: 'hopital', label: 'Hôpital', type: 'text', required: true },
         { name: 'service', label: 'Service', type: 'text', required: true },
@@ -193,6 +199,16 @@ export default function MedicalDocumentGenerator({ isOpen, onClose, patient }) {
     if (hasAllergyField) setFormData((data) => ({ ...data, allergies: data.allergies || allergyText }));
   }, [hasAllergyField, allergyText]);
 
+  // Une lettre part avec les antécédents et le traitement du dossier. Le médecin peut les raccourcir ; ce qu'il a tapé reste.
+  const hasRecordField = !!selectedTemplate?.fields.some(({ name }) => ['antecedents', 'traitement'].includes(name));
+  const { data: record } = useQuery({
+    queryKey: ['mergeMedical', patient?.id], enabled: isOpen && !!patient?.id && hasRecordField, staleTime: 60_000,
+    queryFn: async () => { const { problems, treatments } = (await readMergeData(['medical'], [patient])).get(patient.id); return { antecedents: problems.join('\n'), traitement: treatments.join('\n') }; },
+  });
+  useEffect(() => {
+    if (hasRecordField && record) setFormData((data) => ({ ...data, antecedents: data.antecedents || record.antecedents, traitement: data.traitement || record.traitement }));
+  }, [hasRecordField, record, selectedTemplate]);
+
   const loadUser = async () => {
     try {
       const user = await base44.auth.me();
@@ -250,7 +266,7 @@ export default function MedicalDocumentGenerator({ isOpen, onClose, patient }) {
 
     /** Le fichier part à l'imprimante ou sur le poste, et laisse une trace. */
     const deliver = (doc) => {
-      const fileName = `${selectedTemplate.id}_${getPatientName().replace(/\s/g, '_')}_${formatDate(new Date()).replace(/\//g, '-')}.pdf`;
+      const fileName = `${say(selectedTemplate.name).replace(/[^\p{L}\p{N}]+/gu, '-')}_${getPatientName().replace(/\s/g, '_')}_${formatDate(new Date()).replace(/\//g, '-')}.pdf`;
       if (print) {
         doc.autoPrint();
         printWindow.location.href = doc.output('bloburl');
@@ -288,9 +304,12 @@ export default function MedicalDocumentGenerator({ isOpen, onClose, patient }) {
         return { label: say(label), text, isShort: type !== 'textarea' && text.length <= 40 };
       });
       paper.facts(filled.filter(({ isShort }) => isShort).map(({ label, text }) => [label, text]));
+      const { closing, closingFor } = selectedTemplate;
+      if (closing) paper.write(say('Cher confrère, chère consœur,'), { gap: 3 });
       filled.filter(({ isShort }) => !isShort).forEach(({ label, text }) => paper.note(label, text));
 
-      paper.signature({ doctor, note: say('Fait pour servir et valoir ce que de droit.') });
+      if (closing) paper.write(say(closingFor?.[patient?.gender] || closing), { gap: 2 });
+      paper.signature({ doctor, note: selectedTemplate.category === 'CERTIFICAT' ? say('Fait pour servir et valoir ce que de droit.') : undefined });
       paper.finish();
       deliver(doc);
     } catch (error) {

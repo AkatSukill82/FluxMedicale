@@ -185,7 +185,7 @@ export default function InvoiceDetails({ invoice, patient, onChanged }) {
           ['Patient', patientName],
           ['Date', formatDateSafe(invoice.invoice_date)],
           ['Mutuelle', invoice.oa_name],
-          ['Type', invoiceTypeLabel(invoice.type)],
+          ['Type', invoice.type && invoiceTypeLabel(invoice.type)],
           ['Paiement', PAYMENT_LABELS[invoice.payment_method] || invoice.payment_method],
           ...(invoice.payment_terms ? [['Conditions', invoice.payment_terms]] : []),
         ],
@@ -194,8 +194,10 @@ export default function InvoiceDetails({ invoice, patient, onChanged }) {
         body: lines.map((l) => [l.nomenclature_code || '-', l.nomenclature_label || '-', l.quantity, pdfAmount(l.unit_price / 100), pdfAmount(l.amount / 100)]),
         totals: [
           ['Total', pdfAmount((invoice.total_amount || 0) / 100)],
-          ['Part mutuelle', pdfAmount((invoice.insurance_contribution || 0) / 100)],
-          ['Part patient', pdfAmount((invoice.patient_contribution || 0) / 100)],
+          ...(invoice.insurance_contribution || invoice.patient_contribution ? [
+            ['Part mutuelle', pdfAmount((invoice.insurance_contribution || 0) / 100)],
+            ['Part patient', pdfAmount((invoice.patient_contribution || 0) / 100)],
+          ] : []),
           ['Déjà payé', pdfAmount(getCollected(invoice) / 100)],
           ['Reste dû', pdfAmount(balance / 100)],
         ],

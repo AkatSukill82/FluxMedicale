@@ -3,6 +3,7 @@ import { base44 } from '@/api/base44Client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -98,6 +99,7 @@ export default function EHealthDocumentSender({ patient }) {
     message: '',
     urgency: 'normal'
   });
+  const [isAgreed, setIsAgreed] = useState(false);
   const simulation = isSimulated('ehealthBox');
 
   const { data: currentUser } = useQuery({
@@ -202,6 +204,7 @@ export default function EHealthDocumentSender({ patient }) {
     setRecipientSearch('');
     setSelectedRecipient(null);
     setUploadedFile(null);
+    setIsAgreed(false);
     setShowModal(false);
   };
 
@@ -421,13 +424,17 @@ export default function EHealthDocumentSender({ patient }) {
               )}
             </div>
 
+            <Label className="flex min-h-11 cursor-pointer items-center gap-3 font-normal leading-snug">
+              <Checkbox checked={isAgreed} onCheckedChange={(value) => setIsAgreed(value === true)} />
+              <span>Le patient est d&apos;accord avec cet envoi</span>
+            </Label>
           </div>
 
           <DialogFooter>
             <Button variant="outline" onClick={resetForm}>Annuler</Button>
             <Button 
               onClick={() => sendMutation.mutate()} 
-              disabled={sendMutation.isPending || isUploading || !currentUser || !selectedRecipient || !formData.subject.trim()}
+              disabled={sendMutation.isPending || isUploading || !currentUser || !selectedRecipient || !formData.subject.trim() || !isAgreed || !(uploadedFile || formData.message.trim())}
             >
               {sendMutation.isPending ? (
                 <Loader2 className="w-4 h-4 mr-2 animate-spin" />

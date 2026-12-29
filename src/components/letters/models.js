@@ -1,4 +1,5 @@
 import { escapeHtml } from '../../lib/escapeHtml.js';
+import { LANG } from '../../i18n/language.js';
 import { joinPhrases, tr } from '../../i18n/translate.js';
 import { labelOf, MACROS } from './macros.js';
 
@@ -10,14 +11,14 @@ const table = (rows, className = '') => `<table${className && ` class="${classNa
 
 /** Fenêtre d'une enveloppe belge à droite : l'adresse commence au milieu de la page. */
 const ADDRESS = p(`${m('patient.destinataire')}<br>${m('patient.adresse')}`, 'margin-left: 8.75cm');
-const DATE = p(joinPhrases([m('medecin.ville'), m('date.jour')], ', le '));
+const DATE = p(joinPhrases([m('medecin.ville'), m('date.jour')], LANG === 'nl' ? ', ' : ', le '));
 const HELLO = p(`${m('patient.appel')},`);
 const SIGNATURE = p() + p(m('medecin.signature')) + p(m('medecin.nom'));
 const OPENING = ADDRESS + p() + DATE;
 const subject = (text) => p(`<strong>${tr(text)}</strong>`);
 const CONCERNS = subject(`Concerne : ${m('patient.nom_complet')}, ${m('patient.ne')} le ${m('patient.naissance')}`);
 
-const SECTIONS = [['motif', 'Motif'], ['anamnese', 'Anamnèse'], ['constantes', 'Constantes'], ['examen', 'Examen'], ['diagnostic', 'Diagnostic'], ['traitement', 'Traitement et suivi']];
+const SECTIONS = [['motif', 'Motif'], ['anamnese', 'Anamnèse'], ['examen', 'Examen'], ['mesures', 'Mesures'], ['diagnostic', 'Diagnostic'], ['traitement', 'Traitement et suivi']];
 /** Rapport d'un spécialiste. `parts` : le HTML de chaque rubrique ; une rubrique vide n'est pas écrite. */
 const report = (parts) => p(m('patient.medecin_traitant'), 'margin-left: 8.75cm') + p() + DATE + CONCERNS
   + p('Cher confrère, chère consœur,')
@@ -73,7 +74,7 @@ export const MODELS = [
     html: p('Dr …<br>Service …<br>Adresse …', 'margin-left: 8.75cm') + p() + DATE
       + CONCERNS
       + p('Cher confrère, chère consœur,')
-      + p('Je vous adresse ce patient pour : …')
+      + p(`Je vous adresse ${m('patient.nom_complet')} pour : …`)
       + table([row(['Antécédents', m('dossier.problemes')]), row(['Traitements en cours', m('dossier.traitements')]), row(['Allergies', m('dossier.allergies')])])
       + p('Histoire et examen : …') + p('Je vous remercie de votre avis et vous prie d’agréer mes salutations confraternelles.') + SIGNATURE,
   },
@@ -88,13 +89,16 @@ const written = (text) => escapeHtml((text || '').trim()).replace(/\r?\n/g, '<br
  * Le même rapport, avec le texte d'une consultation précise : le médecin peut le corriger avant de l'envoyer.
  *
  * @param {object} consultation
- * @param {string} constantes  mesures de la consultation, une par ligne
+ * @param {string} mesures  celles de la consultation, une par ligne
  */
-export const reportOf = (consultation, constantes = '') => report({
+export const reportOf = (consultation, mesures = '') => report({
   date: written(MACROS['consultation.date'].value({ data: { consultation } })),
-  motif: written(consultation.motif), anamnese: written(consultation.anamnese), constantes: written(constantes),
+  motif: written(consultation.motif), anamnese: written(consultation.anamnese), mesures: written(mesures),
   examen: written(consultation.examen_clinique), diagnostic: written(consultation.diagnostic), traitement: written(consultation.prescriptions),
 });
+
+/** « Dr … » : une place laissée par le modèle, que personne n'a encore remplie. */
+export const hasBlanks = (html) => /(^|\s)…/.test(html.replace(/<[^>]+>/g, ' '));
 
 export const modelOf = (key) => MODELS.find((model) => model.key === key) || MODELS[0];
 /** Modèles que cette personne peut remplir. */

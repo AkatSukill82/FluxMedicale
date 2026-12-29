@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cleanName, headName, isLoginName, paperName, showChosenNames, withChosenName } from '../../src/lib/names.js';
+import { cleanName, headName, isLoginName, paperName, physicianName, showChosenNames, withChosenName } from '../../src/lib/names.js';
 
 test('le nom choisi remplace celui de la connexion', () => {
   assert.equal(withChosenName({ full_name: 'cfontaine77', nom_affiche: 'Claire Fontaine' }).full_name, 'Claire Fontaine');
@@ -17,6 +17,12 @@ test('« Dr » s’imprime une seule fois, et jamais devant un collègue qui n�
   assert.equal(paperName({ full_name: 'claire@example.be' }), 'claire@example.be');
   assert.equal(paperName({}), '');
   assert.equal(cleanName('  Dr   Claire   Fontaine '), 'Claire Fontaine');
+});
+
+test('un médecin traitant noté à la main reçoit son titre, un cabinet garde son nom', () => {
+  for (const name of ['Claire Fontaine', 'Jan Van den Berghe', 'Marie de Smet']) assert.equal(physicianName(name), `Dr ${name}`);
+  for (const name of ['Dr Paul Petit', 'Docteur Petit', 'Pr. Anne Roy', 'Cabinet du Chêne', 'Maison Médicale Nord', 'Petit', 'pas de médecin', 'Paul Petit 0470 00 00 00', '']) assert.equal(physicianName(name), name);
+  assert.equal(physicianName(undefined), '');
 });
 
 test('un nom de connexion est reconnu, un nom choisi jamais', () => {

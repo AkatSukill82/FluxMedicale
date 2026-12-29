@@ -7,6 +7,10 @@
 import { drawOnPaper, sizeIn } from '../drawings/drawingExport.js';
 import { marksOf } from '../drawings/drawing.js';
 import { modelOf } from '../drawings/models.js';
+import { FAMILY_MEMBERS } from '../patients/historyTypes.js';
+import { COLON } from '../../i18n/language.js';
+import { formatInami } from '../../lib/inami.js';
+import { paperName, physicianName } from '../../lib/names.js';
 import { INK, LINE, plain as westernText, SOFT as GREY, TONES } from '../../lib/paper.js';
 
 const MARGIN = 15;
@@ -17,6 +21,7 @@ const clock = (value) => new Date(value).toLocaleTimeString('fr-BE', { hour: '2-
 const recent = (field) => (a, b) => String(b[field] || '').localeCompare(String(a[field] || ''));
 const joined = (...parts) => parts.flat().filter((part) => part || part === 0).join(', ');
 const comma = (number) => String(number).replace('.', ',');
+const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 const kept = (list) => (list || []).filter((record) => !record.deleted_at);
 
 /**
@@ -61,7 +66,7 @@ export function dossierPdf({ patient, name, niss, records, medications, notes, a
     });
     y = doc.lastAutoTable.finalY + 3;
   };
-  const fields = (rows) => rows.filter(([, value]) => value).forEach(([label, value]) => write([say(label), value].join(' : '), { gap: 0.4 }));
+  const fields = (rows) => rows.filter(([, value]) => value).forEach(([label, value]) => write([say(label), value].join(COLON), { gap: 0.4 }));
 
   doc.setFillColor(...TONE.band).roundedRect(MARGIN - 4, 10, width + 8, 17, 4, 4, 'F');
   write(say(`Dossier de ${name}`), { size: 20, style: 'bold', gap: 6 });
@@ -74,18 +79,18 @@ export function dossierPdf({ patient, name, niss, records, medications, notes, a
     ['Adresse', address && joined((address.line || []).join(' '), [address.postalCode, address.city].filter(Boolean).join(' '))],
     ['Téléphone et e-mail', joined((patient.telecom || []).map((contact) => contact?.value))],
     ['Mutuelle', joined(patient.mutuelle, patient.numero_mutuelle)],
-    ['Médecin traitant', patient.attending_physician],
+    ['Médecin traitant', physicianName(patient.attending_physician)],
     ['Groupe sanguin', patient.groupe_sanguin],
   ]);
   y += 2;
-  write(say(`Exporté de FluxMed le ${day(now.toISOString())} par ${joined(doctor.full_name, doctor.numero_inami && `INAMI ${doctor.numero_inami}`)}. Document confidentiel, couvert par le secret médical.`), { size: 9, color: GREY });
+  write(say(`Exporté de FluxMed le ${day(now.toISOString())} par ${joined(paperName(doctor), doctor.numero_inami && say(`INAMI ${formatInami(doctor.numero_inami)}`))}. Document confidentiel, couvert par le secret médical.`), { size: 9, color: GREY });
 
   title('Allergies');
   if (allergies.length) allergies.forEach(({ label, reaction, begin }) => write(joined(label + (reaction ? ` (${reaction})` : ''), begin && say(`depuis le ${day(begin)}`)), { style: 'bold', gap: 0.6 }));
   else write(/^\s*aucune\b/i.test(patient.allergies || '') ? patient.allergies : say('Non renseignées dans le dossier'));
 
   const history = kept(records.MedicalHistory).filter((r) => r.type !== 'allergie');
-  const historyRows = (list) => list.sort(recent('date_onset')).map((r) => [day(r.date_onset), joined(r.title, r.icd10_code && `(${r.icd10_code})`).replace(', (', ' ('), joined(r.description, r.date_end && say(`terminé le ${day(r.date_end)}`), r.hospital, r.notes)]);
+  const historyRows = (list) => list.sort(recent('date_onset')).map((r) => [day(r.date_onset), joined(r.title, r.icd10_code && `(${r.icd10_code})`).replace(', (', ' ('), joined(r.type === 'antecedent_familial' && r.family_member !== 'autre' && say(FAMILY_MEMBERS[r.family_member] || ''), r.description, r.date_end && say(`terminé le ${day(r.date_end)}`), r.hospital, r.notes)]);
   const isCurrent = (r) => r.type === 'maladie_chronique' && r.is_active !== false;
   table('Problèmes actifs', ['Depuis', 'Problème', 'Remarque'], historyRows(history.filter(isCurrent)));
   table('Traitement en cours', ['Médicament', 'Posologie', 'Début', 'Remarque'], medications.filter((m) => !m.archived).map((m) => [m.name, joined(m.dosage, m.frequency, m.duration && say(`pendant ${m.duration}`)), day(m.startDate), m.notes]));
@@ -98,9 +103,9 @@ export function dossierPdf({ patient, name, niss, records, medications, notes, a
   const visits = kept(records.Consultation).filter((r) => r.statut !== 'Brouillon' && r.date_consultation).sort(recent('date_consultation'));
   const seen = new Set(visits.map((r) => r.id));
   const measured = (r) => joined(
-    r.systolic_bp && r.diastolic_bp && say(`tension ${r.systolic_bp}/${r.diastolic_bp} mmHg`), r.heart_rate && say(`pouls ${r.heart_rate}`), r.weight && say(`poids ${r.weight} kg`), r.height && say(`taille ${r.height} cm`),
-    r.temperature && say(`température ${r.temperature}`), r.oxygen_saturation && say(`saturation ${r.oxygen_saturation} %`), r.glycemia && say(`glycémie ${r.glycemia} mg/dL`),
-    (r.own_values || []).map((own) => `${own.name} ${own.text || [own.value, own.unit].filter((v) => v !== undefined && v !== '').join(' ')}`),
+    r.systolic_bp && r.diastolic_bp && say(`tension ${r.systolic_bp}/${r.diastolic_bp} mmHg`), r.heart_rate && say(`pouls ${r.heart_rate}`), r.weight && say(`poids ${comma(r.weight)} kg`), r.height && say(`taille ${comma(r.height)} cm`),
+    r.temperature && say(`température ${comma(r.temperature)}`), r.oxygen_saturation && say(`saturation ${r.oxygen_saturation} %`), r.glycemia && say(`glycémie ${r.glycemia} mg/dL`),
+    (r.own_values || []).map((own) => `${own.name} ${own.text || [comma(own.value ?? ''), own.unit].filter(Boolean).join(' ')}`),
   );
   const vitals = kept(records.VitalSigns).filter((r) => r.measured_at);
   if (visits.length) {
@@ -109,17 +114,17 @@ export function dossierPdf({ patient, name, niss, records, medications, notes, a
       room(16);
       write(`${day(r.date_consultation)} ${clock(r.date_consultation)} ${r.motif || ''}`, { style: 'bold', gap: 0.4 });
       fields([
-        ['Médecin', r.author], ['Anamnèse', r.anamnese], ['Examen', joined(r.examen_clinique, vitals.filter((v) => v.consultation_id === r.id).map(measured))], ['Diagnostic', r.diagnostic], ['Traitement', r.prescriptions],
+        ['Médecin', paperName({ full_name: r.author })], ['Anamnèse', r.anamnese], ['Examen', r.examen_clinique], ['Mesures', capital(vitals.filter((v) => v.consultation_id === r.id).map(measured).filter(Boolean).join('. '))], ['Diagnostic', r.diagnostic], ['Traitement', r.prescriptions],
       ]);
       y += 2.5;
     });
   }
-  table('Paramètres', ['Date', 'Description'], vitals.filter((r) => !seen.has(r.consultation_id)).sort(recent('measured_at')).map((r) => [day(r.measured_at), measured(r)]).filter(([, text]) => text));
+  table('Paramètres', ['Date', 'Description'], vitals.filter((r) => !seen.has(r.consultation_id)).sort(recent('measured_at')).map((r) => [day(r.measured_at), capital(measured(r))]).filter(([, text]) => text));
 
   kept(records.LabResult).filter((r) => r.status !== 'archived').sort(recent('sample_date')).forEach((r, i) => {
     if (!i) title('Laboratoire');
     room(20);
-    write(`${day(r.sample_date || r.result_date)} ${joined(r.laboratory_name, r.laboratory_code && `INAMI ${r.laboratory_code}`, r.order_number && say(`demande ${r.order_number}`))}`, { style: 'bold', gap: 1 });
+    write(`${day(r.sample_date || r.result_date)} ${joined(r.laboratory_name, r.laboratory_code && say(`INAMI ${r.laboratory_code}`), r.order_number && say(`demande ${r.order_number}`))}`, { style: 'bold', gap: 1 });
     if (r.results?.length) {
       autoTable(doc, {
         startY: y, margin: { left: MARGIN, right: MARGIN, bottom: 31 }, theme: 'plain', head: [['Analyse', 'Résultat', 'Unité', 'Normes', 'Remarque'].map((label) => say(label))],
@@ -128,7 +133,7 @@ export function dossierPdf({ patient, name, niss, records, medications, notes, a
       });
       y = doc.lastAutoTable.finalY + 2;
     }
-    if (r.notes) write([say('Remarque'), r.notes].join(' : '), { size: 9, color: GREY });
+    if (r.notes) write([say('Remarque'), r.notes].join(COLON), { size: 9, color: GREY });
     y += 3;
   });
 

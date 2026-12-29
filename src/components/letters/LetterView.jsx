@@ -5,6 +5,7 @@ import { useEditor } from '@tiptap/react';
 import { ArrowLeft, ChevronLeft, ChevronRight, Ellipsis, Printer, Users, ZoomIn, ZoomOut } from 'lucide-react';
 import { toast } from 'sonner';
 import { ask } from '@/components/ask';
+import EHealthBoxSender from '@/components/ehealth/EHealthBoxSender';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { recordPatientsExport } from '@/lib/auditLog';
@@ -20,6 +21,7 @@ import { pageBox } from './letterStyle';
 import MacroMenu from './MacroMenu';
 import { byName, isOwnMacro, MACROS, missingValues, needsOf, needsPatient, OWN, patientFullName, SIGNATURE, valueOf } from './macros';
 import { readMergeData } from './mergeData';
+import { hasBlanks } from './models';
 import PageSettingsDialog from './PageSettingsDialog';
 import { MAX_LETTER_SIZE, pictureFrom } from './picture';
 import PrintDialog from './PrintDialog';
@@ -33,6 +35,7 @@ import { usePages } from './usePages';
 
 const UNTITLED = 'Sans titre';
 const EMPTY = [];
+const BLANKS = 'des « … » à compléter dans le texte';
 
 /** Macros du texte, chacune une fois. */
 const macrosOf = (doc) => {
@@ -89,7 +92,7 @@ export default function LetterView({ source, user, doctors, rights, myMacros, on
   const [at, setAt] = useState(0); // destinataire affiché
   const [macros, setMacros] = useState(EMPTY);
   const [words, setWords] = useState(0);
-  const [panel, setPanel] = useState(null); // 'recipients', 'print', 'page', 'search'
+  const [panel, setPanel] = useState(null); // 'recipients', 'print', 'send', 'page', 'search'
   const [zoomChoice, setZoomChoice] = useState(null);
   const { own, save: saveOwn } = myMacros;
 
@@ -205,7 +208,8 @@ export default function LetterView({ source, user, doctors, rights, myMacros, on
       const signed = await withPictures(doctor);
       const contexts = chosen.map((p) => ({ ...context, doctor: signed, patient: p, data: p && data.get(p.id) }));
       const missing = recipients.length ? missingValues(macros, contexts.map((c) => ({ id: c.patient.id, context: c }))) : [];
-      if (missing.length && !(await ask({ title: 'Des champs resteront vides', items: missing.map((m) => m.label), confirm: 'Télécharger quand même' }))) return;
+      const items = [...missing.map((m) => m.label), ...(hasBlanks(editor.getHTML()) ? [BLANKS] : [])];
+      if (items.length && !(await ask({ title: 'Il reste des vides dans la lettre', items, confirm: 'Télécharger quand même' }))) return;
       if (recipients.length && !(await recordPatientsExport(recipients.map((p) => p.id), { action: 'LETTERS_WORD', details: `${recipients.length} dans un fichier Word` }))) {
         throw new Error("Le téléchargement n'a pas pu être noté dans l'historique des dossiers.");
       }
@@ -215,6 +219,20 @@ export default function LetterView({ source, user, doctors, rights, myMacros, on
     }
   };
 
+  /** Le même texte que sur le papier, relu dans le dossier juste avant l'envoi. */
+  const makePdf = async () => {
+    const [{ letterPdf }, data, signed] = await Promise.all([import('./letterPdf'), needs.length ? readMergeData(needs, [patient]) : new Map(), withPictures(doctor)]);
+    return letterPdf({ html: editor.getHTML(), settings, title: title.trim() || UNTITLED, context: { ...context, doctor: signed, data: data.get(patient.id) } });
+  };
+  const leftEmpty = () => {
+    const missing = missingValues(macros, [{ id: patient.id, context }]).map(({ label }) => label.toLowerCase());
+    return [...missing, ...(hasBlanks(editor.getHTML()) ? [BLANKS] : [])].join(', ');
+  };
+
+  const openSend = async () => {
+    if (!isLocked) await autosave.flush();
+    setPanel('send');
+  };
   const openPrint = async () => {
     if (!isLocked) await autosave.flush();
     setPanel('print');
@@ -222,7 +240,7 @@ export default function LetterView({ source, user, doctors, rights, myMacros, on
   const onKeyDown = (event) => {
     if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
     const action = { s: () => autosave.flush(), p: openPrint, f: () => setPanel('search') }[event.key.toLowerCase()];
-    if (!action || panel === 'print' || panel === 'recipients') return;
+    if (!action || ['print', 'send', 'recipients'].includes(panel)) return;
     event.preventDefault();
     action();
   };
@@ -256,6 +274,7 @@ export default function LetterView({ source, user, doctors, rights, myMacros, on
           <DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" aria-label="Autres actions"><Ellipsis /></Button></DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-64">
             {!isLocked && <DropdownMenuItem onSelect={() => setPanel('page')}>Mise en page</DropdownMenuItem>}
+            {rights.medical && recipients.length === 1 && <DropdownMenuItem onSelect={openSend}>Envoyer par eHealthBox</DropdownMenuItem>}
             {canWord && <DropdownMenuItem disabled={!isReady} onSelect={word}>Télécharger en Word</DropdownMenuItem>}
             {!isDocument && rights.shares && (
               <><DropdownMenuSeparator /><DropdownMenuCheckboxItem checked={isShared} onSelect={() => share(!isShared)}>Partagée avec le cabinet</DropdownMenuCheckboxItem></>
@@ -318,6 +337,18 @@ export default function LetterView({ source, user, doctors, rights, myMacros, on
         />
       )}
       {panel === 'page' && <PageSettingsDialog settings={settings} doctors={doctors} doctor={doctor} onChange={changeSettings} onClose={() => setPanel(null)} />}
+      {panel === 'send' && patient && (
+        <EHealthBoxSender
+          title={title.trim() || UNTITLED} documentId={isDocument ? autosave.getId() : undefined} isReferral patient={patient} makePdf={makePdf}
+          warning={leftEmpty() && `Il reste des vides dans la lettre : ${leftEmpty()}.`}
+          onSent={async (_, isSimulation) => {
+            if (isSimulation || !isDocument || isLocked) return;
+            autosave.change({ status: 'SENT', sent_via: 'EHEALTHBOX', sent_at: new Date().toISOString() });
+            if (!(await autosave.flush())) throw new Error("La lettre n'a pas été notée comme envoyée.");
+          }}
+          onClose={() => setPanel(null)}
+        />
+      )}
       {panel === 'print' && (
         <PrintDialog
           letter={{ title: title.trim() || UNTITLED, html: editor.getHTML(), settings }} macros={macros} recipients={recipients} doctor={doctor} user={user} own={own} rights={rights}

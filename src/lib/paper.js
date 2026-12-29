@@ -12,12 +12,12 @@ import { autoTable, jsPDF } from './pdf.js';
 export { INK, LINE, SOFT, TONES };
 
 /** Les polices d'un PDF simple ne connaissent que l'alphabet occidental : le reste est écrit autrement, jamais perdu en carrés. */
-const REPLACED = { 'μ': 'µ', '≥': '>=', '≤': '<=', '→': '->', '⁶': '6', '⁹': '9', '−': '-', '\u202f': ' ', '\u00a0': ' ', '\u2011': '-', '₂': '2', '√': 'racine ', '✓': 'oui', '\t': '  ' };
+const REPLACED = { 'μ': 'µ', '≥': '>=', '≤': '<=', '→': '->', '⋯': '…', '⁶': '6', '⁹': '9', '−': '-', '\u202f': ' ', '\u00a0': ' ', '\u2011': '-', '₂': '2', '√': 'racine ', '✓': 'oui', '\t': '  ' };
 export const plain = (value) => String(value ?? '').replace(/[^\n\x20-\x7E\u00A1-\u00FF\u0152\u0153\u0160\u0161\u0178\u017D\u017E\u0192\u2013\u2014\u2018-\u201E\u2020-\u2022\u2026\u2030\u2039\u203A\u20AC\u2122]/gu, (char) => {
   if (char in REPLACED) return REPLACED[char];
   const bare = char.normalize('NFD').replace(/\p{M}/gu, '');
   return /^[\x20-\x7E]+$/.test(bare) ? bare : /\p{M}|\p{C}/u.test(char) ? '' : '?';
-});
+}).replace(/« /g, '«\u00a0').replace(/ »/g, '\u00a0»');
 export const say = (label) => plain(tr(label));
 
 const WHITE = [255, 255, 255];
@@ -48,7 +48,8 @@ export function drawImage(doc, image, x, y, maxWidth, maxHeight) {
   if (!image) return 0;
   const ratio = Math.min(maxWidth / image.width, maxHeight / image.height);
   try {
-    doc.addImage(image.dataUrl, x, y, image.width * ratio, image.height * ratio);
+    // Compressée : sans cela, un petit logo pèse un mégaoctet dans chaque papier.
+    doc.addImage(image.dataUrl, 'PNG', x, y, image.width * ratio, image.height * ratio, undefined, 'FAST');
     return image.width * ratio;
   } catch {
     return 0; // image illisible : le papier reste imprimable

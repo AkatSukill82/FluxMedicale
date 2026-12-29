@@ -1,5 +1,21 @@
 [
   {
+    "number": "0.37",
+    "date": "2026-12-29",
+    "title": "Des papiers relus un par un, et vos lettres par eHealthBox",
+    "items": [
+      { "id": "0.37-1", "kind": "nouveau", "text": "Une lettre s'envoie par eHealthBox, avec son PDF. L'envoi est encore simulé" },
+      { "id": "0.37-2", "kind": "nouveau", "text": "La lettre à un confrère reprend aussi les maladies passées, les opérations et les antécédents de la famille" },
+      { "id": "0.37-3", "kind": "nouveau", "text": "La tension, le poids et les autres mesures s'écrivent dans le rapport au médecin traitant et dans le dossier exporté" },
+      { "id": "0.37-4", "kind": "mieux", "text": "Avant un envoi, vous relisez le PDF joint et vous confirmez l'accord du patient" },
+      { "id": "0.37-5", "kind": "mieux", "text": "L'app prévient s'il reste un vide dans une lettre ou un document" },
+      { "id": "0.37-6", "kind": "corrige", "text": "Le message eHealthBox contient maintenant le PDF du document" },
+      { "id": "0.37-7", "kind": "corrige", "text": "Un envoi simulé ne marque plus le document comme envoyé" },
+      { "id": "0.37-8", "kind": "corrige", "text": "Les papiers n'écrivent plus de code comme « DRAFT », ni l'e-mail d'un médecin à la place de son nom" },
+      { "id": "0.37-9", "kind": "corrige", "text": "Le reçu et la copie du dossier s'impriment entièrement en néerlandais ou en anglais" }
+    ]
+  },
+  {
     "number": "0.36.1",
     "date": "2026-12-29",
     "title": "Une reprise de dossiers dit toujours si elle est finie",

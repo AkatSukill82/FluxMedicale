@@ -46,7 +46,7 @@ const TITLES = new Map([
 const PARTS = new Map([
   ...words('motif', 'motif|motifs|motif de consultation|raison|plainte|plaintes|reden|reden van contact|klacht|klachten|aanleiding'),
   ...words('anamnese', 'anamnese|s|subjectif|subjectief|histoire|histoire de la maladie|medecin|arts'),
-  ...words('examen_clinique', 'examen|examen clinique|examen physique|o|objectif|objectief|onderzoek|klinisch onderzoek|parametres|tension'),
+  ...words('examen_clinique', 'examen|examen clinique|examen physique|o|objectif|objectief|onderzoek|klinisch onderzoek|parametres|tension|mesures|metingen'),
   ...words('diagnostic', 'diagnostic|diagnostics|conclusion|evaluation|a|e|appreciation|avis|diagnose|besluit|conclusie|evaluatie|beoordeling'),
   ...words('prescriptions', 'traitement|traitements|plan|p|conduite a tenir|prescription|prescriptions|therapie|behandeling|beleid|voorschrift|medicatie'),
 ]);

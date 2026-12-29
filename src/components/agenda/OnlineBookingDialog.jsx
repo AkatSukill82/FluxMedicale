@@ -15,6 +15,7 @@ import { plainError } from '@/lib/plainError';
 import { printHtml } from '@/lib/printHtml';
 import { createPageUrl } from '@/utils';
 import { usePractice } from '../cabinet/usePractice';
+import { paperName } from '@/lib/names';
 import { posterHtml } from './bookingPoster';
 
 const JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
@@ -79,7 +80,7 @@ function Address({ page }) {
         <Input readOnly aria-label="Lien de la page" value={page.adresse} onFocus={(event) => event.target.select()} />
         <div className="grid grid-cols-2 gap-2">
           <Button onClick={copy}><Copy /> Copier</Button>
-          <Button variant="outline" disabled={!image} onClick={() => printHtml(posterHtml({ ...page, address: page.adresse, image }))}><Printer /> Affiche</Button>
+          <Button variant="outline" disabled={!image} onClick={() => printHtml(posterHtml({ ...page, medecin: paperName({ full_name: page.medecin }), address: page.adresse, image }))}><Printer /> Affiche</Button>
         </div>
         <a href={page.adresse} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline underline-offset-4">Voir la page du patient</a>
       </div>

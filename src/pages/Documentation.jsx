@@ -23,7 +23,6 @@ import {
   Link2,
   Loader2
 } from 'lucide-react';
-import { jsPDF } from '@/lib/pdf';
 import TemplatesPanel from '@/components/documents/TemplatesPanel';
 import ModelesConsultationPanel from '@/components/automation/ModelesConsultationPanel';
 import RapportsMedicauxPanel from '@/components/reports/RapportsMedicauxPanel';
@@ -36,7 +35,6 @@ import { CONTENTS } from '@/data/contents';
 import VERSIONS from '@/data/versions.json';
 import { statusSuffix } from '@/lib/integrationStatus';
 import { createPageUrl } from '@/utils';
-import { LOCALE } from '@/i18n/language';
 import { tr } from '@/i18n/translate';
 
 /** Ce qui ne se devine pas à l'écran, en quelques phrases. */
@@ -122,209 +120,41 @@ export default function DocumentationPage() {
     setGenerating(true);
     
     try {
-      const doc = new jsPDF('p', 'mm', 'a4');
-      const pageWidth = doc.internal.pageSize.getWidth();
-      const pageHeight = doc.internal.pageSize.getHeight();
-      const margin = 20;
-      let yPos = margin;
-
-      // Fonction helper pour ajouter du texte avec retour à la ligne
-      const addText = (text, x, y, fontSize, fontStyle = 'normal', maxWidth = pageWidth - 2 * margin) => {
-        doc.setFontSize(fontSize);
-        doc.setFont('helvetica', fontStyle);
-        const lines = doc.splitTextToSize(text, maxWidth);
-        doc.text(lines, x, y);
-        return y + (lines.length * fontSize * 0.4);
-      };
-
-      // Fonction pour vérifier si on doit créer une nouvelle page
-      const checkNewPage = (requiredSpace) => {
-        if (yPos + requiredSpace > pageHeight - margin) {
-          doc.addPage();
-          yPos = margin;
-          return true;
-        }
-        return false;
-      };
-
-      // === PAGE DE COUVERTURE ===
-      doc.setFillColor(37, 99, 235);
-      doc.rect(0, 0, pageWidth, 80, 'F');
-      
-      doc.setTextColor(255, 255, 255);
-      doc.setFontSize(32);
-      doc.setFont('helvetica', 'bold');
-      doc.text('FluxMed', pageWidth / 2, 40, { align: 'center' });
-      
-      doc.setFontSize(14);
-      doc.setFont('helvetica', 'normal');
-      doc.text('Logiciel de Gestion de Cabinet Médical', pageWidth / 2, 55, { align: 'center' });
-      doc.text('Guide d\'utilisation', pageWidth / 2, 65, { align: 'center' });
-
-      doc.setTextColor(0, 0, 0);
-      yPos = 100;
-      
-      yPos = addText('Bienvenue dans FluxMed', margin, yPos, 18, 'bold');
-      yPos += 5;
-      yPos = addText(
-        'FluxMed est un logiciel de gestion de cabinet pour les médecins belges, généralistes et spécialistes. ' +
-        'Il réunit la gestion des patients, l\'agenda, la facturation, les prescriptions et les documents.',
-        margin, yPos, 11
-      );
-      yPos += 10;
-
-      yPos = addText('Sécurité et état des services', margin, yPos, 14, 'bold');
-      yPos += 3;
-      const conformityItems = [
-        '• Accès limité selon le rôle (administrateur, médecin, secrétariat)',
-        '• Double authentification par application (TOTP), vérifiée par le serveur avant d\'ouvrir un dossier',
-        '• Entrée dans un cabinet seulement avec l\'accord d\'un de ses médecins',
-        '• Dossiers gardés au moins 30 ans après le dernier contact, puis effacés si un médecin le décide',
-        '• Journal d\'audit, et registres à compléter par le cabinet (page Audit)',
-        '• Services eHealth (MyCareNet, Recip-e, eHealthBox, hubs) : simulés à ce stade, rien n\'est transmis'
-      ];
-      conformityItems.forEach(item => {
-        yPos = addText(item, margin + 5, yPos, 10);
-        yPos += 1;
+      const { createPaper, plain, say, TONES } = await import('@/lib/paper');
+      const paper = createPaper({
+        tone: TONES.neutre, title: say("Guide d'utilisation"), subtitle: say('FluxMed, logiciel pour les cabinets médicaux en Belgique'), footer: say(`FluxMed, version ${latest?.number || ''}`),
       });
+      const point = (text) => paper.write(`- ${plain(text)}`, { size: 10, gap: 1.2 });
+      const titled = (title, text) => { paper.room(16); paper.write(say(title), { size: 10.5, style: 'bold', gap: 0.6 }); paper.write(say(text).replace(/…/g, '« … »'), { size: 10, gap: 3 }); };
 
-      // === MODULES ===
-      doc.addPage();
-      yPos = margin;
-      
-      doc.setFillColor(37, 99, 235);
-      doc.rect(0, 0, pageWidth, 25, 'F');
-      doc.setTextColor(255, 255, 255);
-      doc.setFontSize(18);
-      doc.setFont('helvetica', 'bold');
-      doc.text('Modules & Fonctionnalités', pageWidth / 2, 17, { align: 'center' });
-      doc.setTextColor(0, 0, 0);
-      yPos = 35;
+      paper.write(say("FluxMed réunit les dossiers des patients, l'agenda, la facturation, les ordonnances et les documents du cabinet."), { gap: 3 });
+      paper.section(say('Sécurité'));
+      [
+        'Accès limité selon le rôle : administrateur, médecin, infirmière, secrétariat',
+        "Un code de votre téléphone est demandé, en plus du mot de passe, avant d'ouvrir un dossier",
+        "Entrée dans un cabinet seulement avec l'accord d'un de ses médecins",
+        'Dossiers gardés au moins 30 ans après le dernier contact, puis effacés si un médecin le décide',
+        'Chaque accès à un dossier est inscrit dans un journal',
+        "Services eHealth (MyCareNet, Recip-e, eHealthBox, hubs) : simulés pour l'instant, rien n'est transmis",
+      ].forEach((text) => point(say(text)));
 
-      modules.forEach((module, index) => {
-        checkNewPage(50);
-        
-        // Titre du module
-        doc.setFillColor(240, 240, 240);
-        doc.rect(margin, yPos - 5, pageWidth - 2 * margin, 10, 'F');
-        doc.setFontSize(13);
-        doc.setFont('helvetica', 'bold');
-        doc.text(`${index + 1}. ${module.title}`, margin + 3, yPos + 2);
-        yPos += 10;
+      modules.forEach(({ title, features }) => { paper.section(say(title)); features.forEach(point); });
 
-        // Fonctionnalités
-        doc.setFont('helvetica', 'normal');
-        module.features.forEach(feature => {
-          checkNewPage(8);
-          yPos = addText(`• ${feature}`, margin + 5, yPos, 9);
-          yPos += 1;
-        });
-        yPos += 8;
-      });
+      paper.section(say('Comment faire'));
+      HOW_TO.forEach(({ title, text }) => titled(title, text));
 
-      // === NOUVEAUTÉS ===
-      checkNewPage(80);
-      yPos = addText(`Nouveautés de la version ${latest?.number || ''}`, margin, yPos, 14, 'bold') + 3;
-      novelties.forEach((text) => {
-        checkNewPage(16);
-        yPos = addText(`• ${text}`, margin, yPos, 10) + 2;
-      });
-      yPos += 6;
-
-      // === COMMENT FAIRE ===
-      checkNewPage(80);
-      yPos = addText('Comment faire', margin, yPos, 14, 'bold') + 3;
-      HOW_TO.forEach(({ title, text }) => {
-        checkNewPage(32);
-        yPos = addText(title, margin, yPos, 11, 'bold') + 1;
-        yPos = addText(text, margin, yPos, 10) + 4;
-      });
-      yPos += 2;
-
-      // === INTÉGRATIONS ===
-      checkNewPage(80);
-      doc.setFillColor(37, 99, 235);
-      doc.rect(margin, yPos - 2, pageWidth - 2 * margin, 12, 'F');
-      doc.setTextColor(255, 255, 255);
-      doc.setFontSize(14);
-      doc.setFont('helvetica', 'bold');
-      doc.text('Liaisons avec d\'autres services', margin + 5, yPos + 6);
-      doc.setTextColor(0, 0, 0);
-      yPos += 18;
-
-      integrations.forEach(integration => {
-        checkNewPage(12);
-        doc.setFontSize(11);
-        doc.setFont('helvetica', 'bold');
-        doc.text(integration.name, margin, yPos);
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(9);
-        doc.text(integration.description, margin + 55, yPos);
-        yPos += 7;
-      });
-
-      // === RACCOURCIS CLAVIER ===
-      doc.addPage();
-      yPos = margin;
-      
-      doc.setFillColor(37, 99, 235);
-      doc.rect(0, 0, pageWidth, 25, 'F');
-      doc.setTextColor(255, 255, 255);
-      doc.setFontSize(18);
-      doc.setFont('helvetica', 'bold');
-      doc.text('Raccourcis Clavier', pageWidth / 2, 17, { align: 'center' });
-      doc.setTextColor(0, 0, 0);
-      yPos = 35;
-
-
-      SHORTCUTS.forEach(shortcut => {
-        doc.setFillColor(245, 245, 245);
-        doc.rect(margin, yPos - 3, 50, 8, 'F');
-        doc.setFontSize(10);
-        doc.setFont('helvetica', 'bold');
-        doc.text(shortcut.key, margin + 25, yPos + 2, { align: 'center' });
-        doc.setFont('helvetica', 'normal');
-        doc.text(shortcut.action, margin + 55, yPos + 2);
-        yPos += 12;
-      });
-
-      yPos += 10;
-
-      // === SUPPORT ===
-      doc.setFillColor(240, 253, 244);
-      doc.rect(margin, yPos, pageWidth - 2 * margin, 40, 'F');
-      doc.setDrawColor(34, 197, 94);
-      doc.rect(margin, yPos, pageWidth - 2 * margin, 40, 'S');
-      
-      yPos += 8;
-      doc.setFontSize(12);
-      doc.setFont('helvetica', 'bold');
-      doc.text('Support & Assistance', margin + 5, yPos);
-      yPos += 8;
-      doc.setFontSize(10);
-      doc.setFont('helvetica', 'normal');
-      doc.text('Pour toute question ou assistance technique :', margin + 5, yPos);
-      yPos += 6;
-      doc.text('• Consultez la documentation en ligne dans l\'application', margin + 5, yPos);
-      yPos += 5;
-
-      doc.text('• Contactez l\'administrateur de votre cabinet', margin + 5, yPos);
-
-      // === FOOTER ===
-      const totalPages = doc.internal.getNumberOfPages();
-      for (let i = 1; i <= totalPages; i++) {
-        doc.setPage(i);
-        doc.setFontSize(8);
-        doc.setTextColor(150, 150, 150);
-        doc.text(
-          `FluxMed - Guide Utilisateur | Page ${i} / ${totalPages} | Généré le ${new Date().toLocaleDateString(LOCALE)}`,
-          pageWidth / 2,
-          pageHeight - 10,
-          { align: 'center' }
-        );
+      if (novelties.length) {
+        paper.section(say(`Nouveau dans la version ${latest.number}`));
+        novelties.forEach((text) => point(say(text)));
       }
 
-      // Téléchargement
+      paper.section(say("Liaisons avec d'autres services"));
+      paper.table([say('Service'), say('À quoi il sert')], integrations.map(({ name, description }) => [plain(name), plain(say(description))]));
+      paper.section(say('Raccourcis du clavier'));
+      paper.table([say('Touches'), say('Ce qui se passe')], SHORTCUTS.map(({ key, action }) => [say(key), say(action)]));
+      paper.note(say("Besoin d'aide ?"), say("Touchez « Feedback » en haut de l'écran, ou demandez à l'administrateur de votre cabinet."));
+      const doc = paper.finish();
+
       doc.save('FluxMed_Guide_Utilisateur.pdf');
       
     } catch (error) {

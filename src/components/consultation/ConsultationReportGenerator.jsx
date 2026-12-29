@@ -22,7 +22,8 @@ import {
   FileCode
 } from 'lucide-react';
 import { format } from 'date-fns';
-import { atTime, dateLocale } from '@/i18n/dateLocale';
+import { atTime } from '@/i18n/dateLocale';
+import { longDate } from '@/lib/longDate';
 import { recordPatientAccess } from '@/lib/auditLog';
 import { formatInami } from '@/lib/inami';
 import { headName } from '@/lib/names';
@@ -130,7 +131,7 @@ export default function ConsultationReportGenerator({
       const [specialty] = doctorLines({ specialite: doctor?.specialite });
       const date = consultation?.date_consultation ? new Date(consultation.date_consultation) : new Date();
       const paper = createPaper({
-        tone: TONES.consultation, title: say('Rapport de consultation'), date: format(date, atTime('dd MMMM yyyy'), { locale: dateLocale }),
+        tone: TONES.consultation, title: say('Rapport de consultation'), date: longDate(date, atTime('d MMMM yyyy')),
         from: {
           logo: doctor?.logo, name: headerConfig.cabinetName,
           lines: [specialty && say(specialty.text), headerConfig.inami && say(`N° INAMI : ${headerConfig.inami}`), plain(headerConfig.address), headerConfig.phone && say(`Tél. : ${headerConfig.phone}`), plain(headerConfig.email)].filter(Boolean),

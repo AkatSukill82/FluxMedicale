@@ -16,6 +16,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { AlertTriangle, Download, Loader2, Plus, Printer, Scale } from 'lucide-react';
 import { toast } from 'sonner';
+import { paperName } from '@/lib/names';
 import { fetchAll } from './fetchAll';
 import { printDoc } from './printDoc';
 import { collectPatientData, toHtml, toJson } from './patientExport';
@@ -226,7 +227,11 @@ export default function PatientRightsPanel({ patient }) {
 
       const name = getPatientDisplayName(content.patient) || 'Patient';
       if (format === 'json') downloadTextFile(toJson(content), `dossier-patient-${today()}.json`, 'application/json');
-      else printDoc({ title: `Dossier de ${name}`, body: toHtml(content, name) });
+      else {
+        const { data: practice } = await base44.functions.invoke('cabinet', { action: 'letterheads' }).catch(() => ({ data: {} }));
+        const doctors = [...(practice.doctors || []), user];
+        printDoc({ title: `Dossier de ${name}`, body: toHtml(content, name, (email) => paperName(doctors.find((doctor) => email && doctor.email === email))) });
+      }
       return content;
     },
     onSuccess: ({ incomplete, relatives }) => {

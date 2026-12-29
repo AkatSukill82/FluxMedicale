@@ -7,10 +7,12 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Eye, Loader2, Printer } from 'lucide-react';
 import { format } from 'date-fns';
 import { fetchAll } from './fetchAll';
+import { getPatientDisplayName } from '../agenda/agendaUtils';
 import { paragraphs, printDoc, table } from './printDoc';
+import { named } from './readableCodes';
 
 const ACTIONS = {
-  VIEW: 'Consultation',
+  VIEW: 'Lecture',
   CREATE: 'Ajout',
   UPDATE: 'Modification',
   DELETE: 'Suppression',
@@ -28,7 +30,8 @@ const showTime = (value) => {
 };
 
 /** « Qui a consulté ce dossier », pour l'administrateur : lui seul lit le journal. */
-export default function PatientAccessHistory({ patientId }) {
+export default function PatientAccessHistory({ patient }) {
+  const patientId = patient.id;
   const [opened, setOpened] = useState(false);
   const [shown, setShown] = useState(STEP);
 
@@ -54,7 +57,7 @@ export default function PatientAccessHistory({ patientId }) {
             showTime(entry.timestamp),
             names[entry.user_email] ? `${names[entry.user_email]} (${entry.user_email})` : entry.user_email,
             ACTIONS[entry.action] || entry.action,
-            entry.resource_type || 'Dossier',
+            named('resource', entry.resource_type) || 'Dossier',
           ],
         })),
       };
@@ -72,7 +75,7 @@ export default function PatientAccessHistory({ patientId }) {
     printDoc({
       title: 'Qui a consulté ce dossier',
       body: paragraphs([
-        `Dossier ${patientId}, imprimé le ${showTime(new Date())}`,
+        `Dossier de ${getPatientDisplayName(patient) || 'Patient sans nom'}, imprimé le ${showTime(new Date())}`,
         LIMITS,
         !data.complete && 'La liste est incomplète.',
       ]) + table(headers, rows.map((row) => row.cells)),

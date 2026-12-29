@@ -11,7 +11,6 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { sanitizeRichText, escapeHtml } from '@/lib/sanitizeHtml';
 import { paperHtml } from '@/lib/paperHtml';
-import { TONES } from '@/lib/paperTones';
 import { printHtml } from '@/lib/printHtml';
 import { recordPatientAccess } from '@/lib/auditLog';
 import { emailPatient, emailRefusal } from '@/lib/patientEmail';
@@ -34,6 +33,10 @@ import { plainError } from '@/lib/plainError';
 import { base44 } from '@/api/base44Client';
 
 import EHealthBoxSender from '../ehealth/EHealthBoxSender';
+import { TONES } from '@/lib/paperTones';
+import { documentPdf } from './documentPdf';
+import { formatInami } from '@/lib/inami';
+import { findSpecialty } from '@/data/specialites';
 import DocumentSignature from '../ehealth/DocumentSignature';
 import { LOCALE } from '@/i18n/language';
 
@@ -51,6 +54,8 @@ const DOCUMENT_TYPE_BY_CATEGORY = {
 };
 
 const PLACEHOLDER = /{{\s*([\w.]+)\s*}}/g;
+
+const withoutBlanks = (html) => html.replace(PLACEHOLDER, '');
 
 const isHtml = (text) => /<[a-z][\s\S]*>/i.test(text);
 
@@ -106,26 +111,13 @@ const buildAutoValues = (patient, user) => {
     'patient.civilite': civilite, patient_civilite: civilite,
     'doctor.name': user?.full_name || '',
     'medecin.nom': user?.full_name || '', medecin_nom: user?.full_name || '',
-    'medecin.inami': user?.numero_inami || '', medecin_inami: user?.numero_inami || '',
-    'medecin.specialite': user?.specialite || '',
+    'medecin.inami': formatInami(user?.numero_inami), medecin_inami: formatInami(user?.numero_inami),
+    'medecin.specialite': findSpecialty(user?.specialite)?.label || user?.specialite || '',
     'medecin.adresse': user?.adresse_cabinet || '', medecin_adresse: user?.adresse_cabinet || '',
     'medecin.telephone': user?.telephone_cabinet || '',
     'medecin.email': user?.email || '',
     'medecin.ville': extractCity(user?.adresse_cabinet)
   };
-};
-
-const HEADING = '\u0001';
-
-// Texte d'un contenu HTML pour le PDF : sauts de ligne conservés, titres précédés d'une marque.
-const htmlToText = (html) => {
-  const withBreaks = sanitizeRichText(html)
-    .replace(/<h[1-6][^>]*>/gi, `$&${HEADING}`)
-    .replace(/<li[^>]*>/gi, '- ')
-    .replace(/<br\s*\/?>|<\/(p|div|h[1-6]|li|tr)>|<hr[^>]*>/gi, '$&\n')
-    .replace(/<\/t[dh]>/gi, '$&  ');
-  const text = new DOMParser().parseFromString(withBreaks, 'text/html').body.textContent || '';
-  return text.replace(/\n[ \t]+/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 };
 
 export default function DocumentEditor({ 
@@ -289,28 +281,23 @@ export default function DocumentEditor({
     patientId: patient.id, action, resourceType: 'Document', resourceId: savedDocument?.id
   });
 
+  const makePdf = async (html) => documentPdf({
+    title, html: withoutBlanks(html), doctor: await withPictures(currentUser), patientName: patientFullName, birthDate: autoValues['patient.date_naissance'],
+  });
+
+  /** Un champ oublié ne s'imprime pas avec ses accolades : il est dit au médecin. */
+  const unfilled = [...new Set([...previewHtml.matchAll(PLACEHOLDER)].map(([, name]) => variables.find((variable) => variable.name === name)?.label || name.replace(/[_.]/g, ' ')))];
+  const warnUnfilled = () => { if (unfilled.length) toast.warning(`Resté vide sur le papier : ${unfilled.join(', ')}`); };
+
   const handleGeneratePDF = async () => {
     setIsGeneratingPDF(true);
 
     try {
-      const { createPaper, letterhead, plain, say } = await import('@/lib/paper');
-      const doctor = await withPictures(currentUser);
-      const paper = createPaper({
-        tone: TONES.certificat, title: plain(title), from: letterhead(doctor),
-        who: [[say('Patient'), plain(patientFullName)], [say('Né(e) le'), autoValues['patient.date_naissance']]],
-        footer: plain(title),
-      });
-      htmlToText(previewHtml).split('\n').forEach((line) => {
-        if (line.startsWith(HEADING)) paper.section(plain(line.slice(1)));
-        else if (line.trim()) paper.write(plain(line), { gap: 1.5 });
-        else paper.space(2);
-      });
-      paper.signature({ doctor });
-      const pdf = paper.finish();
-
+      const pdf = await makePdf(previewHtml);
       pdf.save(`${`${title}_${patientName.family || 'patient'}`.replace(/[^\p{L}\p{N}_-]+/gu, '_')}.pdf`);
       tracer('EXPORT');
       toast.success('PDF téléchargé');
+      warnUnfilled();
     } catch (error) {
       console.error('Erreur génération PDF:', error);
       toast.error("Le PDF n'a pas pu être créé", { description: plainError(error) });
@@ -340,9 +327,10 @@ export default function DocumentEditor({
     printHtml(paperHtml({
       title, isOwnTitle: true, tone: TONES.certificat, doctor: await withPictures(currentUser), isSigned: true, date: format(new Date(), 'dd/MM/yyyy'),
       who: [['Patient', patientFullName], ['Né(e) le', autoValues['patient.date_naissance']]],
-      body: `<div translate="no">${sanitizeRichText(previewHtml)}</div>`,
+      body: `<div translate="no">${sanitizeRichText(withoutBlanks(previewHtml))}</div>`,
     }));
     tracer('PRINT');
+    warnUnfilled();
   };
 
   return (
@@ -550,8 +538,8 @@ export default function DocumentEditor({
               </Button>
 
               <Button
-                onClick={() => setShowEHealthBoxSender(true)}
-                disabled={!savedDocument}
+                onClick={async () => { if (await handleSave()) setShowEHealthBoxSender(true); }}
+                disabled={!savedDocument || isSaving}
                 title={savedDocument ? undefined : 'Enregistrez le document avant de l\'envoyer'}
                 className="bg-blue-600 hover:bg-blue-700"
               >
@@ -574,20 +562,19 @@ export default function DocumentEditor({
 
         {/* Modale eHealthBox */}
         {showEHealthBoxSender && savedDocument && (
-          <div className="fixed inset-0 bg-blue-950/60 z-50 flex items-center justify-center p-4">
-            <div className="max-w-2xl w-full">
-              <EHealthBoxSender
-                document={savedDocument}
-                patient={patient}
-                onSent={() => {
-                  setShowEHealthBoxSender(false);
-                  setSavedDocument(prev => ({ ...prev, status: 'SENT', sent_via: 'EHEALTHBOX' }));
-                  if (onSaved) onSaved();
-                }}
-                onClose={() => setShowEHealthBoxSender(false)}
-              />
-            </div>
-          </div>
+          <EHealthBoxSender
+            title={savedDocument.title} documentId={savedDocument.id} isReferral={savedDocument.type === 'LETTER'} patient={patient}
+            warning={unfilled.length ? `Resté vide : ${unfilled.join(', ')}.` : ''}
+            makePdf={() => makePdf(savedDocument.content_html)}
+            onSent={async (recipient, isSimulation) => {
+              // Un envoi simulé n'est pas parti : le document reste un brouillon.
+              const change = { recipient, ...(!isSimulation && { status: 'SENT', sent_via: 'EHEALTHBOX', sent_at: new Date().toISOString() }) };
+              await base44.entities.Document.update(savedDocument.id, change);
+              setSavedDocument((now) => ({ ...now, ...change }));
+              if (!isSimulation) onSaved?.();
+            }}
+            onClose={() => setShowEHealthBoxSender(false)}
+          />
         )}
 
         {/* Modale signature */}

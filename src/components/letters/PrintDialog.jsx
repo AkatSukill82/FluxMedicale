@@ -17,6 +17,7 @@ import { newAttempt } from '../consultation/keepRecord';
 import { isOwnMacro, MACROS, missingValues, needsOf, needsPatient, OWN, patientFullName } from './macros';
 import { buildPrint, filledHtml } from './merge';
 import { readMergeData } from './mergeData';
+import { hasBlanks } from './models';
 
 const COPY_STEP = 20;
 /** Le document imprimé garde ses images jusque-là. */
@@ -172,6 +173,7 @@ export default function PrintDialog({ letter, macros, recipients, doctor, user, 
                     {doctor?.id === user?.id && <Link to={createPageUrl('ProfilMedecin')} className="font-medium underline">Compléter dans Paramètres</Link>}
                   </div>
                 )}
+                {hasBlanks(letter.html) && <p className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-900">Il reste des « … » à compléter dans le texte.</p>}
                 {ofPatients.length > 0 && (
                   <div className="space-y-2 rounded-2xl bg-amber-50 p-4 text-sm text-amber-900">
                     <p className="font-medium">Il manque quelque chose dans {incomplete.size > 1 ? `${incomplete.size} dossiers` : 'un dossier'}</p>

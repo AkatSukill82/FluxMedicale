@@ -198,7 +198,7 @@ for (const [language, say] of [['français', (text) => text], ['néerlandais', (
       MedicalHistory: [{ type: 'maladie_chronique', title: 'Hypertension', icd10_code: 'I10', date_onset: '2011-03-01' }, { type: 'maladie_chronique', title: 'Diabète de type 2' }, { type: 'maladie_passee', title: 'Pneumonie', date_onset: '2003-03-04', notes: 'Hospitalisé' }, { type: 'chirurgie', title: 'Appendicectomie', date_onset: '1965-05-04' }],
       Vaccination: [{ vaccine_name: 'Prevenar 20', vaccination_date: '2025-11-20', lot_number: 'AB-123' }, { vaccine_name: 'Vaxigrip', vaccination_date: '2026-10-01' }],
       Consultation: visits,
-      VitalSigns: [{ measured_at: '2026-10-01T08:00:00.000Z', systolic_bp: 142, diastolic_bp: 84, weight: 84.5 }],
+      VitalSigns: [{ consultation_id: 'c5', measured_at: '2026-06-15T09:30:00.000Z', systolic_bp: 130, diastolic_bp: 80, weight: 82.5 }, { measured_at: '2026-10-01T08:00:00.000Z', systolic_bp: 142, diastolic_bp: 84, weight: 84.5 }],
       LabResult: [{ laboratory_name: 'Laboratoire du Parc', order_number: 'D-42', sample_date: '2026-12-02T07:00:00.000Z', results: [{ name: 'HbA1c', value: '7,1', unit: '%', reference_high: 6, flag: 'high' }, { name: 'Créatinine', value: '1,12', unit: 'mg/dL', reference_low: 0.7, reference_high: 1.2 }] }],
     },
   }, { jsPDF, autoTable, say });
@@ -214,8 +214,9 @@ for (const [language, say] of [['français', (text) => text], ['néerlandais', (
   assert.deepEqual(patient.medications.map((m) => [m.name, m.frequency, m.startDate, m.archived]), [['Bisoprolol 2,5 mg', '1 le matin', '2011-03-01', false], ['Apixaban 5 mg', '1 matin et soir', '', false], ['Medrol 32 mg', '1 par jour', '2015-02-01', true]]);
   assert.deepEqual(patient.vaccinations.map((v) => [v.vaccine_name, v.lot_number]), [['Vaxigrip', undefined], ['Prevenar 20', 'AB-123']]);
   assert.equal(patient.consultations.length, 30);
-  assert.ok(patient.consultations.every((c) => /^Visite \d+$/.test(c.motif) && c.diagnostic === 'Hypertension' && c.prescriptions === 'Bisoprolol inchangé' && c.examen_clinique === 'Cœur régulier'));
-  assert.deepEqual(patient.vitals.map((v) => [v.systolic_bp, v.weight]), [[142, 84.5]]);
+  assert.ok(patient.consultations.every((c) => /^Visite \d+$/.test(c.motif) && c.diagnostic === 'Hypertension' && c.prescriptions === 'Bisoprolol inchangé' && c.examen_clinique.startsWith('Cœur régulier')));
+  assert.deepEqual(patient.consultations.map((c) => c.examen_clinique).filter((text) => text !== 'Cœur régulier'), ['Cœur régulier\nTension 130/80 mmHg, poids 82,5 kg'], 'les mesures restent lisibles, à part');
+  assert.deepEqual(patient.vitals.map((v) => [v.systolic_bp, v.weight]), [[130, 82.5], [142, 84.5]], 'celles de la consultation reviennent aussi, une seule fois');
   assert.deepEqual(patient.labs.map((l) => [l.laboratory_name, l.order_number, l.sample_date.slice(0, 10), l.results.map((r) => [r.name, r.value, r.flag])]), [['Laboratoire du Parc', 'D-42', '2026-12-02', [['HbA1c', '7,1', 'high'], ['Créatinine', '1,12', 'normal']]]]);
 });
 

@@ -104,7 +104,7 @@ export default function GDPRConsentManager({ patient, onUpdate }) {
     <>
       <ConsentCard patient={patient} onUpdate={onUpdate} />
       <PatientRightsPanel patient={patient} />
-      <PatientAccessHistory key={patient.id} patientId={patient.id} />
+      <PatientAccessHistory key={patient.id} patient={patient} />
     </>
   );
 }

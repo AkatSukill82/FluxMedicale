@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { byName, macroGroups, macrosIn, MACROS, missingValues, needsOf, needsPatient, SIGNATURE, valueOf } from '../../src/components/letters/macros.js';
-import { MODELS, modelsFor, reportOf } from '../../src/components/letters/models.js';
+import { MODELS, modelsFor, hasBlanks, reportOf } from '../../src/components/letters/models.js';
 import { groupOf, writable } from '../../src/components/letters/recipients.js';
 
 const today = new Date(2026, 11, 24);
@@ -91,6 +91,12 @@ test('un groupe laisse de côté les décès, les inactifs et ceux qui refusent 
   assert.deepEqual(writable([], user), { patients: [], left: [] });
 });
 
+test('une place oubliée dans un modèle est vue, des points de suspension dans une phrase non', () => {
+  assert.equal(hasBlanks('<p>Dr …<br>Service …</p>'), true);
+  assert.equal(hasBlanks('<p>Je vous adresse <strong>Hélène</strong> pour : …</p>'), true);
+  assert.equal(hasBlanks('<p>Il hésite… puis accepte.</p>'), false);
+});
+
 test('les lettres sortent dans l’ordre des noms de famille', () => {
   const list = [patient('1', 'Zoé', 'Adam'), patient('2', 'Alice', 'Zorn'), patient('3', 'Anne', 'Écluse')].sort(byName);
   assert.deepEqual(list.map(({ id }) => id), ['1', '3', '2']);
@@ -100,11 +106,12 @@ test('le rapport au médecin traitant ne reprend que ce qui est écrit, sans bal
   const html = reportOf({ date_consultation: '2026-12-24T09:00:00.000Z', motif: 'Palpitations <script>', examen_clinique: 'Souffle\nabsent', diagnostic: '', prescriptions: null }, 'Tension : 130/80 mmHg');
   assert.match(html, /Palpitations &lt;script&gt;/);
   assert.match(html, /Souffle<br>absent/);
-  assert.match(html, /Constantes<\/strong><br>Tension : 130\/80 mmHg/);
+  assert.match(html, /Mesures<\/strong><br>Tension : 130\/80 mmHg/);
   assert.match(html, /le 24 décembre 2026\./);
   assert.match(html, /data-macro="patient.medecin_traitant"/);
   assert.doesNotMatch(html, /Diagnostic|Traitement et suivi|Anamnèse|data-macro="consultation/);
-  assert.equal(value('patient.medecin_traitant', { patient: { ...helene, attending_physician: 'Dr Paul Petit' } }), 'Dr Paul Petit');
+  assert.equal(value('patient.medecin_traitant', { patient: { ...helene, attending_physician: 'Paul Petit' } }), 'Dr Paul Petit');
+  assert.equal(value('consultation.examen', { data: { consultation: { examen_clinique: 'Souffle absent' }, measures: 'Tension : 130/80 mmHg' } }), 'Souffle absent\nTension : 130/80 mmHg');
   assert.equal(value('consultation.motif', { data: { consultation: { motif: 'Toux' } } }), 'Toux');
   assert.equal(value('consultation.motif', { data: {} }), '');
 });

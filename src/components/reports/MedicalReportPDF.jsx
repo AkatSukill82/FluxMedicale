@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Loader2, Download, Printer, X } from "lucide-react";
 import { toast } from "sonner";
 import { format } from "date-fns";
-import { dateLocale } from '@/i18n/dateLocale';
+import { longDate } from '@/lib/longDate';
 import { createPaper, letterhead, plain, say, TONES } from '@/lib/paper';
 import { parseLocalDate } from "../agenda/agendaUtils";
 import { handleError } from "../utils/ErrorHandler";
@@ -23,7 +23,7 @@ const REPORT_TYPE_LABELS = {
   consultation: "Consultation",
   hospitalisation: "Hospitalisation",
   chirurgie: "Chirurgie",
-  specialiste: "Spécialiste",
+  specialiste: "Avis d'un spécialiste",
   urgence: "Urgence",
   suivi: "Suivi",
   autre: "Autre",
@@ -44,18 +44,18 @@ export default function MedicalReportPDF({ report, onClose }) {
       const doctor = await paperAuthor({ email: report.medecin_email, name: report.medecin_nom }, user);
       const dateRapport = parseLocalDate(report.date_rapport);
       const paper = createPaper({
-        tone: TONES.consultation, title: plain(report.title) || say("Rapport médical"), subtitle: say(REPORT_TYPE_LABELS[report.report_type] || "Autre"),
+        tone: TONES.consultation, title: plain(report.title) || say("Rapport médical"), subtitle: report.report_type && report.report_type !== "autre" ? say(REPORT_TYPE_LABELS[report.report_type] || "") : undefined,
         from: letterhead(doctor),
-        date: dateRapport ? format(dateRapport, "dd MMMM yyyy", { locale: dateLocale }) : undefined,
+        date: longDate(dateRapport) || undefined,
         who: [[say("Patient"), plain(report.patient_name) || say("Non spécifié")], [say("Destinataire"), plain(report.destinataire)]],
         footer: say("Rapport médical"),
       });
+      paper.note(say("Antécédents"), report.antecedents);
+      paper.note(say("Observations cliniques"), report.observations);
+      paper.note(say("Examens complémentaires"), report.examens_complementaires);
       paper.note(say("Diagnostic"), report.diagnostic);
       paper.note(say("Traitement"), report.traitement);
       paper.note(say("Pronostic"), report.pronostic);
-      paper.note(say("Observations cliniques"), report.observations);
-      paper.note(say("Antécédents"), report.antecedents);
-      paper.note(say("Examens complémentaires"), report.examens_complementaires);
       paper.note(say("Conclusion"), report.conclusion);
       const others = (report.custom_fields || []).filter((field) => field.value);
       if (others.length > 0) {

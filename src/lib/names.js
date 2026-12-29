@@ -15,6 +15,16 @@ export function paperName(person) {
   return !name || name.includes('@') || person.role === 'user' ? name : `Dr ${name}`;
 }
 
+const PLACE = /cabinet|maison|cent(re|er|rum)|groupe|groep|praktijk|practice|clini|hôpital|hopital|ziekenhuis|asbl|vzw|\d/i;
+const PARTICLE = /^(de|du|des|le|la|van|von|der|den|ter|ten|d['’].*)$/;
+/** Un médecin noté à la main dans une fiche. « Claire Fontaine » devient « Dr Claire Fontaine » ; un cabinet garde son nom. */
+export function physicianName(written) {
+  const name = String(written || '').replace(/\s+/g, ' ').trim();
+  const words = name.split(' ');
+  const isPerson = words.length > 1 && !TITLE.test(name) && !/^pr(of\w*)?\.?\s/i.test(name) && !PLACE.test(name) && words.every((word) => /^\p{Lu}/u.test(word) || PARTICLE.test(word));
+  return isPerson ? `Dr ${name}` : name;
+}
+
 /** Le nom en haut d'une ordonnance : celui que le médecin y a écrit. S'il vient d'office du compte, il suit Paramètres. */
 export function headName(template, doctor) {
   const written = String(template?.cabinet_name || '').trim();

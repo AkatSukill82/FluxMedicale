@@ -47,7 +47,7 @@ export const CONTENTS = [
       { id: 'export', text: 'Export du dossier en PDF et en SMF ou PMF, pour un confrère ou un autre logiciel' },
       { id: 'impressions', text: 'Même mise en page pour tout ce qui s\'imprime : ordonnance, certificat, rapport, mesures, reçu et facture' },
       { id: 'papiers', text: 'Votre nom, votre logo et votre signature sur vos papiers, réglés une fois dans Paramètres. Signature à l\'écran ou en photo' },
-      { id: 'export-ehealthbox', text: 'Envoi et réception de ces dossiers par eHealthBox', service: 'ehealthBox' },
+      { id: 'export-ehealthbox', text: 'Dossier, lettre ou document envoyé par eHealthBox, avec son PDF et l\'accord du patient. Dossiers et résultats reçus', service: 'ehealthBox' },
     ],
   },
   {
@@ -153,6 +153,7 @@ export const CONTENTS = [
       { id: 'publipostage', text: 'Une même lettre pour un groupe de patients : chacun reçoit la sienne, copie possible dans chaque dossier' },
       { id: 'word', text: 'Ouverture et téléchargement de fichiers Word, impression et PDF' },
       { id: 'partage', text: 'Modèles prêts à l\'emploi et lettres partagées avec le cabinet' },
+      { id: 'confrere', text: 'Lettre à un confrère : antécédents, opérations, traitements et allergies repris du dossier. L\'app prévient s\'il reste un vide' },
     ],
   },
   {

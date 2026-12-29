@@ -1,10 +1,9 @@
 import { addDays, differenceInYears, format, isValid, parseISO } from 'date-fns';
-import { dateLocale } from '../../i18n/dateLocale.js';
-import { LANG } from '../../i18n/language.js';
 import { tr } from '../../i18n/translate.js';
 import { formatInami } from '../../lib/inami.js';
 import { formatCents } from '../../lib/money.js';
-import { paperName } from '../../lib/names.js';
+import { longDate } from '../../lib/longDate.js';
+import { paperName, physicianName } from '../../lib/names.js';
 import { findSpecialty } from '../../data/specialites.js';
 
 /**
@@ -23,9 +22,6 @@ const day = (value) => {
   const date = typeof value === 'string' ? parseISO(value) : value;
   return date && isValid(date) ? date : null;
 };
-/** « 1er janvier », mais « 1 januari ». */
-const first = (text) => (LANG === 'fr' ? text.replace(/(^| )1 /, '$11er ') : text);
-const long = (value) => (day(value) ? first(format(day(value), 'd MMMM yyyy', { locale: dateLocale })) : '');
 const short = (value) => (day(value) ? format(day(value), 'dd/MM/yyyy') : '');
 const lines = (...parts) => parts.filter(Boolean).join('\n');
 const words = (...parts) => parts.filter(Boolean).join(' ');
@@ -81,7 +77,7 @@ export const MACROS = {
   'patient.email': { group: 'Patient', label: 'E-mail', value: (c) => (c.patient?.telecom || []).find((t) => t.system === 'email' && t.value)?.value || '' },
   'patient.mutuelle': { group: 'Patient', label: 'Mutuelle', value: (c) => c.patient?.mutuelle || '' },
   'patient.affiliation': { group: 'Patient', label: 'Numéro d’affiliation', value: (c) => c.patient?.numero_mutuelle || '' },
-  'patient.medecin_traitant': { group: 'Patient', label: 'Médecin traitant', hint: 'Le généraliste noté dans la fiche', value: (c) => c.patient?.attending_physician || '' },
+  'patient.medecin_traitant': { group: 'Patient', label: 'Médecin traitant', hint: 'Le généraliste noté dans la fiche', value: (c) => physicianName(c.patient?.attending_physician) },
 
   'medecin.nom': { group: 'Médecin', label: 'Nom du médecin', value: (c) => paperName(c.doctor) },
   [SIGNATURE]: { group: 'Médecin', label: 'Signature', hint: 'L’image de Paramètres ; sinon, la place pour signer', value: () => '' },
@@ -94,12 +90,12 @@ export const MACROS = {
   'medecin.iban': { group: 'Médecin', label: 'Numéro de compte (IBAN)', value: (c) => iban(c.doctor?.iban) },
   'medecin.bic': { group: 'Médecin', label: 'BIC', value: (c) => c.doctor?.bic || '' },
 
-  'date.jour': { group: 'Date', label: 'Date du jour', hint: '24 décembre 2026', value: (c) => long(c.today) },
+  'date.jour': { group: 'Date', label: 'Date du jour', hint: '24 décembre 2026', value: (c) => longDate(c.today) },
   'date.court': { group: 'Date', label: 'Date du jour, en chiffres', hint: '24/12/2026', value: (c) => short(c.today) },
-  'date.echeance': { group: 'Date', label: 'Dans 30 jours', hint: 'Pour une échéance', value: (c) => long(addDays(c.today, 30)) },
+  'date.echeance': { group: 'Date', label: 'Dans 30 jours', hint: 'Pour une échéance', value: (c) => longDate(addDays(c.today, 30)) },
   'date.annee': { group: 'Date', label: 'Année', value: (c) => format(c.today, 'yyyy') },
 
-  'rdv.date': { group: 'Rendez-vous', label: 'Date du prochain rendez-vous', needs: 'appointments', value: (c) => (c.data?.appointment ? first(format(day(c.data.appointment.date), 'EEEE d MMMM yyyy', { locale: dateLocale })) : '') },
+  'rdv.date': { group: 'Rendez-vous', label: 'Date du prochain rendez-vous', needs: 'appointments', value: (c) => longDate(c.data?.appointment?.date, 'EEEE d MMMM yyyy') },
   'rdv.heure': { group: 'Rendez-vous', label: 'Heure du prochain rendez-vous', needs: 'appointments', value: (c) => c.data?.appointment?.heure_debut || '' },
 
   'facture.du': { group: 'Paiement', label: 'Montant à payer', needs: 'invoices', level: 'billing', value: (c) => (c.data?.due ? formatCents(c.data.due) : '') },
@@ -110,10 +106,10 @@ export const MACROS = {
   'dossier.traitements': { group: 'Dossier médical', label: 'Traitements en cours', needs: 'medical', level: 'medical', value: (c) => lines(...(c.data?.treatments || [])) },
   'dossier.allergies': { group: 'Dossier médical', label: 'Allergies', needs: 'medical', level: 'medical', value: (c) => c.data?.allergies || '' },
 
-  'consultation.date': { group: 'Dernière consultation', label: 'Date de la consultation', needs: 'consultation', level: 'medical', value: (c) => long(c.data?.consultation?.date_consultation) },
+  'consultation.date': { group: 'Dernière consultation', label: 'Date de la consultation', needs: 'consultation', level: 'medical', value: (c) => longDate(c.data?.consultation?.date_consultation) },
   'consultation.motif': { group: 'Dernière consultation', label: 'Motif', needs: 'consultation', level: 'medical', value: (c) => c.data?.consultation?.motif || '' },
   'consultation.anamnese': { group: 'Dernière consultation', label: 'Anamnèse', needs: 'consultation', level: 'medical', value: (c) => c.data?.consultation?.anamnese || '' },
-  'consultation.examen': { group: 'Dernière consultation', label: 'Examen', needs: 'consultation', level: 'medical', value: (c) => c.data?.consultation?.examen_clinique || '' },
+  'consultation.examen': { group: 'Dernière consultation', label: 'Examen', hint: 'Avec les mesures de ce jour-là', needs: 'consultation', level: 'medical', value: (c) => lines(c.data?.consultation?.examen_clinique, c.data?.measures) },
   'consultation.diagnostic': { group: 'Dernière consultation', label: 'Diagnostic', needs: 'consultation', level: 'medical', value: (c) => c.data?.consultation?.diagnostic || '' },
   'consultation.traitement': { group: 'Dernière consultation', label: 'Traitement et suivi', needs: 'consultation', level: 'medical', value: (c) => c.data?.consultation?.prescriptions || '' },
 };

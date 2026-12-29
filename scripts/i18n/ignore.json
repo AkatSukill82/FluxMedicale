@@ -684,5 +684,13 @@
  "statut",
  "fin",
  "issue",
- "rdv-patient rdv-patient-choisi"
+ "rdv-patient rdv-patient-choisi",
+ "envoi-inami",
+ "envoi-nom",
+ "urgent",
+ "agreed",
+ "Top",
+ "Right",
+ "Bottom",
+ "Left"
 ]
