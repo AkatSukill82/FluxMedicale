@@ -73,3 +73,7 @@ test('un indicateur inconnu reste signalé, avec un texte lisible', () => {
   assert.equal(lab.flagLabel('H'), 'À vérifier');
   assert.equal(lab.flagLabel('high'), 'Trop haut');
 });
+
+test('une valeur écrite avec un point se lit avec une virgule ; le reste ne change pas', () => {
+  assert.deepEqual([{ value: '7.1', numeric_value: 7.1 }, { value: '7,1', numeric_value: 7.1 }, { value: '< 0.5' }, { value: '1.234', numeric_value: 1234 }, { value: '12', numeric_value: 12 }, {}].map(lab.shownValue), ['7,1', '7,1', '< 0.5', '1.234', '12', '']);
+});

@@ -38,3 +38,6 @@ base44/.app.jsonc
 *.key
 *.jks
 *.keystore
+
+# Patients inventés écrits par `npm run patients-essai`
+patients-essai.zip

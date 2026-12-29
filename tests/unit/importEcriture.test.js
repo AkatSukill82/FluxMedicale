@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { toKmehr } from '../../src/components/dossier/smf.js';
 import { buildPlan, classify, indexPatients, summarize } from '../../src/components/import/matching.js';
 import { completion, mergeResults, remainingPlan, runImport } from '../../src/components/import/importRun.js';
 import { newReport, parseImport, readPatients } from '../../src/components/import/parse/index.js';
@@ -316,4 +317,13 @@ test('une liste CSV crée des dossiers simples, allergies en texte', async () =>
   await importInto(fake, [file(`Nom;Prénom;Date de naissance;NISS;Allergies\nDupont;Ann;03/02/1901;${NISS};Pénicilline`, 'liste.csv')]);
   assert.equal(fake.table('Patient')[0].allergies, 'Pénicilline');
   assert.equal(fake.table('Patient')[0].birthDate, '1901-02-03');
+});
+
+test('un labo reçu est toujours à lire, même si le fichier dit qu’il est lu', async () => {
+  const report = { id: 'l1', laboratory_name: 'Labo', order_number: 'A1', sample_date: '2023-01-01T07:00:00.000Z', result_date: '2023-01-02T07:00:00.000Z', read_at: '2023-01-03T07:00:00.000Z', status: 'validated', results: [{ name: 'TSH', value: '2', unit: 'mU/L' }] };
+  const patient = { id: 'p', name: [{ family: 'Exemple', given: ['Ana'] }], birthDate: '1970-01-01', gender: 'female' };
+  const xml = toKmehr({ patient, records: { LabResult: [report] }, medications: [], doctor: { full_name: 'Médecin Essai' }, now: new Date(2023, 1, 1) });
+  const read = async (options) => { const fake = server(); await importInto(fake, [new File([xml], 'labo.xml')], options); return fake.table('LabResult').map((lab) => lab.read_at); };
+  assert.deepEqual(await read(), [report.read_at], 'reprise d’un dossier');
+  assert.deepEqual(await read({ origin: { source: 'fichier' } }), [undefined], 'résultat reçu');
 });

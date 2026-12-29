@@ -12832,7 +12832,11 @@
   "Dans la consultation, « Dessin » : annotez un schéma du corps, de l'œil ou des articulations, au doigt ou au stylet": "In de raadpleging, « Tekening »: vul een schema van het lichaam, het oog of de gewrichten aan, met de vinger of een stylus",
   "Suivi de grossesse : le terme se calcule depuis les dernières règles, et les semaines s'affichent en haut du dossier": "Zwangerschapsopvolging: de uitgerekende datum wordt berekend vanaf de laatste menstruatie, en de weken staan bovenaan het dossier",
   "Mesures prêtes pour chaque spécialité, à ajouter en un clic dans Paramètres, « Mes mesures »": "Kant-en-klare metingen voor elk specialisme, toe te voegen met één klik in Instellingen, « Mijn metingen »",
-  "Séries de rendez-vous : créez-les en une fois, et annulez aussi la suite en une fois": "Reeksen afspraken: maak ze in één keer, en annuleer ook de volgende in één keer"
+  "Séries de rendez-vous : créez-les en une fois, et annulez aussi la suite en une fois": "Reeksen afspraken: maak ze in één keer, en annuleer ook de volgende in één keer",
+  "Reprise d'un dossier plus propre": "Dossiers netter overnemen",
+  "Un dossier venu d'un autre cabinet FluxMed garde ses labos déjà lus, au lieu de tout remettre « À lire »": "Een dossier van een andere FluxMed-praktijk onthoudt welke labo's al gelezen zijn, in plaats van alles weer op ‘Te lezen’ te zetten",
+  "À la reprise, une prise de sang ou une lettre ne crée plus de document en double": "Bij het overnemen maakt een bloedafname of een brief geen dubbel document meer",
+  "Les résultats de labo s'affichent toujours avec une virgule": "Laboresultaten worden altijd met een komma getoond"
  },
  "motifs": {
   "Arrivée : {0}.": "Nieuw: {0}.",

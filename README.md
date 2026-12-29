@@ -15,7 +15,8 @@ Logiciel pour cabinets médicaux en Belgique, généralistes et spécialistes : 
 | `npm run test:e2e` | Des parcours complets dans un navigateur, avec un serveur simulé. `npm run test:e2e -- lab agenda` n'en lance que certains |
 | `npm run lint` | La qualité du code |
 | `npm run capture -- tom:tablet:Agenda` | Des captures d'écran, avec les mêmes patients inventés |
-| `npm run demo` | L'application avec des patients inventés, sans toucher à Base44. L'adresse et le compte à utiliser s'affichent |
+| `npm run demo` | L'application avec une cinquantaine de patients inventés, de 2005 à aujourd'hui, sans toucher à Base44. L'adresse et le compte à utiliser s'affichent |
+| `npm run patients-essai` | Écrit `patients-essai.zip` : ces 50 patients inventés, à reprendre dans l'app comme un fichier d'un autre logiciel. Leur nom finit par « (test) » |
 
 Aucun essai ne touche à l'application en ligne. À relancer avant chaque envoi.
 

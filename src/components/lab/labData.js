@@ -1,4 +1,4 @@
-import { LOCALE } from '../../i18n/language.js';
+import { LANG, LOCALE } from '../../i18n/language.js';
 
 /**
  * Résultats de laboratoire : lecture des valeurs et évolution par analyse.
@@ -38,6 +38,12 @@ export const isAbnormal = (result) => !!result?.flag && result.flag !== 'normal'
 export function readNumber(text) {
   const compact = String(text ?? '').replace(/[\s\u00a0\u202f]/g, '').replace(',', '.');
   return /^[+-]?\d+(\.\d+)?$/.test(compact) ? Number(compact) : null;
+}
+
+/** La valeur à l'écran : une virgule, même si le labo ou l'ancien logiciel a écrit un point. */
+export function shownValue({ value, numeric_value: number }) {
+  const written = String(value ?? '');
+  return LANG !== 'en' && /^\s*[+-]?\d+\.\d+\s*$/.test(written) && Number(written) === number ? written.replace('.', ',') : written;
 }
 
 /** Position par rapport aux limites du labo ; undefined s'il n'y en a pas ou si la valeur n'est pas un nombre. */

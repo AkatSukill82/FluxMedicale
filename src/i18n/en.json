@@ -12832,7 +12832,11 @@
   "Dans la consultation, « Dessin » : annotez un schéma du corps, de l'œil ou des articulations, au doigt ou au stylet": "In the visit, “Drawing”: mark a diagram of the body, the eye or the joints, with a finger or stylus",
   "Suivi de grossesse : le terme se calcule depuis les dernières règles, et les semaines s'affichent en haut du dossier": "Pregnancy follow-up: the due date is worked out from the last period, and the weeks show at the top of the record",
   "Mesures prêtes pour chaque spécialité, à ajouter en un clic dans Paramètres, « Mes mesures »": "Ready-made measurements for each specialty, added in one click in Settings, “My measurements”",
-  "Séries de rendez-vous : créez-les en une fois, et annulez aussi la suite en une fois": "Series of appointments: create them all at once, and cancel the remaining ones at once too"
+  "Séries de rendez-vous : créez-les en une fois, et annulez aussi la suite en une fois": "Series of appointments: create them all at once, and cancel the remaining ones at once too",
+  "Reprise d'un dossier plus propre": "Cleaner record import",
+  "Un dossier venu d'un autre cabinet FluxMed garde ses labos déjà lus, au lieu de tout remettre « À lire »": "A record from another FluxMed practice keeps its lab results marked as read, instead of showing them all as “To read” again",
+  "À la reprise, une prise de sang ou une lettre ne crée plus de document en double": "When importing, a blood test or a letter no longer creates a duplicate document",
+  "Les résultats de labo s'affichent toujours avec une virgule": "In French and Dutch, lab results always show a decimal comma"
  },
  "motifs": {
   "Arrivée : {0}.": "Arrival: {0}.",

@@ -23,6 +23,7 @@ import TemplateChooser from '../../documents/TemplateChooser';
 import { useI18n } from '../../i18n/i18nContext';
 import LabEvolution from '../../lab/LabEvolution';
 import { shortDate } from '../../lab/LabCurve';
+import { shownValue } from '../../lab/labData';
 import LabResultForm from '../../lab/LabResultForm';
 import { canDraw, MeasureDetails } from '../../measures/MeasuresPanel';
 import { entriesOf } from '../../measures/measureSeries';
@@ -185,7 +186,7 @@ export default function PatientRecord({
           patient={patient} currentUser={currentUser} allergyInfo={allergyInfo} safetyData={safetyData}
           measures={[
             ...measures.rows.map((row) => ({ name: row.name, values: entriesOf(row).map((v) => ({ ...v, text: `${v.text} ${row.unit}`.trim() })), onShow: { type: 'measure', key: row.key } })),
-            ...labs.series.map((s) => ({ name: s.name, values: [...s.values].reverse().map((v, i) => ({ id: `${v.reportId}-${i}`, date: v.date, text: `${v.value} ${v.unit || ''}`.trim() })), onShow: { type: 'evolution', key: s.key } })),
+            ...labs.series.map((s) => ({ name: s.name, values: [...s.values].reverse().map((v, i) => ({ id: `${v.reportId}-${i}`, date: v.date, text: `${shownValue(v)} ${v.unit || ''}`.trim() })), onShow: { type: 'evolution', key: s.key } })),
           ]}
         />
       );

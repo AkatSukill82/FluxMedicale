@@ -5,7 +5,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { cn } from '@/lib/utils';
 import { fileOf, openPatientFile } from '../documents/fileAddress';
 import LabCurve, { shortDate, Sparkline } from './LabCurve';
-import { describeRange, flagLabel, isAbnormal, readNumber, seriesKey } from './labData';
+import { describeRange, flagLabel, isAbnormal, readNumber, seriesKey, shownValue } from './labData';
 import { useLabActions } from './useLabActions';
 
 const openReport = (report) => openPatientFile(fileOf(report.pdf_url), {
@@ -72,13 +72,13 @@ function Alert({ result, serie, before, isOpen, onToggle }) {
         <span className="shrink-0 rounded-full bg-red-100 px-2.5 py-0.5 text-sm font-medium text-red-800">{flagLabel(result.flag)}</span>
       </span>
       <span className="mt-1 flex items-end justify-between gap-3">
-        <span className="tabular min-w-0 break-words text-2xl font-semibold leading-tight text-red-700"><span translate="no" className="whitespace-pre-wrap">{result.value}</span> <span translate="no" className="text-sm font-normal">{result.unit}</span></span>
+        <span className="tabular min-w-0 break-words text-2xl font-semibold leading-tight text-red-700"><span translate="no" className="whitespace-pre-wrap">{shownValue(result)}</span> <span translate="no" className="text-sm font-normal">{result.unit}</span></span>
         {onToggle && <Sparkline points={serie.points} />}
       </span>
       <Position result={result} className="mt-2.5 w-full bg-card" />
       <span className="tabular mt-2 flex flex-wrap justify-between gap-x-3 text-sm text-muted-foreground">
         {range && <span>Norme : {range}</span>}
-        {before && <span><span>Avant</span> <span translate="no" className="font-medium text-foreground">{before.value}</span>, {shortDate(before.date)}</span>}
+        {before && <span><span>Avant</span> <span translate="no" className="font-medium text-foreground">{shownValue(before)}</span>, {shortDate(before.date)}</span>}
       </span>
       {result.comment && <span translate="no" className="mt-1 whitespace-pre-wrap break-words text-sm">{result.comment}</span>}
     </Tag>
@@ -143,11 +143,11 @@ export default function LabReport({ report, series, currentUser, canEdit, onEdit
                     {range && <span className="block text-sm font-normal text-muted-foreground sm:hidden">{range}</span>}
                   </th>
                   <td>
-                    <span className="font-semibold"><span translate="no" className="whitespace-pre-wrap break-words">{result.value}</span> <span translate="no" className="text-sm font-normal">{result.unit}</span></span>
+                    <span className="font-semibold"><span translate="no" className="whitespace-pre-wrap break-words">{shownValue(result)}</span> <span translate="no" className="text-sm font-normal">{result.unit}</span></span>
                     {result.comment && <span translate="no" className="block whitespace-pre-wrap break-words text-sm text-muted-foreground">{result.comment}</span>}
                   </td>
                   <td className="text-muted-foreground max-sm:hidden">{range || 'Non indiquée'}<Position result={result} /></td>
-                  <td className="text-muted-foreground">{before && <><span translate="no">{before.value}</span><span className="block text-sm">{shortDate(before.date)}</span></>}</td>
+                  <td className="text-muted-foreground">{before && <><span translate="no">{shownValue(before)}</span><span className="block text-sm">{shortDate(before.date)}</span></>}</td>
                 </tr>
                 {isOpen && <tr><td colSpan={4} className="pb-4 pt-1"><LabCurve series={serie} /></td></tr>}
               </tbody>

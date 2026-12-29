@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import LabCurve, { shortDate, Sparkline } from './LabCurve';
-import { describeRange, flagLabel, isAbnormal } from './labData';
+import { describeRange, flagLabel, isAbnormal, shownValue } from './labData';
 
 const Flag = ({ flag }) => (
   <span className="whitespace-nowrap rounded-full bg-red-100 px-2.5 py-0.5 text-sm font-medium text-red-800">{flagLabel(flag)}</span>
@@ -25,7 +25,7 @@ function Analysis({ series, reports, isOpen, onToggle }) {
           <ChevronDown aria-hidden="true" className={cn('h-5 w-5 shrink-0 text-muted-foreground transition-transform duration-200', isOpen && 'rotate-180')} />
         </span>
         <span className="mt-1 flex w-full items-end justify-between gap-3">
-          <span className={cn('tabular min-w-0 break-words text-2xl font-semibold leading-tight', isAlert && 'text-red-700')}><span translate="no">{latest.value}</span> <span translate="no" className="text-sm font-normal">{unit}</span></span>
+          <span className={cn('tabular min-w-0 break-words text-2xl font-semibold leading-tight', isAlert && 'text-red-700')}><span translate="no">{shownValue(latest)}</span> <span translate="no" className="text-sm font-normal">{unit}</span></span>
           {!isOpen && <Sparkline points={points} />}
         </span>
         <span className="tabular mt-1.5 flex w-full flex-col text-sm text-muted-foreground"><span>{shortDate(latest.date)}</span>{range && <span>Normes : {range}</span>}</span>
@@ -40,7 +40,7 @@ function Analysis({ series, reports, isOpen, onToggle }) {
               {[...values].reverse().map((v, index) => (
                 <tr key={`${v.reportId}-${index}`} className="border-t">
                   <td className="py-1.5" title={reports.find((report) => report.id === v.reportId)?.laboratory_name}>{shortDate(v.date)}</td>
-                  <td className={cn('py-1.5 font-medium', isAbnormal(v) && 'text-red-700')}>{v.value} {v.unit}{isAbnormal(v) && `, ${flagLabel(v.flag).toLowerCase()}`}</td>
+                  <td className={cn('py-1.5 font-medium', isAbnormal(v) && 'text-red-700')}>{shownValue(v)} {v.unit}{isAbnormal(v) && `, ${flagLabel(v.flag).toLowerCase()}`}</td>
                   <td className="py-1.5 text-muted-foreground">{describeRange(v) || 'Non indiquées'}</td>
                 </tr>
               ))}

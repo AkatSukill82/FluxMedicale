@@ -331,7 +331,7 @@ export async function runImport({
     const consultationIds = new Map([...(contacts.known || []), ...contacts.written].map((r) => [r.import_ref, r.id]));
     await simple('VitalSigns', patient.vitals.map(({ consultation, ...vitals }) => ({ ...vitals, consultation_id: consultationIds.get(`${patient.ref}.${consultation}`) })), 'vitals');
     if (patient.labs.length) {
-      const { fresh, completed, unchanged } = sortLabs(await read('LabResult'), prepare(patient.labs, origin && { ...origin, received_date: new Date().toISOString() }), Boolean(origin));
+      const { fresh, completed, unchanged } = sortLabs(await read('LabResult'), prepare(patient.labs, origin && { ...origin, received_date: new Date().toISOString(), read_at: null }), Boolean(origin));
       // La suite des résultats est à lire, même si le début l'a déjà été
       for (const { report, lab: { patient_id: _, import_ref: __, ...lab } } of completed) await retry(() => entities.LabResult.update(report.id, { ...lab, read_by: null, read_at: null }));
       const written = await writeAll('LabResult', fresh, { patientId, known: [] });

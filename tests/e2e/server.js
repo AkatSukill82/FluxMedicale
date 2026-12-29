@@ -230,11 +230,15 @@ export async function startServer({ dist, data, port = 0, enforceRules = true, l
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   const { env } = process;
   const { fullFiles, withFullRecord } = await import('./fullRecord.js');
-  const data = env.DATA ? (await import(pathToFileURL(env.DATA).href)).default : withFullRecord;
+  const { people: { claire, tom } } = await import('./data.js');
+  const { demoPatients } = await import('../../scripts/patients-essai/demo.mjs');
+  const demo = demoPatients([tom, claire]);
+  const all = Object.fromEntries([...new Set([...Object.keys(withFullRecord), ...Object.keys(demo.tables)])].map((name) => [name, [...(withFullRecord[name] || []), ...(demo.tables[name] || [])]]));
+  const data = env.DATA ? (await import(pathToFileURL(env.DATA).href)).default : all;
   const output = env.LOG && fs.createWriteStream(env.LOG);
   const official = onlyOfficialSite(officialSite(!!env.OUTAGE));
   globalThis.fetch = async (url) => {
-    const file = fullFiles[decodeURIComponent(String(url).split('https://stockage.test/')[1] || '')];
+    const file = { ...fullFiles, ...demo.files }[decodeURIComponent(String(url).split('https://stockage.test/')[1] || '')];
     return file ? new Response(file) : official(url);
   };
   const { url } = await startServer({

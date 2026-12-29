@@ -97,11 +97,25 @@ test('PMF : même contenu, autre en-tête ; un dossier presque vide reste valabl
   assert.ok(read.missing.includes('allergies'), 'jamais « aucune allergie » sans que le médecin l\'ait écrit');
 });
 
+test('un labo déjà lu le reste, et ni lui ni une lettre ne font un document en plus', async () => {
+  const [report] = records.LabResult;
+  const LabResult = [{ ...report, read_at: '2026-12-04T08:30:00.000Z' }, { ...report, id: 'l2', order_number: 'D-43', sample_date: '2026-12-10T07:00:00.000Z', result_date: '2026-12-11T10:00:00.000Z' }];
+  const PatientDocument = [{ ...records.PatientDocument[0], description: 'Échographie normale.' }];
+  for (const format of ['SMF', 'PMF']) {
+    const { patient: read } = await reread(toKmehr(data({ records: { LabResult, PatientDocument }, format })));
+    assert.deepEqual(read.labs.map((lab) => lab.read_at), ['2026-12-04T08:30:00.000Z', undefined]);
+    assert.equal(read.documents.filter((d) => d.document_type === 'resultat_labo').length, 0);
+    const letters = read.documents.filter((d) => /Lettre/.test(d.title));
+    assert.deepEqual([letters.length, letters[0].file.mime], [1, 'application/pdf']);
+    assert.match(letters[0].description, /^Échographie normale\./);
+  }
+});
+
 test('ce qui est marqué confidentiel le reste chez le destinataire', async () => {
   const secret = { MedicalHistory: [{ ...records.MedicalHistory[0], isSecret: true }], PatientDocument: [{ ...records.PatientDocument[0], isSecret: true }, records.PatientDocument[1]] };
   const { patient: read } = await reread(toKmehr(data({ records: secret })));
   assert.match(read.history[0].notes, /Marqué confidentiel/);
-  assert.deepEqual(read.documents.filter((d) => /Lettre|Vidéo/.test(d.title)).map((d) => d.is_confidential), [true, true, false]);
+  assert.deepEqual(read.documents.filter((d) => /Lettre|Vidéo/.test(d.title)).map((d) => d.is_confidential), [true, false]);
   const pmf = toKmehr(data({ records: secret, format: 'PMF' }));
   assert.ok(!pmf.includes('<confidentiality>'), 'le PMF ne connaît pas cette marque');
   assert.match(JSON.stringify((await reread(pmf)).patient.documents), /Document confidentiel/);

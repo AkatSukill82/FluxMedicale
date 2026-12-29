@@ -173,15 +173,18 @@ export function readFolder(folder, source, today) {
   const settle = (node, fate) => { if (fate === 'taken' || !fates.has(node)) fates.set(node, fate); };
   const drop = (node, what, reason) => { settle(node, 'ignored'); addIgnored(patient.ignored, what, reason); };
 
+  // Ce que FluxMed ajoute pour lui-même : un labo déjà lu le reste chez le destinataire
+  const isReadMark = (code) => code.attrs.S === 'LOCAL' && code.attrs.SL === 'FluxMed' && textOf(code) === 'lu';
   const transactions = kids(folder, 'transaction').map((node) => ({
     node,
+    readAt: kids(node, 'cd').filter(isReadMark).map((code) => code.attrs.DN).find((at) => /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(at)),
     type: kindOf(node, 'CD-TRANSACTION'),
     moment: readMoment({ name: 'transaction', attrs: {}, parts: elements(node).filter((c) => c.name === 'date' || c.name === 'time') }),
     author: join(kids(kid(node, 'author'), 'hcparty').map((party) => join([partyName(party) || kids(party, 'id').filter((id) => id.attrs.S === 'ID-HCPARTY').map((id) => `INAMI ${textOf(id)}`)[0], kids(party, 'cd').length && `(${kids(party, 'cd').map(codeText).join(', ')})`], ' '))),
     laboratory: readLaboratory(kids(kid(node, 'author'), 'hcparty')),
     confidential: kids(node, 'confidentiality').length > 0,
     localId: kids(node, 'id').filter((id) => id.attrs.S === 'LOCAL').map(textOf)[0] || '',
-    title: kids(node, 'cd').slice(1).map(readCode).map((code) => code.name || code.code).filter(Boolean).join(', '),
+    title: kids(node, 'cd').slice(1).filter((code) => !isReadMark(code)).map(readCode).map((code) => code.name || code.code).filter(Boolean).join(', '),
   }));
   if (source.format === 'KMEHR' && transactions.some((t) => t.type === 'sumehr')) patient.format = 'SUMEHR';
 
@@ -618,6 +621,7 @@ export function readFolder(folder, source, today) {
         result_date: when,
         // Validé par son auteur dans l'ancien logiciel ; la lecture par le médecin, elle, n'est pas connue
         status: textOf(kid(t.node, 'isvalidated')) === 'true' ? 'validated' : 'complete',
+        ...(t.readAt && { read_at: t.readAt }),
         results,
         has_abnormal: results.some((r) => r.flag && r.flag !== 'normal'),
         has_critical: results.some((r) => r.flag?.startsWith('critical')),
@@ -625,7 +629,7 @@ export function readFolder(folder, source, today) {
       });
     } else if (results.length) texts.push(...results.map((r) => join([r.name, join([r.value, r.unit], ' '), r.reference_range && `référence ${r.reference_range}`, r.comment], ' : ')));
     // Protocole en texte : lisible tel quel dans les documents, sans en tirer de valeurs
-    if (texts.length || !files) addText({ title, type: 'resultat_labo', date: t.moment?.iso, key: transactionKey(t), confidential: t.confidential, text: lines([...texts, originLine(t)]) });
+    if (texts.length || (!files && !results.length)) addText({ title, type: 'resultat_labo', date: t.moment?.iso, key: transactionKey(t), confidential: t.confidential, text: lines([...texts, originLine(t)]) });
   }
 
   const DOCUMENT_TYPES = { note: 'courrier', referral: 'courrier', result: 'compte_rendu', dischargereport: 'compte_rendu', radiologyreport: 'compte_rendu', pharmaceuticalprescription: 'ordonnance', prescription: 'ordonnance', labresult: 'resultat_labo' };
@@ -643,7 +647,10 @@ export function readFolder(folder, source, today) {
       onFile: (node, name) => attach(node, { type, date: t.moment?.iso, confidential: t.confidential, title: shorten(name, 100), key: `${transactionKey(t)}|${name}` }),
     });
     const files = attach(t.node, { type, date: t.moment?.iso, confidential: t.confidential, title, key: transactionKey(t) });
-    if (texts.length || !files) addText({ title, type, date: t.moment?.iso, key: transactionKey(t), confidential: t.confidential, text: lines([...texts, originLine(t)]) });
+    // Un petit mot à côté d'un seul fichier : il le décrit, sans faire un deuxième document
+    const note = oneLine(lines([...texts, originLine(t)]));
+    if (files === 1 && texts.length && note.length <= 300) Object.assign(patient.documents.at(-1), { description: note });
+    else if (texts.length || !files) addText({ title, type, date: t.moment?.iso, key: transactionKey(t), confidential: t.confidential, text: lines([...texts, originLine(t)]) });
   }
 
   function addText({ title, type, date, key, confidential, text }) {

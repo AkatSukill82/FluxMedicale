@@ -6,7 +6,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { COLON } from '@/i18n/language';
 import { cn } from '@/lib/utils';
 import { formatCents } from '@/lib/money';
-import { flagLabel } from '../lab/labData';
+import { flagLabel, shownValue } from '../lab/labData';
 import { kindOf } from '../patients/record/entries';
 import { LookIcon } from '../patients/record/look';
 import { formatDate } from '../prescriptions/drugSafety';
@@ -98,7 +98,7 @@ export default function VisitPanel({ patient, onOpen, onStart, isWriting }) {
                       {item.abnormal.length > 0 && (
                         <span className="block text-sm">
                           {item.abnormal.slice(0, 4).map((result, i) => (
-                            <span key={`${result.name}-${i}`} className="mr-3 inline-block"><span translate="no">{result.name}</span> <b translate="no" className="tabular text-red-700">{[result.value, result.unit].filter(Boolean).join(' ')}</b> <span className="lowercase text-red-700">{flagLabel(result.flag)}</span></span>
+                            <span key={`${result.name}-${i}`} className="mr-3 inline-block"><span translate="no">{result.name}</span> <b translate="no" className="tabular text-red-700">{[shownValue(result), result.unit].filter(Boolean).join(' ')}</b> <span className="lowercase text-red-700">{flagLabel(result.flag)}</span></span>
                           ))}
                           {item.abnormal.length > 4 && <span className="text-muted-foreground">et {item.abnormal.length - 4} de plus</span>}
                         </span>

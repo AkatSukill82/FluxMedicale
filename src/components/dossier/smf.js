@@ -286,7 +286,7 @@ export function toKmehr({ patient, records: all, medications = [], notes = [], f
       id: r.id, isSecret: r.isSecret, type: 'contactreport', at: r.date_consultation, by: r.medecin_email, inside: contact(r, vitals.filter((v) => v.consultation_id === r.id)),
     })),
     ...(records.LabResult || []).filter((r) => r.status !== 'archived').map((r) => ({
-      id: r.id, isSecret: r.isSecret, type: 'labresult', at: r.result_date || r.sample_date || r.received_date, author: laboratory(r), isValidated: r.status === 'validated',
+      id: r.id, isSecret: r.isSecret, type: 'labresult', at: r.result_date || r.sample_date || r.received_date, author: laboratory(r), isValidated: r.status === 'validated', readAt: r.read_at,
       isComplete: !['pending', 'partial'].includes(r.status), inside: [...labItems(r), text(r.notes), attachment(files.get(r.id))],
     })),
     ...[...(records.Prescription || []), ...(records.EPrescription || []).filter((r) => r.statut !== 'brouillon')].map((r) => ({
@@ -307,7 +307,7 @@ export function toKmehr({ patient, records: all, medications = [], notes = [], f
   const body = [first, ...rest].map((t, i) => {
     const at = moment(t.at) || moment(now);
     return box(
-      'transaction', secret(t.isSecret && format !== 'PMF'), kmehrId(i + 1), localId(t.id), cd('CD-TRANSACTION', t.type), t.title && cd('LOCAL', 'document', { SL: 'FluxMed', DN: t.title.slice(0, 200) }),
+      'transaction', secret(t.isSecret && format !== 'PMF'), kmehrId(i + 1), localId(t.id), cd('CD-TRANSACTION', t.type), t.title && cd('LOCAL', 'document', { SL: 'FluxMed', DN: t.title.slice(0, 200) }), t.readAt && cd('LOCAL', 'lu', { SL: 'FluxMed', DN: t.readAt }),
       leaf('date', at.day), leaf('time', at.time || '12:00:00'), box('author', t.author || authorOf(t.by)),
       leaf('iscomplete', String(t.isComplete !== false)), leaf('isvalidated', String(t.isValidated !== false)), t.inside,
     );
