@@ -1,5 +1,17 @@
 [
   {
+    "number": "0.35",
+    "date": "2026-12-29",
+    "title": "Des outils pour les spécialistes",
+    "items": [
+      { "id": "0.35-1", "kind": "nouveau", "text": "Dans la consultation, « Dessin » : annotez un schéma du corps, de l'œil ou des articulations, au doigt ou au stylet" },
+      { "id": "0.35-2", "kind": "nouveau", "text": "Suivi de grossesse : le terme se calcule depuis les dernières règles, et les semaines s'affichent en haut du dossier" },
+      { "id": "0.35-3", "kind": "nouveau", "text": "Mesures prêtes pour chaque spécialité, à ajouter en un clic dans Paramètres, « Mes mesures »" },
+      { "id": "0.35-4", "kind": "nouveau", "text": "Salles et appareils partagés : l'agenda prévient si l'un d'eux est déjà pris" },
+      { "id": "0.35-5", "kind": "nouveau", "text": "Séries de rendez-vous : créez-les en une fois, et annulez aussi la suite en une fois" }
+    ]
+  },
+  {
     "number": "0.34",
     "date": "2026-12-29",
     "title": "Contrôle de sécurité",

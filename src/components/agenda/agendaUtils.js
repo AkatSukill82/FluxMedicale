@@ -142,18 +142,26 @@ export const seChevauchent = (a, b) => !!a && !!b && a.debut < b.fin && b.debut 
 /** Deux éléments concernent le même agenda ; sans praticien précisé, on alerte par prudence. */
 const memePraticien = (a, b) => !a || !b || a === b;
 
-/** Rendez-vous et indisponibilités qui empiètent sur le rendez-vous proposé. */
+/** Salle ou appareil que les deux rendez-vous demandent. */
+const lieuCommun = (a, b) => ['salle', 'appareil'].map((champ) => a[champ] && a[champ] === b[champ] && a[champ]).find(Boolean);
+
+/**
+ * Rendez-vous et indisponibilités qui empiètent sur le rendez-vous proposé. `lieux` : ceux d'un collègue qui
+ * occupent la même salle ou le même appareil.
+ */
 export function trouverConflits(rdv, rendezVous = [], slots = []) {
   const intervalle = intervalleRdv(rdv);
-  if (!intervalle || STATUTS_LIBERES.includes(rdv.statut)) return { rendezVous: [], blocages: [] };
+  if (!intervalle || STATUTS_LIBERES.includes(rdv.statut)) return { rendezVous: [], lieux: [], blocages: [] };
+  const enMemeTemps = rendezVous.filter(autre =>
+    autre.id !== rdv.id &&
+    autre.date === rdv.date &&
+    !STATUTS_LIBERES.includes(autre.statut) &&
+    seChevauchent(intervalle, intervalleRdv(autre))
+  );
+  const duPraticien = (autre) => memePraticien(autre.medecin_assigne, rdv.medecin_assigne);
   return {
-    rendezVous: rendezVous.filter(autre =>
-      autre.id !== rdv.id &&
-      autre.date === rdv.date &&
-      !STATUTS_LIBERES.includes(autre.statut) &&
-      memePraticien(autre.medecin_assigne, rdv.medecin_assigne) &&
-      seChevauchent(intervalle, intervalleRdv(autre))
-    ),
+    rendezVous: enMemeTemps.filter(duPraticien),
+    lieux: enMemeTemps.filter((autre) => !duPraticien(autre)).map((autre) => ({ rdv: autre, lieu: lieuCommun(rdv, autre) })).filter(({ lieu }) => lieu),
     blocages: slots.filter(slot =>
       slot.type === 'Bloque' &&
       memePraticien(slot.medecin_email, rdv.medecin_assigne) &&
@@ -162,11 +170,18 @@ export function trouverConflits(rdv, rendezVous = [], slots = []) {
   };
 }
 
+/** Nom d'une salle ou d'un appareil ; vide s'il a été supprimé. */
+export const nomDuLieu = (id, lieux = []) => lieux.find((lieu) => lieu.id === id)?.nom || '';
+/** « Salle 2, Échographe » : ce que réserve ce rendez-vous. */
+export const nomsDesLieux = (rdv, lieux) => [rdv.salle, rdv.appareil].map((id) => nomDuLieu(id, lieux)).filter(Boolean).join(', ');
+
 /** Phrase décrivant les conflits, ou chaîne vide s'il n'y en a pas. */
-export function decrireConflits(conflits, patients = []) {
-  const phrases = conflits.rendezVous.map(rdv =>
-    `${rdv.heure_debut} - ${getRdvPatientName(rdv, patients)}`
-  );
+export function decrireConflits(conflits, patients = [], lieux = []) {
+  const heureEtNom = (rdv) => `${rdv.heure_debut} - ${getRdvPatientName(rdv, patients)}`;
+  const phrases = [
+    ...conflits.rendezVous.map(heureEtNom),
+    ...conflits.lieux.map(({ rdv, lieu }) => `${heureEtNom(rdv)} (${nomDuLieu(lieu, lieux)})`),
+  ];
   if (conflits.blocages.length > 0) phrases.push('plage indisponible');
   return phrases.join(', ');
 }

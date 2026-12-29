@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import {
   DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useMedia } from '@/hooks/useMedia';
 import { PANES } from '@/lib/screens';
 import { cn } from '@/lib/utils';
@@ -29,6 +29,9 @@ import UnavailabilityManager from '../components/agenda/UnavailabilityManager';
 import { useAgendaLinks } from '../components/agenda/useAgendaLinks';
 import WaitingRoom from '../components/agenda/WaitingRoom';
 import { usePractice } from '../components/cabinet/usePractice';
+import RoomsPanel from '../components/agenda/RoomsPanel';
+import { rendezVousDeSerie, suivantsDeSerie } from '../components/agenda/series';
+import { usePracticeRooms } from '../components/agenda/usePracticeRooms';
 import QuestionnaireDialog from '../components/questionnaire/QuestionnaireDialog';
 import { useQuestionnaireStatus } from '../components/questionnaire/useQuestionnaires';
 import {
@@ -67,12 +70,15 @@ const PANNEAUX = {
   absences: { label: 'Mes absences', largeur: 'max-w-xl' },
   creneaux: { label: 'Heures de consultation', largeur: 'max-w-2xl' },
   libres: { label: 'Plages encore libres', largeur: 'max-w-3xl' },
+  salles: { label: 'Salles et appareils', largeur: 'max-w-md' },
   rappels: { label: 'Rappels aux patients', largeur: 'max-w-4xl' },
   enligne: { label: 'Rendez-vous en ligne', largeur: 'max-w-xl' },
   agendas: { label: 'Relier un agenda externe', largeur: 'max-w-xl' },
 };
 
 const AUCUNE = {};
+const AUCUN = [];
+const LIEU = 'lieu:';
 /** Rendez-vous d'un patient connu, d'aujourd'hui aux trente prochains jours. */
 const rendezVousAVenir = (all = []) => {
   const [debut, fin] = [new Date(), addDays(new Date(), 30)].map((date) => format(date, 'yyyy-MM-dd'));
@@ -98,7 +104,10 @@ export default function Agenda() {
   const [enDeplacement, setEnDeplacement] = useState(null);
   const [questionnairePour, setQuestionnairePour] = useState(null); // { id, name } du patient
   const [panneau, setPanneau] = useState(null); // clé de PANNEAUX, ou 'video'
-  const [filterPraticien, setFilterPraticien] = useState('all');
+  // Une personne (son e-mail), ou une salle : « lieu: » et son identifiant.
+  const [filtre, setFiltre] = useState('all');
+  const lieuFiltre = filtre.startsWith(LIEU) ? filtre.slice(LIEU.length) : '';
+  const filterPraticien = lieuFiltre ? 'all' : filtre;
   const [montrerAnnules, setMontrerAnnules] = useState(false);
   const [montrerWeekend, setMontrerWeekend] = useState(false);
 
@@ -136,6 +145,7 @@ export default function Agenda() {
   const canPrepare = isSecretariat(currentUser) && isMember(currentUser);
   const estPraticien = hasAgenda(currentUser);
   const liens = useAgendaLinks({ enabled: isOnline });
+  const { rooms } = usePracticeRooms({ enabled: isOnline });
   const origines = useMemo(() => Object.fromEntries(liens.map(({ id, nom }) => [id, nom])), [liens]);
 
   const { data: agendaData, isLoading, isError, refetch } = useQuery({
@@ -179,10 +189,27 @@ export default function Agenda() {
     onError: (error) => handleError(error, "Le rendez-vous n'a pas été créé"),
   });
 
+  const serieMutation = useMutation({
+    mutationFn: async ({ data, serie }) => {
+      // La réponse d'un premier essai a pu se perdre : ce qui est déjà là n'est pas créé deux fois.
+      const deja = await base44.entities.RendezVous.filter({ serie_id: serie.id }, 'date', 100);
+      const manquants = rendezVousDeSerie(data, serie.dates, serie.id).filter(({ date }) => !deja.some((rdv) => rdv.date === date));
+      if (manquants.length) await base44.entities.RendezVous.bulkCreate(manquants);
+      return base44.entities.RendezVous.filter({ serie_id: serie.id }, 'date', 100);
+    },
+    onSuccess: async (crees) => {
+      rafraichir();
+      handleSuccess(`${crees.length} rendez-vous créés`);
+      for (const { id } of crees) if (await tellGoogle(id)) rafraichir();
+    },
+    onError: (error) => handleError(error, "Les rendez-vous n'ont pas été créés"),
+  });
+
   // Le formulaire reste ouvert en cas d'échec, pour ne pas perdre la saisie.
-  const enregistrer = async (data) => {
+  const enregistrer = async (data, serie) => {
     try {
-      if (formulaire.rdv) await updateMutation.mutateAsync({ id: formulaire.rdv.id, data });
+      if (serie) await serieMutation.mutateAsync({ data, serie });
+      else if (formulaire.rdv) await updateMutation.mutateAsync({ id: formulaire.rdv.id, data });
       else await createMutation.mutateAsync(data);
       setFormulaire(null);
     } catch {
@@ -192,7 +219,7 @@ export default function Agenda() {
 
   /** Demande confirmation si le rendez-vous en chevauche un autre ; vrai si on peut continuer. */
   const accepterConflits = async (rdv, verbe) => {
-    const conflits = decrireConflits(trouverConflits(rdv, agendaData.rendezVous, agendaData.slots), agendaData.patients);
+    const conflits = decrireConflits(trouverConflits(rdv, agendaData.rendezVous, agendaData.slots), agendaData.patients, rooms);
     return !conflits || ask({
       title: `${verbe} ce rendez-vous quand même ?`,
       text: `Il chevauche : ${conflits}.`,
@@ -237,6 +264,35 @@ export default function Agenda() {
       if (preparee) callSecretariat('cancel_consultation', { consultation_id: preparee }).then(() => queryClient.invalidateQueries({ queryKey: ['preparedVisits'] })).catch(() => toast.warning('La consultation préparée est restée', { description: 'Retirez-la dans le dossier du patient, onglet Consultation.' }));
     }
   };
+  /** Celui-ci et ceux de la même série qui restent à venir. Les séances déjà faites ne bougent pas. */
+  const annulerSuivants = async (rdv) => {
+    try {
+      const suivants = suivantsDeSerie(rdv, await base44.entities.RendezVous.filter({ serie_id: rdv.serie_id }, 'date', 100));
+      if (!suivants.length || !await ask({
+        title: `Annuler ces ${suivants.length} rendez-vous ?`,
+        text: "Celui-ci et tous ceux qui le suivent dans la série. Le patient n'est pas prévenu.",
+        confirm: 'Annuler les rendez-vous',
+        cancel: 'Les garder',
+      })) return;
+      const noter = async (statutDe) => {
+        try {
+          for (const suivant of suivants) await base44.entities.RendezVous.update(suivant.id, { statut: statutDe(suivant) });
+        } finally {
+          rafraichir();
+        }
+        for (const { id } of suivants) if (await tellGoogle(id)) rafraichir();
+      };
+      await noter(() => 'Annulé');
+      const prepares = suivants.map(({ id }) => preparees?.[id]?.id).filter(Boolean);
+      if (prepares.length) {
+        await Promise.allSettled(prepares.map((id) => callSecretariat('cancel_consultation', { consultation_id: id })));
+        queryClient.invalidateQueries({ queryKey: ['preparedVisits'] });
+        handleSuccess(`${suivants.length} rendez-vous annulés`);
+      } else doneWithUndo(`${suivants.length} rendez-vous annulés`, () => noter(({ statut }) => statut || 'Planifié'), 'Les remettre');
+    } catch (error) {
+      handleError(error, "Tous les rendez-vous n'ont pas été annulés");
+    }
+  };
   const retablir = async (rdv) => {
     if (await accepterConflits({ ...rdv, statut: 'Planifié' }, 'Rétablir')) {
       updateMutation.mutate({ id: rdv.id, data: { statut: 'Planifié' } });
@@ -275,17 +331,22 @@ export default function Agenda() {
   agendaData?.rendezVous.forEach((rdv) => ajouterPraticien(rdv.medecin_assigne));
 
   const rendezVous = useMemo(() => (agendaData?.rendezVous || []).filter((rdv) =>
-    (filterPraticien === 'all' || rdv.medecin_assigne === filterPraticien) && (montrerAnnules || !HORS_AGENDA.includes(rdv.statut)),
-  ), [agendaData, filterPraticien, montrerAnnules]);
+    (filterPraticien === 'all' || rdv.medecin_assigne === filterPraticien) && (!lieuFiltre || [rdv.salle, rdv.appareil].includes(lieuFiltre))
+      && (montrerAnnules || !HORS_AGENDA.includes(rdv.statut)),
+  ), [agendaData, filterPraticien, lieuFiltre, montrerAnnules]);
   const slots = useMemo(
-    () => (agendaData?.slots || []).filter((slot) => filterPraticien === 'all' || slot.medecin_email === filterPraticien),
-    [agendaData, filterPraticien],
+    // Dans l'agenda d'une salle, les heures de consultation de chacun n'apprennent rien.
+    () => (lieuFiltre ? [] : agendaData?.slots || []).filter((slot) => filterPraticien === 'all' || slot.medecin_email === filterPraticien),
+    [agendaData, filterPraticien, lieuFiltre],
   );
 
   const aujourdhui = format(new Date(), 'yyyy-MM-dd');
   const { data: questionnaires = {} } = useQuestionnaireStatus(
     rendezVous.filter((rdv) => rdv.date === aujourdhui && rdv.patient_id).map((rdv) => rdv.patient_id), { enabled: isOnline },
   );
+
+  // Prendre rendez-vous depuis l'agenda d'une salle la réserve d'office.
+  const lieuChoisi = lieuFiltre ? { [rooms.find(({ id }) => id === lieuFiltre)?.genre || 'salle']: lieuFiltre } : undefined;
 
   const cleJour = format(currentDate, 'yyyy-MM-dd');
   const semaine = useMemo(() => {
@@ -320,7 +381,7 @@ export default function Agenda() {
         </div>
 
         {/* Petite tablette : ces choix passent ensemble sur la ligne suivante. */}
-        {(!isPhone || praticiens.length > 1) && <div className="flex items-center gap-2 max-lg:order-last pane:max-lg:basis-full">
+        {(!isPhone || praticiens.length > 1 || rooms.length > 0) && <div className="flex items-center gap-2 max-lg:order-last pane:max-lg:basis-full">
         {!isPhone && (
           <div role="group" aria-label="Affichage" className="flex rounded-full bg-secondary p-1">
             {[['jour', 'Jour'], ['semaine', 'Semaine']].map(([id, label]) => (
@@ -331,17 +392,23 @@ export default function Agenda() {
             ))}
           </div>
         )}
-        {praticiens.length > 1 && (
-          <Select value={filterPraticien} onValueChange={setFilterPraticien}>
+        {(praticiens.length > 1 || rooms.length > 0) && (
+          <Select value={filtre} onValueChange={setFiltre}>
             <SelectTrigger className="w-auto max-w-[14rem] rounded-full" aria-label="Agenda de"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Tout le cabinet</SelectItem>
-              {praticiens.map(({ email, full_name }) => <SelectItem key={email} value={email}>{full_name || email}</SelectItem>)}
+              {praticiens.length > 1 && praticiens.map(({ email, full_name }) => <SelectItem key={email} value={email}>{full_name || email}</SelectItem>)}
+              {rooms.length > 0 && (
+                <SelectGroup>
+                  <SelectLabel>Salles et appareils</SelectLabel>
+                  {rooms.map(({ id, nom }) => <SelectItem key={id} value={`${LIEU}${id}`}><span translate="no">{nom}</span></SelectItem>)}
+                </SelectGroup>
+              )}
             </SelectContent>
           </Select>
         )}
         </div>}
-        <Button onClick={() => setFormulaire({ creneau: { date: vue === 'jour' ? cleJour : null, time: null } })} aria-label="Nouveau rendez-vous">
+        <Button onClick={() => setFormulaire({ creneau: { date: vue === 'jour' ? cleJour : null, time: null, lieu: lieuChoisi } })} aria-label="Nouveau rendez-vous">
           <Plus /> <span className="xl:hidden">RDV</span><span className="max-xl:hidden">Rendez-vous</span>
         </Button>
         <DropdownMenu>
@@ -402,9 +469,9 @@ export default function Agenda() {
           <AgendaGrid
             jours={jours} rendezVous={rendezVous} patients={agendaData.patients} slots={slots}
             enDeplacement={enDeplacement} canConsult={canConsult} canBill={canBill} canCare={isNurse(currentUser)} preparees={canPrepare ? preparees || AUCUNE : undefined} praticiens={praticiens} questionnaires={questionnaires}
-            onPick={(date, time) => setFormulaire({ creneau: { date, time } })} onMove={deplacer}
+            onPick={(date, time) => setFormulaire({ creneau: { date, time, lieu: lieuChoisi } })} onMove={deplacer}
             onSelectDay={(jour) => { setCurrentDate(jour); choisirVue('jour'); }}
-            onEdit={(rdv) => setFormulaire({ rdv })} onCancel={annuler} onRestore={retablir} onArrival={noterArrivee} onStartMove={setEnDeplacement}
+            lieux={rooms} onEdit={(rdv) => setFormulaire({ rdv })} onCancel={annuler} onCancelNext={annulerSuivants} onRestore={retablir} onArrival={noterArrivee} onStartMove={setEnDeplacement}
             origines={origines} onLinkPatient={(rdv, patient) => updateMutation.mutate({ id: rdv.id, data: { patient_id: patient.id } })}
             onQuestionnaire={(rdv) => setQuestionnairePour({ id: rdv.patient_id, name: getRdvPatientName(rdv, agendaData.patients) })}
           />
@@ -418,7 +485,7 @@ export default function Agenda() {
             <AppointmentForm
               appointment={formulaire.rdv} selectedSlot={formulaire.creneau} patients={agendaData?.patients || []}
               praticiens={praticiens} praticienParDefaut={filterPraticien !== 'all' ? filterPraticien : estPraticien ? currentUser.email : ''}
-              rendezVous={agendaData?.rendezVous || []} slots={agendaData?.slots || []}
+              rendezVous={agendaData?.rendezVous || AUCUN} slots={agendaData?.slots || AUCUN} lieux={rooms}
               onSave={enregistrer} onCancel={() => setFormulaire(null)}
             />
           </DialogContent>
@@ -436,6 +503,7 @@ export default function Agenda() {
                 onSave={enregistrerCreneaux} onClose={() => setPanneau(null)}
               />
             )}
+            {panneau === 'salles' && <RoomsPanel />}
             {panneau === 'libres' && <DoctorAvailabilityView currentDate={currentDate} />}
             {panneau === 'rappels' && <PatientRemindersSystem />}
             {panneau === 'enligne' && <OnlineBookingDialog doctorEmail={filterPraticien !== 'all' ? filterPraticien : ''} />}

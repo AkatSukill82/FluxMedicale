@@ -8,6 +8,7 @@ import { usePractice } from '../../cabinet/usePractice';
 import { useI18n } from '../../i18n/i18nContext';
 import { formatDate } from '../../prescriptions/drugSafety';
 import { getDoctorLabel } from '../../prescriptions/prescriptionService';
+import PregnancySection from '../../pregnancy/PregnancySection';
 import AllergyPill from '../AllergyPill';
 import { askRecord, excerptOf } from './askRecord';
 import { kindOf } from './entries';
@@ -69,6 +70,7 @@ function sentenceOf(answer) {
 function Answer({ answer, patient, currentUser, allergyInfo, safetyData, onOpen, onOpenMeasure }) {
   if (answer.type === 'faits') {
     if (answer.fact === 'allergies') return <AllergyPill info={allergyInfo} />;
+    if (answer.fact === 'grossesse') return <div className="rounded-xl border"><PregnancySection patient={patient} isAsked /></div>;
     const Fact = { traitement: TreatmentSection, vaccins: VaccinesSection }[answer.fact] || HistorySection;
     return <div className="rounded-xl border"><Fact patient={patient} patientId={patient.id} safetyData={safetyData} /></div>;
   }

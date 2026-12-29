@@ -80,7 +80,7 @@ export default function RecordDetail({ entry, patient, series, currentUser, canE
           <Button variant="ghost" size="icon" className="bg-card" aria-label="Plus ancien" disabled={!steps.onOlder} onClick={steps.onOlder}><ChevronDown /></Button>
         </span>
       </DetailHeader>
-      {kind === 'consultation' && <ConsultationDetail consultation={record} patientId={patient.id} currentUser={currentUser} onResume={resume} measures={measures} onOpenMeasure={onOpenMeasure} />}
+      {kind === 'consultation' && <ConsultationDetail consultation={record} patient={patient} patientId={patient.id} currentUser={currentUser} onResume={resume} measures={measures} onOpenMeasure={onOpenMeasure} />}
       {kind === 'labo' && <Sheet><LabReport report={record} series={series} currentUser={currentUser} canEdit={canEdit} onEdit={onEditLab} /></Sheet>}
       {kind === 'soin' && <Sheet><CareBody care={record} /></Sheet>}
       {kind === 'ordonnance' && <PrescriptionView prescription={record} patient={patient} />}

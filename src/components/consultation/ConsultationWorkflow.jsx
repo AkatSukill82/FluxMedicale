@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { ask } from '@/components/ask';
 import {
-  BookOpen, CalendarPlus, Camera, Check, ClipboardList, Ellipsis, FileText, LogOut, Loader2, Pencil, Pill, Receipt,
+  BookOpen, CalendarPlus, Camera, Check, ClipboardList, Ellipsis, FileText, LogOut, Loader2, Pencil, PenLine, Pill, Receipt,
   Send, Shield, Sparkles, Syringe, TestTubes, X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -17,6 +17,8 @@ import ActionTile from '../ActionTile';
 import { generateStructuredComm } from '../facturation/PayconiqQR';
 import VitalSignsInput from './VitalSignsInput';
 import VoicePanel from './VoicePanel';
+import DrawingsSection from '../drawings/DrawingsSection';
+import { drawingsToKeep, withoutLegends } from '../drawings/drawing';
 import ImageAttachments from './ImageAttachments';
 import ConsultationTemplates from './ConsultationTemplates';
 import ConsultationReportGenerator from './ConsultationReportGenerator';
@@ -74,6 +76,7 @@ const ADDITIONS = [
   { id: 'referral', label: 'Renvoi', icon: Send },
   { id: 'followup', label: 'Suivi', icon: CalendarPlus },
   { id: 'photos', label: 'Photo', icon: Camera },
+  { id: 'drawings', label: 'Dessin', icon: PenLine },
   { id: 'vaccine', label: 'Vaccin', icon: Syringe, action: true },
 ];
 
@@ -118,7 +121,7 @@ const CONFLICTS = {
 
 /** Constantes toujours visibles dans la note ; les autres s'ajoutent d'un geste. */
 const MAIN_VITALS = ['systolic', 'diastolic', 'heart_rate', 'weight'];
-const hasOtherVitals = (vitals) => Object.entries(vitals).some(([key, value]) => key !== 'own_values' && !MAIN_VITALS.includes(key)
+const hasOtherVitals = (vitals) => Object.entries(vitals).some(([key, value]) => !['own', 'own_values'].includes(key) && !MAIN_VITALS.includes(key)
   && (value && typeof value === 'object' ? Object.values(value).some(Boolean) : value !== '' && value !== undefined && value !== null));
 
 /** Jour de la visite (AAAA-MM-JJ) : aujourd'hui tant que rien n'est enregistré. */
@@ -162,7 +165,8 @@ function ConsultationPane({ patient, onClose, resume, onBusyChange, controls }) 
     anamnese: resume?.anamnese || '', // Histoire de la maladie actuelle
     antecedents_pertinents: '', // Antécédents pertinents pour cette consultation
     // O — Objectif : ce que le médecin observe/mesure
-    examen_clinique: resume?.examen_clinique || '',
+    // La légende des dessins y est écrite à l'enregistrement : elle revient avec eux.
+    examen_clinique: withoutLegends(resume?.examen_clinique, resume?.dessins),
     // A — Assessment : évaluation diagnostique
     diagnostic: resume?.diagnostic || '', // Diagnostic principal (CIM-10 ou texte libre)
     diagnostic_differentiel: '', // Diagnostics alternatifs envisagés
@@ -179,6 +183,7 @@ function ConsultationPane({ patient, onClose, resume, onBusyChange, controls }) 
   const [attachedImages, setAttachedImages] = useState(
     () => (resume?.fichiers_joints || []).map((url, i) => ({ id: url, url, name: `Photo ${i + 1}` })),
   );
+  const [drawings, setDrawings] = useState(() => resume?.dessins || []);
   const [showTemplates, setShowTemplates] = useState(false);
   const [isVoiceBusy, setIsVoiceBusy] = useState(false); // voix, ou texte entendu pas encore ajouté
   const [showReportGenerator, setShowReportGenerator] = useState(false);
@@ -243,6 +248,7 @@ function ConsultationPane({ patient, onClose, resume, onBusyChange, controls }) 
     }
     if (kept.selectedCodes) setSelectedCodes(kept.selectedCodes);
     if (kept.attachedImages) setAttachedImages(kept.attachedImages);
+    if (kept.drawings) setDrawings(kept.drawings);
     if (typeof kept.isConventionne === 'boolean') setIsConventionne(kept.isConventionne);
     if (kept.paymentMethod) setPaymentMethod(kept.paymentMethod);
     if (kept.invoiceType) setInvoiceType(kept.invoiceType);
@@ -322,7 +328,7 @@ function ConsultationPane({ patient, onClose, resume, onBusyChange, controls }) 
 
   const [proposedBilling, setProposedBilling] = useState(null);
   const written = JSON.stringify([
-    consultationData, vitalSigns, diagnosisCodes, selectedMedications, carePlanData, selectedCodes, attachedImages,
+    consultationData, vitalSigns, diagnosisCodes, selectedMedications, carePlanData, selectedCodes, attachedImages, drawingsToKeep(drawings),
   ]);
   const [opened, setOpened] = useState(written);
   // Un brouillon rouvert sert de point de départ : sans changement, il n'est pas réécrit.
@@ -344,7 +350,7 @@ function ConsultationPane({ patient, onClose, resume, onBusyChange, controls }) 
   const typed = { ...consultationData, motif: consultationData.motif === proposedReason ? '' : consultationData.motif };
   const hasContent = written !== opened && ([...Object.values(typed), ...Object.values(carePlanData), ...Object.values(vitalSigns), ...Object.values(vitalSigns.own || {})]
     .some((value) => (typeof value === 'string' ? value.trim() !== '' : typeof value === 'number' && value > 0))
-    || [diagnosisCodes, selectedMedications, isBillingProposed ? [] : selectedCodes, attachedImages].some((list) => list.length > 0));
+    || [diagnosisCodes, selectedMedications, isBillingProposed ? [] : selectedCodes, attachedImages, drawingsToKeep(drawings)].some((list) => list.length > 0));
 
   const snapshot = () => ({
     consultationData,
@@ -354,6 +360,7 @@ function ConsultationPane({ patient, onClose, resume, onBusyChange, controls }) 
     carePlanData,
     selectedCodes,
     attachedImages,
+    drawings,
     isConventionne,
     paymentMethod,
     invoiceType,
@@ -381,6 +388,7 @@ function ConsultationPane({ patient, onClose, resume, onBusyChange, controls }) 
         data: consultationData,
         diagnosisCodes,
         images: attachedImages,
+        drawings,
         medications: selectedMedications,
         carePlan: { ...carePlanData, cert_start_date: carePlanData.cert_start_date || visitDayOf(done) },
         vitals: vitalSigns,
@@ -439,7 +447,7 @@ function ConsultationPane({ patient, onClose, resume, onBusyChange, controls }) 
     const wait = Math.min(SERVER_DRAFT_DELAY_MS, unsavedSince.current + SERVER_DRAFT_MAX_MS - Date.now());
     const timer = setTimeout(keepInRecord, Math.max(0, wait));
     return () => clearTimeout(timer);
-  }, [consultationData, vitalSigns, diagnosisCodes, selectedMedications, carePlanData, selectedCodes, attachedImages,
+  }, [consultationData, vitalSigns, diagnosisCodes, selectedMedications, carePlanData, selectedCodes, attachedImages, drawings,
     isConventionne, paymentMethod, invoiceType, openSections, finished, isSaving, hasDraft, conflict, hasContent, saveDraft]);
 
   /** Met tout de suite la saisie à l'abri. Renvoie null s'il n'y a rien de nouveau à garder. */
@@ -831,6 +839,7 @@ function ConsultationPane({ patient, onClose, resume, onBusyChange, controls }) 
   const isFilled = {
     medications: selectedMedications.length > 0,
     photos: attachedImages.length > 0,
+    drawings: drawings.length > 0,
     chapter4: selectedMedications.some((m) => m.chapter_iv_request_id),
     ...Object.fromEntries(Object.entries(PLAN_FIELDS).map(([id, fields]) => [id, fields.some((field) => carePlanData[field])])),
   };
@@ -838,6 +847,7 @@ function ConsultationPane({ patient, onClose, resume, onBusyChange, controls }) 
     if (isFilled[id] && !await ask({ title: 'Retirer cette partie et ce qui y est écrit ?', confirm: 'Retirer', danger: true })) return;
     if (id === 'medications') setSelectedMedications([]);
     else if (id === 'photos') setAttachedImages([]);
+    else if (id === 'drawings') setDrawings([]);
     else setCarePlanData((prev) => ({ ...prev, ...Object.fromEntries(PLAN_FIELDS[id].map((field) => [field, ''])) }));
     setOpenSections((prev) => prev.filter((open) => open !== id));
   };
@@ -863,6 +873,7 @@ function ConsultationPane({ patient, onClose, resume, onBusyChange, controls }) 
         <ImageAttachments images={attachedImages} onChange={setAttachedImages} isUploading={isAddingPhoto} onUploadingChange={setIsAddingPhoto} patient={patient} />
       );
     }
+    if (id === 'drawings') return <DrawingsSection drawings={drawings} onChange={setDrawings} specialty={currentUser?.specialite} />;
     return <CarePlanSection id={id} {...planProps} />;
   };
   const setField = (field) => (event) => setConsultationData((prev) => ({ ...prev, [field]: event.target.value }));
@@ -1117,6 +1128,7 @@ function ConsultationPane({ patient, onClose, resume, onBusyChange, controls }) 
           vitalSigns={vitalSigns}
           diagnosisCodes={diagnosisCodes}
           prescriptions={selectedMedications}
+          drawings={drawingsToKeep(drawings)}
         />
       )}
 

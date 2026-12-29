@@ -4,6 +4,9 @@
  * Les titres et les colonnes sont ceux que `parse/pdfRecord.js` reconnaît : un médecin qui reçoit ce PDF
  * dans FluxMed en retrouve l'historique, en français comme en néerlandais (un essai le vérifie).
  */
+import { drawOnPaper, sizeIn } from '../drawings/drawingExport.js';
+import { marksOf } from '../drawings/drawing.js';
+import { modelOf } from '../drawings/models.js';
 import { INK, LINE, plain as westernText, SOFT as GREY, TONES } from '../../lib/paper.js';
 
 const MARGIN = 15;
@@ -138,6 +141,22 @@ export function dossierPdf({ patient, name, niss, records, medications, notes, a
   }
   const others = [['Volontés de soins', patient.care_wishes], ['Notes importantes', patient.notes_importantes], ['Antécédents notés sur la fiche', patient.antecedents_medicaux]].filter(([, value]) => value);
   if (others.length) { title('Remarques'); fields(others); }
+
+  // En dernier, sous un titre que l'import passe : les légendes sont déjà dans l'examen de chaque consultation.
+  const drawn = visits.flatMap((r) => (r.dessins || []).map((drawing) => ({ drawing, date: r.date_consultation })));
+  drawn.forEach(({ drawing, date }, i) => {
+    const { width: wide, height: tall } = sizeIn(drawing, 90, 95);
+    doc.setFont('helvetica', 'normal').setFontSize(10);
+    const words = marksOf(drawing).filter(({ texte }) => texte.trim()).flatMap(({ number, texte }) => doc.splitTextToSize(westernText(`${number}. ${texte}`), width - wide - 6));
+    const height = Math.max(tall, words.length * 5);
+    if (!i) { room(height + 24); title('Dessins'); }
+    room(height + 10);
+    write(joined(day(date), say(modelOf(drawing.modele).label)), { style: 'bold', gap: 1 });
+    drawOnPaper(doc, drawing, MARGIN, y - 2, 90, 95);
+    doc.setFont('helvetica', 'normal').setFontSize(10).setTextColor(...INK);
+    words.forEach((line, at) => doc.text(line, MARGIN + wide + 6, y + 2 + at * 5));
+    y += height + 5;
+  });
 
   const pages = doc.getNumberOfPages();
   for (let page = 1; page <= pages; page += 1) {

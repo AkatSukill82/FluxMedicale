@@ -6,6 +6,7 @@
  */
 import { add, format, parseISO } from 'date-fns';
 import { COLON, LANG } from '../../i18n/language.js';
+import { drawingsToKeep } from '../drawings/drawing.js';
 import { tr } from '../../i18n/translate.js';
 import { ownText } from '../measures/measures.js';
 
@@ -150,11 +151,12 @@ const photoText = (images) => images
  *   les constantes, l'ordonnance et la facture ne sont créées qu'à la fin
  */
 export function consultationPayload({
-  data, diagnosisCodes = [], images = [], medications = [], carePlan = {}, vitals = {}, billingCodes = [],
+  data, diagnosisCodes = [], images = [], drawings = [], medications = [], carePlan = {}, vitals = {}, billingCodes = [],
   patientId, doctorEmail, at, draft = false,
 }) {
   // La fiche VitalSigns n'est créée qu'à la fin : le brouillon garde les constantes en texte.
   const measured = draft ? vitalsText(vitals) : '';
+  const kept = drawingsToKeep(drawings);
   const codes = diagnosisCodes
     .map((c) => `${c.code} ${tr(c.label || c.description || '')} (${String(c.system || '').toUpperCase()})`.replace(/\s+/g, ' '))
     .join('\n');
@@ -168,7 +170,7 @@ export function consultationPayload({
       data.anamnese,
       data.antecedents_pertinents && titled('Antécédents pertinents', data.antecedents_pertinents),
     ]),
-    examen_clinique: join([measured && titled('Constantes', measured), data.examen_clinique, photoText(images)]),
+    examen_clinique: join([measured && titled('Constantes', measured), data.examen_clinique, photoText(images), kept.map(({ legende }) => legende).join('\n')]),
     diagnostic: join([
       data.diagnostic,
       data.diagnostic_differentiel && titled('Diagnostic différentiel', data.diagnostic_differentiel),
@@ -180,6 +182,7 @@ export function consultationPayload({
         && under('Prestations à facturer', billingCodes.map((c) => `- ${join([c.code, (LANG === 'nl' && c.title_nl) || c.title_fr], ' ')}`).join('\n')),
     ]),
     fichiers_joints: images.map((image) => image.url).filter(Boolean),
+    dessins: kept,
     statut: draft ? 'Brouillon' : 'Completee',
     last_updated_by: doctorEmail,
   };

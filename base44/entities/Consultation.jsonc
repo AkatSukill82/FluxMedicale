@@ -60,6 +60,33 @@
       },
       "description": "Fichiers joints : identifiant du stockage privé, ou adresse pour les anciens"
     },
+    "dessins": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "modele": {
+            "type": "string",
+            "description": "Schéma annoté : identifiant de src/components/drawings/models.js"
+          },
+          "elements": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "Dans l'ordre : un trait { couleur, points } ou un repère { x, y, texte }"
+          },
+          "legende": {
+            "type": "string",
+            "description": "Texte du dessin, repris tel quel à la fin de l'examen clinique"
+          }
+        }
+      },
+      "description": "Schémas annotés pendant la consultation"
+    },
     "statut": {
       "type": "string",
       "enum": [

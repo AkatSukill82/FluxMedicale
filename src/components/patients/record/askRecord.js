@@ -32,6 +32,7 @@ const FACT_WORDS = [
   ['allergies', /\b(allergi\w*)\b/],
   ['vaccins', /\b(vaccin\w*|vaccine\w*|gevaccineerd|inent\w*)\b/],
   ['traitement', /\b(traitement|medicaments?|traitements|behandeling|geneesmiddelen|medicatie|medication|medicines?|treatment|drugs)\b/],
+  ['grossesse', /\b(grossesses?|enceinte|accouch\w*|terme|zwanger\w*|uitgerekend\w*|bevall\w*|pregnan\w*|due date)\b/],
   ['antecedents', /\b(antecedents?|maladies?|operations?|opere|operee|voorgeschiedenis|ziekten?|operaties?|history|diseases?|surger(y|ies))\b/],
 ];
 const LATEST = /\b(derni(er|ere|ers|eres)|plus recente?s?|recent(e|es|s)?|laatste|recentste|last|latest|most recent)\b/;

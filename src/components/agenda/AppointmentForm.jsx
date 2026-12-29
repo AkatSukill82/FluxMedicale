@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -17,13 +17,18 @@ import VideoLinkField, { lastVideoLink } from '../teleconsultation/VideoLinkFiel
 import { videoLink } from '@/lib/videoLink';
 import {
   DUREE_PAR_DEFAUT, decrireConflits, dureeRdv, getPatientDisplayName, getRdvPatientName,
-  heureEnMinutes, minutesEnHeure, trouverConflits
+  heureEnMinutes, minutesEnHeure, parseLocalDate, trouverConflits
 } from './agendaUtils';
+import { datesDeSerie, empechement, MAX_SERIE } from './series';
+import SeriesFields from './SeriesFields';
+import { GENRES } from './usePracticeRooms';
 
 const DUREES = [10, 15, 20, 30, 45, 60, 90];
 const CARE = 'Soin infirmier';
 const TYPES = ['Consultation', 'Contrôle', 'Vaccination', 'Bilan', CARE, 'Téléconsultation', 'Urgence'];
 const VIDEO = 'Téléconsultation';
+/** Une liste n'accepte pas de valeur vide. */
+const AUCUN = 'aucun';
 /** Au-delà, on affine la recherche plutôt que de faire défiler. */
 const MAX_PATIENTS = 30;
 
@@ -33,15 +38,15 @@ const premiereHeureLibre = (rdv, rendezVous, slots) => {
   const debut = rdv.date === format(new Date(), 'yyyy-MM-dd') ? Math.min(Math.ceil(maintenant / 15) * 15, 23 * 60 + 45) : 9 * 60;
   for (let minutes = debut; minutes < 19 * 60; minutes += 15) {
     const heure = minutesEnHeure(minutes);
-    const { rendezVous: pris, blocages } = trouverConflits({ ...rdv, heure_debut: heure, heure_fin: undefined }, rendezVous, slots);
-    if (pris.length + blocages.length === 0) return heure;
+    const { rendezVous: pris, lieux, blocages } = trouverConflits({ ...rdv, heure_debut: heure, heure_fin: undefined }, rendezVous, slots);
+    if (pris.length + lieux.length + blocages.length === 0) return heure;
   }
   return minutesEnHeure(debut);
 };
 
 export default function AppointmentForm({
   appointment, patients, selectedSlot, onSave, onCancel,
-  praticiens = [], praticienParDefaut = '', rendezVous = [], slots = []
+  praticiens = [], praticienParDefaut = '', rendezVous = [], slots = [], lieux = [],
 }) {
   const { t } = useI18n();
   const estSoignant = (email) => praticiens.some((p) => p.email === email && isNurse(p));
@@ -55,7 +60,13 @@ export default function AppointmentForm({
     statut: 'Planifié',
     medecin_assigne: praticienParDefaut || (praticiens.length === 1 ? praticiens[0].email : ''),
     lien_video: '',
+    salle: '',
+    appareil: '',
   });
+  // Un nouveau rendez-vous peut se répéter. La référence reste la même si l'enregistrement est retenté.
+  const [serie, setSerie] = useState({ toutes: 0, jours: [], nombre: '6' });
+  const [choix, setChoix] = useState({});
+  const [serieId] = useState(() => crypto.randomUUID());
   const [isSaving, setIsSaving] = useState(false);
   const [openPatientSelector, setOpenPatientSelector] = useState(false);
   const [patientSearch, setPatientSearch] = useState('');
@@ -72,13 +83,16 @@ export default function AppointmentForm({
         statut: appointment.statut || 'Planifié',
         medecin_assigne: appointment.medecin_assigne || '',
         lien_video: appointment.lien_video || '',
+        salle: appointment.salle || '',
+        appareil: appointment.appareil || '',
       });
     } else if (selectedSlot) {
       setFormData(prev => {
         const next = {
           ...prev,
           date: selectedSlot.date || format(new Date(), 'yyyy-MM-dd'),
-          patient_id: selectedSlot.patientId || prev.patient_id
+          patient_id: selectedSlot.patientId || prev.patient_id,
+          ...selectedSlot.lieu,
         };
         return { ...next, heure_debut: selectedSlot.time || premiereHeureLibre(next, rendezVous, slots) };
       });
@@ -97,8 +111,30 @@ export default function AppointmentForm({
 
   const conflits = !estExterne && decrireConflits(
     trouverConflits({ ...formData, heure_fin: undefined, id: appointment?.id }, rendezVous, slots),
-    patients
+    patients, lieux,
   );
+
+  const seRepete = !appointment && serie.toutes > 0;
+  const nombre = Math.min(Math.trunc(Number(serie.nombre)) || 0, MAX_SERIE);
+  const { date: debut, heure_debut, duree_estimee, medecin_assigne, salle, appareil } = formData;
+  const dates = useMemo(() => {
+    if (!seRepete || !heure_debut) return [];
+    const rdv = { heure_debut, duree_estimee, medecin_assigne, salle, appareil };
+    return datesDeSerie({ debut, jours: serie.jours, toutes: serie.toutes, nombre, choix, raison: (date) => empechement(rdv, date, rendezVous, slots) });
+  }, [seRepete, debut, heure_debut, duree_estimee, medecin_assigne, salle, appareil, serie.jours, serie.toutes, nombre, choix, rendezVous, slots]);
+  const gardees = dates.filter(({ gardee }) => gardee).map(({ date }) => date);
+
+  const jourDe = (date) => { const jour = parseLocalDate(date); return jour ? [Number(format(jour, 'i'))] : []; };
+  const changerSerie = (next) => {
+    // Au départ, le même jour de la semaine que la date choisie.
+    setSerie(next.toutes > 0 && next.jours.length === 0 ? { ...next, jours: jourDe(formData.date) } : next);
+    if (next.toutes !== serie.toutes || next.jours !== serie.jours) setChoix({});
+  };
+  const changerDate = (date) => {
+    setFormData({ ...formData, date });
+    if (serie.jours.length > 0 && jourDe(date).length > 0) setSerie({ ...serie, jours: jourDe(date) });
+    setChoix({});
+  };
 
   /** Chez l'infirmière, un rendez-vous est un soin ; chez le médecin, une consultation. Un type choisi exprès reste. */
   const choisirPraticien = (medecin_assigne) => setFormData(({ type_consultation: type, ...rest }) => ({
@@ -120,7 +156,11 @@ export default function AppointmentForm({
       toast.error('Corrigez le lien de la vidéo, ou effacez-le.');
       return;
     }
-    if (conflits && !await ask({
+    if (seRepete && gardees.length < 2) {
+      toast.error('Une série compte au moins deux dates.');
+      return;
+    }
+    if (!seRepete && conflits && !await ask({
       title: 'Enregistrer ce rendez-vous quand même ?',
       text: `Il chevauche : ${conflits}.`,
       confirm: 'Enregistrer quand même',
@@ -128,14 +168,14 @@ export default function AppointmentForm({
 
     const { patient_id, type_consultation, motif } = formData;
     const lien_video = type_consultation === VIDEO ? videoLink(formData.lien_video) : '';
-    const data = estExterne ? { patient_id, type_consultation, motif, lien_video } : { ...formData, lien_video, heure_fin: minutesEnHeure(finMinutes) };
+    const data = estExterne ? { patient_id, type_consultation, motif, lien_video, salle, appareil } : { ...formData, lien_video, heure_fin: minutesEnHeure(finMinutes) };
     if (!data.patient_id) delete data.patient_id;
     if (!data.medecin_assigne || data.medecin_assigne === appointment?.medecin_assigne) delete data.medecin_assigne;
     // Un autre patient n'a pas reçu le rappel envoyé au premier.
     if (appointment?.rappel_pour && data.patient_id !== appointment.patient_id) Object.assign(data, { rappel_pour: '', rappel_envoye: false });
     setIsSaving(true);
     try {
-      await onSave(data);
+      await onSave(data, seRepete ? { id: serieId, dates: gardees } : undefined);
     } finally {
       setIsSaving(false);
     }
@@ -162,14 +202,14 @@ export default function AppointmentForm({
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div>
-        <Label>{t('common.patient')}</Label>
+        <Label id="rdv-patient">{t('common.patient')}</Label>
         <Popover open={openPatientSelector} onOpenChange={setOpenPatientSelector}>
           <PopoverTrigger asChild>
             <Button
-              variant="outline" role="combobox" aria-expanded={openPatientSelector}
+              variant="outline" role="combobox" aria-expanded={openPatientSelector} aria-labelledby="rdv-patient rdv-patient-choisi"
               className={cn('w-full justify-between rounded-lg border-input font-normal', !formData.patient_id && !sansDossier && 'text-muted-foreground')}
             >
-              <span className="truncate">{nomPatientChoisi()}</span>
+              <span id="rdv-patient-choisi" className="truncate">{nomPatientChoisi()}</span>
               <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
             </Button>
           </PopoverTrigger>
@@ -202,7 +242,7 @@ export default function AppointmentForm({
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-[1.4fr_1.1fr_1fr] max-sm:[&>:first-child]:col-span-2">
         <div>
           <Label htmlFor="rdv-date">{t('common.date')}</Label>
-          <Input id="rdv-date" type="date" value={formData.date} onChange={(e) => setFormData({...formData, date: e.target.value})} />
+          <Input id="rdv-date" type="date" value={formData.date} onChange={(e) => changerDate(e.target.value)} />
         </div>
         <div>
           <Label htmlFor="rdv-heure">{t('common.time')}</Label>
@@ -221,7 +261,7 @@ export default function AppointmentForm({
         </div>
       </div>
       )}
-      {conflits && (
+      {conflits && !seRepete && (
         <p role="alert" className="rounded-xl bg-orange-100 px-4 py-2.5 text-sm text-orange-950">Chevauche : {conflits}</p>
       )}
 
@@ -286,9 +326,30 @@ export default function AppointmentForm({
         </div>
       )}
 
+      {lieux.length > 0 && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {Object.entries(GENRES).filter(([genre]) => lieux.some((lieu) => lieu.genre === genre)).map(([genre, label]) => (
+            <div key={genre}>
+              <Label>{label}</Label>
+              <Select value={lieux.some(({ id }) => id === formData[genre]) ? formData[genre] : AUCUN} onValueChange={(value) => setFormData({ ...formData, [genre]: value === AUCUN ? '' : value })}>
+                <SelectTrigger aria-label={label}><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={AUCUN}>{genre === 'salle' ? 'Aucune' : 'Aucun'}</SelectItem>
+                  {lieux.filter((lieu) => lieu.genre === genre).map(({ id, nom }) => <SelectItem key={id} value={id}><span translate="no">{nom}</span></SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {!appointment && <SeriesFields serie={serie} onChange={changerSerie} dates={dates} onToggleDate={(date, gardee) => setChoix({ ...choix, [date]: gardee })} />}
+
       <div className="flex justify-end gap-2 pt-2">
         <Button type="button" variant="outline" onClick={onCancel}>{t('actions.cancel')}</Button>
-        <Button type="submit" disabled={isSaving}>{isSaving && <Loader2 className="animate-spin" />} {t('actions.save')}</Button>
+        <Button type="submit" disabled={isSaving}>
+          {isSaving && <Loader2 className="animate-spin" />} {gardees.length > 1 ? `Créer ${gardees.length} rendez-vous` : t('actions.save')}
+        </Button>
       </div>
     </form>
   );

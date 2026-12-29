@@ -673,5 +673,16 @@
  "emails",
  "compte",
  "adresse",
- "NEEDS-ACTION"
+ "NEEDS-ACTION",
+ "salle",
+ "salles",
+ "Pregnancy",
+ "terme",
+ "-terme",
+ "gestite",
+ "parite",
+ "statut",
+ "fin",
+ "issue",
+ "rdv-patient rdv-patient-choisi"
 ]

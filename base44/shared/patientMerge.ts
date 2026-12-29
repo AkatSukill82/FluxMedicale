@@ -306,7 +306,7 @@ export function sortLinks(links: Row[], keepId: string, otherId: string): { drop
 }
 
 /** Listes à relire d'un coup d'œil : la même allergie n'y figure pas deux fois. Ailleurs, deux fiches pareilles sont deux moments. */
-export const FACTS = ['Allergy', 'MedicalHistory', 'Vaccination', 'CareTrajectory'];
+export const FACTS = ['Allergy', 'MedicalHistory', 'Vaccination', 'CareTrajectory', 'Pregnancy'];
 const TECHNICAL = ['id', 'patient_id', 'cabinet_id', 'created_date', 'updated_date', 'created_by', 'created_by_id', 'import_ref', 'creation_ref', 'dossier_medecin', 'medecin_email'];
 const contentKey = (record: Row): string => JSON.stringify(Object.entries(record)
   .filter(([field, value]) => !TECHNICAL.includes(field) && !isEmpty(value)).map(([field, value]) => [field, typeof value === 'string' ? low(value) : value]).sort());

@@ -12,7 +12,7 @@ import { isMedia } from './smf';
 const CORE = ['FamilyLink', 'Allergy', 'MedicalHistory', 'Vaccination', 'Consultation', 'VitalSigns', 'Prescription', 'EPrescription', 'LabResult', 'PatientDocument', 'Document'];
 /** Fiches sans équivalent chez les autres logiciels : elles partent en texte. */
 const AS_TEXT = {
-  ConsultationNote: 'Note de consultation', VisitQuestionnaire: 'Questionnaire rempli par le patient', GrowthMeasurement: 'Croissance', Screening: 'Dépistage', CareTrajectory: 'Trajet de soins', TreatmentPlan: 'Plan de traitement',
+  ConsultationNote: 'Note de consultation', VisitQuestionnaire: 'Questionnaire rempli par le patient', GrowthMeasurement: 'Croissance', Screening: 'Dépistage', CareTrajectory: 'Trajet de soins', Pregnancy: 'Grossesse', TreatmentPlan: 'Plan de traitement',
   MedexCertificate: "Certificat d'incapacité", ChapterIVRequest: 'Demande de remboursement (chapitre IV)', MedicalReport: 'Rapport médical',
 };
 /** Tout ce qui se lit pour un dossier exporté. */

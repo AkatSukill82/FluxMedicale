@@ -75,7 +75,23 @@
     },
     "salle": {
       "type": "string",
-      "description": "Salle ou cabinet de consultation"
+      "description": "Salle réservée : identifiant de la fiche PracticeRoom"
+    },
+    "appareil": {
+      "type": "string",
+      "description": "Appareil réservé : identifiant de la fiche PracticeRoom"
+    },
+    "serie_id": {
+      "type": "string",
+      "description": "Même référence pour tous les rendez-vous créés ensemble"
+    },
+    "serie_rang": {
+      "type": "integer",
+      "description": "Place dans la série à la création, à partir de 1"
+    },
+    "serie_total": {
+      "type": "integer",
+      "description": "Nombre de rendez-vous de la série à la création"
     },
     "notes_rdv": {
       "type": "string",

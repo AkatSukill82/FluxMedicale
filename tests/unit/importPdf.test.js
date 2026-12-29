@@ -188,6 +188,7 @@ for (const [language, say] of [['français', (text) => text], ['néerlandais', (
   const visits = Array.from({ length: 30 }, (_, i) => ({
     id: `c${i}`, date_consultation: `2026-0${1 + (i % 9)}-1${i % 9}T09:30:00.000Z`, statut: 'Completee', motif: `Visite ${i}`, anamnese: 'Se sent bien.\nPas de vertige.', examen_clinique: 'Cœur régulier', diagnostic: 'Hypertension', prescriptions: 'Bisoprolol inchangé', author: 'Tom Janssens',
   }));
+  visits[3].dessins = [{ id: 'd', modele: 'dos', elements: [{ couleur: 'rouge', points: '10,10 40,60 80,20' }, { x: 120, y: 90, texte: 'Douleur' }], legende: 'Dessin : Dos. 1. Douleur' }];
   const doc = dossierPdf({
     name: 'Marc Delvaux', niss: dotted, doctor: { full_name: 'Claire Fontaine', numero_inami: '1-00000-01-004' }, now: new Date('2026-12-25T10:00:00Z'), notes: [],
     patient: { birthDate: '1949-11-15', gender: 'male', groupe_sanguin: 'O+' },

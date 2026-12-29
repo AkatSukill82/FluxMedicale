@@ -7,6 +7,7 @@ import { entriesOf } from '../../measures/measureSeries';
 import SmallCurve from '../../measures/SmallCurve';
 import QuestionnaireList from '../../questionnaire/QuestionnaireList';
 import TrajectorySection from '../../trajectories/TrajectorySection';
+import PregnancySection from '../../pregnancy/PregnancySection';
 import PatientNotes from '../PatientNotes';
 import PatientTasks from '../PatientTasks';
 import { HistorySection, ProfileSection, Section, TreatmentSection, VaccinesSection } from './FactSections';
@@ -68,6 +69,7 @@ export default function PatientSide({ patient, safetyData, currentUser, canEdit,
     <div className="space-y-2.5 rounded-3xl bg-secondary p-2.5 md:min-h-full">
       <Measures query={measures} openKey={openMeasure} onOpenMeasure={onOpenMeasure} onOpenAll={() => onOpenTab('suivi')} />
       <PatientTasks patient={patient} currentUser={currentUser} />
+      <PregnancySection patient={patient} currentUser={currentUser} canEdit={canEdit} />
       <HistorySection patient={patient} onOpen={() => onOpenTab('antecedents')} canEdit={canEdit} />
       <TreatmentSection safetyData={safetyData} onOpen={() => onOpenTab('ordonnances')} canEdit={canEdit} onRenew={onRenew} />
       <TrajectorySection patient={patient} currentUser={currentUser} canEdit={canEdit} />

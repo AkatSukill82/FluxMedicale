@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { format } from 'date-fns';
-import { Armchair, Bandage, CalendarX, Check, ClipboardList, CreditCard, Ellipsis, FileCheck, FolderOpen, Globe, Link2, Move, Pencil, RotateCcw, Stethoscope, UserCheck, Video } from 'lucide-react';
+import { Armchair, Bandage, CalendarX, Check, ClipboardList, CreditCard, DoorOpen, Ellipsis, FileCheck, FolderOpen, Globe, Link2, Move, Pencil, RotateCcw, Stethoscope, UserCheck, Video } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -40,8 +40,10 @@ const couleur = (rdv) => {
  * @param {boolean} [canPrepare]  secrétariat : écrit la consultation avant la visite
  * @param {object} [preparee]  consultation déjà préparée pour ce rendez-vous : { par, id si elle est à cette personne }
  * @param {boolean} [canCare]  infirmière : note un soin
+ * @param {string} [lieux]  noms de la salle et de l'appareil réservés
+ * @param {(rdv: object) => void} onCancelNext  annule celui-ci et la suite de sa série
  */
-export default function AgendaEvent({ rdv, nom, patients, court, detaille, canConsult, canBill, canPrepare, preparee, canCare, praticien, onEdit, onCancel, onRestore, onArrival, onStartMove, questionnaire, onQuestionnaire, origine, onLinkPatient, onDragStart, onDragEnd }) {
+export default function AgendaEvent({ rdv, nom, patients, court, detaille, canConsult, canBill, canPrepare, preparee, canCare, praticien, lieux, onEdit, onCancel, onCancelNext, onRestore, onArrival, onStartMove, questionnaire, onQuestionnaire, origine, onLinkPatient, onDragStart, onDragEnd }) {
   const [ouvert, setOuvert] = useState(false);
   const estAnnule = ['Annulé', 'Report'].includes(rdv.statut);
   const heures = rdv.heure_fin ? `${rdv.heure_debut} - ${rdv.heure_fin}` : rdv.heure_debut;
@@ -50,6 +52,7 @@ export default function AgendaEvent({ rdv, nom, patients, court, detaille, canCo
   const estSoin = rdv.type_consultation === 'Soin infirmier';
   // Il se change dans l'autre agenda : ici, ni nouvelle heure ni annulation.
   const estExterne = !!rdv.agenda_lien_id;
+  const enSerie = !!rdv.serie_id && rdv.serie_total > 1;
   const estEnLigne = rdv.source === 'en_ligne';
   const video = canConsult && !estAnnule && rdv.type_consultation === 'Téléconsultation' && videoLink(rdv.lien_video);
   const estPasse = rdv.date < format(new Date(), 'yyyy-MM-dd');
@@ -81,6 +84,7 @@ export default function AgendaEvent({ rdv, nom, patients, court, detaille, canCo
             <span className={cn('tabular', !detaille && 'max-lg:hidden')}>{rdv.heure_debut} </span>
             <strong className="font-semibold">{nom}</strong>
             {detaille && `, ${[rdv.type_consultation.toLowerCase(), rdv.motif].filter(Boolean).join(' : ')}`}
+            {detaille && lieux && <span translate="no">{`, ${lieux}`}</span>}
           </span>
         </button>
       </PopoverTrigger>
@@ -95,12 +99,15 @@ export default function AgendaEvent({ rdv, nom, patients, court, detaille, canCo
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem onSelect={puis(onQuestionnaire)}><ClipboardList /> Questionnaire avant la visite</DropdownMenuItem>
+                  {enSerie && avant && <DropdownMenuItem onSelect={puis(onCancelNext)}><CalendarX /> Annuler aussi les suivants</DropdownMenuItem>}
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
           </div>
           <p className="tabular text-muted-foreground">{heures}, {rdv.type_consultation.toLowerCase()}, {attend ? `arrivé à ${rdv.arrive_a}` : statut.toLowerCase()}</p>
           {rdv.motif && <p className="mt-1">{rdv.motif}</p>}
+          {enSerie && <p className="mt-1 text-muted-foreground">{`Rendez-vous ${rdv.serie_rang} sur ${rdv.serie_total}`}</p>}
+          {lieux && <p className="mt-1 flex items-start gap-1.5"><DoorOpen aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" /><span translate="no">{lieux}</span></p>}
           {questionnaire && <p className="mt-1 font-medium">{describeStatus(questionnaire)}</p>}
           {preparee && <p className="mt-1 font-medium text-green-800">{`Consultation préparée par ${preparee.par}`}</p>}
           {rdv.medecin_assigne && <p className="mt-1 text-muted-foreground">Avec <span translate="no">{praticien || rdv.medecin_assigne.split('@')[0]}</span></p>}

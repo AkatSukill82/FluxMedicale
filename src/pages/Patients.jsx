@@ -40,6 +40,7 @@ import OfflineBanner from '../components/offline/OfflineBanner';
 import ConsultationWorkflow from '../components/consultation/ConsultationWorkflow';
 import PatientRecord from '../components/patients/record/PatientRecord';
 import VisitDates from '../components/patients/record/VisitDates';
+import { PregnancyPill } from '../components/pregnancy/PregnancySection';
 import { LookIcon } from '../components/patients/record/look';
 import FicheAdministrativeTab from '../components/patients/tabs/FicheAdministrativeTab';
 import HubsTab from '../components/patients/tabs/HubsTab';
@@ -783,7 +784,10 @@ export default function Patients() {
           </Button>
           <span aria-hidden="true" translate="no" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-card text-lg font-semibold max-sm:hidden short:hidden">{initials}</span>
           <div className="min-w-0 max-sm:pl-1">
-            <h1 className="min-w-0 text-2xl font-semibold leading-tight [overflow-wrap:anywhere] max-sm:text-xl max-sm:leading-tight">{fullName}</h1>
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+              <h1 className="min-w-0 text-2xl font-semibold leading-tight [overflow-wrap:anywhere] max-sm:text-xl max-sm:leading-tight">{fullName}</h1>
+              {canSeeMedical && <PregnancyPill patient={patient} />}
+            </div>
             <p className="tabular text-sm text-muted-foreground">
               {identity}
               {/* Sur téléphone, le numéro se lit dans l'onglet Identité. */}

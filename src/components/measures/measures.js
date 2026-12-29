@@ -1,5 +1,6 @@
 import { differenceInYears, parseISO } from 'date-fns';
 import { calculate, fold, formulaUses, readFormula, RESERVED, showFormula } from './formula.js';
+import { READY_GROUPS } from './readyGroups.js';
 import { LOCALE } from '../../i18n/language.js';
 
 /**
@@ -30,18 +31,6 @@ export const BASE_MEASURES = [
   { id: 'pain_score', name: 'Douleur', unit: 'sur 10', field: 'pain_score', example: 3 },
 ];
 
-/**
- * Groupes prêts à l'emploi : des valeurs à encoder ou à choisir, sans aucun calcul. Une formule médicale
- * livrée par FluxMed pourrait en faire un dispositif médical (règlement UE 2017/745, règle 11) :
- * c'est le médecin qui écrit les siennes. Katz (scales.js) sert à demander un forfait, pas à soigner.
- */
-export const READY_GROUPS = [
-  ['Sport', [['Pli biceps', 'mm'], ['Pli triceps', 'mm'], ['Pli sous-scapulaire', 'mm'], ['Pli supra-iliaque', 'mm'], ['Masse grasse', '%'], ['Fréquence maximale mesurée', '/min'], ['VO2max', 'ml/min/kg']]],
-  ['Tours', [['Tour de taille', 'cm'], ['Tour de hanches', 'cm'], ['Tour de mollet', 'cm']]],
-  ['Souffle', [['Débit de pointe', 'L/min'], ['VEMS', 'L'], ['CVF', 'L']]],
-  ['Suivi du diabète', [['Tour de taille', 'cm'], ['Examen des pieds', '', ['Normal', 'Pas normal']], ['Tabac', '', ['N\'a jamais fumé', 'A arrêté', 'Fume']]]],
-].map(([group, list]) => ({ group, measures: list.map(([name, unit, options]) => ({ name, unit, ...(options && { options }) })) }));
-
 export const decimalsOf = (measure) => measure.decimals ?? 1;
 const number = (value) => {
   const parsed = Number.parseFloat(String(value ?? '').replace(',', '.'));
@@ -59,6 +48,16 @@ export const addReadyGroup = (measures, { group, measures: ready }) => [
   ...measures,
   ...ready.filter((m) => !measures.some((known) => fold(known.name) === fold(m.name))).map((m) => ({ ...m, id: newMeasureId(), group, kind: m.options ? 'choix' : 'nombre' })),
 ];
+
+/** Groupes prêts dont il manque au moins une mesure. */
+export const missingGroups = (measures) => {
+  const names = new Set(measures.map((m) => fold(m.name)));
+  return READY_GROUPS.filter((ready) => ready.measures.some((m) => !names.has(fold(m.name))));
+};
+export const isForSpecialty = (ready, specialty) => ready.specialties.includes(specialty);
+/** Proposés pendant la consultation. Un groupe dont le médecin a retiré une partie ne revient pas : il l'a voulu ainsi. */
+export const proposedGroups = (measures, specialty) =>
+  missingGroups(measures).filter((ready) => isForSpecialty(ready, specialty) && !measures.some((m) => m.group === ready.group));
 
 export const nameFrom = (measures) => (id) => [...BASE_MEASURES, ...measures].find((m) => m.id === id)?.name;
 

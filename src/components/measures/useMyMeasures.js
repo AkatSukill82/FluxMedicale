@@ -22,5 +22,5 @@ export function useMyMeasures() {
     },
     onError: (error) => toast.error("Vos mesures n'ont pas été enregistrées", { description: plainError(error) }),
   });
-  return { measures: user?.mes_mesures || EMPTY, isReady: !!user, save };
+  return { measures: user?.mes_mesures || EMPTY, specialty: user?.specialite, isReady: !!user, save };
 }

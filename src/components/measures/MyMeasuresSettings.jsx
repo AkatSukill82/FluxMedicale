@@ -1,23 +1,47 @@
 import React, { useState } from 'react';
-import { Ellipsis, Plus } from 'lucide-react';
+import { ChevronDown, Ellipsis, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { ask } from '@/components/ask';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { fold, showFormula } from './formula';
+import { showFormula } from './formula';
 import MeasureEditor from './MeasureEditor';
-import { addReadyGroup, nameFrom, READY_GROUPS, usedBy } from './measures';
+import { addReadyGroup, isForSpecialty, missingGroups, nameFrom, usedBy } from './measures';
 import { useMyMeasures } from './useMyMeasures';
 import { tr } from '@/i18n/translate';
 
+/** Utiles à presque tous les médecins ; les autres groupes attendent derrière un bouton. */
+const COMMON = ['Tours', 'Souffle', 'Suivi du diabète', 'Sport'];
+
+function ReadyList({ title, groups, onAdd, disabled }) {
+  if (groups.length === 0) return null;
+  return (
+    <section>
+      {title && <h3 className="mb-1 font-semibold">{title}</h3>}
+      <ul className="divide-y">
+        {groups.map((group) => (
+          <li key={group.group} className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0">
+            <div className="min-w-0"><p className="font-medium">{group.group}</p><p className="text-sm text-muted-foreground">{group.measures.map(({ name }) => tr(name)).join(', ')}</p></div>
+            <Button variant="outline" onClick={() => onAdd(group)} disabled={disabled} aria-label={`Ajouter le groupe ${group.group}`}>Ajouter</Button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /** Paramètres : les mesures et les calculs que le médecin ajoute à la consultation. */
 export default function MyMeasuresSettings() {
-  const { measures, isReady, save } = useMyMeasures();
+  const { measures, specialty, isReady, save } = useMyMeasures();
   const [editor, setEditor] = useState(null); // { measure } à changer, { group } pour une nouvelle
+  const [showAll, setShowAll] = useState(false);
   const nameOf = nameFrom(measures);
   const groups = [...new Set(measures.map((m) => m.group || ''))].sort((a, b) => a.localeCompare(b, 'fr'));
-  const ready = READY_GROUPS.filter((g) => g.measures.some((m) => !measures.some((known) => fold(known.name) === fold(m.name))));
+  const missing = missingGroups(measures);
+  const mine = missing.filter((g) => isForSpecialty(g, specialty));
+  const others = missing.filter((g) => !mine.includes(g));
+  const forAll = others.filter((g) => COMMON.includes(g.group));
 
   const detail = (m) => {
     if (m.kind === 'choix') return m.options.join(', ');
@@ -69,18 +93,13 @@ export default function MyMeasuresSettings() {
           ))}
         </CardContent>
       </Card>
-      {ready.length > 0 && (
+      {isReady && missing.length > 0 && (
         <Card>
           <CardHeader><CardTitle>Groupes prêts à l&apos;emploi</CardTitle></CardHeader>
-          <CardContent>
-            <ul className="divide-y">
-              {ready.map((group) => (
-                <li key={group.group} className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0">
-                  <div className="min-w-0"><p className="font-medium">{group.group}</p><p className="text-sm text-muted-foreground">{group.measures.map(({ name }) => tr(name)).join(', ')}</p></div>
-                  <Button variant="outline" onClick={() => addGroup(group)} disabled={!isReady || save.isPending} aria-label={`Ajouter le groupe ${group.group}`}>Ajouter</Button>
-                </li>
-              ))}
-            </ul>
+          <CardContent className="space-y-5">
+            {mine.length > 0 && <ReadyList title="Pour votre spécialité" groups={mine} onAdd={addGroup} disabled={save.isPending} />}
+            <ReadyList title={mine.length > 0 ? 'Autres groupes' : undefined} groups={showAll ? others : forAll} onAdd={addGroup} disabled={save.isPending} />
+            {!showAll && others.length > forAll.length && <Button variant="ghost" className="-ml-4" onClick={() => setShowAll(true)}><ChevronDown /> Voir les groupes de toutes les spécialités</Button>}
           </CardContent>
         </Card>
       )}

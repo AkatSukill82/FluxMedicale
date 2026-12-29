@@ -4,7 +4,7 @@ import { dateLocale, fullHour, SHORT_DAY } from '@/i18n/dateLocale';
 import { glide } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 import AgendaEvent from './AgendaEvent';
-import { dureeRdv, getRdvPatientName, heureEnMinutes, intervalleCreneau, minutesEnHeure, placerRdv } from './agendaUtils';
+import { dureeRdv, getRdvPatientName, heureEnMinutes, intervalleCreneau, minutesEnHeure, nomsDesLieux, placerRdv } from './agendaUtils';
 
 // Plage affichée par défaut ; élargie si un rendez-vous affiché en sort.
 const PREMIERE_HEURE = 8;
@@ -30,12 +30,13 @@ const useMaintenant = () => {
  * @param {object|null} enDeplacement  rendez-vous qui attend sa nouvelle heure (au doigt)
  * @param {Record<string, object>} questionnaires  questionnaire du jour, par patient
  * @param {Record<string, string>} origines  nom de chaque agenda externe, par lien
+ * @param {{ id: string, nom: string }[]} [lieux]  salles et appareils du cabinet
  * @param {(date: string, heure: string) => void} onPick       plage libre touchée
  * @param {(rdv: object, date: string, heure: string) => void} onMove  rendez-vous déposé
  */
 export default function AgendaGrid({
   jours, rendezVous, patients, slots, enDeplacement, onPick, onMove, onSelectDay, onEdit, onCancel, onRestore, onArrival, onStartMove, canConsult, canBill, canCare, preparees, praticiens = [],
-  questionnaires, onQuestionnaire, origines, onLinkPatient,
+  questionnaires, onQuestionnaire, origines, onLinkPatient, lieux = [], onCancelNext,
 }) {
   const maintenant = useMaintenant();
   const defilement = useRef(null);
@@ -194,7 +195,7 @@ export default function AgendaGrid({
                   >
                     <AgendaEvent
                       rdv={rdv} nom={getRdvPatientName(rdv, patients)} patients={patients} court={fin - debut < 30} detaille={jours.length === 1}
-                      canConsult={canConsult} canBill={canBill} canCare={canCare} canPrepare={!!preparees} preparee={preparees?.[rdv.id]} praticien={praticiens.find(({ email }) => email === rdv.medecin_assigne)?.full_name} onEdit={onEdit} onCancel={onCancel} onRestore={onRestore} onArrival={onArrival} onStartMove={onStartMove}
+                      canConsult={canConsult} canBill={canBill} canCare={canCare} canPrepare={!!preparees} preparee={preparees?.[rdv.id]} praticien={praticiens.find(({ email }) => email === rdv.medecin_assigne)?.full_name} lieux={nomsDesLieux(rdv, lieux)} onEdit={onEdit} onCancel={onCancel} onCancelNext={onCancelNext} onRestore={onRestore} onArrival={onArrival} onStartMove={onStartMove}
                       questionnaire={isToday(jour) ? questionnaires[rdv.patient_id] : undefined} onQuestionnaire={onQuestionnaire}
                       origine={origines[rdv.agenda_lien_id]} onLinkPatient={onLinkPatient}
                       onDragStart={commencerGlisse} onDragEnd={() => { glisse.current = null; effacer(); }}

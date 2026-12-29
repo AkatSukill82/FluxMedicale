@@ -91,6 +91,7 @@ const BACKUP_ENTITIES = [
   'PatientReminder',
   'PatientPathwayEnrollment',
   'CareTrajectory',
+  'Pregnancy',
   'VisitQuestionnaire',
   'PatientChat',
   'PatientChatMessage',

@@ -27,6 +27,7 @@ const words = (kind, list) => list.split('|').map((title) => [title, kind]);
 /** Titres de rubrique, sans accents ni ponctuation. */
 const TITLES = new Map([
   ...words('identite', 'identite|patient|donnees administratives|donnees du patient|coordonnees|identification|fiche administrative|patientgegevens|identificatie|administratieve gegevens|persoonsgegevens'),
+  ...words('dessin', 'dessins|dessin|tekeningen|tekening|drawings'),
   ...words('allergie', 'allergies|allergie|allergies et intolerances|intolerances|allergies notees|allergies connues|allergieen|allergieen en intoleranties|overgevoeligheden|intoleranties'),
   ...words('chronique', 'problemes actifs|problemes|liste des problemes|problemes en cours|maladies chroniques|affections chroniques|elements de soins actifs|elements de sante actifs|problemenlijst|actieve problemen|chronische aandoeningen|actieve zorgelementen|huidige problemen'),
   ...words('antecedent', 'antecedents|antecedents medicaux|antecedents personnels|antecedents notes|atcd|antecedents et problemes|elements de soins|elements de sante|problemes passifs|problemes inactifs|voorgeschiedenis|medische voorgeschiedenis|persoonlijke voorgeschiedenis|antecedenten|persoonlijke antecedenten|zorgelementen|inactieve problemen'),
@@ -302,6 +303,8 @@ export function classify(all, today) {
     const text = columns ? align(written, xs, columns, places) : written;
 
     if (kind === 'identite') { identity.push({ page, text }); return; }
+    // Un schéma n'a que des mots d'orientation : sa légende est déjà dans la consultation.
+    if (kind === 'dessin') return;
     if (visit) {
       const field = FIELD.exec(text);
       const next = field && PARTS.get(plain(field[1]));

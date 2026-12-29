@@ -1,5 +1,6 @@
 import { base44 } from '@/api/base44Client';
 import { formatCents } from '@/components/facturation/invoiceUtils';
+import { drawingSvg } from '@/components/drawings/drawingExport';
 import { fetchAll } from './fetchAll';
 import { paragraphs, fields, table } from './printDoc';
 import { showDate } from './rightsRequests';
@@ -11,6 +12,7 @@ import { relationLabel } from '@/components/patients/family';
 import { LOCALE } from '@/i18n/language';
 import { kindLabel, readableAnswers } from '@/components/questionnaire/answers';
 import { STATUSES, TRAJECTORIES } from '@/data/careTrajectories';
+import { OUTCOMES, STATUSES as PREGNANCY_STATUSES } from '@/components/pregnancy/pregnancy';
 import { actOf, PLACES, rhythmOf, WOUND_FIELDS } from '@/components/nursing/acts';
 
 const medicines = (list, name, duration) => (list || [])
@@ -50,7 +52,7 @@ export const SECTIONS = [
   { entity: 'Vaccination', label: 'Vaccins', date: 'vaccination_date', rows: (r) => [
     ['Vaccin', r.vaccine_name], ['Dose', r.dose_number], ['Lot', r.lot_number], ['Prochaine dose', showDate(r.next_dose_date)], ['Administré par', r.administered_by], ['Effets observés', r.side_effects], ['Notes', r.notes],
   ] },
-  { entity: 'Consultation', label: 'Consultations', date: 'date_consultation', rows: (r) => [
+  { entity: 'Consultation', label: 'Consultations', date: 'date_consultation', pictures: (r) => (r.dessins || []).map(drawingSvg).join(''), rows: (r) => [
     ['État', r.statut === 'Brouillon' ? 'Brouillon, non terminé : rien ici n\'est confirmé' : ''], ['Médecin', r.medecin_email], ['Motif', r.motif], ['Anamnèse', r.anamnese], ['Examen', r.examen_clinique], ['Diagnostic', r.diagnostic], ['Traitement', r.prescriptions],
   ] },
   { entity: 'ConsultationNote', label: 'Notes de consultation', date: 'date_consultation', rows: (r) => [
@@ -98,6 +100,9 @@ export const SECTIONS = [
   ] },
   { entity: 'CareTrajectory', label: 'Trajets de soins de la mutualité', date: 'start_date', rows: (r) => [
     ['Trajet', TRAJECTORIES[r.kind]?.label], ['État', STATUSES[r.status]], ['Fin', showDate(r.end_date)], ['Spécialiste', r.specialist_name], ['Dernière consultation chez le spécialiste', showDate(r.specialist_seen_on)],
+  ] },
+  { entity: 'Pregnancy', label: 'Grossesses', date: 'dernieres_regles', rows: (r) => [
+    ['État', PREGNANCY_STATUSES[r.statut]], ['Terme prévu', showDate(r.terme)], ['Grossesses, avec celle-ci', r.gestite], ['Accouchements avant', r.parite], ['Fin', showDate(r.fin)], ['Fin de la grossesse', OUTCOMES[r.issue]],
   ] },
   { entity: 'TreatmentPlan', label: 'Plans de traitement', date: 'start_date', rows: (r) => [
     ['Titre', r.title], ['Affection', r.condition], ['Description', r.description], ['Notes', r.notes],
@@ -232,7 +237,7 @@ const archived = (record) => (record.deleted_at
   ? `Archivé le ${showDate(record.deleted_at)}${record.deletion_reason ? ` : ${record.deletion_reason}` : ''}`
   : '');
 
-const sectionHtml = ({ label, records, complete, date, list, name, type, rows }) => {
+const sectionHtml = ({ label, records, complete, date, list, name, type, rows, pictures }) => {
   const title = `<h2>${label} (${records.length}${complete ? '' : ', liste incomplète'})</h2>`;
   if (!records.length) return title + paragraphs([complete ? 'Aucun élément.' : "Cette partie n'a pas pu être lue en entier."]);
   if (!list && !rows) return title + paragraphs(['Le détail est dans le fichier JSON.']);
@@ -242,7 +247,7 @@ const sectionHtml = ({ label, records, complete, date, list, name, type, rows })
       sorted.map((r) => [showDate(r[date] || r.created_date), name(r), type(r), archived(r)]));
   }
   return title + sorted
-    .map((r) => `<article><h3>${showDate(r[date]) || 'Sans date'}</h3>${fields([...rows(r), ['Remarque', archived(r)]])}</article>`)
+    .map((r) => `<article><h3>${showDate(r[date]) || 'Sans date'}</h3>${fields([...rows(r), ['Remarque', archived(r)]])}${pictures?.(r) || ''}</article>`)
     .join('');
 };
 

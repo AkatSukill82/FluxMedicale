@@ -24,8 +24,11 @@ import {
 import { format } from 'date-fns';
 import { atTime, dateLocale } from '@/i18n/dateLocale';
 import { recordPatientAccess } from '@/lib/auditLog';
-import { createPaper, loadImage, plain, say, TONES } from '@/lib/paper';
+import { createPaper, loadImage, plain, say, TONES, WIDTH, X } from '@/lib/paper';
 import { toast } from 'sonner';
+import { marksOf } from '../drawings/drawing';
+import { drawOnPaper, sizeIn } from '../drawings/drawingExport';
+import { modelOf } from '../drawings/models';
 import { showNumber } from '../measures/measures';
 import { vitalsText } from './consultationPayload';
 
@@ -46,7 +49,8 @@ export default function ConsultationReportGenerator({
   patient,
   vitalSigns,
   diagnosisCodes,
-  prescriptions 
+  prescriptions,
+  drawings = [],
 }) {
   const [selectedSections, setSelectedSections] = useState(
     REPORT_SECTIONS.map(s => s.id)
@@ -155,6 +159,17 @@ export default function ConsultationReportGenerator({
       }
 
       if (shows('examen')) paper.note(say('Examen clinique'), consultation?.examen_clinique);
+      if (shows('examen')) {
+        for (const drawing of drawings) {
+          const { height } = sizeIn(drawing, 88, 95);
+          paper.section(say(modelOf(drawing.modele).label));
+          paper.room(height + 4);
+          const top = paper.y;
+          const { width } = drawOnPaper(paper.doc, drawing, X, top, 88, 95);
+          marksOf(drawing).filter(({ texte }) => texte.trim()).forEach(({ number, texte }) => paper.write(plain(`${number}. ${texte}`), { x: X + width + 6, width: WIDTH - width - 6, gap: 1 }));
+          paper.y = Math.max(paper.y, top + height) + 5;
+        }
+      }
       if (shows('diagnostic')) paper.note(say('Diagnostic'), consultation?.diagnostic);
       if (shows('codes') && diagnosisCodes?.length > 0) {
         paper.section(say('Codes diagnostiques'));

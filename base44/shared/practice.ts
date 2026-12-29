@@ -20,14 +20,14 @@ export const PATIENT_ENTITIES = [
   'Document', 'PatientDocument', 'Sumehr', 'TimelineEvent',
   'FollowUpTask', 'PatientReminder', 'DMG', 'Assurabilite',
   'CareGoal', 'TherapeuticGoal', 'TreatmentPlan', 'TreatmentProgress', 'PatientPathwayEnrollment', 'FamilyLink',
-  'VisitQuestionnaire', 'PatientChat', 'PatientChatMessage', 'CareTrajectory', 'NursingOrder', 'NursingCare',
+  'VisitQuestionnaire', 'PatientChat', 'PatientChatMessage', 'CareTrajectory', 'NursingOrder', 'NursingCare', 'Pregnancy',
 ];
 
 /** Fiches qui suivent leur patient. Un lien de parenté en a deux : voir `familyHome`. */
 export const PATIENT_RECORDS = PATIENT_ENTITIES.filter((name) => name !== 'FamilyLink');
 
 /** L'agenda, les gardes, le chat et le stock appartiennent au cabinet, quel que soit le choix du patient pour son dossier. */
-export const TEAM_ENTITIES = ['RendezVous', 'CalendarSlot', 'GardeService', 'ChatMessage', 'Letter', 'Stock', 'StockMovement', 'StockOrder', 'ReportTemplate'];
+export const TEAM_ENTITIES = ['RendezVous', 'CalendarSlot', 'GardeService', 'ChatMessage', 'Letter', 'Stock', 'StockMovement', 'StockOrder', 'ReportTemplate', 'PracticeRoom'];
 /** Factures et demandes des patients : lues par leur auteur et par l'administrateur de son cabinet, jamais par les collègues. */
 export const OFFICE_ENTITIES = [
   'Invoice', 'InvoiceLine', 'InvoiceBatch', 'CreditNote', 'Payment', 'PaymentReminder', 'RecurringInvoice', 'TiersPayantFacture', 'TiersPayantLot',

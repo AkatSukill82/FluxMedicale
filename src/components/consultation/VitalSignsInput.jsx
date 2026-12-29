@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { differenceInYears } from 'date-fns';
 import { toDate } from '../prescriptions/drugSafety';
-import { ownResults } from '../measures/measures';
+import { addReadyGroup, ownResults, proposedGroups } from '../measures/measures';
 import MeasureEditor from '../measures/MeasureEditor';
 import OwnMeasureFields from '../measures/OwnMeasureFields';
 import { useMyMeasures } from '../measures/useMyMeasures';
@@ -53,7 +53,7 @@ const statusColor = (value, field, isAdult) => {
  */
 export default function VitalSignsInput({ data, onChange, patientBirthDate, patientGender, at, only, onShowAll }) {
   const id = useId();
-  const { measures } = useMyMeasures();
+  const { measures, specialty, save } = useMyMeasures();
   const [isCreating, setIsCreating] = useState(false);
   // Âge inconnu : traité comme un adulte, ce que sont la plupart des patients.
   const birthDate = toDate(patientBirthDate);
@@ -100,6 +100,10 @@ export default function VitalSignsInput({ data, onChange, patientBirthDate, pati
   }, [measures, day]);
 
   const bmi = calculateBMI();
+  const ownFields = {
+    measures, typed: vitals.own, context: contextFor(vitals), onChange: (own) => handleChange('own', own),
+    proposed: proposedGroups(measures, specialty), onAdd: (ready) => save.mutate((known) => addReadyGroup(known, ready)),
+  };
 
   // Détecter les alertes
   const alerts = [];
@@ -151,7 +155,7 @@ export default function VitalSignsInput({ data, onChange, patientBirthDate, pati
         )}
       </div>
 
-      {only ? <Button type="button" variant="ghost" size="sm" className="!-mt-0 -ml-3" onClick={onShowAll}><Plus /> Autres mesures</Button> : <>
+      {only ? <OwnMeasureFields {...ownFields} isShort><Button type="button" variant="ghost" size="sm" onClick={onShowAll}><Plus /> Autres mesures</Button></OwnMeasureFields> : <>
       <div className="space-y-1.5" role="group" aria-label="Score de douleur de 0 à 10">
         <p className="text-sm font-medium">
           Douleur : {vitals.pain_score === '' ? 'non notée' : `${vitals.pain_score} sur 10`}
@@ -172,7 +176,7 @@ export default function VitalSignsInput({ data, onChange, patientBirthDate, pati
         </div>
       </div>
 
-      <OwnMeasureFields measures={measures} typed={vitals.own} context={contextFor(vitals)} onChange={(own) => handleChange('own', own)} />
+      <OwnMeasureFields {...ownFields} />
       <Button type="button" variant="ghost" size="sm" className="-ml-3" onClick={() => setIsCreating(true)}><Plus /> Créer ma propre mesure</Button>
       {isCreating && <MeasureEditor onClose={() => setIsCreating(false)} />}
       </>}

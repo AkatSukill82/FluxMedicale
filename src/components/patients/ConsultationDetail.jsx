@@ -1,7 +1,7 @@
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { isToday } from 'date-fns';
-import { FileText, MessageSquareText, Paperclip, Pencil, Pill, Stethoscope, Target } from 'lucide-react';
+import { format, isToday } from 'date-fns';
+import { FileText, MessageSquareText, Paperclip, Pencil, PenLine, Pill, Stethoscope, Target } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
@@ -10,7 +10,11 @@ import { createPageUrl } from '@/utils';
 import { isSpecialist } from '../../data/specialites';
 import { reportPage } from '../letters/reportLink';
 import { openPatientFile, fileOf } from '../documents/fileAddress';
+import { withoutLegends } from '../drawings/drawing';
+import DrawingView from '../drawings/DrawingView';
 import { toDate } from '../prescriptions/drugSafety';
+import { ageText } from '../pregnancy/pregnancy';
+import { useAgeOn } from '../pregnancy/PregnancySection';
 import NoteText from './record/NoteText';
 import { readDiagnosis } from './record/readNote';
 import VisitMeasures from './record/VisitMeasures';
@@ -61,21 +65,26 @@ function canResume(consultation, currentUser) {
  * @param {object[]} measures  toutes les mesures du patient (usePatientMeasures)
  * @param {(key: string) => void} onOpenMeasure
  */
-export default function ConsultationDetail({ consultation, patientId, currentUser, onResume, measures, onOpenMeasure }) {
+export default function ConsultationDetail({ consultation, patient, patientId, currentUser, onResume, measures, onOpenMeasure }) {
   const { data: vitals = [], isError, isSuccess } = useQuery({
     queryKey: ['vitalSigns', patientId, 'consultation', consultation.id],
     queryFn: () => base44.entities.VitalSigns.filter({ consultation_id: consultation.id }, '-measured_at', 5),
   });
   const files = consultation.fichiers_joints || [];
+  const drawings = consultation.dessins || [];
+  // La légende est déjà sous chaque dessin.
+  const examination = withoutLegends(consultation.examen_clinique, drawings);
+  const visitedOn = toDate(consultation.date_consultation);
+  const pregnancyAge = useAgeOn(patient, visitedOn && format(visitedOn, 'yyyy-MM-dd'));
   const canReport = isSpecialist(currentUser) && consultation.medecin_email === currentUser.email && consultation.statut !== 'Brouillon' && !consultation.isOffline;
 
   const canContinue = Boolean(onResume) && canResume(consultation, currentUser);
-  const isEmpty = !consultation.anamnese && !consultation.examen_clinique && !consultation.diagnostic && !consultation.prescriptions && files.length === 0;
+  const isEmpty = !consultation.anamnese && !consultation.examen_clinique && !consultation.diagnostic && !consultation.prescriptions && files.length === 0 && drawings.length === 0;
 
-  const story = (consultation.anamnese || consultation.examen_clinique) && (
+  const story = (consultation.anamnese || examination) && (
     <div className="min-w-0 space-y-3">
       {consultation.anamnese && <Part icon={MessageSquareText} tile="bg-purple-100 text-purple-700" title="Anamnèse"><NoteText text={consultation.anamnese} /></Part>}
-      {consultation.examen_clinique && <Part icon={Stethoscope} tile="bg-sky-100 text-sky-700" title="Examen clinique"><NoteText text={consultation.examen_clinique} /></Part>}
+      {examination && <Part icon={Stethoscope} tile="bg-sky-100 text-sky-700" title="Examen clinique"><NoteText text={examination} /></Part>}
     </div>
   );
   const plan = (consultation.prescriptions || files.length > 0) && (
@@ -101,10 +110,18 @@ export default function ConsultationDetail({ consultation, patientId, currentUse
 
   return (
     <div className="space-y-3 [container-type:inline-size]">
+      {pregnancyAge && <p className="tabular w-fit rounded-full bg-purple-200 px-3 py-1 text-sm font-medium text-purple-950">{`Grossesse : ${ageText(pregnancyAge)} ce jour-là`}</p>}
       {consultation.diagnostic && <Diagnosis text={consultation.diagnostic} />}
       {isError && <p className="text-orange-900">Les constantes n&apos;ont pas pu être lues.</p>}
       {vitals.map((vital) => <VisitMeasures key={vital.id} vital={vital} rows={measures} onOpenMeasure={onOpenMeasure} />)}
       <div className={cn('grid gap-3 empty:hidden', story && plan && '[@container(min-width:46rem)]:grid-cols-2')}>{story}{plan}</div>
+      {drawings.length > 0 && (
+        <Part icon={PenLine} tile="bg-orange-100 text-orange-700" title={drawings.length > 1 ? 'Dessins' : 'Dessin'}>
+          <div className={cn('grid gap-4', drawings.length > 1 && '[@container(min-width:46rem)]:grid-cols-2')}>
+            {drawings.map((drawing) => <DrawingView key={drawing.id} drawing={drawing} />)}
+          </div>
+        </Part>
+      )}
       {isEmpty && isSuccess && vitals.length === 0 && <p className="rounded-xl bg-card p-4 text-muted-foreground">Rien d&apos;autre n&apos;a été noté.</p>}
       {(canReport || canContinue) && (
         <div className="flex flex-wrap gap-2">

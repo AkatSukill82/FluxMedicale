@@ -1,5 +1,5 @@
 import React from 'react';
-import { Activity, Bandage, FileCheck, FileText, FlaskConical, HeartPulse, Info, NotebookPen, Pill, ReceiptText, Route, Stethoscope, Syringe } from 'lucide-react';
+import { Activity, Baby, Bandage, FileCheck, FileText, FlaskConical, HeartPulse, Info, NotebookPen, Pill, ReceiptText, Route, Stethoscope, Syringe } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 /**
@@ -19,6 +19,7 @@ export const LOOKS = {
   profil: { icon: Info, tile: 'bg-blue-100 text-blue-700' },
   chapitre: { icon: FileCheck, tile: 'bg-green-100 text-green-700' },
   vaccin: { icon: Syringe, tile: 'bg-blue-100 text-blue-700' },
+  grossesse: { icon: Baby, tile: 'bg-purple-100 text-purple-700' },
   trajet: { icon: Route, tile: 'bg-sky-100 text-sky-700' },
 };
 

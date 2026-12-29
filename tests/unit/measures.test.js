@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { calculate, readFormula, showFormula } from '../../src/components/measures/formula.js';
-import { addReadyGroup, BASE_MEASURES, checkMeasure, nameFrom, ownResults, READY_GROUPS, usableIn, usedBy, valuesFor } from '../../src/components/measures/measures.js';
+import { addReadyGroup, BASE_MEASURES, checkMeasure, missingGroups, nameFrom, ownResults, proposedGroups, usableIn, usedBy, valuesFor } from '../../src/components/measures/measures.js';
+import { READY_GROUPS } from '../../src/components/measures/readyGroups.js';
+import { findSpecialty } from '../../src/data/specialites.js';
 import { entriesOf, measureSeries, rowsOf } from '../../src/components/measures/measureSeries.js';
 
 const names = [...BASE_MEASURES, { id: 'rm', name: '1RM squat' }, { id: 'masse', name: 'Masse grasse - plis' }];
@@ -104,6 +106,29 @@ test('ajouter deux fois un groupe ne crée pas de doublon', () => {
   const once = addReadyGroup([{ id: 'mine', name: 'masse grasse', unit: '%', kind: 'nombre' }], ready);
   assert.equal(once.length, ready.measures.length);
   assert.equal(addReadyGroup(once, ready).length, once.length);
+});
+
+test('chaque groupe prêt porte des noms corrects, et le même nom garde la même unité', () => {
+  const units = new Map();
+  for (const ready of READY_GROUPS) {
+    for (const name of ready.specialties) assert.ok(findSpecialty(name), name);
+    for (const { name, unit, options } of ready.measures) {
+      const draft = { name, unit, kind: options ? 'choix' : 'nombre', options: options?.join('\n') };
+      assert.equal(checkMeasure(draft, []).mistake, undefined, name);
+      assert.equal(units.get(name) ?? unit, unit, name);
+      units.set(name, unit);
+      if (!options) assert.equal(readFormula(`${name} ÷ 2`, [...BASE_MEASURES, { id: 'm', name }]).stored, '{m} ÷ 2', name);
+    }
+  }
+});
+
+test('la consultation propose les groupes de la spécialité, jamais celui dont le médecin a retiré une partie', () => {
+  const named = (measures, specialty) => proposedGroups(measures, specialty).map((ready) => ready.group);
+  assert.deepEqual(named([], 'Cardiologie'), ['Cœur']);
+  assert.deepEqual([named([], 'Médecine Générale'), named([], undefined)], [[], []]);
+  const heart = addReadyGroup([], proposedGroups([], 'Cardiologie')[0]);
+  assert.deepEqual([named(heart, 'Cardiologie'), named(heart.slice(2), 'Cardiologie')], [[], []]);
+  assert.ok(missingGroups(heart.slice(2)).some((ready) => ready.group === 'Cœur'), 'les réglages permettent de le compléter');
 });
 
 test('aucun calcul médical n\'est livré par FluxMed', () => {
