@@ -1,4 +1,19 @@
 import { base44 } from '@/api/base44Client';
+import { statusOf } from '@/lib/plainError';
+
+const BUSY_WAITS = [2_000, 5_000, 10_000];
+
+/** Un serveur trop demandé n'a rien écrit : la trace repart, sinon un accès au dossier manquerait dans le journal. */
+async function send(entry) {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await base44.functions.invoke('auditLog', entry);
+    } catch (error) {
+      if (statusOf(error) !== 429 || attempt >= BUSY_WAITS.length) throw error;
+      await new Promise((done) => { setTimeout(done, BUSY_WAITS[attempt]); });
+    }
+  }
+}
 
 /**
  * Écriture d'une entrée de journal d'audit.
@@ -17,7 +32,7 @@ import { base44 } from '@/api/base44Client';
  */
 export async function recordAudit(entry) {
   try {
-    await base44.functions.invoke('auditLog', entry);
+    await send(entry);
     return true;
   } catch (err) {
     console.warn('Journalisation audit échouée:', err?.message || err);
@@ -71,7 +86,7 @@ export async function recordPatientsExport(patients, { action, details, resource
 export async function recordAuditBatch(entries) {
   if (!entries?.length) return true;
   try {
-    await base44.functions.invoke('auditLog', { entries });
+    await send({ entries });
     return true;
   } catch (err) {
     console.warn('Journalisation audit (lot) échouée:', err?.message || err);

@@ -36,7 +36,7 @@ export const explain = (error) => {
 };
 
 /** Nouvel essai après une limite de débit ou une panne passagère, en commun à toutes les écritures. */
-function createRetry(wait) {
+export function createRetry(wait) {
   let pause = null;
   return async function retry(write, find) {
     let check = false; // une réponse s'est perdue : regarder ce que le serveur a reçu avant de réécrire

@@ -1,5 +1,14 @@
 [
   {
+    "number": "0.36.1",
+    "date": "2026-12-29",
+    "title": "Une reprise de dossiers dit toujours si elle est finie",
+    "items": [
+      { "id": "0.36.1-1", "kind": "corrige", "text": "Une reprise finie n'est plus marquée « Non terminée » quand le serveur est très demandé" },
+      { "id": "0.36.1-2", "kind": "corrige", "text": "Chaque accès à un dossier reste noté dans le journal, même quand le serveur est très demandé" }
+    ]
+  },
+  {
     "number": "0.36",
     "date": "2026-12-29",
     "title": "Vos papiers, avec votre logo et votre signature",

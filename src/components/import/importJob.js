@@ -10,8 +10,9 @@ import { fetchAll } from '../gdpr/fetchAll';
 import { ImportError, newReport, readPatients } from './parse/index.js';
 import { openSources } from './parse/source.js';
 import { indexPatients, summarize } from './matching.js';
-import { explain, mergeResults, remainingPlan, runImport } from './importRun.js';
+import { createRetry, explain, mergeResults, remainingPlan, runImport } from './importRun.js';
 
+const retry = createRetry((ms) => new Promise((done) => { setTimeout(done, ms); }));
 const PAGE = 500;
 const FIELDS = ['id', 'identifier', 'name', 'birthDate', 'import_ref'];
 
@@ -135,7 +136,7 @@ async function write(plan, queryClient, signal) {
   const { sources, user, sessionId, result: previous } = job;
   let latest = null;
   window.addEventListener('beforeunload', warnBeforeLeaving);
-  const save = (status, result) => base44.entities.ImportSession.update(sessionId, { status, import_statistics: statistics(result) })
+  const save = (status, result) => retry(() => base44.entities.ImportSession.update(sessionId, { status, import_statistics: statistics(result) }))
     .catch((error) => console.warn('Bilan de la reprise non enregistré :', error?.message));
   try {
     const next = await runImport({

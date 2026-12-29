@@ -20,6 +20,14 @@ test('reprise d’un export KMEHR : vérifier, créer les dossiers, puis aucun d
   };
 
   await choose();
+  // Un serveur trop demandé refuse le bilan et la trace d'accès une première fois : ils repartent.
+  const refused = [];
+  await page.context().route(/\/entities\/ImportSession\/|\/functions\/auditLog/, (route) => {
+    const what = route.request().url().includes('auditLog') ? 'trace' : 'bilan';
+    if (refused.includes(what) || !['POST', 'PUT'].includes(route.request().method())) return route.fallback();
+    refused.push(what);
+    return route.fulfill({ status: 429, json: { message: 'Rate limit exceeded' }, headers: { 'Access-Control-Allow-Origin': '*' } });
+  });
   await page.getByRole('button', { name: /^Reprendre \d+ dossiers?$/ }).click();
   await page.getByText(/dossiers? créés?/).first().waitFor();
   const created = server.tables.Patient.filter((p) => !known.has(p.id));
@@ -28,6 +36,7 @@ test('reprise d’un export KMEHR : vérifier, créer les dossiers, puis aucun d
   const records = () => ['MedicalHistory', 'Vaccination', 'Consultation', 'VitalSigns', 'LabResult', 'PatientDocument', 'Allergy']
     .map((name) => [name, (server.tables[name] || []).length]);
   await eventually(() => server.tables.ImportSession?.[0]?.status === 'Completed', 'reprise terminée');
+  assert.deepEqual(refused.sort(), ['bilan', 'trace']);
   const total = records();
 
   await page.getByRole('button', { name: 'Reprendre un autre fichier' }).click();

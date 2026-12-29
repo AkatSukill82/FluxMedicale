@@ -12890,7 +12890,10 @@
   "Les anciennes images ne s'impriment plus comme logo ou comme signature": "De oude afbeeldingen worden niet meer afgedrukt als logo of handtekening",
   "L'impression n'ajoute plus la date et l'adresse du site sur les papiers": "Bij het afdrukken komen de datum en het adres van de site niet meer op de papieren",
   "Encore en lecture : {0}.": "Nog aan het lezen: {0}.",
-  "Un dossier s'ouvre en entier même quand le serveur est très demandé, au lieu d'afficher « Pas lu »": "Een dossier opent volledig, ook als de server het druk heeft, in plaats van ‘Niet gelezen’ te tonen"
+  "Un dossier s'ouvre en entier même quand le serveur est très demandé, au lieu d'afficher « Pas lu »": "Een dossier opent volledig, ook als de server het druk heeft, in plaats van ‘Niet gelezen’ te tonen",
+  "Une reprise de dossiers dit toujours si elle est finie": "Een overname van dossiers zegt altijd of ze klaar is",
+  "Une reprise finie n'est plus marquée « Non terminée » quand le serveur est très demandé": "Een voltooide overname staat niet meer als ‘Niet voltooid’ wanneer de server het druk heeft",
+  "Chaque accès à un dossier reste noté dans le journal, même quand le serveur est très demandé": "Elke toegang tot een dossier blijft in het logboek staan, ook als de server het druk heeft"
  },
  "motifs": {
   "Arrivée : {0}.": "Nieuw: {0}.",

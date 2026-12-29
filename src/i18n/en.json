@@ -12890,7 +12890,10 @@
   "Les anciennes images ne s'impriment plus comme logo ou comme signature": "The old images are no longer printed as a logo or signature",
   "L'impression n'ajoute plus la date et l'adresse du site sur les papiers": "Printing no longer adds the date and site address to the papers",
   "Encore en lecture : {0}.": "Still reading: {0}.",
-  "Un dossier s'ouvre en entier même quand le serveur est très demandé, au lieu d'afficher « Pas lu »": "A record opens in full even when the server is busy, instead of showing “Not read”"
+  "Un dossier s'ouvre en entier même quand le serveur est très demandé, au lieu d'afficher « Pas lu »": "A record opens in full even when the server is busy, instead of showing “Not read”",
+  "Une reprise de dossiers dit toujours si elle est finie": "A record import always says whether it is finished",
+  "Une reprise finie n'est plus marquée « Non terminée » quand le serveur est très demandé": "A finished import is no longer marked “Not finished” when the server is busy",
+  "Chaque accès à un dossier reste noté dans le journal, même quand le serveur est très demandé": "Every access to a record stays in the log, even when the server is busy"
  },
  "motifs": {
   "Arrivée : {0}.": "Arrival: {0}.",
