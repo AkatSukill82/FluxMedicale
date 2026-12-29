@@ -32,7 +32,6 @@ import { toast } from 'sonner';
 import { ask } from '@/components/ask';
 import { plainError } from '@/lib/plainError';
 import { emailAppointmentReminder, emailPatient } from '@/lib/patientEmail';
-import { useCabinetFeatures } from '@/lib/cabinetFeatures';
 import { useEmailRefusals } from '../communication/useEmailRefusals';
 import { intervalleRdv } from '../agenda/agendaUtils';
 
@@ -85,9 +84,9 @@ const rendezVousDuRappel = async (reminder) => {
 };
 
 /** Envoie le texte neutre correspondant au rappel : ni son titre ni son message ne partent. */
-const envoyerRappel = async (reminder, envoi) => {
-  if (reminder.type === 'rdv') return emailAppointmentReminder({ ...envoi, rdv: await rendezVousDuRappel(reminder) });
-  return emailPatient({ ...envoi, kind: reminder.type === 'resultat' ? 'document' : 'rappel' });
+const envoyerRappel = async (reminder, patient) => {
+  if (reminder.type === 'rdv') return emailAppointmentReminder({ patient, rdv: await rendezVousDuRappel(reminder) });
+  return emailPatient({ patient, kind: reminder.type === 'resultat' ? 'document' : 'rappel' });
 };
 
 const CANAL_CONFIG = {
@@ -98,7 +97,6 @@ const CANAL_CONFIG = {
 
 export default function RemindersList({ reminders, onRefresh, showActions = false, showRetry = false }) {
   const queryClient = useQueryClient();
-  const { config } = useCabinetFeatures();
   const refusalFor = useEmailRefusals(showActions && reminders.length > 0);
 
   // Mutation pour envoyer un rappel
@@ -112,7 +110,7 @@ export default function RemindersList({ reminders, onRefresh, showActions = fals
       try {
         const [patient] = await base44.entities.Patient.filter({ id: reminder.patient_id });
         if (!patient) throw new Error("La fiche du patient n'est pas accessible.");
-        await envoyerRappel(reminder, { patient, cabinet: config?.cabinet_name, phone: config?.contact?.phone });
+        await envoyerRappel(reminder, patient);
       } catch (error) {
         await base44.entities.PatientReminder.update(reminder.id, {
           statut: 'echec',

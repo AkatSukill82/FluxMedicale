@@ -8,10 +8,24 @@
     },
     "sender_email": {
       "type": "string",
-      "description": "Email de l'exp\u00e9diteur"
+      "description": "Email de l'exp\u00e9diteur",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
     },
     "sender_name": {
-      "type": "string"
+      "type": "string",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
     },
     "content": {
       "type": "string",
@@ -56,7 +70,14 @@
       "items": {
         "type": "string"
       },
-      "description": "Participants de la conversation, recopi\u00e9s pour la r\u00e8gle de lecture"
+      "description": "Participants de la conversation, recopi\u00e9s pour la r\u00e8gle de lecture",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
     }
   },
   "required": [

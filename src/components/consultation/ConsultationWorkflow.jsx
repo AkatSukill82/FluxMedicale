@@ -400,7 +400,9 @@ function ConsultationPane({ patient, onClose, resume, onBusyChange, controls }) 
       if (isNew) {
         done.consultationId = (await base44.entities.Consultation.create({ ...consultation, creation_ref: done.ref })).id;
       } else {
-        await base44.entities.Consultation.update(done.consultationId, consultation);
+        // Le patient et l'auteur sont verrouillés dès la création.
+        const { patient_id: _patient, medecin_email: _author, ...changes } = consultation;
+        await base44.entities.Consultation.update(done.consultationId, changes);
       }
       if (draft) done.revisions = [...done.revisions.slice(-3), newRevision()];
       return doctor;

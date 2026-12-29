@@ -35,7 +35,7 @@ test('les listes de fiches partagées sont les mêmes partout', () => {
   assert.deepEqual(TEAM_ENTITIES, server.TEAM_ENTITIES);
   assert.deepEqual(OFFICE_ENTITIES, server.OFFICE_ENTITIES);
   const { database } = setUp();
-  const withField = Object.values(database.schemas).filter((s) => s.properties.cabinet_id?.rls && !['User', 'Patient', 'AuditLog', 'DataAccessLog'].includes(s.name)).map((s) => s.name);
+  const withField = Object.values(database.schemas).filter((s) => s.properties.cabinet_id?.rls && !['User', 'Patient', 'AuditLog', 'DataAccessLog', 'BarometerReport'].includes(s.name)).map((s) => s.name);
   assert.deepEqual(withField.sort(), [...PATIENT_ENTITIES, ...TEAM_ENTITIES, ...OFFICE_ENTITIES].sort());
   PATIENT_ENTITIES.forEach((name) => assert.ok(database.schemas[name].properties.patient_id, `${name}.patient_id`));
 });

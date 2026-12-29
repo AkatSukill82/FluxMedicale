@@ -383,6 +383,21 @@ test('des adresses et des numéros inventés ne remplissent pas l’agenda d’u
   assert.equal(tables.RendezVous.length, 20);
 });
 
+test('des demandes envoyées toutes ensemble ne passent pas les limites', async (t) => {
+  const times = Array.from({ length: 30 }, (_, i) => `${String(8 + Math.floor(i / 4)).padStart(2, '0')}:${String((i % 4) * 15).padStart(2, '0')}`);
+  const burst = (name, expected, fields, from) => t.test(name, async (one) => {
+    const { book, tables } = world(one, { page: { duree: 15 } });
+    const answers = await Promise.all(times.map((heure_debut) => book({ heure_debut, ...fields }, from)));
+    const accepted = answers.filter(({ status }) => status === 200).length;
+    assert.ok(answers.every(({ status }) => [200, 429].includes(status)));
+    // Ce qui est refusé ne laisse rien dans l'agenda du médecin.
+    assert.deepEqual([accepted, tables.RendezVous.length], [expected, expected]);
+  });
+  await burst('un seul appareil', 5, {}, '10.9.9.9');
+  await burst('un seul numéro', 3, { patient_telephone: '0470 11 22 33' });
+  await burst('un seul médecin', 20, {});
+});
+
 test('une adresse qui lit la page sans arrêt est freinée une minute, les autres non', async (t) => {
   const { ask, clock } = world(t);
   const from = { 'cf-connecting-ip': '10.7.7.7' };

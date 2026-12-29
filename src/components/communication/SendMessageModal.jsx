@@ -26,7 +26,6 @@ import { format } from 'date-fns';
 import { dateLocale } from '@/i18n/dateLocale';
 import { emailAppointmentReminder, emailOf, emailPatient, emailRefusal } from '@/lib/patientEmail';
 import { detailLines, LANGUAGES, languageOf, slotOf } from '@/lib/patientEmailText';
-import { useCabinetFeatures } from '@/lib/cabinetFeatures';
 import { handleError } from '../utils/ErrorHandler';
 import { parseLocalDate } from '../agenda/agendaUtils';
 
@@ -73,7 +72,6 @@ export default function SendMessageModal({
   const [kind, setKind] = useState(presetKind || 'rappel');
   const [note, setNote] = useState('');
   const [selectedRdvId, setSelectedRdvId] = useState('');
-  const { config } = useCabinetFeatures();
   const refusal = emailRefusal(patient);
   const isReminder = kind === 'rappel_rendezvous';
   const langue = languageOf(patient);
@@ -134,9 +132,8 @@ export default function SendMessageModal({
       });
 
       try {
-        const mail = { patient, cabinet: config?.cabinet_name, phone: config?.contact?.phone || currentUser?.telephone_cabinet };
-        if (isReminder) await emailAppointmentReminder({ ...mail, rdv: selectedRdv });
-        else await emailPatient({ ...mail, kind });
+        if (isReminder) await emailAppointmentReminder({ patient, rdv: selectedRdv });
+        else await emailPatient({ patient, kind });
       } catch (error) {
         await base44.entities.PatientCommunication.update(communication.id, {
           status: 'failed',

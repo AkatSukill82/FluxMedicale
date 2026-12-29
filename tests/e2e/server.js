@@ -67,10 +67,11 @@ export async function startServer({ dist, data, port = 0, enforceRules = true, l
   };
   backend.database = database;
   backend.userOf = (request) => personOf(request.headers.get('authorization'));
-  /** E-mails partis, de l'écran ou d'une fonction. */
+  /** E-mails partis. */
   const emails = [];
   const sendEmail = async (mail) => { emails.push(mail); return { success: true }; };
   backend.sendEmail = sendEmail;
+  backend.askAi = async (request) => fakeAnswer(request.response_json_schema);
 
   async function entities(method, name, rest, url, body, user) {
     if (name === 'User' && rest === 'me') {
@@ -153,8 +154,8 @@ export async function startServer({ dist, data, port = 0, enforceRules = true, l
     if (match) {
       record('INT', match[1]);
       if (match[1].startsWith('Upload') && faults.uploadDelay) await new Promise((done) => { setTimeout(done, faults.uploadDelay); });
-      if (match[1] === 'InvokeLLM') return fakeAnswer(body.response_json_schema);
-      if (match[1] === 'SendEmail') return sendEmail(body);
+      // Payés en crédits : seules nos fonctions serveur les appellent.
+      if (['InvokeLLM', 'SendEmail'].includes(match[1])) throw new ApiError(403, match[1]);
       return { file_url: 'https://example.com/f.pdf', file_uri: `prive/${events.length}`, signed_url: 'https://example.com/f.pdf', success: true };
     }
     match = pathname.match(/\/auth\/([\w-]+)$/);

@@ -1,6 +1,7 @@
 import { isDoctor } from './auth.ts';
 import { addDays, brusselsDate, brusselsInstant, brusselsMidnight, brusselsMinutes, timeToMinutes } from './brussels.ts';
 import { asText } from './input.ts';
+import { nameShown } from './patientDoor.ts';
 import { inAgendaOf, practiceStamp } from './practice.ts';
 import { findAll } from './records.ts';
 
@@ -98,11 +99,10 @@ export async function openPage(db: Row, code: unknown): Promise<{ page: Row; doc
   return isDoctor(doctor) && isStillThere(page, doctor) ? { page, doctor } : null;
 }
 
-/** Noms montrés au patient. Sans nom, un compte Base44 porte parfois l'adresse e-mail : elle ne sort jamais. */
+/** Noms montrés au patient. */
 export async function publicNames(db: Row, doctor?: Row | null): Promise<{ medecin: string; cabinet: string }> {
-  const name = String(doctor?.full_name || '');
   const cabinet = doctor?.cabinet_membre === 'oui' && doctor.cabinet_id ? await db.Cabinet.get(doctor.cabinet_id).catch(() => null) : null;
-  return { medecin: name.includes('@') ? '' : name, cabinet: cabinet?.nom || '' };
+  return { medecin: nameShown(doctor?.full_name), cabinet: cabinet?.nom || '' };
 }
 
 const toTime = (minutes: number): string => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;

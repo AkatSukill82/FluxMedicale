@@ -23,5 +23,11 @@ export async function saveInami(before, after, userId) {
   return data.numero_inami;
 }
 
+/** Enregistre le numéro de compte s'il a changé. Le serveur seul l'écrit, sur le compte de la personne connectée. */
+export async function saveAccount(before, { iban = '', bic = '' }) {
+  if ((before?.iban || '') === iban && (before?.bic || '') === bic) return;
+  await base44.functions.invoke('cabinet', { action: 'set_account', iban, bic });
+}
+
 /** Code de la consultation au cabinet de ce médecin, ou undefined si l'INAMI n'en a pas pour lui. */
 export const usualCode = ({ specialite, accredite }) => findSpecialty(specialite)?.[accredite ? 'accredited' : 'code'];

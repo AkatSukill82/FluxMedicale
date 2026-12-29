@@ -226,3 +226,15 @@ test('le médecin parti, celui qui garde le dossier est prévenu à sa place, et
   assert.equal(w.tables.PatientChat.find((c) => c.patient_id === 'hidden').cabinet_id, 'anne');
   assert.equal((await w.as(ben, { action: 'start', patient_id: 'hidden', agreed: true })).status, 404);
 });
+
+test('un compte sans nom ne montre pas son adresse e-mail au patient', async (t) => {
+  const w = world(t);
+  const code = await w.start();
+  await w.as(anne, write('Bonjour'));
+  w.tables.Cabinet.length = 0;
+  Object.assign(w.tables.User.find(({ id }) => id === 'anne'), { full_name: anne.email });
+  w.tables.PatientChatMessage[0].author_name = anne.email;
+  const { status, data } = await w.visitor(open(code));
+  assert.deepEqual([status, data.practice, data.doctor, data.messages[0].name], [200, '', '', '']);
+  assert.doesNotMatch(JSON.stringify(data), /@/);
+});

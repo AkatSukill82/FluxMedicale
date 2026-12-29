@@ -70,7 +70,14 @@
     },
     "medecin_email": {
       "type": "string",
-      "description": "Email du médecin rédacteur"
+      "description": "Email du médecin rédacteur",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
     },
     "medecin_nom": {
       "type": "string",

@@ -4,6 +4,7 @@ import { base44 } from '@/api/base44Client';
 import { queryClientInstance } from '@/lib/query-client';
 import { toast } from 'sonner';
 import { plainError } from '@/lib/plainError';
+import { isSessionOver } from '@/lib/sessionPurge';
 import {
   cachePatients,
   cacheConsultations,
@@ -159,7 +160,11 @@ async function sendCreation(action) {
   const entity = base44.entities[action.entity];
   const data = stripSystemFields(action.data);
   const existing = await findAlreadyCreated(action, data);
-  if (existing) return entity.update(existing.id, data);
+  if (existing) {
+    // Le patient et l'auteur sont verrouillés dès la création.
+    const { patient_id: _patient, medecin_email: _author, ...changes } = data;
+    return entity.update(existing.id, changes);
+  }
 
   await markActionAttempted(action.id);
   return entity.create(data);
@@ -268,9 +273,12 @@ async function downloadData(options = {}) {
   let totalItems = 0;
   const errors = [];
   for (const [label, load, store] of steps) {
+    if (isSessionOver()) return false;
     toast.loading(`Téléchargement ${label}...`, { id: 'download-progress' });
     try {
       const items = await load();
+      // Déconnecté pendant la réponse : rien ne doit revenir sur ce poste, déjà vidé.
+      if (isSessionOver()) { toast.dismiss('download-progress'); return false; }
       await store(items);
       totalItems += items.length;
     } catch (error) {

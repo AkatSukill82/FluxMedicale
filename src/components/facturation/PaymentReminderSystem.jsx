@@ -13,7 +13,6 @@ import { ask } from '@/components/ask';
 import { plainError } from '@/lib/plainError';
 import { emailPatient } from '@/lib/patientEmail';
 import { detailLines, languageOf } from '@/lib/patientEmailText';
-import { useCabinetFeatures } from '@/lib/cabinetFeatures';
 import { useEmailRefusals } from '../communication/useEmailRefusals';
 import {
   formatCents,
@@ -46,7 +45,6 @@ const getDaysOverdue = (invoice) => {
 
 export default function PaymentReminderSystem() {
   const queryClient = useQueryClient();
-  const { config } = useCabinetFeatures();
   const refusalFor = useEmailRefusals();
 
   const { data: reminders = [], isLoading: loadingReminders } = useQuery({
@@ -91,9 +89,7 @@ export default function PaymentReminderSystem() {
       await emailPatient({
         patient,
         kind: 'paiement',
-        details,
-        cabinet: config?.cabinet_name,
-        phone: config?.contact?.phone || currentUser.telephone_cabinet
+        details
       });
 
       // L'e-mail est parti : un échec d'enregistrement ne doit pas inciter à le renvoyer.

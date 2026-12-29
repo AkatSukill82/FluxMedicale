@@ -25,11 +25,11 @@
     },
     "numero_inami": {
       "type": "string",
-      "description": "Num\u00e9ro INAMI (Belgique)",
+      "description": "Numéro INAMI (Belgique)",
       "rls": {
         "update": {
           "user_condition": {
-            "role": "admin"
+            "role": "systeme"
           }
         }
       }
@@ -52,11 +52,11 @@
     },
     "iban": {
       "type": "string",
-      "description": "IBAN pour facturation. Un mot de passe volé, sans le code, ne détourne pas les paiements",
+      "description": "IBAN pour facturation. Écrit par le serveur seul : ni un mot de passe volé, ni l'administrateur d'un autre cabinet ne détournent les paiements",
       "rls": {
         "update": {
           "user_condition": {
-            "data.acces_dossiers": "ouvert"
+            "role": "systeme"
           }
         }
       }
@@ -67,7 +67,7 @@
       "rls": {
         "update": {
           "user_condition": {
-            "data.acces_dossiers": "ouvert"
+            "role": "systeme"
           }
         }
       }

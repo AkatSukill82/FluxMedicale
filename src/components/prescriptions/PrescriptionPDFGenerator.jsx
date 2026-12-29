@@ -12,7 +12,6 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { recordPatientAccess } from '@/lib/auditLog';
-import { useCabinetFeatures } from '@/lib/cabinetFeatures';
 import { emailOf, emailPatient, emailRefusal } from '@/lib/patientEmail';
 import { uploadPrivateFile } from '@/lib/privateFiles';
 import { formatDate } from './drugSafety';
@@ -28,7 +27,6 @@ export default function PrescriptionPDFGenerator({
   const queryClient = useQueryClient();
   const [isDownloading, setIsDownloading] = useState(false);
   const [isPrinting, setIsPrinting] = useState(false);
-  const { config } = useCabinetFeatures();
   // L'ordonnance reçue n'est pas rechargée après ces actions : sans état local,
   // « Enregistrer » et « Prévenir » resteraient actifs et se répéteraient.
   const [isArchived, setIsArchived] = useState(!!prescription?.archived_in_patient_file);
@@ -152,9 +150,7 @@ export default function PrescriptionPDFGenerator({
     mutationFn: async () => {
       await emailPatient({
         patient,
-        kind: 'document',
-        cabinet: config?.cabinet_name || template?.cabinet_name,
-        phone: config?.contact?.phone || template?.phone
+        kind: 'document'
       });
       await base44.entities.Prescription.update(prescription.id, {
         email_sent: true,

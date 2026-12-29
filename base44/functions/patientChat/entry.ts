@@ -5,7 +5,7 @@ import { featureEnabled } from '../../shared/features.ts';
 import { asId, readBody } from '../../shared/input.ts';
 import { notifyPerson } from '../../shared/notify.ts';
 import { chatRefusal, hashLink, isBlocked, isLink, linkEnd, MAX_ATTEMPTS, MAX_PER_DAY, MAX_TEXT, newLink, SHOWN, videoLink } from '../../shared/patientChat.ts';
-import { birthDateOf, isSame, RE_DATE, refuseSlowly, responsibleName } from '../../shared/patientDoor.ts';
+import { birthDateOf, isSame, nameShown, RE_DATE, refuseSlowly, responsibleName } from '../../shared/patientDoor.ts';
 import { canWritePatient, keeperOf, practiceStamp } from '../../shared/practice.ts';
 import { LANGUAGES, plainText } from '../../shared/questionnaires.ts';
 
@@ -83,8 +83,8 @@ async function pageOf(db: Row, chat: Row, patient: Row): Promise<Row> {
     responsibleName(db, chat.cabinet_id),
   ]);
   return {
-    practice, doctor: doctor?.full_name || '',
-    messages: messages.reverse().map((m: Row) => ({ id: m.id, from: m.from, name: m.author_name || '', text: m.text, sent_at: m.sent_at })),
+    practice, doctor: nameShown(doctor?.full_name),
+    messages: messages.reverse().map((m: Row) => ({ id: m.id, from: m.from, name: nameShown(m.author_name), text: m.text, sent_at: m.sent_at })),
     visits: planned.filter((rdv: Row) => homes.includes(rdv.cabinet_id) && !ENDED.includes(rdv.statut) && videoLink(rdv.lien_video))
       .map((rdv: Row) => {
         const date = rdv.date.slice(0, 10);

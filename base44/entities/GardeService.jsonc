@@ -15,7 +15,14 @@
     },
     "medecin_email": {
       "type": "string",
-      "description": "Email du m\u00e9decin de garde"
+      "description": "Email du médecin de garde",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
     },
     "medecin_nom": {
       "type": "string"

@@ -1,7 +1,7 @@
 import { addDays, brusselsDate, brusselsMinutes } from './brussels.ts';
 import { featureEnabled } from './features.ts';
 import { notifyAdmins } from './notify.ts';
-import { answerRefusal, emailOf, isAccountRefusal, mayRemind, reminderEmail, slotOf } from './patientEmail.ts';
+import { answerRefusal, composeEmail, emailOf, isAccountRefusal, mayRemind, senderOf, slotOf } from './patientEmail.ts';
 import { canOpenPatient, isMember, keeperOf } from './practice.ts';
 
 /**
@@ -50,15 +50,6 @@ async function send(base44: any, mail: Row): Promise<Outcome> {
     if (status === 429) return 'busy';
     return !status || status === 408 || status >= 500 ? 'unclear' : 'refused';
   }
-}
-
-/** Nom et téléphone du cabinet où a lieu ce rendez-vous ; un médecin installé seul n'a que son téléphone. */
-function senderOf(rdv: Row, doctor: Row | undefined, cabinets: Row[], config: Row): { cabinet?: string; phone?: string } {
-  const home = cabinets.find(({ id }) => id === (rdv.cabinet_id || (isMember(doctor ?? null) && doctor!.cabinet_id)));
-  if (home) return { cabinet: home.nom, phone: home.telephone || doctor?.telephone_cabinet || config.contact?.phone };
-  // Plusieurs cabinets dans l'app : le nom général n'est pas forcément le sien.
-  if (cabinets.length) return { phone: doctor?.telephone_cabinet };
-  return { cabinet: config.cabinet_name, phone: config.contact?.phone || doctor?.telephone_cabinet };
 }
 
 /** Même trace que l'envoi à la main : ni nom, ni contenu. */
@@ -153,7 +144,9 @@ export async function remindPatients(base44: any): Promise<{ sent: number; faile
       );
       if (!updated) continue;
 
-      const outcome = await send(base44, reminderEmail({ patient: patient!, slot, ...senderOf(rdv, doctorOf.get(rdv.medecin_assigne), cabinets, config) }));
+      const doctor = doctorOf.get(rdv.medecin_assigne);
+      const home = rdv.cabinet_id || (isMember(doctor ?? null) ? doctor!.cabinet_id : undefined);
+      const outcome = await send(base44, composeEmail({ patient: patient!, kind: 'rappel_rendezvous', details: { slot }, ...senderOf(home, doctor, cabinets, config) }));
 
       if (outcome === 'account' || outcome === 'busy') {
         // Rien n'est parti : le rendez-vous redevient libre pour le prochain passage.

@@ -13,7 +13,7 @@ import { formatCents } from '../facturation/invoiceUtils';
 import { useSpecialistRates } from '../facturation/specialistRates';
 import { getOfficialRate } from '../facturation/tarifs';
 import { validateIBAN, validatePhone } from '../utils/validators';
-import { identityOf, isNumberLocked, saveInami, usualCode } from './identity';
+import { identityOf, isNumberLocked, saveAccount, saveInami, usualCode } from './identity';
 import IdentityFields from './IdentityFields';
 
 /** Première utilisation : ce qu'il faut pour que les ordonnances, les tarifs et les lettres soient justes. */
@@ -46,12 +46,12 @@ export default function StartDialog({ user, onClose }) {
   const save = useMutation({
     mutationFn: async () => {
       await saveInami(user.numero_inami, form.numero_inami);
+      await saveAccount(user, { iban: form.iban.trim(), bic: user.bic });
       await base44.auth.updateMe({
         specialite: form.specialite,
         accredite: form.accredite,
         adresse_cabinet: form.adresse_cabinet.trim(),
         telephone_cabinet: form.telephone_cabinet.trim(),
-        iban: form.iban.trim(),
         ...(canOfferUsual && offersUsual && { prestations_habituelles: [code] }),
       });
     },

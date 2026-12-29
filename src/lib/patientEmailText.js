@@ -8,8 +8,8 @@ import { usageRefusal } from './patientChoices.js';
  * il ne dit ni pourquoi la personne consulte, ni ce qu'elle prend, ni ce que
  * contient un document. Le contenu se remet au cabinet.
  *
- * Le rappel de la veille part du serveur : base44/shared/patientEmail.ts reprend les mêmes
- * règles et le même texte ; tests/unit/patientEmail.test.js compare les deux.
+ * Le serveur compose l'e-mail et refait ces contrôles : base44/shared/patientEmail.ts. Ici, ce que
+ * l'écran montre avant l'envoi ; tests/unit/patientEmail.test.js compare les deux.
  */
 export const LANGUAGES = [['fr', 'Français'], ['nl', 'Néerlandais'], ['en', 'Anglais']];
 
@@ -54,32 +54,6 @@ export function detailLines({ slot, isRemote, video, page, invoice, amount, due 
   ].filter(Boolean);
 }
 
-const escapeHtml = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-
-/** Demande d'envoi pour Base44, dans la langue du patient. Le nom et le téléphone du cabinet sont facultatifs. */
-export function composeEmail({ patient, kind, details = {}, cabinet, phone }) {
-  const language = languageOf(patient);
-  const text = EMAIL_TEXTS[language];
-  if (!text.kinds[kind]) throw new Error(`Type d'e-mail inconnu : ${kind}`);
-  const [subject, body, after] = text.kinds[kind];
-  const name = neutralName(cabinet);
-  const colon = language === 'fr' ? ' :' : ':';
-  const paragraphs = [
-    text.hello,
-    [body, ...detailLines(details, language), after].filter(Boolean).join('\n'),
-    [phone && `${text.phone}${colon} ${phone}`, name || text.unnamed].filter(Boolean).join('\n'),
-    [text.closing, text.stop].join('\n'),
-  ];
-  return {
-    to: emailOf(patient),
-    subject,
-    ...(name && { from_name: name }),
-    // Base44 lit `body` comme du HTML : sans balises, les lignes se suivraient.
-    body: paragraphs.map((part) => `<p>${escapeHtml(part).replace(/\n/g, '<br>')}</p>`).join('\n'),
-    text: paragraphs.join('\n\n'),
-  };
-}
-
 /** Le patient a-t-il accepté d'être contacté par e-mail ? L'absence de réponse vaut refus. */
 export const acceptsEmail = (patient) => {
   const consent = patient?.gdpr_consent;
@@ -103,16 +77,5 @@ export const emailRefusal = (patient) => {
 
 /** Même question pour le rappel de la veille, que personne ne relit avant son départ. */
 export const reminderRefusal = (patient) => (patient?.statut === 'Décédé' ? 'Le patient est noté décédé.' : emailRefusal(patient));
-
-/** Base44 peut répondre sans erreur et dire pourtant que rien n'est parti. */
-export const answerRefusal = (answer) => (answer?.success === false || answer?.error || ['error', 'failed'].includes(answer?.status)
-  ? String(answer.error?.message || answer.error || answer.message || 'refus') : null);
-
-/**
- * Ce refus vise-t-il l'app entière, et pas cette adresse ? Base44 n'écrit qu'à ses utilisateurs
- * inscrits, sauf avec une formule payante et un nom de domaine relié, et compte des crédits.
- */
-export const isAccountRefusal = ({ status, message }) => [402, 403].includes(status)
-  || (!/\b(invalid|malformed)\b/i.test(message || '') && /\b(plan|upgrade|subscription|billing|credits?|quota|domain|registered|app users?|external|outside)\b/i.test(message || ''));
 
 export const ACCOUNT_ADVICE = "Base44 n'écrit aux patients qu'avec une formule payante, un nom de domaine relié à l'app et des crédits restants.";

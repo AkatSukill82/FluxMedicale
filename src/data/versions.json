@@ -1,5 +1,18 @@
 [
   {
+    "number": "0.34",
+    "date": "2026-12-29",
+    "title": "Contrôle de sécurité",
+    "items": [
+      { "id": "0.34-1", "kind": "mieux", "text": "Avant chaque envoi à l'IA et chaque e-mail à un patient, le serveur vérifie lui aussi son accord" },
+      { "id": "0.34-2", "kind": "mieux", "text": "Une consultation terminée ne s'efface plus, et chaque fiche reste au nom de la personne qui l'a écrite" },
+      { "id": "0.34-3", "kind": "mieux", "text": "Vous seul pouvez changer votre numéro de compte" },
+      { "id": "0.34-4", "kind": "mieux", "text": "Agenda Google : une invitation à laquelle vous n'avez pas répondu n'entre plus dans FluxMed" },
+      { "id": "0.34-5", "kind": "mieux", "text": "Rendez-vous en ligne : les fausses réservations en série sont mieux bloquées" },
+      { "id": "0.34-6", "kind": "corrige", "text": "Se déconnecter arrête aussi un téléchargement en cours" }
+    ]
+  },
+  {
     "number": "0.33",
     "date": "2026-12-29",
     "title": "L'app s'adapte à tous les écrans",

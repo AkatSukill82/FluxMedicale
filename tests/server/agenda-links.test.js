@@ -32,6 +32,26 @@ test('Google : heures UTC, série, exception, date retirée, absence, et rien de
   assert.equal(read.appointments.find(({ title }) => title === 'Pansement déplacé').uid, 'serie@google.com 2027-04-12', 'désignée par sa date d’origine');
 });
 
+test('une invitation sans réponse ou refusée n’est pas un rendez-vous ; le patient invité, lui, peut ne pas avoir répondu', (t) => {
+  stopClock(t, SPRING);
+  const guest = (address, answer) => `ATTENDEE;ROLE=REQ-PARTICIPANT;PARTSTAT=${answer};CN=x:mailto:${address}`;
+  const from = (address) => `ORGANIZER;CN=x:mailto:${address}`;
+  const [me, other] = ['Tom.Agenda@example.be', 'inconnu@example.be'];
+  const file = (...head) => calendar(
+    ...head,
+    visit('sans-reponse', '20270324', '0900', 'Sans réponse', from(other), guest(me, 'NEEDS-ACTION')),
+    visit('refusee', '20270324', '1000', 'Refusée', from(other), guest(me, 'DECLINED')),
+    visit('acceptee', '20270324', '1100', 'Acceptée', from(other), guest(me, 'ACCEPTED')),
+    visit('patient', '20270324', '1200', 'Patient invité', from(me), guest(me, 'NEEDS-ACTION'), guest(other, 'NEEDS-ACTION')),
+    visit('simple', '20270324', '1300', 'Simple'),
+  );
+  const titles = (read) => read.appointments.map(({ title }) => title);
+  const kept = ['Acceptée', 'Patient invité', 'Simple'];
+  assert.deepEqual(titles(readCalendar(file(), undefined, ['', me.toLowerCase()])), kept);
+  assert.deepEqual(titles(readCalendar(file(`X-WR-CALNAME:${me}`))), kept, 'Google nomme souvent l’agenda par son adresse');
+  assert.equal(titles(readCalendar(file())).length, 5, 'adresse inconnue : rien ne se perd');
+});
+
 test('Outlook : fuseau au nom de Windows, série par-dessus le changement d’heure de mars, garde de nuit', (t) => {
   stopClock(t, SPRING);
   const read = readCalendar(sample('outlook'));

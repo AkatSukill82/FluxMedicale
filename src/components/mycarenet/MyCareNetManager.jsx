@@ -105,7 +105,6 @@ export default function MyCareNetManager() {
       if (existingConfig) {
         return base44.entities.MyCareNetConfig.update(existingConfig.id, {
           ...data,
-          medecin_email: currentUser.email,
           connection_status: 'configured'
         });
       } else {

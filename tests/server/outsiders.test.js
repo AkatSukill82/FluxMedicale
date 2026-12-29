@@ -25,16 +25,19 @@ test('un compte sans cabinet ne lit aucune fiche des autres, quelle que soit la 
   const record = {
     ...by(anne, 'r', OAK), is_shared: true, statut: 'Completee', status: 'open', medecin_email: anne.email, recipient_email: anne.email, participants: [anne.email],
   };
-  const readable = Object.values(schemas)
-    .filter(({ name, rls }) => name !== 'User' && allows(rls?.read, record, stranger)).map(({ name }) => name);
-  assert.deepEqual(readable.sort(), PUBLIC_LISTS);
+  // Même une fois connecté pour de bon : un accès fermé ne lit rien du tout.
+  const opened = { ...stranger, acces_dossiers: 'ouvert' };
+  const readable = (who) => Object.values(schemas).filter(({ name, rls }) => name !== 'User' && allows(rls?.read, record, who)).map(({ name }) => name).sort();
+  assert.deepEqual([readable(opened), readable(stranger)], [PUBLIC_LISTS, []]);
   const writable = Object.values(schemas)
-    .filter(({ name, rls }) => name !== 'User' && ['update', 'delete'].some((operation) => allows(rls?.[operation], record, stranger))).map(({ name }) => name);
+    .filter(({ name, rls }) => name !== 'User' && ['update', 'delete'].some((operation) => allows(rls?.[operation], record, opened))).map(({ name }) => name);
   assert.deepEqual(writable, []);
 });
 
 test('un compte sans cabinet n’écrit rien qu’un autre verrait', () => {
   const { schemas } = setUp({ User: PEOPLE }).database;
+  // Sans accès ouvert, tout serait refusé et l'essai ne dirait rien.
+  const [writer, reader] = [stranger, anne].map((who) => ({ ...who, acces_dossiers: 'ouvert' }));
   const forged = {
     ...by(stranger, 'r', {}), sender_email: stranger.email, participants: [stranger.email, anne.email], recipient_email: anne.email,
     medecin_email: anne.email, medecin_assigne: anne.email, author_id: stranger.id, user_email: stranger.email, requested_by: stranger.email,
@@ -42,7 +45,7 @@ test('un compte sans cabinet n’écrit rien qu’un autre verrait', () => {
   const creatable = Object.values(schemas).filter(({ name, rls }) => name !== 'User' && [undefined, '', 'oak', stranger.id]
     .some((home) => {
       const record = { ...forged, cabinet_id: home };
-      return allows(rls?.create, record, stranger) && allows(rls?.read, record, anne);
+      return allows(rls?.create, record, writer) && allows(rls?.read, record, reader);
     })).map(({ name }) => name);
   assert.deepEqual(creatable, []);
 });

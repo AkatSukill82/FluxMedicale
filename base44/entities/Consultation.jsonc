@@ -19,7 +19,14 @@
     },
     "medecin_email": {
       "type": "string",
-      "description": "Email du médecin responsable."
+      "description": "Email du médecin responsable.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
     },
     "date_consultation": {
       "type": "string",
@@ -472,66 +479,9 @@
       ]
     },
     "delete": {
-      "$and": [
-        {
-          "user_condition": {
-            "data.acces_dossiers": "ouvert"
-          }
-        },
-        {
-          "$or": [
-            {
-              "created_by_id": "{{user.id}}"
-            },
-            {
-              "created_by": "{{user.email}}"
-            },
-            {
-              "$and": [
-                {
-                  "$or": [
-                    {
-                      "user_condition": {
-                        "role": "editor"
-                      }
-                    },
-                    {
-                      "user_condition": {
-                        "role": "admin"
-                      }
-                    }
-                  ]
-                },
-                {
-                  "data.medecin_email": "{{user.email}}"
-                },
-                {
-                  "$or": [
-                    {
-                      "$and": [
-                        {
-                          "user_condition": {
-                            "data.cabinet_membre": "oui"
-                          }
-                        },
-                        {
-                          "data.cabinet_id": "{{user.data.cabinet_id}}"
-                        }
-                      ]
-                    },
-                    {
-                      "data.cabinet_id": "{{user.id}}"
-                    }
-                  ]
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "data.statut": "Brouillon"
-        }
-      ]
+      "user_condition": {
+        "role": "systeme"
+      }
     }
   }
 }

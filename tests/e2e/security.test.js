@@ -112,3 +112,38 @@ test('une image cachée dans une lettre ne prévient personne de son ouverture',
   assert.doesNotMatch(await page.evaluate(() => window.imprime), /pirate/);
   assert.deepEqual(asked, []);
 });
+
+test('se déconnecter pendant un téléchargement : aucun dossier ne revient sur le poste', async (t) => {
+  const { open } = await startApp(t);
+  const page = await open('tom', 'Dashboard');
+  const settings = page.getByRole('button', { name: /^Paramètres :/ }).first();
+  await settings.waitFor();
+  let late = 0;
+  // Tout le réseau est lent : la page vit encore quand la réponse arrive, le temps de fermer la séance.
+  await page.context().route(/\/api\//, async (route) => {
+    await new Promise((done) => { setTimeout(done, 1500); });
+    if (/entities\/Patient(\?|$)/.test(route.request().url())) late += 1;
+    await route.fallback().catch(() => {});
+  });
+  await settings.click();
+  await page.getByRole('button', { name: /Visite à domicile/ }).first().click();
+  await page.getByRole('button', { name: /élécharger/ }).first().click();
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Escape');
+  const leave = page.getByRole('button', { name: /Se déconnecter/ });
+  await page.waitForTimeout(200);
+  if (!await leave.count()) await settings.click();
+  await leave.first().click();
+  await page.waitForURL(/connexion/, { timeout: 20_000 });
+  await page.waitForTimeout(2000);
+  assert.ok(late > 0, 'une réponse était bien en route');
+  const kept = await page.evaluate(async () => {
+    if (!(await indexedDB.databases()).some(({ name }) => name === 'medical_app_offline_db')) return 0;
+    const db = await new Promise((done, fail) => { const r = indexedDB.open('medical_app_offline_db'); r.onsuccess = () => done(r.result); r.onerror = () => fail(r.error); });
+    let rows = 0;
+    for (const name of db.objectStoreNames) rows += await new Promise((done) => { const r = db.transaction(name).objectStore(name).count(); r.onsuccess = () => done(r.result); });
+    db.close();
+    return rows;
+  });
+  assert.equal(kept, 0);
+});

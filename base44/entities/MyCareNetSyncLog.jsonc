@@ -3,7 +3,14 @@
   "type": "object",
   "properties": {
     "medecin_email": {
-      "type": "string"
+      "type": "string",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
     },
     "sync_type": {
       "type": "string",

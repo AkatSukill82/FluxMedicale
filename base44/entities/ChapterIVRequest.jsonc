@@ -57,7 +57,14 @@
     },
     "prescriber_email": {
       "type": "string",
-      "description": "Email du prescripteur"
+      "description": "Email du prescripteur",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
     },
     "duration_requested": {
       "type": "number",

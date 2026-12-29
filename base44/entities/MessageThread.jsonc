@@ -21,7 +21,14 @@
       "items": {
         "type": "string"
       },
-      "description": "Emails des participants"
+      "description": "Emails des participants",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
     },
     "patient_id": {
       "type": "string",

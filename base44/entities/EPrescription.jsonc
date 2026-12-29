@@ -23,7 +23,14 @@
     },
     "medecin_email": {
       "type": "string",
-      "description": "Email du médecin prescripteur"
+      "description": "Email du médecin prescripteur",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
     },
     "medecin_nom": {
       "type": "string",

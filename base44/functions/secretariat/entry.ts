@@ -212,7 +212,9 @@ async function sendInvoices({ db, entities, waiting, doctorOf, sender, stamp, ba
     const taken: Row[] = [];
     for (const invoice of group) {
       // Écrit par le serveur seul, avant l'envoi : ce que la mutuelle reçoit ne vient jamais de l'écran.
-      const trainee = traineeOf(doctor.id, invoice.stagiaire_id || invoice.created_by_id, invoice.invoice_date.slice(0, 10));
+      // L'auteur d'abord : lui seul ne peut pas se cacher derrière un autre identifiant.
+      const visitDay = invoice.invoice_date.slice(0, 10);
+      const trainee = traineeOf(doctor.id, invoice.created_by_id, visitDay) || traineeOf(doctor.id, invoice.stagiaire_id, visitDay);
       await db.Invoice.update(invoice.id, { ...signature, ...internshipFields(doctor, trainee) });
       const { updated } = await entities.Invoice.updateMany({ id: invoice.id, status: invoice.status }, { $set: { status: 'SENT', batch_id: batch.id, sent_at: sentAt, envoye_par: sender } });
       if (updated) taken.push(invoice);
@@ -253,11 +255,19 @@ export default async function (req: Request): Promise<Response> {
       if (!waiting) return bad('Choisissez les attestations à envoyer');
       const others = [...new Set(waiting.map(doctorIdOf))].filter((id) => id && id !== user.id);
       const doctors: Row[] = [user, ...(others.length ? await db.User.filter({ id: { $in: others } }, 'full_name', 200) : [])];
+      const isColleague = (id: string) => id === user.id || doctors.some((doctor) => doctor.id === id && doctor.cabinet_membre === 'oui' && doctor.cabinet_id === practice);
+      // Médecin parti ou d'un autre cabinet : seulement ce qu'il a écrit lui-même, ou ce que le secrétariat a encodé quand il l'y autorisait.
+      const foreign = waiting.filter((invoice) => doctorIdOf(invoice) && !isColleague(doctorIdOf(invoice)) && invoice.created_by_id !== doctorIdOf(invoice)).map(({ id }) => id);
+      const encoded: Row[] = foreign.length ? await db.AuditLog.filter({ action: 'SERVER_INVOICE_BY_SECRETARIAT', target_id: { $in: foreign }, cabinet_id: practice }, 'timestamp', MAX_SENT) : [];
+      const isUnproven = (invoice: Row) => foreign.includes(invoice.id) && !encoded.some((line) => line.target_id === invoice.id);
       // L'assistant n'a pas le certificat de son maître de stage : une attestation au nom de celui-ci attend qu'il l'envoie, lui ou son secrétariat.
       const isTheirs = (invoice: Row) => user.role !== 'admin' && !!doctorIdOf(invoice) && doctorIdOf(invoice) !== user.id;
-      const held = waiting.filter(isTheirs).map(({ id }) => ({ id, reason: "Elle est au nom d'un autre médecin : c'est lui qui l'envoie, ou son secrétariat." }));
+      const held = waiting.filter((invoice) => isTheirs(invoice) || isUnproven(invoice)).map((invoice) => ({
+        id: invoice.id,
+        reason: isTheirs(invoice) ? "Elle est au nom d'un autre médecin : c'est lui qui l'envoie, ou son secrétariat." : 'Ce médecin ne travaille pas dans votre cabinet. Envoyez-la sur papier, ou annulez-la.',
+      }));
       const result = await sendInvoices({
-        db, entities: base44.entities, waiting: waiting.filter((invoice) => !isTheirs(invoice)), doctorOf: (invoice) => doctors.find(({ id }) => id === (doctorIdOf(invoice) || user.id)),
+        db, entities: base44.entities, waiting: waiting.filter((invoice) => !isTheirs(invoice) && !isUnproven(invoice)), doctorOf: (invoice) => doctors.find(({ id }) => id === (doctorIdOf(invoice) || user.id)),
         sender: nameOf(user), stamp: { cabinet_id: practice, ...(user.role !== 'admin' && { medecin_id: user.id }) }, batchNumber: asText(body.batch_number, 60),
         journal: (id, details) => journal('SERVER_INVOICES_SENT', 'InvoiceBatch', id, details),
       });

@@ -23,3 +23,27 @@ export const usageRefusal = (patient, use) => {
   }
   return null;
 };
+
+/**
+ * Accords pour l'IA, un par usage. Le serveur refait ce contrôle avant chaque envoi : base44/shared/aiConsent.ts,
+ * comparé par tests/unit/aiConsent.test.js.
+ */
+const agreed = (patient, field) => Boolean(patient.gdpr_consent && !patient.gdpr_consent.revoked && patient.gdpr_consent[field] === true);
+
+/** Pourquoi un texte tiré du dossier de ce patient ne peut pas partir, ou null. */
+export const aiTextRefusal = (patient) => usageRefusal(patient, 'ia')
+  || (patient && !agreed(patient, 'ai_text_consent')
+    ? "Le patient n'a pas donné son accord pour l'IA sur du texte (fiche administrative, accords du patient)."
+    : null);
+
+/** Pourquoi une photo, une voix ou un scan de ce patient ne peut pas partir, ou null. */
+export const aiFileRefusal = (patient) => usageRefusal(patient, 'ia')
+  || (patient && !agreed(patient, 'ai_media_consent')
+    ? "Le patient n'a pas donné son accord pour l'IA sur photo ou voix (fiche administrative, accords du patient)."
+    : null);
+
+/** Pourquoi toute la visite de ce patient ne peut pas être enregistrée, ou null. L'accord pour une dictée ne suffit pas. */
+export const aiListeningRefusal = (patient) => usageRefusal(patient, 'ia')
+  || (!patient || !agreed(patient, 'ai_listening_consent')
+    ? "Le patient n'a pas donné son accord pour l'écoute de la consultation (fiche administrative, accords du patient)."
+    : null);

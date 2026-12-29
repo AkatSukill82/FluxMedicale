@@ -210,8 +210,10 @@ test('chaque fonction refuse un accès fermé, sauf celles qui ne lisent aucun d
   }
 });
 
-/** Listes officielles, réglages et noms de cabinets : rien d'un patient. Une nouvelle table ne s'y ajoute qu'après réflexion. */
-const FREE = ['Cabinet', 'CabinetConfig', 'Drug', 'ExternalDoctor', 'MemoCode', 'MutuelleConvention', 'NomenCode', 'Nomenclature', 'NomenclatureAuto', 'ReleaseEdit', 'Tarif', 'User'];
+/** Son propre compte, lu pour demander le code. Une nouvelle table ne s'y ajoute qu'après réflexion. */
+const FREE = ['User'];
+/** Tables d'anciens écrans, que plus rien ne lit : fermées à tous, sauf au serveur. */
+const UNUSED = ['ActivityStats', 'AgendaACL', 'CabinetStock', 'ExternalCalendarSync', 'FormationCredit', 'LiaisonHistory', 'MedecinSecretaireLiaison', 'ReminderTemplate'];
 
 test('toute entité exige l’accès ouvert, une nouvelle aussi', () => {
   const { schemas } = setUp().database;
@@ -225,16 +227,30 @@ test('toute entité exige l’accès ouvert, une nouvelle aussi', () => {
   assert.deepEqual(FREE.filter((name) => Object.keys(schemas[name].properties).some((field) => named.test(field))), []);
 });
 
+test('une table que l’app n’utilise plus reste fermée', () => {
+  const { schemas } = setUp().database;
+  const sources = ['src', 'base44/functions', 'base44/shared'].flatMap((folder) => fs.readdirSync(new URL(`../../${folder}/`, import.meta.url), { recursive: true })
+    .filter((file) => /\.(jsx?|ts)$/.test(file) && !/i18n/.test(file)).map((file) => fs.readFileSync(new URL(`../../${folder}/${file.replaceAll('\\', '/')}`, import.meta.url), 'utf8'))).join('\n');
+  for (const name of UNUSED) {
+    assert.deepEqual(new Set(Object.values(schemas[name].rls).map((rule) => JSON.stringify(rule))), new Set(['{"user_condition":{"role":"systeme"}}']), name);
+    assert.doesNotMatch(sources, new RegExp(`\\b${name}\\b`), `${name} sert à nouveau : écrivez-lui de vraies règles`);
+  }
+});
+
 test('mot de passe volé, sans le code : ni l’IBAN, ni les réglages, ni les listes ne changent', async () => {
   const { database, now, tables } = world({ CabinetConfig: [{ id: 'cfg' }], Tarif: [{ id: 't', code: 'X' }], ExternalDoctor: [{ id: 'e', created_by_id: 'anne', name: 'Dr Peeters' }] });
-  await refused(database.updateSelf(now(), { iban: 'BE00' }));
   for (const [entity, id] of [['CabinetConfig', 'cfg'], ['Tarif', 't'], ['ExternalDoctor', 'e'], ['Cabinet', null]]) {
     const closed = database.entity(entity, now('boss'));
     await refused(id ? closed.update(id, { name: 'x' }) : closed.create({ nom: 'x', adresse: 'x', ville: 'x' }));
   }
   await open();
-  await database.updateSelf(now(), { iban: 'BE00' });
-  assert.equal(tables.User.find((u) => u.id === 'anne').iban, 'BE00');
+  // Le numéro de compte part sur les factures : le serveur seul l'écrit, sur le compte de la personne connectée.
+  await refused(database.updateSelf(now(), { iban: 'BE68 5390 0754 7034' }));
+  await refused(database.entity('User', now('boss')).update('anne', { iban: 'BE68 5390 0754 7034' }));
+  const save = (iban, bic = '') => call('cabinet', { action: 'set_account', user_id: 'boss', iban, bic });
+  for (const [iban, bic] of [['BE00 5390 0754 7034'], ['BE68'], ['BE68 5390 0754 7034', 'X']]) assert.equal((await save(iban, bic)).status, 400, iban);
+  assert.equal((await save('BE68 5390 0754 7034', 'GKCCBEBB')).status, 200);
+  assert.deepEqual(tables.User.filter(({ iban }) => iban).map(({ id, bic }) => [id, bic]), [['anne', 'GKCCBEBB']]);
 });
 
 test('sans passage horaire, un accès périmé se ferme à la demande de code', async (t) => {

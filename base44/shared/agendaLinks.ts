@@ -193,6 +193,11 @@ async function storeAbsences(db: Row, link: Row, doctor: Row, calendar: Calendar
   return changes + created.length > 0;
 }
 
+/** Google écrit l'adresse du médecin dans l'adresse secrète de son agenda. */
+function ownerIn(address: string): string {
+  try { return /[^/\s]+@[^/\s]+/.exec(decodeURIComponent(new URL(address).pathname))?.[0] || ''; } catch { return ''; }
+}
+
 /** Contenu de l'agenda, sans ce que FluxMed y a lui-même envoyé. Lève une `AgendaError`. */
 export async function openCalendar(db: Row, address: string, doctor: Row): Promise<Calendar> {
   const text = await downloadCalendar(address);
@@ -201,7 +206,7 @@ export async function openCalendar(db: Row, address: string, doctor: Row): Promi
   });
   const googleIds = new Set(sent.map((rdv) => `${rdv.google_calendar_event_id}@google.com`));
   try {
-    return readCalendar(text, (uid) => googleIds.has(uid));
+    return readCalendar(text, (uid) => googleIds.has(uid), [ownerIn(address), doctor.email]);
   } catch (error) {
     // Le texte d'une autre erreur peut reprendre un morceau de l'agenda.
     throw error instanceof AgendaError ? error : new AgendaError('illisible');

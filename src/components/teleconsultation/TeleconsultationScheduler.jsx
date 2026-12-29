@@ -22,7 +22,6 @@ import { emailPatient, emailRefusal } from '@/lib/patientEmail';
 import { neutralLink, slotOf } from '@/lib/patientEmailText';
 import { videoLink } from '@/lib/videoLink';
 import VideoLinkField, { lastVideoLink } from './VideoLinkField';
-import { useCabinetFeatures } from '@/lib/cabinetFeatures';
 import { handleError } from '../utils/ErrorHandler';
 import { decrireConflits, getPatientDisplayName, trouverConflits } from '../agenda/agendaUtils';
 import { tellGoogle } from '../agenda/googleAgenda';
@@ -36,7 +35,6 @@ const prochaineHeure = () => {
 
 export default function TeleconsultationScheduler({ isOpen, onClose, preSelectedPatient = null, preSelectedDate = null }) {
   const queryClient = useQueryClient();
-  const { config } = useCabinetFeatures();
   const [formData, setFormData] = useState({
     patient_id: preSelectedPatient?.id || '',
     date: preSelectedDate || format(prochaineHeure(), 'yyyy-MM-dd'),
@@ -83,9 +81,7 @@ export default function TeleconsultationScheduler({ isOpen, onClose, preSelected
         emailStatut = await emailPatient({
           patient,
           kind: 'rendezvous',
-          details: { slot: slotOf(rendezVous), isRemote: true, video: mailedLink },
-          cabinet: config?.cabinet_name,
-          phone: config?.contact?.phone || currentUser.telephone_cabinet
+          details: { slot: slotOf(rendezVous), isRemote: true, video: mailedLink }
         }).then(() => 'envoye', () => 'echec');
       }
 

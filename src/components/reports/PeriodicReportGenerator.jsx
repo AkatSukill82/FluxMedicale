@@ -25,7 +25,6 @@ import PatientPicker from '../communication/PatientPicker';
 import { AiContentNotice, AiGate, aiMention } from '@/components/ai/AiGate';
 import { askAi, IN_LANGUAGE, isAiRefusal } from '@/lib/ai';
 import { recordPatientAccess } from '@/lib/auditLog';
-import { useCabinetFeatures } from '@/lib/cabinetFeatures';
 import { emailPatient, emailRefusal } from '@/lib/patientEmail';
 import { paperHtml } from '@/lib/paperHtml';
 import { TONES } from '@/lib/paperTones';
@@ -68,7 +67,6 @@ export default function PeriodicReportGenerator({ isOpen, onClose, patient = nul
   const [isSaving, setIsSaving] = useState(false);
   const [isEmailing, setIsEmailing] = useState(false);
   const [savedReport, setSavedReport] = useState(null);
-  const { config } = useCabinetFeatures();
 
   // L'aperçu ne vaut que pour le patient et la période qui l'ont produit.
   useEffect(() => {
@@ -305,9 +303,7 @@ ${contexte}`,
     try {
       await emailPatient({
         patient: selectedPatientData,
-        kind: 'document',
-        cabinet: config?.cabinet_name,
-        phone: config?.contact?.phone
+        kind: 'document'
       });
       toast.success('Patient prévenu par e-mail. Le rapport est à lui remettre au cabinet.');
     } catch (error) {

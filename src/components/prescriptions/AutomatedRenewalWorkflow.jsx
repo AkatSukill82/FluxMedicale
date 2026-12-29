@@ -6,7 +6,6 @@ import { AlertTriangle, CheckCircle, Circle, Loader2, MinusCircle } from 'lucide
 import { toast } from 'sonner';
 import { addDays, format } from 'date-fns';
 import { recordAudit } from '@/lib/auditLog';
-import { useCabinetFeatures } from '@/lib/cabinetFeatures';
 import { emailOf, emailPatient, emailRefusal } from '@/lib/patientEmail';
 import { escapeHtml } from '@/lib/sanitizeHtml';
 import { plainError } from '@/lib/plainError';
@@ -58,7 +57,6 @@ const buildDocumentHtml = ({ prescription, patient, doctor }) => `
  */
 export default function AutomatedRenewalWorkflow({ renewalRequest, patient, autoStart = false, onClose }) {
   const queryClient = useQueryClient();
-  const { config } = useCabinetFeatures();
   const [status, setStatus] = useState('IDLE');
   const [steps, setSteps] = useState({});
   const [errorMessage, setErrorMessage] = useState('');
@@ -149,9 +147,7 @@ export default function AutomatedRenewalWorkflow({ renewalRequest, patient, auto
         if (refusal) return { skipped: `${refusal} Prévenez-le d'une autre façon.` };
         await emailPatient({
           patient,
-          kind: 'renouvellement',
-          cabinet: config?.cabinet_name,
-          phone: config?.contact?.phone || doctor.telephone_cabinet
+          kind: 'renouvellement'
         });
         await base44.entities.PrescriptionRenewalRequest.update(renewalRequest.id, { notification_sent: true });
       });

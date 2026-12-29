@@ -18,10 +18,24 @@
       "description": "ID du canal (general, urgences, etc. ou conversation privée)"
     },
     "sender_email": {
-      "type": "string"
+      "type": "string",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
     },
     "sender_name": {
-      "type": "string"
+      "type": "string",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
     },
     "content": {
       "type": "string",

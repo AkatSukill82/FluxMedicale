@@ -1,9 +1,11 @@
 import { base44 } from '@/api/base44Client';
 import { recordAudit } from '@/lib/auditLog';
 import { EXTERNAL_SERVICES, getCabinetFeatures } from '@/lib/cabinetFeatures';
-import { usageRefusal } from '@/lib/patientChoices';
+import { aiFileRefusal, aiListeningRefusal, aiTextRefusal } from '@/lib/patientChoices';
 import { signedUrl, uploadPrivateFile } from '@/lib/privateFiles';
 import { LANG } from '@/i18n/language';
+
+export { aiFileRefusal, aiListeningRefusal, aiTextRefusal } from '@/lib/patientChoices';
 
 /**
  * Seul point d'appel de l'IA.
@@ -11,7 +13,8 @@ import { LANG } from '@/i18n/language';
  * Tout ce qui part d'ici quitte le dossier du patient. Quatre garanties :
  * le cabinet a activé le service, le patient a donné son accord, l'identité
  * est retirée du texte, et chaque envoi laisse d'abord une trace (qui, quand,
- * pourquoi, jamais le contenu). Sans trace, rien ne part.
+ * pourquoi, jamais le contenu). Sans trace, rien ne part. La fonction serveur
+ * `aiAsk` revérifie le réglage, l'accord et le dossier, et compte les demandes.
  *
  * Le modèle, et donc le fournisseur et son pays, est celui réglé dans Base44.
  */
@@ -31,24 +34,6 @@ export class AiRefusedError extends Error {
     this.name = 'AiRefusedError';
   }
 }
-
-/** Pourquoi un texte tiré du dossier de ce patient ne peut pas partir, ou null. */
-export const aiTextRefusal = (patient) => usageRefusal(patient, 'ia')
-  || (patient && patient.gdpr_consent?.ai_text_consent !== true
-    ? "Le patient n'a pas donné son accord pour l'IA sur du texte (fiche administrative, accords du patient)."
-    : null);
-
-/** Pourquoi une photo, une voix ou un scan de ce patient ne peut pas partir, ou null. */
-export const aiFileRefusal = (patient) => usageRefusal(patient, 'ia')
-  || (patient && patient.gdpr_consent?.ai_media_consent !== true
-    ? "Le patient n'a pas donné son accord pour l'IA sur photo ou voix (fiche administrative, accords du patient)."
-    : null);
-
-/** Pourquoi toute la visite de ce patient ne peut pas être enregistrée, ou null. L'accord pour une dictée ne suffit pas. */
-export const aiListeningRefusal = (patient) => usageRefusal(patient, 'ia')
-  || (patient?.gdpr_consent?.ai_listening_consent !== true || patient.gdpr_consent.revoked
-    ? "Le patient n'a pas donné son accord pour l'écoute de la consultation (fiche administrative, accords du patient)."
-    : null);
 
 /** Refus prévu (service éteint, choix du patient) : son message s'affiche tel quel. */
 export const isAiRefusal = (error) => error instanceof AiDisabledError || error instanceof AiRefusedError;
@@ -157,23 +142,27 @@ async function requireFeature(feature) {
   if (!features[feature]) throw new AiDisabledError(feature);
 }
 
-/**
- * L'appel lui-même passe par la fonction serveur `aiAsk` : les crédits d'intégration
- * du cabinet ne se consomment pas depuis une page, hors de l'app.
- */
-async function invokeAi({ prompt, schema, fileUrls }) {
+/** @param {'texte'|'fichier'|'ecoute'} request.use  accord du patient que le serveur vérifie */
+async function invokeAi({ use, patient, prompt, schema, fileUrls }) {
   let response;
   try {
     response = await base44.functions.invoke('aiAsk', {
+      use,
+      patient_id: patient.id,
       prompt,
       ...(schema && { schemaJson: JSON.stringify(schema) }),
-      ...(fileUrls?.length > 0 && { fileUrls }),
+      ...(fileUrls && { fileUrls }),
     });
   } catch (error) {
     throw new Error(error?.response?.data?.error || "L'IA n'a pas répondu.");
   }
   return response?.data?.answer;
 }
+
+/** Sans la fiche, ni l'accord ni l'identité à retirer ne sont connus. */
+const requirePatient = (patient) => {
+  if (!patient?.id) refuse("La fiche du patient n'est pas encore chargée. Réessayez.");
+};
 
 /** Écrite avant l'envoi : si la réponse échoue, le contenu est quand même parti. */
 async function trace(purpose, patient, kind, files) {
@@ -195,18 +184,20 @@ async function trace(purpose, patient, kind, files) {
  * @param {object} request
  * @param {string} request.purpose  usage inscrit au journal, ex. « résumé de document »
  * @param {string} request.prompt   consigne et contenu
- * @param {object} [request.patient] fiche complète, pour savoir quoi retirer
+ * @param {object} request.patient fiche complète, pour vérifier l'accord et savoir quoi retirer
  * @param {object} [request.schema] schéma JSON de la réponse attendue
  */
 export async function askAi({ purpose, prompt, patient, schema }) {
+  requirePatient(patient);
   await requireFeature('ai_text_enabled');
   refuse(aiTextRefusal(patient));
   await trace(purpose, patient, 'texte');
-  return invokeAi({ prompt: removeIdentity(prompt, patient), schema });
+  return invokeAi({ use: 'texte', patient, prompt: removeIdentity(prompt, patient), schema });
 }
 
 /** Lève une erreur si aucun fichier de ce patient ne peut partir. À appeler avant d'enregistrer une voix. */
 export async function requireFileConsent(patient, refusalOf = aiFileRefusal) {
+  requirePatient(patient);
   await requireFeature('ai_media_enabled');
   refuse(refusalOf(patient));
 }
@@ -225,6 +216,8 @@ export async function askAiAboutFile({ purpose, prompt, patient, schema, files =
   const uploaded = await Promise.all(files.map((file) => uploadPrivateFile(file)));
   await trace(purpose, patient, 'fichier', uploaded.length > 0 ? uploaded : undefined);
   return invokeAi({
+    use: refusalOf === aiListeningRefusal ? 'ecoute' : 'fichier',
+    patient,
     prompt: removeIdentity(prompt, patient),
     fileUrls: [...fileUrls, ...await Promise.all(uploaded.map((uri) => signedUrl(uri)))],
     schema,

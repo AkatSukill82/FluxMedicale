@@ -52,84 +52,24 @@
   ],
   "rls": {
     "create": {
-      "$and": [
-        {
-          "user_condition": {
-            "data.acces_dossiers": "ouvert"
-          }
-        },
-        {
-          "$or": [
-            {
-              "user_condition": {
-                "role": "admin"
-              }
-            },
-            {
-              "user_condition": {
-                "role": "editor"
-              }
-            }
-          ]
-        }
-      ]
+      "user_condition": {
+        "role": "systeme"
+      }
     },
     "read": {
-      "$and": [
-        {
-          "user_condition": {
-            "data.acces_dossiers": "ouvert"
-          }
-        },
-        {
-          "$or": [
-            {
-              "created_by_id": "{{user.id}}"
-            },
-            {
-              "created_by": "{{user.email}}"
-            }
-          ]
-        }
-      ]
+      "user_condition": {
+        "role": "systeme"
+      }
     },
     "update": {
-      "$and": [
-        {
-          "user_condition": {
-            "data.acces_dossiers": "ouvert"
-          }
-        },
-        {
-          "$or": [
-            {
-              "created_by_id": "{{user.id}}"
-            },
-            {
-              "created_by": "{{user.email}}"
-            }
-          ]
-        }
-      ]
+      "user_condition": {
+        "role": "systeme"
+      }
     },
     "delete": {
-      "$and": [
-        {
-          "user_condition": {
-            "data.acces_dossiers": "ouvert"
-          }
-        },
-        {
-          "$or": [
-            {
-              "created_by_id": "{{user.id}}"
-            },
-            {
-              "created_by": "{{user.email}}"
-            }
-          ]
-        }
-      ]
+      "user_condition": {
+        "role": "systeme"
+      }
     }
   }
 }

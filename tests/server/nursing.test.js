@@ -96,6 +96,7 @@ test('corriger le jour même, signaler au médecin, retirer avec une raison', as
   assert.equal((await as(nils, fix)).status, 404, 'seulement les siens');
   assert.equal((await as(nora, fix)).status, 200);
   assert.equal(tables.NursingCare[0].observations, 'Berges propres');
+  assert.equal(tables.NursingCare[0].vu_par, '', 'le médecin n’a pas lu ce texte-là');
   tables.NursingCare[0].created_date = '2026-12-27T08:00:00.000Z';
   assert.equal((await as(nora, fix)).status, 409, 'le lendemain, elle ne se corrige plus');
 

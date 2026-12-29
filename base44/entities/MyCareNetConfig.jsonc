@@ -4,7 +4,14 @@
   "properties": {
     "medecin_email": {
       "type": "string",
-      "description": "Email du m\u00e9decin"
+      "description": "Email du m\u00e9decin",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
     },
     "nihii": {
       "type": "string",

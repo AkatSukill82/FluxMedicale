@@ -16,10 +16,13 @@ export function isSame(a: string, b: string): boolean {
   return difference === 0;
 }
 
+/** Nom d'un compte montré au patient. Sans nom, Base44 y met parfois l'adresse e-mail : elle ne sort jamais. */
+export const nameShown = (name?: string | null): string => (String(name || '').includes('@') ? '' : String(name || ''));
+
 /** Qui est responsable des réponses : le cabinet, ou le médecin qui garde seul ce dossier. */
 export async function responsibleName(db: Row, home: string): Promise<string> {
   const cabinet = await db.Cabinet.get(home).catch(() => null);
-  return cabinet?.nom || (await db.User.get(home).catch(() => null))?.full_name || '';
+  return cabinet?.nom || nameShown((await db.User.get(home).catch(() => null))?.full_name);
 }
 
 export async function refuseSlowly(startedAt: number, error: string): Promise<Response> {

@@ -88,7 +88,14 @@
       "type": "string"
     },
     "medecin_email": {
-      "type": "string"
+      "type": "string",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
     },
     "medecin_nihii": {
       "type": "string"

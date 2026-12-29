@@ -88,7 +88,7 @@ export function createDatabase({ data = {}, enforceRules = true, onEvent = () =>
   // Leur séance avec : sans elle, le passage horaire les fermerait.
   if (access) tables.AccessSession.push(...tables.User.filter((u) => u.acces_dossiers === undefined).map((u) => ({ id: `seance-${u.id}`, user_id: u.id, empreinte: '', debut: '2020-01-01T00:00:00.000Z', fin: '2999-01-01T00:00:00.000Z' })));
   tables.User = tables.User.map(withAccess);
-  let counter = 0;
+  let counter = 0; // cinq chiffres : comme chez Base44, l'ordre des identifiants est celui des créations
 
   /** Accès d'une personne ; sans personne, l'accès « service » qui ignore les règles. */
   function entity(name, person, isService = false) {
@@ -144,7 +144,7 @@ export function createDatabase({ data = {}, enforceRules = true, onEvent = () =>
         check(values, false);
         const now = new Date().toISOString();
         const record = {
-          ...structuredClone(values), id: `${name.toLowerCase()}-n${++counter}`, created_date: now, updated_date: now,
+          ...structuredClone(values), id: `${name.toLowerCase()}-n${String(++counter).padStart(5, '0')}`, created_date: now, updated_date: now,
           ...(user && { created_by: user.email, created_by_id: user.id }),
         };
         if (!can('create', record)) refuse('create');

@@ -23,7 +23,7 @@ import OldRecordsDialog from '../components/gdpr/OldRecordsDialog';
 import CabinetEntries from '../components/cabinet/CabinetEntries';
 import { isMember } from '@/lib/practice';
 import CabinetManager from '../components/cabinet/CabinetManager';
-import { identityOf, isNumberLocked, saveInami } from '../components/profile/identity';
+import { identityOf, isNumberLocked, saveAccount, saveInami } from '../components/profile/identity';
 import IdentityFields from '../components/profile/IdentityFields';
 import AskDoctors from '../components/secretariat/AskDoctors';
 import BillingMandates from '../components/secretariat/BillingMandates';
@@ -279,8 +279,6 @@ export default function ProfilMedecinPage() {
         site_web: formData.site_web,
         
         // Facturation
-        iban: formData.iban,
-        bic: formData.bic,
         mode_facturation_defaut: formData.mode_facturation_defaut,
         texte_facture: formData.texte_facture,
         logo_url: formData.logo_url,
@@ -299,6 +297,8 @@ export default function ProfilMedecinPage() {
         dataToSave.accredite = formData.accredite;
         await saveInami(originalData.numero_inami, formData.numero_inami);
       }
+
+      await saveAccount(originalData, { iban: formData.iban.trim(), bic: formData.bic.trim() });
 
       // Mise à jour via API
       await base44.auth.updateMe(dataToSave);

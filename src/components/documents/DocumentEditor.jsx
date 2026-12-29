@@ -14,7 +14,6 @@ import { paperHtml } from '@/lib/paperHtml';
 import { TONES } from '@/lib/paperTones';
 import { printHtml } from '@/lib/printHtml';
 import { recordPatientAccess } from '@/lib/auditLog';
-import { useCabinetFeatures } from '@/lib/cabinetFeatures';
 import { emailPatient, emailRefusal } from '@/lib/patientEmail';
 import {
   FileText,
@@ -146,7 +145,6 @@ export default function DocumentEditor({
   const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
   const [savedDocument, setSavedDocument] = useState(null);
   const [errors, setErrors] = useState({});
-  const { config } = useCabinetFeatures();
   const refusal = emailRefusal(patient);
 
   const [showEHealthBoxSender, setShowEHealthBoxSender] = useState(false);
@@ -324,9 +322,7 @@ export default function DocumentEditor({
     try {
       await emailPatient({
         patient,
-        kind: 'document',
-        cabinet: config?.cabinet_name,
-        phone: config?.contact?.phone
+        kind: 'document'
       });
       toast.success('Patient prévenu par e-mail. Le document est à lui remettre au cabinet.');
     } catch (error) {

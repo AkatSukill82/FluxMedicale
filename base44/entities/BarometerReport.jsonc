@@ -5,7 +5,14 @@
   "properties": {
     "cabinet_id": {
       "type": "string",
-      "description": "Cabinet, ou médecin qui travaille seul"
+      "description": "Cabinet, ou médecin qui travaille seul",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
     },
     "barometer": {
       "type": "string",

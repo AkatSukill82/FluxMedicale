@@ -104,21 +104,30 @@
       ]
     },
     "read": {
-      "$or": [
+      "$and": [
         {
           "user_condition": {
-            "role": "admin"
+            "data.acces_dossiers": "ouvert"
           }
         },
         {
-          "user_condition": {
-            "role": "editor"
-          }
-        },
-        {
-          "user_condition": {
-            "role": "user"
-          }
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "user"
+              }
+            }
+          ]
         }
       ]
     },

@@ -54,7 +54,14 @@
     },
     "uploaded_by": {
       "type": "string",
-      "description": "Email de l'utilisateur qui a upload\u00e9"
+      "description": "Email de l'utilisateur qui a upload\u00e9",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
     },
     "is_sensitive": {
       "type": "boolean",

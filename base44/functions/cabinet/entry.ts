@@ -28,6 +28,8 @@ import { steady } from '../../shared/steady.ts';
  *  - ask_departure, cancel_departure, answer_departure : demander à partir avec ses patients DMG, y renoncer, répondre
  *  - set_inami      : enregistre le numéro INAMI d'un médecin. Il encode le sien une première
  *                     fois ; ensuite seul l'administrateur le corrige, car il signe ses ordonnances
+ *  - set_account    : l'appelant enregistre son propre numéro de compte. Aucun autre chemin ne l'écrit : il part sur
+ *                     ses factures
  *  - set_role       : administrateur, change le métier d'une personne (shared/staff.ts) ; ses autorisations de facturer
  *                     prennent fin. Plus de droits pour un membre : un médecin de son cabinet doit l'accepter
  *  - invite_post    : administrateur, retient le métier choisi en invitant quelqu'un ; sans adresse, donne les leurs aux
@@ -52,6 +54,16 @@ const BATCH_MS = 15_000; // un appel reste bien sous la limite de durée d'une f
 const PAGE = 5000;
 /** Leurs anciennes lignes suivent la personne qui a agi. */
 const JOURNALS = ['DataAccessLog', 'AuditLog'];
+
+/** Un IBAN dont la clé de contrôle est juste (ISO 7064, modulo 97). */
+function isIban(value: string): boolean {
+  const compact = value.replace(/\s/g, '').toUpperCase();
+  if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(compact) || (compact.startsWith('BE') && compact.length !== 16)) return false;
+  const digits = (compact.slice(4) + compact.slice(0, 4)).replace(/[A-Z]/g, (letter) => String(letter.charCodeAt(0) - 55));
+  let rest = 0;
+  for (const digit of digits) rest = (rest * 10 + Number(digit)) % 97;
+  return rest === 1;
+}
 
 /** Ce qui figure sur le papier à lettres d'un médecin, et rien d'autre de son compte. */
 const LETTERHEAD = ['id', 'full_name', 'email', 'specialite', 'numero_inami', 'adresse_cabinet', 'telephone_cabinet', 'site_web', 'iban', 'bic', 'logo_url'];
@@ -361,6 +373,16 @@ export default async function (req: Request): Promise<Response> {
           details: JSON.stringify({ avant: before || null, apres: digits }), timestamp: new Date().toISOString(),
         });
         return Response.json({ numero_inami: number });
+      }
+
+      case 'set_account': {
+        const iban = asText(body.iban, 50);
+        const bic = asText(body.bic, 20);
+        if (iban && !isIban(iban)) return bad("Ce numéro de compte n'est pas correct.");
+        if (bic && !/^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$/i.test(bic.replace(/\s/g, ''))) return bad("Ce code BIC n'est pas correct.");
+        await db.User.update(user.id, { iban, bic });
+        await journal('SERVER_ACCOUNT_NUMBER_SET', practiceStamp(user).cabinet_id, {});
+        return Response.json({ iban, bic });
       }
 
       case 'set_role': {

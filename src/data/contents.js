@@ -98,7 +98,7 @@ export const CONTENTS = [
       { id: 'arrive', text: "« Patient arrivé » et salle d'attente" },
       { id: 'conges', text: 'Indisponibilités et congés' },
       { id: 'rappel-email', text: 'Rappel par e-mail la veille, éteint par défaut, si le patient a donné son accord' },
-      { id: 'externe', text: 'Agenda externe (Google, Outlook, Apple ou autre) visible dans FluxMed, et heures de FluxMed visibles là-bas, sans nom ni motif' },
+      { id: 'externe', text: 'Agenda externe (Google, Outlook, Apple ou autre) visible dans FluxMed, et heures de FluxMed visibles là-bas, sans nom ni motif. Une invitation restée sans réponse n\'y entre pas' },
       { id: 'google', text: 'Google Agenda prévenu tout de suite, éteint par défaut : date et heure seulement' },
       { id: 'garde', text: 'Gardes et appels : le planning du mois, chaque appel noté avec son urgence, et les chiffres' },
     ],
@@ -191,7 +191,8 @@ export const CONTENTS = [
       { id: 'barriere', text: "Programme caché dans un texte, une lettre ou un fichier : bloqué" },
       { id: 'rgpd', text: 'Registre RGPD, demandes des patients et copie du dossier' },
       { id: 'conservation', text: 'Dossiers sans contact depuis plus de 30 ans : signalés au médecin, qui décide de les effacer. Impossible avant 30 ans' },
-      { id: 'externes', text: 'Services externes (IA, Google, rappel par e-mail) éteints par défaut' },
+      { id: 'auteur', text: "Une consultation terminée ne s'efface pas, et chaque fiche reste au nom de la personne qui l'a écrite" },
+      { id: 'externes', text: "Services externes (IA, Google, rappel par e-mail) éteints par défaut. Le serveur vérifie l'accord du patient avant chaque envoi" },
     ],
   },
 ];

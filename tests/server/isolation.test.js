@@ -31,8 +31,7 @@ const REFERENCES = [
 ];
 /** Gestion des comptes, incidents et modèles, pour l'administrateur de l'application. */
 const ADMIN_ONLY = [
-  'AccountingExportLog', 'ActivityStats', 'AgendaACL', 'AnonymousEpiData', 'CarePathway', 'DataBreach', 'Feedback', 'FormationCredit', 'LiaisonHistory',
-  'MedecinSecretaireLiaison', 'ProcessingActivity', 'TherapeuticScheme',
+  'AccountingExportLog', 'AnonymousEpiData', 'CarePathway', 'DataBreach', 'Feedback', 'ProcessingActivity', 'TherapeuticScheme',
 ];
 
 test('aucune fiche d’un cabinet ne s’ouvre ni ne se change ailleurs, table par table', () => {

@@ -13,7 +13,6 @@ import { useCabinetFeatures } from '@/lib/cabinetFeatures';
 import { emailPatient, emailRefusal } from '@/lib/patientEmail';
 import { plainError } from '@/lib/plainError';
 import { cn } from '@/lib/utils';
-import { messagesAddress } from '@/messages/path';
 import { newReference } from '@/questionnaire/send';
 import ChatLink from './ChatLink';
 import { chatRefusal, useChatAction, usePatientChat } from './usePatientChat';
@@ -60,7 +59,7 @@ function Start({ patient, isAgain, isBusy, onStart }) {
 
 /** Messages entre le patient et ses médecins, dans son dossier. */
 export default function PatientChatPanel({ patient, currentUser, canWrite, onDirtyChange }) {
-  const { features, config } = useCabinetFeatures();
+  const { features } = useCabinetFeatures();
   const { data, isLoading, isError, refetch } = usePatientChat(patient.id);
   const [link, setLink] = useState(null);
   const [text, setText] = useState('');
@@ -89,7 +88,7 @@ export default function PatientChatPanel({ patient, currentUser, canWrite, onDir
       setText('');
       // Un seul e-mail tant que le patient n'a pas lu : le suivant ne lui apprendrait rien.
       if (mailRefusal || (lastMine && !lastMine.read_at)) return;
-      await emailPatient({ patient, kind: 'message', details: { page: messagesAddress(window.location.origin) }, cabinet: config?.cabinet_name, phone: config?.contact?.phone })
+      await emailPatient({ patient, kind: 'message' })
         .then(() => toast.success('Message envoyé, patient prévenu par e-mail'), (error) => toast.warning("Message envoyé, mais l'e-mail n'est pas parti : prévenez le patient.", { description: plainError(error) }));
     },
     onError: (error) => toast.error("Le message n'est pas parti", { description: plainError(error) }),

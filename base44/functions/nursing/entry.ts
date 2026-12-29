@@ -194,7 +194,8 @@ export default async function (req: Request): Promise<Response> {
           if (!care || care.patient_id !== patient.id || care.infirmier_id !== user.id || care.retire_le) return bad('Soin introuvable', 404);
           if (brusselsDate(new Date(care.created_date)) !== brusselsDate()) return bad('Un soin ne se corrige que le jour même. Notez-en un nouveau, ou retirez celui-ci.', 409);
           if (care.actes.includes('autre') && !observations) return bad('Écrivez ce que vous avez fait');
-          await db.NursingCare.update(care.id, { fait_le: new Date(at).toISOString(), lieu: place, observations, plaie: wound || {}, corrige_le: new Date().toISOString() });
+          // Le médecin avait lu l'ancien texte : celui-ci est à relire.
+          await db.NursingCare.update(care.id, { fait_le: new Date(at).toISOString(), lieu: place, observations, plaie: wound || {}, corrige_le: new Date().toISOString(), vu_par: '', vu_le: '' });
           await journal('SERVER_NURSING_CARE_CORRECTED', 'NursingCare', care.id, {});
           await trace('UPDATE', patient.id, 'Soin infirmier', care.id);
           return Response.json({ id: care.id });

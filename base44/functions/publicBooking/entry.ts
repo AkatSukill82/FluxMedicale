@@ -59,6 +59,14 @@ const TYPES_CONSULTATION = [
 /** Réponse unique : elle ne dit pas si le code existe, si la page est coupée ou si un réglage manque. */
 const CLOSED = 'La réservation en ligne n\'est pas ouverte. Contactez le cabinet par téléphone.';
 /** Ni l'appareil ni le numéro : le second dirait que quelqu'un d'autre a réservé avec. */
+/** Réservations relues pour compter : au-delà, toutes les limites sont dépassées depuis longtemps. */
+const COUNTED = 100;
+/** Combien de réservations de la liste ont été écrites avant celle-ci. */
+function rankIn(list: { id: string; created_date: string }[], id: string): number {
+  const place = (rdv: { id: string; created_date: string }) => `${rdv.created_date} ${rdv.id}`;
+  const rank = [...list].sort((a, b) => place(a).localeCompare(place(b))).findIndex((rdv) => rdv.id === id);
+  return rank < 0 ? list.length : rank;
+}
 const TOO_MANY = 'Trop de demandes. Réessayez plus tard, ou contactez le cabinet par téléphone.';
 const TAKEN = 'Ce créneau n\'est plus disponible';
 
@@ -297,27 +305,21 @@ export default async function (req: Request): Promise<Response> {
         const oneHourAgo = new Date(Date.now() - 3600_000).toISOString();
         const oneDayAgo = new Date(Date.now() - 86_400_000).toISOString();
 
-        const recentFromIp = await db.RendezVous.filter({
-          booking_ip_hash: ipHash,
-          created_date: { $gte: oneHourAgo },
-        });
-        if (recentFromIp.length >= MAX_BOOKINGS_PER_IP_PER_HOUR) return json({ error: TOO_MANY }, req, 429);
+        const fromIp = () => db.RendezVous.filter({ booking_ip_hash: ipHash, created_date: { $gte: oneHourAgo } }, 'created_date', COUNTED);
+        if ((await fromIp()).length >= MAX_BOOKINGS_PER_IP_PER_HOUR) return json({ error: TOO_MANY }, req, 429);
 
         const found = await openPage(db, data.code);
         if (!found) return json({ error: CLOSED }, req, 404);
         const { doctor, page } = found;
         const medecin_assigne = doctor.email;
-        const recentFromContact = await db.RendezVous.filter({
+        const fromContact = () => db.RendezVous.filter({
           medecin_assigne,
           created_date: { $gte: oneDayAgo },
           $or: [{ patient_telephone }, ...(patient_email ? [{ patient_email }] : [])],
-        });
+        }, 'created_date', COUNTED);
         // Des adresses et des numéros inventés ne remplissent pas l'agenda d'un médecin.
-        const recentForDoctor = await db.RendezVous.filter({
-          medecin_assigne, source: 'en_ligne', created_date: { $gte: oneHourAgo },
-        }, 'created_date', MAX_BOOKINGS_PER_DOCTOR_PER_HOUR);
-        if (recentFromContact.length >= MAX_BOOKINGS_PER_CONTACT_PER_DAY
-          || recentForDoctor.length >= MAX_BOOKINGS_PER_DOCTOR_PER_HOUR) {
+        const forDoctor = () => db.RendezVous.filter({ medecin_assigne, source: 'en_ligne', created_date: { $gte: oneHourAgo } }, 'created_date', COUNTED);
+        if ((await fromContact()).length >= MAX_BOOKINGS_PER_CONTACT_PER_DAY || (await forDoctor()).length >= MAX_BOOKINGS_PER_DOCTOR_PER_HOUR) {
           return json({ error: TOO_MANY }, req, 429);
         }
 
@@ -349,7 +351,16 @@ export default async function (req: Request): Promise<Response> {
           ...practiceStamp(doctor),
         });
 
-        // 6. Détection d'une réservation concurrente sur le même créneau.
+        // 6. Des demandes envoyées ensemble passent toutes les limites avant la première écriture : on recompte.
+        //    Une limite atteinte par celles d'avant, et celle-ci disparaît, sans avoir été confirmée à personne.
+        const [ofIp, ofContact, ofDoctor] = await Promise.all([fromIp(), fromContact(), forDoctor()]);
+        if (rankIn(ofIp, newRdv.id) >= MAX_BOOKINGS_PER_IP_PER_HOUR || rankIn(ofContact, newRdv.id) >= MAX_BOOKINGS_PER_CONTACT_PER_DAY
+          || rankIn(ofDoctor, newRdv.id) >= MAX_BOOKINGS_PER_DOCTOR_PER_HOUR) {
+          await db.RendezVous.delete(newRdv.id);
+          return json({ error: TOO_MANY }, req, 429);
+        }
+
+        // 7. Détection d'une réservation concurrente sur le même créneau.
         //    La création n'est pas atomique : on relit, et seule la première
         //    réservation reste, même quand trois patients cliquent ensemble.
         const afterCreate = await db.RendezVous.filter({
@@ -360,10 +371,7 @@ export default async function (req: Request): Promise<Response> {
           ...agenda,
         });
         if (afterCreate.length > 1) {
-          const sorted = [...afterCreate].sort(
-            (a, b) => `${a.created_date} ${a.id}`.localeCompare(`${b.created_date} ${b.id}`),
-          );
-          if (sorted[0].id !== newRdv.id) {
+          if (rankIn(afterCreate, newRdv.id) > 0) {
             await db.RendezVous.update(newRdv.id, {
               statut: 'Annulé',
               // Le patient garde ce code pour l'heure qu'il choisira ensuite.
@@ -374,7 +382,7 @@ export default async function (req: Request): Promise<Response> {
           }
         }
 
-        // 7. Synchronisation agenda externe. Le motif de consultation est une
+        // 8. Synchronisation agenda externe. Le motif de consultation est une
         //    donnée de santé : il n'est pas transmis à Google, pas plus que les
         //    coordonnées du patient.
         try {

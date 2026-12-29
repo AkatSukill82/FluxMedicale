@@ -87,21 +87,39 @@
       ]
     },
     "read": {
-      "$or": [
+      "$and": [
         {
           "user_condition": {
             "data.acces_dossiers": "ouvert"
           }
         },
         {
-          "user_condition": {
-            "role": "admin"
-          }
-        },
-        {
-          "user_condition": {
-            "role": "editor"
-          }
+          "$or": [
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "user_condition": {
+                "role": "editor"
+              }
+            },
+            {
+              "$and": [
+                {
+                  "user_condition": {
+                    "role": "user"
+                  }
+                },
+                {
+                  "user_condition": {
+                    "data.cabinet_membre": "oui"
+                  }
+                }
+              ]
+            }
+          ]
         }
       ]
     },

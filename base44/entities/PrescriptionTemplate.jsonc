@@ -4,7 +4,14 @@
   "properties": {
     "medecin_email": {
       "type": "string",
-      "description": "Email du m\u00e9decin propri\u00e9taire"
+      "description": "Email du m\u00e9decin propri\u00e9taire",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "role": "systeme"
+          }
+        }
+      }
     },
     "cabinet_name": {
       "type": "string",

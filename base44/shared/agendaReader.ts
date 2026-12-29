@@ -157,13 +157,26 @@ function splitEvents(text: string): { header: string; events: string[] } {
 }
 
 /**
+ * Invitation refusée, ou reçue d'un autre et restée sans réponse. N'importe qui peut en envoyer une à une adresse
+ * connue : elle n'occupe l'agenda, et ne rappelle rien à un patient, qu'une fois acceptée.
+ */
+function isUnanswered(event: Ical, mine: Set<string>): boolean {
+  const isMine = (property: Ical) => mine.has(String(property?.getFirstValue() ?? '').replace(/^mailto:/i, '').trim().toLowerCase());
+  const answer = String(event.getAllProperties('attendee').find(isMine)?.getParameter('partstat') ?? '').toUpperCase();
+  return answer === 'DECLINED' || (answer === 'NEEDS-ACTION' && !isMine(event.getFirstProperty('organizer')));
+}
+
+/**
  * Rendez-vous et absences d'un fichier iCalendar, de la veille à 120 jours.
  * Lève une erreur si le fichier est illisible ou coupé.
  *
  * @param isOurs  dit si cet identifiant est celui d'un événement envoyé par FluxMed
+ * @param owners  adresses du médecin : une invitation à laquelle il n'a pas répondu n'est pas un rendez-vous
  */
-export function readCalendar(text: string, isOurs: (uid: string) => boolean = () => false): Calendar {
+export function readCalendar(text: string, isOurs: (uid: string) => boolean = () => false, owners: string[] = []): Calendar {
   const { header, events } = splitEvents(text);
+  const name = plainLine((/^X-WR-CALNAME[^:\r\n]*:(.*)$/im.exec(header)?.[1] || '').replace(/\\(.)/g, '$1'), 60);
+  const mine = new Set([name, ...owners].filter((address) => address.includes('@')).map((address) => address.trim().toLowerCase()));
   const today = brusselsDate();
   const from = brusselsMidnight(addDays(today, -DAYS_BEFORE)).getTime();
   let until = brusselsMidnight(addDays(today, DAYS_AFTER + 1)).getTime();
@@ -227,6 +240,7 @@ export function readCalendar(text: string, isOurs: (uid: string) => boolean = ()
   const times = new Map<string, number>();
   for (const { event, uid, first, occurrence } of parsed) {
     if (/^TRANSPARENT$/i.test(textOf(event, 'transp')) || /^CANCELLED$/i.test(textOf(event, 'status'))) continue;
+    if (isUnanswered(event, mine)) continue;
     if (uid.endsWith(FLUXMED_UID) || textOf(event, 'description').includes(FLUXMED_NOTE) || isOurs(uid)) continue;
     try {
       const [last] = momentsIn(event, 'dtend');
@@ -265,7 +279,7 @@ export function readCalendar(text: string, isOurs: (uid: string) => boolean = ()
   if (found.length > MAX_EVENTS) until = found[MAX_EVENTS].start;
   const kept = found.slice(0, MAX_EVENTS);
   return {
-    name: plainLine((/^X-WR-CALNAME[^:\r\n]*:(.*)$/im.exec(header)?.[1] || '').replace(/\\(.)/g, '$1'), 60),
+    name,
     appointments: kept.filter(({ isAbsence }) => !isAbsence).map(({ uid, title, start, end }) => {
       const debut = brusselsMinutes(new Date(start));
       const fin = Math.min(debut + Math.max(1, Math.round((end - start) / MINUTE)), 24 * 60 - 1);
