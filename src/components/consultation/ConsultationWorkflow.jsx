@@ -922,7 +922,7 @@ function ConsultationPane({ patient, onClose, resume, onBusyChange, controls }) 
   return (
     <section
       aria-labelledby="consultation-titre"
-      className="flex flex-col rounded-3xl bg-purple-50 md:h-full md:overflow-hidden"
+      className="flex flex-col rounded-3xl bg-purple-50 pane:h-full pane:overflow-hidden"
       // Une fenêtre ouverte par-dessus garde ses propres touches.
       onKeyDown={(e) => {
         if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || !e.currentTarget.contains(e.target)) return;
@@ -976,7 +976,7 @@ function ConsultationPane({ patient, onClose, resume, onBusyChange, controls }) 
           </div>
         )}
         {showTemplates && <ConsultationTemplates onClose={() => setShowTemplates(false)} onSelectTemplate={applyTemplate} />}
-        <div className={cn('min-h-0 flex-1 space-y-4 px-4 pb-5 pt-1 md:overflow-y-auto xl:px-5', showTemplates && 'hidden')}>
+        <div className={cn('min-h-0 flex-1 space-y-4 px-4 pb-5 pt-1 pane:overflow-y-auto xl:px-5', showTemplates && 'hidden')}>
             {resume?.statut === 'Brouillon' && !fullDraft && (
               <p className="rounded-2xl bg-orange-50 p-4 text-sm text-orange-900">
                 {resume.encode_par
@@ -1045,7 +1045,7 @@ function ConsultationPane({ patient, onClose, resume, onBusyChange, controls }) 
         </div>
 
         {/* L'attestation est prête d'avance : un seul bouton pour finir. */}
-        <div className={cn('shrink-0 border-t border-purple-200 bg-purple-100 max-md:sticky max-md:bottom-0 max-md:rounded-b-3xl', showTemplates && 'hidden')}>
+        <div className={cn('shrink-0 border-t border-purple-200 bg-purple-100 flow:sticky flow:bottom-0 flow:rounded-b-3xl', showTemplates && 'hidden')}>
           {isBillingOpen && (
             <section id="consultation-billing" aria-label="Attestation" className="max-h-[55dvh] space-y-4 overflow-y-auto border-b bg-card px-4 py-4 xl:px-5">
               {/* Déjà enregistrée par un essai précédent, elle garde son médecin. */}

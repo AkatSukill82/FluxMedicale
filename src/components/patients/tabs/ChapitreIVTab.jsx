@@ -75,11 +75,13 @@ export default function ChapitreIVTab({ patient }) {
 
   return (
     <section aria-labelledby="chapitre-iv" className="rounded-xl bg-card p-3.5">
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="flex min-w-0 flex-1 basis-52 items-center gap-3">
         <LookIcon look="chapitre" />
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0">
           <h2 id="chapitre-iv" className="text-base font-semibold leading-tight">{t('chapter4.title')}</h2>
           {isError ? <p className="text-sm text-orange-900">Impossible de charger les demandes.</p> : allRequests.length === 0 && <p className="text-sm leading-snug text-muted-foreground">{t('chapter4.noRequests')}</p>}
+        </div>
         </div>
         {canEdit && <Button variant="secondary" size="sm" onClick={() => setShowRequestForm(true)}><Plus /> {t('chapter4.newRequest')}</Button>}
       </div>

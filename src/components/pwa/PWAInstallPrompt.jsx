@@ -61,7 +61,7 @@ export default function PWAInstallPrompt() {
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
 
   return (
-    <Card className="fixed bottom-4 left-4 right-4 z-50 border-blue-200 bg-white sm:left-auto sm:right-4 sm:max-w-sm animate-in slide-in-from-bottom-4">
+    <Card className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] left-4 right-4 z-50 md:bottom-4 border-blue-200 bg-white sm:left-auto sm:right-4 sm:max-w-sm animate-in slide-in-from-bottom-4">
       <CardContent className="p-4">
         <div className="flex items-start gap-3">
           <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center flex-shrink-0">

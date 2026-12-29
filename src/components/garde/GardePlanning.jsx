@@ -47,7 +47,7 @@ export default function GardePlanning({ gardes, canCancel, onCancel, isCancellin
               )}
             >
               <span className={cn('tabular grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm', isToday(date) && 'bg-primary font-semibold text-primary-foreground')}>{format(date, 'd')}</span>
-              {ofDay.slice(0, 2).map((g) => <span key={g.id} title={typeGarde(g).label} className={cn('block truncate rounded-md px-1 py-0.5 text-xs font-semibold leading-tight md:px-1.5', typeGarde(g).color)}>{typeGarde(g).court}</span>)}
+              {ofDay.slice(0, 2).map((g) => <span key={g.id} title={typeGarde(g).label} className={cn('block truncate rounded-md px-1 py-0.5 text-xs font-semibold leading-tight max-sm:h-2 max-sm:p-0 max-sm:text-[0] xl:px-1.5', typeGarde(g).color)}>{typeGarde(g).court}</span>)}
               {calls > 0 && <span className="tabular flex items-center gap-1 px-1 text-xs text-muted-foreground"><Phone aria-hidden="true" className="h-3 w-3 shrink-0 sm:hidden" /> {calls} <span className="max-sm:sr-only">{calls > 1 ? 'appels' : 'appel'}</span></span>}
             </button>
           ))}

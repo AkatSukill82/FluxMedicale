@@ -10,7 +10,7 @@ export default function ConsultationTemplates({ onClose, onSelectTemplate }) {
       <Button variant="ghost" size="sm" className="-ml-3 shrink-0 self-start text-muted-foreground" onClick={onClose}><ChevronLeft /> Retour à la consultation</Button>
       <Suspense fallback={<p className="py-6 text-muted-foreground">Chargement…</p>}>
         <TemplateLibrary
-          listClassName="-mx-1 min-h-0 flex-1 px-1 md:overflow-y-auto"
+          listClassName="-mx-1 min-h-0 flex-1 px-1 pane:overflow-y-auto"
           onChoose={(template) => { onSelectTemplate(template); onClose(); }}
         />
       </Suspense>

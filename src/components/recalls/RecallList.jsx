@@ -141,17 +141,17 @@ export default function RecallList({ recalls }) {
           title={{ followUps: 'Personne à rappeler ce mois-ci.', base: 'Aucun vaccin de base à proposer.', screenings: 'Aucun dépistage à proposer.' }[view]}
         />
       ) : (
-        <ul className="divide-y rounded-3xl border bg-card">
+        <ul className="divide-y rounded-3xl border bg-card [container-type:inline-size]">
           {groups.slice(0, limit).map(({ patient, items }) => {
             const phone = patient.telecom?.find((c) => c.system === 'phone')?.value;
             return (
-              <li key={patient.id} className="grid gap-x-6 gap-y-3 px-5 py-4 md:grid-cols-[14rem_minmax(0,1fr)_auto] md:items-center">
+              <li key={patient.id} className="grid gap-x-6 gap-y-3 px-5 py-4 [@container(min-width:46rem)]:grid-cols-[14rem_minmax(0,1fr)_auto] [@container(min-width:46rem)]:items-center">
                 <div className="min-w-0">
                   <Link to={createPageUrl(`Patients?patient=${patient.id}`)} className="rounded font-semibold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                     {getPatientDisplayName(patient) || 'Patient sans nom'}
                   </Link>
                   {phone
-                    ? <a href={`tel:${phone.replace(/[^\d+]/g, '')}`} className="tabular flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:underline"><Phone className="h-3.5 w-3.5" /> {phone}</a>
+                    ? <a href={`tel:${phone.replace(/[^\d+]/g, '')}`} className="tabular relative flex w-fit items-center gap-1.5 text-sm text-muted-foreground after:absolute after:-inset-x-2 after:-bottom-4 after:-top-0.5 after:content-[''] hover:underline"><Phone className="h-3.5 w-3.5" /> {phone}</a>
                     : <p className="text-sm text-muted-foreground">Pas de téléphone</p>}
                 </div>
                 <ul className="space-y-2">{items.map((item) => <RecallItem key={item.id} item={item} patient={patient} onScreening={setScreening} />)}</ul>

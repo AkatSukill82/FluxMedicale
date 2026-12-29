@@ -168,12 +168,12 @@ export default function FacturationPage() {
         <LoadingRows label="Chargement des factures" className="rounded-3xl border p-3" />
       ) : (
         <>
-          <section aria-label="Résumé" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <section aria-label="Résumé" className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 xl:grid-cols-3">
             <div className="rounded-3xl bg-secondary px-5 py-4">
               <div className="flex min-h-11 items-center justify-between gap-2">
                 {/* Les recettes d'un médecin ne regardent pas son secrétariat : il voit combien, pas pour quelle somme. */}
                 <h2 className="text-muted-foreground">{isOffice ? 'Attestations en' : 'Reçu en'} {format(month, 'MMMM yyyy', { locale: dateLocale })}</h2>
-                <div className="-mr-2 flex">
+                <div className="-mr-2 flex shrink-0">
                   <Button
                     variant="ghost" size="icon" aria-label="Mois précédent" onClick={() => setMonth(addMonths(month, -1))}
                     disabled={!!oldest && format(addMonths(month, -1), 'yyyy-MM') <= oldest}
@@ -195,7 +195,7 @@ export default function FacturationPage() {
               <p className="tabular text-3xl font-semibold">{formatCents(toReceive)}</p>
             </div>
             <div className="rounded-3xl bg-secondary px-5 py-4 sm:col-span-2 xl:col-span-1">
-              <div className="flex min-h-11 items-center justify-between gap-2">
+              <div className="flex min-h-11 flex-wrap items-center justify-between gap-2">
                 <h2 className="text-muted-foreground">Envois MyCareNet{isSimulated('myCareNet') && ' (simulé)'}</h2>
                 <Button variant="outline" size="sm" onClick={() => setTool('sending')}>Voir les envois</Button>
               </div>

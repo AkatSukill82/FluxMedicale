@@ -285,6 +285,48 @@ input[type='checkbox'], input[type='radio'] {
 .page-loader { animation: page-loader 150ms ease-out 250ms backwards; }
 @keyframes page-loader { from { opacity: 0; } }
 
+/* L'app reste hors de l'encoche, de l'heure et de la barre de l'appareil, debout comme couché. Une bande de la couleur du
+   menu passe sous l'heure, que l'iPhone écrit en blanc. Le bas d'un téléphone est réservé par le menu lui-même. */
+.cadre {
+  --bord: 0px;
+  padding: max(var(--bord), env(safe-area-inset-top, 0px)) max(var(--bord), env(safe-area-inset-right, 0px)) var(--bord) max(var(--bord), env(safe-area-inset-left, 0px));
+}
+.cadre::before {
+  content: '';
+  position: fixed;
+  z-index: 40;
+  inset: 0 0 auto;
+  height: env(safe-area-inset-top, 0px);
+  background: hsl(var(--menu));
+}
+@media (min-width: 768px) {
+  .cadre { --bord: 0.625rem; padding-bottom: max(var(--bord), env(safe-area-inset-bottom, 0px)); }
+}
+@media (min-width: 1024px) and (min-height: 540px) { .cadre { --bord: 1rem; } }
+@media print { .cadre { padding: 0; } .cadre::before { display: none; } }
+
+/* Une fenêtre ne passe ni sous l'heure ni sous la barre du bas, quelle que soit la hauteur qu'elle demande. */
+.fenetre { max-height: calc(100dvh - 1.5rem - 2 * max(env(safe-area-inset-top, 0px), env(safe-area-inset-bottom, 0px))) !important; }
+/* Appareil plié à moitié : une fenêtre reste d'un seul côté, et le pli passe entre les deux colonnes. */
+@media (horizontal-viewport-segments: 2) {
+  .fenetre {
+    left: calc(env(viewport-segment-left 1 0, 50vw) + env(viewport-segment-width 1 0, 50vw) / 2);
+    max-width: calc(env(viewport-segment-width 1 0, 50vw) - 1.5rem);
+  }
+}
+@media (vertical-viewport-segments: 2) {
+  .fenetre { top: calc(env(viewport-segment-height 0 0, 50vh) / 2); max-height: calc(env(viewport-segment-height 0 0, 50vh) - 1.5rem) !important; }
+}
+@media (horizontal-viewport-segments: 2) and (min-width: 768px) and (max-width: 1279.98px) and (min-height: 540px) {
+  /* 7,25rem de menu, puis la marge de la page et la moitié de l'espace entre les colonnes. */
+  .grid.au-pli { --marge: 1rem; grid-template-columns: max(15rem, calc(env(viewport-segment-right 0 0, 50vw) - var(--bord) - 7.25rem - var(--marge) - 0.5rem)) minmax(0, 1fr); }
+}
+@media (min-width: 1024px) { .grid.au-pli { --marge: 1.5rem; } }
+
+/* Champ étroit : le texte d'exemple finit par « … », pas au milieu d'une lettre. */
+input::placeholder { text-overflow: ellipsis; }
+input:placeholder-shown { text-overflow: ellipsis; }
+
 /* Fond derrière le grand panneau : bleu gris qui glisse vers le lilas. Fixe et sans flou, léger pour une tablette. */
 .fond-app {
   background:

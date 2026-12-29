@@ -152,21 +152,41 @@ function VersionLink({ className, children }) {
   );
 }
 
-/** Menu de côté : une icône et son nom, six pages, puis « Plus », le compte et la version. */
-function SideRail({ user, items, more, account }) {
+/** Combien de pages tiennent dans le menu, « Plus » compris : un téléphone couché ou de grandes lettres en montrent moins. */
+function useRoomFor(total) {
+  const nav = useRef(null);
+  const [count, setCount] = useState(total);
+  useLayoutEffect(() => {
+    const measure = () => {
+      const row = 2.875 * parseFloat(getComputedStyle(document.documentElement).fontSize);
+      setCount(Math.max(2, Math.min(total, Math.floor(nav.current.clientHeight / row) - 1)));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(nav.current);
+    return () => observer.disconnect();
+  }, [total]);
+  return [nav, count];
+}
+
+/** Menu de côté : une icône et son nom, puis « Plus », le compte et la version. */
+function SideRail({ user, items: mainItems, moreItems: otherItems, account }) {
+  const [nav, count] = useRoomFor(mainItems.length);
+  const items = mainItems.slice(0, count);
+  const moreItems = [...mainItems.slice(count), ...otherItems];
   const { t } = useI18n();
   const isActive = useIsActive();
   const [open, setOpen] = useState(null); // 'more' ou 'account'
   const panel = (name) => ({ open: open === name, onOpenChange: (next) => setOpen(next ? name : null) });
   const closeOnLink = (event) => event.target.closest('a') && setOpen(null);
   const pill = useRef(null);
-  const inMore = MORE_ITEMS.some(({ path }) => isActive(path));
+  const inMore = moreItems.some(({ path }) => isActive(path));
 
   return (
-    <div className="flex h-full w-[7.25rem] flex-col items-center gap-2.5 py-3 pl-3">
-      <Logo className="h-12 w-12 shrink-0 [@media(max-height:560px)]:hidden" />
+    <div className="flex h-full w-[7.25rem] flex-col items-center gap-2.5 py-3 pl-3 md:short:py-2 md:short:pl-2">
+      <Logo className="h-12 w-12 shrink-0 short:hidden" />
       <div className="flex min-h-0 w-full flex-1 flex-col rounded-[2rem] bg-menu p-2">
-        <nav aria-label="FluxMed" className="min-h-0 flex-1">
+        <nav ref={nav} aria-label="FluxMed" className="min-h-0 flex-1">
           <ul className="flex h-full flex-col gap-0.5">
             {items.map(({ label, path, icon: Icon }) => {
               const active = isActive(path);
@@ -187,7 +207,7 @@ function SideRail({ user, items, more, account }) {
                   <Ellipsis className={cn('h-5 w-5', ABOVE_PILL)} />
                   <span className={ABOVE_PILL}>{t('nav.more')}</span>
                 </PopoverTrigger>
-                <PopoverContent side="right" align="center" className="w-96 rounded-2xl p-3" onClick={closeOnLink}>{more}</PopoverContent>
+                <PopoverContent side="right" align="center" className="max-h-[calc(100dvh-1.5rem)] w-96 overflow-y-auto rounded-2xl p-3" onClick={closeOnLink}><PageTiles items={moreItems} /></PopoverContent>
               </Popover>
             </li>
           </ul>
@@ -201,10 +221,11 @@ function SideRail({ user, items, more, account }) {
             >
               {getInitials(user.full_name)}
             </PopoverTrigger>
-            <PopoverContent side="right" align="end" className="w-80 rounded-2xl p-4" onClick={closeOnLink}>{account}</PopoverContent>
+            <PopoverContent side="right" align="end" className="max-h-[calc(100dvh-1.5rem)] w-80 overflow-y-auto rounded-2xl p-4" onClick={closeOnLink}>{account}</PopoverContent>
           </Popover>
         )}
-        <VersionLink className="shrink-0 rounded-full text-[0.8125rem] text-white/75 hover:text-white">v</VersionLink>
+        {/* Sur un téléphone couché, elle reste dans le compte. */}
+        <VersionLink className="shrink-0 rounded-full text-[0.8125rem] text-white/75 hover:text-white short:hidden">v</VersionLink>
       </div>
     </div>
   );
@@ -290,14 +311,14 @@ function PhoneBar({ items, more, account }) {
   const pill = useRef(null);
   const inBar = items.some(({ path }) => isActive(path));
   const cell = (active) => cn(
-    'relative flex min-h-[3.25rem] flex-col items-center justify-center gap-1 rounded-full text-[0.6875rem] leading-none transition-colors duration-150',
+    'relative flex min-h-[3.25rem] min-w-0 flex-col items-center justify-center gap-1 rounded-full text-[0.75rem] leading-none transition-colors duration-150 short:min-h-11 sm:short:flex-row sm:short:gap-2',
     FOCUS,
     active ? 'font-medium text-blue-900' : 'text-white/75'
   );
 
   return (
     <>
-      <nav aria-label="FluxMed" className="no-print shrink-0 px-2 pt-1 [padding-bottom:max(0.5rem,env(safe-area-inset-bottom))] md:hidden">
+      <nav aria-label="FluxMed" className="no-print shrink-0 px-2 pt-1 [padding-bottom:max(0.5rem,calc(env(safe-area-inset-bottom,0px)-0.75rem))] md:hidden">
         <div className="grid grid-cols-[1fr_1fr_1fr_1.35fr_1fr] gap-0.5 rounded-full bg-menu p-1">
           {items.map(({ label, path, icon: Icon }) => (
             <Link key={path} to={createPageUrl(path)} aria-current={isActive(path) ? 'page' : undefined} className={cell(isActive(path))}>
@@ -315,7 +336,7 @@ function PhoneBar({ items, more, account }) {
       </nav>
 
       <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent side="bottom" className="max-h-[92dvh] overflow-y-auto rounded-t-3xl border-0 p-4 pb-8 md:hidden">
+        <SheetContent side="bottom" className="max-h-[92dvh] overflow-y-auto rounded-t-3xl border-0 p-4 pb-[max(2rem,env(safe-area-inset-bottom,0px))] md:hidden">
           <SheetTitle className="flex h-9 items-center gap-3 text-xl"><Logo className="h-9 w-9" /> FluxMed</SheetTitle>
           <SheetDescription className="sr-only">{t('nav.open')}</SheetDescription>
           {/* Un lien ferme le panneau ; la taille des lettres et la langue le laissent ouvert. */}
@@ -378,17 +399,18 @@ export default function AppShell({ children }) {
   const canOpen = ({ path }) => !!user && canOpenPage(path, hasPermission) && (path !== 'Soins' || isNurse(user));
   const mainItems = MAIN_ITEMS.filter(canOpen);
   const moreItems = MORE_ITEMS.filter(canOpen);
+  // Un téléphone couché n'a pas la hauteur pour tout le menu : les mêmes pages que debout, le reste dans « Plus ».
 
   return (
-    <div className="fond-app flex h-dvh w-full md:p-2.5 lg:p-4">
+    <div className="fond-app cadre flex h-dvh w-full">
       <div className="flex min-w-0 flex-1 overflow-hidden bg-background md:rounded-[2rem]">
         <aside className="no-print hidden shrink-0 md:block">
-          <SideRail user={user} items={mainItems} more={<PageTiles items={moreItems} />} account={account} />
+          <SideRail user={user} items={mainItems} moreItems={moreItems} account={account} />
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
           {/* La recherche est au milieu, sur le même axe que les pages. */}
-          <header className="no-print flex h-[3.75rem] shrink-0 items-center gap-2 px-4 pt-1 md:grid md:grid-cols-[1fr_minmax(0,24rem)_1fr] lg:px-6">
+          <header className="no-print flex h-[3.75rem] shrink-0 items-center gap-2 px-4 pt-1 short:h-[3.25rem] md:grid md:grid-cols-[1fr_minmax(0,24rem)_1fr] lg:px-6">
             {/* L'accueil et la liste des patients ont déjà leur recherche. */}
             {canSearch && !isActive('Dashboard') && !isPatientList && <PatientSearch className="w-full max-w-sm md:col-start-2" />}
 

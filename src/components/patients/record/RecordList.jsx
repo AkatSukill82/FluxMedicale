@@ -142,7 +142,7 @@ export default function RecordList({ record, filter, onFilter, years, shown, sel
             {isFiltered && <Button size="sm" variant="outline" onClick={() => onFilter({ kind: 'all', year: 'all', search: '' })}>Tout montrer</Button>}
           </div>
         ) : (
-          <ol aria-label="Dossier du plus récent au plus ancien" className="min-h-0 md:flex-1 md:overflow-y-auto md:[scrollbar-width:thin]">
+          <ol aria-label="Dossier du plus récent au plus ancien" className="min-h-0 pane:flex-1 pane:overflow-y-auto pane:[scrollbar-width:thin]">
             {byYear(shown.slice(0, limit)).map(({ year, entries }) => (
               <li key={year || 'sans-date'} className="pb-2">
                 <h3 className="sticky top-0 z-10 bg-background px-2 py-1.5 text-sm font-semibold text-muted-foreground">{year || 'Sans date'}</h3>

@@ -77,7 +77,7 @@ export default function EntryFrame({ title, intro, children }) {
 
   return (
     <ThemeProvider>
-      <div className="fond-app flex min-h-dvh flex-col md:items-center md:justify-center md:p-6">
+      <div className="fond-app flex min-h-dvh flex-col pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] md:items-center md:justify-center md:p-6 md:pl-[max(1.5rem,env(safe-area-inset-left,0px))] md:pr-[max(1.5rem,env(safe-area-inset-right,0px))]">
         <div className="flex items-center justify-between gap-4 px-6 py-4 [padding-top:max(1rem,env(safe-area-inset-top))] md:hidden">
           <Brand />
           <p className="tabular text-right leading-tight"><span className="font-semibold">{time}</span>, {day}</p>

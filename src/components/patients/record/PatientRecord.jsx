@@ -7,8 +7,10 @@ import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { ask } from '@/components/ask';
 import { base44 } from '@/api/base44Client';
+import { useMedia } from '@/hooks/useMedia';
 import { useMinWidth } from '@/hooks/useMinWidth';
 import { glide } from '@/lib/motion';
+import { PANES } from '@/lib/screens';
 import { cn } from '@/lib/utils';
 import { createPageUrl } from '@/utils';
 import { offerRecordAssistant } from '../../agent/recordAssistant';
@@ -38,7 +40,7 @@ import { useRecord } from './useRecord';
 /** Un onglet qui ne montre qu'un genre de fiches. */
 const ONLY = { labo: 'labo', docs: 'document' };
 const EVERYTHING = { kind: 'all', year: 'all', search: '' };
-const SCROLL = 'md:min-h-0 md:flex-1 md:overflow-y-auto md:[scrollbar-width:thin]';
+const SCROLL = 'pane:min-h-0 pane:flex-1 pane:overflow-y-auto pane:[scrollbar-width:thin]';
 
 /** Sur un écran étroit, une colonne à la fois : les boutons disent laquelle. */
 function Switcher({ choices, value, onChange }) {
@@ -47,7 +49,7 @@ function Switcher({ choices, value, onChange }) {
       {choices.map(([key, label]) => (
         <button
           key={key} type="button" aria-pressed={value === key} onClick={() => onChange(key)}
-          className={cn('min-h-10 flex-auto rounded-full px-3 text-sm font-medium text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:min-h-11', value === key && 'bg-card text-foreground shadow-md')}
+          className={cn('min-h-10 min-w-0 flex-auto rounded-full px-3 text-sm leading-tight max-sm:px-2 font-medium text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:min-h-11', value === key && 'bg-card text-foreground shadow-md')}
         >
           {label}
         </button>
@@ -73,8 +75,8 @@ export default function PatientRecord({
 }) {
   const { t } = useI18n();
   const queryClient = useQueryClient();
-  const isTablet = useMinWidth(768);
-  const isWide = useMinWidth(mode === 'write' ? 1280 : 1024);
+  const isTablet = useMedia(PANES);
+  const isWide = useMinWidth(mode === 'write' ? 1280 : 1024) && isTablet;
   const record = useRecord(patient.id);
   const measures = usePatientMeasures(patient.id);
   const [filter, setFilter] = useState(EVERYTHING);
@@ -160,7 +162,7 @@ export default function PatientRecord({
   };
   // Les colonnes grandissent ensemble avec l'écran.
   const columns = !isTablet || (isForm && !isWide) ? 'grid-cols-[minmax(0,1fr)]'
-    : !isWide ? 'grid-cols-[minmax(18rem,1fr)_minmax(0,1.8fr)]'
+    : !isWide ? 'au-pli grid-cols-[minmax(18rem,1fr)_minmax(0,1.8fr)]'
       : isForm ? 'grid-cols-[minmax(17rem,1fr)_minmax(0,3.9fr)]'
         : mode === 'write' ? 'grid-cols-[16rem_19rem_minmax(0,1fr)] 2xl:grid-cols-[minmax(19rem,1fr)_minmax(24rem,1.3fr)_minmax(0,2.6fr)]'
           : 'grid-cols-[16rem_17rem_minmax(0,1fr)] xl:grid-cols-[minmax(17rem,1fr)_minmax(21rem,1.3fr)_minmax(0,2.6fr)]';
@@ -168,9 +170,9 @@ export default function PatientRecord({
   const renderDetail = () => {
     if (!current) {
       if (record.isLoading) return <LoadingRows rows={5} hasTile={false} label="Chargement du dossier" className="rounded-xl bg-card p-4" />;
-      if (shown.length < entries.length) return <EmptyState icon={FolderSearch} title="Rien à montrer avec ce choix" text="Changez le filtre ou les mots cherchés." className="md:h-full" />;
+      if (shown.length < entries.length) return <EmptyState icon={FolderSearch} title="Rien à montrer avec ce choix" text="Changez le filtre ou les mots cherchés." className="pane:h-full" />;
       return (
-        <EmptyState icon={FolderOpen} title="Ce dossier est encore vide" text="Consultations, labos, ordonnances et documents se rangent ici tout seuls." className="md:h-full">
+        <EmptyState icon={FolderOpen} title="Ce dossier est encore vide" text="Consultations, labos, ordonnances et documents se rangent ici tout seuls." className="pane:h-full">
           {mode === 'read' && onPrepare && <Button onClick={() => onOpenTab('visite')}><Stethoscope /> Commencer une consultation</Button>}
         </EmptyState>
       );
@@ -260,10 +262,10 @@ export default function PatientRecord({
   // Le fond prend la couleur de ce qui est ouvert. L'assistant et la saisie restent sur du blanc.
   const desk = isAssistant || isForm ? 'border bg-card' : opened ? LOOKS[opened.kind].desk : current?.type === 'measure' ? LOOKS.mesure.desk : current?.type === 'evolution' ? LOOKS.labo.desk : ['file', 'templates'].includes(current?.type) ? LOOKS.document.desk : 'bg-secondary';
   // L'assistant garde sa question en bas : lui seul remplit toute la hauteur.
-  const detailClass = cn('flex flex-col', SCROLL, !isAssistant && 'md:block');
+  const detailClass = cn('flex flex-col', SCROLL, !isAssistant && 'pane:block');
 
   return (
-    <div className={cn('grid gap-3 md:h-full md:min-h-[26rem] md:gap-4', isTablet && !isWide && !isForm ? 'grid-rows-[auto_minmax(0,1fr)]' : 'md:grid-rows-[minmax(0,1fr)]', columns, isHidden && 'hidden')}>
+    <div className={cn('grid gap-3 pane:h-full pane:min-h-[22rem] md:gap-4', isTablet && !isWide && !isForm ? 'grid-rows-[auto_minmax(0,1fr)]' : 'pane:grid-rows-[minmax(0,1fr)]', columns, isHidden && 'hidden')}>
       {!isWide && !isForm && <div className="flex items-center gap-2">
         <Switcher
           choices={[mode === 'write' && !isTablet && ['write', 'Écrire'], ['side', 'Résumé'], ['list', mode === 'labo' ? 'Labo' : mode === 'docs' ? 'Documents' : 'Consultations et labo']].filter(Boolean)}
@@ -276,7 +278,7 @@ export default function PatientRecord({
         )}
       </div>}
       <section aria-label="Résumé du patient" className={cn('min-w-0', isTablet && !isWide && 'col-start-1 row-start-2', !shows.side && 'hidden')}>
-        <div className="md:h-full md:overflow-y-auto md:rounded-3xl md:[scrollbar-width:thin]">
+        <div className="pane:h-full pane:overflow-y-auto pane:rounded-3xl pane:[scrollbar-width:thin]">
           {!isTablet && visitCard('mb-2.5')}
           <PatientSide
             patient={patient} safetyData={safetyData} currentUser={currentUser} canEdit={canEdit} measures={measures}
@@ -296,7 +298,7 @@ export default function PatientRecord({
           {assistantButton('absolute bottom-4 right-4')}
         </section>
       )}
-      <div className={cn('min-w-0 md:min-h-0', isTablet && !isWide && 'col-start-2 row-span-2 row-start-1', !shows.writing && 'hidden')}>{writing}</div>
+      <div className={cn('min-w-0 pane:min-h-0', isTablet && !isWide && 'col-start-2 row-span-2 row-start-1', !shows.writing && 'hidden')}>{writing}</div>
       {isScanning && <DocumentScanner isOpen patient={patient} onClose={() => setIsScanning(false)} />}
       {/* L'éditeur reste ouvert après l'enregistrement : signer et envoyer viennent ensuite. */}
       {editing && <DocumentEditor template={editing} patient={patient} onSaved={() => queryClient.invalidateQueries({ queryKey: ['documents', patient.id] })} onClose={() => setEditing(null)} />}

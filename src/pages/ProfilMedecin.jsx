@@ -52,7 +52,7 @@ const FIELD_LABELS = {
 
 const MAX_LOGO_SIZE = 500 * 1024;
 // Deux cartes côte à côte sur un grand écran, une carte seule prend toute la largeur.
-const CARDS = 'grid items-start gap-5 xl:grid-cols-2 xl:[&>:only-child]:col-span-2';
+const CARDS = 'grid grid-cols-[minmax(0,1fr)] items-start gap-5 xl:grid-cols-2 xl:[&>:only-child]:col-span-2';
 
 /** Les onglets, dans l'ordre où on les cherche. La clé sert aussi d'adresse (`?onglet=`). */
 const TABS = [

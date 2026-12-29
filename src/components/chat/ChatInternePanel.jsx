@@ -98,7 +98,7 @@ export default function ChatInterne() {
         )}
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-4 h-[calc(100vh-16rem)]">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-4 h-[calc(100dvh-16rem)] min-h-96">
         {/* Channels sidebar */}
         <Card className="md:col-span-1">
           <CardContent className="p-3">

@@ -126,7 +126,7 @@ export default function RecordAssistant({ record, measures, talk, onTalk, onClos
         </div>
         <Button variant="ghost" size="icon" aria-label="Fermer l'assistant" onClick={onClose}><X /></Button>
       </div>
-      <div className="min-h-0 flex-1 space-y-4 md:overflow-y-auto">
+      <div className="min-h-0 flex-1 space-y-4 pane:overflow-y-auto">
         {talk.map(({ id, question: asked, answer }) => (
           <div key={id} className="space-y-2">
             <p translate="no" className="ml-auto w-fit max-w-[85%] break-words rounded-2xl rounded-tr-sm bg-primary px-4 py-2 text-primary-foreground">{asked}</p>

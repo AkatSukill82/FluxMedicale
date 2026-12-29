@@ -167,7 +167,7 @@ export default function TOTPEnrollment({ user, onActivated, onComplete, requires
         </div>
         {enrollment && (
           <>
-            <Button variant="outline" size="lg" asChild className="md:hidden"><a href={enrollment.url}><Smartphone /> Ouvrir mon application de codes</a></Button>
+            <Button variant="outline" size="lg" asChild className="h-auto min-h-12 max-w-full whitespace-normal py-2 md:hidden"><a href={enrollment.url}><Smartphone /> Ouvrir mon application de codes</a></Button>
             <details className="w-full max-w-[17rem] text-center text-sm">
               <summary className="cursor-pointer rounded-full py-2 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Je ne peux pas scanner</summary>
               <p className="mt-1">Entrez cette clé dans l&apos;application :</p>

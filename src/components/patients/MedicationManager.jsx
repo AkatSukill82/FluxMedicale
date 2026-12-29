@@ -320,11 +320,13 @@ export default function MedicationManager({ patient, onDirtyChange }) {
 
   return (
     <section aria-labelledby="autres-medicaments" className="rounded-xl bg-card p-3.5">
-      <div className="flex items-center gap-3">
-        <LookIcon look="ordonnance" />
-        <div className="min-w-0 flex-1">
-          <h2 id="autres-medicaments" className="text-base font-semibold leading-tight">Autres médicaments</h2>
-          {activeMedications.length === 0 && <p className="text-sm leading-snug text-muted-foreground">Notez ici ce qui est pris sans ordonnance du cabinet.</p>}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="flex min-w-0 flex-1 basis-52 items-center gap-3">
+          <LookIcon look="ordonnance" />
+          <div className="min-w-0">
+            <h2 id="autres-medicaments" className="text-base font-semibold leading-tight">Autres médicaments</h2>
+            {activeMedications.length === 0 && <p className="text-sm leading-snug text-muted-foreground">Notez ici ce qui est pris sans ordonnance du cabinet.</p>}
+          </div>
         </div>
         {canEdit && !isFormOpen && <Button size="sm" variant="secondary" onClick={() => setIsFormOpen(true)}><Plus /> Ajouter</Button>}
       </div>

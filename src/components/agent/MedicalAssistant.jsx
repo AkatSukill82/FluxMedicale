@@ -158,7 +158,7 @@ export default function MedicalAssistant({ isOpen, onClose }) {
   if (!isOpen) return null;
 
   return (
-    <Card className={`fixed bottom-24 right-4 z-50 md:bottom-6 md:right-6 max-w-[calc(100vw-2rem)] bg-white shadow-2xl flex flex-col ${
+    <Card className={`fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] right-4 z-50 md:bottom-6 md:right-6 max-w-[calc(100vw-2rem)] bg-white shadow-2xl flex flex-col ${
       isMinimized ? 'w-80' : 'w-[450px] h-[600px] max-h-[calc(100dvh-7rem)] md:max-h-[calc(100dvh-3rem)]'
     }`}>
       <CardHeader className={`shrink-0 bg-primary p-4 text-primary-foreground ${isMinimized ? 'rounded-[inherit]' : 'rounded-t-[inherit]'}`}>

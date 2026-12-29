@@ -9,7 +9,7 @@ const MODES = [['clair', 'Clair', Sun], ['sombre', 'Sombre', Moon], ['auto', 'Au
 export default function DisplayModeControl({ className }) {
   const { accessibility, setAccessibility } = useTheme();
   return (
-    <div role="group" aria-label="Clair ou sombre" className={cn('flex gap-1 rounded-full bg-secondary p-1', className)}>
+    <div role="group" aria-label="Clair ou sombre" className={cn('flex flex-wrap gap-1 rounded-[1.5rem] bg-secondary p-1', className)}>
       {MODES.map(([mode, label, Icon, title]) => (
         <button
           key={mode} type="button" aria-pressed={accessibility.mode === mode} title={title}
@@ -19,7 +19,7 @@ export default function DisplayModeControl({ className }) {
             accessibility.mode === mode && 'bg-blush font-medium text-blue-900'
           )}
         >
-          <Icon className="h-4 w-4 shrink-0" /> {label}
+          <Icon className="h-4 w-4 shrink-0 max-[22rem]:hidden" /> {label}
         </button>
       ))}
     </div>

@@ -9452,8 +9452,8 @@
   "Vérifiez votre statut de conventionnement, corrigez-le, puis renvoyez.": "Kijk uw conventiestatus na, verbeter hem en verstuur opnieuw.",
   "Vérifié en partie, une substance est absente du thésaurus : {0}.": "Gedeeltelijk gecontroleerd, één bestanddeel staat niet in de thesaurus: {0}.",
   "Vérifiée": "Nagekeken",
-  "W-E jour": "Weekend overdag",
-  "W-E nuit": "Weekend 's nachts",
+  "W-E jour": "Wknd dag",
+  "W-E nuit": "Wknd nacht",
   "WARFARINE SODIQUE 5mg": "WARFARINENATRIUM 5mg",
   "WS-I compliance failure": "WS-I compliance failure",
   "WSDL compliance failure": "WSDL compliance failure",
@@ -12526,7 +12526,15 @@
   "« Auto » suit le réglage de votre appareil. Le choix vaut pour cet appareil seulement": "‘Toestel’ volgt de instelling van uw toestel. De keuze geldt alleen voor dit toestel",
   "En mode sombre, les lettres, les documents écrits dans l'app et les impressions gardent leur fond blanc": "In donkere modus houden brieven, documenten die in de app zijn geschreven en afdrukken hun witte achtergrond",
   "Sur téléphone, les deux langues de l'écran de connexion ne sont plus collées": "Op de telefoon staan de twee talen op het aanmeldscherm niet meer tegen elkaar",
-  "Le bouton « Annuler » d'une notification est plus grand, donc plus facile à toucher": "De knop ‘Ongedaan maken’ in een melding is groter en dus makkelijker aan te tikken"
+  "Le bouton « Annuler » d'une notification est plus grand, donc plus facile à toucher": "De knop ‘Ongedaan maken’ in een melding is groter en dus makkelijker aan te tikken",
+  "S'adapte à l'écran : téléphone debout ou couché, appareil pliant, tablette et ordinateur. Rien ne passe sous l'heure ni sous la barre du bas": "Past zich aan het scherm aan: telefoon rechtop of liggend, vouwbaar toestel, tablet en computer. Niets schuift onder het uur of onder de balk onderaan",
+  "L'app s'adapte à tous les écrans": "De app past zich aan elk scherm aan",
+  "Sur téléphone, tablette et appareil pliant, chaque page prend la bonne place, debout comme couché": "Op telefoon, tablet en vouwbaar toestel neemt elke pagina de juiste plaats in, rechtop en liggend",
+  "Les onglets du dossier restent sur une seule ligne. Ceux qui ne tiennent pas vont sous « Plus »": "De tabbladen van het dossier blijven op één regel. Wat niet past, staat onder ‘Meer’",
+  "Appareil plié à moitié : le pli passe entre les colonnes, et un texte commencé reste là quand vous dépliez": "Half gevouwen toestel: de vouw valt tussen de kolommen, en een begonnen tekst blijft staan wanneer u het openvouwt",
+  "Téléphone couché : l'agenda montre un jour à la fois et le menu montre ce qui tient": "Telefoon liggend: de agenda toont één dag tegelijk en het menu toont wat past",
+  "Rien ne passe plus sous l'heure ni sous l'encoche, et la barre du bas touche le bord de l'écran": "Niets schuift nog onder het uur of de inkeping, en de balk onderaan raakt de rand van het scherm",
+  "Avec de grandes lettres, les textes et les boutons ne débordent plus": "Met grote letters lopen teksten en knoppen niet meer buiten hun kader"
  },
  "motifs": {
   "Arrivée : {0}.": "Nieuw: {0}.",

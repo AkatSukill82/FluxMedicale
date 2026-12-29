@@ -251,6 +251,12 @@ module.exports = {
   },
   plugins: [
     require("tailwindcss-animate"),
+    // Mêmes limites que src/lib/screens.js.
+    ({ addVariant }) => {
+      addVariant('pane', '@media (min-width: 768px) and (min-height: 540px)');
+      addVariant('flow', ['@media (max-width: 767.98px)', '@media (max-height: 539.98px)']);
+      addVariant('short', '@media (max-height: 539.98px)');
+    },
     ({ addBase }) => addBase({
       // Une feuille de papier garde les couleurs claires en mode sombre.
       ':root, .papier': { ...variables('', CLAIR), ...variables('l-', CLAIR) },

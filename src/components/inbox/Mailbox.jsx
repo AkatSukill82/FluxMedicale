@@ -7,7 +7,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { useMinWidth } from '@/hooks/useMinWidth';
+import { useMedia } from '@/hooks/useMedia';
+import { PANES } from '@/lib/screens';
 import { dateLocale } from '@/i18n/dateLocale';
 import { glide } from '@/lib/motion';
 import { cn } from '@/lib/utils';
@@ -76,7 +77,7 @@ function Row({ message, isSelected, onOpen }) {
 
 /** Le courrier reçu : la liste à gauche, le message à droite. Sur téléphone, l'un puis l'autre. */
 export default function Mailbox({ messages, isLoading, isError, isRefreshing, onRefresh, selected, onOpen, onBack, children }) {
-  const isTablet = useMinWidth(768);
+  const isTablet = useMedia(PANES);
   const [filters, setFilters] = useState(NO_FILTER);
   const [search, setSearch] = useState('');
   const shown = messages.filter((message) => matches(message, filters, search.trim().toLowerCase()));
@@ -94,8 +95,8 @@ export default function Mailbox({ messages, isLoading, isError, isRefreshing, on
   }, [isReading, isTablet]);
 
   return (
-    <div ref={pane} className="grid gap-4 md:grid-cols-[minmax(17rem,2fr)_minmax(0,3fr)] xl:grid-cols-[minmax(22rem,1fr)_minmax(0,2.4fr)]">
-      <section aria-label="Messages reçus" className={cn('min-w-0 space-y-3 md:sticky md:top-2 md:flex md:max-h-[calc(100dvh-2rem)] md:flex-col md:self-start', isReading && 'max-md:hidden')}>
+    <div ref={pane} className="au-pli grid gap-4 pane:grid-cols-[minmax(17rem,2fr)_minmax(0,3fr)] xl:pane:grid-cols-[minmax(22rem,1fr)_minmax(0,2.4fr)]">
+      <section aria-label="Messages reçus" className={cn('min-w-0 space-y-3 pane:sticky pane:top-2 pane:flex pane:max-h-[calc(100dvh-2rem)] pane:flex-col pane:self-start', isReading && 'flow:hidden')}>
         <div className="flex items-center gap-2">
           <div className="relative min-w-0 flex-1">
             <Search aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -140,13 +141,13 @@ export default function Mailbox({ messages, isLoading, isError, isRefreshing, on
           ) : (
             <>
               <p className="px-2 text-sm text-muted-foreground"><span className="tabular">{shown.length}</span> {shown.length > 1 ? 'messages' : 'message'}{unread > 0 && <>, <span className="tabular font-semibold text-foreground">{unread}</span> <span className="font-semibold text-foreground">{unread > 1 ? 'non lus' : 'non lu'}</span></>}</p>
-              <ul className="space-y-0.5 md:min-h-0 md:overflow-y-auto">{shown.map((message) => <Row key={message.id} message={message} isSelected={message.id === selected?.id} onOpen={onOpen} />)}</ul>
+              <ul className="space-y-0.5 pane:min-h-0 pane:overflow-y-auto">{shown.map((message) => <Row key={message.id} message={message} isSelected={message.id === selected?.id} onOpen={onOpen} />)}</ul>
             </>
           )}
       </section>
 
-      <div className={cn('min-w-0 md:min-h-[calc(100dvh-16rem)]', !isReading && 'max-md:hidden')}>
-        {isReading && <div className="md:hidden"><BackToList onBack={onBack} /></div>}
+      <div className={cn('min-w-0 pane:min-h-[calc(100dvh-16rem)]', !isReading && 'flow:hidden')}>
+        {isReading && <div className="pane:hidden"><BackToList onBack={onBack} /></div>}
         {isReading ? children : (
           <EmptyState icon={MailOpen} title="Choisissez un message" text="Il s'ouvre ici, avec ses fichiers." className="h-full rounded-3xl bg-secondary/60" />
         )}

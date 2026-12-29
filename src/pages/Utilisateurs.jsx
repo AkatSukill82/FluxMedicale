@@ -298,13 +298,13 @@ export default function Utilisateurs() {
                         {(user.full_name || user.email)?.charAt(0).toUpperCase() || 'U'}
                       </span>
                     </div>
-                    <div>
+                    <div className="min-w-0 [overflow-wrap:anywhere]">
                       <h4 className="font-semibold text-foreground">
                         {user.full_name || user.email}
                       </h4>
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground mt-1">
                         <div className="flex items-center gap-1">
-                          <Mail className="w-4 h-4" />
+                          <Mail className="h-4 w-4 shrink-0" />
                           {user.email}
                         </div>
                         {user.specialite && (

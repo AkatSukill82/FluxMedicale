@@ -12,7 +12,8 @@ import {
   DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { useIsMobile } from '@/hooks/use-mobile';
+import { useMedia } from '@/hooks/useMedia';
+import { PANES } from '@/lib/screens';
 import { cn } from '@/lib/utils';
 import { ask } from '@/components/ask';
 import PatientRemindersSystem from '@/components/reminders/PatientRemindersSystem';
@@ -81,7 +82,8 @@ const rendezVousAVenir = (all = []) => {
 export default function Agenda() {
   const queryClient = useQueryClient();
   const isOnline = useOnlineStatus();
-  const isPhone = useIsMobile();
+  // Un téléphone couché aussi montre un seul jour : une semaine y serait illisible.
+  const isPhone = !useMedia(PANES);
   const [searchParams, setSearchParams] = useSearchParams();
   const dateDemandee = searchParams.get('date');
   // Lien d'un dossier : prendre rendez-vous pour ce patient à cette date.
@@ -302,7 +304,7 @@ export default function Agenda() {
   };
 
   return (
-    <div data-full className="flex h-full flex-col gap-3 overflow-hidden px-4 pb-3 pt-2 lg:px-6">
+    <div data-full className="flex h-full flex-col gap-3 overflow-hidden px-4 pb-3 pt-2 short:gap-1.5 short:pb-1 short:pt-0 lg:px-6">
       <OfflineBanner />
       <AppointmentNotifications />
 
@@ -318,7 +320,7 @@ export default function Agenda() {
         </div>
 
         {/* Petite tablette : ces choix passent ensemble sur la ligne suivante. */}
-        {(!isPhone || praticiens.length > 1) && <div className="flex items-center gap-2 max-lg:order-last md:max-lg:basis-full">
+        {(!isPhone || praticiens.length > 1) && <div className="flex items-center gap-2 max-lg:order-last pane:max-lg:basis-full">
         {!isPhone && (
           <div role="group" aria-label="Affichage" className="flex rounded-full bg-secondary p-1">
             {[['jour', 'Jour'], ['semaine', 'Semaine']].map(([id, label]) => (
@@ -367,11 +369,11 @@ export default function Agenda() {
               <button
                 key={jour.toISOString()} type="button" aria-pressed={choisi} onClick={() => setCurrentDate(jour)}
                 aria-label={`${format(jour, 'EEEE d MMMM', { locale: dateLocale })}, ${nombre} rendez-vous`}
-                className="flex flex-col items-center gap-0.5 text-sm text-muted-foreground"
+                className="flex flex-col items-center gap-0.5 text-sm text-muted-foreground short:flex-row short:justify-center short:gap-1.5"
               >
                 {format(jour, 'EEEEE', { locale: dateLocale }).toUpperCase()}
                 <span className={cn(
-                  'tabular grid h-10 w-10 place-items-center rounded-full text-lg font-semibold text-foreground',
+                  'tabular grid h-10 w-10 place-items-center rounded-full text-lg short:h-9 short:w-9 font-semibold text-foreground',
                   isToday(jour) && 'bg-blush', choisi && 'bg-primary text-primary-foreground',
                 )}>{format(jour, 'd')}</span>
                 <span className={cn('h-1.5 w-1.5 rounded-full', nombre > 0 && 'bg-purple-400')} />

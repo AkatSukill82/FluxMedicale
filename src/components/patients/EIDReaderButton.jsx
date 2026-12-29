@@ -90,9 +90,9 @@ export default function EIDReaderButton({ onPatientFound, onPatientCreated, tile
           onClick={read}
           disabled={isBusy}
           variant={variant}
-          className={cn('flex-1 rounded-r-none', size === 'lg' && 'h-12 px-5 text-base')}
+          className={cn('flex-1 rounded-r-none max-sm:px-3.5', size === 'lg' && 'h-12 px-5 text-base')}
         >
-          {isBusy ? <Loader2 className="animate-spin" /> : <CreditCard />}
+          {isBusy ? <Loader2 className="animate-spin" /> : <CreditCard className="max-sm:hidden" />}
           {isBusy ? (autoRead === 'off' ? 'Confirmez dans Web eID…' : 'Lecture…') : 'Lire la carte eID'}
         </Button>
         <DropdownMenu>

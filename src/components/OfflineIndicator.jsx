@@ -14,7 +14,7 @@ export default function OfflineIndicator() {
   // Afficher un indicateur discret si hors-ligne
   if (!isOnline) {
     return (
-      <div className="fixed bottom-4 left-4 z-50 flex items-center gap-3 px-4 py-3 rounded-lg shadow-lg bg-red-100 border border-red-300 animate-pulse">
+      <div className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] left-4 z-50 md:bottom-4 flex items-center gap-3 px-4 py-3 rounded-lg shadow-lg bg-red-100 border border-red-300 animate-pulse">
         <WifiOff className="w-5 h-5 text-red-600" />
         <div>
           <p className="text-sm font-medium text-red-800">Mode visite à domicile</p>
@@ -34,7 +34,7 @@ export default function OfflineIndicator() {
   // Si en ligne mais avec des actions en attente
   if (pendingCount > 0) {
     return (
-      <div className="fixed bottom-4 left-4 z-50 flex items-center gap-3 px-4 py-3 rounded-lg shadow-lg bg-yellow-100 border border-yellow-300">
+      <div className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] left-4 z-50 md:bottom-4 flex items-center gap-3 px-4 py-3 rounded-lg shadow-lg bg-yellow-100 border border-yellow-300">
         <Home className="w-5 h-5 text-yellow-600" />
         <div>
           <p className="text-sm font-medium text-yellow-800">
@@ -65,7 +65,7 @@ export default function OfflineIndicator() {
 
   // Modifications refusées ou en conflit : elles ne repartiront pas seules.
   return (
-    <div role="alert" className="fixed bottom-4 left-4 z-50 flex items-center gap-3 px-4 py-3 rounded-lg shadow-lg bg-red-100 border border-red-300">
+    <div role="alert" className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] left-4 z-50 md:bottom-4 flex items-center gap-3 px-4 py-3 rounded-lg shadow-lg bg-red-100 border border-red-300">
       <AlertTriangle className="w-5 h-5 text-red-600" />
       <div>
         <p className="text-sm font-medium text-red-800">

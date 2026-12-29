@@ -71,8 +71,8 @@ function Service({ service, state, incidents }) {
   return (
     <li>
       <details open={hasTrouble} className="group">
-        <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-2xl px-4 py-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-          <span className="min-w-0 flex-1">
+        <summary className="flex min-h-14 cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1.5 rounded-2xl px-4 py-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+          <span className="min-w-0 flex-1 basis-36">
             <span className="block font-medium">{service.name}</span>
             <span className="block text-sm text-muted-foreground">{service.use}</span>
             {isUnlinked(service) && <span className="flex items-center gap-1.5 text-sm font-medium text-orange-800"><Unplug className="h-4 w-4 shrink-0" aria-hidden="true" /> Pas encore relié à FluxMed</span>}
@@ -99,8 +99,8 @@ function Service({ service, state, incidents }) {
 }
 
 const Fact = ({ name, detail, state, label }) => (
-  <li className="flex min-h-14 items-center gap-3 px-4 py-2.5">
-    <span className="min-w-0 flex-1">
+  <li className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2.5">
+    <span className="min-w-0 flex-1 basis-36">
       <span className="block font-medium">{name}</span>
       {detail && <span className="block text-sm text-muted-foreground">{detail}</span>}
     </span>

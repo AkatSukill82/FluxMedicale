@@ -1,5 +1,18 @@
 [
   {
+    "number": "0.33",
+    "date": "2026-12-29",
+    "title": "L'app s'adapte à tous les écrans",
+    "items": [
+      { "id": "0.33-1", "kind": "mieux", "text": "Sur téléphone, tablette et appareil pliant, chaque page prend la bonne place, debout comme couché" },
+      { "id": "0.33-2", "kind": "mieux", "text": "Les onglets du dossier restent sur une seule ligne. Ceux qui ne tiennent pas vont sous « Plus »" },
+      { "id": "0.33-3", "kind": "mieux", "text": "Appareil plié à moitié : le pli passe entre les colonnes, et un texte commencé reste là quand vous dépliez" },
+      { "id": "0.33-4", "kind": "mieux", "text": "Téléphone couché : l'agenda montre un jour à la fois et le menu montre ce qui tient" },
+      { "id": "0.33-5", "kind": "corrige", "text": "Rien ne passe plus sous l'heure ni sous l'encoche, et la barre du bas touche le bord de l'écran" },
+      { "id": "0.33-6", "kind": "corrige", "text": "Avec de grandes lettres, les textes et les boutons ne débordent plus" }
+    ]
+  },
+  {
     "number": "0.32",
     "date": "2026-12-28",
     "title": "Mode sombre pour les gardes de nuit",

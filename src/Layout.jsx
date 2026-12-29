@@ -5,6 +5,9 @@ import { Toaster } from "@/components/ui/sonner";
 import OfflineIndicator from './components/OfflineIndicator';
 import PWAInstallPrompt from './components/pwa/PWAInstallPrompt';
 
+/** Sous l'heure du téléphone, encoche comprise. */
+const TOAST_TOP = 'calc(0.75rem + env(safe-area-inset-top, 0px))';
+
 export default function RootLayout({ children }) {
   return (
     <ThemeProvider>
@@ -81,7 +84,7 @@ export default function RootLayout({ children }) {
         {children}
       </AppShell>
       {/* En haut : en bas, elles cachaient les boutons « Enregistrer » et la barre du téléphone. */}
-      <Toaster position="top-center" richColors closeButton duration={6000} />
+      <Toaster position="top-center" richColors closeButton duration={6000} offset={{ top: TOAST_TOP }} mobileOffset={{ top: TOAST_TOP }} />
       <OfflineIndicator />
       <PWAInstallPrompt />
     </ThemeProvider>

@@ -11,6 +11,7 @@
  "(hover: hover) and (pointer: fine)",
  "(max-width: {0}px)",
  "(min-width: {0}px)",
+ "(min-width: 768px) and (min-height: 540px)",
  "({0})\\.? (\\d{1,2})(?:st|nd|rd|th)?,? (\\d{4})",
  "- {0} : {1}, cible {2} {3} ({4})",
  "-collecte",

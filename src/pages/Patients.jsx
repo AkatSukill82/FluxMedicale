@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { ask } from '@/components/ask';
 import {
-  AlertTriangle, ArrowLeft, Bandage, CalendarPlus, ChevronDown, ClipboardList, Combine, CreditCard, Ellipsis, FileText, FlaskConical, FolderOpen, IdCard, Pencil, Pill, Plus, Search, Stethoscope, Syringe, UserPlus, UserSearch, UsersRound, FileInput, FolderInput, FolderOutput } from 'lucide-react';
+  AlertTriangle, ArrowLeft, Bandage, CalendarPlus, ClipboardList, Combine, CreditCard, Ellipsis, FileText, FlaskConical, FolderOpen, IdCard, Pencil, Pill, Plus, Search, Stethoscope, Syringe, UserPlus, UserSearch, UsersRound, FileInput, FolderInput, FolderOutput } from 'lucide-react';
 import { differenceInYears, format } from 'date-fns';
 import { useI18n } from '../components/i18n/i18nContext';
 import { createPageUrl } from '@/utils';
@@ -31,7 +31,8 @@ import { lazyPage } from '@/lib/lazyPage';
 import { useCabinetFeatures } from '@/lib/cabinetFeatures';
 import { openPanel } from '@/lib/panels';
 import { askToLeave, useLeaveGuard } from '@/hooks/useLeaveGuard';
-import { useMinWidth } from '@/hooks/useMinWidth';
+import { useMedia } from '@/hooks/useMedia';
+import { PANES } from '@/lib/screens';
 import { nissValidator } from '../components/eid/nissValidator';
 import OfflineBanner from '../components/offline/OfflineBanner';
 
@@ -79,6 +80,7 @@ import NewPatientDialog from '../components/patients/NewPatientDialog';
 import QuestionnaireDialog from '../components/questionnaire/QuestionnaireDialog';
 import FollowUpDashboard from '@/components/followup/FollowUpDashboard';
 import PatientChatPanel from '@/components/patientChat/PatientChatPanel';
+import RecordTabs from '@/components/patients/RecordTabs';
 
 const ImportPanel = lazyPage(() => import('../components/import/ImportPanel'));
 const ReceiveDialog = lazyPage(() => import('../components/dossier/ReceiveDialog'));
@@ -87,10 +89,8 @@ const ExportDialog = lazyPage(() => import('../components/dossier/ExportDialog')
 const LIST_STEP = 100;
 const SEARCH_LIMIT = 1000;
 const ALLERGY_LIMIT = 2000;
-/** Sur téléphone, un onglet est un dessin et un mot dessous : tous tiennent sur une ligne. */
-const PHONE_TAB = 'max-sm:relative max-sm:h-auto max-sm:min-h-[3.25rem] max-sm:flex-auto max-sm:flex-col max-sm:gap-1 max-sm:rounded-xl max-sm:px-1 max-sm:py-1.5 max-sm:text-[0.75rem] max-sm:leading-none max-sm:[&_svg]:size-5';
 /** Même place réservée des deux côtés, avec ou sans barre de défilement. */
-const EVEN_GUTTER = 'md:[scrollbar-gutter:stable_both-edges]';
+const EVEN_GUTTER = 'pane:[scrollbar-gutter:stable_both-edges]';
 
 /** Nom officiel, à défaut le premier nom enregistré. */
 const getName = (patient) => patient?.name?.find(n => n.use === 'official') || patient?.name?.[0] || {};
@@ -200,7 +200,7 @@ export default function Patients() {
   const navigate = useNavigate();
   const location = useLocation();
   
-  const isTablet = useMinWidth(768);
+  const isTablet = useMedia(PANES);
   const urlParams = new URLSearchParams(location.search);
   const patientId = urlParams.get('patient');
   const requestedTab = urlParams.get('tab');
@@ -525,8 +525,8 @@ export default function Patients() {
         >
           {canCreatePatient && (
             <>
-              <Button variant="outline" onClick={() => setShowNewPatientDialog(true)}>
-                <UserPlus /> {t('patient.newPatient')}
+              <Button variant="outline" className="max-sm:px-3.5" onClick={() => setShowNewPatientDialog(true)}>
+                <UserPlus className="max-sm:hidden" /> {t('patient.newPatient')}
               </Button>
               <EIDReaderButton onPatientFound={openPatient} onPatientCreated={openPatient} />
             </>
@@ -689,17 +689,14 @@ export default function Patients() {
     isNursing && { key: 'soins', label: t('nav.care'), icon: Bandage },
     canSeeMedical && canConsult && { key: 'visite', label: t('patient.visit'), icon: Stethoscope },
     permissions.hasPermission(PERMISSIONS.VIEW_PRESCRIPTIONS) && { key: 'ordonnances', label: t('patient.medications'), icon: Pill },
-    canSeeMedical && { key: 'labo', label: t('patient.lab'), icon: FlaskConical, className: isNursing ? 'max-sm:hidden' : undefined },
-    canSeeMedical && { key: 'documents', label: t('patient.documents'), icon: FileText, className: 'max-sm:hidden' },
+    canSeeMedical && { key: 'labo', label: t('patient.lab'), icon: FlaskConical },
+    canSeeMedical && { key: 'documents', label: t('patient.documents'), icon: FileText },
     !canSeeMedical && { key: 'admin', label: t('patient.identity'), icon: IdCard },
     canPrepareConsultation && { key: 'visite', label: t('patient.visit'), icon: Stethoscope },
-    canSeeInvoices && { key: 'billing', label: t('nav.billing'), icon: CreditCard, className: cn(canSeeMedical && 'max-sm:hidden') },
+    canSeeInvoices && { key: 'billing', label: t('nav.billing'), icon: CreditCard },
   ].filter(Boolean);
-  // Ce dont on se sert de temps en temps, et sur téléphone ce qui n'a pas la place.
+  // Ce dont on se sert de temps en temps.
   const moreTabs = canSeeMedical ? [
-    isNursing && { key: 'labo', label: t('patient.lab'), className: 'sm:hidden' },
-    { key: 'documents', label: t('patient.documents'), className: 'sm:hidden' },
-    canSeeInvoices && { key: 'billing', label: t('nav.billing'), className: 'sm:hidden' },
     !isNursing && (members.some(isNurse) || activeTab === 'soins') && { key: 'soins', label: t('patient.care') },
     { key: 'admin', label: t('patient.identity') },
     { key: 'antecedents', label: t('patient.background') },
@@ -713,10 +710,6 @@ export default function Patients() {
 
   // Onglet non autorisé pour ce rôle : on affiche le premier disponible.
   const currentTab = [...mainTabs, ...moreTabs].some((tab) => tab.key === activeTab) ? activeTab : mainTabs[0].key;
-  const isMain = mainTabs.some((tab) => tab.key === currentTab);
-  const openMore = !isMain && moreTabs.find((tab) => tab.key === currentTab);
-  // Sur téléphone, Documents et Facturation se trouvent dans ce menu.
-  const isInPhoneMenu = isMain && moreTabs.some((tab) => tab.key === currentTab);
   const recordMode = canSeeMedical ? RECORD_TABS[currentTab] : undefined;
 
   const renderContent = () => {
@@ -778,15 +771,18 @@ export default function Patients() {
   ].filter(Boolean).join(', ');
 
   return (
-    <div key="dossier" data-full className="flex flex-col duration-200 animate-in fade-in md:h-full">
+    <div key="dossier" data-full className="flex flex-col duration-200 animate-in fade-in pane:h-full">
       {/* L'en-tête et le dossier réservent la même place à la barre de défilement : leurs bords restent alignés. */}
-      <header className={cn('shrink-0 md:overflow-hidden', EVEN_GUTTER)}><Page className="pb-3"><div className="space-y-3 rounded-3xl bg-gradient-to-r from-purple-100 via-accent to-yellow-50 p-3 max-sm:space-y-2 max-sm:p-2">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 max-sm:gap-y-1">
-          <Button variant="ghost" size="icon" asChild className="-mr-2 text-muted-foreground hover:bg-card/70">
+      <header className={cn('shrink-0 pane:overflow-hidden', EVEN_GUTTER)}><Page className="pb-3"><div className="space-y-3 rounded-3xl bg-gradient-to-r from-purple-100 via-accent to-yellow-50 p-3 max-sm:space-y-2 max-sm:p-2">
+        {/* Les actions restent en haut à droite ; les allergies passent dessous quand la place manque. */}
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 max-sm:contents">
+        <div className="flex min-w-0 items-center gap-x-3">
+          <Button variant="ghost" size="icon" asChild className="-mr-2 shrink-0 text-muted-foreground hover:bg-card/70">
             <Link to={createPageUrl('Patients')} aria-label="Retour à la liste des patients"><ArrowLeft /></Link>
           </Button>
-          <span aria-hidden="true" translate="no" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-card text-lg font-semibold max-sm:hidden">{initials}</span>
-          <div className="min-w-0 max-sm:flex-1 max-sm:pl-1">
+          <span aria-hidden="true" translate="no" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-card text-lg font-semibold max-sm:hidden short:hidden">{initials}</span>
+          <div className="min-w-0 max-sm:pl-1">
             <h1 className="min-w-0 text-2xl font-semibold leading-tight [overflow-wrap:anywhere] max-sm:text-xl max-sm:leading-tight">{fullName}</h1>
             <p className="tabular text-sm text-muted-foreground">
               {identity}
@@ -795,26 +791,28 @@ export default function Patients() {
             </p>
           </div>
           {canEditPatient && currentTab !== 'admin' && (
-            <Button variant="ghost" size="icon" className={cn('-ml-1 text-muted-foreground hover:bg-card/70 [&_svg]:size-5', hasActions && 'max-sm:hidden')} aria-label="Modifier la fiche" onClick={changeIdentity}>
+            <Button variant="ghost" size="icon" className={cn('-ml-1 shrink-0 text-muted-foreground hover:bg-card/70 [&_svg]:size-5', hasActions && 'max-lg:hidden')} aria-label="Modifier la fiche" onClick={changeIdentity}>
               <Pencil />
             </Button>
           )}
-          {canSeeMedical && <AllergyPill info={allergyInfo} className={cn('w-fit max-sm:order-last max-sm:w-full max-sm:rounded-xl', allergyInfo.status === 'known' && 'max-sm:flex-nowrap max-sm:justify-between max-sm:py-0.5 max-sm:[&>p]:flex-1')}>
+        </div>
+          {canSeeMedical && <AllergyPill info={allergyInfo} className={cn('w-fit max-sm:order-last max-sm:col-span-2 max-sm:w-full max-sm:rounded-xl', allergyInfo.status === 'known' && 'max-sm:flex-nowrap max-sm:justify-between max-sm:py-0.5 max-sm:[&>p]:flex-1')}>
             {canEditMedical && allergyInfo.status === 'unknown' && (
               <Button size="sm" variant="outline" onClick={handleConfirmNoAllergy} disabled={noAllergyMutation.isPending}>Aucune allergie connue</Button>
             )}
             {(canEditMedical || (isNursing && isShared)) && allergyInfo.status !== 'loading' && (
               <Button
                 size="sm" variant={allergyInfo.status === 'known' ? 'ghost' : 'outline'}
-                className={cn(allergyInfo.status === 'known' && '-my-1 -mr-2 text-white hover:bg-papier/15 hover:text-white')}
+                className={cn(allergyInfo.status === 'known' && '-my-1 -mr-2 text-white hover:bg-papier/15 hover:text-white max-lg:px-2.5')}
                 onClick={async () => { if (await openTab('antecedents')) setAddAllergy(true); }}
               >
-                <Plus /> <span className={cn(allergyInfo.status === 'known' && 'max-sm:sr-only')}>Allergie</span>
+                <Plus /> <span className={cn(allergyInfo.status === 'known' && 'max-lg:sr-only')}>Allergie</span>
               </Button>
             )}
           </AllergyPill>}
+        </div>
 
-          <div className="ml-auto flex flex-wrap items-center gap-2">
+          <div className="flex min-h-12 flex-wrap items-center justify-end gap-2">
             <VisitDates patientId={patient.id} hasVisits={canSeeMedical} className="mr-3 flex gap-6 text-sm max-xl:hidden" />
             {canAskPrescription && (
               <Button variant="outline" className={cn(hasActions && 'max-sm:hidden')} onClick={() => setShowAskPrescription(true)}><Pill /> Demande d&apos;ordonnance</Button>
@@ -826,7 +824,7 @@ export default function Patients() {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   {canAskPrescription && <DropdownMenuItem className="sm:hidden" onSelect={() => setShowAskPrescription(true)}><Pill /> Demande d&apos;ordonnance</DropdownMenuItem>}
-                  {canEditPatient && currentTab !== 'admin' && <DropdownMenuItem className="sm:hidden" onSelect={changeIdentity}><Pencil /> Modifier la fiche</DropdownMenuItem>}
+                  {canEditPatient && currentTab !== 'admin' && <DropdownMenuItem className="lg:hidden" onSelect={changeIdentity}><Pencil /> Modifier la fiche</DropdownMenuItem>}
                   {canPrepareVisit && <DropdownMenuItem asChild><Link to={createPageUrl(`Agenda?patient=${patient.id}`)}><CalendarPlus /> Rendez-vous</Link></DropdownMenuItem>}
                   {canEditMedical && <DropdownMenuItem onSelect={() => setShowQuickVaccination(true)}><Syringe /> Vaccin</DropdownMenuItem>}
                   {canEditMedical && <DropdownMenuItem onSelect={() => setShowDocumentGenerator(true)}><FileText /> Certificat ou document</DropdownMenuItem>}
@@ -848,31 +846,11 @@ export default function Patients() {
 
         {canEditMedical && <DuplicateNotice key={patient.id} patient={patient} isChoosing={showMerge} onClose={() => setShowMerge(false)} />}
 
-        {mainTabs.length + moreTabs.length > 1 && <nav aria-label="Dossier du patient" className="flex flex-wrap gap-1.5 max-sm:gap-0.5">
-          {mainTabs.map(({ key, label, icon: Icon, className }) => (
-            <Button
-              key={key} variant={currentTab === key ? 'default' : 'secondary'} className={cn('px-4', PHONE_TAB, currentTab !== key && 'bg-card/80 hover:bg-card', className)}
-              aria-current={currentTab === key ? 'page' : undefined} onClick={() => openTab(key)}
-            >
-              <Icon className="sm:max-lg:hidden" /> {label}
-              {key === 'visite' && isVisitBusy && currentTab !== 'visite' && <span className="h-2.5 w-2.5 rounded-full bg-primary max-sm:absolute max-sm:right-1.5 max-sm:top-1.5"><span className="sr-only">en cours</span></span>}
-            </Button>
-          ))}
-          {moreTabs.length > 0 && <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant={openMore ? 'default' : 'secondary'} className={cn(PHONE_TAB, !openMore && 'bg-card/80 hover:bg-card', isInPhoneMenu && 'max-sm:bg-primary max-sm:text-primary-foreground max-sm:hover:bg-primary/90')}>
-                <Ellipsis className="sm:hidden" /> {openMore ? openMore.label : t('nav.more')} <ChevronDown className="max-sm:hidden" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
-              {moreTabs.map(({ key, label, className }) => <DropdownMenuItem key={key} className={className} onSelect={() => openTab(key)}>{label}</DropdownMenuItem>)}
-            </DropdownMenuContent>
-          </DropdownMenu>}
-        </nav>}
+        {mainTabs.length + moreTabs.length > 1 && <RecordTabs tabs={mainTabs} more={moreTabs} current={currentTab} busy={isVisitBusy ? 'visite' : undefined} onOpen={openTab} />}
       </div></Page></header>
 
       {/* Sur téléphone, une fiche arrive de la droite : elle ne doit pas élargir la page. */}
-      <div className={cn('min-w-0 flex-1 max-md:overflow-x-clip md:min-h-0 md:overflow-y-auto', EVEN_GUTTER)}><Page className={cn((recordMode || FULL_TABS.includes(currentTab)) && 'pb-4 pt-0', recordMode && 'md:h-full', FULL_TABS.includes(currentTab) && 'lg:h-full')}>
+      <div className={cn('min-w-0 flex-1 flow:overflow-x-clip pane:min-h-0 pane:overflow-y-auto', EVEN_GUTTER)}><Page className={cn((recordMode || FULL_TABS.includes(currentTab)) && 'pb-4 pt-0', recordMode && 'pane:h-full', FULL_TABS.includes(currentTab) && 'lg:h-full')}>
         {/* Tout l'état d'un dossier disparaît avec lui : une consultation ouverte ne doit
             jamais se retrouver sous le nom du patient suivant. */}
         <React.Fragment key={patient.id}>

@@ -12526,7 +12526,15 @@
   "« Auto » suit le réglage de votre appareil. Le choix vaut pour cet appareil seulement": "“Device” follows your device setting. The choice applies to this device only",
   "En mode sombre, les lettres, les documents écrits dans l'app et les impressions gardent leur fond blanc": "In dark mode, letters, documents written in the app and printouts keep their white background",
   "Sur téléphone, les deux langues de l'écran de connexion ne sont plus collées": "On a phone, the two languages on the sign-in screen no longer touch",
-  "Le bouton « Annuler » d'une notification est plus grand, donc plus facile à toucher": "The “Undo” button in a notification is bigger, so it is easier to tap"
+  "Le bouton « Annuler » d'une notification est plus grand, donc plus facile à toucher": "The “Undo” button in a notification is bigger, so it is easier to tap",
+  "S'adapte à l'écran : téléphone debout ou couché, appareil pliant, tablette et ordinateur. Rien ne passe sous l'heure ni sous la barre du bas": "Adapts to the screen: phone upright or sideways, foldable device, tablet and computer. Nothing slides under the clock or the bottom bar",
+  "L'app s'adapte à tous les écrans": "The app adapts to every screen",
+  "Sur téléphone, tablette et appareil pliant, chaque page prend la bonne place, debout comme couché": "On phones, tablets and foldable devices, every page takes the right space, upright or sideways",
+  "Les onglets du dossier restent sur une seule ligne. Ceux qui ne tiennent pas vont sous « Plus »": "The record tabs stay on one line. Those that do not fit go under “More”",
+  "Appareil plié à moitié : le pli passe entre les colonnes, et un texte commencé reste là quand vous dépliez": "Half-folded device: the fold falls between the columns, and text you have started stays when you unfold it",
+  "Téléphone couché : l'agenda montre un jour à la fois et le menu montre ce qui tient": "Phone sideways: the calendar shows one day at a time and the menu shows what fits",
+  "Rien ne passe plus sous l'heure ni sous l'encoche, et la barre du bas touche le bord de l'écran": "Nothing slides under the clock or the notch any more, and the bottom bar touches the edge of the screen",
+  "Avec de grandes lettres, les textes et les boutons ne débordent plus": "With large letters, text and buttons no longer spill over"
  },
  "motifs": {
   "Arrivée : {0}.": "Arrival: {0}.",
