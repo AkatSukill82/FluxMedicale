@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { CalendarPlus, Check, ClipboardList } from 'lucide-react';
 import { toast } from 'sonner';
 import { base44 } from '@/api/base44Client';
+import { WHOLE_RECORD } from '@/lib/steadyReads';
 import { doneWithUndo } from '@/lib/undo';
 import { Button } from '@/components/ui/button';
 import { createPageUrl } from '@/utils';
@@ -22,13 +23,13 @@ export default function PatientTasks({ patient, currentUser }) {
   const queryClient = useQueryClient();
   const { data: tasks = [], isError } = useQuery({
     queryKey: ['follow-up-tasks', patientId],
-    queryFn: () => base44.entities.FollowUpTask.filter({ patient_id: patientId }, 'due_date', 100),
+    queryFn: () => base44.entities.FollowUpTask.filter({ patient_id: patientId }, 'due_date', WHOLE_RECORD),
     select: (all) => all.filter((task) => OPEN_TASKS.includes(task.status)),
   });
 
   const { data: screenings } = useQuery({
     queryKey: ['screenings', patientId],
-    queryFn: () => base44.entities.Screening.filter({ patient_id: patientId }, '-done_at', 100),
+    queryFn: () => base44.entities.Screening.filter({ patient_id: patientId }, '-done_at', WHOLE_RECORD),
   });
   const { data: vaccinations = [] } = useVaccinations(patientId);
   const vaccines = dueVaccines(vaccinations);

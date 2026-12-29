@@ -4,6 +4,7 @@ import { appOrigin, chosenDoctor, forbidden, isDoctor, serverError, sessionUser 
 import { bookingAddress, DELAIS, DUREES, isStillThere, MAX_RANGES, missingKeys, newCode, publicNames, readSettings, settingsOf } from '../../shared/booking.ts';
 import { featureEnabled } from '../../shared/features.ts';
 import { asId, readBody } from '../../shared/input.ts';
+import { nameOf } from '../../shared/names.ts';
 import { notifyPerson } from '../../shared/notify.ts';
 import { isMember, practiceStamp } from '../../shared/practice.ts';
 
@@ -23,7 +24,6 @@ const DIALOG = 'Agenda?vue=enligne';
 type Row = Record<string, any>;
 
 const bad = (error: string, status = 400) => Response.json({ error }, { status });
-const nameOf = (person: Row) => person.full_name || person.email;
 
 export default async function (req: Request): Promise<Response> {
   try {

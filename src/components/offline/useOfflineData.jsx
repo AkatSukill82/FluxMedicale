@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
+import { WHOLE_RECORD } from '@/lib/steadyReads';
 import { useOnlineStatus } from '../OfflineIndicator';
 import {
   getCachedPatients,
@@ -17,9 +18,6 @@ import {
  * s'exécutait jamais et tous les écrans restaient vides hors-ligne.
  */
 const OFFLINE_CAPABLE = { networkMode: 'always' };
-
-/** Un dossier suivi depuis trente ans doit se lire en entier. */
-const RECORD_LIMIT = 1000;
 
 /** Le cache local n'est pas trié : même ordre (décroissant) que la version en ligne. */
 const sortDesc = (items, field) =>
@@ -99,7 +97,7 @@ export function useOfflineConsultations(patientId) {
     queryKey: ['consultations', patientId, isOnline ? 'online' : 'offline'],
     queryFn: async () => {
       if (isOnline) {
-        return await base44.entities.Consultation.filter({ patient_id: patientId }, '-date_consultation', RECORD_LIMIT);
+        return await base44.entities.Consultation.filter({ patient_id: patientId }, '-date_consultation', WHOLE_RECORD);
       }
       await requireCachedPatient(patientId);
       return sortDesc(await getCachedConsultations(patientId), 'date_consultation');
@@ -120,7 +118,7 @@ export function useOfflinePrescriptions(patientId) {
     queryKey: ['prescriptions', patientId, isOnline ? 'online' : 'offline'],
     queryFn: async () => {
       if (isOnline) {
-        return await base44.entities.Prescription.filter({ patient_id: patientId }, '-date_prescription', RECORD_LIMIT);
+        return await base44.entities.Prescription.filter({ patient_id: patientId }, '-date_prescription', WHOLE_RECORD);
       }
       await requireCachedPatient(patientId);
       return sortDesc(await getCachedPrescriptions(patientId), 'date_prescription');

@@ -11,7 +11,7 @@ const NONE = { count: 1, head: 0 };
  * Coupe la lettre en feuilles pendant qu'on l'écrit. Le texte est mesuré à part, à la
  * largeur exacte de la feuille : ni le zoom ni les espaces déjà ajoutés ne faussent le calcul.
  *
- * @param {(key: string, label: string) => { text: string }} show  ce que chaque macro affiche
+ * @param {(key: string, label: string) => { text: string, image?: () => HTMLImageElement }} show  ce que chaque macro affiche
  */
 export function usePages({ editor, settings, doctor, show, isPaper }) {
   const [pages, setPages] = useState(NONE);
@@ -41,7 +41,10 @@ export function usePages({ editor, settings, doctor, show, isPaper }) {
       const { doc, schema } = editor.state;
       const head = headHeight(bench, now.settings, now.doctor);
       bench.body.append(DOMSerializer.fromSchema(schema).serializeFragment(doc.content));
-      bench.body.querySelectorAll('[data-macro]').forEach((chip) => { chip.textContent = now.show(chip.dataset.macro, chip.dataset.nom).text; });
+      bench.body.querySelectorAll('[data-macro]').forEach((chip) => {
+        const { text, image } = now.show(chip.dataset.macro, chip.dataset.nom);
+        chip.replaceChildren(image?.() || text);
+      });
       fitImages(bench.body, box);
       keepEmptyLines(bench.body);
       const heightOf = (page) => box.innerHeight - (page === 0 ? head : 0);

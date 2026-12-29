@@ -25,6 +25,9 @@ export function pageBox({ margins = 'normal', landscape = false } = {}) {
   };
 }
 
+/** Place d'une signature sur la feuille, en pixels : environ 6 cm sur 1,8. */
+export const SIGNATURE_BOX = { width: 227, height: 68 };
+
 /** Largeur la plus grande d'une image de ces proportions : une feuille coupe ce qui la dépasse. */
 export const widestImage = (width, height, { innerWidth, innerHeight }) => Math.floor(Math.min(innerWidth, ((innerHeight - 1) * width) / height));
 

@@ -13,6 +13,7 @@ import { Label } from '@/components/ui/label';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { Textarea } from '@/components/ui/textarea';
 import { recordPatientAccess } from '@/lib/auditLog';
+import { withPictures } from '@/lib/paperPictures';
 import { plainError } from '@/lib/plainError';
 import { cn } from '@/lib/utils';
 import { fileOf, openPatientFile } from '../documents/fileAddress';
@@ -98,7 +99,7 @@ export default function ChapterIVRequestDetail({ isOpen, onClose, request, patie
   const print = async () => {
     const tab = openPrintTab();
     try {
-      const doc = await chapterIVPdf({ request, patientName, birthDate, doctor });
+      const doc = await chapterIVPdf({ request, patientName, birthDate, doctor: await withPictures(doctor) });
       if (!tab.show(doc, `chapitre4_${request.paragraph}.pdf`)) toast.info('Fenêtre bloquée par le navigateur : le PDF a été téléchargé.');
       recordPatientAccess({ patientId: request.patient_id, action: 'PRINT', resourceType: 'ChapterIVRequest', resourceId: request.id });
     } catch (error) {

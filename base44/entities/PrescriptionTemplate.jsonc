@@ -20,7 +20,7 @@
     "logo_url": {
       "type": "string",
       "format": "uri",
-      "description": "URL du logo"
+      "description": "Ancienne image : plus imprim\u00e9e"
     },
     "header_text": {
       "type": "string",
@@ -59,11 +59,15 @@
     "signature_url": {
       "type": "string",
       "format": "uri",
-      "description": "URL de la signature num\u00e9ris\u00e9e"
+      "description": "Ancienne image : plus imprim\u00e9e"
+    },
+    "signature_papiers": {
+      "type": "string",
+      "description": "Signature du m\u00e9decin, dans le stockage priv\u00e9. Lui seul lit cette fiche : personne d'autre ne peut l'imprimer"
     },
     "signature_uri": {
       "type": "string",
-      "description": "Identifiant de la signature dans le stockage priv\u00e9"
+      "description": "Ancienne image : plus imprim\u00e9e"
     }
   },
   "required": [

@@ -1,4 +1,4 @@
-import { filledHtml, letterPages, openBench, printDocument, BLANK_PAGE } from './render';
+import { filledHtml, letterPages, openBench, printDocument, signLetter, BLANK_PAGE } from './render';
 import { pageBox } from './letterStyle';
 
 /** Lettres mises en pages d'affilée avant de rendre la main à l'écran. */
@@ -30,7 +30,7 @@ function shareImages(html) {
  * @returns {Promise<{ html: string, pageCount: number, release: () => void }>}
  */
 export async function buildPrint({ html, contexts, settings, title, twoSided, onProgress }) {
-  const images = shareImages(html);
+  const images = shareImages(signLetter(html, contexts[0]?.doctor));
   const bench = openBench(pageBox(settings));
   const pages = [];
   try {

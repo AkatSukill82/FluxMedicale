@@ -1,4 +1,5 @@
 import { format, parseISO } from 'date-fns';
+import { paperName } from '@/lib/names';
 import { createPaper, letterhead, plain, say, TONES } from '@/lib/paper';
 import { jsPDF } from '@/lib/pdf';
 import { CERTIFICATE_LABELS } from './consultationPayload';
@@ -40,7 +41,7 @@ export function writeCertificate(doc, { type, startDate, endDate, examDate, outi
     who: [[say('Patient'), plain(patientName)], [say('Né(e) le'), born]],
   });
   const body = { size: 12, gap: 4 };
-  paper.write(say(`Je soussigné(e), ${doctor?.full_name || 'médecin'}, certifie avoir examiné ${isToday(examDate) ? 'ce jour' : `le ${day(examDate)}`} ${patientName}${born && `, né(e) le ${born}`}.`), body);
+  paper.write(say(`Je soussigné(e), ${paperName(doctor) || 'médecin'}, certifie avoir examiné ${isToday(examDate) ? 'ce jour' : `le ${day(examDate)}`} ${patientName}${born && `, né(e) le ${born}`}.`), body);
 
   // La période se lit d'un coup d'œil ; la phrase en dessous fait foi.
   if (type === 'arret_travail') {
@@ -49,7 +50,7 @@ export function writeCertificate(doc, { type, startDate, endDate, examDate, outi
   paper.write(say(certificateStatement(type, { startDate, endDate, examDate })), { ...body, style: 'bold' });
   if (type === 'arret_travail') paper.write(say(OUTINGS[outings] || ''), body);
   paper.write(plain(notes), body);
-  paper.signature({ name: doctor?.full_name, note: say(`Fait le ${format(new Date(), 'dd/MM/yyyy')}.`) });
+  paper.signature({ doctor, note: say(`Fait le ${format(new Date(), 'dd/MM/yyyy')}.`) });
   paper.finish();
 }
 

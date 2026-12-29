@@ -4,6 +4,7 @@ import { DIALOG, hashFeedToken, openCalendar, readDueLinks, removeLink, storeCal
 import type { Calendar } from '../../shared/agendaReader.ts';
 import { appOrigin, chosenDoctor, forbidden, isDoctor, serverError, sessionUser } from '../../shared/auth.ts';
 import { asId, readBody } from '../../shared/input.ts';
+import { nameOf } from '../../shared/names.ts';
 import { notifyPerson } from '../../shared/notify.ts';
 import { isMember, practiceStamp } from '../../shared/practice.ts';
 
@@ -27,7 +28,6 @@ const MAX_LINKS = 10;
 type Row = Record<string, any>;
 
 const bad = (error: string, status = 400) => Response.json({ error }, { status });
-const nameOf = (person: Row) => person.full_name || person.email;
 
 const REFUSALS: Record<Failure, string> = {
   panne: 'Cet agenda ne répond pas. Vérifiez le lien, ou réessayez dans quelques minutes.',

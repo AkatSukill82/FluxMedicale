@@ -6,12 +6,11 @@
  * Le cabinet garde les siens. Aucun patient n'est nommé dans la demande.
  */
 import { isDoctor } from './auth.ts';
+import { nameOf } from './names.ts';
 import { isMember } from './practice.ts';
 
 // deno-lint-ignore no-explicit-any
 type Row = Record<string, any>;
-
-export const nameOf = (person: Row): string => person.full_name || person.email;
 
 /** Peut répondre : un administrateur de ce cabinet, ou sans cabinet. Jamais pour soi. */
 export const canAnswerDeparture = (user: Row, request: Row): boolean =>

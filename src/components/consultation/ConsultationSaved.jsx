@@ -11,6 +11,7 @@ import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { recordPatientAccess } from '@/lib/auditLog';
 import { isSimulated } from '@/lib/integrationStatus';
+import { withPictures } from '@/lib/paperPictures';
 import { printHtml } from '@/lib/printHtml';
 import { createPageUrl } from '@/utils';
 import { isSpecialist } from '../../data/specialites';
@@ -30,21 +31,17 @@ const LATER = [['1 semaine', (day) => addWeeks(day, 1)], ['1 mois', (day) => add
 const openDay = (day) => format(isSaturday(day) || isSunday(day) ? nextMonday(day) : day, 'yyyy-MM-dd');
 
 /** Ordonnance puis certificat dans un seul PDF : un seul geste pour tout imprimer. */
-async function buildPapers({ patient, doctor, prescription, certificate }) {
+async function buildPapers({ patient, doctor: account, prescription, certificate }) {
+  const doctor = await withPictures(account);
   let doc = null;
   if (prescription) {
     const [template] = await base44.entities.PrescriptionTemplate.filter({ medecin_email: doctor.email });
-    doc = await buildPrescriptionPdf({
-      prescription,
-      patient,
-      template,
-      doctor: { name: doctor.full_name ? `Dr ${doctor.full_name}` : '', inami: doctor.numero_inami },
-    });
+    doc = await buildPrescriptionPdf({ prescription, patient, template, doctor });
   }
   if (certificate) {
     if (doc) doc.addPage();
     else doc = new jsPDF();
-    writeCertificate(doc, certificate);
+    writeCertificate(doc, { ...certificate, doctor });
   }
   return doc;
 }

@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { recordPatientAccess } from '@/lib/auditLog';
 import { useAuth } from '@/lib/AuthContext';
+import { withPictures } from '@/lib/paperPictures';
 import { openPrintTab } from '../chapterIV/chapterIVPdf';
 import { treatmentLines } from '../patients/treatment';
 import { describeAllergies } from '../prescriptions/drugSafety';
@@ -24,7 +25,7 @@ export default function TreatmentSheetButton({ patient, safetyData, ...props }) 
     try {
       const { treatmentSheet } = await import('./treatmentSheet');
       const known = describeAllergies({ ...safetyData, freeText: patient.allergies });
-      const doc = treatmentSheet({ patient, name: getPatientFullName(patient), allergies: known.status === 'known' ? known.label : '', lines: treatmentLines(safetyData.ongoingMeds), doctor: user, language });
+      const doc = treatmentSheet({ patient, name: getPatientFullName(patient), allergies: known.status === 'known' ? known.label : '', lines: treatmentLines(safetyData.ongoingMeds), doctor: await withPictures(user), language });
       if (!tab.show(doc, 'traitement.pdf')) toast.info('Fenêtre bloquée par le navigateur : le PDF a été téléchargé.');
       recordPatientAccess({ patientId: patient.id, action: 'PRINT', resourceType: 'Prescription' });
     } catch (error) {

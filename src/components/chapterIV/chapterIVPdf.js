@@ -17,7 +17,7 @@ export async function chapterIVPdf({ request, patientName, birthDate, doctor }) 
   paper.note(say('Situation visée'), request.diagnosis_description);
   paper.note(say('Le médecin atteste'), String(request.justification || '').replaceAll('✓', '-'));
   if (request.attachments?.length) paper.note(say('Pièces jointes'), request.attachments.map(({ name }) => name).join('\n'));
-  paper.signature({ name: doctor?.full_name, note: say(`Fait le ${format(new Date(), 'dd/MM/yyyy')}.`) });
+  paper.signature({ doctor, note: say(`Fait le ${format(new Date(), 'dd/MM/yyyy')}.`) });
   return paper.finish();
 }
 

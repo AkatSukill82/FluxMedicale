@@ -109,8 +109,10 @@ export default function RecordAssistant({ record, measures, talk, onTalk, onClos
   useEffect(() => { if (window.matchMedia('(pointer: fine)').matches) input.current?.focus(); }, []);
   useEffect(() => { if (talk.length > 0) end.current?.scrollIntoView({ block: 'nearest' }); }, [talk]);
 
+  // Une réponse tirée d'un dossier lu à moitié serait fausse.
+  const isReading = record.isLoading || record.late.length > 0;
   const askNow = (text) => {
-    if (!text.trim() || record.isLoading) return;
+    if (!text.trim() || isReading) return;
     onTalk([...talk, { id: talk.length, question: text.trim(), answer: askRecord(text, record.entries, measures) }]);
     setQuestion('');
   };
@@ -145,7 +147,7 @@ export default function RecordAssistant({ record, measures, talk, onTalk, onClos
       </div>
       <form className="flex shrink-0 gap-2" onSubmit={(event) => { event.preventDefault(); askNow(question); }}>
         <Input ref={input} value={question} onChange={(event) => setQuestion(event.target.value)} placeholder="Une date, un mot, un médicament" aria-label="Question sur ce dossier" className="flex-1" />
-        <Button type="submit" size="icon" aria-label="Demander" disabled={!question.trim() || record.isLoading}><Send /></Button>
+        <Button type="submit" size="icon" aria-label="Demander" disabled={!question.trim() || isReading}><Send /></Button>
       </form>
       {onAskAi && <Button variant="ghost" size="sm" className="shrink-0 self-start text-muted-foreground" onClick={onAskAi}>Un tarif ou l&apos;usage de FluxMed : demander à l&apos;IA</Button>}
     </section>

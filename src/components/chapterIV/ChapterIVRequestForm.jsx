@@ -17,6 +17,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { LANG } from '@/i18n/language';
 import { recordPatientAccess } from '@/lib/auditLog';
 import { acceptOf, fileRefusal, LETTERS } from '@/lib/fileCheck';
+import { withPictures } from '@/lib/paperPictures';
 import { plainError } from '@/lib/plainError';
 import { uploadPrivateFile } from '@/lib/privateFiles';
 import { cn } from '@/lib/utils';
@@ -169,7 +170,7 @@ export default function ChapterIVRequestForm({ isOpen, onClose, patient: given, 
     try {
       const request = await save.mutateAsync();
       if (tab) {
-        const doc = await chapterIVPdf({ request, patientName: getPatientFullName(patient), birthDate: patient.birthDate, doctor });
+        const doc = await chapterIVPdf({ request, patientName: getPatientFullName(patient), birthDate: patient.birthDate, doctor: await withPictures(doctor) });
         if (!tab.show(doc, `chapitre4_${code}.pdf`)) toast.info('Fenêtre bloquée par le navigateur : le PDF a été téléchargé.');
         recordPatientAccess({ patientId: patient.id, action: 'PRINT', resourceType: 'ChapterIVRequest', resourceId: request.id });
       }

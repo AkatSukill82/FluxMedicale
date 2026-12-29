@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, Search, WifiOff } from 'lucide-react';
+import { ChevronLeft, Loader2, Search, WifiOff } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -85,7 +85,7 @@ export default function RecordList({ record, filter, onFilter, years, shown, sel
   const [limit, setLimit] = useState(STEP);
   useEffect(() => { setLimit(STEP); }, [filter]);
   // Une partie du dossier n'a pas pu être lue : un nombre serait faux.
-  const isCounted = !record.isLoading && record.unread.length === 0;
+  const isWhole = !record.isLoading && record.late.length === 0 && record.unread.length === 0;
   const counts = useMemo(() => record.entries.reduce((all, { kind }) => ({ ...all, [kind]: (all[kind] || 0) + 1 }), { all: record.entries.length }), [record.entries]);
   const isFiltered = filter.search.trim() || filter.year !== 'all' || (!only && filter.kind !== 'all');
 
@@ -122,7 +122,7 @@ export default function RecordList({ record, filter, onFilter, years, shown, sel
                 {/* Colonne étroite : les dessins de la liste remplacent les mots, pour tenir sur une ligne. */}
                 {Icon && <Icon className="h-4 w-4 [@container(min-width:33rem)]:hidden" />}
                 <span className={cn(Icon && '[@container(max-width:32.99rem)]:sr-only')}>{label}</span>
-                {isCounted && <span aria-hidden="true" className={cn('tabular font-normal [@container(max-width:20rem)]:hidden', filter.kind === key ? 'opacity-80' : 'text-muted-foreground')}>{counts[key] || 0}</span>}
+                {isWhole && <span aria-hidden="true" className={cn('tabular font-normal [@container(max-width:20rem)]:hidden', filter.kind === key ? 'opacity-80' : 'text-muted-foreground')}>{counts[key] || 0}</span>}
               </Button>
             );
           })}
@@ -135,8 +135,14 @@ export default function RecordList({ record, filter, onFilter, years, shown, sel
           {record.isOnline && <Button size="sm" variant="outline" onClick={record.retry}>Réessayer</Button>}
         </div>
       )}
-      {record.isLoading ? <LoadingRows label="Chargement du dossier" />
-        : shown.length === 0 ? (
+      {record.late.length > 0 && (
+        <p role="status" className="flex shrink-0 items-start gap-2 rounded-2xl bg-secondary px-3 py-2 text-sm text-muted-foreground">
+          <Loader2 aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 animate-spin" />
+          <span className="min-w-0">Encore en lecture : {record.late.map((name, i) => <React.Fragment key={name}>{i > 0 && ', '}<span>{name}</span></React.Fragment>)}.</span>
+        </p>
+      )}
+      {record.isLoading || (shown.length === 0 && record.late.length > 0) ? <LoadingRows label="Chargement du dossier" />
+        : shown.length === 0 && !isWhole ? null : shown.length === 0 ? (
           <div className="space-y-3 px-3 py-4 text-muted-foreground">
             <p>{isFiltered ? 'Rien ne correspond dans ce dossier.' : only === 'labo' ? 'Aucun résultat pour ce patient.' : only === 'document' ? 'Aucun document pour ce patient.' : 'Rien encore dans ce dossier.'}</p>
             {isFiltered && <Button size="sm" variant="outline" onClick={() => onFilter({ kind: 'all', year: 'all', search: '' })}>Tout montrer</Button>}

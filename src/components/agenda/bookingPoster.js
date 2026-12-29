@@ -8,8 +8,9 @@ import { TEXTS } from '../../rendezvous/texts.js';
  */
 export const posterHtml = ({ address, image, medecin, cabinet }) => `<!doctype html>
 <html lang="fr" translate="no"><head><meta charset="utf-8"><title>FluxMed</title><style>
-  @page { size: A4; margin: 18mm; }
-  body { font-family: system-ui, sans-serif; text-align: center; color: #111; }
+  /* Sans marge, le navigateur n'ajoute ni la date ni l'adresse du site. */
+  @page { size: A4; margin: 0; }
+  body { margin: 0; padding: 18mm; font-family: system-ui, sans-serif; text-align: center; color: #111; }
   h1 { margin: 0; font-size: 34pt; line-height: 1.15; }
   h2 { margin: 3mm 0 0; font-size: 19pt; font-weight: 500; }
   img { width: 95mm; height: 95mm; margin: 10mm 0 6mm; }

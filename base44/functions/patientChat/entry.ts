@@ -3,6 +3,7 @@ import { forbidden, isDoctor, serverError, sessionUser } from '../../shared/auth
 import { brusselsDate } from '../../shared/brussels.ts';
 import { featureEnabled } from '../../shared/features.ts';
 import { asId, readBody } from '../../shared/input.ts';
+import { nameOf } from '../../shared/names.ts';
 import { notifyPerson } from '../../shared/notify.ts';
 import { chatRefusal, hashLink, isBlocked, isLink, linkEnd, MAX_ATTEMPTS, MAX_PER_DAY, MAX_TEXT, newLink, SHOWN, videoLink } from '../../shared/patientChat.ts';
 import { birthDateOf, isSame, nameShown, RE_DATE, refuseSlowly, responsibleName } from '../../shared/patientDoor.ts';
@@ -83,7 +84,7 @@ async function pageOf(db: Row, chat: Row, patient: Row): Promise<Row> {
     responsibleName(db, chat.cabinet_id),
   ]);
   return {
-    practice, doctor: nameShown(doctor?.full_name),
+    practice, doctor: nameShown(nameOf(doctor)),
     messages: messages.reverse().map((m: Row) => ({ id: m.id, from: m.from, name: nameShown(m.author_name), text: m.text, sent_at: m.sent_at })),
     visits: planned.filter((rdv: Row) => homes.includes(rdv.cabinet_id) && !ENDED.includes(rdv.statut) && videoLink(rdv.lien_video))
       .map((rdv: Row) => {

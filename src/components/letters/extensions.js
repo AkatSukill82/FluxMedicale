@@ -51,8 +51,8 @@ const Macro = Node.create({
       const view = {
         dom,
         refresh: () => {
-          const { text, state } = storage.show?.(node.attrs.key, node.attrs.label) || { text: node.attrs.label, state: 'nom' };
-          dom.textContent = text;
+          const { text, state, image } = storage.show?.(node.attrs.key, node.attrs.label) || { text: node.attrs.label, state: 'nom' };
+          dom.replaceChildren(image?.() || text);
           dom.dataset.etat = state;
           dom.title = state === 'valeur' ? node.attrs.label : '';
         },

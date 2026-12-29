@@ -8,6 +8,7 @@ import { ask } from '@/components/ask';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { dateLocale } from '@/i18n/dateLocale';
+import { paperAuthor, withPictures } from '@/lib/paperPictures';
 import { plainError } from '@/lib/plainError';
 import { cn } from '@/lib/utils';
 import NomenSearch from '../nomenclature/NomenSearch';
@@ -177,7 +178,7 @@ export default function InvoiceDetails({ invoice, patient, onChanged }) {
       await downloadBillingPdf({
         filename: `facture_${getInvoiceLabel(invoice)}`,
         patientIds: [invoice.patient_id],
-        doctor: isMine ? user : { full_name: invoice.medecin_nom },
+        doctor: isMine ? await withPictures(user) : await paperAuthor({ email: invoice.medecin_email, name: invoice.medecin_nom }),
         title: `Facture ${getInvoiceLabel(invoice)}`,
         subtitle: invoiceStatusLabel(invoice.status),
         info: [

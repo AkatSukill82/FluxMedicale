@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { checkInami } from '@/lib/inami';
+import { cleanName, isLoginName } from '@/lib/names';
 import { plainError } from '@/lib/plainError';
 import { formatCents } from '../facturation/invoiceUtils';
 import { useSpecialistRates } from '../facturation/specialistRates';
@@ -21,6 +22,7 @@ export default function StartDialog({ user, onClose }) {
   const queryClient = useQueryClient();
   const [form, setForm] = useState(() => ({
     ...identityOf(user),
+    nom: isLoginName(user) ? '' : user.full_name,
     adresse_cabinet: user.adresse_cabinet || '',
     telephone_cabinet: user.telephone_cabinet || '',
     iban: user.iban || '',
@@ -35,6 +37,7 @@ export default function StartDialog({ user, onClose }) {
   const canOfferUsual = !!rate && !user.prestations_habituelles?.length;
 
   const errors = {
+    nom: !cleanName(form.nom) && 'Indiquez votre prénom et votre nom.',
     numero_inami: !isNumberLocked(user) && checkInami(form.numero_inami).error,
     specialite: !form.specialite && 'Choisissez votre spécialité.',
     adresse_cabinet: !form.adresse_cabinet.trim() && 'Indiquez l’adresse de votre cabinet.',
@@ -48,6 +51,7 @@ export default function StartDialog({ user, onClose }) {
       await saveInami(user.numero_inami, form.numero_inami);
       await saveAccount(user, { iban: form.iban.trim(), bic: user.bic });
       await base44.auth.updateMe({
+        ...(form.nom !== user.full_name && { nom_affiche: cleanName(form.nom) }),
         specialite: form.specialite,
         accredite: form.accredite,
         adresse_cabinet: form.adresse_cabinet.trim(),
@@ -77,6 +81,11 @@ export default function StartDialog({ user, onClose }) {
             <DialogTitle>Pour commencer</DialogTitle>
             <DialogDescription>FluxMed s&apos;adapte à votre métier : tarifs, ordonnances et lettres.</DialogDescription>
           </DialogHeader>
+          <div className="space-y-1.5">
+            <Label htmlFor="debut-nom">Prénom et nom</Label>
+            <Input id="debut-nom" autoComplete="name" maxLength={80} placeholder="Claire Fontaine" value={form.nom} onChange={(e) => change({ nom: e.target.value })} />
+            <p className="text-sm text-muted-foreground">Ils s&apos;impriment sur vos papiers. L&apos;app ajoute « Dr » elle-même.</p>
+          </div>
           <IdentityFields value={form} onChange={change} isNumberLocked={isNumberLocked(user)} />
           <div className="grid items-start gap-4 sm:grid-cols-2">
             <div className="space-y-1.5 sm:col-span-2">

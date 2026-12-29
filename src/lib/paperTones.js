@@ -1,4 +1,7 @@
 import { findSpecialty } from '../data/specialites.js';
+import { formatInami } from './inami.js';
+
+export { paperName } from './names.js';
 
 export const INK = [36, 31, 56];
 export const SOFT = [94, 89, 110];
@@ -16,7 +19,7 @@ export const TONES = {
 /** Coordonnées d'un compte de médecin sous son nom, sur tous les papiers. `isOwn` : texte du médecin, jamais traduit. */
 export const doctorLines = (doctor) => [
   doctor?.specialite && { text: findSpecialty(doctor.specialite)?.label || doctor.specialite },
-  doctor?.numero_inami && { text: `N° INAMI : ${doctor.numero_inami}` },
+  doctor?.numero_inami && { text: `N° INAMI : ${formatInami(doctor.numero_inami)}` },
   doctor?.adresse_cabinet && { text: doctor.adresse_cabinet, isOwn: true },
   doctor?.telephone_cabinet && { text: `Tél. : ${doctor.telephone_cabinet}` },
 ].filter(Boolean);

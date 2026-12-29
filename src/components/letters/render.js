@@ -1,17 +1,18 @@
+import { findSpecialty } from '@/data/specialites';
 import { LANG } from '../../i18n/language.js';
 import { tr } from '../../i18n/translate.js';
 import { escapeHtml, sanitizeRichText } from '../../lib/sanitizeHtml';
-import { LETTER_CSS, pageBox, widestImage } from './letterStyle';
-import { doctorName, formatInami, valueOf } from './macros';
+import { LETTER_CSS, pageBox, SIGNATURE_BOX, widestImage } from './letterStyle';
+import { doctorName, formatInami, SIGNATURE, valueOf } from './macros';
 import { findBreaks, splitPages } from './paginate';
 
 /** En-tête du cabinet, avec ce que le médecin a rempli dans ses paramètres. */
 export function letterhead(doctor) {
   if (!doctor) return '';
   const inami = formatInami(doctor.numero_inami);
-  const left = [doctor.specialite, inami && `INAMI ${inami}`].filter(Boolean).map((line) => `<div>${escapeHtml(tr(line))}</div>`).join('');
+  const left = [findSpecialty(doctor.specialite)?.label || doctor.specialite, inami && `INAMI ${inami}`].filter(Boolean).map((line) => `<div>${escapeHtml(tr(line))}</div>`).join('');
   const right = [doctor.adresse_cabinet?.trim().replace(/,\s*(?=\d{4}\b)/, '\n'), doctor.telephone_cabinet && tr(`Tél. ${doctor.telephone_cabinet}`), doctor.email, doctor.site_web].filter(Boolean).join('\n');
-  const logo = /^(https:|data:image\/)/.test(doctor.logo_url || '') ? `<img src="${escapeHtml(doctor.logo_url)}" alt="">` : '';
+  const logo = /^https:/.test(doctor.logo_papiers || '') ? `<img src="${escapeHtml(doctor.logo_papiers)}" alt="">` : '';
   return `<div class="entete">${logo}<div><div class="nom">${escapeHtml(doctorName(doctor))}</div>${left}</div><div class="coordonnees">${escapeHtml(right)}</div></div>`;
 }
 
@@ -37,6 +38,24 @@ export function fitImages(root, box) {
   root.querySelectorAll('img[width][height]').forEach((img) => {
     img.style.maxWidth = `${widestImage(Number(img.getAttribute('width')), Number(img.getAttribute('height')), box)}px`;
   });
+}
+
+/** @param {{ dataUrl: string, width: number, height: number }} signature  voir `withPictures` */
+export function signatureImage(signature) {
+  const image = document.createElement('img');
+  image.alt = '';
+  image.src = signature.dataUrl;
+  const ratio = Math.min(SIGNATURE_BOX.width / signature.width, SIGNATURE_BOX.height / signature.height);
+  ['width', 'height'].forEach((side) => image.setAttribute(side, Math.round(signature[side] * ratio)));
+  return image;
+}
+
+/** Met la signature du médecin à sa place. S'il n'en a pas, ou si un autre imprime, il reste une ligne vide pour signer à la main. */
+export function signLetter(html, doctor) {
+  if (!html.includes(SIGNATURE)) return html;
+  const { body } = new DOMParser().parseFromString(html, 'text/html');
+  body.querySelectorAll(`[data-macro="${SIGNATURE}"]`).forEach((chip) => chip.replaceWith(...(doctor?.signature ? [signatureImage(doctor.signature)] : [])));
+  return body.innerHTML;
 }
 
 /** Remplace chaque macro par sa valeur. Une ligne qui ne contenait que des macros vides disparaît. */
@@ -82,7 +101,7 @@ export function headHeight(bench, settings, doctor) {
 
 /** Texte d'une lettre remplie, tel qu'il est gardé dans le dossier du patient. */
 export function filledHtml(html, context) {
-  const parsed = new DOMParser().parseFromString(html, 'text/html');
+  const parsed = new DOMParser().parseFromString(signLetter(html, context.doctor), 'text/html');
   fill(parsed.body, context);
   return sanitizeRichText(parsed.body.innerHTML);
 }

@@ -6,7 +6,7 @@
  */
 import { format } from 'date-fns';
 import { tr } from '../i18n/translate.js';
-import { doctorLines, INK, LINE, SOFT, TONES } from './paperTones.js';
+import { doctorLines, INK, LINE, paperName, SOFT, TONES } from './paperTones.js';
 import { autoTable, jsPDF } from './pdf.js';
 
 export { INK, LINE, SOFT, TONES };
@@ -37,10 +37,12 @@ export const WIDTH = 174;
 const TOP = 20;
 const BOTTOM = 276;
 const PAD = 7;
+/** Le moins qu'il faut pour signer, avec l'espace au-dessus. */
+export const SIGNATURE_ROOM = 34;
 const step = (size) => size * 0.48;
 
-/** Nom et coordonnées d'un compte de médecin, pour le haut d'une page. */
-export const letterhead = (doctor) => ({ name: doctor?.full_name || '', lines: doctorLines(doctor).map(({ text, isOwn }) => (isOwn ? plain(text) : say(text))) });
+/** Nom, coordonnées et logo d'un compte de médecin, pour le haut d'une page. Le logo : voir `withPictures`. */
+export const letterhead = (doctor) => ({ name: paperName(doctor), logo: doctor?.logo, lines: doctorLines(doctor).map(({ text, isOwn }) => (isOwn ? plain(text) : say(text))) });
 
 export function drawImage(doc, image, x, y, maxWidth, maxHeight) {
   if (!image) return 0;
@@ -59,12 +61,13 @@ export function drawImage(doc, image, x, y, maxWidth, maxHeight) {
  * @param {object} [doc]  document jsPDF déjà commencé
  * @param {object} [tone]  une valeur de TONES, ou de `toneOf`
  * @param {string} title  déjà passé par `say` ou `plain`, comme tous les textes reçus ici
- * @param {{ name: string, lines: string[] }} [from]  qui écrit : voir `letterhead`
+ * @param {{ name: string, lines: string[], logo?: object }} [from]  qui écrit : voir `letterhead`
  * @param {[string, string][]} [who]  le patient et ce qui l'identifie
  * @param {string} [footer]  en bas à gauche de chaque page
  */
-export function createPaper({ doc = new jsPDF({ unit: 'mm', format: 'a4' }), tone = TONES.neutre, title, subtitle, from, logo, date = format(new Date(), 'dd/MM/yyyy'), who = [], footer = '' }) {
+export function createPaper({ doc = new jsPDF({ unit: 'mm', format: 'a4' }), tone = TONES.neutre, title, subtitle, from, date = format(new Date(), 'dd/MM/yyyy'), who = [], footer = '' }) {
   doc.isVerbatim = true;
+  const logo = from?.logo;
   const first = doc.getCurrentPageInfo().pageNumber;
   let y = TOP;
 
@@ -223,25 +226,32 @@ export function createPaper({ doc = new jsPDF({ unit: 'mm', format: 'a4' }), ton
       });
       y += 3;
     },
-    /** La place pour signer et poser le cachet. `isLast` : en bas de la page, comme sur une ordonnance. */
-    signature({ name, image, isLast = false, note }) {
-      const [wide, height] = [78, 36];
-      room(height + 6);
-      y = isLast ? Math.max(y + 4, BOTTOM - height - 2) : y + 6;
+    /**
+     * La place pour signer et poser le cachet, juste sous le texte ; un peu moins haute plutôt que seule sur une page.
+     * Sans signature enregistrée (voir `withPictures`), elle reste vide, pour signer à la main.
+     */
+    signature({ doctor, note }) {
+      const name = paperName(doctor);
+      room(SIGNATURE_ROOM);
+      const [wide, height] = [78, Math.min(36, BOTTOM - y - 6)];
+      y += 6;
       const x = X + WIDTH - wide;
       if (note) { font(10.5); split(note, WIDTH - wide - 8, 10.5).forEach((line, i) => doc.text(line, X, y + 5 + i * step(10.5))); }
       box(x, y, wide, height, { line: LINE });
       font(8.5, 'normal', SOFT);
       doc.text(say('Signature et cachet'), x + 4, y + 5.5);
-      drawImage(doc, image, x + 4, y + 8, wide - 8, height - 17);
+      drawImage(doc, doctor?.signature, x + 4, y + 8, wide - 8, height - 17);
       if (name) { font(10, 'bold'); doc.text(split(plain(name), wide - 8, 10, 'bold')[0], x + 4, y + height - 4); }
       y += height + 4;
     },
     /** Pied de chaque page. Rend le document jsPDF. */
     finish() {
       const last = doc.getNumberOfPages();
+      const running = [title, ...who.slice(0, 2).map(([, value]) => value)].filter(Boolean).join('  ·  ');
       for (let page = first; page <= last; page += 1) {
         doc.setPage(page);
+        // Une page perdue se rattache à son patient.
+        if (page > first) { const [line] = split(running, WIDTH, 8.5); font(8.5, 'normal', SOFT); doc.text(line, X, TOP - 7); }
         const number = paper.isNumbered && last > first ? say(`Page ${page - first + 1} sur ${last - first + 1}`) : '';
         const lines = footer ? split(footer, WIDTH - 26, 8).slice(0, 2) : [];
         if (!number && !lines.length) continue;
@@ -254,27 +264,4 @@ export function createPaper({ doc = new jsPDF({ unit: 'mm', format: 'a4' }), ton
     },
   };
   return paper;
-}
-
-/**
- * Charge une image ; null si elle est inaccessible (le papier reste imprimable).
- * Par une balise image et non par `fetch`, que la page réserve à Base44 : voir scripts/csp.mjs.
- */
-export async function loadImage(url) {
-  if (!url) return null;
-  try {
-    const image = new Image();
-    // Demande au serveur de fichiers le droit de relire l'image, comme le faisait `fetch`.
-    image.crossOrigin = 'anonymous';
-    image.src = url;
-    await image.decode();
-    const { naturalWidth: width, naturalHeight: height } = image;
-    if (!width || !height) return null;
-    const canvas = document.createElement('canvas');
-    Object.assign(canvas, { width, height });
-    canvas.getContext('2d').drawImage(image, 0, 0);
-    return { dataUrl: canvas.toDataURL('image/png'), width, height };
-  } catch {
-    return null;
-  }
 }

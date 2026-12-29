@@ -8,6 +8,7 @@ import { ask } from '@/components/ask';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { recordPatientsExport } from '@/lib/auditLog';
+import { withPictures } from '@/lib/paperPictures';
 import { plainError } from '@/lib/plainError';
 import { cn } from '@/lib/utils';
 import { createPageUrl } from '@/utils';
@@ -17,7 +18,7 @@ import { letterExtensions } from './extensions';
 import LetterSheet, { useFit, ZOOMS } from './LetterSheet';
 import { pageBox } from './letterStyle';
 import MacroMenu from './MacroMenu';
-import { byName, isOwnMacro, MACROS, missingValues, needsOf, needsPatient, OWN, patientFullName, valueOf } from './macros';
+import { byName, isOwnMacro, MACROS, missingValues, needsOf, needsPatient, OWN, patientFullName, SIGNATURE, valueOf } from './macros';
 import { readMergeData } from './mergeData';
 import PageSettingsDialog from './PageSettingsDialog';
 import { MAX_LETTER_SIZE, pictureFrom } from './picture';
@@ -26,7 +27,8 @@ import { keepRecipients, keptRecipients } from './recipients';
 import RecipientsDialog from './RecipientsDialog';
 import SearchBar from './SearchBar';
 import Toolbar from './Toolbar';
-import { useAutosave } from './useLetters';
+import { signatureImage } from './render';
+import { useAutosave, useWithPictures } from './useLetters';
 import { usePages } from './usePages';
 
 const UNTITLED = 'Sans titre';
@@ -95,7 +97,7 @@ export default function LetterView({ source, user, doctors, rights, myMacros, on
   const { recipients } = patients;
   const patient = recipients[Math.min(at, recipients.length - 1)] || null;
   // Un médecin choisi puis parti du cabinet n'est pas remplacé en silence par un autre.
-  const doctor = (settings.medecin ? doctors.find((d) => d.id === settings.medecin) : doctors[0]) || null;
+  const doctor = useWithPictures((settings.medecin ? doctors.find((d) => d.id === settings.medecin) : doctors[0]) || null);
 
   const autosave = useAutosave({
     entity: isDocument ? 'Document' : 'Letter',
@@ -119,6 +121,7 @@ export default function LetterView({ source, user, doctors, rights, myMacros, on
       const macro = own.find((m) => OWN + m.id === key);
       return macro?.text ? { text: macro.text, state: 'valeur' } : { text: macro?.name || label, state: macro ? 'nom' : 'manque' };
     }
+    if (key === SIGNATURE) return doctor?.signature ? { image: () => signatureImage(doctor.signature), state: 'valeur' } : { text: label, state: 'nom' };
     const text = valueOf(key, context);
     if (text) return { text, state: 'valeur' };
     const isWaiting = needsPatient([key]) ? !patient || (MACROS[key].needs && !extra) : !doctor;
@@ -199,7 +202,8 @@ export default function LetterView({ source, user, doctors, rights, myMacros, on
     const chosen = recipients.length ? recipients : [null];
     try {
       const data = needs.length && recipients.length ? await readMergeData(needs, recipients) : new Map();
-      const contexts = chosen.map((p) => ({ ...context, patient: p, data: p && data.get(p.id) }));
+      const signed = await withPictures(doctor);
+      const contexts = chosen.map((p) => ({ ...context, doctor: signed, patient: p, data: p && data.get(p.id) }));
       const missing = recipients.length ? missingValues(macros, contexts.map((c) => ({ id: c.patient.id, context: c }))) : [];
       if (missing.length && !(await ask({ title: 'Des champs resteront vides', items: missing.map((m) => m.label), confirm: 'Télécharger quand même' }))) return;
       if (recipients.length && !(await recordPatientsExport(recipients.map((p) => p.id), { action: 'LETTERS_WORD', details: `${recipients.length} dans un fichier Word` }))) {

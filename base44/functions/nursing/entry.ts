@@ -2,6 +2,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { clientIp, forbidden, isDoctor, serverError, sessionUser } from '../../shared/auth.ts';
 import { addDays, brusselsDate } from '../../shared/brussels.ts';
 import { asId, asText, readBody } from '../../shared/input.ts';
+import { nameOf } from '../../shared/names.ts';
 import { notifyPerson } from '../../shared/notify.ts';
 import { ACTS, afterCare, BY_PROCEDURE, isAct, PLACES } from '../../shared/nursing.ts';
 import { isMember, practiceStamp } from '../../shared/practice.ts';
@@ -33,7 +34,6 @@ const NURSES_LINK = 'Soins';
 
 // deno-lint-ignore no-explicit-any
 type Row = Record<string, any>;
-const nameOf = (user: Row): string => user.full_name || user.email;
 const patientNameOf = (patient: Row): string => {
   const name = patient.name?.find?.((n: Row) => n.use === 'official') || patient.name?.[0];
   return `${(name?.given || []).join(' ')} ${name?.family || ''}`.trim();

@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { recordPatientsExport } from '@/lib/auditLog';
+import { withPictures } from '@/lib/paperPictures';
 import { plainError } from '@/lib/plainError';
 import { printHtml } from '@/lib/printHtml';
 import { createPageUrl } from '@/utils';
@@ -76,7 +77,9 @@ export default function PrintDialog({ letter, macros, recipients, doctor, user, 
     setError('');
     setProgress(0);
     try {
-      const built = await buildPrint({ html: letter.html, contexts: toPrint, settings: letter.settings, title: letter.title, twoSided: twoSided && toPrint.length > 1, onProgress: setProgress });
+      const signed = await withPictures(doctor);
+      const signedLetters = toPrint.map((context) => ({ ...context, doctor: signed }));
+      const built = await buildPrint({ html: letter.html, contexts: signedLetters, settings: letter.settings, title: letter.title, twoSided: twoSided && toPrint.length > 1, onProgress: setProgress });
       const printedIds = toPrint.map(({ patient }) => patient?.id).filter(Boolean);
       if (printedIds.length && !(await recordPatientsExport(printedIds, { action: 'LETTERS_PRINT', details: letters(toPrint.length) }))) {
         built.release();
@@ -84,7 +87,7 @@ export default function PrintDialog({ letter, macros, recipients, doctor, user, 
       }
       printHtml(built.html);
       setTimeout(built.release, KEEP_IMAGES_MS);
-      setPrinted(toPrint);
+      setPrinted(signedLetters);
     } catch (failure) {
       setError(plainError(failure));
     }

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { checkInami, inamiDigits } from '@/lib/inami';
@@ -14,7 +14,7 @@ import { Badge } from '@/components/ui/badge';
 import { Ellipsis, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { plainError } from '@/lib/plainError';
-import { uploadLogo } from '@/lib/privateFiles';
+import { cleanName, isLoginName } from '@/lib/names';
 
 import { validateIBAN, validateBIC, validateEmail, validatePhone } from '../components/utils/validators';
 import AutoBackupService from '../components/backup/AutoBackupService';
@@ -25,6 +25,7 @@ import { isMember } from '@/lib/practice';
 import CabinetManager from '../components/cabinet/CabinetManager';
 import { identityOf, isNumberLocked, saveAccount, saveInami } from '../components/profile/identity';
 import IdentityFields from '../components/profile/IdentityFields';
+import PaperSettings from '../components/profile/PaperSettings';
 import AskDoctors from '../components/secretariat/AskDoctors';
 import BillingMandates from '../components/secretariat/BillingMandates';
 import Trainees from '../components/internship/Trainees';
@@ -42,6 +43,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { LoadingPage } from '@/components/Loading';
 
 const FIELD_LABELS = {
+  full_name: 'prénom et nom',
   numero_inami: 'numéro INAMI',
   adresse_cabinet: 'adresse du cabinet',
   telephone_cabinet: 'téléphone',
@@ -50,7 +52,6 @@ const FIELD_LABELS = {
   bic: 'BIC'
 };
 
-const MAX_LOGO_SIZE = 500 * 1024;
 // Deux cartes côte à côte sur un grand écran, une carte seule prend toute la largeur.
 const CARDS = 'grid grid-cols-[minmax(0,1fr)] items-start gap-5 xl:grid-cols-2 xl:[&>:only-child]:col-span-2';
 
@@ -100,7 +101,6 @@ export default function ProfilMedecinPage() {
 
   const [hasChanges, setHasChanges] = useState(false);
   const [errors, setErrors] = useState({});
-  const [isUploadingLogo, setIsUploadingLogo] = useState(false);
   // undefined : en cours de lecture ; null : état indisponible
   const [mfaStatus, setMfaStatus] = useState(undefined);
 
@@ -118,11 +118,19 @@ export default function ProfilMedecinPage() {
     }
   }, [formData, originalData]);
 
+  // Deux enregistrements qui se suivent : seule la dernière lecture du compte compte.
+  const lastRead = useRef(0);
+  const readUser = async () => {
+    lastRead.current += 1;
+    const turn = lastRead.current;
+    const user = await base44.auth.me();
+    if (turn === lastRead.current) setCurrentUser(user);
+    return user;
+  };
+
   const loadProfile = async () => {
-    setIsLoading(true);
     try {
-      const user = await base44.auth.me();
-      setCurrentUser(user);
+      const user = await readUser();
 
       const profileData = {
         full_name: user.full_name || '',
@@ -139,7 +147,6 @@ export default function ProfilMedecinPage() {
         bic: user.bic || '',
         mode_facturation_defaut: user.mode_facturation_defaut || 'EATTEST',
         texte_facture: user.texte_facture || '',
-        logo_url: user.logo_url || '',
         
 
         // eHealth
@@ -201,6 +208,8 @@ export default function ProfilMedecinPage() {
   const validateForm = () => {
     const newErrors = {};
 
+    if (!cleanName(formData.full_name)) newErrors.full_name = 'Indiquez votre prénom et votre nom';
+
     if (isDoctor && inamiDigits(formData.numero_inami) !== inamiDigits(originalData.numero_inami)) {
       const { error } = checkInami(formData.numero_inami);
       if (error) newErrors.numero_inami = error;
@@ -236,28 +245,6 @@ export default function ProfilMedecinPage() {
     return Object.keys(newErrors);
   };
 
-  const handleLogoUpload = async (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    if (file.size > MAX_LOGO_SIZE) {
-      toast.error('Le logo dépasse 500 Ko');
-      return;
-    }
-
-    setIsUploadingLogo(true);
-    try {
-      const logo_url = await uploadLogo(file);
-      setFormData(prev => ({ ...prev, logo_url }));
-      toast.success('Logo chargé : enregistrez le profil pour le conserver');
-    } catch (error) {
-      console.error('Envoi du logo impossible:', error);
-      toast.error('Le logo n\'a pas pu être envoyé', { description: plainError(error) });
-    } finally {
-      setIsUploadingLogo(false);
-    }
-  };
-
   const handleSave = async () => {
     const invalidFields = validateForm();
     if (invalidFields.length > 0) {
@@ -273,6 +260,8 @@ export default function ProfilMedecinPage() {
     try {
       // Préparer données à sauvegarder (whitelist selon rôle)
       const dataToSave = {
+        ...(formData.full_name !== originalData.full_name && { nom_affiche: cleanName(formData.full_name) }),
+
         // Coordonnées
         adresse_cabinet: formData.adresse_cabinet,
         telephone_cabinet: formData.telephone_cabinet,
@@ -281,7 +270,6 @@ export default function ProfilMedecinPage() {
         // Facturation
         mode_facturation_defaut: formData.mode_facturation_defaut,
         texte_facture: formData.texte_facture,
-        logo_url: formData.logo_url,
         
         // eHealth
         ehealth_certificate_url: formData.ehealth_certificate_url,
@@ -405,9 +393,16 @@ export default function ProfilMedecinPage() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div>
-                <Label htmlFor="profil-nom">Nom complet</Label>
-                <Input id="profil-nom" value={formData.full_name} disabled className="bg-muted" />
-                <p className="text-sm text-muted-foreground mt-1">Le nom est lié à votre compte de connexion.</p>
+                <Label htmlFor="profil-nom">Prénom et nom</Label>
+                <Input
+                  id="profil-nom" autoComplete="name" maxLength={80} value={formData.full_name} aria-describedby="profil-nom-note"
+                  onChange={(e) => handleChange('full_name', e.target.value)} className={errors.full_name ? 'border-red-500' : ''}
+                />
+                <p id="profil-nom-note" className={`mt-1 text-sm ${errors.full_name ? 'text-red-700' : isDoctor && isLoginName(currentUser) ? 'text-orange-900' : 'text-muted-foreground'}`}>
+                  {errors.full_name || (isDoctor
+                    ? (isLoginName(currentUser) ? "C'est votre nom de connexion, et il s'imprime sur vos ordonnances. Écrivez votre prénom et votre nom." : "Il s'imprime sur vos papiers. L'app ajoute « Dr » elle-même.")
+                    : 'Vos collègues vous voient sous ce nom.')}
+                </p>
               </div>
               {isDoctor && (
                 <IdentityFields
@@ -474,6 +469,12 @@ export default function ProfilMedecinPage() {
               </div>
             </CardContent>
           </Card>
+          {isDoctor && (
+            <PaperSettings
+              user={currentUser} shown={{ ...currentUser, ...formData }}
+              onChanged={readUser}
+            />
+          )}
         </TabsContent>
 
         <TabsContent value="cabinet" className="space-y-8">
@@ -519,7 +520,7 @@ export default function ProfilMedecinPage() {
           </Card>
           <Card>
             <CardHeader>
-              <CardTitle>Compte et logo</CardTitle>
+              <CardTitle>Compte bancaire</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
@@ -547,28 +548,6 @@ export default function ProfilMedecinPage() {
                     <p className="text-sm text-red-700 mt-1">{errors.bic}</p>
                   )}
                 </div>
-              </div>
-
-              <div>
-                <Label htmlFor="logo-cabinet">Logo cabinet</Label>
-                {formData.logo_url && (
-                  <div className="flex items-center gap-3 my-2">
-                    <img src={formData.logo_url} alt="Logo du cabinet" className="h-16 max-w-[160px] object-contain border rounded" />
-                    <Button type="button" variant="ghost" size="sm" onClick={() => handleChange('logo_url', '')}>
-                      Retirer
-                    </Button>
-                  </div>
-                )}
-                <Input
-                  id="logo-cabinet"
-                  type="file"
-                  accept="image/png,image/jpeg"
-                  onChange={handleLogoUpload}
-                  disabled={isUploadingLogo}
-                />
-                <p className="text-sm text-muted-foreground mt-1">
-                  PNG ou JPG, 500 Ko au plus
-                </p>
               </div>
             </CardContent>
           </Card>

@@ -13,6 +13,7 @@ import { Loader2, FileText, Download } from 'lucide-react';
 import { toast } from 'sonner';
 import { format, subMonths } from 'date-fns';
 import { createPaper, letterhead, plain, say, TONES } from '@/lib/paper';
+import { withPictures } from '@/lib/paperPictures';
 import { uploadPrivateFile } from '@/lib/privateFiles';
 import { plainError } from '@/lib/plainError';
 import { openPatientFile } from '../documents/fileAddress';
@@ -50,10 +51,10 @@ export default function GenerateReportModal({ isOpen, onClose, plan, progressEnt
   };
 
   const generatePDF = async () => {
-    const currentUser = await base44.auth.me();
+    const doctor = await withPictures(await base44.auth.me());
     const jour = (value) => format(new Date(value), 'dd/MM/yyyy');
     const paper = createPaper({
-      tone: TONES.consultation, title: say('Rapport de suivi'), subtitle: plain(plan.title), from: letterhead(currentUser),
+      tone: TONES.consultation, title: say('Rapport de suivi'), subtitle: plain(plan.title), from: letterhead(doctor),
       who: [[say('Patient'), plain(plan.patient_name)], [say('Période'), say(`du ${jour(formData.period_start)} au ${jour(formData.period_end)}`)]], footer: say('Rapport de suivi'),
     });
     paper.tiles([[say('Progression globale'), `${plan.overall_progress || 0} %`], [say('Adhérence moyenne'), say(adherenceLabel)]]);
@@ -68,7 +69,7 @@ export default function GenerateReportModal({ isOpen, onClose, plan, progressEnt
     paper.note(say('Résumé'), formData.summary);
     paper.note(say('Recommandations'), formData.recommendations);
     paper.note(say('Prochaines étapes'), formData.next_steps);
-    paper.signature({ name: `Dr ${(currentUser.full_name || '').replace(/^dr\.?\s+/i, '')}` });
+    paper.signature({ doctor });
     return paper.finish();
   };
 
@@ -126,12 +127,17 @@ export default function GenerateReportModal({ isOpen, onClose, plan, progressEnt
 
   const handlePreview = async () => {
     if (!validatePeriod()) return;
+    // Ouvert pendant le clic, sinon le navigateur le bloque
+    const tab = window.open('', '_blank');
+    if (!tab) {
+      toast.error('Aperçu bloqué : autorisez les fenêtres pop-up pour ce site');
+      return;
+    }
     try {
       const doc = await generatePDF();
-      if (!window.open(doc.output('bloburl'), '_blank')) {
-        toast.error('Aperçu bloqué : autorisez les fenêtres pop-up pour ce site');
-      }
+      tab.location.href = doc.output('bloburl');
     } catch (error) {
+      tab.close();
       toast.error("L'aperçu n'a pas pu être préparé", { description: plainError(error) });
     }
   };

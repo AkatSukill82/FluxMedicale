@@ -2,16 +2,15 @@ import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import { base44 } from '@/api/base44Client';
+import { WHOLE_RECORD } from '@/lib/steadyReads';
 import { prepareVisit, SOURCES } from './prepareVisit';
-
-const LIMIT = 5000;
 
 /** Les fiches de ces patients, par entité. Ce qui n'a pas pu être lu manque : l'écran le dit. */
 async function readRecords(ids) {
-  const read = await Promise.allSettled(SOURCES.map(([entity, , sort]) => base44.entities[entity].filter({ patient_id: ids.length > 1 ? { $in: ids } : ids[0] }, sort, LIMIT)));
+  const read = await Promise.allSettled(SOURCES.map(([entity, , sort]) => base44.entities[entity].filter({ patient_id: ids.length > 1 ? { $in: ids } : ids[0] }, sort, WHOLE_RECORD)));
   if (read.every(({ status }) => status === 'rejected')) throw read[0].reason;
   // Une lecture tronquée cacherait des fiches sans le dire.
-  return Object.fromEntries(read.flatMap(({ value }, i) => (value && value.length < LIMIT ? [[SOURCES[i][0], value]] : [])));
+  return Object.fromEntries(read.flatMap(({ value }, i) => (value && value.length < WHOLE_RECORD ? [[SOURCES[i][0], value]] : [])));
 }
 
 const ofPatient = (records, id) => Object.fromEntries(Object.entries(records).map(([entity, list]) => [entity, list.filter((record) => record.patient_id === id)]));

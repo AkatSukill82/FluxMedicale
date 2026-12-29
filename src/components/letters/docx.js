@@ -1,6 +1,6 @@
 import { LOCALE } from '../../i18n/language.js';
-import { DEFAULT_FONT, DEFAULT_SIZE, MARGINS, MM, PAGE, pageBox, widestImage } from './letterStyle.js';
-import { doctorName, formatInami, needsPatient, valueOf } from './macros.js';
+import { DEFAULT_FONT, DEFAULT_SIZE, MARGINS, MM, PAGE, pageBox, SIGNATURE_BOX, widestImage } from './letterStyle.js';
+import { doctorName, formatInami, needsPatient, SIGNATURE, valueOf } from './macros.js';
 
 /** Unités de Word : un vingtième de point. */
 const pt = (value) => Math.round(value * 20);
@@ -17,6 +17,7 @@ const hex = (colour) => {
   const [, value] = /^#([\da-f]{3}|[\da-f]{6})$/i.exec(colour || '') || [];
   return value && (value.length === 3 ? [...value].map((c) => c + c).join('') : value).toUpperCase();
 };
+const bytesOf = (base64) => Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
 const fontName = (family) => family?.split(',')[0].replace(/["']/g, '').trim();
 
 /**
@@ -52,6 +53,12 @@ export function letterDocument({ json, contexts, settings, title }, docx) {
     };
   };
 
+  /** Une image déjà chargée, dans une place donnée en pixels. */
+  const imageRun = ({ dataUrl, width, height }, box) => {
+    const ratio = Math.min(box.width / width, box.height / height);
+    return new ImageRun({ type: 'png', data: bytesOf(dataUrl.split(',')[1]), transformation: { width: Math.round(width * ratio), height: Math.round(height * ratio) } });
+  };
+
   /** Texte d'un paragraphe. Rend `null` si toutes ses macros sont vides : la ligne disparaît, comme sur le papier. */
   const runsOf = (node, context, base = {}) => {
     const runs = [];
@@ -60,6 +67,11 @@ export function letterDocument({ json, contexts, settings, title }, docx) {
     (node.content || []).forEach((child) => {
       const style = { ...base, ...Object.fromEntries(Object.entries(styleOf(child.marks)).filter(([, value]) => value !== undefined)) };
       if (child.type === 'hardBreak') { runs.push(new TextRun({ ...style, text: '', break: 1 })); return; }
+      if (child.type === 'macro' && child.attrs.key === SIGNATURE) {
+        hasText = true; // sans image, la ligne vide reste, pour signer à la main
+        if (context.doctor?.signature) runs.push(imageRun(context.doctor.signature, SIGNATURE_BOX));
+        return;
+      }
       let text = child.text || '';
       if (child.type === 'macro') {
         hasMacro = true;
@@ -99,7 +111,7 @@ export function letterDocument({ json, contexts, settings, title }, docx) {
     return [new Paragraph({
       alignment: { center: AlignmentType.CENTER, right: AlignmentType.RIGHT }[attrs.place],
       spacing: { after: pt(7) },
-      children: [new ImageRun({ type: type === 'jpeg' ? 'jpg' : type, data: Uint8Array.from(atob(body), (c) => c.charCodeAt(0)), transformation: { width, height: Math.round((width * tall) / wanted) } })],
+      children: [new ImageRun({ type: type === 'jpeg' ? 'jpg' : type, data: bytesOf(body), transformation: { width, height: Math.round((width * tall) / wanted) } })],
     })];
   };
 
@@ -155,7 +167,12 @@ export function letterDocument({ json, contexts, settings, title }, docx) {
     if (settings.header === false || !doctor) return [];
     const row = (text, bold) => new Paragraph({ children: [new TextRun({ text, bold, size: bold ? 26 : 19 })], spacing: { after: 0 } });
     const inami = formatInami(doctor.numero_inami);
-    const left = [row(doctorName(doctor), true), ...[doctor.specialite, inami && `INAMI ${inami}`].filter(Boolean).map((text) => row(text))];
+    const left = [
+      ...(doctor.logo ? [new Paragraph({ children: [imageRun(doctor.logo, { width: 170, height: 76 })], spacing: { after: pt(4) } })] : []),
+      row(doctorName(doctor), true),
+      ...[valueOf('medecin.specialite', { doctor }), inami && `INAMI ${inami}`].filter(Boolean)
+        .map((text) => row(text)),
+    ];
     const right = [...(doctor.adresse_cabinet?.trim().replace(/,\s*(?=\d{4}\b)/, '\n').split('\n') || []), doctor.telephone_cabinet && `Tél. ${doctor.telephone_cabinet}`, doctor.email, doctor.site_web].filter(Boolean);
     const cell = (children, align) => new TableCell({ borders: { ...bordersOf(none), bottom: line }, margins: { bottom: pt(8) }, children: children.length ? children : [new Paragraph('')], verticalAlign: align });
     return [

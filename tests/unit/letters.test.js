@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { byName, macroGroups, macrosIn, MACROS, missingValues, needsOf, needsPatient, valueOf } from '../../src/components/letters/macros.js';
+import { byName, macroGroups, macrosIn, MACROS, missingValues, needsOf, needsPatient, SIGNATURE, valueOf } from '../../src/components/letters/macros.js';
 import { MODELS, modelsFor, reportOf } from '../../src/components/letters/models.js';
 import { groupOf, writable } from '../../src/components/letters/recipients.js';
 
@@ -39,6 +39,12 @@ test('une adresse à moitié écrite compte comme absente', () => {
   assert.equal(value('patient.adresse', { patient: lost }), '');
   const missing = missingValues([{ key: 'patient.adresse', label: 'Adresse complète' }, { key: 'patient.nom', label: 'Nom' }], [helene, lost].map((p) => ({ id: p.id, context: { patient: p, doctor, today } })));
   assert.deepEqual(missing, [{ key: 'patient.adresse', label: 'Adresse complète', letters: ['b'] }]);
+});
+
+test('la signature a sa place dans les modèles et ne bloque jamais l’impression', () => {
+  const letter = MODELS.find(({ key }) => key === 'simple');
+  assert.match(letter.html, /data-macro="medecin\.signature"/);
+  assert.deepEqual(missingValues([{ key: SIGNATURE, label: 'Signature' }], [{ id: 'helene', context: { patient: helene, doctor, today } }]), []);
 });
 
 test('une macro du médecin garde son texte, ou celui donné à l’impression', () => {

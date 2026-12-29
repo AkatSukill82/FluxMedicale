@@ -1,5 +1,21 @@
 [
   {
+    "number": "0.36",
+    "date": "2026-12-29",
+    "title": "Vos papiers, avec votre logo et votre signature",
+    "items": [
+      { "id": "0.36-1", "kind": "nouveau", "text": "Ajoutez votre logo et votre signature dans Paramètres, « Mon profil ». Vous pouvez les changer ou les retirer" },
+      { "id": "0.36-2", "kind": "nouveau", "text": "Signez à l'écran, ou prenez votre signature en photo : le fond du papier disparaît" },
+      { "id": "0.36-3", "kind": "nouveau", "text": "Choisissez le nom qui s'imprime sur vos papiers, à la place de votre nom de connexion" },
+      { "id": "0.36-4", "kind": "mieux", "text": "Même en-tête et même place pour signer sur l'ordonnance, le certificat, les rapports, les documents et les lettres" },
+      { "id": "0.36-5", "kind": "mieux", "text": "Une ordonnance de cinq médicaments tient sur une page" },
+      { "id": "0.36-6", "kind": "mieux", "text": "À partir de la deuxième page, un PDF rappelle le titre et le patient" },
+      { "id": "0.36-7", "kind": "corrige", "text": "Les anciennes images ne s'impriment plus comme logo ou comme signature" },
+      { "id": "0.36-8", "kind": "corrige", "text": "L'impression n'ajoute plus la date et l'adresse du site sur les papiers" },
+      { "id": "0.36-9", "kind": "corrige", "text": "Un dossier s'ouvre en entier même quand le serveur est très demandé, au lieu d'afficher « Pas lu »" }
+    ]
+  },
+  {
     "number": "0.35.1",
     "date": "2026-12-29",
     "title": "Reprise d'un dossier plus propre",

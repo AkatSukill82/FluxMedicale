@@ -2,6 +2,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { clientIp, forbidden, isDoctor, serverError, sessionUser } from '../../shared/auth.ts';
 import { addDays, brusselsDate } from '../../shared/brussels.ts';
 import { asId, asText, readBody } from '../../shared/input.ts';
+import { nameOf, withChosenName } from '../../shared/names.ts';
 import { balanceOf, doctorIdOf, doctorsFor, ELECTRONIC, isBiller, isRefused, isSecretary, patientDueOf, setMandate, statusOncePaid } from '../../shared/officeBilling.ts';
 import { internshipFields, traineeOnDay, traineesOf } from '../../shared/internship.ts';
 import { matchesNiss, writtenNiss } from '../../shared/niss.ts';
@@ -54,7 +55,7 @@ const bad = (error: string, status = 400) => Response.json({ error }, { status }
 const NOT_ALLOWED = 'Aucun médecin ne vous autorise à facturer en son nom';
 /** Ce qu'il faut du médecin pour calculer et imprimer, et rien d'autre de son compte. */
 const DOCTOR_FIELDS = [
-  'id', 'full_name', 'email', 'specialite', 'numero_inami', 'is_conventionne', 'iban',
+  'id', 'full_name', 'email', 'specialite', 'numero_inami', 'is_conventionne', 'iban', 'adresse_cabinet', 'telephone_cabinet', 'logo_papiers',
   'prestations_habituelles', 'mode_paiement_habituel',
 ];
 const INVOICE_FIELDS = [
@@ -93,7 +94,6 @@ const ASK_AGAIN_MS = 7 * 86_400_000;
 type Row = Record<string, any>;
 const pick = (row: Row, fields: string[]): Row => Object.fromEntries(fields.filter((field) => row[field] !== undefined).map((field) => [field, row[field]]));
 const cents = (value: unknown): number | null => (Number.isInteger(value) && (value as number) >= 0 && (value as number) <= MAX_CENTS ? value as number : null);
-const nameOf = (user: Row): string => user.full_name || user.email;
 const patientNameOf = (patient: Row): string => {
   const name = patient.name?.find?.((n: Row) => n.use === 'official') || patient.name?.[0];
   return `${(name?.given || []).join(' ')} ${name?.family || ''}`.trim();
@@ -536,7 +536,7 @@ export default async function (req: Request): Promise<Response> {
       if (body.action === 'doctors') {
         const trainees = await traineesOf(db, doctors.map(({ id }) => id));
         return Response.json({ doctors: doctors.map((doctor) => ({
-          ...pick(doctor, DOCTOR_FIELDS), trainees: trainees.filter(({ supervisorId }) => supervisorId === doctor.id).map(({ person }) => ({ id: person.id, full_name: nameOf(person), email: person.email })),
+          ...pick(withChosenName(doctor), DOCTOR_FIELDS), trainees: trainees.filter(({ supervisorId }) => supervisorId === doctor.id).map(({ person }) => ({ id: person.id, full_name: nameOf(person), email: person.email })),
         })), others: others.map((doctor) => ({ id: doctor.id, full_name: nameOf(doctor) })) });
       }
       const doctor = others.find(({ id }) => id === asId(body.doctor_id));

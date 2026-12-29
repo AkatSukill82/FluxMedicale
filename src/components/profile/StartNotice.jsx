@@ -45,7 +45,7 @@ export default function StartNotice() {
       <p className="min-w-0 flex-1 basis-52">
         {isReader
           ? <>Vous êtes médecin ? Ce compte est en « <span>{ROLE_LABELS[postOf(user)]}</span> ». Demandez à l’administrateur le rôle « Médecin ».</>
-          : <><span className="font-medium">Pour commencer</span><span className="block text-sm text-muted-foreground">Votre numéro INAMI et votre spécialité, une seule fois.</span></>}
+          : <><span className="font-medium">Pour commencer</span><span className="block text-sm text-muted-foreground">Votre nom, votre numéro INAMI et votre spécialité, une seule fois.</span></>}
       </p>
       {!isReader && <Button type="button" onClick={() => setIsOpen(true)}>Commencer</Button>}
       {/* Un médecin en a besoin pour ses ordonnances ; un administrateur peut ne pas être médecin. */}

@@ -1,4 +1,5 @@
 import { isDoctor } from './auth.ts';
+import { nameOf } from './names.ts';
 import { notifyPerson } from './notify.ts';
 import { isMember, OFFICE_ENTITIES, TEAM_ENTITIES } from './practice.ts';
 import { givesMore, POSTS, postOf, readPost } from './staff.ts';
@@ -93,7 +94,6 @@ export async function roleAgreement(db: Row, target: Row, post: string, caller: 
 }
 
 const LINK = 'ProfilMedecin?onglet=cabinet';
-const nameOf = (person: Row): string => person.full_name || person.email;
 
 /** Prévient les médecins du cabinet qu'une entrée attend leur accord. */
 export async function askDoctors(db: Row, cabinet: Row, person: Row, post: string): Promise<void> {

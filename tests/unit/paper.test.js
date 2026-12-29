@@ -10,7 +10,7 @@ test('un long papier continue page après page, sans perdre un mot ni écrire su
   const words = Array.from({ length: 1400 }, (_, i) => `mot${i}`);
   const paper = createPaper({ tone: TONES.consultation, title: 'Rapport', from, who: [['Patient', 'Georges Lemaire'], ['Né le', '08/03/1954']], footer: 'Document médical' });
   paper.note('Anamnèse', words.join(' '));
-  paper.signature({ name: 'Dr Tom Peeters' });
+  paper.signature({ doctor: { full_name: 'Tom Peeters' } });
   const doc = paper.finish();
   assert.ok(doc.getNumberOfPages() > 1);
   assert.ok(paper.y < 283, 'la signature reste au-dessus du pied de page');

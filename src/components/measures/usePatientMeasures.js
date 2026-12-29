@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
+import { WHOLE_RECORD } from '@/lib/steadyReads';
 import { measureSeries, rowsOf } from './measureSeries';
 
 /** Tout ce qui a été mesuré chez ce patient, en consultation ou à part : une ligne par mesure. */
@@ -9,8 +10,8 @@ export function usePatientMeasures(patientId) {
     queryKey: ['measures', patientId],
     queryFn: async () => {
       const [vitals, growth] = await Promise.all([
-        base44.entities.VitalSigns.filter({ patient_id: patientId }, '-measured_at', 1000),
-        base44.entities.GrowthMeasurement.filter({ patient_id: patientId }, '-date_mesure', 1000),
+        base44.entities.VitalSigns.filter({ patient_id: patientId }, '-measured_at', WHOLE_RECORD),
+        base44.entities.GrowthMeasurement.filter({ patient_id: patientId }, '-date_mesure', WHOLE_RECORD),
       ]);
       return { vitals, growth };
     },

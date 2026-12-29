@@ -29,6 +29,7 @@ import {
   Printer
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { withPictures } from '@/lib/paperPictures';
 import { plainError } from '@/lib/plainError';
 import { base44 } from '@/api/base44Client';
 
@@ -293,8 +294,9 @@ export default function DocumentEditor({
 
     try {
       const { createPaper, letterhead, plain, say } = await import('@/lib/paper');
+      const doctor = await withPictures(currentUser);
       const paper = createPaper({
-        tone: TONES.certificat, title: plain(title), from: letterhead(currentUser),
+        tone: TONES.certificat, title: plain(title), from: letterhead(doctor),
         who: [[say('Patient'), plain(patientFullName)], [say('Né(e) le'), autoValues['patient.date_naissance']]],
         footer: plain(title),
       });
@@ -303,6 +305,7 @@ export default function DocumentEditor({
         else if (line.trim()) paper.write(plain(line), { gap: 1.5 });
         else paper.space(2);
       });
+      paper.signature({ doctor });
       const pdf = paper.finish();
 
       pdf.save(`${`${title}_${patientName.family || 'patient'}`.replace(/[^\p{L}\p{N}_-]+/gu, '_')}.pdf`);
@@ -333,9 +336,9 @@ export default function DocumentEditor({
     }
   };
 
-  const handlePrint = () => {
+  const handlePrint = async () => {
     printHtml(paperHtml({
-      title, isOwnTitle: true, tone: TONES.certificat, doctor: currentUser, date: format(new Date(), 'dd/MM/yyyy'),
+      title, isOwnTitle: true, tone: TONES.certificat, doctor: await withPictures(currentUser), isSigned: true, date: format(new Date(), 'dd/MM/yyyy'),
       who: [['Patient', patientFullName], ['Né(e) le', autoValues['patient.date_naissance']]],
       body: `<div translate="no">${sanitizeRichText(previewHtml)}</div>`,
     }));

@@ -1,4 +1,5 @@
 import { hasOpenAccess } from './access.ts';
+import { withChosenName } from './names.ts';
 import { isMember } from './practice.ts';
 
 /** L'accès aux dossiers est fermé : le code, ou une simple reprise, est demandé à l'écran. */
@@ -39,7 +40,7 @@ export const WITHOUT_ACCESS = ['mfa', 'errorJournal', 'serviceStatus', 'notifica
 export async function sessionUser(base44: any): Promise<any | null> {
   const user = await signedInUser(base44);
   if (user && !hasOpenAccess(user)) throw new ClosedAccess();
-  return user;
+  return withChosenName(user);
 }
 
 /** Médecins et administrateur : seuls rôles autorisés à prescrire, soigner et transmettre. */

@@ -46,6 +46,7 @@ export const CONTENTS = [
       { id: 'recu', text: 'Dossier reçu ajouté à un patient : SMF, PMF, FHIR, ou PDF relu ligne par ligne avec vous' },
       { id: 'export', text: 'Export du dossier en PDF et en SMF ou PMF, pour un confrère ou un autre logiciel' },
       { id: 'impressions', text: 'Même mise en page pour tout ce qui s\'imprime : ordonnance, certificat, rapport, mesures, reçu et facture' },
+      { id: 'papiers', text: 'Votre nom, votre logo et votre signature sur vos papiers, réglés une fois dans Paramètres. Signature à l\'écran ou en photo' },
       { id: 'export-ehealthbox', text: 'Envoi et réception de ces dossiers par eHealthBox', service: 'ehealthBox' },
     ],
   },

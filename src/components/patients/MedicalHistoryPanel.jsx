@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
+import { WHOLE_RECORD } from '@/lib/steadyReads';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -82,7 +83,7 @@ export default function MedicalHistoryPanel({ patientId, recordHolder, addAllerg
 
   const { data: records = [], isLoading, isPending } = useQuery({
     queryKey: ['medicalHistory', patientId],
-    queryFn: () => base44.entities.MedicalHistory.filter({ patient_id: patientId }, '-created_date'),
+    queryFn: () => base44.entities.MedicalHistory.filter({ patient_id: patientId }, '-created_date', WHOLE_RECORD),
     select: (all) => all.filter(r => !r.deleted_at),
     enabled: !!patientId
   });

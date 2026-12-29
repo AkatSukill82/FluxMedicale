@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
+import { WHOLE_RECORD } from '@/lib/steadyReads';
 import { ask } from '@/components/ask';
 import {
   checkPrescriptionSafety,
@@ -57,14 +58,14 @@ export function usePatientSafetyData(patient) {
       const [records, allergies, histories, prescriptions, ePrescriptions] = await Promise.all([
         needsRecord ? base44.entities.Patient.filter({ id: patientId }) : [],
         base44.entities.Allergy.filter({ patient_id: patientId }),
-        base44.entities.MedicalHistory.filter({ patient_id: patientId, type: 'allergie' }),
-        base44.entities.Prescription.filter({ patient_id: patientId }, '-date_prescription', 200),
-        base44.entities.EPrescription.filter({ patient_id: patientId }, '-date_prescription', 200)
+        base44.entities.MedicalHistory.filter({ patient_id: patientId }, '-created_date', WHOLE_RECORD),
+        base44.entities.Prescription.filter({ patient_id: patientId }, '-date_prescription', WHOLE_RECORD),
+        base44.entities.EPrescription.filter({ patient_id: patientId }, '-date_prescription', WHOLE_RECORD)
       ]);
       return {
         record: records?.[0],
         allergies: allergies || [],
-        histories: histories || [],
+        histories: (histories || []).filter(({ type }) => type === 'allergie'),
         // Les e-prescriptions finalisées font aussi partie du traitement en cours
         prescriptions: [
           ...(prescriptions || []),

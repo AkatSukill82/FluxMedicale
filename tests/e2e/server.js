@@ -38,9 +38,10 @@ function fakeAnswer(schema) {
  * @param {number} [options.port]  0 : port libre
  * @param {boolean} [options.enforceRules]
  * @param {(line: string) => void} [options.log]
- * @param {{ failOnce?: string, lost?: string[], uploadDelay?: number }} [options.faults]
+ * @param {{ failOnce?: string, lost?: string[], uploadDelay?: number, readsPerSecond?: number }} [options.faults]
  *   `failOnce` : première création refusée pour cette entité ; `lost` : demandes traitées
- *   mais dont la réponse se perd, par exemple « POST Consultation »
+ *   mais dont la réponse se perd, par exemple « POST Consultation » ;
+ *   `readsPerSecond` : au-delà, les lectures sont refusées, comme le fait Base44
  */
 export async function startServer({ dist, data, port = 0, enforceRules = true, log = () => {}, faults = {} }) {
   const events = [];
@@ -53,6 +54,17 @@ export async function startServer({ dist, data, port = 0, enforceRules = true, l
   const people = database.tables.User;
   const lost = [...(faults.lost || [])];
   let failOnce = faults.failOnce;
+  let reads = [];
+  const refuseCrowd = (name) => {
+    if (!faults.readsPerSecond) return;
+    const now = Date.now();
+    reads = reads.filter((at) => now - at < 1000);
+    if (reads.length >= faults.readsPerSecond) {
+      record('DÉBORDÉ', name);
+      throw new ApiError(429, 'Rate limit exceeded');
+    }
+    reads.push(now);
+  };
   const isLost = (request) => {
     const index = lost.indexOf(request);
     if (index < 0) return false;
@@ -80,6 +92,7 @@ export async function startServer({ dist, data, port = 0, enforceRules = true, l
     }
     const entity = database.entity(name, user);
     if (method === 'GET') {
+      refuseCrowd(name);
       if (rest && rest !== 'count' && !rest.startsWith('v2')) return entity.get(rest);
       const { searchParams: params } = url;
       const found = await entity.filter(

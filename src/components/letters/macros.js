@@ -4,6 +4,7 @@ import { LANG } from '../../i18n/language.js';
 import { tr } from '../../i18n/translate.js';
 import { formatInami } from '../../lib/inami.js';
 import { formatCents } from '../../lib/money.js';
+import { paperName } from '../../lib/names.js';
 import { findSpecialty } from '../../data/specialites.js';
 
 /**
@@ -50,15 +51,14 @@ const byGender = (patient, male, female, unknown) => ({ male, female })[patient?
 
 /** « Rue du Chêne 2, 5000 Namur » : la commune suit le code postal. */
 const townOf = (address) => /\b\d{4}\s+([^\d,\n]+)/.exec(address || '')?.[1].trim() || '';
-const doctorName = (doctor) => {
-  const name = (doctor?.full_name || '').trim();
-  return !name || /^(dr|docteur)\b/i.test(name) ? name : `Dr ${name}`;
-};
 const iban = (value) => (value || '').replace(/\s/g, '').toUpperCase().replace(/(.{4})(?=.)/g, '$1 ');
 const niss = (value) => {
   const digits = (value || '').replace(/\D/g, '');
   return digits.length === 11 ? digits.replace(/^(\d{2})(\d{2})(\d{2})(\d{3})(\d{2})$/, '$1.$2.$3-$4.$5') : value || '';
 };
+
+/** La signature est une image : elle se place à part, voir `signLetter`. */
+export const SIGNATURE = 'medecin.signature';
 
 /**
  * `needs` : fiches à lire en plus du patient. `level` : « medical » et « billing » ne sont
@@ -83,7 +83,8 @@ export const MACROS = {
   'patient.affiliation': { group: 'Patient', label: 'Numéro d’affiliation', value: (c) => c.patient?.numero_mutuelle || '' },
   'patient.medecin_traitant': { group: 'Patient', label: 'Médecin traitant', hint: 'Le généraliste noté dans la fiche', value: (c) => c.patient?.attending_physician || '' },
 
-  'medecin.nom': { group: 'Médecin', label: 'Nom du médecin', value: (c) => doctorName(c.doctor) },
+  'medecin.nom': { group: 'Médecin', label: 'Nom du médecin', value: (c) => paperName(c.doctor) },
+  [SIGNATURE]: { group: 'Médecin', label: 'Signature', hint: 'L’image de Paramètres ; sinon, la place pour signer', value: () => '' },
   'medecin.specialite': { group: 'Médecin', label: 'Spécialité', value: (c) => tr(findSpecialty(c.doctor?.specialite)?.label || c.doctor?.specialite || '') },
   'medecin.inami': { group: 'Médecin', label: 'Numéro INAMI', value: (c) => formatInami(c.doctor?.numero_inami) },
   'medecin.adresse': { group: 'Médecin', label: 'Adresse du cabinet', value: (c) => (c.doctor?.adresse_cabinet || '').trim() },
@@ -179,7 +180,8 @@ export const macroGroups = (rights) => {
  * @param {Array<{ id, context }>} letters
  */
 export const missingValues = (macros, letters) => macros
+  .filter(({ key }) => key !== SIGNATURE)
   .map(({ key, label }) => ({ key, label, letters: letters.filter(({ context }) => !valueOf(key, context)).map(({ id }) => id) }))
   .filter(({ letters: list }) => list.length);
 
-export { doctorName, fullName as patientFullName, iban as formatIban, formatInami };
+export { paperName as doctorName, fullName as patientFullName, iban as formatIban, formatInami };

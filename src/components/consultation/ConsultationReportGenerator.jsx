@@ -24,7 +24,11 @@ import {
 import { format } from 'date-fns';
 import { atTime, dateLocale } from '@/i18n/dateLocale';
 import { recordPatientAccess } from '@/lib/auditLog';
-import { createPaper, loadImage, plain, say, TONES, WIDTH, X } from '@/lib/paper';
+import { formatInami } from '@/lib/inami';
+import { headName } from '@/lib/names';
+import { createPaper, plain, say, TONES, WIDTH, X } from '@/lib/paper';
+import { withPictures } from '@/lib/paperPictures';
+import { doctorLines } from '@/lib/paperTones';
 import { toast } from 'sonner';
 import { marksOf } from '../drawings/drawing';
 import { drawOnPaper, sizeIn } from '../drawings/drawingExport';
@@ -60,7 +64,6 @@ export default function ConsultationReportGenerator({
   
   const [headerConfig, setHeaderConfig] = useState({
     cabinetName: '',
-    logoUrl: '',
     address: '',
     phone: '',
     email: '',
@@ -93,12 +96,11 @@ export default function ConsultationReportGenerator({
   useEffect(() => {
     if (!currentUser || prescriptionTemplate === undefined) return;
     setHeaderConfig({
-      cabinetName: prescriptionTemplate?.cabinet_name || currentUser.full_name || '',
-      logoUrl: prescriptionTemplate?.logo_url || currentUser.logo_url || '',
+      cabinetName: headName(prescriptionTemplate, currentUser),
       address: prescriptionTemplate?.address || currentUser.adresse_cabinet || '',
       phone: prescriptionTemplate?.phone || currentUser.telephone_cabinet || '',
       email: prescriptionTemplate?.email || currentUser.email || '',
-      inami: prescriptionTemplate?.inami_number || currentUser.numero_inami || ''
+      inami: formatInami(currentUser.numero_inami || prescriptionTemplate?.inami_number)
     });
   }, [currentUser, prescriptionTemplate]);
 
@@ -124,13 +126,14 @@ export default function ConsultationReportGenerator({
     setIsGenerating(true);
     
     try {
-      const logo = await loadImage(headerConfig.logoUrl);
+      const doctor = await withPictures(currentUser);
+      const [specialty] = doctorLines({ specialite: doctor?.specialite });
       const date = consultation?.date_consultation ? new Date(consultation.date_consultation) : new Date();
       const paper = createPaper({
-        tone: TONES.consultation, title: say('Rapport de consultation'), logo, date: format(date, atTime('dd MMMM yyyy'), { locale: dateLocale }),
+        tone: TONES.consultation, title: say('Rapport de consultation'), date: format(date, atTime('dd MMMM yyyy'), { locale: dateLocale }),
         from: {
-          name: headerConfig.cabinetName,
-          lines: [plain(headerConfig.address), headerConfig.phone && say(`Tél. : ${headerConfig.phone}`), plain(headerConfig.email), headerConfig.inami && say(`N° INAMI : ${headerConfig.inami}`)].filter(Boolean),
+          logo: doctor?.logo, name: headerConfig.cabinetName,
+          lines: [specialty && say(specialty.text), headerConfig.inami && say(`N° INAMI : ${headerConfig.inami}`), plain(headerConfig.address), headerConfig.phone && say(`Tél. : ${headerConfig.phone}`), plain(headerConfig.email)].filter(Boolean),
         },
         who: [[say('Patient'), plain(getPatientName())], [say('Né(e) le'), patient?.birthDate ? format(new Date(patient.birthDate), 'dd/MM/yyyy') : ''], ['NISS', plain(getPatientNISS())]],
         footer: [say(footerConfig.text), footerConfig.showDate && say(`Généré le ${format(new Date(), atTime('dd/MM/yyyy'))}`)].filter(Boolean).join('\n'),
@@ -186,6 +189,7 @@ export default function ConsultationReportGenerator({
           ].map(plain)));
         }
       }
+      paper.signature({ doctor });
       if (!footerConfig.showPageNumbers) paper.isNumbered = false;
       const doc = paper.finish();
 

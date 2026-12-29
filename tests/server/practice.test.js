@@ -402,14 +402,15 @@ test('une lettre reste à son auteur tant qu’il ne la partage pas', async () =
 });
 
 test('l’en-tête des médecins : au cabinet seulement, et rien d’autre de leur compte', async () => {
-  const secrets = { iban: 'BE68539007547034', telephone_cabinet: '081 00 00 00', mfa_secret: 'x', google_calendar_id: 'x' };
+  const secrets = { full_name: 'annedupont', nom_affiche: 'Anne Dupont', logo_papiers: 'https://example.be/logo.png', iban: 'BE68539007547034', telephone_cabinet: '081 00 00 00', mfa_secret: 'x', google_calendar_id: 'x' };
   const people = PEOPLE.map((p) => (p.id === 'anne' ? { ...p, ...secrets } : p));
   setUp({ User: people }, desk);
   const { data } = await call('cabinet', { action: 'letterheads' });
   assert.deepEqual(data.doctors.map((d) => d.id).sort(), ['anne', 'ben']);
   const card = data.doctors.find((d) => d.id === 'anne');
   assert.equal(card.iban, secrets.iban);
-  assert.deepEqual(Object.keys(card).sort(), ['adresse_cabinet', 'bic', 'email', 'full_name', 'iban', 'id', 'logo_url', 'numero_inami', 'site_web', 'specialite', 'telephone_cabinet']);
+  assert.equal(card.full_name, 'Anne Dupont', 'le nom choisi, pas celui de la connexion');
+  assert.deepEqual(Object.keys(card).sort(), ['adresse_cabinet', 'bic', 'email', 'full_name', 'iban', 'id', 'logo_papiers', 'numero_inami', 'site_web', 'specialite', 'telephone_cabinet']);
   setUp({ User: people }, solo);
   assert.deepEqual((await call('cabinet', { action: 'letterheads' })).data.doctors, []);
 });

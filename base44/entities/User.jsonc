@@ -19,6 +19,10 @@
         }
       }
     },
+    "nom_affiche": {
+      "type": "string",
+      "description": "Pr\u00e9nom et nom choisis dans Param\u00e8tres, sans titre. Remplace partout le nom du compte de connexion (shared/names.ts)"
+    },
     "specialite": {
       "type": "string",
       "description": "Sp\u00e9cialit\u00e9 m\u00e9dicale"
@@ -88,7 +92,11 @@
     },
     "logo_url": {
       "type": "string",
-      "description": "URL du logo cabinet"
+      "description": "Ancien logo : plus lu, voir logo_papiers"
+    },
+    "logo_papiers": {
+      "type": "string",
+      "description": "Adresse publique du logo imprim\u00e9 en haut des papiers. Vide : aucun logo"
     },
     "notif_mycarenet": {
       "type": "boolean",

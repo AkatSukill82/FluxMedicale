@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { recordPatientAccess } from '@/lib/auditLog';
+import { withPictures } from '@/lib/paperPictures';
 import { plainError } from '@/lib/plainError';
 import { getPatientFullName } from '../prescriptions/prescriptionService';
 import { measureReport } from './measurePdf';
@@ -21,7 +22,7 @@ export default function MeasureReportDialog({ patient, rows, mark, doctor, onClo
     setIsWorking(true);
     try {
       const doc = await measureReport({
-        rows: rows.filter((row) => chosen.includes(row.key)), mark, conclusion, doctor,
+        rows: rows.filter((row) => chosen.includes(row.key)), mark, conclusion, doctor: await withPictures(doctor),
         patientName: getPatientFullName(patient), birthDate: patient.birthDate,
       });
       doc.save('bilan-mesures.pdf');

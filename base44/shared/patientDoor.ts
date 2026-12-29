@@ -1,3 +1,5 @@
+import { nameOf } from './names.ts';
+
 /** Ce que partagent les pages ouvertes au patient sans connexion : son code, sa date de naissance, et le même refus. */
 // deno-lint-ignore no-explicit-any
 type Row = Record<string, any>;
@@ -22,7 +24,7 @@ export const nameShown = (name?: string | null): string => (String(name || '').i
 /** Qui est responsable des réponses : le cabinet, ou le médecin qui garde seul ce dossier. */
 export async function responsibleName(db: Row, home: string): Promise<string> {
   const cabinet = await db.Cabinet.get(home).catch(() => null);
-  return cabinet?.nom || nameShown((await db.User.get(home).catch(() => null))?.full_name);
+  return cabinet?.nom || nameShown(nameOf(await db.User.get(home).catch(() => null)));
 }
 
 export async function refuseSlowly(startedAt: number, error: string): Promise<Response> {

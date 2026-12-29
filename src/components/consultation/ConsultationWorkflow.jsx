@@ -41,6 +41,7 @@ import { useUsualBilling } from './usualBilling';
 import { aiMention } from '@/components/ai/AiGate';
 import { useCabinetFeatures } from '@/lib/cabinetFeatures';
 import { isSimulated } from '@/lib/integrationStatus';
+import { withPictures } from '@/lib/paperPictures';
 import { uploadPrivateFile } from '@/lib/privateFiles';
 import { isSessionOver } from '@/lib/sessionPurge';
 import { formatDate } from '../prescriptions/drugSafety';
@@ -663,7 +664,7 @@ function ConsultationPane({ patient, onClose, resume, onBusyChange, controls }) 
       // Le fichier n'est refait que si le certificat a changé depuis l'essai précédent.
       const certificateKey = certificate && JSON.stringify({ ...certificate, doctor: doctor.email, today });
       if (records.certificate?.source !== certificateKey) {
-        const file = certificate && buildCertificatePdf(certificate);
+        const file = certificate && buildCertificatePdf({ ...certificate, doctor: await withPictures(doctor) });
         await keep(base44.entities.PatientDocument, 'certificate', certificate && {
           patient_id: patient.id,
           consultation_id: done.consultationId,

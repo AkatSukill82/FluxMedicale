@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { plainError } from '@/lib/plainError';
+import { withPictures } from '@/lib/paperPictures';
 import { isMember } from '@/lib/practice';
 import { keepRecord, newAttempt } from '../consultation/keepRecord';
 import { doctorName } from './macros';
@@ -34,6 +35,14 @@ export function useSenders(user) {
     return [...all].sort((a, b) => (b.id === user?.id) - (a.id === user?.id) || doctorName(a).localeCompare(doctorName(b)));
   }, [query.data, user, isDoctor]);
   return { doctors, isLoading: shared && query.isLoading, isError: query.isError };
+}
+
+/** Ce médecin avec son logo et sa signature, pour l'aperçu. Avant d'imprimer, ils sont relus. */
+export function useWithPictures(doctor) {
+  const { data } = useQuery({
+    queryKey: ['paperPictures', doctor?.id, doctor?.logo_papiers], queryFn: () => withPictures(doctor), enabled: !!doctor, staleTime: 5 * 60_000,
+  });
+  return useMemo(() => (doctor && data ? { ...doctor, logo: data.logo, signature: data.signature } : doctor), [doctor, data]);
 }
 
 /**

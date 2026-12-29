@@ -4,6 +4,7 @@ import { ChevronRight, Pencil, Plus, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { base44 } from '@/api/base44Client';
+import { WHOLE_RECORD } from '@/lib/steadyReads';
 import { formatDate } from '../../prescriptions/drugSafety';
 import { useVaccinations } from '../../vaccinations/useVaccinations';
 import { groupHistory } from '../historyTypes';
@@ -49,7 +50,7 @@ const List = ({ children }) => <ul className="space-y-1 break-words">{children}<
 export function HistorySection({ patient, onOpen, canEdit }) {
   const { data: records = [], isLoading, isPending } = useQuery({
     queryKey: ['medicalHistory', patient.id],
-    queryFn: () => base44.entities.MedicalHistory.filter({ patient_id: patient.id }, '-created_date'),
+    queryFn: () => base44.entities.MedicalHistory.filter({ patient_id: patient.id }, '-created_date', WHOLE_RECORD),
     select: (all) => all.filter((r) => !r.deleted_at),
   });
   const groups = groupHistory(records);

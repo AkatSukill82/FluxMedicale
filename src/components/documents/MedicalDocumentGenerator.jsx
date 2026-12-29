@@ -16,6 +16,7 @@ import {
   Search
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { withPictures } from '@/lib/paperPictures';
 import { plainError } from '@/lib/plainError';
 import { createPaper, letterhead, plain, say, TONES } from '@/lib/paper';
 import { jsPDF } from '@/lib/pdf';
@@ -261,18 +262,19 @@ export default function MedicalDocumentGenerator({ isOpen, onClose, patient }) {
     };
 
     try {
+      const doctor = await withPictures(currentUser);
       const doc = new jsPDF();
       if (selectedTemplate.isSickLeave) {
         writeCertificate(doc, {
           type: 'arret_travail', startDate: formData.date_debut, endDate: formData.date_fin, outings: formData.sorties,
-          notes: formData.remarques, patientName: getPatientName(), birthDate: patient?.birthDate, doctor: currentUser,
+          notes: formData.remarques, patientName: getPatientName(), birthDate: patient?.birthDate, doctor,
         });
         deliver(doc);
         return;
       }
       const niss = getPatientNISS().replace(/^(\d{2})(\d{2})(\d{2})(\d{3})(\d{2})$/, '$1.$2.$3-$4.$5');
       const paper = createPaper({
-        doc, tone: selectedTemplate.category === 'CERTIFICAT' ? TONES.certificat : TONES.consultation, title: say(selectedTemplate.name), from: letterhead(currentUser),
+        doc, tone: selectedTemplate.category === 'CERTIFICAT' ? TONES.certificat : TONES.consultation, title: say(selectedTemplate.name), from: letterhead(doctor),
         who: [[say('Patient'), plain(getPatientName())], [say('Né(e) le'), formatDate(patient?.birthDate)], ['NISS', niss]],
       });
 
@@ -288,7 +290,7 @@ export default function MedicalDocumentGenerator({ isOpen, onClose, patient }) {
       paper.facts(filled.filter(({ isShort }) => isShort).map(({ label, text }) => [label, text]));
       filled.filter(({ isShort }) => !isShort).forEach(({ label, text }) => paper.note(label, text));
 
-      paper.signature({ name: currentUser?.full_name, note: say('Fait pour servir et valoir ce que de droit.') });
+      paper.signature({ doctor, note: say('Fait pour servir et valoir ce que de droit.') });
       paper.finish();
       deliver(doc);
     } catch (error) {

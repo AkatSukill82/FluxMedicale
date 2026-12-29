@@ -1,6 +1,7 @@
 import { isDoctor } from './auth.ts';
 import { addDays, brusselsDate, brusselsInstant, brusselsMidnight, brusselsMinutes, timeToMinutes } from './brussels.ts';
 import { asText } from './input.ts';
+import { nameOf } from './names.ts';
 import { nameShown } from './patientDoor.ts';
 import { inAgendaOf, practiceStamp } from './practice.ts';
 import { findAll } from './records.ts';
@@ -102,7 +103,7 @@ export async function openPage(db: Row, code: unknown): Promise<{ page: Row; doc
 /** Noms montrés au patient. */
 export async function publicNames(db: Row, doctor?: Row | null): Promise<{ medecin: string; cabinet: string }> {
   const cabinet = doctor?.cabinet_membre === 'oui' && doctor.cabinet_id ? await db.Cabinet.get(doctor.cabinet_id).catch(() => null) : null;
-  return { medecin: nameShown(doctor?.full_name), cabinet: cabinet?.nom || '' };
+  return { medecin: nameShown(nameOf(doctor)), cabinet: cabinet?.nom || '' };
 }
 
 const toTime = (minutes: number): string => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;

@@ -16,10 +16,8 @@ import { createPaper, letterhead, plain, say, TONES } from '@/lib/paper';
 import { parseLocalDate } from "../agenda/agendaUtils";
 import { handleError } from "../utils/ErrorHandler";
 import { recordPatientAccess } from "@/lib/auditLog";
+import { paperAuthor } from '@/lib/paperPictures';
 import { COLON } from '@/i18n/language';
-
-// Pas de « Dr. Dr. » quand le nom du profil contient déjà le titre.
-const avecTitre = (nom) => (nom ? `Dr. ${nom.replace(/^(dr\.?|docteur)\s+/i, "")}` : "");
 
 const REPORT_TYPE_LABELS = {
   consultation: "Consultation",
@@ -40,16 +38,14 @@ export default function MedicalReportPDF({ report, onClose }) {
     queryFn: () => base44.auth.me(),
   });
 
-  const estAuteur = !report.medecin_email || report.medecin_email === user?.email;
-  const nomMedecin = report.medecin_nom || (estAuteur ? user?.full_name : "") || "";
-
-  const generatePDF = () => {
+  const generatePDF = async () => {
     setIsGenerating(true);
     try {
+      const doctor = await paperAuthor({ email: report.medecin_email, name: report.medecin_nom }, user);
       const dateRapport = parseLocalDate(report.date_rapport);
       const paper = createPaper({
         tone: TONES.consultation, title: plain(report.title) || say("Rapport médical"), subtitle: say(REPORT_TYPE_LABELS[report.report_type] || "Autre"),
-        from: letterhead(estAuteur ? user : { full_name: nomMedecin }),
+        from: letterhead(doctor),
         date: dateRapport ? format(dateRapport, "dd MMMM yyyy", { locale: dateLocale }) : undefined,
         who: [[say("Patient"), plain(report.patient_name) || say("Non spécifié")], [say("Destinataire"), plain(report.destinataire)]],
         footer: say("Rapport médical"),
@@ -66,12 +62,10 @@ export default function MedicalReportPDF({ report, onClose }) {
         paper.section(say("Informations complémentaires"));
         others.forEach((field) => paper.write(`${say(field.label || "")}${COLON}${plain(field.value)}`, { gap: 1.5 }));
       }
-      paper.signature({ name: avecTitre(nomMedecin) });
+      paper.signature({ doctor });
       const doc = paper.finish();
 
-      const url = URL.createObjectURL(doc.output("blob"));
-      setPdfUrl(url);
-      return url;
+      return URL.createObjectURL(doc.output("blob"));
     } catch (error) {
       handleError(error, "Le PDF n'a pas pu être créé");
       return null;
@@ -83,8 +77,15 @@ export default function MedicalReportPDF({ report, onClose }) {
   // Attend l'utilisateur : son nom et son numéro INAMI figurent dans la signature.
   useEffect(() => {
     if (userLoading) return undefined;
-    const url = generatePDF();
+    let isGone = false;
+    let url = null;
+    generatePDF().then((made) => {
+      url = made;
+      if (!isGone) setPdfUrl(url);
+      else if (url) URL.revokeObjectURL(url);
+    });
     return () => {
+      isGone = true;
       if (url) URL.revokeObjectURL(url);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

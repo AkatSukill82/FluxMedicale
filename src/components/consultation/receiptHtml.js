@@ -16,7 +16,7 @@ export function receiptHtml({ invoice, codes, conventioned, doctor, patientName,
   const isBim = codes.some((code) => code.situation?.preferential && code.rate_reason);
   const rateLabel = isBim ? ' au tarif BIM' : '';
   const digits = String(niss || '').replace(/\D/g, '');
-  const maskedNiss = digits ? `***.**.***.${digits.slice(-2)}` : 'N/A';
+  const maskedNiss = digits ? `***.**.***.${digits.slice(-2)}` : '';
 
   const rows = codes.map((code) => `
       <tr>
@@ -27,7 +27,7 @@ export function receiptHtml({ invoice, codes, conventioned, doctor, patientName,
 
   const line = (label, amount) => `<p><span>${label}</span><span>${euros(amount)}</span></p>`;
   return paperHtml({
-    title, doctor: { ...doctor, full_name: doctor?.full_name || 'Médecin', specialite: doctor?.specialite || 'Médecin' }, date: format(parseISO(invoice.invoice_date), 'dd/MM/yyyy'), subtitle: `N° ${invoice.invoice_number}`,
+    title, doctor: { ...doctor, specialite: doctor?.specialite || 'Médecin' }, date: format(parseISO(invoice.invoice_date), 'dd/MM/yyyy'), subtitle: `N° ${invoice.invoice_number}`,
     who: [
       ['Patient', patientName], ['NISS', maskedNiss], [paid ? 'Payé par' : 'Mode de paiement prévu', PAYMENTS[invoice.payment_method] || 'non précisé', false],
       invoice.stagiaire_nom && ['Visite faite par', `Dr ${invoice.stagiaire_nom}, médecin assistant`],

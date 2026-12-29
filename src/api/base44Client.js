@@ -4,8 +4,10 @@ import { ensureAccess, retryWhenReopened } from '@/lib/access';
 import { appParams } from '@/lib/app-params';
 import { connectJournal, noteFailedRequest } from '@/lib/errorJournal';
 import { hideMergedPatients } from '@/lib/mergedPatients';
+import { showChosenNames } from '@/lib/names';
 import { statusOf } from '@/lib/plainError';
 import { sharePracticeRecords } from '@/lib/practice';
+import { steadyReads } from '@/lib/steadyReads';
 
 const { appId, serverUrl, token, functionsVersion } = appParams;
 
@@ -37,4 +39,4 @@ client.functions.invoke = (name, data) => invoke(name, data).catch((error) => {
   throw error;
 });
 
-export const base44 = keepNames(hideMergedPatients(sharePracticeRecords(retryWhenReopened(client))));
+export const base44 = keepNames(hideMergedPatients(sharePracticeRecords(showChosenNames(retryWhenReopened(steadyReads(client))))));

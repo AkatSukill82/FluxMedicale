@@ -12,7 +12,7 @@ const table = (rows, className = '') => `<table${className && ` class="${classNa
 const ADDRESS = p(`${m('patient.destinataire')}<br>${m('patient.adresse')}`, 'margin-left: 8.75cm');
 const DATE = p(joinPhrases([m('medecin.ville'), m('date.jour')], ', le '));
 const HELLO = p(`${m('patient.appel')},`);
-const SIGNATURE = p() + p() + p(m('medecin.nom'));
+const SIGNATURE = p() + p(m('medecin.signature')) + p(m('medecin.nom'));
 const OPENING = ADDRESS + p() + DATE;
 const subject = (text) => p(`<strong>${tr(text)}</strong>`);
 const CONCERNS = subject(`Concerne : ${m('patient.nom_complet')}, ${m('patient.ne')} le ${m('patient.naissance')}`);
@@ -24,7 +24,7 @@ const report = (parts) => p(m('patient.medecin_traitant'), 'margin-left: 8.75cm'
   + p(`J’ai reçu ${m('patient.nom_complet')} en consultation le ${parts.date}.`)
   + SECTIONS.filter(([key]) => parts[key]).map(([key, title]) => p(`<strong>${tr(title)}</strong><br>${parts[key]}`)).join('')
   + p('Je reste à votre disposition et vous prie d’agréer mes salutations confraternelles.')
-  + p() + p() + p(`${m('medecin.nom')}<br>${m('medecin.specialite')}`);
+  + p() + p(m('medecin.signature')) + p(`${m('medecin.nom')}<br>${m('medecin.specialite')}`);
 
 /**
  * Lettres prêtes à compléter. `needs` : droits nécessaires pour ses macros.

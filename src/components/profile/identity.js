@@ -1,11 +1,12 @@
 import { base44 } from '@/api/base44Client';
 import { inamiDigits } from '@/lib/inami';
+import { isLoginName } from '@/lib/names';
 import { findSpecialty } from '../../data/specialites.js';
 
 const isDoctor = (user) => ['admin', 'editor'].includes(user?.role);
 
-/** Sans numéro ni spécialité, ses ordonnances et ses tarifs ne peuvent pas être justes. */
-export const needsIdentity = (user) => isDoctor(user) && (!inamiDigits(user.numero_inami) || !user.specialite);
+/** Sans nom, numéro ni spécialité, ses ordonnances et ses tarifs ne peuvent pas être justes. */
+export const needsIdentity = (user) => isDoctor(user) && (!inamiDigits(user.numero_inami) || !user.specialite || isLoginName(user));
 
 export const identityOf = (user) => ({
   numero_inami: user?.numero_inami || '',

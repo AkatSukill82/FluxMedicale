@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { recordPatientAccess } from '@/lib/auditLog';
+import { paperAuthor } from '@/lib/paperPictures';
 import { emailOf, emailPatient, emailRefusal } from '@/lib/patientEmail';
 import { uploadPrivateFile } from '@/lib/privateFiles';
 import { formatDate } from './drugSafety';
@@ -51,12 +52,7 @@ export default function PrescriptionPDFGenerator({
   });
 
   // Le médecin connecté n'est pas toujours l'auteur de l'ordonnance
-  const isAuthor = !prescription?.medecin_email || currentUser?.email === prescription.medecin_email;
-  const doctor = isAuthor
-    ? { name: currentUser?.full_name ? `Dr ${currentUser.full_name}` : '', inami: currentUser?.numero_inami }
-    : { name: prescription.medecin_email };
-
-  const buildPdf = () => buildPrescriptionPdf({ prescription, patient, template, doctor });
+  const buildPdf = async () => buildPrescriptionPdf({ prescription, patient, template, doctor: await paperAuthor({ email: prescription.medecin_email }, currentUser) });
   const jour = formatDate(prescription?.date_prescription, 'yyyy-MM-dd', 'sans-date');
   const tracer = (action) => recordPatientAccess({
     patientId: patient?.id || prescription.patient_id, action, resourceType: 'Prescription', resourceId: prescription.id

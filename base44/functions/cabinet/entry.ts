@@ -5,6 +5,7 @@ import { forgetAgendaLinks } from '../../shared/agendaLinks.ts';
 import { answerers, canAnswerDeparture, currentDeparture } from '../../shared/departure.ts';
 import { askAgreement, askDoctors, canAnswer, doctorsIn, missingAgreements, rememberDoctors, roleAgreement } from '../../shared/entries.ts';
 import { endInternships, setTrainee, supervisorOf, traineesOf } from '../../shared/internship.ts';
+import { nameOf, withChosenName } from '../../shared/names.ts';
 import { notifyPerson } from '../../shared/notify.ts';
 import { endMandates } from '../../shared/officeBilling.ts';
 import {
@@ -66,10 +67,10 @@ function isIban(value: string): boolean {
 }
 
 /** Ce qui figure sur le papier à lettres d'un médecin, et rien d'autre de son compte. */
-const LETTERHEAD = ['id', 'full_name', 'email', 'specialite', 'numero_inami', 'adresse_cabinet', 'telephone_cabinet', 'site_web', 'iban', 'bic', 'logo_url'];
+const LETTERHEAD = ['id', 'full_name', 'email', 'specialite', 'numero_inami', 'adresse_cabinet', 'telephone_cabinet', 'site_web', 'iban', 'bic', 'logo_papiers'];
 
 /** Ce qu'il faut du maître de stage pour calculer et imprimer une attestation en son nom. */
-const BILLED_AS = ['id', 'full_name', 'email', 'specialite', 'numero_inami', 'is_conventionne', 'iban', 'adresse_cabinet', 'telephone_cabinet', 'prestations_habituelles', 'mode_paiement_habituel'];
+const BILLED_AS = ['id', 'full_name', 'email', 'specialite', 'numero_inami', 'is_conventionne', 'iban', 'adresse_cabinet', 'telephone_cabinet', 'logo_papiers', 'prestations_habituelles', 'mode_paiement_habituel'];
 
 const bad = (error: string, status = 400) => Response.json({ error }, { status });
 
@@ -160,8 +161,6 @@ async function leaveBehind(db: any, person: Person, colleagues: string[]): Promi
   }
 }
 
-const nameOf = (person: Person) => person.full_name || person.email;
-
 /** Écrit le nouveau métier. Les deux champs sont verrouillés : passer par une autre voie contournerait l'accord. */
 // deno-lint-ignore no-explicit-any
 async function changeRole(db: any, target: Person, post: string, by: Person): Promise<void> {
@@ -233,7 +232,7 @@ export default async function (req: Request): Promise<Response> {
         ]);
         return Response.json({
           pending: !!cabinet && cabinet.rattachement !== ATTACH_VERSION,
-          members: colleagues.map(({ id, email, full_name, role, fonction }: Record<string, string>) => ({ id, email, full_name, role, ...(role === 'user' && { fonction: fonction || '' }) })),
+          members: colleagues.map(withChosenName).map(({ id, email, full_name, role, fonction }: Record<string, string>) => ({ id, email, full_name, role, ...(role === 'user' && { fonction: fonction || '' }) })),
         });
       }
 
@@ -241,12 +240,12 @@ export default async function (req: Request): Promise<Response> {
         if (!isMember(user)) return Response.json({ doctors: [] });
         const people = await db.User.filter({ cabinet_id: user.cabinet_id, cabinet_membre: 'oui' }, 'full_name', 200);
         return Response.json({
-          doctors: people.filter(isDoctor).map((person: Record<string, unknown>) => Object.fromEntries(LETTERHEAD.map((field) => [field, person[field] ?? '']))),
+          doctors: people.filter(isDoctor).map(withChosenName).map((person: Record<string, unknown>) => Object.fromEntries(LETTERHEAD.map((field) => [field, person[field] ?? '']))),
         });
       }
 
       case 'supervisor': {
-        const supervisor = isDoctor(user) && isMember(user) ? await supervisorOf(db, user) : null;
+        const supervisor = isDoctor(user) && isMember(user) ? withChosenName(await supervisorOf(db, user)) : null;
         return Response.json({ supervisor: supervisor && Object.fromEntries(BILLED_AS.map((field) => [field, supervisor[field]])) });
       }
 
@@ -258,7 +257,6 @@ export default async function (req: Request): Promise<Response> {
           db.User.filter({ cabinet_id: user.cabinet_id, cabinet_membre: 'oui' }, 'full_name', 200), traineesOf(db, [user.id]), supervisorOf(db, user),
         ]);
         const others = colleagues.filter((person: Person) => isDoctor(person) && person.id !== user.id);
-        const nameOf = (person: Person) => person.full_name || person.email;
         if (body.action === 'trainees') {
           return Response.json({
             people: others.map((person: Person) => ({ id: person.id, full_name: nameOf(person), since: mine.find((link) => link.person.id === person.id)?.since || null })),
@@ -459,7 +457,7 @@ export default async function (req: Request): Promise<Response> {
         if (chosen.length !== wanted.size) return bad('Une des personnes choisies est introuvable');
 
         const elsewhere = chosen.find((u: { cabinet_id?: string }) => u.cabinet_id && u.cabinet_id !== cabinet.id);
-        if (elsewhere) return bad(`${elsewhere.full_name || elsewhere.email} fait déjà partie d'un autre cabinet`);
+        if (elsewhere) return bad(`${nameOf(elsewhere)} fait déjà partie d'un autre cabinet`);
 
         // Une demande en attente reste telle quelle, sauf si la personne n'est plus choisie.
         const asked = await db.CabinetEntry.filter({ cabinet_id: cabinet.id }, 'created_date', 200);

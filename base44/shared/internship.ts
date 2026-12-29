@@ -9,6 +9,7 @@
  * factures lisent. Il prend fin avec un départ ou un changement de rôle.
  */
 import { isDoctor } from './auth.ts';
+import { nameOf } from './names.ts';
 import { isMember } from './practice.ts';
 
 // deno-lint-ignore no-explicit-any
@@ -83,6 +84,6 @@ export async function endInternships(db: Db, person: Row, by: string): Promise<v
 
 /** Ce que l'attestation d'un assistant dit de lui et de son maître de stage. Vide : le médecin l'a faite lui-même. */
 export const internshipFields = (supervisor: Row | null, trainee: Row | null): Row => ({
-  stagiaire_id: trainee?.id || '', stagiaire_email: trainee?.email || '', stagiaire_nom: trainee?.full_name || trainee?.email || '', stagiaire_nihii: trainee?.numero_inami || '',
-  maitre_stage_email: trainee ? supervisor?.email || '' : '', maitre_stage_nom: trainee ? supervisor?.full_name || supervisor?.email || '' : '', maitre_stage_nihii: trainee ? supervisor?.numero_inami || '' : '',
+  stagiaire_id: trainee?.id || '', stagiaire_email: trainee?.email || '', stagiaire_nom: nameOf(trainee), stagiaire_nihii: trainee?.numero_inami || '',
+  maitre_stage_email: trainee ? supervisor?.email || '' : '', maitre_stage_nom: trainee ? nameOf(supervisor) : '', maitre_stage_nihii: trainee ? supervisor?.numero_inami || '' : '',
 });

@@ -27,6 +27,7 @@ import { askAi, IN_LANGUAGE, isAiRefusal } from '@/lib/ai';
 import { recordPatientAccess } from '@/lib/auditLog';
 import { emailPatient, emailRefusal } from '@/lib/patientEmail';
 import { paperHtml } from '@/lib/paperHtml';
+import { paperAuthor } from '@/lib/paperPictures';
 import { TONES } from '@/lib/paperTones';
 import { printHtml } from '@/lib/printHtml';
 import { escapeHtml } from '@/lib/sanitizeHtml';
@@ -277,7 +278,8 @@ ${contexte}`,
     }
   };
 
-  const printReport = () => {
+  const printReport = async () => {
+    const doctor = await paperAuthor({ email: savedReport.medecin_email }, await base44.auth.me());
     const parties = SECTIONS.filter(({ key }) => generatedContent[key]).map(({ key, label }) => {
       const titre = `<h2>${escapeHtml(label.replace(/ \(.*\)$/, ''))}</h2>`;
       return LISTES.includes(key)
@@ -286,7 +288,7 @@ ${contexte}`,
     });
     const jour = (valeur) => format(parseLocalDate(valeur), 'dd/MM/yyyy');
     printHtml(paperHtml({
-      title: generatedContent.title, tone: TONES.consultation, date: format(new Date(), 'dd/MM/yyyy'), body: parties.join('\n'), footer: aiMention(),
+      title: generatedContent.title, tone: TONES.consultation, doctor, isSigned: true, date: format(new Date(), 'dd/MM/yyyy'), body: parties.join('\n'), footer: aiMention(),
       who: [['Patient', generatedContent.patient_name], ['Période', `du ${jour(generatedContent.period_start)} au ${jour(generatedContent.period_end)}`, false]],
     }));
     recordPatientAccess({
